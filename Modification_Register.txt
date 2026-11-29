@@ -7620,7 +7620,9 @@ GridForge V2 — Preserve active SLD layer for direct and draft Simple Wires
 Date: 2026-11-29
 Repository: SubhenduMishra29/GridForge
 Branch: fix/issue-1293-preserve-sld-wire-layer
-Issue: #1293
+Issue: #1293 (closed as completed)
+PR: #1294 (merged)
+Merge commit: db4a5090a308fa02b37f36a77ea5e3fc9849432b
 
 Finding:
 - WireTool captures the active SLD layer when the source endpoint is
@@ -7662,6 +7664,8 @@ Verification:
 - Static import review found no new imports; existing package exports and
   ui/core/qt.py are unchanged.
 - No tests or CI were run.
+- Merged into main through PR #1294; issue #1293 was closed after
+  verifying the correction on main.
 - Runtime import execution, GUI layer visibility and project save/reopen
   checks remain pending.
 ======================================================================
