@@ -7432,3 +7432,31 @@ Verification boundary:
 - Issue #1203 remains open pending Properties editor integration, end-to-end
   circuit authoring, schedule/validation coverage and save/reopen acceptance.
 ======================================================================
+======================================================================
+
+GridForge V2 — SLD Properties editor for canonical terminal records
+Date: 2026-11-29
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-terminal-properties-editor
+Issue: #1203
+
+Correction:
+- Added canonical terminal-block editing for tag, location, terminal count,
+  type, manufacturer, part number and PLANNED/INSTALLED lifecycle.
+- Added terminal-point editing for terminal number, designation, function,
+  side, manufacturer designation and PLANNED/INSTALLED lifecycle.
+- Added terminal-point creation and explicit point/block retirement actions.
+- Stable IDs, panel ownership and revisions are not user-editable; revisions
+  advance on updates. Retired/replaced records are read-only.
+- Existing SLD-only layout and visibility controls remain separate.
+
+Architecture:
+- Typed TerminalBlock and TerminalPoint values are submitted only through
+  the Application facade added in PR #1286.
+- Core/service validation, command transactions, undo and semantic events
+  remain authoritative. No second terminal store is introduced.
+
+Verification boundary:
+- Source-level patch only. Tests, imports, CI, Qt GUI and save/reopen were
+  not executed. Issue #1203 remains open pending full circuit acceptance.
+======================================================================
