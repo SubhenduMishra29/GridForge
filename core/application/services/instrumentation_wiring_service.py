@@ -439,6 +439,21 @@ class InstrumentationWiringService:
             replace(self._inventory, terminal_blocks=blocks, terminal_points=points)
         )
 
+    def create_remove_signal_carrier_binding_command(
+        self, binding_id: str
+    ) -> SetInstrumentationWiringInventoryCommand:
+        """Explicitly remove one signal-to-carrier binding before carrier retirement."""
+        from core.model.instrument_wiring import SignalCarrierBinding
+
+        if not isinstance(binding_id, str) or not binding_id.strip() or binding_id != binding_id.strip():
+            raise ValueError("binding_id must be a canonical non-empty string.")
+        matches = tuple(
+            item for item in self._inventory.signal_bindings if item.id == binding_id
+        )
+        if len(matches) != 1:
+            raise KeyError(f"Signal carrier binding '{binding_id}' does not exist uniquely.")
+        return self.create_remove_record_command(SignalCarrierBinding, binding_id)
+
     def create_retire_carrier_command(
         self, carrier_kind: Any, carrier_id: str
     ) -> SetInstrumentationWiringInventoryCommand:
