@@ -487,6 +487,15 @@ class InstrumentationWiringService:
             item.id for item in self._inventory.signal_bindings
             if item.carrier_kind is carrier_kind and item.carrier_id == carrier_id
         ]
+        active_ct_circuits = [
+            item.id for item in self._inventory.ct_secondary_circuits
+            if carrier_id in item.s1_carrier_ids or carrier_id in item.s2_carrier_ids
+        ]
+        if active_ct_circuits:
+            raise ValueError(
+                f"Cannot retire physical carrier '{carrier_id}' while CT secondary circuit "
+                f"references remain: {', '.join(active_ct_circuits)}. Reconcile the CT circuit first."
+            )
         if active_bindings:
             raise ValueError(
                 f"Cannot retire physical carrier '{carrier_id}' while active signal carrier "
