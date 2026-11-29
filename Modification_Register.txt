@@ -7310,3 +7310,29 @@ Verification boundary:
 - Issue #767 remains open pending visual acceptance during active pan and
   asynchronous equipment deletion. Related issue #895 remains separately open.
 ======================================================================
+
+GridForge V2 — SLD profiling metrics access
+Date: 2026-11-29
+Repository: SubhenduMishra29/GridForge
+Branch: feat/issue-760-expose-sld-profile-metrics
+Issue: #760
+
+Finding:
+- Snapshot projection and renderer synchronization already record counts and
+  monotonic durations, but CanvasPlugin did not provide one supported accessor
+  for consumers to retrieve both latest metric snapshots.
+
+Correction:
+- Added CanvasPlugin.sld_performance_metrics, returning defensive copies from
+  SLDCanvasProjection.last_project_metrics and
+  SLDCanvasRenderSystem.last_sync_metrics.
+- The accessor is observational only: it does not trigger projection,
+  synchronization, scene mutation, or additional profiling work.
+- Empty mappings are returned when the corresponding service is unavailable.
+
+Verification boundary:
+- Static source diff only; no tests, imports, GUI, multi-document timing,
+  Qt paint profiling, or input-event latency measurements were run.
+- Issue #760 remains open pending representative activation profiles and
+  runtime responsiveness acceptance.
+======================================================================

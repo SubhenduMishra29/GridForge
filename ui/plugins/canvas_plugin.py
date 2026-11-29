@@ -230,6 +230,29 @@ class CanvasPlugin:
         return self._sld_canvas_render_system.render_diagnostics
 
     @property
+    def sld_performance_metrics(self) -> dict[str, dict[str, object]]:
+        """Expose the latest projection and renderer timings for SLD profiling.
+
+        The values are snapshots of the most recent completed operations. This
+        accessor performs no projection, scene mutation, or timing work itself.
+        """
+        composition = self._composition
+        projection = getattr(composition, "sld_canvas_projection", None)
+        renderer = self._sld_canvas_render_system
+        return {
+            "projection": (
+                projection.last_project_metrics
+                if isinstance(projection, SLDCanvasProjection)
+                else {}
+            ),
+            "renderer": (
+                renderer.last_sync_metrics
+                if isinstance(renderer, SLDCanvasRenderSystem)
+                else {}
+            ),
+        }
+
+    @property
     def widget(self) -> Optional[QWidget]:
         if self._workspace_surface is not None:
             return self._workspace_surface
