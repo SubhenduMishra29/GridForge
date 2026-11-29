@@ -7393,3 +7393,42 @@ Verification boundary:
 - Issue #874 remains open pending a real GUI trace through SnapResult,
   EndpointReference, persisted SimpleWireConnection and ConnectivityResolver.
 ======================================================================
+======================================================================
+
+GridForge V2 — Application API for canonical instrumentation wiring mutations
+Date: 2026-11-29
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-application-wiring-mutation-api
+Issue: #1203
+
+Finding:
+- The instrumentation wiring command handler was already registered in the
+  canonical bootstrap CommandManager, and the project-scoped service already
+  prepared validated immutable inventory replacement commands.
+- Application exposed detached wiring reads but did not expose public,
+  project-generation-checked mutation methods. UI/application clients would
+  otherwise need to reach into a private service or construct low-level
+  inventory commands themselves.
+
+Correction:
+- Added an Application boundary that verifies active project identity,
+  activation generation, Core Network identity and command registration
+  before preparing a mutation.
+- Exposed project-scoped tag allocation, typed record addition and update,
+  and explicit terminal-point / terminal-block retirement operations.
+- All mutations are prepared by InstrumentationWiringService and submitted
+  through Application.execute(), preserving the registered command handler,
+  transaction/undo journal, semantic InstrumentationWiringChanged events and
+  validation invalidation.
+- Terminal-block retirement remains atomic with retirement of its active
+  terminal points. Stable identity and service-level dependency/lifecycle
+  validation remain authoritative.
+- No UI, Core model, persistence schema or alternate source of truth added.
+
+Verification boundary:
+- Source-level integration against current bootstrap, service and event
+  publication paths. Tests, imports, CI, GUI interaction and save/reopen were
+  not executed.
+- Issue #1203 remains open pending Properties editor integration, end-to-end
+  circuit authoring, schedule/validation coverage and save/reopen acceptance.
+======================================================================
