@@ -1284,24 +1284,36 @@ class PropertiesPanelWidget(QWidget):
         revise_id.setMinimumContentsLength(28)
         try:
             route_inventory = controller.application.read_instrumentation_wiring()
-            for record in route_inventory.cores:
-                cable = next(
-                    (item for item in route_inventory.cables if item.get("id") == record.get("cable_id")),
-                    {},
-                )
-                label = (
-                    f"{cable.get('tag', record.get('cable_id', 'Cable'))} / "
-                    f"Core {record.get('core_number', '?')} / "
-                    f"{record.get('core_tag') or record.get('id')}"
-                )
-                revise_id.addItem(label, record.get("id"))
-            for record in route_inventory.panel_wires:
-                revise_id.addItem(
-                    f"Panel wire {record.get('tag', record.get('id'))} / {record.get('id')}",
-                    record.get("id"),
-                )
         except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
+            route_inventory = None
             revise_id.addItem(f"Carrier inventory unavailable: {exc}", None)
+
+        def populate_carrier_choices(_index: int = 0) -> None:
+            revise_id.clear()
+            if route_inventory is None:
+                revise_id.addItem("Carrier inventory unavailable", None)
+                return
+            if revise_kind.currentData() == CarrierKind.CABLE_CORE.value:
+                for record in route_inventory.cores:
+                    cable = next(
+                        (item for item in route_inventory.cables if item.get("id") == record.get("cable_id")),
+                        {},
+                    )
+                    label = (
+                        f"{cable.get('tag', record.get('cable_id', 'Cable'))} / "
+                        f"Core {record.get('core_number', '?')} / "
+                        f"{record.get('core_tag') or record.get('id')}"
+                    )
+                    revise_id.addItem(label, record.get("id"))
+            else:
+                for record in route_inventory.panel_wires:
+                    revise_id.addItem(
+                        f"Panel wire {record.get('tag', record.get('id'))} / {record.get('id')}",
+                        record.get("id"),
+                    )
+
+        revise_kind.currentIndexChanged.connect(populate_carrier_choices)
+        populate_carrier_choices()
         revise_path.setPlaceholderText(
             "equipment_id|role|designation|point_id; intermediate; destination"
         )
