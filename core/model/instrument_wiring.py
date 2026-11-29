@@ -290,11 +290,13 @@ class CableCore:
     thermocouple_type: Optional[str] = None
     thermocouple_polarity: Optional[str] = None
     revision: int = 1
+    lifecycle_status: str = "PLANNED"
 
     def __post_init__(self) -> None:
         for field in ("id", "cable_id"):
             object.__setattr__(self, field, _required_text(getattr(self, field), field))
         object.__setattr__(self, "core_number", _positive_int(self.core_number, "core_number"))
+        object.__setattr__(self, "lifecycle_status", _lifecycle_status(self.lifecycle_status))
         if not isinstance(self.role, WiringConductorRole):
             raise TypeError("role must be a WiringConductorRole.")
         path = tuple(self.terminal_path)
@@ -336,10 +338,12 @@ class PanelWire:
     thermocouple_polarity: Optional[str] = None
     thermocouple_cable_designation: Optional[str] = None
     revision: int = 1
+    lifecycle_status: str = "PLANNED"
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "id", _required_text(self.id, "id"))
         object.__setattr__(self, "tag", _required_text(self.tag, "tag"))
+        object.__setattr__(self, "lifecycle_status", _lifecycle_status(self.lifecycle_status))
         if not isinstance(self.role, WiringConductorRole):
             raise TypeError("role must be a WiringConductorRole.")
         path = tuple(self.terminal_path)
@@ -751,6 +755,14 @@ class InstrumentationWiringInventory:
                     f"Physical connection hop '{hop.id}' references missing "
                     f"{hop.carrier_kind.value.lower()} '{hop.carrier_id}'."
                 )
+            if (
+                carrier.lifecycle_status not in _ACTIVE_LIFECYCLE_STATUSES
+                and hop.lifecycle_status in _ACTIVE_LIFECYCLE_STATUSES
+            ):
+                raise ValueError(
+                    f"Physical connection hop '{hop.id}' cannot remain active because "
+                    f"carrier '{carrier.id}' is {carrier.lifecycle_status}."
+                )
             path = carrier.terminal_path
             pair = (hop.from_terminal.canonical_identity, hop.to_terminal.canonical_identity)
             adjacent_pairs = {
@@ -815,6 +827,17 @@ class InstrumentationWiringInventory:
                 raise ValueError(f"Signal binding '{binding.id}' references missing cable core '{binding.carrier_id}'.")
             if binding.carrier_kind is CarrierKind.PANEL_WIRE and binding.carrier_id not in {item.id for item in self.panel_wires}:
                 raise ValueError(f"Signal binding '{binding.id}' references missing panel wire '{binding.carrier_id}'.")
+            physical_carrier = (
+                next((item for item in self.cores if item.id == binding.carrier_id), None)
+                if binding.carrier_kind is CarrierKind.CABLE_CORE
+                else next((item for item in self.panel_wires if item.id == binding.carrier_id), None)
+                if binding.carrier_kind is CarrierKind.PANEL_WIRE else None
+            )
+            if physical_carrier is not None and physical_carrier.lifecycle_status not in _ACTIVE_LIFECYCLE_STATUSES:
+                raise ValueError(
+                    f"Signal binding '{binding.id}' cannot reference {physical_carrier.lifecycle_status.lower()} "
+                    f"physical carrier '{physical_carrier.id}'."
+                )
             if binding.carrier_kind in {CarrierKind.FIBRE, CarrierKind.LOGICAL} and binding.carrier_id in carrier_ids:
                 raise ValueError(
                     f"Signal binding '{binding.id}' reuses a physical core/wire ID "
