@@ -7856,3 +7856,43 @@ Verification boundary:
   save/reopen verification were performed.
 - Issue #1203 remains open pending full circuit and persistence acceptance.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — CT secondary carrier lifecycle dependency guard
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Confirmed defect:
+- Carrier retirement previously blocked active SignalCarrierBinding dependencies
+  but did not explicitly check CTSecondaryCircuit.s1_carrier_ids/s2_carrier_ids.
+- The Core inventory also accepted a CT secondary circuit whose referenced
+  carrier had already become RETIRED or REPLACED.
+- A CT S1/S2 route could therefore retain a dangling/non-active physical
+  carrier reference after retirement.
+
+Correction:
+- Core inventory validation now rejects CT secondary circuit references to
+  RETIRED/REPLACED cable cores or panel wires.
+- CT S1/S2 route carriers must use SIGNAL or RETURN conductor roles; SCREEN,
+  DRAIN, ARMOUR, PROTECTIVE_EARTH, SPARE, RESERVED, COMMUNICATION and OTHER
+  roles are rejected as CT secondary current-carrying routes.
+- Application carrier retirement now checks CT secondary circuit dependencies
+  before constructing the inventory replacement and reports the circuit IDs.
+- Carrier IDs, CT circuit IDs and S1/S2 route definitions remain unchanged;
+  no dependency is silently deleted or rewritten.
+
+Architecture:
+- CT secondary carrier referential integrity remains Core-owned.
+- Retirement dependency diagnostics remain Application-owned.
+- No UI/Qt dependency enters Core.
+
+Verification boundary:
+- Source-level implementation only. No tests, imports, CI, GUI or runtime
+  save/reopen verification were performed.
+- Issue #1203 remains open pending CT/PT, RTD/thermocouple, complete circuit,
+  cross-canvas and persistence acceptance.
+======================================================================
