@@ -7363,3 +7363,33 @@ Verification boundary:
 - Issue #771 remains open pending 45/90-degree, mirror, wire-anchor and
   selection-hit-test acceptance in the desktop application.
 ======================================================================
+
+GridForge V2 — canonical terminal-role snap identity
+Date: 2026-11-29
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-874-terminal-role-identity
+Issue: #874
+
+Finding:
+- The committed EquipmentItem snap path required terminal_id in
+  SnapSystem._normalize_candidate() and EndpointIdentityAdapter.
+- EndpointIdentityAdapter also used terminal_id as a mandatory part of the
+  terminal lookup, despite the canonical endpoint contract being
+  equipment_id + terminal_role. terminal_id is a UI presentation/registry ID,
+  not Core electrical identity.
+
+Correction:
+- Committed equipment snap candidates now require matching object identity
+  and a non-empty terminal_name; terminal_id is optional metadata.
+- EndpointIdentityAdapter resolves exactly one terminal by owning equipment ID
+  and terminal role. If optional terminal_id is present, it is checked for
+  consistency, but it is never required or promoted into EndpointReference.
+- Draft terminal validation remains unchanged: draft IDs, declared roles and
+  deterministic draft terminal identity continue to be checked.
+
+Verification boundary:
+- Static source/diff review only. No tests, CI, imports, Qt startup, GUI wire
+  snapping, save/reopen, Core connectivity study or runtime trace performed.
+- Issue #874 remains open pending a real GUI trace through SnapResult,
+  EndpointReference, persisted SimpleWireConnection and ConnectivityResolver.
+======================================================================
