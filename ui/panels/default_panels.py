@@ -1424,12 +1424,14 @@ class PropertiesPanelWidget(QWidget):
         binding_selector.currentIndexChanged.connect(
             lambda _=0: remove_binding.setEnabled(binding_selector.currentData() is not None)
         )
-        remove_binding.clicked.connect(
-            lambda _=False, selector=binding_selector:
-            self._remove_signal_carrier_binding(
-                controller, str(selector.currentData() or ""),
-            )
-        )
+        def remove_selected_binding(_checked: bool = False) -> None:
+            binding_id = str(binding_selector.currentData() or "")
+            if not binding_id:
+                return
+            self._remove_signal_carrier_binding(controller, binding_id)
+            populate_binding_choices()
+
+        remove_binding.clicked.connect(remove_selected_binding)
         layout.addRow("Signal carrier bindings (explicit reconciliation)", binding_selector)
         layout.addRow(remove_binding)
 
