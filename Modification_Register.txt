@@ -1,3 +1,26 @@
+GridForge V2 — Signal carrier binding reconciliation
+Date: 2026-11-29
+Issue: #1203
+Branch: fix/issue-1203-carrier-lifecycle
+
+Correction:
+- Added an explicit Application command path to remove a selected
+  SignalCarrierBinding by stable binding ID.
+- SLD Properties now lists bindings for the selected physical carrier and
+  provides a deliberate remove action. Carrier retirement remains blocked
+  until every active binding is explicitly reconciled.
+- No binding is silently removed during carrier retirement.
+
+Remaining:
+- Cross-canvas reconciliation and retired-carrier historical detail/read-only
+  projection.
+- GUI and save/reopen acceptance.
+
+Verification: source-level review only; no tests, imports, CI, Qt GUI or runtime
+persistence checks were executed. Issue #1203 remains open.
+
+======================================================================
+
 GridForge V2 — Physical instrumentation carrier lifecycle semantics
 Date: 2026-11-29
 Issue: #1203
@@ -19,8 +42,7 @@ Correction:
 
 Remaining:
 - Retired-carrier historical detail/read-only projection.
-- Explicit signal-binding retirement/removal workflow and full cross-canvas
-  reconciliation.
+- Full cross-canvas reconciliation and retired-carrier historical detail/read-only projection.
 - GUI interaction and save/reopen acceptance.
 
 Verification: source-level changes only. No imports, tests, Qt GUI or runtime
