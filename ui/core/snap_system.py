@@ -1019,9 +1019,15 @@ class SnapSystem:
                 raise ValueError(
                     "Equipment snap candidate identity must match its registered EquipmentItem."
                 )
-            if terminal_id is None or terminal_name is None:
+            if not isinstance(terminal_name, str) or not terminal_name.strip():
                 raise ValueError(
-                    "Equipment snap candidates require terminal_id and terminal_name."
+                    "Equipment snap candidates require a canonical terminal_name."
+                )
+            if terminal_id is not None and (
+                not isinstance(terminal_id, str) or not terminal_id.strip()
+            ):
+                raise ValueError(
+                    "Optional presentation terminal_id must be a non-empty string when supplied."
                 )
         elif bool(getattr(item, "is_draft_presentation", False)):
             source_draft_id = getattr(item, "object_id", None)
