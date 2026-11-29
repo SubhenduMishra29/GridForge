@@ -7754,3 +7754,37 @@ Verification boundary:
 - Issue #1203 remains open pending full lifecycle, cross-canvas and
   end-to-end circuit acceptance.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Physical carrier lifecycle and read-only history projection
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Correction:
+- Added explicit RETIRED lifecycle to cable cores and panel wires while
+  preserving stable carrier IDs and physical-hop history.
+- Carrier retirement is rejected while active signal-to-carrier bindings
+  remain. Those bindings must be explicitly reconciled; retirement does not
+  silently delete them.
+- Active physical hops are retired atomically with the carrier.
+- Retired/replaced carriers are excluded from route revision choices.
+- SLD Properties now includes a disabled, read-only history selector listing
+  retired/replaced carrier kind, stable ID, lifecycle, revision and hop count.
+- Retired history remains visible without exposing route/binding edit actions.
+
+Architecture:
+- Lifecycle and referential integrity remain in the Core inventory.
+- Retirement and binding reconciliation remain Application commands.
+- The history selector is a read-only UI projection; no Qt or SLD objects
+  enter Core.
+
+Verification boundary:
+- Source-level review only. Tests, imports, CI, GUI interaction and
+  save/reopen were not executed.
+- Issue #1203 remains open pending full cross-canvas reconciliation and
+  end-to-end circuit acceptance.
+======================================================================
