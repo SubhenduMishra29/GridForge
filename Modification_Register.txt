@@ -1,3 +1,33 @@
+GridForge V2 — Physical instrumentation carrier lifecycle semantics
+Date: 2026-11-29
+Issue: #1203
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+
+Correction:
+- Added explicit PLANNED/INSTALLED/RETIRED/REPLACED lifecycle state to CableCore
+  and PanelWire, preserving stable carrier IDs and revision counters.
+- Core inventory validation rejects active physical hops or signal-carrier
+  bindings that reference retired/replaced carriers.
+- Application carrier retirement is atomic: it refuses retirement while active
+  SignalCarrierBinding records remain, then retires the carrier and its active
+  physical hops together without deleting historical hop records.
+- Route revision rejects retired/replaced carriers.
+- Advanced the instrumentation wiring codec to schema 9. Schema 2–8 records
+  remain readable; legacy core/wire lifecycle defaults to PLANNED, avoiding
+  invented installed-state claims.
+
+Remaining:
+- SLD Properties controls and carrier selector filtering/read-only projection.
+- Explicit signal-binding retirement/removal workflow and full cross-canvas
+  reconciliation.
+- GUI interaction and save/reopen acceptance.
+
+Verification: source-level changes only. No imports, tests, Qt GUI or runtime
+persistence checks were executed. Issue #1203 remains open.
+
+======================================================================
+
 GridForge V2 — Existing carrier discovery in SLD route revision
 Date: 2026-11-29
 Issue: #1203
