@@ -14,7 +14,7 @@ from core.model.instrument_wiring import (
     CTSecondaryCircuitState, CTSecondaryCircuit,
 )
 
-WIRING_SCHEMA_VERSION = 8
+WIRING_SCHEMA_VERSION = 9
 
 
 class InstrumentationWiringSerializationError(ValueError):
@@ -84,6 +84,7 @@ def serialize_instrumentation_wiring(
                 "conductor_material": item.conductor_material,
                 "thermocouple_type": item.thermocouple_type,
                 "thermocouple_polarity": item.thermocouple_polarity,
+                "lifecycle_status": item.lifecycle_status,
             }
             for item in inventory.cores
         ],
@@ -97,6 +98,7 @@ def serialize_instrumentation_wiring(
                 "thermocouple_polarity": item.thermocouple_polarity,
                 "thermocouple_cable_designation": item.thermocouple_cable_designation,
                 "revision": item.revision,
+                "lifecycle_status": item.lifecycle_status,
             }
             for item in inventory.panel_wires
         ],
@@ -209,7 +211,7 @@ def deserialize_instrumentation_wiring(data: Mapping[str, Any] | None) -> Instru
     if not isinstance(data, Mapping):
         raise InstrumentationWiringSerializationError("Instrumentation wiring payload must be an object.")
     schema = data.get("schema")
-    if isinstance(schema, bool) or schema not in {2, 3, 4, 5, 6, 7, WIRING_SCHEMA_VERSION}:
+    if isinstance(schema, bool) or schema not in {2, 3, 4, 5, 6, 7, 8, WIRING_SCHEMA_VERSION}:
         raise InstrumentationWiringSerializationError(
             f"Unsupported instrumentation wiring schema {schema!r}."
         )
@@ -248,8 +250,8 @@ def deserialize_instrumentation_wiring(data: Mapping[str, Any] | None) -> Instru
             terminal_point_optional_fields.add("revision")
         _field_contracts = (
             ("cables", {"id", "tag", "service", "core_count"}, {"cable_type", "conductor_material", "cross_section_mm2", "rated_voltage_v", "length_m", "from_location", "to_location", "revision", "lifecycle_status"}, "Cable assembly"),
-            ("cores", {"id", "cable_id", "core_number", "role"}, {"terminal_path", "colour", "pair_id", "core_tag", "conductor_material", "thermocouple_type", "thermocouple_polarity", "revision"}, "Cable core"),
-            ("panel_wires", {"id", "tag", "role", "terminal_path"}, {"cross_section_mm2", "colour", "conductor_material", "thermocouple_type", "thermocouple_polarity", "thermocouple_cable_designation", "revision"}, "Panel wire"),
+            ("cores", {"id", "cable_id", "core_number", "role"}, {"terminal_path", "colour", "pair_id", "core_tag", "conductor_material", "thermocouple_type", "thermocouple_polarity", "revision", "lifecycle_status"}, "Cable core"),
+            ("panel_wires", {"id", "tag", "role", "terminal_path"}, {"cross_section_mm2", "colour", "conductor_material", "thermocouple_type", "thermocouple_polarity", "thermocouple_cable_designation", "revision", "lifecycle_status"}, "Panel wire"),
             ("signals", {"id", "tag", "description", "kind"}, {"unit", "phase", "measurement_channel_id"}, "Signal definition"),
             ("signal_bindings", {"id", "signal_id", "carrier_kind", "carrier_id"}, {"direction"}, "Signal carrier binding"),
             ("connection_hops", {"id", "from_terminal", "to_terminal", "carrier_kind", "carrier_id"}, {"revision", "lifecycle_status", "supersedes_hop_id"}, "Physical connection hop"),
@@ -339,6 +341,7 @@ def deserialize_instrumentation_wiring(data: Mapping[str, Any] | None) -> Instru
                 thermocouple_type=item.get("thermocouple_type"),
                 thermocouple_polarity=item.get("thermocouple_polarity"),
                 revision=item.get("revision", 1),
+                lifecycle_status=item.get("lifecycle_status", "PLANNED"),
             )
             for item in data["cores"]
         )
@@ -352,6 +355,7 @@ def deserialize_instrumentation_wiring(data: Mapping[str, Any] | None) -> Instru
                 thermocouple_polarity=item.get("thermocouple_polarity"),
                 thermocouple_cable_designation=item.get("thermocouple_cable_designation"),
                 revision=item.get("revision", 1),
+                lifecycle_status=item.get("lifecycle_status", "PLANNED"),
             )
             for item in data["panel_wires"]
         )
