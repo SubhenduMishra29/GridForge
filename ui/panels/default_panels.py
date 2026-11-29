@@ -1398,13 +1398,26 @@ class PropertiesPanelWidget(QWidget):
 
         binding_selector = QComboBox(self)
         binding_selector.setObjectName("SignalCarrierBindingSelector")
-        for binding in route_inventory.signal_bindings if route_inventory is not None else ():
-            if (binding.get("carrier_kind") == revise_kind.currentData()
-                    and binding.get("carrier_id") == revise_id.currentData()):
-                binding_selector.addItem(
-                    f"{binding.get('signal_id', 'Signal')} / {binding.get('id')}",
-                    binding.get("id"),
-                )
+
+        def populate_binding_choices(_index: int = 0) -> None:
+            binding_selector.clear()
+            try:
+                current_inventory = controller.application.read_instrumentation_wiring()
+            except (AttributeError, RuntimeError, TypeError, ValueError):
+                return
+            selected_kind = revise_kind.currentData()
+            selected_carrier = revise_id.currentData()
+            for binding in current_inventory.signal_bindings:
+                if (binding.get("carrier_kind") == selected_kind
+                        and binding.get("carrier_id") == selected_carrier):
+                    binding_selector.addItem(
+                        f"{binding.get('signal_id', 'Signal')} / {binding.get('id')}",
+                        binding.get("id"),
+                    )
+
+        revise_id.currentIndexChanged.connect(populate_binding_choices)
+        revise_kind.currentIndexChanged.connect(populate_binding_choices)
+        populate_binding_choices()
         remove_binding = QPushButton("Remove Selected Signal-to-Carrier Binding", self)
         remove_binding.setObjectName("RemoveSignalCarrierBinding")
         remove_binding.setEnabled(binding_selector.currentData() is not None)
