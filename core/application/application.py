@@ -5709,6 +5709,17 @@ class Application:
             )
             return self.execute(command)
 
+    def add_instrumentation_wiring_records(
+        self, records: tuple[Any, ...] | list[Any], *, tag_policy_inventory: Any | None = None
+    ) -> ApplicationResult:
+        """Atomically add a related cable/core/wire route through one command."""
+        with self._execution_lock:
+            service = self._active_instrumentation_wiring_service()
+            command = service.create_add_records_command(
+                records, tag_policy_inventory=tag_policy_inventory,
+            )
+            return self.execute(command)
+
     def update_instrumentation_wiring_record(self, record: Any) -> ApplicationResult:
         """Update a wiring record while preserving its stable identity and revision rules."""
         with self._execution_lock:
