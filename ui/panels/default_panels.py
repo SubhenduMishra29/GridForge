@@ -1435,6 +1435,40 @@ class PropertiesPanelWidget(QWidget):
         layout.addRow("Signal carrier bindings (explicit reconciliation)", binding_selector)
         layout.addRow(remove_binding)
 
+        # Retired/replaced physical carriers remain visible as immutable history.
+        # This selector is intentionally read-only: route and binding mutations
+        # are available only for active carriers above.
+        history_selector = QComboBox(self)
+        history_selector.setObjectName("PhysicalCarrierHistorySelector")
+        try:
+            history_inventory = controller.application.read_instrumentation_wiring()
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            history_inventory = None
+        if history_inventory is not None:
+            for kind, records in (
+                (CarrierKind.CABLE_CORE.value, history_inventory.cores),
+                (CarrierKind.PANEL_WIRE.value, history_inventory.panel_wires),
+            ):
+                for record in records:
+                    status = record.get("lifecycle_status", "PLANNED")
+                    if status not in {"RETIRED", "REPLACED"}:
+                        continue
+                    carrier_id = record.get("id", "")
+                    hop_count = sum(
+                        1 for hop in history_inventory.connection_hops
+                        if hop.get("carrier_kind") == kind
+                        and hop.get("carrier_id") == carrier_id
+                    )
+                    revision = record.get("revision", "?")
+                    history_selector.addItem(
+                        f"{kind} / {carrier_id} [{status}] rev {revision} / {hop_count} hops",
+                        carrier_id,
+                    )
+        if history_selector.count() == 0:
+            history_selector.addItem("No retired/replaced physical carriers", None)
+        history_selector.setEnabled(False)
+        layout.addRow("Physical carrier history (read-only)", history_selector)
+
         offset_x, offset_y = QDoubleSpinBox(self), QDoubleSpinBox(self)
         for control, key in ((offset_x, "offset_x"), (offset_y, "offset_y")):
             control.setRange(-1000000.0, 1000000.0)
