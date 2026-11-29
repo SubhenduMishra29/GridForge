@@ -7669,3 +7669,36 @@ Verification:
 - Runtime import execution, GUI layer visibility and project save/reopen
   checks remain pending.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Exclude retired physical hops from active signal-loop schedule
+Date: 2026-11-29
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-active-route-schedule-status
+Issue: #1203
+
+Finding:
+- The deterministic signal-loop schedule collected every physical hop ID
+  for a carrier, including hops whose lifecycle was RETIRED or REPLACED.
+- It consequently reported historical-only routes as MAPPED and exposed
+  retired/replaced hop IDs as if they were the current physical route.
+
+Correction:
+- Signal-loop schedule hop_ids now contains only PLANNED and INSTALLED hops.
+- The physical_route_status distinguishes MAPPED, RETIRED and REPLACED;
+  legacy terminal paths without hop records remain UNMAPPED_LEGACY.
+- Cable-core and panel-wire physical schedule rows continue to retain
+  historical hop records and lifecycle status for audit traceability.
+
+Architecture:
+- Read-only Application schedule projection only; Core inventory and
+  persisted physical identities are unchanged.
+- No Qt/UI dependencies, duplicate records or guessed electrical data.
+
+Verification boundary:
+- Source-level review and targeted regression cases added. Tests, imports,
+  CI, GUI and save/reopen were not executed.
+- Issue #1203 remains open pending full lifecycle, cross-canvas and
+  end-to-end circuit acceptance.
+======================================================================
