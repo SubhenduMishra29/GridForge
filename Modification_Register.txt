@@ -7614,3 +7614,48 @@ Verification boundary:
 - Source-level patch only. Tests, imports, CI, Qt GUI and save/reopen were
   not executed. Issue #1203 remains open pending full circuit acceptance.
 ======================================================================
+
+======================================================================
+GridForge V2 — Preserve active SLD layer for direct and draft Simple Wires
+Date: 2026-11-29
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1293-preserve-sld-wire-layer
+Issue: #1293
+
+Finding:
+- WireTool captures the active SLD layer when the source endpoint is
+  acquired, but the direct committed-equipment command did not carry it
+  into Application's persistent SLD projection.
+- DraftConnection already retained layer_id and CommitNetworkHandler
+  included it in committed_connections metadata, but Application's
+  network.commit_draft projection omitted it when constructing
+  AddSLDConnectionCommand. Both paths therefore fell back to "default".
+
+Correction:
+- Added optional, validated presentation_layer_id metadata to reversible
+  Simple Wire create/remove commands and preserved it through inverse
+  command construction.
+- Direct WireTool commits now pass the layer captured at source acquisition.
+- Application's direct Simple Wire pre-commit projection passes the captured
+  presentation layer to AddSLDConnectionCommand.
+- DraftNetwork commit projection now passes the existing DraftConnection
+  layer_id to AddSLDConnectionCommand.
+- The compatibility deletion adapter preserves the existing SLD connection
+  layer in the remove command.
+- Route geometry, layer identity and SLD connection identity remain
+  presentation metadata. Core endpoint identity and electrical topology
+  are unchanged.
+
+Architecture:
+- Core remains unaware of SLD layers and Qt.
+- Application continues to coordinate the Core connection and SLD companion
+  in the originating transaction.
+- SLDConnection remains the persistent presentation owner of layer_id.
+- ui/core/qt.py and package export surfaces require no changes.
+
+Verification:
+- Static source and diff review only at this stage.
+- No tests or CI were run.
+- Python syntax, import integrity, GUI layer visibility and project
+  save/reopen checks remain pending.
+======================================================================
