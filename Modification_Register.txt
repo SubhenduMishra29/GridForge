@@ -7788,3 +7788,39 @@ Verification boundary:
 - Issue #1203 remains open pending full cross-canvas reconciliation and
   end-to-end circuit acceptance.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Read-only Control/Protection consumer reconciliation projection
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Correction:
+- The active Application receiver validator now returns its validated
+  receiver rows after enforcing the existing Control/Protection compatibility
+  rules. Incompatible candidates continue to raise and are rejected.
+- Added an Application read-only API for the active project's validated
+  instrumentation receiver reconciliation.
+- SLD Properties now lists the mapped Control/Protection receiver kind,
+  receiver identity, input identity and compatibility status, including
+  diagnostics where present.
+- The projection uses the canonical signal-to-MeasurementChannel and
+  existing receiver mapping rules. It does not infer relationships from tags,
+  cable routes, list order or descriptions.
+- Updated Modification_Register.txt.
+
+Architecture:
+- Receiver compatibility remains owned by the existing Application service.
+- The new facade is read-only; no Control/Protection mapping mutation or
+  duplicate signal store is introduced.
+- UI consumes a projection and does not access receiver registries directly.
+
+Verification boundary:
+- Source-level changes only. Tests, imports, CI, GUI interaction and
+  save/reopen were not executed.
+- This is consumer visibility, not yet cross-canvas navigation/highlighting.
+  Issue #1203 remains open pending that work and end-to-end circuit acceptance.
+======================================================================
