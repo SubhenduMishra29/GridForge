@@ -5665,6 +5665,71 @@ class Application:
         self._command_manager.clear_history()
         self._revision_service.clear_transitions()
 
+    def _active_instrumentation_wiring_service(self) -> InstrumentationWiringService:
+        """Resolve the wiring mutation authority for the exact active project generation."""
+        lifecycle = self.project_lifecycle
+        if (
+            not lifecycle.has_project
+            or lifecycle.state != "ACTIVE"
+            or lifecycle.context is None
+            or lifecycle.network is None
+        ):
+            raise RuntimeError("Instrumentation wiring mutations require an active project.")
+        service = self._instrumentation_wiring_service
+        if service is None:
+            raise RuntimeError("Application instrumentation wiring service is not configured.")
+        state = service.snapshot_state()
+        if (
+            state.project_id != lifecycle.context.project_id
+            or state.activation_generation != lifecycle.activation_generation
+            or state.network is not lifecycle.network
+        ):
+            raise RuntimeError(
+                "Instrumentation wiring authority is stale for the active project generation."
+            )
+        if not self.supports("instrumentation_wiring.set_inventory"):
+            raise RuntimeError(
+                "Instrumentation wiring mutation command is not registered in the active Application runtime."
+            )
+        return service
+
+    def allocate_instrumentation_wiring_tag(self, record_kind: str):
+        """Prepare a project-policy tag and candidate inventory without mutating the project."""
+        with self._execution_lock:
+            return self._active_instrumentation_wiring_service().allocate_tag(record_kind)
+
+    def add_instrumentation_wiring_record(
+        self, record: Any, *, tag_policy_inventory: Any | None = None
+    ) -> ApplicationResult:
+        """Add one typed physical-wiring record through the canonical Application command path."""
+        with self._execution_lock:
+            service = self._active_instrumentation_wiring_service()
+            command = service.create_add_record_command(
+                record, tag_policy_inventory=tag_policy_inventory,
+            )
+            return self.execute(command)
+
+    def update_instrumentation_wiring_record(self, record: Any) -> ApplicationResult:
+        """Update a wiring record while preserving its stable identity and revision rules."""
+        with self._execution_lock:
+            service = self._active_instrumentation_wiring_service()
+            command = service.create_update_record_command(record)
+            return self.execute(command)
+
+    def retire_instrumentation_terminal_point(self, terminal_point_id: str) -> ApplicationResult:
+        """Retire one terminal point after canonical dependency and lifecycle validation."""
+        with self._execution_lock:
+            service = self._active_instrumentation_wiring_service()
+            command = service.create_retire_terminal_point_command(terminal_point_id)
+            return self.execute(command)
+
+    def retire_instrumentation_terminal_block(self, terminal_block_id: str) -> ApplicationResult:
+        """Atomically retire a terminal block and all active points through Application."""
+        with self._execution_lock:
+            service = self._active_instrumentation_wiring_service()
+            command = service.create_retire_terminal_block_command(terminal_block_id)
+            return self.execute(command)
+
     def read_instrumentation_wiring(self) -> InstrumentationWiringReadModel:
         """Return the detached physical wiring inventory for the active project."""
         lifecycle = self.project_lifecycle
