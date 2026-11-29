@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass, fields, is_dataclass, replace
 from enum import Enum
 from typing import Any
+from uuid import uuid4
 
 from core.application.command import Command
 from core.application.commands.instrumentation_wiring_commands import (
@@ -505,6 +506,10 @@ class InstrumentationWiringService:
         }
         preserved_pairs = set(active_by_pair).intersection(new_pairs)
         added_pairs = [pair for pair in new_pairs if pair not in preserved_pairs]
+        if not supplied_ids:
+            supplied_ids = tuple(
+                f"physical-hop-{uuid4().hex}" for _ in added_pairs
+            )
         if len(supplied_ids) != len(added_pairs):
             raise ValueError(
                 f"Route revision requires exactly {len(added_pairs)} new_hop_ids; "
