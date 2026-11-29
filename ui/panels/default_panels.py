@@ -1063,6 +1063,20 @@ class PropertiesPanelWidget(QWidget):
             result, f"Panel wire {tag.strip()} route ({len(path)} terminals)"
         )
 
+    def _remove_signal_carrier_binding(self, controller: Any, binding_id: str) -> None:
+        """Remove a selected carrier binding only by explicit user action."""
+        try:
+            result = controller.application.remove_instrumentation_signal_carrier_binding(
+                binding_id.strip(),
+            )
+        except (AttributeError, RuntimeError, TypeError, ValueError, KeyError) as exc:
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Signal carrier binding removal rejected: {exc}")
+            return
+        self._apply_instrumentation_wiring_result(
+            result, f"Removed signal carrier binding {binding_id.strip()}"
+        )
+
     def _retire_physical_carrier(self, controller: Any, carrier_kind: str, carrier_id: str) -> None:
         """Retire a selected physical carrier through the canonical Application API."""
         try:
@@ -1381,6 +1395,30 @@ class PropertiesPanelWidget(QWidget):
             )
         )
         layout.addRow(retire_carrier)
+
+        binding_selector = QComboBox(self)
+        binding_selector.setObjectName("SignalCarrierBindingSelector")
+        for binding in route_inventory.signal_bindings if route_inventory is not None else ():
+            if (binding.get("carrier_kind") == revise_kind.currentData()
+                    and binding.get("carrier_id") == revise_id.currentData()):
+                binding_selector.addItem(
+                    f"{binding.get('signal_id', 'Signal')} / {binding.get('id')}",
+                    binding.get("id"),
+                )
+        remove_binding = QPushButton("Remove Selected Signal-to-Carrier Binding", self)
+        remove_binding.setObjectName("RemoveSignalCarrierBinding")
+        remove_binding.setEnabled(binding_selector.currentData() is not None)
+        binding_selector.currentIndexChanged.connect(
+            lambda _=0: remove_binding.setEnabled(binding_selector.currentData() is not None)
+        )
+        remove_binding.clicked.connect(
+            lambda _=False, selector=binding_selector:
+            self._remove_signal_carrier_binding(
+                controller, str(selector.currentData() or ""),
+            )
+        )
+        layout.addRow("Signal carrier bindings (explicit reconciliation)", binding_selector)
+        layout.addRow(remove_binding)
 
         offset_x, offset_y = QDoubleSpinBox(self), QDoubleSpinBox(self)
         for control, key in ((offset_x, "offset_x"), (offset_y, "offset_y")):
