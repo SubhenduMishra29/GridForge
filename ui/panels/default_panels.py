@@ -11,7 +11,10 @@ import logging
 from typing import Any
 
 from core.application.errors import ExecutionError
-from core.model.instrument_wiring import TerminalBlock, TerminalPoint
+from core.model.instrument_wiring import (
+    CarrierKind, CableAssembly, CableCore, PanelWire, PhysicalConnectionHop,
+    TerminalBlock, TerminalPoint, WiringConductorRole, WiringTerminalReference,
+)
 
 from ui.projection.projection_state import EngineeringParameterState, ProjectionState
 from ui.creation.creation_context import CreationContext, CreationDraft
@@ -937,6 +940,105 @@ class PropertiesPanelWidget(QWidget):
             return
         self._apply_instrumentation_wiring_result(result, "Terminal-block retirement")
 
+    @staticmethod
+    def _parse_wiring_terminal_path(raw: str) -> tuple[WiringTerminalReference, ...]:
+        """Parse ordered terminal references entered as equipment|role|label|point-id."""
+        entries = [part.strip() for part in raw.split(";") if part.strip()]
+        if len(entries) < 2:
+            raise ValueError("Enter at least two terminal references separated by semicolons.")
+        references = []
+        for index, entry in enumerate(entries, start=1):
+            fields = [value.strip() for value in entry.split("|")]
+            if len(fields) not in {3, 4} or any(not value for value in fields[:3]):
+                raise ValueError(
+                    f"Terminal {index}: use equipment_id|terminal_role|designation|terminal_point_id; "
+                    "leave the final field empty for an equipment terminal."
+                )
+            references.append(WiringTerminalReference(
+                equipment_id=fields[0], terminal_role=fields[1], designation=fields[2],
+                terminal_point_id=(fields[3] or None) if len(fields) == 4 else None,
+            ))
+        if len({item.canonical_identity for item in references}) != len(references):
+            raise ValueError("A route cannot visit the same physical terminal more than once.")
+        return tuple(references)
+
+    def _add_physical_cable_route(
+        self, controller: Any, tag: str, service: str, cable_type: str,
+        core_role: str, core_tag: str, path_text: str, area_text: str,
+        length_text: str, from_location: str, to_location: str,
+    ) -> None:
+        try:
+            if not tag.strip() or not service.strip():
+                raise ValueError("Cable tag and service are required.")
+            path = self._parse_wiring_terminal_path(path_text)
+            cable_id = f"cable-{uuid4().hex}"
+            core_id = f"cable-core-{uuid4().hex}"
+            cable = CableAssembly(
+                id=cable_id, tag=tag.strip(), service=service.strip(), core_count=1,
+                cable_type=cable_type.strip() or None,
+                cross_section_mm2=float(area_text) if area_text.strip() else None,
+                length_m=float(length_text) if length_text.strip() else None,
+                from_location=from_location.strip() or None,
+                to_location=to_location.strip() or None,
+            )
+            core = CableCore(
+                id=core_id, cable_id=cable_id, core_number=1,
+                role=WiringConductorRole(core_role), terminal_path=path,
+                core_tag=core_tag.strip() or None,
+            )
+            hops = tuple(
+                PhysicalConnectionHop(
+                    id=f"physical-hop-{uuid4().hex}",
+                    from_terminal=path[index], to_terminal=path[index + 1],
+                    carrier_kind=CarrierKind.CABLE_CORE, carrier_id=core_id,
+                )
+                for index in range(len(path) - 1)
+            )
+            result = controller.application.add_instrumentation_wiring_records(
+                (cable, core, *hops)
+            )
+        except (AttributeError, RuntimeError, TypeError, ValueError, KeyError) as exc:
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Cable route rejected: {exc}")
+            return
+        self._apply_instrumentation_wiring_result(
+            result, f"Cable {tag.strip()} route ({len(path)} terminals)"
+        )
+
+    def _add_panel_wire_route(
+        self, controller: Any, tag: str, role: str, path_text: str,
+        area_text: str, colour: str,
+    ) -> None:
+        try:
+            if not tag.strip():
+                raise ValueError("Panel-wire/jumper tag is required.")
+            path = self._parse_wiring_terminal_path(path_text)
+            wire_id = f"panel-wire-{uuid4().hex}"
+            wire = PanelWire(
+                id=wire_id, tag=tag.strip(), role=WiringConductorRole(role),
+                terminal_path=path,
+                cross_section_mm2=float(area_text) if area_text.strip() else None,
+                colour=colour.strip() or None,
+            )
+            hops = tuple(
+                PhysicalConnectionHop(
+                    id=f"physical-hop-{uuid4().hex}",
+                    from_terminal=path[index], to_terminal=path[index + 1],
+                    carrier_kind=CarrierKind.PANEL_WIRE, carrier_id=wire_id,
+                )
+                for index in range(len(path) - 1)
+            )
+            result = controller.application.add_instrumentation_wiring_records(
+                (wire, *hops)
+            )
+        except (AttributeError, RuntimeError, TypeError, ValueError, KeyError) as exc:
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Panel-wire route rejected: {exc}")
+            return
+        self._apply_instrumentation_wiring_result(
+            result, f"Panel wire {tag.strip()} route ({len(path)} terminals)"
+        )
+
     def _add_terminal_block_layout_controls(self, layout: Any, controller: Any, document: Any) -> bool:
         """Expose canonical terminal record editing and persisted SLD layout controls."""
         if len(self._sld_selection_ids) != 1:
@@ -1072,6 +1174,68 @@ class PropertiesPanelWidget(QWidget):
             retire_block.clicked.connect(lambda _=False, bid=block_id:
                 self._retire_terminal_block_record(controller, bid))
             layout.addRow(retire_block)
+
+        # Physical route authoring uses the canonical Core terminal identity
+        # contract. Each semicolon-delimited hop path is committed atomically.
+        layout.addRow(QLabel("Physical cable / core route", self))
+        cable_tag, cable_service = QLineEdit("", self), QLineEdit("INSTRUMENTATION", self)
+        cable_type, core_tag = QLineEdit("", self), QLineEdit("", self)
+        core_role = QComboBox(self)
+        core_role.addItems([item.value for item in WiringConductorRole])
+        core_area, cable_length = QLineEdit("", self), QLineEdit("", self)
+        from_location, to_location = QLineEdit("", self), QLineEdit("", self)
+        cable_path = QLineEdit("", self)
+        cable_path.setPlaceholderText(
+            "equipment_id|role|label| ; TB-ID|terminal-no|designation|point-ID"
+        )
+        cable_path.setToolTip(
+            "Ordered route: equipment_id|terminal_role|designation|terminal_point_id; "
+            "repeat for each intermediate terminal. Use an empty final field for equipment terminals."
+        )
+        for label, control in (
+            ("Cable tag", cable_tag), ("Service", cable_service),
+            ("Cable type", cable_type), ("Core tag", core_tag),
+            ("Core role", core_role), ("Cross-section mm²", core_area),
+            ("Cable length m", cable_length), ("From location", from_location),
+            ("To location", to_location), ("Ordered terminal path", cable_path),
+        ):
+            layout.addRow(label, control)
+        add_cable = QPushButton("Create Cable + Core + Route Hops", self)
+        add_cable.setObjectName("AddPhysicalCableRoute")
+        add_cable.clicked.connect(
+            lambda _=False, tag=cable_tag, service=cable_service, typ=cable_type,
+            ctag=core_tag, role=core_role, area=core_area, length=cable_length,
+            src=from_location, dst=to_location, path=cable_path:
+            self._add_physical_cable_route(
+                controller, tag.text(), service.text(), typ.text(), role.currentText(),
+                ctag.text(), path.text(), area.text(), length.text(), src.text(), dst.text(),
+            )
+        )
+        layout.addRow(add_cable)
+
+        layout.addRow(QLabel("Panel wire / terminal jumper", self))
+        jumper_tag, jumper_area, jumper_colour = QLineEdit("", self), QLineEdit("", self), QLineEdit("", self)
+        jumper_role = QComboBox(self)
+        jumper_role.addItems([item.value for item in WiringConductorRole])
+        jumper_path = QLineEdit("", self)
+        jumper_path.setPlaceholderText(
+            "TB-ID|terminal-no|designation|point-ID; TB-ID|terminal-no|designation|point-ID"
+        )
+        layout.addRow("Jumper tag", jumper_tag)
+        layout.addRow("Conductor role", jumper_role)
+        layout.addRow("Cross-section mm²", jumper_area)
+        layout.addRow("Colour", jumper_colour)
+        layout.addRow("Ordered terminal path", jumper_path)
+        add_jumper = QPushButton("Create Panel Wire / Jumper + Route Hops", self)
+        add_jumper.setObjectName("AddPanelWireRoute")
+        add_jumper.clicked.connect(
+            lambda _=False, tag=jumper_tag, role=jumper_role, area=jumper_area,
+            colour=jumper_colour, path=jumper_path:
+            self._add_panel_wire_route(
+                controller, tag.text(), role.currentText(), path.text(), area.text(), colour.text(),
+            )
+        )
+        layout.addRow(add_jumper)
 
         offset_x, offset_y = QDoubleSpinBox(self), QDoubleSpinBox(self)
         for control, key in ((offset_x, "offset_x"), (offset_y, "offset_y")):
