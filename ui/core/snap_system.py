@@ -804,8 +804,21 @@ class SnapSystem:
         ordinary_candidates: list[tuple[float, int, SnapResult]] = []
 
         for item in tuple(self._registered_items.values()):
-            if callable(getattr(item, "scene", None)) and item.scene() is not self.scene:
-                continue
+            scene_getter = getattr(item, "scene", None)
+            if callable(scene_getter):
+                try:
+                    attached_to_active_scene = scene_getter() is self.scene
+                except (ReferenceError, RuntimeError):
+                    # A graphics wrapper can become invalid while an async
+                    # projection/removal is being reconciled. Treat it as a
+                    # detached candidate and release its movement callback.
+                    attached_to_active_scene = False
+                if not attached_to_active_scene:
+                    # Do not merely skip stale snap anchors: retaining the
+                    # item also retains its Qt signal callback and stale
+                    # terminal identity until some later full scene reset.
+                    self.unregister_item(item)
+                    continue
 
             item_candidates: list[tuple[float, int, SnapResult]] = []
             for candidate in self._get_item_snap_points(item):
