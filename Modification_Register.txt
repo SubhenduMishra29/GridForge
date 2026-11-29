@@ -7268,3 +7268,45 @@ Remaining #1203 acceptance:
   communication safety coverage must be reconciled against #1198–#1201.
 - Keep #1203 open until the remaining engineering acceptance evidence is
   implemented and verified.
+
+GridForge V2 — Detached SLD snap-candidate pruning
+Date: 2026-11-29
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-767-prune-detached-snap-candidates
+Issue: #767 (related visual cleanup scope: #895)
+
+Finding:
+- SnapSystem skipped registered graphics items whose scene no longer matched
+  the active SLD scene, but retained those items in its candidate registry and
+  retained their position_changed signal callbacks.
+- During asynchronous scene reconciliation this left stale terminal-anchor
+  candidates and Qt wrapper references resident until a later full registry
+  clear. The stale item was not eligible for a snap, but its lifecycle was not
+  fully reconciled.
+
+Correction:
+- Object-snap resolution now checks each registered item's active scene
+  attachment before reading snap points.
+- Detached items are immediately unregistered, which also disconnects the
+  movement callback through the existing SnapSystem lifecycle method.
+- Deleted Qt wrappers that raise ReferenceError or RuntimeError while
+  resolving the scene method descriptor or invoking scene() are treated as
+  detached and pruned fail-closed.
+- The same guarded scene-attachment check is used by refresh_item(), preventing
+  movement callbacks from re-registering stale wrappers during asynchronous
+  removal.
+- Active scene items retain the existing canonical snap identity and priority
+  behavior. No screen/scene geometry is promoted into electrical connectivity.
+
+Architecture:
+- UI-only correction in ui/core/snap_system.py; Core and Application topology
+  remain unchanged and authoritative.
+- No Qt import changes; the module continues using ui.core.qt.
+- No __init__.py export changes.
+
+Verification boundary:
+- Source-level diff and lifecycle-path review only. No tests, CI, imports,
+  GUI/pan/zoom interaction or runtime Qt wrapper-deletion scenario executed.
+- Issue #767 remains open pending visual acceptance during active pan and
+  asynchronous equipment deletion. Related issue #895 remains separately open.
+======================================================================
