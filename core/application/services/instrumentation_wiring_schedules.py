@@ -116,8 +116,12 @@ def build_signal_loop_schedule(inventory: InstrumentationWiringInventory) -> tup
     cores = {item.id: item for item in inventory.cores}
     wires = {item.id: item for item in inventory.panel_wires}
     hops_by_carrier: dict[tuple[CarrierKind, str], list[str]] = {}
+    hop_statuses_by_carrier: dict[tuple[CarrierKind, str], list[str]] = {}
     for hop in inventory.connection_hops:
-        hops_by_carrier.setdefault((hop.carrier_kind, hop.carrier_id), []).append(hop.id)
+        key = (hop.carrier_kind, hop.carrier_id)
+        hop_statuses_by_carrier.setdefault(key, []).append(hop.lifecycle_status)
+        if hop.lifecycle_status in {"PLANNED", "INSTALLED"}:
+            hops_by_carrier.setdefault(key, []).append(hop.id)
 
     rows: list[SignalLoopScheduleRow] = []
     for binding in sorted(inventory.signal_bindings, key=lambda item: (item.signal_id, item.id)):
@@ -131,7 +135,19 @@ def build_signal_loop_schedule(inventory: InstrumentationWiringInventory) -> tup
             )
         hop_ids = tuple(sorted(hops_by_carrier.get((binding.carrier_kind, binding.carrier_id), ())))
         if binding.carrier_kind in {CarrierKind.CABLE_CORE, CarrierKind.PANEL_WIRE}:
-            route_status = "MAPPED" if hop_ids else "UNMAPPED_LEGACY" if carrier is not None and len(carrier.terminal_path) >= 2 else "NO_PHYSICAL_ROUTE"
+            statuses = hop_statuses_by_carrier.get((binding.carrier_kind, binding.carrier_id), ())
+            if hop_ids:
+                route_status = "MAPPED"
+            elif "RETIRED" in statuses:
+                route_status = "RETIRED"
+            elif "REPLACED" in statuses:
+                route_status = "REPLACED"
+            else:
+                route_status = (
+                    "UNMAPPED_LEGACY"
+                    if carrier is not None and len(carrier.terminal_path) >= 2
+                    else "NO_PHYSICAL_ROUTE"
+                )
         else:
             route_status = "LOGICAL_OR_FIBRE_CARRIER"
         rows.append(SignalLoopScheduleRow(
