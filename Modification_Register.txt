@@ -18,7 +18,7 @@ Correction:
   invented installed-state claims.
 
 Remaining:
-- SLD Properties controls and carrier selector filtering/read-only projection.
+- Retired-carrier historical detail/read-only projection.
 - Explicit signal-binding retirement/removal workflow and full cross-canvas
   reconciliation.
 - GUI interaction and save/reopen acceptance.
