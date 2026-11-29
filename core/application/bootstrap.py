@@ -149,7 +149,7 @@ def create_application(
     application: Application | None = None
     synchronism_guard: Any = None
 
-    def validate_instrumentation_receivers(candidate_inventory: Any) -> None:
+    def validate_instrumentation_receivers(candidate_inventory: Any) -> tuple[Any, ...]:
         """Validate candidate wiring against the active project's receiver authorities."""
         project_id = instrumentation_wiring_service.project_id or "closed-project"
         mapping = (
