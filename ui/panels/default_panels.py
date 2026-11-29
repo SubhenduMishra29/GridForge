@@ -1279,20 +1279,46 @@ class PropertiesPanelWidget(QWidget):
         revise_kind = QComboBox(self)
         revise_kind.addItem("Cable core", CarrierKind.CABLE_CORE.value)
         revise_kind.addItem("Panel wire / jumper", CarrierKind.PANEL_WIRE.value)
-        revise_id, revise_path = QLineEdit("", self), QLineEdit("", self)
-        revise_id.setPlaceholderText("Existing stable core or panel-wire ID")
+        revise_id, revise_path = QComboBox(self), QLineEdit("", self)
+        revise_id.setObjectName("ExistingPhysicalCarrierSelector")
+        revise_id.setMinimumContentsLength(28)
+        try:
+            route_inventory = controller.application.read_instrumentation_wiring()
+            for record in route_inventory.cores:
+                cable = next(
+                    (item for item in route_inventory.cables if item.get("id") == record.get("cable_id")),
+                    {},
+                )
+                label = (
+                    f"{cable.get('tag', record.get('cable_id', 'Cable'))} / "
+                    f"Core {record.get('core_number', '?')} / "
+                    f"{record.get('core_tag') or record.get('id')}"
+                )
+                revise_id.addItem(label, record.get("id"))
+            for record in route_inventory.panel_wires:
+                revise_id.addItem(
+                    f"Panel wire {record.get('tag', record.get('id'))} / {record.get('id')}",
+                    record.get("id"),
+                )
+        except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
+            revise_id.addItem(f"Carrier inventory unavailable: {exc}", None)
         revise_path.setPlaceholderText(
             "equipment_id|role|designation|point_id; intermediate; destination"
         )
+        revise_path.setToolTip(
+            "Enter the complete ordered route. Existing stable carrier identity is selected above; "
+            "unchanged physical segments retain their hop IDs."
+        )
         layout.addRow("Carrier type", revise_kind)
-        layout.addRow("Carrier ID", revise_id)
+        layout.addRow("Existing carrier", revise_id)
         layout.addRow("Revised ordered terminal path", revise_path)
         revise_route = QPushButton("Revise Existing Route", self)
         revise_route.setObjectName("RevisePhysicalCarrierRoute")
+        revise_route.setEnabled(revise_id.count() > 0 and revise_id.currentData() is not None)
         revise_route.clicked.connect(
             lambda _=False, kind=revise_kind, cid=revise_id, path=revise_path:
             self._revise_physical_carrier_route(
-                controller, str(kind.currentData()), cid.text(), path.text(),
+                controller, str(kind.currentData()), str(cid.currentData() or ""), path.text(),
             )
         )
         layout.addRow(revise_route)
