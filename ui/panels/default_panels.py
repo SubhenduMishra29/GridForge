@@ -1205,8 +1205,8 @@ class PropertiesPanelWidget(QWidget):
         cable_tag, cable_service = QLineEdit("", self), QLineEdit("INSTRUMENTATION", self)
         cable_type, core_specs = QLineEdit("", self), QLineEdit("", self)
         core_specs.setPlaceholderText(
-            "1|SIGNAL|1.5|equipment|role|label|; TB|terminal|label|point#"
-            "2|RETURN|1.5|equipment|role|label|; TB|terminal|label|point"
+            "C1|SIGNAL|RED|equipment|role|label|; TB|terminal|label|point#"
+            "C2|RETURN|BLACK|equipment|role|label|; TB|terminal|label|point"
         )
         core_specs.setToolTip(
             "One row per core, separated by '#'. Each row: core_tag|role|colour|"
