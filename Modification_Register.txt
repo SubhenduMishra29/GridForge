@@ -7824,3 +7824,35 @@ Verification boundary:
 - This is consumer visibility, not yet cross-canvas navigation/highlighting.
   Issue #1203 remains open pending that work and end-to-end circuit acceptance.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — SLD Properties Control/Protection consumer navigation
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Correction:
+- Bound the existing host-composed InstrumentationWiringNavigator into the SLD
+  Properties panel; no duplicate navigation service or Core dependency added.
+- Added an actionable consumer selector populated only from current resolved
+  endpoint identities with physical carrier paths.
+- Opening a consumer delegates to the existing navigator, which revalidates
+  project activation, signal, binding, endpoint, owner and port before opening
+  and refreshing the owning Control/Protection workspace and selecting its
+  canonical UI object.
+- Kept receiver compatibility diagnostics as a separate read-only projection.
+  No signal, endpoint or carrier bindings are mutated by navigation.
+
+Architecture:
+- Application endpoint resolution remains authoritative for consumer identity.
+- Workspace activation, refresh and selection remain UI composition actions.
+- Core remains Qt-free; no electrical connectivity is inferred from selection.
+
+Verification boundary:
+- Source-level implementation only. No tests, imports, CI, GUI interaction or
+  save/reopen verification were performed.
+- Issue #1203 remains open pending full circuit and persistence acceptance.
+======================================================================
