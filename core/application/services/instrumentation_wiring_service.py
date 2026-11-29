@@ -651,7 +651,7 @@ class InstrumentationWiringService:
         current: InstrumentationWiringInventory,
         replacement: InstrumentationWiringInventory,
     ) -> None:
-        """Prevent terminal history deletion and lifecycle reactivation."""
+        """Prevent wiring carrier/terminal history deletion and lifecycle reactivation."""
         transitions = {
             "PLANNED": {"PLANNED", "INSTALLED", "RETIRED", "REPLACED"},
             "INSTALLED": {"INSTALLED", "RETIRED", "REPLACED"},
@@ -661,6 +661,8 @@ class InstrumentationWiringService:
         collections = (
             ("terminal_blocks", "Terminal block"),
             ("terminal_points", "Terminal point"),
+            ("cores", "Cable core"),
+            ("panel_wires", "Panel wire"),
         )
         for field, label in collections:
             previous_by_id = {
