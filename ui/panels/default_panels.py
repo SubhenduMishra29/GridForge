@@ -1469,6 +1469,32 @@ class PropertiesPanelWidget(QWidget):
         history_selector.setEnabled(False)
         layout.addRow("Physical carrier history (read-only)", history_selector)
 
+        # Read-only projection of actual Control/Protection receivers validated
+        # against the active project's canonical MeasurementChannel identities.
+        receiver_selector = QComboBox(self)
+        receiver_selector.setObjectName("InstrumentationReceiverReconciliation")
+        try:
+            receiver_rows = controller.application.read_instrumentation_receiver_reconciliation()
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            receiver_rows = ()
+        for receiver in receiver_rows:
+            status = "COMPATIBLE" if receiver.compatible else "INCOMPATIBLE"
+            diagnostic = "; ".join(receiver.diagnostics)
+            label = (
+                f"{receiver.receiver_kind} / {receiver.receiver_id} / "
+                f"{receiver.input_id} [{status}]"
+            )
+            if diagnostic:
+                label += f" — {diagnostic}"
+            receiver_selector.addItem(label, receiver.receiver_id)
+        if receiver_selector.count() == 0:
+            receiver_selector.addItem(
+                "No mapped Control/Protection consumers for instrumentation signals",
+                None,
+            )
+        receiver_selector.setEnabled(False)
+        layout.addRow("Control/Protection consumers (read-only)", receiver_selector)
+
         offset_x, offset_y = QDoubleSpinBox(self), QDoubleSpinBox(self)
         for control, key in ((offset_x, "offset_x"), (offset_y, "offset_y")):
             control.setRange(-1000000.0, 1000000.0)
