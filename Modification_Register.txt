@@ -7654,8 +7654,14 @@ Architecture:
 - ui/core/qt.py and package export surfaces require no changes.
 
 Verification:
-- Static source and diff review only at this stage.
+- Static diff review confirms the direct and DraftNetwork projection paths
+  pass the captured layer into AddSLDConnectionCommand.
+- Python AST parsing passed for the complete modified Simple Wire command
+  module and the changed WireTool, Application and deletion-adapter call
+  site snippets.
+- Static import review found no new imports; existing package exports and
+  ui/core/qt.py are unchanged.
 - No tests or CI were run.
-- Python syntax, import integrity, GUI layer visibility and project
-  save/reopen checks remain pending.
+- Runtime import execution, GUI layer visibility and project save/reopen
+  checks remain pending.
 ======================================================================
