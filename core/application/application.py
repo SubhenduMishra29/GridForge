@@ -5727,6 +5727,17 @@ class Application:
             command = service.create_update_record_command(record)
             return self.execute(command)
 
+    def revise_instrumentation_carrier_route(
+        self, carrier_kind: Any, carrier_id: str, terminal_path: tuple[Any, ...] | list[Any]
+    ) -> ApplicationResult:
+        """Revise one physical carrier route with retained-hop identity and hop lineage."""
+        with self._execution_lock:
+            service = self._active_instrumentation_wiring_service()
+            command = service.create_update_carrier_route_command(
+                carrier_kind, carrier_id, terminal_path,
+            )
+            return self.execute(command)
+
     def retire_instrumentation_terminal_point(self, terminal_point_id: str) -> ApplicationResult:
         """Retire one terminal point after canonical dependency and lifecycle validation."""
         with self._execution_lock:

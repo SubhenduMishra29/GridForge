@@ -1063,6 +1063,22 @@ class PropertiesPanelWidget(QWidget):
             result, f"Panel wire {tag.strip()} route ({len(path)} terminals)"
         )
 
+    def _revise_physical_carrier_route(
+        self, controller: Any, carrier_kind: str, carrier_id: str, path_text: str,
+    ) -> None:
+        try:
+            path = self._parse_wiring_terminal_path(path_text)
+            result = controller.application.revise_instrumentation_carrier_route(
+                CarrierKind(carrier_kind), carrier_id.strip(), path,
+            )
+        except (AttributeError, RuntimeError, TypeError, ValueError, KeyError) as exc:
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Physical route revision rejected: {exc}")
+            return
+        self._apply_instrumentation_wiring_result(
+            result, f"Revised {carrier_kind} route {carrier_id.strip()}"
+        )
+
     def _add_terminal_block_layout_controls(self, layout: Any, controller: Any, document: Any) -> bool:
         """Expose canonical terminal record editing and persisted SLD layout controls."""
         if len(self._sld_selection_ids) != 1:
@@ -1258,6 +1274,28 @@ class PropertiesPanelWidget(QWidget):
             )
         )
         layout.addRow(add_jumper)
+
+        layout.addRow(QLabel("Revise an existing physical carrier route", self))
+        revise_kind = QComboBox(self)
+        revise_kind.addItem("Cable core", CarrierKind.CABLE_CORE.value)
+        revise_kind.addItem("Panel wire / jumper", CarrierKind.PANEL_WIRE.value)
+        revise_id, revise_path = QLineEdit("", self), QLineEdit("", self)
+        revise_id.setPlaceholderText("Existing stable core or panel-wire ID")
+        revise_path.setPlaceholderText(
+            "equipment_id|role|designation|point_id; intermediate; destination"
+        )
+        layout.addRow("Carrier type", revise_kind)
+        layout.addRow("Carrier ID", revise_id)
+        layout.addRow("Revised ordered terminal path", revise_path)
+        revise_route = QPushButton("Revise Existing Route", self)
+        revise_route.setObjectName("RevisePhysicalCarrierRoute")
+        revise_route.clicked.connect(
+            lambda _=False, kind=revise_kind, cid=revise_id, path=revise_path:
+            self._revise_physical_carrier_route(
+                controller, str(kind.currentData()), cid.text(), path.text(),
+            )
+        )
+        layout.addRow(revise_route)
 
         offset_x, offset_y = QDoubleSpinBox(self), QDoubleSpinBox(self)
         for control, key in ((offset_x, "offset_x"), (offset_y, "offset_y")):
