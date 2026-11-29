@@ -7,7 +7,7 @@ Branch: fix/issue-1203-multicore-cable-bundles
 Correction:
 - Replaced the single-core cable creation form with a multi-core bundle
   authoring operation. Each core has its own stable ID, sequential core
-  number, conductor role, optional core tag and cross-section, and its own
+  number, conductor role, optional core tag and colour, and its own
   ordered terminal path.
 - One CableAssembly declares the exact number of created cores. Every
   adjacent terminal pair in every core route receives a distinct
@@ -17,7 +17,7 @@ Correction:
   aggregate validation and command transaction. A malformed core row or
   invalid route aborts before any records are submitted.
 - Core rows are separated by '#'; each row is
-  core_tag|role|cross_section_mm2|terminal_path. Terminal paths retain the
+  core_tag|role|colour|terminal_path. Terminal paths retain the
   existing semicolon-delimited terminal reference syntax.
 - Existing one-core records and their identities are not migrated or altered.
 
