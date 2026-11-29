@@ -1063,6 +1063,20 @@ class PropertiesPanelWidget(QWidget):
             result, f"Panel wire {tag.strip()} route ({len(path)} terminals)"
         )
 
+    def _retire_physical_carrier(self, controller: Any, carrier_kind: str, carrier_id: str) -> None:
+        """Retire a selected physical carrier through the canonical Application API."""
+        try:
+            result = controller.application.retire_instrumentation_carrier(
+                CarrierKind(carrier_kind), carrier_id.strip(),
+            )
+        except (AttributeError, RuntimeError, TypeError, ValueError, KeyError) as exc:
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Physical carrier retirement rejected: {exc}")
+            return
+        self._apply_instrumentation_wiring_result(
+            result, f"Retired physical carrier {carrier_id.strip()}"
+        )
+
     def _revise_physical_carrier_route(
         self, controller: Any, carrier_kind: str, carrier_id: str, path_text: str,
     ) -> None:
@@ -1295,6 +1309,8 @@ class PropertiesPanelWidget(QWidget):
                 return
             if revise_kind.currentData() == CarrierKind.CABLE_CORE.value:
                 for record in route_inventory.cores:
+                    if record.get("lifecycle_status", "PLANNED") not in {"PLANNED", "INSTALLED"}:
+                        continue
                     cable = next(
                         (item for item in route_inventory.cables if item.get("id") == record.get("cable_id")),
                         {},
@@ -1302,13 +1318,17 @@ class PropertiesPanelWidget(QWidget):
                     label = (
                         f"{cable.get('tag', record.get('cable_id', 'Cable'))} / "
                         f"Core {record.get('core_number', '?')} / "
-                        f"{record.get('core_tag') or record.get('id')}"
+                        f"{record.get('core_tag') or record.get('id')} "
+                        f"[{record.get('lifecycle_status', 'PLANNED')}]"
                     )
                     revise_id.addItem(label, record.get("id"))
             else:
                 for record in route_inventory.panel_wires:
+                    if record.get("lifecycle_status", "PLANNED") not in {"PLANNED", "INSTALLED"}:
+                        continue
                     revise_id.addItem(
-                        f"Panel wire {record.get('tag', record.get('id'))} / {record.get('id')}",
+                        f"Panel wire {record.get('tag', record.get('id'))} / {record.get('id')} "
+                        f"[{record.get('lifecycle_status', 'PLANNED')}]",
                         record.get("id"),
                     )
 
@@ -1340,6 +1360,27 @@ class PropertiesPanelWidget(QWidget):
             )
         )
         layout.addRow(revise_route)
+
+        retire_carrier = QPushButton("Retire Selected Physical Carrier", self)
+        retire_carrier.setObjectName("RetirePhysicalCarrier")
+        retire_carrier.setEnabled(revise_id.currentData() is not None)
+        revise_id.currentIndexChanged.connect(
+            lambda _=0: retire_carrier.setEnabled(revise_id.currentData() is not None)
+        )
+        revise_kind.currentIndexChanged.connect(
+            lambda _=0: retire_carrier.setEnabled(revise_id.currentData() is not None)
+        )
+        retire_carrier.setToolTip(
+            "Retirement preserves carrier and hop history. Active signal bindings must be "
+            "explicitly reconciled before retirement can proceed."
+        )
+        retire_carrier.clicked.connect(
+            lambda _=False, kind=revise_kind, cid=revise_id:
+            self._retire_physical_carrier(
+                controller, str(kind.currentData()), str(cid.currentData() or ""),
+            )
+        )
+        layout.addRow(retire_carrier)
 
         offset_x, offset_y = QDoubleSpinBox(self), QDoubleSpinBox(self)
         for control, key in ((offset_x, "offset_x"), (offset_y, "offset_y")):
