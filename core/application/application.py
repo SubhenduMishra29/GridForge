@@ -5740,6 +5740,13 @@ class Application:
             )
             return self.execute(command)
 
+    def remove_instrumentation_signal_carrier_binding(self, binding_id: str) -> ApplicationResult:
+        """Explicitly remove one signal-to-carrier binding through Application."""
+        with self._execution_lock:
+            service = self._active_instrumentation_wiring_service()
+            command = service.create_remove_signal_carrier_binding_command(binding_id)
+            return self.execute(command)
+
     def retire_instrumentation_carrier(self, carrier_kind: Any, carrier_id: str) -> ApplicationResult:
         """Retire a physical cable core or panel wire through one atomic inventory command."""
         with self._execution_lock:
