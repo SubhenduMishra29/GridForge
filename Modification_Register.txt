@@ -1,3 +1,30 @@
+GridForge V2 — SLD Properties physical cable/core and panel jumper route authoring
+Date: 2026-11-29
+Issue: #1203
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-route-authoring-properties
+
+Correction:
+- Added physical cable/core route authoring to the selected terminal-block
+  Properties inspector. The editor accepts an ordered list of equipment or
+  terminal-point references, including intermediate terminal points.
+- Cable creation commits the CableAssembly, one individually identified
+  CableCore and one PhysicalConnectionHop per adjacent route segment through
+  Application.add_instrumentation_wiring_records() in a single transaction.
+- Added panel-wire/jumper authoring with the same ordered multi-terminal path
+  and atomic per-segment PhysicalConnectionHop creation.
+- Uses typed Core contracts and canonical terminal identities; no graphical
+  line or SLD symbol is treated as physical continuity. Existing aggregate
+  validation rejects invalid terminal references and duplicate tags/IDs.
+- This UI tranche creates one core per cable operation. Multi-core bundle
+  authoring, editing/replacing existing routes, cross-canvas navigation and
+  schedule acceptance remain outstanding.
+
+Verification: source-level reconciliation only. No imports, tests, Qt GUI,
+interaction, or save/reopen checks were executed. Issue #1203 remains open.
+
+======================================================================
+
 GridForge V2 — Atomic physical instrumentation wiring route mutation
 Date: 2026-11-29
 Issue: #1203
