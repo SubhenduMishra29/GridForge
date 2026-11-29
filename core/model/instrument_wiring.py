@@ -990,6 +990,17 @@ class InstrumentationWiringInventory:
             for carrier_id in circuit.s1_carrier_ids + circuit.s2_carrier_ids:
                 if carrier_id not in carrier_by_id:
                     raise ValueError(f"CT secondary circuit '{circuit.id}' references missing carrier '{carrier_id}'.")
+                carrier = carrier_by_id[carrier_id]
+                if carrier.lifecycle_status not in _ACTIVE_LIFECYCLE_STATUSES:
+                    raise ValueError(
+                        f"CT secondary circuit '{circuit.id}' references {carrier.lifecycle_status.lower()} "
+                        f"physical carrier '{carrier_id}'; reconcile the CT circuit before retiring or replacing it."
+                    )
+                if carrier.role not in {WiringConductorRole.SIGNAL, WiringConductorRole.RETURN}:
+                    raise ValueError(
+                        f"CT secondary circuit '{circuit.id}' carrier '{carrier_id}' has conductor role "
+                        f"{carrier.role.value}; only SIGNAL or RETURN conductors may form an S1/S2 route."
+                    )
             for route_name, carrier_ids, source_terminal, target_point_id in (
                 ("S1", circuit.s1_carrier_ids, circuit.s1_terminal, circuit.shorting_s1_terminal_point_id),
                 ("S2", circuit.s2_carrier_ids, circuit.s2_terminal, circuit.shorting_s2_terminal_point_id),
