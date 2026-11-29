@@ -7237,7 +7237,11 @@ Correction:
 - Detached items are immediately unregistered, which also disconnects the
   movement callback through the existing SnapSystem lifecycle method.
 - Deleted Qt wrappers that raise ReferenceError or RuntimeError while
-  resolving scene() are treated as detached and pruned fail-closed.
+  resolving the scene method descriptor or invoking scene() are treated as
+  detached and pruned fail-closed.
+- The same guarded scene-attachment check is used by refresh_item(), preventing
+  movement callbacks from re-registering stale wrappers during asynchronous
+  removal.
 - Active scene items retain the existing canonical snap identity and priority
   behavior. No screen/scene geometry is promoted into electrical connectivity.
 
