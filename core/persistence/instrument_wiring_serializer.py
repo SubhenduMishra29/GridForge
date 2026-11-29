@@ -258,6 +258,13 @@ def deserialize_instrumentation_wiring(data: Mapping[str, Any] | None) -> Instru
 
             ("tag_policy", {"record_kind", "prefix"}, {"separator", "minimum_digits", "next_number"}, "Wiring tag series"),
         )
+        if schema >= 9:
+            _field_contracts = tuple(
+                (name, required | {"lifecycle_status"}, optional - {"lifecycle_status"}, label)
+                if name in {"cores", "panel_wires"}
+                else (name, required, optional, label)
+                for name, required, optional, label in _field_contracts
+            )
         if schema < 4:
             _field_contracts = tuple(item for item in _field_contracts if item[0] != "connection_hops")
         if schema >= 6:
