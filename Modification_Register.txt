@@ -7336,3 +7336,30 @@ Verification boundary:
 - Issue #760 remains open pending representative activation profiles and
   runtime responsiveness acceptance.
 ======================================================================
+
+GridForge V2 — SLD rotation menu parity
+Date: 2026-11-29
+Repository: SubhenduMishra29/GridForge
+Branch: fix/sld-rotation-menu-directions
+Issue: #771
+
+Finding:
+- The canonical action catalog and router already provide R/Shift+R group
+  rotation and E/Q single-symbol rotation. The contextual selection strip
+  already exposes clockwise/counter-clockwise symbol and group controls.
+- The Edit menu exposed only clockwise rotation, hiding the existing
+  counter-clockwise action from menu-driven workflows.
+
+Correction:
+- Added the existing edit.rotate_ccw action to the Edit menu.
+- Displayed R and Shift+R shortcuts for the group rotation menu actions.
+- Reused canonical action IDs and handlers; no new rotation implementation,
+  Core terminal orientation mutation, or alternate command path was added.
+- Existing E/Q single-symbol shortcuts and contextual buttons are unchanged.
+
+Verification boundary:
+- Static source/diff review only. No tests, CI, imports, Qt startup or GUI
+  rotation/wire-selection acceptance was performed.
+- Issue #771 remains open pending 45/90-degree, mirror, wire-anchor and
+  selection-hit-test acceptance in the desktop application.
+======================================================================
