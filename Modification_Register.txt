@@ -1,3 +1,36 @@
+GridForge V2 — Atomic physical instrumentation wiring route mutation
+Date: 2026-11-29
+Issue: #1203
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-atomic-physical-wiring-route
+
+Correction:
+- Added one Application operation for adding a related set of canonical
+  instrumentation wiring records in a single inventory replacement command.
+- The operation supports a cable assembly together with its cable cores,
+  panel wires, and adjacent physical connection hops; record types remain
+  the existing typed Core contracts.
+- All additions are assembled into one candidate inventory before dispatch.
+  Aggregate validation therefore checks stable/global IDs, cable ownership,
+  core numbering, carrier ownership, ordered terminal paths, adjacent hop
+  endpoints, terminal lifecycle and active-project Core terminal resolution
+  as one transaction.
+- Duplicate IDs and unsupported record types are rejected before dispatch.
+  The existing command's stale-inventory precondition, transaction, undo
+  journal and semantic event path remain authoritative.
+- No second wiring graph or new identity scheme was introduced. Measurement
+  Channel and logical signal identities remain distinct from physical carriers.
+
+Remaining:
+- Properties/SLD authoring controls for constructing the route and selecting
+  intermediate terminal points and panel jumpers.
+- Cross-canvas navigation/highlighting and schedule acceptance against the
+  completed route editor.
+- Runtime/import/test/GUI/save-reopen verification not performed.
+- Issue #1203 remains open.
+
+======================================================================
+
 GridForge V2 — BTD/OTD/WTD physical continuity validation
 Date: 2026-11-12
 Issue: #1203
