@@ -439,6 +439,52 @@ class InstrumentationWiringService:
             replace(self._inventory, terminal_blocks=blocks, terminal_points=points)
         )
 
+    def create_retire_carrier_command(
+        self, carrier_kind: Any, carrier_id: str
+    ) -> SetInstrumentationWiringInventoryCommand:
+        """Retire a physical core/wire without deleting its identity or route history.
+
+        Active signal bindings must be explicitly reconciled before retirement;
+        they are never silently removed as a side effect.
+        """
+        from core.model.instrument_wiring import CarrierKind
+
+        if carrier_kind not in {CarrierKind.CABLE_CORE, CarrierKind.PANEL_WIRE}:
+            raise ValueError("Only cable-core and panel-wire carriers can be retired.")
+        if not isinstance(carrier_id, str) or not carrier_id.strip() or carrier_id != carrier_id.strip():
+            raise ValueError("carrier_id must be a canonical non-empty string.")
+        field = "cores" if carrier_kind is CarrierKind.CABLE_CORE else "panel_wires"
+        records = list(getattr(self._inventory, field))
+        matches = [index for index, item in enumerate(records) if item.id == carrier_id]
+        if len(matches) != 1:
+            raise KeyError(f"Physical carrier '{carrier_id}' does not exist uniquely.")
+        index = matches[0]
+        carrier = records[index]
+        if carrier.lifecycle_status not in {"PLANNED", "INSTALLED"}:
+            raise ValueError(f"Physical carrier '{carrier_id}' is already {carrier.lifecycle_status}.")
+        active_bindings = [
+            item.id for item in self._inventory.signal_bindings
+            if item.carrier_kind is carrier_kind and item.carrier_id == carrier_id
+        ]
+        if active_bindings:
+            raise ValueError(
+                f"Cannot retire physical carrier '{carrier_id}' while active signal carrier "
+                f"bindings remain: {', '.join(active_bindings)}. Reconcile those bindings first."
+            )
+        records[index] = replace(
+            carrier, lifecycle_status="RETIRED", revision=carrier.revision + 1,
+        )
+        hops = tuple(
+            replace(item, lifecycle_status="RETIRED", revision=item.revision + 1)
+            if item.carrier_kind is carrier_kind and item.carrier_id == carrier_id
+            and item.lifecycle_status in {"PLANNED", "INSTALLED"}
+            else item
+            for item in self._inventory.connection_hops
+        )
+        return self.create_replace_command(
+            replace(self._inventory, **{field: tuple(records), "connection_hops": hops})
+        )
+
     def create_remove_record_command(self, record_type: type, record_id: str) -> SetInstrumentationWiringInventoryCommand:
         """Prepare a removal; dependent records must be removed before their owner."""
         field = self._record_collection(record_type)
@@ -489,6 +535,10 @@ class InstrumentationWiringService:
             raise KeyError(f"Instrumentation wiring carrier {carrier_id!r} does not exist uniquely.")
         carrier_index = matches[0]
         carrier = records[carrier_index]
+        if carrier.lifecycle_status not in {"PLANNED", "INSTALLED"}:
+            raise ValueError(
+                f"Physical carrier '{carrier_id}' is {carrier.lifecycle_status} and cannot be revised."
+            )
         new_pairs = [
             frozenset((path[index].canonical_identity, path[index + 1].canonical_identity))
             for index in range(len(path) - 1)
