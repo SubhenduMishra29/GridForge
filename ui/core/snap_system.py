@@ -490,6 +490,18 @@ class SnapSystem:
             movement_signal.connect(callback)
             self._movement_callbacks[item_key] = (movement_signal, callback)
 
+    def _is_attached_to_active_scene(self, item: Any) -> bool:
+        """Return whether an item still has a live wrapper attached to this scene."""
+        try:
+            scene_getter = getattr(item, "scene", None)
+            if not callable(scene_getter):
+                return True
+            return scene_getter() is self.scene
+        except (ReferenceError, RuntimeError):
+            # A deleted Qt wrapper may fail while resolving either the method
+            # descriptor or the underlying C++ scene object.
+            return False
+
     def unregister_item(self, item: Any) -> None:
         """Remove one realized item from the canonical snap candidate registry."""
         self._ensure_active()
@@ -515,7 +527,7 @@ class SnapSystem:
         if id(item) not in self._registered_items:
             self.register_item(item)
             return
-        if self.scene is not None and callable(getattr(item, "scene", None)) and item.scene() is not self.scene:
+        if self.scene is not None and not self._is_attached_to_active_scene(item):
             self.unregister_item(item)
             return
         # Anchor positions are read from the item at snap time, so refresh
@@ -804,21 +816,11 @@ class SnapSystem:
         ordinary_candidates: list[tuple[float, int, SnapResult]] = []
 
         for item in tuple(self._registered_items.values()):
-            scene_getter = getattr(item, "scene", None)
-            if callable(scene_getter):
-                try:
-                    attached_to_active_scene = scene_getter() is self.scene
-                except (ReferenceError, RuntimeError):
-                    # A graphics wrapper can become invalid while an async
-                    # projection/removal is being reconciled. Treat it as a
-                    # detached candidate and release its movement callback.
-                    attached_to_active_scene = False
-                if not attached_to_active_scene:
-                    # Do not merely skip stale snap anchors: retaining the
-                    # item also retains its Qt signal callback and stale
-                    # terminal identity until some later full scene reset.
-                    self.unregister_item(item)
-                    continue
+            if not self._is_attached_to_active_scene(item):
+                # Do not merely skip stale snap anchors: retaining the item
+                # also retains its Qt signal callback and terminal identity.
+                self.unregister_item(item)
+                continue
 
             item_candidates: list[tuple[float, int, SnapResult]] = []
             for candidate in self._get_item_snap_points(item):
