@@ -317,6 +317,41 @@ class InstrumentationWiringService:
             raise ValueError(f"Instrumentation wiring record ID {record.id!r} already exists.")
         return self.create_replace_command(replace(base, **{field: records + (record,)}))
 
+    def create_add_records_command(
+        self, records: tuple[Any, ...] | list[Any], *,
+        tag_policy_inventory: InstrumentationWiringInventory | None = None,
+    ) -> SetInstrumentationWiringInventoryCommand:
+        """Prepare one atomic addition of related physical wiring records.
+
+        A cable route commonly introduces a cable, multiple cores or panel
+        wires, and one hop per adjacent terminal pair. Building the candidate
+        inventory before dispatch ensures that no partial route is observable
+        and that all cross-record, terminal, carrier and hop invariants are
+        checked together by the canonical aggregate and replacement command.
+        """
+        if not isinstance(records, (tuple, list)) or not records:
+            raise ValueError("records must be a non-empty tuple or list.")
+        base = self._tag_policy_candidate(tag_policy_inventory)
+        additions: dict[str, list[Any]] = {}
+        seen_ids: set[str] = set()
+        for record in records:
+            field = self._record_collection(record)
+            record_id = getattr(record, "id", None)
+            if not isinstance(record_id, str) or not record_id.strip():
+                raise ValueError("Every instrumentation wiring record must have a stable ID.")
+            if record_id in seen_ids:
+                raise ValueError(f"Duplicate record ID {record_id!r} in atomic wiring addition.")
+            seen_ids.add(record_id)
+            existing = getattr(base, field)
+            if any(item.id == record_id for item in existing):
+                raise ValueError(f"Instrumentation wiring record ID {record_id!r} already exists.")
+            additions.setdefault(field, []).append(record)
+        replacement_fields = {
+            field: getattr(base, field) + tuple(items)
+            for field, items in additions.items()
+        }
+        return self.create_replace_command(replace(base, **replacement_fields))
+
     def create_update_record_command(self, record: Any) -> SetInstrumentationWiringInventoryCommand:
         """Prepare a record update without permitting stable identity replacement."""
         field = self._record_collection(record)
