@@ -969,7 +969,7 @@ class PropertiesPanelWidget(QWidget):
     ) -> None:
         """Create one cable assembly and all declared cores/routes atomically.
 
-        Core rows use: core_tag|role|cross_section_mm2|terminal_path
+        Core rows use: core_tag|role|colour|terminal_path
         Separate core rows with '#'; terminal_path retains the existing
         semicolon-delimited terminal-reference syntax.
         """
@@ -987,9 +987,9 @@ class PropertiesPanelWidget(QWidget):
                 fields = [value.strip() for value in row.split("|", 3)]
                 if len(fields) != 4 or not fields[1] or not fields[3]:
                     raise ValueError(
-                        f"Core {core_number}: use core_tag|role|cross_section_mm2|terminal_path."
+                        f"Core {core_number}: use core_tag|role|colour|terminal_path."
                     )
-                core_tag, role, core_area, path_text = fields
+                core_tag, role, core_colour, path_text = fields
                 if core_tag and core_tag in core_tags:
                     raise ValueError(f"Duplicate core tag '{core_tag}' in cable bundle.")
                 if core_tag:
@@ -999,7 +999,7 @@ class PropertiesPanelWidget(QWidget):
                 core = CableCore(
                     id=core_id, cable_id=cable_id, core_number=core_number,
                     role=WiringConductorRole(role), terminal_path=path,
-                    core_tag=core_tag or None,
+                    core_tag=core_tag or None, colour=core_colour or None,
                 )
                 cores.append(core)
                 hops.extend(
@@ -1209,7 +1209,7 @@ class PropertiesPanelWidget(QWidget):
             "2|RETURN|1.5|equipment|role|label|; TB|terminal|label|point"
         )
         core_specs.setToolTip(
-            "One row per core, separated by '#'. Each row: core_tag|role|cross_section_mm2|"
+            "One row per core, separated by '#'. Each row: core_tag|role|colour|"
             "terminal_path. Terminal path uses semicolon-separated "
             "equipment_id|terminal_role|designation|point_id references."
         )
@@ -1219,7 +1219,7 @@ class PropertiesPanelWidget(QWidget):
             ("Cable tag", cable_tag), ("Service", cable_service),
             ("Cable type", cable_type), ("Cable cross-section mm²", cable_area),
             ("Cable length m", cable_length), ("From location", from_location),
-            ("To location", to_location), ("Core definitions (# separated)", core_specs),
+            ("To location", to_location), ("Core definitions: tag|role|colour|terminal_path (# separated)", core_specs),
         ):
             layout.addRow(label, control)
         add_cable = QPushButton("Create Multi-Core Cable Bundle + Routes", self)
