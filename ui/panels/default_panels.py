@@ -1327,6 +1327,12 @@ class PropertiesPanelWidget(QWidget):
         revise_route = QPushButton("Revise Existing Route", self)
         revise_route.setObjectName("RevisePhysicalCarrierRoute")
         revise_route.setEnabled(revise_id.count() > 0 and revise_id.currentData() is not None)
+        revise_id.currentIndexChanged.connect(
+            lambda _=0: revise_route.setEnabled(revise_id.currentData() is not None)
+        )
+        revise_kind.currentIndexChanged.connect(
+            lambda _=0: revise_route.setEnabled(revise_id.currentData() is not None)
+        )
         revise_route.clicked.connect(
             lambda _=False, kind=revise_kind, cid=revise_id, path=revise_path:
             self._revise_physical_carrier_route(
