@@ -1,3 +1,30 @@
+GridForge V2 — Existing carrier discovery in SLD route revision
+Date: 2026-11-29
+Issue: #1203
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-discovery
+
+Correction:
+- Replaced free-text carrier ID entry with a selector populated from the
+  canonical Application instrumentation wiring read model.
+- Cable-core choices display parent cable tag, core number, optional core tag
+  and stable core ID. Panel-wire choices display wire tag and stable ID.
+- The selected stable ID, not its display label, is passed to the existing
+  Application route revision command. No duplicate carrier inventory or
+  locally cached physical record is introduced.
+- The selector is disabled when the active project inventory cannot be read
+  or contains no eligible cable cores/panel wires.
+
+Remaining:
+- Dedicated carrier retirement, cross-canvas navigation/highlighting,
+  schedule reconciliation and full GUI/save-reopen acceptance remain open.
+  Issue #1203 remains open.
+
+Verification: source-level diff review only; no imports, tests, Qt GUI or
+runtime persistence checks were executed.
+
+======================================================================
+
 GridForge V2 — Existing physical carrier route revision
 Date: 2026-11-29
 Issue: #1203
