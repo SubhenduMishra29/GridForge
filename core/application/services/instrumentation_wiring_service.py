@@ -64,6 +64,12 @@ class InstrumentationWiringService:
         if self._receiver_validator is not None:
             self._receiver_validator(candidate)
 
+    def read_receiver_reconciliation(self) -> tuple[Any, ...]:
+        """Return the active project's validated Control/Protection consumer projection."""
+        if self._receiver_validator is None:
+            return ()
+        return tuple(self._receiver_validator(self._inventory) or ())
+
     @property
     def project_id(self) -> str | None:
         return self._project_id
