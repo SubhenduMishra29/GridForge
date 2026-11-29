@@ -416,6 +416,7 @@ class PropertiesPanelWidget(QWidget):
         self._symbol_variant_details: dict[str, str] = {}
         self._sld_controller: Any | None = None
         self._sld_selection_manager: Any | None = None
+        self._instrumentation_wiring_navigator: Any | None = None
         self._sld_selection_ids: tuple[str, ...] = ()
         self._sld_annotations_cleared = False
         footer = QWidget(self)
@@ -531,6 +532,15 @@ class PropertiesPanelWidget(QWidget):
         self._sld_selection_ids = tuple(
             str(value) for value in selection_manager.get_selected_ids()
         )
+        self._refresh_sld_annotation_controls()
+
+    def bind_instrumentation_wiring_navigator(self, navigator: Any) -> None:
+        """Bind the host-composed, read-only cross-canvas instrumentation navigator."""
+        if navigator is None or not callable(getattr(navigator, "provenance_targets", None)) or not callable(
+            getattr(navigator, "navigate_to_consumer", None)
+        ):
+            raise TypeError("navigator must provide provenance_targets() and navigate_to_consumer().")
+        self._instrumentation_wiring_navigator = navigator
         self._refresh_sld_annotation_controls()
 
     def bind_symbol_review_runtime(self, *, symbol_registry: Any, equipment_registry: Any) -> None:
@@ -1493,7 +1503,60 @@ class PropertiesPanelWidget(QWidget):
                 None,
             )
         receiver_selector.setEnabled(False)
-        layout.addRow("Control/Protection consumers (read-only)", receiver_selector)
+        layout.addRow("Control/Protection compatibility (read-only)", receiver_selector)
+
+        # Navigation targets come from the same exact endpoint resolver used by
+        # SLD route provenance. They are revalidated again on activation.
+        navigator = self._instrumentation_wiring_navigator
+        navigation_selector = QComboBox(self)
+        navigation_selector.setObjectName("InstrumentationConsumerNavigation")
+        navigation_targets: list[dict[str, Any]] = []
+        if navigator is not None:
+            try:
+                provenance = navigator.provenance_targets()
+                navigation_targets = [
+                    dict(target)
+                    for entries in provenance.values()
+                    for target in entries
+                    if isinstance(target, dict)
+                ]
+            except (AttributeError, RuntimeError, TypeError, ValueError):
+                navigation_targets = []
+        navigation_targets.sort(key=lambda target: (
+            str(target.get("target_editor", "")),
+            str(target.get("owner_id", "")),
+            str(target.get("port", "")),
+            str(target.get("signal_id", "")),
+            str(target.get("binding_id", "")),
+        ))
+        for target in navigation_targets:
+            label = str(target.get("label") or "Resolved instrumentation consumer")
+            signal_id = str(target.get("signal_id") or "")
+            navigation_selector.addItem(f"{label} — Signal {signal_id}", target)
+            navigation_selector.setItemData(
+                navigation_selector.count() - 1,
+                str(target.get("detail") or ""),
+                Qt.ItemDataRole.ToolTipRole,
+            )
+        if navigation_selector.count() == 0:
+            navigation_selector.addItem("No resolved physical consumers available", None)
+        navigation_selector.setEnabled(bool(navigation_targets))
+        layout.addRow("Open resolved consumer", navigation_selector)
+        navigate_button = QPushButton("Open Control / Protection Consumer", self)
+        navigate_button.setObjectName("NavigateInstrumentationConsumer")
+        navigate_button.setEnabled(bool(navigation_targets) and navigator is not None)
+        navigation_status = QLabel(
+            "Select a resolved consumer and open its owning workspace." if navigation_targets
+            else "Navigation requires a current, resolved physical signal path.",
+            self,
+        )
+        navigation_status.setWordWrap(True)
+        navigate_button.clicked.connect(
+            lambda _=False, combo=navigation_selector, status=navigation_status:
+                self._navigate_to_instrumentation_consumer(combo, status)
+        )
+        layout.addRow(navigate_button)
+        layout.addRow(navigation_status)
 
         offset_x, offset_y = QDoubleSpinBox(self), QDoubleSpinBox(self)
         for control, key in ((offset_x, "offset_x"), (offset_y, "offset_y")):
@@ -1514,6 +1577,26 @@ class PropertiesPanelWidget(QWidget):
         reset_button.clicked.connect(lambda _=False, bid=block_id: self._reset_terminal_block_layout(bid))
         layout.addRow(apply_button, reset_button)
         return True
+
+    def _navigate_to_instrumentation_consumer(self, selector: QComboBox, status: QLabel) -> None:
+        """Revalidate and navigate to the selected canonical Control/Protection consumer."""
+        navigator = self._instrumentation_wiring_navigator
+        target = selector.currentData()
+        if navigator is None or not isinstance(target, dict):
+            status.setText("No canonical resolved consumer is selected.")
+            return
+        try:
+            result = navigator.navigate_to_consumer(dict(target))
+        except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
+            status.setText(f"Consumer navigation failed: {exc}")
+            return
+        status.setText(str(getattr(result, "message", "Consumer navigation did not return a result.")))
+        status.setProperty("role", "validationSuccess" if getattr(result, "success", False) else "validationError")
+        try:
+            status.style().unpolish(status)
+            status.style().polish(status)
+        except RuntimeError:
+            pass
 
     def _save_terminal_block_layout(
         self, block_id: str, offset_x: float, offset_y: float, visible: bool,
