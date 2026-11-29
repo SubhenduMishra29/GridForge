@@ -5740,6 +5740,12 @@ class Application:
             )
             return self.execute(command)
 
+    def read_instrumentation_receiver_reconciliation(self) -> tuple[Any, ...]:
+        """Read validated Control/Protection consumers of canonical instrumentation signals."""
+        with self._execution_lock:
+            service = self._active_instrumentation_wiring_service()
+            return service.read_receiver_reconciliation()
+
     def remove_instrumentation_signal_carrier_binding(self, binding_id: str) -> ApplicationResult:
         """Explicitly remove one signal-to-carrier binding through Application."""
         with self._execution_lock:
