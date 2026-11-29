@@ -1,3 +1,37 @@
+GridForge V2 — Multi-core physical cable bundle authoring
+Date: 2026-11-29
+Issue: #1203
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-multicore-cable-bundles
+
+Correction:
+- Replaced the single-core cable creation form with a multi-core bundle
+  authoring operation. Each core has its own stable ID, sequential core
+  number, conductor role, optional core tag and colour, and its own
+  ordered terminal path.
+- One CableAssembly declares the exact number of created cores. Every
+  adjacent terminal pair in every core route receives a distinct
+  PhysicalConnectionHop associated with that core.
+- The cable, all cores and all route hops are submitted together through
+  Application.add_instrumentation_wiring_records(), preserving one atomic
+  aggregate validation and command transaction. A malformed core row or
+  invalid route aborts before any records are submitted.
+- Core rows are separated by '#'; each row is
+  core_tag|role|colour|terminal_path. Terminal paths retain the
+  existing semicolon-delimited terminal reference syntax.
+- Existing one-core records and their identities are not migrated or altered.
+
+Remaining:
+- Editing/replacing existing routes in the Properties inspector, route
+  retirement controls, cross-canvas navigation, and schedule reconciliation.
+- GUI interaction and save/reopen acceptance remain outstanding. Issue #1203
+  remains open.
+
+Verification: source-level patch review only; no imports, tests, Qt GUI or
+runtime persistence checks were executed.
+
+======================================================================
+
 GridForge V2 — SLD Properties physical cable/core and panel jumper route authoring
 Date: 2026-11-29
 Issue: #1203
