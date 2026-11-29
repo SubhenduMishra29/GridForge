@@ -176,6 +176,7 @@ def create_application(
                 "Instrumentation receiver reconciliation failed; candidate inventory was rejected: "
                 + details
             )
+        return outcomes
 
     instrumentation_wiring_service.bind_receiver_validator(
         validate_instrumentation_receivers
