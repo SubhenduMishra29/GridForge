@@ -5,12 +5,13 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from uuid import uuid4
 import logging
 from typing import Any
 
 from core.application.errors import ExecutionError
+from core.model.instrument_wiring import TerminalBlock, TerminalPoint
 
 from ui.projection.projection_state import EngineeringParameterState, ProjectionState
 from ui.creation.creation_context import CreationContext, CreationDraft
@@ -857,68 +858,222 @@ class PropertiesPanelWidget(QWidget):
         layout.addRow(add_button)
         self._refresh_inspector_tab_order()
 
-    def _add_terminal_block_layout_controls(
-        self, layout: Any, controller: Any, document: Any,
-    ) -> bool:
-        """Expose persisted SLD layout controls for one canonical terminal selection."""
+    def _apply_instrumentation_wiring_result(self, result: Any, action: str) -> None:
+        if not bool(getattr(result, "success", False)):
+            message = str(getattr(result, "message", "") or f"{action} was rejected.")
+            if self._validation_label is not None:
+                self._validation_label.setText(message)
+            return
+        if self._validation_label is not None:
+            self._validation_label.setText(f"{action} applied.")
+        self._refresh_sld_annotation_controls()
+
+    def _save_terminal_block_record(self, controller: Any, block: Mapping[str, Any],
+            tag: str, location: str, terminal_count: str, terminal_type: str,
+            manufacturer: str, part_number: str, lifecycle_status: str) -> None:
+        try:
+            record = TerminalBlock(
+                id=str(block["id"]), tag=tag, panel_id=str(block["panel_id"]),
+                location=location, terminal_count=int(terminal_count),
+                terminal_type=terminal_type or None, manufacturer=manufacturer or None,
+                part_number=part_number or None, revision=int(block.get("revision", 1)) + 1,
+                lifecycle_status=lifecycle_status,
+            )
+            result = controller.application.update_instrumentation_wiring_record(record)
+        except (AttributeError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Terminal-block update rejected: {exc}")
+            return
+        self._apply_instrumentation_wiring_result(result, "Terminal-block update")
+
+    def _save_terminal_point_record(self, controller: Any, point: Mapping[str, Any],
+            terminal_number: str, designation: str, function: str, side: str,
+            manufacturer_designation: str, lifecycle_status: str) -> None:
+        try:
+            record = TerminalPoint(
+                id=str(point["id"]), terminal_block_id=str(point["terminal_block_id"]),
+                terminal_number=terminal_number, designation=designation, function=function,
+                side=side or None, manufacturer_designation=manufacturer_designation or None,
+                lifecycle_status=lifecycle_status, revision=int(point.get("revision", 1)) + 1,
+            )
+            result = controller.application.update_instrumentation_wiring_record(record)
+        except (AttributeError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Terminal-point update rejected: {exc}")
+            return
+        self._apply_instrumentation_wiring_result(result, "Terminal-point update")
+
+    def _add_terminal_point_record(self, controller: Any, block_id: str,
+            terminal_number: str, designation: str, function: str) -> None:
+        try:
+            if not terminal_number or not designation or not function:
+                raise ValueError("Terminal number, designation and function are required.")
+            record = TerminalPoint(
+                id=f"terminal-point-{uuid4().hex}", terminal_block_id=block_id,
+                terminal_number=terminal_number, designation=designation, function=function,
+            )
+            result = controller.application.add_instrumentation_wiring_record(record)
+        except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Terminal-point creation rejected: {exc}")
+            return
+        self._apply_instrumentation_wiring_result(result, "Terminal point creation")
+
+    def _retire_terminal_point_record(self, controller: Any, point_id: str) -> None:
+        try:
+            result = controller.application.retire_instrumentation_terminal_point(point_id)
+        except (AttributeError, RuntimeError, TypeError, ValueError, KeyError) as exc:
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Terminal-point retirement rejected: {exc}")
+            return
+        self._apply_instrumentation_wiring_result(result, "Terminal-point retirement")
+
+    def _retire_terminal_block_record(self, controller: Any, block_id: str) -> None:
+        try:
+            result = controller.application.retire_instrumentation_terminal_block(block_id)
+        except (AttributeError, RuntimeError, TypeError, ValueError, KeyError) as exc:
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Terminal-block retirement rejected: {exc}")
+            return
+        self._apply_instrumentation_wiring_result(result, "Terminal-block retirement")
+
+    def _add_terminal_block_layout_controls(self, layout: Any, controller: Any, document: Any) -> bool:
+        """Expose canonical terminal record editing and persisted SLD layout controls."""
         if len(self._sld_selection_ids) != 1:
             return False
         selected_id = self._sld_selection_ids[0]
         block_id = None
+        selected_point_id = None
         if selected_id.startswith("__gf_terminal_block__:"):
             block_id = selected_id.split(":", 1)[1]
         elif selected_id.startswith("__gf_terminal_point__:"):
-            point_id = selected_id.split(":", 1)[1]
+            selected_point_id = selected_id.split(":", 1)[1]
             try:
-                inventory = controller.application.read_instrumentation_wiring()
+                read_model = controller.application.read_instrumentation_wiring()
             except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
-                layout.addRow(QLabel(f"Terminal layout unavailable: {exc}", self))
+                layout.addRow(QLabel(f"Terminal editor unavailable: {exc}", self))
                 return True
-            points = tuple(
-                item for item in inventory.terminal_points
-                if str(item.get("id", "")) == point_id
-            )
-            if len(points) != 1:
-                layout.addRow(QLabel(
-                    "Selected terminal point is missing or ambiguous in the active Application inventory.",
-                    self,
-                ))
+            matches = tuple(p for p in read_model.terminal_points if str(p.get("id", "")) == selected_point_id)
+            if len(matches) != 1:
+                layout.addRow(QLabel("Selected terminal point is missing or ambiguous.", self))
                 return True
-            block_id = str(points[0].get("terminal_block_id", ""))
+            block_id = str(matches[0].get("terminal_block_id", ""))
             if not block_id:
-                layout.addRow(QLabel(
-                    "Selected terminal point has no canonical terminal-block identity.",
-                    self,
-                ))
+                layout.addRow(QLabel("Selected terminal point has no terminal-block identity.", self))
                 return True
         if not block_id:
             return False
         try:
-            inventory = controller.application.read_instrumentation_wiring()
-            blocks = tuple(
-                item for item in inventory.terminal_blocks
-                if str(item.get("id", "")) == block_id
-            )
+            read_model = controller.application.read_instrumentation_wiring()
+            blocks = tuple(b for b in read_model.terminal_blocks if str(b.get("id", "")) == block_id)
             if len(blocks) != 1:
-                raise ValueError("Selected terminal block is missing or ambiguous in the active Application inventory.")
-            layouts = document.instrumentation_terminal_block_layouts()
-            values = layouts.get(block_id, {
-                "offset_x": 70.0, "offset_y": 60.0, "visible": True,
-            })
+                raise ValueError("Selected terminal block is missing or ambiguous.")
+            block = blocks[0]
+            points = tuple(p for p in read_model.terminal_points if str(p.get("terminal_block_id", "")) == block_id)
+            values = document.instrumentation_terminal_block_layouts().get(
+                block_id, {"offset_x": 70.0, "offset_y": 60.0, "visible": True}
+            )
         except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
-            layout.addRow(QLabel(f"Terminal layout unavailable: {exc}", self))
+            layout.addRow(QLabel(f"Terminal editor unavailable: {exc}", self))
             return True
 
-        block = blocks[0]
-        layout.addRow(QLabel(
-            f"Terminal block: {block.get('tag', block_id)} · {block_id}", self,
-        ))
-        layout.addRow(QLabel(
-            f"Panel: {block.get('panel_id', '')} · Location: {block.get('location', '')}",
-            self,
-        ))
-        offset_x = QDoubleSpinBox(self)
-        offset_y = QDoubleSpinBox(self)
+        layout.addRow(QLabel(f"Terminal block: {block.get('tag', block_id)} · {block_id}", self))
+        layout.addRow(QLabel(f"Panel: {block.get('panel_id', '')} · Location: {block.get('location', '')}", self))
+        tag = QLineEdit(str(block.get("tag", "")), self)
+        location = QLineEdit(str(block.get("location", "")), self)
+        count = QLineEdit(str(block.get("terminal_count", "")), self)
+        count.setValidator(QIntValidator(1, 1000000, count))
+        terminal_type = QLineEdit(str(block.get("terminal_type") or ""), self)
+        manufacturer = QLineEdit(str(block.get("manufacturer") or ""), self)
+        part_number = QLineEdit(str(block.get("part_number") or ""), self)
+        block_status = QComboBox(self)
+        block_status.addItems(["PLANNED", "INSTALLED"])
+        current_block_status = str(block.get("lifecycle_status", "PLANNED"))
+        block_editable = current_block_status in {"PLANNED", "INSTALLED"}
+        if not block_editable:
+            block_status.addItem(current_block_status)
+            block_status.setEnabled(False)
+        block_status.setCurrentText(current_block_status)
+        for control in (tag, location, count, terminal_type, manufacturer, part_number):
+            control.setEnabled(block_editable)
+        layout.addRow(QLabel("Canonical terminal-block properties", self))
+        for label, control in (("Tag", tag), ("Location", location), ("Terminal count", count),
+                               ("Terminal type", terminal_type), ("Manufacturer", manufacturer),
+                               ("Part number", part_number), ("Lifecycle", block_status)):
+            layout.addRow(label, control)
+        save_block = QPushButton("Apply Terminal Block Changes", self)
+        save_block.setObjectName("ApplyTerminalBlockRecord")
+        save_block.setEnabled(block_editable)
+        save_block.clicked.connect(lambda _=False, b=block, t=tag, loc=location, c=count,
+            typ=terminal_type, maker=manufacturer, part=part_number, status=block_status:
+            self._save_terminal_block_record(controller, b, t.text().strip(), loc.text().strip(),
+                c.text(), typ.text().strip(), maker.text().strip(), part.text().strip(), status.currentText()))
+        layout.addRow(save_block)
+
+        if selected_point_id is not None:
+            selected_points = tuple(p for p in points if str(p.get("id", "")) == selected_point_id)
+            if len(selected_points) != 1:
+                layout.addRow(QLabel("Selected terminal point is missing or ambiguous.", self))
+                return True
+            point = selected_points[0]
+            number = QLineEdit(str(point.get("terminal_number", "")), self)
+            designation = QLineEdit(str(point.get("designation", "")), self)
+            function = QLineEdit(str(point.get("function", "")), self)
+            side = QLineEdit(str(point.get("side") or ""), self)
+            manufacturer_designation = QLineEdit(str(point.get("manufacturer_designation") or ""), self)
+            point_status = QComboBox(self)
+            point_status.addItems(["PLANNED", "INSTALLED"])
+            current_point_status = str(point.get("lifecycle_status", "PLANNED"))
+            point_editable = current_point_status in {"PLANNED", "INSTALLED"}
+            if not point_editable:
+                point_status.addItem(current_point_status)
+                point_status.setEnabled(False)
+            point_status.setCurrentText(current_point_status)
+            for control in (number, designation, function, side, manufacturer_designation):
+                control.setEnabled(point_editable)
+            layout.addRow(QLabel(f"Terminal point: {number.text()} · {selected_point_id}", self))
+            for label, control in (("Terminal number", number), ("Designation", designation),
+                ("Function", function), ("Side", side),
+                ("Manufacturer designation", manufacturer_designation), ("Lifecycle", point_status)):
+                layout.addRow(label, control)
+            save_point = QPushButton("Apply Terminal Point Changes", self)
+            save_point.setObjectName("ApplyTerminalPointRecord")
+            save_point.setEnabled(point_editable)
+            save_point.clicked.connect(lambda _=False, p=point, n=number, d=designation, fn=function,
+                sd=side, md=manufacturer_designation, st=point_status:
+                self._save_terminal_point_record(controller, p, n.text().strip(), d.text().strip(),
+                    fn.text().strip(), sd.text().strip(), md.text().strip(), st.currentText()))
+            layout.addRow(save_point)
+            retire_point = QPushButton("Retire Terminal Point", self)
+            retire_point.setObjectName("RetireTerminalPoint")
+            retire_point.setEnabled(point_editable)
+            retire_point.clicked.connect(lambda _=False, pid=selected_point_id:
+                self._retire_terminal_point_record(controller, pid))
+            layout.addRow(retire_point)
+        else:
+            layout.addRow(QLabel(f"Terminal points in block: {len(points)}", self))
+            new_number, new_designation = QLineEdit("", self), QLineEdit("", self)
+            new_function = QLineEdit("FEED_THROUGH", self)
+            for control in (new_number, new_designation, new_function):
+                control.setEnabled(block_editable)
+            layout.addRow(QLabel("Add terminal point", self))
+            layout.addRow("Terminal number", new_number)
+            layout.addRow("Designation", new_designation)
+            layout.addRow("Function", new_function)
+            add_point = QPushButton("Add Terminal Point", self)
+            add_point.setObjectName("AddTerminalPoint")
+            add_point.setEnabled(block_editable)
+            add_point.clicked.connect(lambda _=False, bid=block_id, n=new_number, d=new_designation, fn=new_function:
+                self._add_terminal_point_record(controller, bid, n.text().strip(), d.text().strip(), fn.text().strip()))
+            layout.addRow(add_point)
+            retire_block = QPushButton("Retire Terminal Block and Active Points", self)
+            retire_block.setObjectName("RetireTerminalBlock")
+            retire_block.setEnabled(block_editable)
+            retire_block.clicked.connect(lambda _=False, bid=block_id:
+                self._retire_terminal_block_record(controller, bid))
+            layout.addRow(retire_block)
+
+        offset_x, offset_y = QDoubleSpinBox(self), QDoubleSpinBox(self)
         for control, key in ((offset_x, "offset_x"), (offset_y, "offset_y")):
             control.setRange(-1000000.0, 1000000.0)
             control.setDecimals(2)
@@ -930,15 +1085,11 @@ class PropertiesPanelWidget(QWidget):
         layout.addRow(visible)
         apply_button = QPushButton("Apply Terminal Layout", self)
         apply_button.setObjectName("ApplyTerminalBlockLayout")
-        apply_button.clicked.connect(
-            lambda _checked=False, bid=block_id, ox=offset_x, oy=offset_y, vis=visible:
-                self._save_terminal_block_layout(bid, ox.value(), oy.value(), vis.isChecked())
-        )
+        apply_button.clicked.connect(lambda _=False, bid=block_id, ox=offset_x, oy=offset_y, vis=visible:
+            self._save_terminal_block_layout(bid, ox.value(), oy.value(), vis.isChecked()))
         reset_button = QPushButton("Reset Terminal Layout", self)
         reset_button.setObjectName("ResetTerminalBlockLayout")
-        reset_button.clicked.connect(
-            lambda _checked=False, bid=block_id: self._reset_terminal_block_layout(bid)
-        )
+        reset_button.clicked.connect(lambda _=False, bid=block_id: self._reset_terminal_block_layout(bid))
         layout.addRow(apply_button, reset_button)
         return True
 
