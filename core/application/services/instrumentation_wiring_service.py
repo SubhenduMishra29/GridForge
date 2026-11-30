@@ -21,6 +21,7 @@ from core.model.instrument_wiring import (
     TerminalBlock, TerminalPoint, TerminalAccessory,
     CTSecondaryCircuitState, CTSecondaryCircuit, VoltageTransformerSecondaryCircuit,
     TerminalAccessoryState, VoltageTransformerKind, VoltageTransformerSecondaryState,
+    VoltageTransformerSecondaryCircuit,
 )
 
 
