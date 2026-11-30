@@ -207,13 +207,7 @@ class InstrumentationWiringService:
             InstrumentationWiringService._validate_terminal_reference(
                 network, circuit.secondary_b_terminal
             )
-            if bool(getattr(transformer, "in_service", False)):
-                if circuit.state is not VoltageTransformerSecondaryState.IN_SERVICE:
-                    raise ValueError(
-                        f"In-service {expected_type} '{circuit.transformer_id}' must have an IN_SERVICE "
-                        "secondary circuit state."
-                    )
-            elif circuit.state is VoltageTransformerSecondaryState.IN_SERVICE:
+            if not bool(getattr(transformer, "in_service", False)) and circuit.state is VoltageTransformerSecondaryState.IN_SERVICE:
                 raise ValueError(
                     f"Out-of-service {expected_type} '{circuit.transformer_id}' cannot have an IN_SERVICE secondary circuit."
                 )
