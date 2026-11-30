@@ -18,6 +18,7 @@ class _ChannelService:
     def __init__(self):
         self.channel = SimpleNamespace(
             id="TEMP-CH-1", signal_type=MeasurementSignalType.TEMPERATURE, unit="degC",
+            scale=2.0, polarity=-1.0,
         )
         self.published = None
 
@@ -114,6 +115,7 @@ def test_publish_requires_matching_attestation_and_uses_trusted_channel_ingress(
         sensor_id="RTD-1", wiring=RTDWiringConfiguration.TWO_WIRE,
         nominal_resistance_ohm=100.0, coefficient_a=0.0039083,
         coefficient_b=-5.775e-7, lead_resistance_correction_ohm=0.0,
+        calibration=TemperatureCalibration("PUB-CAL", 1, offset_c=10.0),
     )
     sample = service.prepare_rtd(
         channel_id="TEMP-CH-1", sensor=sensor, configuration=config,
@@ -125,7 +127,7 @@ def test_publish_requires_matching_attestation_and_uses_trusted_channel_ingress(
 
     assert service.publish(sample, attestation=attestation) == "published"
     assert channels.published[0] == "TEMP-CH-1"
-    assert channels.published[1] == pytest.approx(0.0, abs=1e-6)
+    assert channels.published[1] == pytest.approx(-5.0, abs=1e-6)
     assert channels.published[2]["attestation"] is attestation
 
 
