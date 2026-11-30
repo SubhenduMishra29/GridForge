@@ -284,6 +284,17 @@ class TemperatureInstrument:
             raise ValueError("sensor_input_mappings contains duplicate interface input pins.")
         if any(item.sensor_terminal not in sensor_terms for item in mappings):
             raise ValueError("Every mapped sensor pin must be in sensor_terminals.")
+        if self.input_mode is TemperatureInputMode.DIRECT_SENSOR:
+            if any(item.interface_terminal not in receiver_terms for item in mappings):
+                raise ValueError(
+                    "For DIRECT_SENSOR, each mapping destination must be a declared receiver terminal."
+                )
+        elif self.interface_equipment_id and any(
+            item.interface_terminal.equipment_id != self.interface_equipment_id for item in mappings
+        ):
+            raise ValueError(
+                "For intermediary temperature modes, each mapping destination must belong to interface_equipment_id."
+            )
         if self.sensor_technology is TemperatureSensorTechnology.THERMOCOUPLE and mappings:
             polarities = {item.polarity for item in mappings}
             if None in polarities or polarities != {"POSITIVE", "NEGATIVE"}:
@@ -504,6 +515,28 @@ class TemperatureInstrumentInventory:
         for instrument in self.instruments:
             if instrument.sensor_technology is TemperatureSensorTechnology.THERMOCOUPLE and instrument.sensor_input_mappings and not instrument.thermocouple_type:
                 raise ValueError(f"Temperature instrument '{instrument.id}' has mapped thermocouple pins but no explicit thermocouple_type.")
+            if instrument.sensor_input_mappings:
+                mapped_sensors = {item.sensor_terminal for item in instrument.sensor_input_mappings}
+                expected_sensors = set(instrument.sensor_terminals)
+                if mapped_sensors != expected_sensors:
+                    raise ValueError(
+                        f"Temperature instrument '{instrument.id}' sensor lead mappings must cover every declared sensor terminal exactly once."
+                    )
+                mapped_destinations = {item.interface_terminal for item in instrument.sensor_input_mappings}
+                expected_destinations = set(
+                    instrument.receiver_terminals
+                    if instrument.input_mode is TemperatureInputMode.DIRECT_SENSOR
+                    else next(
+                        (candidate.input_terminals for candidate in self.interfaces
+                         if candidate.id == instrument.interface_equipment_id),
+                        (),
+                    )
+                )
+                if mapped_destinations != expected_destinations:
+                    raise ValueError(
+                        f"Temperature instrument '{instrument.id}' lead mappings must cover every declared "
+                        "receiver or interface input terminal exactly once."
+                    )
             if instrument.interface_equipment_id:
                 interface = interfaces.get(instrument.interface_equipment_id)
                 if interface is None:
