@@ -367,7 +367,7 @@ class InstrumentationWiringService:
             "cables", "cores", "panel_wires", "signals", "signal_bindings", "endpoint_bindings", "connection_hops",
             "terminal_blocks", "terminal_points", "terminal_accessories", "ct_secondary_circuits",
             "voltage_transformer_secondary_circuits",
-        )
+        ):
             if getattr(candidate, field) != getattr(self._inventory, field):
                 raise ValueError("Tag allocation candidate cannot contain record mutations.")
         return candidate
