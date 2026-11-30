@@ -7896,3 +7896,9 @@ Verification boundary:
 - Issue #1203 remains open pending CT/PT, RTD/thermocouple, complete circuit,
   cross-canvas and persistence acceptance.
 ======================================================================
+
+
+Issue #1203 — Temperature-loop lifecycle continuity correction
+- Temperature instrument physical-continuity discovery now excludes cable cores and panel wires whose lifecycle is RETIRED or REPLACED. A historical carrier can no longer satisfy a live sensor-to-receiver route check.
+- PLANNED and INSTALLED carriers remain eligible; the existing role and thermocouple material/type/polarity checks are unchanged.
+- CT shorting/test-disconnect safety validation remains deferred: the current model does not distinguish CT-side and burden-side test-disconnect poles, so a safe interlock cannot yet be proven from the stored topology.
