@@ -72,7 +72,7 @@ def test_registry_requires_matching_core_rtd_identity_and_wiring():
         "profile_id": "RTDP-01", "profile_kind": "RTD",
         "source_id": "RTD-01", "channel_id": "TEMP-01",
         "configuration": {
-            "wiring": "THREE_WIRE", "nominal_resistance_ohm": 100.0,
+            "wiring": "3_WIRE", "nominal_resistance_ohm": 100.0,
             "coefficient_a": 0.0039083, "coefficient_b": -0.0000005775,
             "coefficient_c": 0.0, "lead_resistance_correction_ohm": 0.1,
         },
@@ -82,7 +82,7 @@ def test_registry_requires_matching_core_rtd_identity_and_wiring():
     registry.activate(project_id="P-01", profiles=[profile], network=_Network(sensor), channels={"TEMP-01": channel})
     assert registry.require("RTDP-01").configuration.sensor_id == sensor.id
 
-    invalid = {**profile, "configuration": {**profile["configuration"], "wiring": "TWO_WIRE"}}
+    invalid = {**profile, "configuration": {**profile["configuration"], "wiring": "2_WIRE"}}
     with pytest.raises(AcquisitionProfileRegistryError, match="does not match Core sensor"):
         registry.activate(project_id="P-02", profiles=[invalid], network=_Network(sensor), channels={"TEMP-01": channel})
     assert registry.project_id == "P-01"
