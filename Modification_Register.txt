@@ -7702,3 +7702,44 @@ Verification boundary:
 - Issue #1203 remains open pending full lifecycle, cross-canvas and
   end-to-end circuit acceptance.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Temperature terminal-point identity and validation
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Issue: #1200 (temperature instrumentation)
+
+Finding:
+- Temperature terminal references use the shared WiringTerminalReference
+  contract, but the temperature codec omitted terminal_point_id.
+- TemperatureInstrumentService resolved every temperature terminal as a Core
+  equipment terminal, although terminal-block/terminal-point identity is
+  owned by the active instrumentation wiring inventory.
+- Temperature model uniqueness, receiver matching, sensor mappings and
+  physical continuity used the backward-compatible equipment/role identity,
+  discarding stable terminal-point identity.
+
+Correction:
+- Temperature terminal persistence now writes optional terminal_point_id and
+  accepts legacy schema-1 references without that field.
+- Temperature activation and inventory replacement validate terminal-point
+  references against active TerminalBlock/TerminalPoint records, including
+  ownership, terminal number, designation and PLANNED/INSTALLED lifecycle.
+- Terminal-block references without terminal_point_id fail closed; ordinary
+  Core equipment terminals retain the existing Core Network resolution path.
+- Temperature model uniqueness, receiver matching, sensor/interface mappings
+  and physical-route graph identity now use canonical_identity.
+- Added regression source for terminal-point activation and schema-1
+  round-trip/legacy payload behavior.
+
+Architecture:
+- Core Network remains authoritative for Core equipment terminals.
+- InstrumentationWiringInventory remains authoritative for terminal blocks
+  and terminal points.
+- No duplicate terminal authority or new engineering records introduced.
+
+Verification boundary:
+- Static source integration only. Tests, imports, CI, GUI and project
+  save/reopen were not executed.
+======================================================================
