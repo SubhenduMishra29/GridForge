@@ -466,3 +466,56 @@ def test_temperature_calibration_rejects_invalid_points_uncertainty_and_naive_ti
             calibration_standard="CERT-1", calibrated_at="2026-10-01T09:00:00Z",
             expanded_uncertainty=-0.1,
         )
+
+
+def test_temperature_terminal_point_is_resolved_by_wiring_inventory():
+    from core.model.instrument_wiring import (
+        InstrumentationWiringInventory, TerminalBlock, TerminalPoint,
+    )
+
+    reference = WiringTerminalReference("tb-temp-1", "1", "X1:1", "tp-temp-1")
+    receiver = TemperatureReceiverInput(
+        id="receiver-terminal-point", module_equipment_id="tb-temp-1",
+        channel_designation="1", input_kind=TemperatureReceiverInputKind.ANALOG_CURRENT,
+        terminals=(reference,), engineering_unit="degC",
+    )
+    wiring = InstrumentationWiringInventory(
+        terminal_blocks=(TerminalBlock(
+            id="tb-temp-1", tag="TB-TEMP-1", panel_id="panel-1",
+            location="control panel", terminal_count=1,
+        ),),
+        terminal_points=(TerminalPoint(
+            id="tp-temp-1", terminal_block_id="tb-temp-1",
+            terminal_number="1", designation="X1:1",
+        ),),
+    )
+
+    class CoreNetworkMustNotResolveTerminalBlocks:
+        def get_by_identity(self, identity):
+            raise AssertionError("Terminal-block references must resolve through wiring inventory.")
+
+    TemperatureInstrumentService._validate_inventory(
+        CoreNetworkMustNotResolveTerminalBlocks(),
+        TemperatureInstrumentInventory(receiver_inputs=(receiver,)),
+        wiring,
+    )
+
+
+def test_temperature_terminal_block_reference_requires_stable_point_id():
+    from core.model.instrument_wiring import InstrumentationWiringInventory, TerminalBlock
+
+    reference = WiringTerminalReference("tb-temp-2", "1", "X1:1")
+    receiver = TemperatureReceiverInput(
+        id="receiver-terminal-point-missing-id", module_equipment_id="tb-temp-2",
+        channel_designation="1", input_kind=TemperatureReceiverInputKind.ANALOG_CURRENT,
+        terminals=(reference,), engineering_unit="degC",
+    )
+    wiring = InstrumentationWiringInventory(terminal_blocks=(TerminalBlock(
+        id="tb-temp-2", tag="TB-TEMP-2", panel_id="panel-1",
+        location="control panel", terminal_count=1,
+    ),))
+
+    with pytest.raises(ValueError, match="must carry a stable terminal_point_id"):
+        TemperatureInstrumentService._validate_inventory(
+            object(), TemperatureInstrumentInventory(receiver_inputs=(receiver,)), wiring,
+        )
