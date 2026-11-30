@@ -77,6 +77,10 @@ class AnalogInputConfiguration:
             raise TypeError("kind must be an AnalogInputKind.")
         if not isinstance(self.signal_type, MeasurementSignalType):
             raise TypeError("signal_type must be a MeasurementSignalType.")
+        if self.signal_type is MeasurementSignalType.DIGITAL:
+            raise ValueError("Analog input cannot target a DIGITAL MeasurementChannel.")
+        if self.calibration is not None and not isinstance(self.calibration, AnalogCalibration):
+            raise TypeError("calibration must be an AnalogCalibration when provided.")
         if not isinstance(self.raw_unit, str) or not self.raw_unit.strip():
             raise ValueError("raw_unit must be explicit.")
         if not isinstance(self.engineering_unit, str) or not self.engineering_unit.strip():
