@@ -7951,3 +7951,27 @@ Verification boundary:
 - Source-level change only; no tests, imports, CI, GUI or runtime activation were executed.
 - This is a fail-closed safety boundary, not completed test-disconnect support. Issue #1203 remains open.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Explicit CT test-disconnect pole topology and short-before-open validation
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Correction:
+- CTSecondaryCircuit now records four distinct terminal-point identities: CT-side S1/S2 and burden-side S1/S2.
+- A configured test-disconnect accessory must register all four points, belong to the same terminal block, and declare the S1-through and S2-through pole pairs explicitly.
+- The existing CT shorting accessory must bridge the CT-side S1/S2 points, not the burden-side points.
+- In-service CT declared CLOSED state requires the test-disconnect through contacts CLOSED and CT-side shorting link OPEN.
+- In-service CT declared OPEN state requires the test-disconnect contacts OPEN and CT-side shorting link CLOSED. This encodes the short-before-open / short-maintained-while-isolated state requirement.
+- A test-disconnect accessory reference without complete four-pole topology is rejected by the Core model; a missing accessory is rejected by Application validation.
+- Instrumentation wiring persistence advanced to schema 10. Schemas 2–9 remain accepted; newly introduced pole fields are optional for legacy records. A legacy record referencing a test-disconnect without the new pole identities fails closed during model reconstruction rather than assuming safe wiring.
+
+Verification boundary:
+- Source-level changes only. No tests, imports, CI, Qt GUI, live circuit switching, or save/reopen checks were performed.
+- The model represents two-pole S1/S2 through contacts and CT-side shorting; it does not yet represent manufacturer-specific test-block mechanisms, auxiliary contacts, or interlock sequencing beyond the declared contact state. Validate against the actual test-block schematic before field use.
+- PT/CVT secondary circuit modelling and end-to-end acceptance remain outstanding. Issue #1203 remains open.
+======================================================================
