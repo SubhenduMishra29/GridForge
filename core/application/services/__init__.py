@@ -18,6 +18,10 @@ from .electrical_connection_service import ElectricalConnectionCommandHandlers, 
 from .measurement_channel_service import MeasurementChannelService, MeasurementSampleAttestation
 from .temperature_acquisition_service import (TemperatureCalibration, RTDAcquisitionConfiguration, ThermocoupleAcquisitionConfiguration, PreparedTemperatureSample, TemperatureAcquisitionService)
 from .analog_acquisition_service import (AnalogInputKind, AnalogCalibration, AnalogInputConfiguration, PreparedAnalogSample, AnalogAcquisitionService)
+from .acquisition_profile_registry import (
+    AcquisitionProfileRegistry, AcquisitionProfileRegistryError,
+    RegisteredAcquisitionProfile,
+)
 from .ct_measurement_association_service import CTMeasurementAssociationService
 from .simple_wire_service import SimpleWireConnectionCommandHandlers, SimpleWireConnectionService
 from .phase_domain_conductor_service import PhaseDomainConductorNetworkCommandHandlers, PhaseDomainConductorNetworkService
@@ -43,6 +47,9 @@ __all__ = [
     "AnalogInputConfiguration",
     "PreparedAnalogSample",
     "AnalogAcquisitionService",
+    "AcquisitionProfileRegistry",
+    "AcquisitionProfileRegistryError",
+    "RegisteredAcquisitionProfile",
     "CTMeasurementAssociationService",
     "SimpleWireConnectionCommandHandlers",
     "SimpleWireConnectionService",

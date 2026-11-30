@@ -8466,3 +8466,49 @@ Remaining:
 
 Verification: source-level changes only; no tests, imports, CI, hardware,
 runtime activation or save/reopen checks were executed.
+
+======================================================================
+
+GridForge V2 — Typed project acquisition profile registry
+Date: 2026-11-30
+Issue: #1200
+Branch: feat/issue-1200-typed-acquisition-profile-registry
+
+Correction:
+- Added an Application-owned AcquisitionProfileRegistry. It converts durable
+  ANALOG, RTD and THERMOCOUPLE profile declarations into the existing typed
+  AnalogInputConfiguration, RTDAcquisitionConfiguration and
+  ThermocoupleAcquisitionConfiguration contracts.
+- Candidate profiles are validated as a complete set before registry swap.
+  Duplicate identities, missing channels, channel type/unit mismatch, missing
+  physical sensors, wrong Core equipment type, RTD wiring mismatch and
+  thermocouple type mismatch reject activation without replacing the active
+  registry.
+- Registry snapshot/restore/deactivate supports project transition rollback.
+- Corrected the physical Core equipment path: RTD and Thermocouple are now
+  supported Network members with typed collections/add/remove operations and
+  canonical network DTO type registration.
+- Added RTD/thermocouple Network serialization coverage. RTD terminals are
+  represented as individually owned terminal attributes so the existing
+  canonical ModelDTO terminal extraction can preserve them across save/reopen.
+- Application composition now activates the typed registry after candidate
+  MeasurementChannels, and exposes the registry plus analog/temperature
+  acquisition services on the Application facade.
+- Added prepare_registered / prepare_registered_rtd /
+  prepare_registered_thermocouple entry points so acquisition uses validated
+  active-project typed profiles rather than caller-supplied ad-hoc settings.
+- Added regression-test source for analog typing, channel mismatch, RTD
+  physical identity/wiring, thermocouple type mismatch and registry rollback.
+- No hardware adapters, driver objects, producer attestations or live samples
+  are retained in the registry or project persistence.
+
+Remaining:
+- Profile authoring/CRUD commands and UI/editor integration.
+- Define and validate approved source/profile catalogue conventions and
+  coefficient provenance; no standard coefficient pack is invented.
+- Hardware acquisition adapters, calibration traceability/uncertainty,
+  filtering, diagnostics, stale/freshness and unavailable-sample publication.
+- Issue #1200 remains open.
+
+Verification: source-level review only; no tests, imports, CI, hardware,
+runtime project activation or save/reopen checks were executed.
