@@ -405,7 +405,7 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
                 allowed_point_ids = (
                     set(str(value) for value in scoped_accessory.get("terminal_point_ids", ()))
                     if scoped_accessory_key and scoped_accessory is not None
-                    else None
+                    else set() if scoped_accessory_key else None
                 )
                 for point_id, label in point_labels.items():
                     if allowed_point_ids is None or point_id in allowed_point_ids:
