@@ -317,6 +317,13 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         if self._application is None or self._target_id is None or self._target_kind is None:
             self._status.setText("Select a committed PT or CVT to inspect its physical secondary circuits.")
             self._inventory = None
+            self._records = {}
+            self._editing_id = None
+            self._delete_button.setEnabled(False)
+            self._selector.blockSignals(True)
+            self._selector.clear()
+            self._selector.addItem("New circuit", None)
+            self._selector.blockSignals(False)
             return
         try:
             inventory = self._application.read_instrumentation_wiring()
@@ -329,6 +336,9 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         except (RuntimeError, TypeError, ValueError, AttributeError) as exc:
             self._status.setText(f"Physical wiring inventory unavailable: {exc}")
             self._inventory = None
+            self._records = {}
+            self._editing_id = None
+            self._delete_button.setEnabled(False)
             return
         self._records = {item["id"]: item for item in records}
         selected = self._selector.currentData()
@@ -342,6 +352,8 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         self._selector.blockSignals(False)
         if selected and str(selected) in self._records:
             self._load_selected(self._selector.currentIndex())
+        else:
+            self._load_selected(0)
         self._status.setText(
             f"{self._target_kind} {self._target_id}: {len(records)} physical secondary circuit(s). "
             "Create/update uses registered records; Core inventory validation rejects incomplete or unsafe topology."
