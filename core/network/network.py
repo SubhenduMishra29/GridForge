@@ -74,6 +74,10 @@ class Network:
     @property
     def current_transformers(self) -> tuple[Any, ...]: return self.registry.current_transformers
     @property
+    def rtds(self) -> tuple[Any, ...]: return self.registry.rtds
+    @property
+    def thermocouples(self) -> tuple[Any, ...]: return self.registry.thermocouples
+    @property
     def capacitive_voltage_transformers(self) -> tuple[Any, ...]: return self.registry.capacitive_voltage_transformers
     @property
     def potential_transformers(self) -> tuple[Any, ...]: return self.registry.potential_transformers
