@@ -15,7 +15,7 @@ from core.model.instrument_wiring import (
 )
 from ui.core.qt import (
     QComboBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit,
-    QPushButton, QVBoxLayout, QWidget,
+    QMessageBox, QPushButton, QVBoxLayout, QWidget,
 )
 
 
@@ -92,10 +92,14 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         actions = QHBoxLayout()
         self._new_button = QPushButton("New circuit", self)
         self._save_button = QPushButton("Create circuit", self)
+        self._delete_button = QPushButton("Delete circuit", self)
         self._new_button.clicked.connect(self._new_record)
         self._save_button.clicked.connect(self._save_record)
+        self._delete_button.clicked.connect(self._delete_record)
+        self._delete_button.setEnabled(False)
         actions.addWidget(self._new_button)
         actions.addWidget(self._save_button)
+        actions.addWidget(self._delete_button)
         self._content.addLayout(actions)
 
         self._records_widget = QWidget(self)
@@ -160,6 +164,7 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         if record is None:
             self._editing_id = None
             self._save_button.setText("Create circuit")
+            self._delete_button.setEnabled(False)
             return
         self._editing_id = str(record.get("id", ""))
         self._circuit_id.setText(str(record.get("id", "")))
@@ -181,6 +186,40 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
             value = record.get(source, ())
             self._inputs[key].setText(", ".join(value) if isinstance(value, (tuple, list)) else str(value))
         self._save_button.setText("Update circuit")
+        self._delete_button.setEnabled(True)
+
+    def _delete_record(self) -> None:
+        record_id = self._editing_id
+        if self._application is None or not record_id or record_id not in self._records:
+            self._status.setText("Select an existing PT/CVT secondary circuit before deleting.")
+            return
+        dialog = QMessageBox(self)
+        dialog.setIcon(QMessageBox.Icon.Warning)
+        dialog.setWindowTitle("Delete PT/CVT secondary circuit")
+        dialog.setText(
+            f"Delete circuit {record_id}? The circuit record will be removed. "
+            "Its carrier, terminal and accessory records will not be deleted."
+        )
+        dialog.setInformativeText(
+            "The Application will reject removal if the remaining wiring inventory is invalid."
+        )
+        dialog.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        dialog.setDefaultButton(QMessageBox.StandardButton.No)
+        if dialog.exec() != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            result = self._application.remove_instrumentation_wiring_record(
+                VoltageTransformerSecondaryCircuit, record_id
+            )
+            if not getattr(result, "success", False):
+                raise ValueError(getattr(result, "message", None) or "Application rejected circuit removal.")
+        except (KeyError, RuntimeError, TypeError, ValueError, AttributeError) as exc:
+            self._status.setText(f"PT/CVT circuit removal rejected: {exc}")
+            return
+        self._editing_id = None
+        self._status.setText(f"Removed PT/CVT secondary circuit {record_id}. Physical carrier and accessory records were retained.")
+        self._new_record()
+        self._refresh()
 
     @staticmethod
     def _ids(value: str, label: str) -> tuple[str, ...]:
