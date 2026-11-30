@@ -59,7 +59,7 @@ def test_rtd_rejects_configuration_for_different_sensor_or_wiring():
     config = RTDAcquisitionConfiguration(
         sensor_id="RTD-2", wiring=RTDWiringConfiguration.TWO_WIRE,
         nominal_resistance_ohm=100.0, coefficient_a=0.0039083,
-        coefficient_b=-5.775e-7,
+        coefficient_b=-5.775e-7, lead_resistance_correction_ohm=0.0,
     )
     with pytest.raises(ValueError, match="physical sensor"):
         service.prepare_rtd(
