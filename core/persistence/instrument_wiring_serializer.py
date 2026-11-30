@@ -14,7 +14,7 @@ from core.model.instrument_wiring import (
     CTSecondaryCircuitState, CTSecondaryCircuit,
 )
 
-WIRING_SCHEMA_VERSION = 9
+WIRING_SCHEMA_VERSION = 10
 
 
 class InstrumentationWiringSerializationError(ValueError):
@@ -170,6 +170,10 @@ def serialize_instrumentation_wiring(
                 "shorting_s2_terminal_point_id": item.shorting_s2_terminal_point_id,
                 "secondary_state": item.secondary_state.value,
                 "test_disconnect_accessory_id": item.test_disconnect_accessory_id,
+                "test_disconnect_ct_s1_terminal_point_id": item.test_disconnect_ct_s1_terminal_point_id,
+                "test_disconnect_ct_s2_terminal_point_id": item.test_disconnect_ct_s2_terminal_point_id,
+                "test_disconnect_burden_s1_terminal_point_id": item.test_disconnect_burden_s1_terminal_point_id,
+                "test_disconnect_burden_s2_terminal_point_id": item.test_disconnect_burden_s2_terminal_point_id,
             }
             for item in inventory.ct_secondary_circuits
         ],
@@ -211,7 +215,7 @@ def deserialize_instrumentation_wiring(data: Mapping[str, Any] | None) -> Instru
     if not isinstance(data, Mapping):
         raise InstrumentationWiringSerializationError("Instrumentation wiring payload must be an object.")
     schema = data.get("schema")
-    if isinstance(schema, bool) or schema not in {2, 3, 4, 5, 6, 7, 8, WIRING_SCHEMA_VERSION}:
+    if isinstance(schema, bool) or schema not in {2, 3, 4, 5, 6, 7, 8, 9, WIRING_SCHEMA_VERSION}:
         raise InstrumentationWiringSerializationError(
             f"Unsupported instrumentation wiring schema {schema!r}."
         )
@@ -275,7 +279,9 @@ def deserialize_instrumentation_wiring(data: Mapping[str, Any] | None) -> Instru
             _field_contracts += ((
                 "ct_secondary_circuits",
                 {"id", "ct_id", "phase", "s1_terminal", "s2_terminal", "s1_carrier_ids", "s2_carrier_ids", "shorting_accessory_id", "shorting_s1_terminal_point_id", "shorting_s2_terminal_point_id"},
-                {"secondary_state", "test_disconnect_accessory_id"},
+                {"secondary_state", "test_disconnect_accessory_id",
+                 "test_disconnect_ct_s1_terminal_point_id", "test_disconnect_ct_s2_terminal_point_id",
+                 "test_disconnect_burden_s1_terminal_point_id", "test_disconnect_burden_s2_terminal_point_id"},
                 "CT secondary circuit",
             ),)
 
@@ -408,6 +414,10 @@ def deserialize_instrumentation_wiring(data: Mapping[str, Any] | None) -> Instru
                 shorting_s2_terminal_point_id=item["shorting_s2_terminal_point_id"],
                 secondary_state=CTSecondaryCircuitState(item.get("secondary_state", "UNKNOWN")),
                 test_disconnect_accessory_id=item.get("test_disconnect_accessory_id"),
+                test_disconnect_ct_s1_terminal_point_id=item.get("test_disconnect_ct_s1_terminal_point_id"),
+                test_disconnect_ct_s2_terminal_point_id=item.get("test_disconnect_ct_s2_terminal_point_id"),
+                test_disconnect_burden_s1_terminal_point_id=item.get("test_disconnect_burden_s1_terminal_point_id"),
+                test_disconnect_burden_s2_terminal_point_id=item.get("test_disconnect_burden_s2_terminal_point_id"),
             )
             for item in data.get("ct_secondary_circuits", ())
         )
