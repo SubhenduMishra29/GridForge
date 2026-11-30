@@ -8485,6 +8485,12 @@ Correction:
   thermocouple type mismatch reject activation without replacing the active
   registry.
 - Registry snapshot/restore/deactivate supports project transition rollback.
+- Corrected the physical Core equipment path: RTD and Thermocouple are now
+  supported Network members with typed collections/add/remove operations and
+  canonical network DTO type registration.
+- Added RTD/thermocouple Network serialization coverage. RTD terminals are
+  represented as individually owned terminal attributes so the existing
+  canonical ModelDTO terminal extraction can preserve them across save/reopen.
 - Application composition now activates the typed registry after candidate
   MeasurementChannels, and exposes the registry plus analog/temperature
   acquisition services on the Application facade.
