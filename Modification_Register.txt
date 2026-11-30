@@ -8324,3 +8324,17 @@ Pull request: SubhenduMishra29/GridForge#1297
 
 Verification: source edit and fetch-back only. No tests, imports, CI, runtime,
 GUI or project save/reopen were executed.
+
+======================================================================
+GridForge V2 — Core RTD and thermocouple physical identities
+Date: 2026-11-30
+Status: Implemented on focused branch feat/core-rtd-thermocouple-identities
+
+- Added Core RTD identity with explicit 2-wire, 3-wire and 4-wire terminal-role contracts (A/B, A/B1/B2, A1/A2/B1/B2), owner-bound Terminal objects and configuration validation.
+- Added Core thermocouple identity with explicit positive/negative terminals and declared J/K/T/E/N/R/S/B type enumeration.
+- Registered RTD and Thermocouple as canonical terminal-owning equipment families for EndpointReference and EquipmentType.
+- Extended Terminal role contracts and EndpointReference validation so terminal roles are checked against the owning equipment family.
+- Exported the sensor models and their configuration/type enums through core.model.
+- Added focused model/endpoint regression-test source. Existing Application TemperatureInstrument and TemperatureSensorCircuit contracts remain distinct; this adds physical Core equipment identity only and does not implement acquisition, compensation or calibration.
+
+Verification: source edits and fetch-back only. No tests, imports, CI, runtime, GUI or project save/reopen were executed.
