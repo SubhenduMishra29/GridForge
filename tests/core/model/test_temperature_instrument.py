@@ -537,3 +537,47 @@ def test_temperature_physical_route_does_not_collapse_distinct_terminal_points()
     assert not TemperatureInstrumentService._has_physical_route(
         wiring, (left,), (same_legacy_identity_different_point,),
     )
+
+
+@pytest.mark.parametrize(
+    ("block_changes", "point_changes", "message"),
+    [
+        ({}, {"terminal_block_id": "tb-other"}, "does not match its declared terminal-block reference"),
+        ({}, {"terminal_number": "2"}, "does not match its declared terminal-block reference"),
+        ({}, {"designation": "X2:1"}, "does not match its declared terminal-block reference"),
+        ({"lifecycle_status": "RETIRED"}, {}, "belongs to a non-active terminal block"),
+        ({}, {"lifecycle_status": "RETIRED"}, "is not active"),
+    ],
+)
+def test_temperature_terminal_point_rejects_mismatched_or_inactive_inventory_records(
+    block_changes, point_changes, message,
+):
+    from core.model.instrument_wiring import (
+        InstrumentationWiringInventory, TerminalBlock, TerminalPoint,
+    )
+
+    block_data = {
+        "id": "tb-validate-1", "tag": "TB-VALIDATE-1", "panel_id": "panel-1",
+        "location": "control panel", "terminal_count": 2,
+    }
+    block_data.update(block_changes)
+    point_data = {
+        "id": "tp-validate-1", "terminal_block_id": "tb-validate-1",
+        "terminal_number": "1", "designation": "X1:1",
+    }
+    point_data.update(point_changes)
+    reference = WiringTerminalReference("tb-validate-1", "1", "X1:1", "tp-validate-1")
+    receiver = TemperatureReceiverInput(
+        id="receiver-terminal-point-validation", module_equipment_id="tb-validate-1",
+        channel_designation="1", input_kind=TemperatureReceiverInputKind.ANALOG_CURRENT,
+        terminals=(reference,), engineering_unit="degC",
+    )
+    wiring = InstrumentationWiringInventory(
+        terminal_blocks=(TerminalBlock(**block_data),),
+        terminal_points=(TerminalPoint(**point_data),),
+    )
+
+    with pytest.raises(ValueError, match=message):
+        TemperatureInstrumentService._validate_inventory(
+            object(), TemperatureInstrumentInventory(receiver_inputs=(receiver,)), wiring,
+        )
