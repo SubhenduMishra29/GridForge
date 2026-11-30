@@ -523,7 +523,7 @@ def test_temperature_terminal_block_reference_requires_stable_point_id():
 
 def test_temperature_physical_route_does_not_collapse_distinct_terminal_points():
     left = WiringTerminalReference("tb-route-1", "1", "X1:1", "tp-route-left")
-    right = WiringTerminalReference("sensor-1", "A", "A", "tp-route-right")
+    right = WiringTerminalReference("sensor-1", "A", "A")
     same_legacy_identity_different_point = WiringTerminalReference(
         "tb-route-1", "1", "X1:1", "tp-route-replaced",
     )
