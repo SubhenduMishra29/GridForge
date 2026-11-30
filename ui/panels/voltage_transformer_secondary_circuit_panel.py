@@ -67,24 +67,46 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         self._fused_leg.setObjectName("VoltageTransformerSecondaryFusedLeg")
         self._fused_leg.addItem("A", "A")
         self._fused_leg.addItem("B", "B")
-        self._inputs: dict[str, QLineEdit] = {}
+        self._inputs: dict[str, Any] = {}
+        self._route_inputs: dict[str, QLineEdit] = {}
+        self._carrier_selectors: dict[str, QComboBox] = {}
         form = QFormLayout()
         form.addRow("Existing circuit", self._selector)
         form.addRow("Circuit ID", self._circuit_id)
         form.addRow("Phase", self._phase)
         form.addRow("Declared state", self._state)
         for key, label in self._FIELDS[:2]:
-            field = QLineEdit(self)
-            field.setObjectName("VoltageTransformerSecondary" + key.title())
-            field.setPlaceholderText("Use registered active carrier IDs in physical order")
-            self._inputs[key] = field
-            form.addRow(label, field)
+            route = QLineEdit(self)
+            route.setObjectName("VoltageTransformerSecondary" + key.title())
+            route.setReadOnly(True)
+            route.setPlaceholderText("Add registered carriers in physical order")
+            carrier_selector = QComboBox(self)
+            carrier_selector.setObjectName("VoltageTransformerSecondary" + key.title() + "CarrierSelector")
+            add_carrier = QPushButton("Add", self)
+            remove_carrier = QPushButton("Remove last", self)
+            add_carrier.clicked.connect(
+                lambda _=False, route_key=key: self._append_route_carrier(route_key)
+            )
+            remove_carrier.clicked.connect(
+                lambda _=False, route_key=key: self._remove_route_carrier(route_key)
+            )
+            route_row = QWidget(self)
+            route_layout = QHBoxLayout(route_row)
+            route_layout.setContentsMargins(0, 0, 0, 0)
+            route_layout.addWidget(carrier_selector)
+            route_layout.addWidget(add_carrier)
+            route_layout.addWidget(remove_carrier)
+            route_layout.addWidget(route)
+            self._inputs[key] = route
+            self._route_inputs[key] = route
+            self._carrier_selectors[key] = carrier_selector
+            form.addRow(label, route_row)
         form.addRow("Fused leg", self._fused_leg)
         for key, label in self._FIELDS[2:]:
-            field = QLineEdit(self)
-            field.setObjectName("VoltageTransformerSecondary" + key.title())
-            self._inputs[key] = field
-            form.addRow(label, field)
+            selector = QComboBox(self)
+            selector.setObjectName("VoltageTransformerSecondary" + key.title())
+            self._inputs[key] = selector
+            form.addRow(label, selector)
         editor = QWidget(self)
         editor.setLayout(form)
         self._content.addWidget(editor)
@@ -153,8 +175,11 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         self._phase.clear()
         self._state.setCurrentIndex(0)
         self._fused_leg.setCurrentIndex(0)
-        for field in self._inputs.values():
-            field.clear()
+        for key, field in self._inputs.items():
+            if key in self._route_inputs:
+                field.clear()
+            else:
+                field.setCurrentIndex(0)
         self._save_button.setText("Create circuit")
         self._status.setText("Enter exact registered carrier, terminal-point and accessory IDs. Core validates the complete topology.")
 
@@ -184,7 +209,17 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         }
         for key, source in mapping.items():
             value = record.get(source, ())
-            self._inputs[key].setText(", ".join(value) if isinstance(value, (tuple, list)) else str(value))
+            if key in self._route_inputs:
+                route_ids = tuple(value) if isinstance(value, (tuple, list)) else ()
+                self._route_inputs[key].setText(", ".join(str(item) for item in route_ids))
+            else:
+                selected_id = str(value or "")
+                selector = self._inputs[key]
+                index = selector.findData(selected_id)
+                if index < 0 and selected_id:
+                    selector.addItem(f"Unavailable reference: {selected_id}", selected_id)
+                    index = selector.count() - 1
+                selector.setCurrentIndex(max(0, index))
         self._save_button.setText("Update circuit")
         self._delete_button.setEnabled(True)
 
@@ -260,6 +295,123 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
             terminal_point_id=item.get("terminal_point_id"),
         )
 
+    def _populate_inventory_selectors(self) -> None:
+        """Populate authoring choices only from the current canonical inventory."""
+        if self._inventory is None:
+            return
+        raw_carriers = (
+            [(item, "CABLE CORE") for item in self._inventory.cores]
+            + [(item, "PANEL WIRE") for item in self._inventory.panel_wires]
+        )
+        carrier_counts: dict[str, int] = {}
+        for item, _kind in raw_carriers:
+            carrier_id = str(item.get("id", "")).strip()
+            if carrier_id:
+                carrier_counts[carrier_id] = carrier_counts.get(carrier_id, 0) + 1
+        active_carriers = []
+        for item, kind in raw_carriers:
+            carrier_id = str(item.get("id", "")).strip()
+            if (
+                carrier_id
+                and carrier_counts.get(carrier_id) == 1
+                and item.get("lifecycle_status", "PLANNED") in {"PLANNED", "INSTALLED"}
+            ):
+                tag = item.get("tag") or item.get("core_tag") or carrier_id
+                active_carriers.append((carrier_id, f"{kind} · {tag} · {carrier_id}"))
+        for selector in self._carrier_selectors.values():
+            selector.clear()
+            selector.addItem("Select registered active carrier", None)
+            for carrier_id, label in sorted(active_carriers, key=lambda item: (item[1], item[0])):
+                selector.addItem(label, carrier_id)
+
+        active_points = [
+            item for item in self._inventory.terminal_points
+            if item.get("lifecycle_status", "PLANNED") in {"PLANNED", "INSTALLED"}
+        ]
+        active_points.sort(key=lambda item: (
+            str(item.get("terminal_block_id", "")),
+            str(item.get("terminal_number", "")),
+            str(item.get("id", "")),
+        ))
+        point_labels = {
+            str(item.get("id")): (
+                f"{item.get('terminal_block_id')} / {item.get('terminal_number')} · "
+                f"{item.get('designation')} · {item.get('id')}"
+            )
+            for item in active_points if item.get("id")
+        }
+        active_accessories = [
+            item for item in self._inventory.terminal_accessories
+            if item.get("state") != "REMOVED"
+        ]
+        accessory_by_id = {
+            str(item.get("id", "")): item
+            for item in active_accessories if item.get("id")
+        }
+        selector_contract = {
+            "a_destination": ("point", None),
+            "b_destination": ("point", None),
+            "fuse_accessory": ("accessory", "FUSE_LINK"),
+            "fuse_input": ("point", None),
+            "fuse_output": ("point", None),
+            "earth_accessory": ("accessory", "EARTH_LINK"),
+            "earth_secondary": ("point", None),
+            "earth_pe": ("point", None),
+        }
+        for key, (kind, accessory_kind) in selector_contract.items():
+            selector = self._inputs[key]
+            selected = selector.currentData()
+            selector.clear()
+            selector.addItem(
+                "Select registered terminal point" if kind == "point"
+                else f"Select registered {accessory_kind.lower().replace('_', ' ')}",
+                None,
+            )
+            if kind == "point":
+                for point_id, label in point_labels.items():
+                    selector.addItem(label, point_id)
+            else:
+                for accessory_id, item in sorted(accessory_by_id.items()):
+                    if str(item.get("kind", "")).upper() != accessory_kind:
+                        continue
+                    selector.addItem(
+                        f"{item.get('tag', accessory_id)} · {accessory_id}",
+                        accessory_id,
+                    )
+            index = selector.findData(selected)
+            if index >= 0:
+                selector.setCurrentIndex(index)
+
+    def _append_route_carrier(self, route_key: str) -> None:
+        route = self._route_inputs.get(route_key)
+        selector = self._carrier_selectors.get(route_key)
+        carrier_id = selector.currentData() if selector is not None else None
+        if route is None or not isinstance(carrier_id, str) or not carrier_id.strip():
+            self._status.setText("Select a registered active carrier before adding it to the route.")
+            return
+        current = tuple(part.strip() for part in route.text().split(",") if part.strip())
+        if carrier_id in current:
+            self._status.setText(f"Carrier {carrier_id} is already present in this route.")
+            return
+        route.setText(", ".join((*current, carrier_id)))
+        self._status.setText(f"Added carrier {carrier_id} to the ordered {route_key} route.")
+
+    def _remove_route_carrier(self, route_key: str) -> None:
+        route = self._route_inputs.get(route_key)
+        if route is None:
+            return
+        current = tuple(part.strip() for part in route.text().split(",") if part.strip())
+        if current:
+            route.setText(", ".join(current[:-1]))
+            self._status.setText(f"Removed the final carrier from the ordered {route_key} route.")
+
+    @staticmethod
+    def _selected_reference(selector: QComboBox, label: str) -> str:
+        value = selector.currentData()
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"Select a registered {label}.")
+        return value.strip()
+
     def _save_record(self) -> None:
         if self._application is None or not self._target_id or self._target_kind not in {"PT", "CVT"}:
             self._status.setText("Select a committed PT or CVT in an active project first.")
@@ -281,15 +433,15 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
                 secondary_b_terminal=self._source_terminal(b_ids, role_b),
                 a_carrier_ids=a_ids,
                 b_carrier_ids=b_ids,
-                a_destination_terminal_point_id=self._inputs["a_destination"].text().strip(),
-                b_destination_terminal_point_id=self._inputs["b_destination"].text().strip(),
+                a_destination_terminal_point_id=self._selected_reference(self._inputs["a_destination"], "A destination terminal point"),
+                b_destination_terminal_point_id=self._selected_reference(self._inputs["b_destination"], "B destination terminal point"),
                 fused_leg=str(self._fused_leg.currentData()),
-                fuse_accessory_id=self._inputs["fuse_accessory"].text().strip(),
-                fuse_input_terminal_point_id=self._inputs["fuse_input"].text().strip(),
-                fuse_output_terminal_point_id=self._inputs["fuse_output"].text().strip(),
-                earth_accessory_id=self._inputs["earth_accessory"].text().strip(),
-                earth_secondary_terminal_point_id=self._inputs["earth_secondary"].text().strip(),
-                earth_pe_terminal_point_id=self._inputs["earth_pe"].text().strip(),
+                fuse_accessory_id=self._selected_reference(self._inputs["fuse_accessory"], "fuse-link accessory"),
+                fuse_input_terminal_point_id=self._selected_reference(self._inputs["fuse_input"], "fuse input terminal point"),
+                fuse_output_terminal_point_id=self._selected_reference(self._inputs["fuse_output"], "fuse output terminal point"),
+                earth_accessory_id=self._selected_reference(self._inputs["earth_accessory"], "earth-link accessory"),
+                earth_secondary_terminal_point_id=self._selected_reference(self._inputs["earth_secondary"], "earthed secondary terminal point"),
+                earth_pe_terminal_point_id=self._selected_reference(self._inputs["earth_pe"], "protective-earth terminal point"),
                 state=VoltageTransformerSecondaryState(str(self._state.currentData())),
             )
             if self._editing_id is not None and circuit_id != self._editing_id:
@@ -328,6 +480,7 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         try:
             inventory = self._application.read_instrumentation_wiring()
             self._inventory = inventory
+            self._populate_inventory_selectors()
             records = tuple(
                 item for item in inventory.voltage_transformer_secondary_circuits
                 if item.get("transformer_id") == self._target_id
