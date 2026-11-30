@@ -75,7 +75,12 @@ class TemperatureCalibration:
 
 @dataclass(frozen=True, slots=True)
 class RTDAcquisitionConfiguration:
-    """Callendar–Van Dusen and lead-compensation parameters for one RTD."""
+    """Callendar–Van Dusen parameters for one RTD.
+
+    lead_resistance_correction_ohm is the total lead resistance for 2-wire,
+    the measured residual mismatch after 3-wire compensation for 3-wire, and
+    exactly zero for 4-wire. It is never inferred from wiring configuration.
+    """
 
     sensor_id: str
     wiring: RTDWiringConfiguration
@@ -95,6 +100,8 @@ class RTDAcquisitionConfiguration:
             raise TypeError("RTD wiring must be an RTDWiringConfiguration.")
         if _finite(self.nominal_resistance_ohm, "nominal resistance") <= 0:
             raise ValueError("RTD nominal resistance must be positive.")
+        if _finite(self.coefficient_a, "coefficient_a") == 0:
+            raise ValueError("RTD Callendar–Van Dusen coefficient_a cannot be zero.")
         for name in ("coefficient_a", "coefficient_b", "coefficient_c",
                      "lead_resistance_correction_ohm", "minimum_temperature_c",
                      "maximum_temperature_c"):
@@ -220,6 +227,8 @@ class TemperatureAcquisitionService:
             raise ValueError("Thermocouple acquisition configuration does not match physical sensor identity/type.")
         measured = _finite(measured_emf_mv, "measured thermocouple EMF")
         cold_junction = _finite(cold_junction_temperature_c, "cold-junction temperature")
+        if not configuration.minimum_temperature_c <= cold_junction <= configuration.maximum_temperature_c:
+            raise ValueError("Cold-junction temperature is outside the configured thermocouple profile range.")
         reference_emf = _polynomial(configuration.temperature_to_emf_coefficients, cold_junction)
         hot_junction = _polynomial(configuration.emf_to_temperature_coefficients, measured + reference_emf)
         if not configuration.minimum_temperature_c <= hot_junction <= configuration.maximum_temperature_c:
