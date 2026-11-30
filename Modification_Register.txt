@@ -8218,9 +8218,12 @@ Correction:
   for unresolved routes.
 - Receiver compatibility remains independently validated; no receiver
   compatibility rule or Core identity was weakened or inferred.
+- Added regression cases for unresolved Control/Protection endpoint retention,
+  exclusion from resolved-only provenance and project-activation race rejection.
 
 Verification boundary:
-- Source-level change only. No tests, imports, CI, Qt GUI interaction,
-  active-project retirement/reconciliation or save/reopen checks were run.
+- Source-level change only. Regression tests were added but not executed;
+  no imports, CI, Qt GUI interaction, active-project retirement/reconciliation
+  or save/reopen checks were run.
 - PR #1296 remains draft and Issue #1203 remains open.
 ======================================================================
