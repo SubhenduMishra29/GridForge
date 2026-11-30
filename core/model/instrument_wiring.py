@@ -1121,11 +1121,14 @@ class InstrumentationWiringInventory:
                         continue
                     left_points = {item.terminal_point_id for item in (left.terminal_path[0], left.terminal_path[-1])}
                     right_points = {item.terminal_point_id for item in (right.terminal_path[0], right.terminal_path[-1])}
-                    if (
-                        route_name == circuit.fused_leg and not fuse_used
-                        and {circuit.fuse_input_terminal_point_id, circuit.fuse_output_terminal_point_id}
-                        <= left_points | right_points
-                    ):
+                    input_point, output_point = (
+                        circuit.fuse_input_terminal_point_id, circuit.fuse_output_terminal_point_id
+                    )
+                    fuse_crosses_gap = (
+                        (input_point in left_points and output_point in right_points)
+                        or (output_point in left_points and input_point in right_points)
+                    )
+                    if route_name == circuit.fused_leg and not fuse_used and fuse_crosses_gap:
                         fuse_used = True
                         continue
                     raise ValueError(f"PT/CVT secondary route {route_name} '{circuit.id}' is discontinuous between physical carriers.")
