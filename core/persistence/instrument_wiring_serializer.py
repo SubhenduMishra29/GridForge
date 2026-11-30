@@ -346,7 +346,7 @@ def deserialize_instrumentation_wiring(data: Mapping[str, Any] | None) -> Instru
                         "s1_carrier_ids", "s2_carrier_ids", "shorting_accessory_id",
                         "shorting_s1_terminal_point_id", "shorting_s2_terminal_point_id",
                     },
-                    optional={"secondary_state", "test_disconnect_accessory_id"},
+                    optional={"secondary_state", "test_disconnect_accessory_id", "test_disconnect_ct_s1_terminal_point_id", "test_disconnect_ct_s2_terminal_point_id", "test_disconnect_burden_s1_terminal_point_id", "test_disconnect_burden_s2_terminal_point_id"},
                     label="CT secondary circuit",
                 )
                 _terminal_from_dict(item["s1_terminal"], schema=schema)
