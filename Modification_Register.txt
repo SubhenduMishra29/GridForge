@@ -8447,16 +8447,19 @@ Correction:
 - Project save/load now carries acquisition profile records and validates each
   profile's MeasurementChannel reference against the same project's channel
   definitions.
+- Project activation installs the loaded declarative profile set; transition
+  rollback restores the prior set, and save sources the active project's
+  profiles so a subsequent save does not erase restored records.
 - Added regression-test source for codec round-trip, duplicate identities,
-  non-durable values and schema migration.
+  non-durable values, project-local channel references and schema migration.
 
 Remaining:
-- Application-owned profile registry and command/lifecycle integration.
+- Engineer-facing profile authoring/CRUD and an Application-owned typed profile
+  registry.
 - Rehydrate typed AnalogInputConfiguration, RTDAcquisitionConfiguration and
   ThermocoupleAcquisitionConfiguration only after the corresponding Core
   sensor/channel identities are active and validated.
-- Project save must source active profiles from that registry; project
-  activation/rollback must atomically replace and restore it.
+- Validate profile-to-physical-sensor identity and equipment type at activation.
 - Approved RTD/thermocouple coefficient packs, hardware adapters, calibration
   traceability/uncertainty, filtering, diagnostics and freshness remain open.
 - Issue #1200 remains open.
