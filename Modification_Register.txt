@@ -8139,3 +8139,33 @@ Verification boundary:
   active-project delete operation, event delivery or save/reopen checks ran.
 - Issue #1203 remains open pending full circuit lifecycle and end-to-end acceptance.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — PT/CVT secondary circuit engineering schedule
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Correction:
+- Extended InstrumentationWiringSchedulesReadModel with a dedicated
+  voltage_transformer_secondary_schedule collection.
+- Schedule rows are derived from the detached canonical instrumentation
+  wiring snapshot and include transformer kind/identity, phase, winding
+  terminal identities, ordered A/B carrier summaries, destination terminal
+  points, fused leg, fuse accessory state/pole topology, and the declared
+  secondary earth/PE points and accessory state.
+- Carrier and terminal-point details are resolved from the same inventory
+  snapshot; missing optional schedule details remain None rather than being
+  inferred. The schedule builder is read-only and does not mutate Core.
+- PT/CVT Properties authoring controls already present in this branch are
+  retained: create/update/delete circuit records through Application; the
+  panel requires existing carrier, terminal-point and accessory records.
+
+Verification boundary:
+- Source-level review only. No tests, imports, CI, Qt GUI interaction,
+  active-project schedule generation or save/reopen checks were performed.
+- PR #1296 remains draft; Issue #1203 remains open.
+======================================================================
