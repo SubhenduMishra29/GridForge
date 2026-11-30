@@ -157,6 +157,10 @@ class NetworkRegistry:
     @property
     def current_transformers(self) -> tuple[Any, ...]: return self._typed("current_transformer")
     @property
+    def rtds(self) -> tuple[Any, ...]: return self._typed("rtd")
+    @property
+    def thermocouples(self) -> tuple[Any, ...]: return self._typed("thermocouple")
+    @property
     def potential_transformers(self) -> tuple[Any, ...]: return self._typed("potential_transformer")
     @property
     def capacitive_voltage_transformers(self) -> tuple[Any, ...]: return self._typed("capacitive_voltage_transformer")
