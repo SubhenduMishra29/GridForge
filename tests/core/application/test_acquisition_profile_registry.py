@@ -104,3 +104,20 @@ def test_registry_rejects_wrong_physical_thermocouple_type():
         AcquisitionProfileRegistry().activate(
             project_id="P-01", profiles=[profile], network=_Network(sensor), channels={"TEMP-01": channel}
         )
+
+
+def test_core_temperature_sensors_are_network_members_and_round_trip():
+    from core.network import Network
+    from core.persistence.network_serializer import deserialize_network, serialize_network
+
+    network = Network()
+    rtd = RTD("RTD-PERSIST", wiring_configuration=RTDWiringConfiguration.FOUR_WIRE)
+    thermocouple = Thermocouple("TC-PERSIST", thermocouple_type=ThermocoupleType.K)
+    network.add_rtd(rtd)
+    network.add_thermocouple(thermocouple)
+    payload = serialize_network(network)
+    restored = deserialize_network(payload)
+    assert restored.get_by_identity("RTD-PERSIST").wiring_configuration is RTDWiringConfiguration.FOUR_WIRE
+    assert restored.get_by_identity("TC-PERSIST").thermocouple_type is ThermocoupleType.K
+    assert len(restored.rtds) == 1
+    assert len(restored.thermocouples) == 1
