@@ -7975,3 +7975,31 @@ Verification boundary:
 - The model represents two-pole S1/S2 through contacts and CT-side shorting; it does not yet represent manufacturer-specific test-block mechanisms, auxiliary contacts, or interlock sequencing beyond the declared contact state. Validate against the actual test-block schematic before field use.
 - PT/CVT secondary circuit modelling and end-to-end acceptance remain outstanding. Issue #1203 remains open.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Explicit PT/CVT secondary circuit domain and persistence
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Correction:
+- Added VoltageTransformerSecondaryCircuit with explicit PT/CVT kind, exact transformer identity, phase, winding terminal references, separate A/B physical carrier chains, destination terminal points, a declared fused leg, fuse accessory poles, single-point earth accessory poles and secondary service state.
+- Core inventory validation requires unique transformer/phase circuit identity, distinct A/B carrier sets, active SIGNAL/RETURN physical carriers, complete carrier paths, exact winding-terminal start identities, destination terminal-point termination and continuity between adjacent carriers.
+- The declared fuse link must bridge two adjacent carrier segments on exactly the selected A or B leg. Both fuse pole terminal points must be registered in the accessory topology.
+- The earth link must bridge one declared secondary destination point to a terminal point explicitly designated PE/PROTECTIVE_EARTH/EARTH. Duplicate earth-link accessories at the same secondary point are rejected.
+- IN_SERVICE circuits require the fuse link CLOSED and the declared single-point earth link CLOSED. ISOLATED circuits require the fuse link OPEN. UNKNOWN service state is rejected.
+- Application validation resolves the exact registered Core PT or CVT identity and validates both winding terminal references against the equipment-owned Core terminals. An out-of-service transformer cannot have an IN_SERVICE secondary circuit; an energized transformer may have an isolated secondary.
+- Instrumentation wiring persistence advanced to schema 11. Schemas 2–10 remain accepted; PT/CVT secondary circuits are introduced only in schema 11.
+- Corrected strict CT deserialization field validation so schema-10 CT test-disconnect pole topology fields are accepted by the explicit record contract.
+
+Scope and limitations:
+- This is the domain/persistence/Application-validation tranche. Dedicated SLD Properties authoring controls, manufacturer-specific fuse characteristic curves, voltage-transformer burden calculations, primary-side fuse topology, multi-winding PT/CVT variants, and end-to-end Control/Protection consumer projection are not yet implemented.
+- The earth-link record expresses one declared secondary earth point; it is not a substitute for review of the actual plant earthing schematic and applicable standards.
+
+Verification boundary:
+- Source-level review only. No tests, imports, CI, Qt GUI, project activation, runtime route tracing or save/reopen checks were performed.
+- PR #1296 remains draft and Issue #1203 remains open.
+======================================================================
