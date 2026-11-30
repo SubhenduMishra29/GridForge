@@ -223,13 +223,6 @@ class ProjectPersistenceService:
         try:
             temperature_instruments = deserialize_temperature_instruments(project["temperature_instruments"])
             self._validate_temperature_instrument_channels(temperature_instruments, measurement_definitions)
-        try:
-            acquisition_profile_data = serialize_acquisition_profiles(acquisition_profiles)
-            self._validate_acquisition_profile_channels(
-                acquisition_profile_data["profiles"], measurement_definitions
-            )
-        except (TypeError, ValueError, KeyError) as exc:
-            raise ProjectPersistenceError(f"Invalid acquisition profiles: {exc}") from exc
         except (TypeError, ValueError, KeyError) as exc:
             raise ProjectPersistenceError(f"Invalid persisted temperature instrument inventory: {exc}") from exc
 
@@ -385,6 +378,13 @@ class ProjectPersistenceService:
             raise ProjectPersistenceError("study_cases contains duplicate study identities.")
 
         self._validate_temperature_instrument_channels(temperature_instruments, measurement_definitions)
+        try:
+            acquisition_profile_data = serialize_acquisition_profiles(acquisition_profiles)
+            self._validate_acquisition_profile_channels(
+                acquisition_profile_data["profiles"], measurement_definitions
+            )
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid acquisition profiles: {exc}") from exc
 
         target = normalize_package_path(path)
         parent = target.parent
@@ -895,7 +895,6 @@ class ProjectPersistenceService:
             raise ProjectPersistenceError("Canonical study_cases must be an array of objects.")
 
 
-    @staticmethod
     @staticmethod
     def _validate_acquisition_profile_channels(
         profiles: Sequence[Mapping[str, Any]],
