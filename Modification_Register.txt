@@ -7929,3 +7929,25 @@ Verification boundary:
 - Source-level changes only. No tests, imports, CI, GUI or save/reopen verification were performed.
 - CT test-disconnect pole topology and PT/CVT secondary circuit modelling remain outstanding; Issue #1203 remains open.
 ======================================================================
+
+
+GridForge V2 — Fail-closed CT test-disconnect activation guard
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Confirmed safety-model limitation:
+- CTSecondaryCircuit identifies the shorting-link bridge but does not identify the four poles/sides of a test-disconnect assembly or prove which side is shorted when the burden is isolated.
+- A test-disconnect accessory reference alone is not evidence of safe CT-side shorting.
+
+Correction:
+- Application activation validation now rejects an in-service CT secondary circuit that references a test-disconnect accessory while the pole topology is not explicitly represented.
+- The diagnostic identifies the CT and accessory and requires explicit CT-side/burden-side pole topology before activation.
+- Existing CT circuits without a test-disconnect accessory continue through the declared secondary-state and explicit shorting-link checks.
+
+Verification boundary:
+- Source-level change only; no tests, imports, CI, GUI or runtime activation were executed.
+- This is a fail-closed safety boundary, not completed test-disconnect support. Issue #1203 remains open.
+======================================================================
