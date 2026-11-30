@@ -107,6 +107,12 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
             selector.setObjectName("VoltageTransformerSecondary" + key.title())
             self._inputs[key] = selector
             form.addRow(label, selector)
+        self._inputs["fuse_accessory"].currentIndexChanged.connect(
+            self._refresh_accessory_terminal_choices
+        )
+        self._inputs["earth_accessory"].currentIndexChanged.connect(
+            self._refresh_accessory_terminal_choices
+        )
         editor = QWidget(self)
         editor.setLayout(form)
         self._content.addWidget(editor)
@@ -373,9 +379,16 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
             "earth_secondary": ("point", None),
             "earth_pe": ("point", None),
         }
+        point_accessory_scope = {
+            "fuse_input": "fuse_accessory",
+            "fuse_output": "fuse_accessory",
+            "earth_secondary": "earth_accessory",
+            "earth_pe": "earth_accessory",
+        }
         for key, (kind, accessory_kind) in selector_contract.items():
             selector = self._inputs[key]
             selected = selector.currentData()
+            previous_signals_blocked = selector.blockSignals(True)
             selector.clear()
             selector.addItem(
                 "Select registered terminal point" if kind == "point"
@@ -383,8 +396,20 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
                 None,
             )
             if kind == "point":
+                scoped_accessory_key = point_accessory_scope.get(key)
+                scoped_accessory_id = (
+                    self._inputs[scoped_accessory_key].currentData()
+                    if scoped_accessory_key else None
+                )
+                scoped_accessory = accessory_by_id.get(str(scoped_accessory_id)) if scoped_accessory_id else None
+                allowed_point_ids = (
+                    set(str(value) for value in scoped_accessory.get("terminal_point_ids", ()))
+                    if scoped_accessory_key and scoped_accessory is not None
+                    else None
+                )
                 for point_id, label in point_labels.items():
-                    selector.addItem(label, point_id)
+                    if allowed_point_ids is None or point_id in allowed_point_ids:
+                        selector.addItem(label, point_id)
             else:
                 for accessory_id, item in sorted(accessory_by_id.items()):
                     if str(item.get("kind", "")).upper() != accessory_kind:
@@ -396,6 +421,12 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
             index = selector.findData(selected)
             if index >= 0:
                 selector.setCurrentIndex(index)
+            selector.blockSignals(previous_signals_blocked)
+
+    def _refresh_accessory_terminal_choices(self, _index: int = -1) -> None:
+        """Restrict accessory pole selectors to the selected accessory's declared terminals."""
+        if self._inventory is not None:
+            self._populate_inventory_selectors()
 
     def _append_route_carrier(self, route_key: str) -> None:
         route = self._route_inputs.get(route_key)
