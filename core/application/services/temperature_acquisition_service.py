@@ -88,7 +88,7 @@ class RTDAcquisitionConfiguration:
     coefficient_a: float
     coefficient_b: float
     coefficient_c: float = 0.0
-    lead_resistance_correction_ohm: float = 0.0
+    lead_resistance_correction_ohm: float | None = None
     minimum_temperature_c: float = -200.0
     maximum_temperature_c: float = 850.0
     calibration: TemperatureCalibration | None = None
@@ -103,12 +103,15 @@ class RTDAcquisitionConfiguration:
         if _finite(self.coefficient_a, "coefficient_a") == 0:
             raise ValueError("RTD Callendar–Van Dusen coefficient_a cannot be zero.")
         for name in ("coefficient_a", "coefficient_b", "coefficient_c",
-                     "lead_resistance_correction_ohm", "minimum_temperature_c",
-                     "maximum_temperature_c"):
+                     "minimum_temperature_c", "maximum_temperature_c"):
             _finite(getattr(self, name), name)
+        if self.wiring in (RTDWiringConfiguration.TWO_WIRE, RTDWiringConfiguration.THREE_WIRE):
+            if self.lead_resistance_correction_ohm is None:
+                raise ValueError("Two-wire total lead resistance or three-wire residual lead mismatch must be explicitly configured.")
+            _finite(self.lead_resistance_correction_ohm, "lead_resistance_correction_ohm")
         if self.minimum_temperature_c >= self.maximum_temperature_c:
             raise ValueError("RTD temperature limits are invalid.")
-        if self.wiring is RTDWiringConfiguration.FOUR_WIRE and self.lead_resistance_correction_ohm != 0:
+        if self.wiring is RTDWiringConfiguration.FOUR_WIRE and self.lead_resistance_correction_ohm not in (None, 0, 0.0):
             raise ValueError("Four-wire RTD acquisition must not apply a lead-resistance correction.")
         if self.wiring is RTDWiringConfiguration.TWO_WIRE and self.lead_resistance_correction_ohm < 0:
             raise ValueError("Two-wire lead resistance correction cannot be negative.")
@@ -179,7 +182,9 @@ class TemperatureAcquisitionService:
         resistance = _finite(resistance_ohm, "RTD resistance")
         if resistance <= 0:
             raise ValueError("RTD resistance must be positive.")
-        corrected = resistance - configuration.lead_resistance_correction_ohm
+        if not sensor.in_service:
+            raise ValueError("RTD is out of service and cannot provide an acquisition sample.")
+        corrected = resistance - (configuration.lead_resistance_correction_ohm or 0.0)
         if corrected <= 0:
             raise ValueError("Lead compensation leaves a non-positive RTD element resistance.")
         temperature = self._rtd_temperature(corrected, configuration)
@@ -225,6 +230,8 @@ class TemperatureAcquisitionService:
             raise TypeError("Thermocouple acquisition requires a Core Thermocouple and typed configuration.")
         if sensor.id != configuration.sensor_id or sensor.thermocouple_type is not configuration.thermocouple_type:
             raise ValueError("Thermocouple acquisition configuration does not match physical sensor identity/type.")
+        if not sensor.in_service:
+            raise ValueError("Thermocouple is out of service and cannot provide an acquisition sample.")
         measured = _finite(measured_emf_mv, "measured thermocouple EMF")
         cold_junction = _finite(cold_junction_temperature_c, "cold-junction temperature")
         if not configuration.minimum_temperature_c <= cold_junction <= configuration.maximum_temperature_c:
