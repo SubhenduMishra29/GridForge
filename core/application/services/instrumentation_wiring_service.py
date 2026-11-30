@@ -19,7 +19,7 @@ from core.model.instrument_wiring import (
     CableAssembly, CableCore, InstrumentationWiringInventory, PanelWire,
     SignalCarrierBinding, SignalDefinition, SignalEndpointBinding, PhysicalConnectionHop,
     TerminalBlock, TerminalPoint, TerminalAccessory,
-    CTSecondaryCircuitState, CTSecondaryCircuit,
+    CTSecondaryCircuitState, CTSecondaryCircuit, VoltageTransformerSecondaryCircuit,
     TerminalAccessoryState, VoltageTransformerKind, VoltageTransformerSecondaryState,
 )
 
@@ -306,6 +306,9 @@ class InstrumentationWiringService:
             terminal_points=tuple(self._read_value(item) for item in inventory.terminal_points),
             terminal_accessories=tuple(self._read_value(item) for item in inventory.terminal_accessories),
             ct_secondary_circuits=tuple(self._read_value(item) for item in inventory.ct_secondary_circuits),
+            voltage_transformer_secondary_circuits=tuple(
+                self._read_value(item) for item in inventory.voltage_transformer_secondary_circuits
+            ),
         )
 
     def allocate_tag(
@@ -348,6 +351,7 @@ class InstrumentationWiringService:
             TerminalPoint: "terminal_points",
             TerminalAccessory: "terminal_accessories",
             CTSecondaryCircuit: "ct_secondary_circuits",
+            VoltageTransformerSecondaryCircuit: "voltage_transformer_secondary_circuits",
         }
         try:
             return collections[record_type]
@@ -362,7 +366,8 @@ class InstrumentationWiringService:
         for field in (
             "cables", "cores", "panel_wires", "signals", "signal_bindings", "endpoint_bindings", "connection_hops",
             "terminal_blocks", "terminal_points", "terminal_accessories", "ct_secondary_circuits",
-        ):
+            "voltage_transformer_secondary_circuits",
+        )
             if getattr(candidate, field) != getattr(self._inventory, field):
                 raise ValueError("Tag allocation candidate cannot contain record mutations.")
         return candidate
@@ -547,6 +552,15 @@ class InstrumentationWiringService:
             raise ValueError(
                 f"Cannot retire physical carrier '{carrier_id}' while CT secondary circuit "
                 f"references remain: {', '.join(active_ct_circuits)}. Reconcile the CT circuit first."
+            )
+        active_vt_circuits = [
+            item.id for item in self._inventory.voltage_transformer_secondary_circuits
+            if carrier_id in item.a_carrier_ids or carrier_id in item.b_carrier_ids
+        ]
+        if active_vt_circuits:
+            raise ValueError(
+                f"Cannot retire physical carrier '{carrier_id}' while PT/CVT secondary circuit "
+                f"references remain: {', '.join(active_vt_circuits)}. Reconcile the secondary circuit first."
             )
         if active_bindings:
             raise ValueError(
@@ -850,6 +864,7 @@ class InstrumentationWiringService:
                 "terminal_points": len(replacement.terminal_points),
                 "terminal_accessories": len(replacement.terminal_accessories),
                 "ct_secondary_circuits": len(replacement.ct_secondary_circuits),
+                "voltage_transformer_secondary_circuits": len(replacement.voltage_transformer_secondary_circuits),
                 "endpoint_bindings": len(replacement.endpoint_bindings),
             },
         )
