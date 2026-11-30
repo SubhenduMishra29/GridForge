@@ -1,3 +1,55 @@
+GridForge V2 — Signal carrier binding reconciliation
+Date: 2026-11-29
+Issue: #1203
+Branch: fix/issue-1203-carrier-lifecycle
+
+Correction:
+- Added an explicit Application command path to remove a selected
+  SignalCarrierBinding by stable binding ID.
+- SLD Properties now lists bindings for the selected physical carrier and
+  provides a deliberate remove action. Carrier retirement remains blocked
+  until every active binding is explicitly reconciled.
+- No binding is silently removed during carrier retirement.
+
+Remaining:
+- Cross-canvas reconciliation and retired-carrier historical detail/read-only
+  projection.
+- GUI and save/reopen acceptance.
+
+Verification: source-level review only; no tests, imports, CI, Qt GUI or runtime
+persistence checks were executed. Issue #1203 remains open.
+
+======================================================================
+
+GridForge V2 — Physical instrumentation carrier lifecycle semantics
+Date: 2026-11-29
+Issue: #1203
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+
+Correction:
+- Added explicit PLANNED/INSTALLED/RETIRED/REPLACED lifecycle state to CableCore
+  and PanelWire, preserving stable carrier IDs and revision counters.
+- Core inventory validation rejects active physical hops or signal-carrier
+  bindings that reference retired/replaced carriers.
+- Application carrier retirement is atomic: it refuses retirement while active
+  SignalCarrierBinding records remain, then retires the carrier and its active
+  physical hops together without deleting historical hop records.
+- Route revision rejects retired/replaced carriers.
+- Advanced the instrumentation wiring codec to schema 9. Schema 2–8 records
+  remain readable; legacy core/wire lifecycle defaults to PLANNED, avoiding
+  invented installed-state claims.
+
+Remaining:
+- Retired-carrier historical detail/read-only projection.
+- Full cross-canvas reconciliation and retired-carrier historical detail/read-only projection.
+- GUI interaction and save/reopen acceptance.
+
+Verification: source-level changes only. No imports, tests, Qt GUI or runtime
+persistence checks were executed. Issue #1203 remains open.
+
+======================================================================
+
 GridForge V2 — Existing carrier discovery in SLD route revision
 Date: 2026-11-29
 Issue: #1203
@@ -7702,3 +7754,573 @@ Verification boundary:
 - Issue #1203 remains open pending full lifecycle, cross-canvas and
   end-to-end circuit acceptance.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Physical carrier lifecycle and read-only history projection
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Correction:
+- Added explicit RETIRED lifecycle to cable cores and panel wires while
+  preserving stable carrier IDs and physical-hop history.
+- Carrier retirement is rejected while active signal-to-carrier bindings
+  remain. Those bindings must be explicitly reconciled; retirement does not
+  silently delete them.
+- Active physical hops are retired atomically with the carrier.
+- Retired/replaced carriers are excluded from route revision choices.
+- SLD Properties now includes a disabled, read-only history selector listing
+  retired/replaced carrier kind, stable ID, lifecycle, revision and hop count.
+- Retired history remains visible without exposing route/binding edit actions.
+
+Architecture:
+- Lifecycle and referential integrity remain in the Core inventory.
+- Retirement and binding reconciliation remain Application commands.
+- The history selector is a read-only UI projection; no Qt or SLD objects
+  enter Core.
+
+Verification boundary:
+- Source-level review only. Tests, imports, CI, GUI interaction and
+  save/reopen were not executed.
+- Issue #1203 remains open pending full cross-canvas reconciliation and
+  end-to-end circuit acceptance.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Read-only Control/Protection consumer reconciliation projection
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Correction:
+- The active Application receiver validator now returns its validated
+  receiver rows after enforcing the existing Control/Protection compatibility
+  rules. Incompatible candidates continue to raise and are rejected.
+- Added an Application read-only API for the active project's validated
+  instrumentation receiver reconciliation.
+- SLD Properties now lists the mapped Control/Protection receiver kind,
+  receiver identity, input identity and compatibility status, including
+  diagnostics where present.
+- The projection uses the canonical signal-to-MeasurementChannel and
+  existing receiver mapping rules. It does not infer relationships from tags,
+  cable routes, list order or descriptions.
+- Updated Modification_Register.txt.
+
+Architecture:
+- Receiver compatibility remains owned by the existing Application service.
+- The new facade is read-only; no Control/Protection mapping mutation or
+  duplicate signal store is introduced.
+- UI consumes a projection and does not access receiver registries directly.
+
+Verification boundary:
+- Source-level changes only. Tests, imports, CI, GUI interaction and
+  save/reopen were not executed.
+- This is consumer visibility, not yet cross-canvas navigation/highlighting.
+  Issue #1203 remains open pending that work and end-to-end circuit acceptance.
+======================================================================
+
+
+======================================================================
+GridForge V2 — SLD Properties Control/Protection consumer navigation
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Correction:
+- Bound the existing host-composed InstrumentationWiringNavigator into the SLD
+  Properties panel; no duplicate navigation service or Core dependency added.
+- Added an actionable consumer selector populated only from current resolved
+  endpoint identities with physical carrier paths.
+- Opening a consumer delegates to the existing navigator, which revalidates
+  project activation, signal, binding, endpoint, owner and port before opening
+  and refreshing the owning Control/Protection workspace and selecting its
+  canonical UI object.
+- Kept receiver compatibility diagnostics as a separate read-only projection.
+  No signal, endpoint or carrier bindings are mutated by navigation.
+
+Architecture:
+- Application endpoint resolution remains authoritative for consumer identity.
+- Workspace activation, refresh and selection remain UI composition actions.
+- Core remains Qt-free; no electrical connectivity is inferred from selection.
+
+Verification boundary:
+- Source-level implementation only. No tests, imports, CI, GUI interaction or
+  save/reopen verification were performed.
+- Issue #1203 remains open pending full circuit and persistence acceptance.
+======================================================================
+
+
+======================================================================
+GridForge V2 — CT secondary carrier lifecycle dependency guard
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Confirmed defect:
+- Carrier retirement previously blocked active SignalCarrierBinding dependencies
+  but did not explicitly check CTSecondaryCircuit.s1_carrier_ids/s2_carrier_ids.
+- The Core inventory also accepted a CT secondary circuit whose referenced
+  carrier had already become RETIRED or REPLACED.
+- A CT S1/S2 route could therefore retain a dangling/non-active physical
+  carrier reference after retirement.
+
+Correction:
+- Core inventory validation now rejects CT secondary circuit references to
+  RETIRED/REPLACED cable cores or panel wires.
+- CT S1/S2 route carriers must use SIGNAL or RETURN conductor roles; SCREEN,
+  DRAIN, ARMOUR, PROTECTIVE_EARTH, SPARE, RESERVED, COMMUNICATION and OTHER
+  roles are rejected as CT secondary current-carrying routes.
+- Application carrier retirement now checks CT secondary circuit dependencies
+  before constructing the inventory replacement and reports the circuit IDs.
+- Carrier IDs, CT circuit IDs and S1/S2 route definitions remain unchanged;
+  no dependency is silently deleted or rewritten.
+
+Architecture:
+- CT secondary carrier referential integrity remains Core-owned.
+- Retirement dependency diagnostics remain Application-owned.
+- No UI/Qt dependency enters Core.
+
+Verification boundary:
+- Source-level implementation only. No tests, imports, CI, GUI or runtime
+  save/reopen verification were performed.
+- Issue #1203 remains open pending CT/PT, RTD/thermocouple, complete circuit,
+  cross-canvas and persistence acceptance.
+======================================================================
+
+
+Issue #1203 — Temperature-loop lifecycle continuity correction
+- Temperature instrument physical-continuity discovery now excludes cable cores and panel wires whose lifecycle is RETIRED or REPLACED. A historical carrier can no longer satisfy a live sensor-to-receiver route check.
+- PLANNED and INSTALLED carriers remain eligible; the existing role and thermocouple material/type/polarity checks are unchanged.
+- CT shorting/test-disconnect safety validation remains deferred: the current model does not distinguish CT-side and burden-side test-disconnect poles, so a safe interlock cannot yet be proven from the stored topology.
+
+
+======================================================================
+GridForge V2 — Direct RTD/thermocouple lead-to-receiver continuity
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Confirmed defects:
+- Direct RTD/thermocouple loops were accepted when one aggregate graph path connected the sensor terminal set to the receiver terminal set. This did not prove the correct sensor pin was connected to the correct receiver pin.
+- Temperature route discovery keyed terminals only by equipment ID and role, discarding canonical terminal-point identity and allowing distinct panel terminal points to collapse into one graph node.
+- Direct sensor terminal mappings were not required to target the declared receiver terminals, and mapping coverage was not checked against both ends of the loop.
+
+Correction:
+- Direct-sensor mappings now target declared receiver terminals; intermediary-mode mappings must target the declared interface equipment.
+- When mappings are supplied, Core requires complete one-to-one coverage of all declared sensor terminals and all declared receiver/interface input terminals.
+- Direct RTD and thermocouple continuity is evaluated per mapped lead rather than by aggregate graph reachability.
+- Thermocouple per-lead continuity continues to enforce explicit type, polarity, conductor material and approved cable-construction specification.
+- Physical continuity graph nodes now use canonical terminal identity including terminal_point_id.
+- Legacy/direct sensor records without explicit lead mappings remain loadable but are reported as unverified; they are no longer presented as per-lead verified.
+
+Verification boundary:
+- Source-level changes only. No tests, imports, CI, GUI or save/reopen verification were performed.
+- CT test-disconnect pole topology and PT/CVT secondary circuit modelling remain outstanding; Issue #1203 remains open.
+======================================================================
+
+
+GridForge V2 — Fail-closed CT test-disconnect activation guard
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Confirmed safety-model limitation:
+- CTSecondaryCircuit identifies the shorting-link bridge but does not identify the four poles/sides of a test-disconnect assembly or prove which side is shorted when the burden is isolated.
+- A test-disconnect accessory reference alone is not evidence of safe CT-side shorting.
+
+Correction:
+- Application activation validation now rejects an in-service CT secondary circuit that references a test-disconnect accessory while the pole topology is not explicitly represented.
+- The diagnostic identifies the CT and accessory and requires explicit CT-side/burden-side pole topology before activation.
+- Existing CT circuits without a test-disconnect accessory continue through the declared secondary-state and explicit shorting-link checks.
+
+Verification boundary:
+- Source-level change only; no tests, imports, CI, GUI or runtime activation were executed.
+- This is a fail-closed safety boundary, not completed test-disconnect support. Issue #1203 remains open.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Explicit CT test-disconnect pole topology and short-before-open validation
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Correction:
+- CTSecondaryCircuit now records four distinct terminal-point identities: CT-side S1/S2 and burden-side S1/S2.
+- A configured test-disconnect accessory must register all four points, belong to the same terminal block, and declare the S1-through and S2-through pole pairs explicitly.
+- The existing CT shorting accessory must bridge the CT-side S1/S2 points, not the burden-side points.
+- In-service CT declared CLOSED state requires the test-disconnect through contacts CLOSED and CT-side shorting link OPEN.
+- In-service CT declared OPEN state requires the test-disconnect contacts OPEN and CT-side shorting link CLOSED. This encodes the short-before-open / short-maintained-while-isolated state requirement.
+- A test-disconnect accessory reference without complete four-pole topology is rejected by the Core model; a missing accessory is rejected by Application validation.
+- Instrumentation wiring persistence advanced to schema 10. Schemas 2–9 remain accepted; newly introduced pole fields are optional for legacy records. A legacy record referencing a test-disconnect without the new pole identities fails closed during model reconstruction rather than assuming safe wiring.
+
+Verification boundary:
+- Source-level changes only. No tests, imports, CI, Qt GUI, live circuit switching, or save/reopen checks were performed.
+- The model represents two-pole S1/S2 through contacts and CT-side shorting; it does not yet represent manufacturer-specific test-block mechanisms, auxiliary contacts, or interlock sequencing beyond the declared contact state. Validate against the actual test-block schematic before field use.
+- PT/CVT secondary circuit modelling and end-to-end acceptance remain outstanding. Issue #1203 remains open.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Explicit PT/CVT secondary circuit domain and persistence
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Correction:
+- Added VoltageTransformerSecondaryCircuit with explicit PT/CVT kind, exact transformer identity, phase, winding terminal references, separate A/B physical carrier chains, destination terminal points, a declared fused leg, fuse accessory poles, single-point earth accessory poles and secondary service state.
+- Core inventory validation requires unique transformer/phase circuit identity, distinct A/B carrier sets, active SIGNAL/RETURN physical carriers, complete carrier paths, exact winding-terminal start identities, destination terminal-point termination and continuity between adjacent carriers.
+- The declared fuse link must bridge two adjacent carrier segments on exactly the selected A or B leg. Both fuse pole terminal points must be registered in the accessory topology.
+- The earth link must bridge one declared secondary destination point to a terminal point explicitly designated PE/PROTECTIVE_EARTH/EARTH. Duplicate earth-link accessories at the same secondary point are rejected.
+- IN_SERVICE circuits require the fuse link CLOSED and the declared single-point earth link CLOSED. ISOLATED circuits require the fuse link OPEN. UNKNOWN service state is rejected.
+- Application validation resolves the exact registered Core PT or CVT identity and validates both winding terminal references against the equipment-owned Core terminals. An out-of-service transformer cannot have an IN_SERVICE secondary circuit; an energized transformer may have an isolated secondary.
+- Instrumentation wiring persistence advanced to schema 11. Schemas 2–10 remain accepted; PT/CVT secondary circuits are introduced only in schema 11.
+- Corrected strict CT deserialization field validation so schema-10 CT test-disconnect pole topology fields are accepted by the explicit record contract.
+
+Scope and limitations:
+- This is the domain/persistence/Application-validation tranche. Dedicated SLD Properties authoring controls, manufacturer-specific fuse characteristic curves, voltage-transformer burden calculations, primary-side fuse topology, multi-winding PT/CVT variants, and end-to-end Control/Protection consumer projection are not yet implemented.
+- The earth-link record expresses one declared secondary earth point; it is not a substitute for review of the actual plant earthing schematic and applicable standards.
+
+Verification boundary:
+- Source-level review only. No tests, imports, CI, Qt GUI, project activation, runtime route tracing or save/reopen checks were performed.
+- PR #1296 remains draft and Issue #1203 remains open.
+======================================================================
+
+
+======================================================================
+GridForge V2 — PT/CVT secondary-circuit Application lifecycle integration
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Confirmed integration defect:
+- The schema-11 Core inventory and serializer contained PT/CVT secondary-circuit records, but the Application record factory did not recognize VoltageTransformerSecondaryCircuit. The normal add/update record command path therefore could not author these records through the Application boundary.
+- InstrumentationWiringReadModel and InstrumentationWiringService.read_model() omitted PT/CVT secondary circuits, so UI/read-side consumers could not retrieve the persisted records.
+- Tag-policy candidate validation did not include the new PT/CVT collection, and carrier retirement diagnostics checked CT dependencies but omitted PT/CVT secondary-circuit dependencies.
+
+Correction:
+- Registered VoltageTransformerSecondaryCircuit in the Application record-to-collection mapping.
+- Included PT/CVT secondary-circuit records in tag-policy mutation guards and the detached immutable Application read model.
+- Added explicit PT/CVT dependency checks before physical carrier retirement, with circuit IDs in the rejection diagnostic.
+- Included PT/CVT secondary-circuit count in the Application inventory-change event payload.
+
+Architecture:
+- Core remains the authority for PT/CVT topology and carrier referential integrity.
+- Application owns controlled record mutation, dependency diagnostics and read-model projection.
+- No UI/Qt dependency was introduced into Core.
+
+Verification boundary:
+- Source-level correction only. No tests, imports, CI, Qt GUI, project activation or save/reopen checks were executed.
+- PT/CVT SLD Properties authoring controls and complete end-to-end circuit acceptance remain outstanding. Issue #1203 remains open.
+======================================================================
+
+
+======================================================================
+GridForge V2 — PT/CVT physical secondary circuit Properties projection
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Correction:
+- Added VoltageTransformerSecondaryCircuitPanel to the SLD Properties inspector.
+- The panel resolves the selected committed PT/CVT identity and displays only matching canonical physical secondary circuit records from Application.read_instrumentation_wiring().
+- Displays circuit identity, phase, declared service state, A/B physical carrier chains, fused leg/accessory and single-point earth accessory.
+- Subscribes to InstrumentationWiringChanged and refreshes from the detached Application read model; no direct Core or Qt-scene mutation is introduced.
+- Explicitly identifies itself as read-only while dedicated physical-circuit authoring/editing controls remain incomplete. It does not imply that a MeasurementChannel is equivalent to a physical secondary circuit.
+
+Architecture:
+- Core inventory remains authoritative for circuit topology and accessory/carrier constraints.
+- Application supplies the detached read model and change event.
+- UI is a read-only projection; no Qt/UI dependency enters Core.
+
+Verification boundary:
+- Source-level implementation only. No imports, tests, CI, Qt GUI, event delivery, project activation or save/reopen checks were executed.
+- Physical circuit create/update/delete controls and full circuit acceptance remain outstanding. Issue #1203 remains open.
+======================================================================
+
+
+======================================================================
+GridForge V2 — PT/CVT secondary circuit Properties authoring
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Correction:
+- Extended the PT/CVT SLD Properties panel with create and update controls
+  for VoltageTransformerSecondaryCircuit.
+- Authoring captures ordered A/B carrier IDs, phase, declared IN_SERVICE or
+  ISOLATED state, fused leg, fuse accessory and pole terminal points,
+  destination terminal points, and single-point earth accessory/PE points.
+- Winding terminal references are resolved only from the first selected
+  registered active carrier's actual terminal path and must match the exact
+  selected PT/CVT identity and winding role. No terminal designation is
+  fabricated from a tag or display label.
+- Existing circuit selection loads its persisted values for update. Stable
+  circuit identity is preserved by the Application update operation.
+- Create/update is dispatched through Application.add_instrumentation_wiring_record()
+  and Application.update_instrumentation_wiring_record(); Core inventory and
+  Application project/terminal validation remain authoritative.
+- The read-only history list remains available beneath the authoring controls.
+
+Scope and limitations:
+- Carrier routes and terminal/accessory records must already exist. This panel
+  does not create cables, cores, panel wires, terminal blocks, terminal points,
+  fuse links or earth links.
+- Route order and exact terminal-point/accessory IDs are explicitly entered
+  by the engineer; Core rejects discontinuous, incomplete, inactive, duplicate
+  or unsafe references.
+- Delete controls, manufacturer-specific fuse characteristics, burden
+  calculations and multi-winding variants remain outside this correction.
+
+Verification boundary:
+- Source-level implementation only. No tests, imports, CI, Qt GUI interaction,
+  active-project authoring, event delivery or save/reopen checks were executed.
+- Issue #1203 remains open pending full PT/CVT lifecycle and end-to-end acceptance.
+======================================================================
+
+
+======================================================================
+GridForge V2 — PT/CVT secondary circuit deletion
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Correction:
+- Exposed Application.remove_instrumentation_wiring_record(record_type, record_id)
+  as the public mutation boundary backed by the existing typed
+  InstrumentationWiringService.create_remove_record_command().
+- Added a Delete circuit action to the PT/CVT SLD Properties editor with an
+  explicit warning/confirmation dialog.
+- Deletion removes only the selected VoltageTransformerSecondaryCircuit
+  record. It deliberately retains physical carriers, terminal blocks,
+  terminal points, fuse accessories and earth accessories.
+- The candidate aggregate is reconstructed and validated by the existing
+  canonical inventory replacement command; invalid remaining inventory is
+  rejected rather than silently cascading into unrelated records.
+- Editor selection and delete enablement are cleared when the selected
+  transformer changes or its read-side inventory becomes unavailable.
+
+Scope and limitations:
+- This is dependency-preserving record removal, not cascading physical asset
+  deletion. It does not automatically retire or delete carrier/terminal/
+  accessory records.
+- Existing aggregate validation is the authority for rejecting invalid
+  post-removal inventory; no separate dependency graph or cascading cleanup
+  was introduced.
+
+Verification boundary:
+- Source-level implementation only. No tests, imports, CI, Qt GUI interaction,
+  active-project delete operation, event delivery or save/reopen checks ran.
+- Issue #1203 remains open pending full circuit lifecycle and end-to-end acceptance.
+======================================================================
+
+
+======================================================================
+GridForge V2 — PT/CVT secondary circuit engineering schedule
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Correction:
+- Extended InstrumentationWiringSchedulesReadModel with a dedicated
+  voltage_transformer_secondary_schedule collection.
+- Schedule rows are derived from the detached canonical instrumentation
+  wiring snapshot and include transformer kind/identity, phase, winding
+  terminal identities, ordered A/B carrier summaries, destination terminal
+  points, fused leg, fuse accessory state/pole topology, and the declared
+  secondary earth/PE points and accessory state.
+- Carrier and terminal-point details are resolved from the same inventory
+  snapshot; missing optional schedule details remain None rather than being
+  inferred. The schedule builder is read-only and does not mutate Core.
+- PT/CVT Properties authoring controls already present in this branch are
+  retained: create/update/delete circuit records through Application; the
+  panel requires existing carrier, terminal-point and accessory records.
+
+Verification boundary:
+- Source-level review only. No tests, imports, CI, Qt GUI interaction,
+  active-project schedule generation or save/reopen checks were performed.
+- PR #1296 remains draft; Issue #1203 remains open.
+======================================================================
+
+
+======================================================================
+GridForge V2 — PT/CVT Application and package export reconciliation
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Correction:
+- Corrected the InstrumentationWiringService typed-record import so its
+  PT/CVT VoltageTransformerSecondaryCircuit dispatch in _record_collection()
+  resolves the canonical model class rather than raising NameError.
+- Exported VoltageTransformerKind, VoltageTransformerSecondaryState and
+  VoltageTransformerSecondaryCircuit from core.model.
+- Exported VoltageTransformerSecondaryCircuitPanel from ui.panels.
+- Confirmed the PT/CVT schedule field is part of the immutable
+  InstrumentationWiringSchedulesReadModel and populated by the canonical
+  read-only schedule builder.
+
+Verification boundary:
+- Source inspection only; no imports, tests, CI, GUI or runtime checks.
+- PR #1296 remains draft; Issue #1203 remains open.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Retained logical consumer endpoint reconciliation
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Correction:
+- Added a dedicated read-only endpoint reconciliation projection to
+  InstrumentationWiringNavigator. It enumerates persisted Control/Protection
+  SignalEndpointBinding resolutions for the active project, including
+  UNRESOLVED and AMBIGUOUS states, while preserving project activation checks.
+- Kept endpoint reconciliation separate from provenance_targets(): SLD route
+  highlighting and consumer navigation continue to use only currently resolved
+  physical routes with canonical carrier identities.
+- Added a distinct read-only selector to SLD Properties showing each retained
+  logical consumer identity, signal, endpoint binding and current physical
+  route status/diagnostics. It does not offer navigation or imply continuity
+  for unresolved routes.
+- Receiver compatibility remains independently validated; no receiver
+  compatibility rule or Core identity was weakened or inferred.
+- Added regression cases for unresolved Control/Protection endpoint retention,
+  exclusion from resolved-only provenance and project-activation race rejection.
+
+Verification boundary:
+- Source-level change only. Regression tests were added but not executed;
+  no imports, CI, Qt GUI interaction, active-project retirement/reconciliation
+  or save/reopen checks were run.
+- PR #1296 remains draft and Issue #1203 remains open.
+======================================================================
+
+
+======================================================================
+GridForge V2 — PT/CVT circuit inventory-backed authoring selectors
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Correction:
+- Replaced free-text destination terminal-point and fuse/earth accessory
+  references in the PT/CVT circuit editor with selectors populated from the
+  current canonical instrumentation-wiring inventory.
+- Added ordered A/B route assembly controls. Engineers select registered,
+  active cable-core or panel-wire identities and append/remove route members;
+  route order is retained in the circuit record.
+- Excluded retired/replaced carriers and removed accessories from authoring
+  choices. Ambiguous duplicate carrier IDs across carrier collections are not
+  offered. Fuse and earth accessory selectors are constrained to FUSE_LINK and
+  EARTH_LINK respectively.
+- Existing references that are no longer present remain visible as unavailable
+  references during record editing; the editor does not silently substitute a
+  different terminal point or accessory.
+- Selector state is reset when the selected PT/CVT changes or the inventory
+  becomes unavailable. Exact Core topology and Application validation remain
+  authoritative.
+
+Verification boundary:
+- Source-level implementation only. No tests, imports, CI or Qt GUI exercise
+  was run. Active-project authoring and save/reopen acceptance remain pending.
+- PR #1296 remains draft; Issue #1203 remains open.
+======================================================================
+
+### PT/CVT editor accessory-pole selector correction
+- Constrained fuse input/output terminal-point choices to the selected fuse-link accessory's declared terminal points.
+- Constrained earth secondary/PE terminal-point choices to the selected earth-link accessory's declared terminal points.
+- Accessory changes refresh the dependent pole selectors; stale pole selections are cleared rather than silently retained across accessory changes. No fuse/earth pole choices are shown until the corresponding accessory is selected.
+- Selector repopulation blocks intermediate Qt signals to avoid recursive refresh while preserving valid current selections.
+- Core/Application topology validation remains authoritative; this is an authoring guard that prevents presenting unrelated terminal points as valid accessory poles.
+- Source-only correction; Qt GUI and save/reopen behavior not executed.
+
+======================================================================
+GridForge V2 — Temperature terminal-point identity and validation
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Issue: #1200 (temperature instrumentation)
+
+Finding:
+- Temperature terminal references use the shared WiringTerminalReference
+  contract, but the temperature codec omitted terminal_point_id.
+- TemperatureInstrumentService resolved every temperature terminal as a Core
+  equipment terminal, although terminal-block/terminal-point identity is
+  owned by the active instrumentation wiring inventory.
+- Temperature model uniqueness, receiver matching, sensor mappings and
+  physical continuity used the backward-compatible equipment/role identity,
+  discarding stable terminal-point identity.
+
+Correction:
+- Temperature terminal persistence now writes optional terminal_point_id and
+  accepts legacy schema-1 references without that field.
+- Temperature activation and inventory replacement validate terminal-point
+  references against active TerminalBlock/TerminalPoint records, including
+  ownership, terminal number, designation and PLANNED/INSTALLED lifecycle.
+- Terminal-block references without terminal_point_id fail closed; ordinary
+  Core equipment terminals retain the existing Core Network resolution path.
+- Temperature model uniqueness, receiver matching, sensor/interface mappings
+  and physical-route graph identity now use canonical_identity.
+- Added regression source for terminal-point activation and schema-1
+  round-trip/legacy payload behavior.
+
+Architecture:
+- Core Network remains authoritative for Core equipment terminals.
+- InstrumentationWiringInventory remains authoritative for terminal blocks
+  and terminal points.
+- No duplicate terminal authority or new engineering records introduced.
+
+Verification boundary:
+- Static source integration only. Tests, imports, CI, GUI and project
+  save/reopen were not executed.
+======================================================================
+
+
+Follow-up regression coverage — temperature terminal-point validation
+Date: 2026-11-30
+Pull request: SubhenduMishra29/GridForge#1297
+
+- Added parameterized source-level regression cases for a terminal point owned
+  by another block, mismatched terminal number, mismatched designation,
+  retired terminal block and retired terminal point.
+- Each case exercises TemperatureInstrumentService._validate_inventory against
+  the candidate wiring inventory and expects fail-closed validation.
+- Existing positive inventory-resolution, missing stable ID, canonical route
+  identity and persistence compatibility cases remain in the same PR.
+
+Verification: source edit and fetch-back only. No tests, imports, CI, runtime,
+GUI or project save/reopen were executed.

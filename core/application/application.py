@@ -5729,6 +5729,13 @@ class Application:
             command = service.create_update_record_command(record)
             return self.execute(command)
 
+    def remove_instrumentation_wiring_record(self, record_type: type, record_id: str) -> ApplicationResult:
+        """Remove one dependency-free wiring record through the canonical Application command path."""
+        with self._execution_lock:
+            service = self._active_instrumentation_wiring_service()
+            command = service.create_remove_record_command(record_type, record_id)
+            return self.execute(command)
+
     def revise_instrumentation_carrier_route(
         self, carrier_kind: Any, carrier_id: str, terminal_path: tuple[Any, ...] | list[Any]
     ) -> ApplicationResult:
@@ -5738,6 +5745,26 @@ class Application:
             command = service.create_update_carrier_route_command(
                 carrier_kind, carrier_id, terminal_path,
             )
+            return self.execute(command)
+
+    def read_instrumentation_receiver_reconciliation(self) -> tuple[Any, ...]:
+        """Read validated Control/Protection consumers of canonical instrumentation signals."""
+        with self._execution_lock:
+            service = self._active_instrumentation_wiring_service()
+            return service.read_receiver_reconciliation()
+
+    def remove_instrumentation_signal_carrier_binding(self, binding_id: str) -> ApplicationResult:
+        """Explicitly remove one signal-to-carrier binding through Application."""
+        with self._execution_lock:
+            service = self._active_instrumentation_wiring_service()
+            command = service.create_remove_signal_carrier_binding_command(binding_id)
+            return self.execute(command)
+
+    def retire_instrumentation_carrier(self, carrier_kind: Any, carrier_id: str) -> ApplicationResult:
+        """Retire a physical cable core or panel wire through one atomic inventory command."""
+        with self._execution_lock:
+            service = self._active_instrumentation_wiring_service()
+            command = service.create_retire_carrier_command(carrier_kind, carrier_id)
             return self.execute(command)
 
     def retire_instrumentation_terminal_point(self, terminal_point_id: str) -> ApplicationResult:
