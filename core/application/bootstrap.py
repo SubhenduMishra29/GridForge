@@ -70,6 +70,8 @@ from .services.model_service import ModelService
 from .services.protection_configuration_service import ProtectionConfigurationService
 from .services.measurement_channel_service import MeasurementChannelService, MeasurementSampleAttestation
 from .services.acquisition_profile_registry import AcquisitionProfileRegistry
+from .services.analog_acquisition_service import AnalogAcquisitionService
+from .services.temperature_acquisition_service import TemperatureAcquisitionService
 from .services.instrumentation_wiring_service import InstrumentationWiringService, InstrumentationWiringCommandHandlers
 from .services.instrumentation_receiver_compatibility import validate_inventory_receiver_bindings
 from .services.temperature_instrument_service import TemperatureInstrumentService, TemperatureInstrumentCommandHandlers
@@ -878,6 +880,8 @@ def create_application(
     persistence = ProjectPersistenceService()
     dynamic_models = DynamicMachineModelRegistry()
     acquisition_profile_registry = AcquisitionProfileRegistry()
+    analog_acquisition_service = AnalogAcquisitionService(measurement_channel_service)
+    temperature_acquisition_service = TemperatureAcquisitionService(measurement_channel_service)
     active_acquisition_profiles: tuple[Mapping[str, Any], ...] = ()
 
     def activate_project_state(context: ProjectContext | None, loaded, network: Network, generation: int):
@@ -1229,6 +1233,8 @@ def create_application(
 
     application.dynamic_models = dynamic_models
     application.acquisition_profile_registry = acquisition_profile_registry
+    application.analog_acquisition_service = analog_acquisition_service
+    application.temperature_acquisition_service = temperature_acquisition_service
     application.instrumentation_wiring_service = instrumentation_wiring_service
     application.temperature_instrument_service = temperature_instrument_service
 
