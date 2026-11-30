@@ -167,6 +167,8 @@ class TemperatureInstrumentService:
         adjacency: dict[tuple[str, str], set[tuple[str, str]]] = {}
         cable_by_id = {item.id: item for item in wiring_inventory.cables}
         for carrier in tuple(wiring_inventory.cores) + tuple(wiring_inventory.panel_wires):
+            if getattr(carrier, "lifecycle_status", "PLANNED") not in {"PLANNED", "INSTALLED"}:
+                continue
             role = getattr(getattr(carrier, "role", None), "value", getattr(carrier, "role", None))
             if role not in {"SIGNAL", "RETURN", "COMMUNICATION"}:
                 continue
