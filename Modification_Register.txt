@@ -7902,3 +7902,30 @@ Issue #1203 — Temperature-loop lifecycle continuity correction
 - Temperature instrument physical-continuity discovery now excludes cable cores and panel wires whose lifecycle is RETIRED or REPLACED. A historical carrier can no longer satisfy a live sensor-to-receiver route check.
 - PLANNED and INSTALLED carriers remain eligible; the existing role and thermocouple material/type/polarity checks are unchanged.
 - CT shorting/test-disconnect safety validation remains deferred: the current model does not distinguish CT-side and burden-side test-disconnect poles, so a safe interlock cannot yet be proven from the stored topology.
+
+
+======================================================================
+GridForge V2 — Direct RTD/thermocouple lead-to-receiver continuity
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Confirmed defects:
+- Direct RTD/thermocouple loops were accepted when one aggregate graph path connected the sensor terminal set to the receiver terminal set. This did not prove the correct sensor pin was connected to the correct receiver pin.
+- Temperature route discovery keyed terminals only by equipment ID and role, discarding canonical terminal-point identity and allowing distinct panel terminal points to collapse into one graph node.
+- Direct sensor terminal mappings were not required to target the declared receiver terminals, and mapping coverage was not checked against both ends of the loop.
+
+Correction:
+- Direct-sensor mappings now target declared receiver terminals; intermediary-mode mappings must target the declared interface equipment.
+- When mappings are supplied, Core requires complete one-to-one coverage of all declared sensor terminals and all declared receiver/interface input terminals.
+- Direct RTD and thermocouple continuity is evaluated per mapped lead rather than by aggregate graph reachability.
+- Thermocouple per-lead continuity continues to enforce explicit type, polarity, conductor material and approved cable-construction specification.
+- Physical continuity graph nodes now use canonical terminal identity including terminal_point_id.
+- Legacy/direct sensor records without explicit lead mappings remain loadable but are reported as unverified; they are no longer presented as per-lead verified.
+
+Verification boundary:
+- Source-level changes only. No tests, imports, CI, GUI or save/reopen verification were performed.
+- CT test-disconnect pole topology and PT/CVT secondary circuit modelling remain outstanding; Issue #1203 remains open.
+======================================================================
