@@ -142,6 +142,13 @@ class InstrumentationWiringService:
                 )
             if not bool(getattr(ct, "in_service", False)):
                 continue
+            if circuit.test_disconnect_accessory_id is not None:
+                raise ValueError(
+                    f"In-service CT '{circuit.ct_id}' references test-disconnect accessory "
+                    f"'{circuit.test_disconnect_accessory_id}', but the current circuit model does not "
+                    "identify CT-side and burden-side poles. The test-disconnect state cannot be "
+                    "safely validated; explicit pole topology is required before activation."
+                )
             if circuit.secondary_state is CTSecondaryCircuitState.UNKNOWN:
                 raise ValueError(
                     f"In-service CT '{circuit.ct_id}' has UNKNOWN secondary state; resolve the physical circuit before activation."
