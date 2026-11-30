@@ -8264,7 +8264,7 @@ Verification boundary:
 ### PT/CVT editor accessory-pole selector correction
 - Constrained fuse input/output terminal-point choices to the selected fuse-link accessory's declared terminal points.
 - Constrained earth secondary/PE terminal-point choices to the selected earth-link accessory's declared terminal points.
-- Accessory changes refresh the dependent pole selectors; stale pole selections are cleared rather than silently retained across accessory changes.
+- Accessory changes refresh the dependent pole selectors; stale pole selections are cleared rather than silently retained across accessory changes. No fuse/earth pole choices are shown until the corresponding accessory is selected.
 - Selector repopulation blocks intermediate Qt signals to avoid recursive refresh while preserving valid current selections.
 - Core/Application topology validation remains authoritative; this is an authoring guard that prevents presenting unrelated terminal points as valid accessory poles.
 - Source-only correction; Qt GUI and save/reopen behavior not executed.
