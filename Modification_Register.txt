@@ -8059,3 +8059,45 @@ Verification boundary:
 - Source-level implementation only. No imports, tests, CI, Qt GUI, event delivery, project activation or save/reopen checks were executed.
 - Physical circuit create/update/delete controls and full circuit acceptance remain outstanding. Issue #1203 remains open.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — PT/CVT secondary circuit Properties authoring
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Correction:
+- Extended the PT/CVT SLD Properties panel with create and update controls
+  for VoltageTransformerSecondaryCircuit.
+- Authoring captures ordered A/B carrier IDs, phase, declared IN_SERVICE or
+  ISOLATED state, fused leg, fuse accessory and pole terminal points,
+  destination terminal points, and single-point earth accessory/PE points.
+- Winding terminal references are resolved only from the first selected
+  registered active carrier's actual terminal path and must match the exact
+  selected PT/CVT identity and winding role. No terminal designation is
+  fabricated from a tag or display label.
+- Existing circuit selection loads its persisted values for update. Stable
+  circuit identity is preserved by the Application update operation.
+- Create/update is dispatched through Application.add_instrumentation_wiring_record()
+  and Application.update_instrumentation_wiring_record(); Core inventory and
+  Application project/terminal validation remain authoritative.
+- The read-only history list remains available beneath the authoring controls.
+
+Scope and limitations:
+- Carrier routes and terminal/accessory records must already exist. This panel
+  does not create cables, cores, panel wires, terminal blocks, terminal points,
+  fuse links or earth links.
+- Route order and exact terminal-point/accessory IDs are explicitly entered
+  by the engineer; Core rejects discontinuous, incomplete, inactive, duplicate
+  or unsafe references.
+- Delete controls, manufacturer-specific fuse characteristics, burden
+  calculations and multi-winding variants remain outside this correction.
+
+Verification boundary:
+- Source-level implementation only. No tests, imports, CI, Qt GUI interaction,
+  active-project authoring, event delivery or save/reopen checks were executed.
+- Issue #1203 remains open pending full PT/CVT lifecycle and end-to-end acceptance.
+======================================================================
