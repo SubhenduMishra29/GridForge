@@ -140,6 +140,8 @@ class TemperatureInstrumentService:
         for instrument in inventory.instruments:
             refs.extend(instrument.sensor_terminals)
             refs.extend(instrument.receiver_terminals)
+            for mapping in instrument.sensor_input_mappings:
+                refs.extend((mapping.sensor_terminal, mapping.interface_terminal))
         for interface in inventory.interfaces:
             refs.extend(interface.input_terminals)
             refs.extend(interface.output_terminals)
@@ -164,7 +166,7 @@ class TemperatureInstrumentService:
         panel wires. Signal bindings and MeasurementChannel IDs are not treated
         as evidence of physical continuity.
         """
-        adjacency: dict[tuple[str, str], set[tuple[str, str]]] = {}
+        adjacency: dict[tuple[str, str, str | None], set[tuple[str, str, str | None]]] = {}
         cable_by_id = {item.id: item for item in wiring_inventory.cables}
         for carrier in tuple(wiring_inventory.cores) + tuple(wiring_inventory.panel_wires):
             if getattr(carrier, "lifecycle_status", "PLANNED") not in {"PLANNED", "INSTALLED"}:
@@ -196,11 +198,11 @@ class TemperatureInstrumentService:
                     continue
             path = tuple(carrier.terminal_path)
             for left, right in zip(path, path[1:]):
-                a, b = left.identity, right.identity
+                a, b = left.canonical_identity, right.canonical_identity
                 adjacency.setdefault(a, set()).add(b)
                 adjacency.setdefault(b, set()).add(a)
 
-        def reachable(start: tuple[str, str], targets: set[tuple[str, str]]) -> bool:
+        def reachable(start: tuple[str, str, str | None], targets: set[tuple[str, str, str | None]]) -> bool:
             pending = [start]
             visited = {start}
             while pending:
@@ -213,8 +215,8 @@ class TemperatureInstrumentService:
                         pending.append(neighbour)
             return False
 
-        start_ids = {item.identity for item in starts}
-        end_ids = {item.identity for item in ends}
+        start_ids = {item.canonical_identity for item in starts}
+        end_ids = {item.canonical_identity for item in ends}
         if not start_ids or not end_ids:
             return False
         return (
@@ -239,7 +241,34 @@ class TemperatureInstrumentService:
                 unverified.append(instrument.id)
                 continue
             if instrument.input_mode.value == "DIRECT_SENSOR":
-                if not cls._has_physical_route(
+                if instrument.sensor_technology.value in {"RTD", "THERMOCOUPLE"}:
+                    if not instrument.sensor_input_mappings:
+                        unverified.append(instrument.id)
+                        continue
+                    for mapping in instrument.sensor_input_mappings:
+                        if instrument.sensor_technology.value == "THERMOCOUPLE":
+                            if not instrument.thermocouple_type:
+                                raise ValueError(
+                                    f"Temperature instrument '{instrument.id}' has mapped thermocouple leads "
+                                    "but no explicit thermocouple_type."
+                                )
+                            continuous = cls._has_physical_route(
+                                wiring_inventory, (mapping.sensor_terminal,), (mapping.interface_terminal,),
+                                thermocouple_type=instrument.thermocouple_type,
+                                polarity=mapping.polarity,
+                                thermocouple_cable_specs=inventory.thermocouple_cable_specs,
+                            )
+                        else:
+                            continuous = cls._has_physical_route(
+                                wiring_inventory, (mapping.sensor_terminal,), (mapping.interface_terminal,)
+                            )
+                        if not continuous:
+                            lead = mapping.polarity.lower() if mapping.polarity else mapping.sensor_terminal.designation
+                            raise ValueError(
+                                f"Temperature instrument '{instrument.id}' direct sensor lead '{lead}' "
+                                "has no continuous canonical physical route to its mapped receiver terminal."
+                            )
+                elif not cls._has_physical_route(
                     wiring_inventory, tuple(instrument.sensor_terminals), tuple(instrument.receiver_terminals)
                 ):
                     raise ValueError(
