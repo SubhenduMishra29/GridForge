@@ -8101,3 +8101,41 @@ Verification boundary:
   active-project authoring, event delivery or save/reopen checks were executed.
 - Issue #1203 remains open pending full PT/CVT lifecycle and end-to-end acceptance.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — PT/CVT secondary circuit deletion
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Correction:
+- Exposed Application.remove_instrumentation_wiring_record(record_type, record_id)
+  as the public mutation boundary backed by the existing typed
+  InstrumentationWiringService.create_remove_record_command().
+- Added a Delete circuit action to the PT/CVT SLD Properties editor with an
+  explicit warning/confirmation dialog.
+- Deletion removes only the selected VoltageTransformerSecondaryCircuit
+  record. It deliberately retains physical carriers, terminal blocks,
+  terminal points, fuse accessories and earth accessories.
+- The candidate aggregate is reconstructed and validated by the existing
+  canonical inventory replacement command; invalid remaining inventory is
+  rejected rather than silently cascading into unrelated records.
+- Editor selection and delete enablement are cleared when the selected
+  transformer changes or its read-side inventory becomes unavailable.
+
+Scope and limitations:
+- This is dependency-preserving record removal, not cascading physical asset
+  deletion. It does not automatically retire or delete carrier/terminal/
+  accessory records.
+- Existing aggregate validation is the authority for rejecting invalid
+  post-removal inventory; no separate dependency graph or cascading cleanup
+  was introduced.
+
+Verification boundary:
+- Source-level implementation only. No tests, imports, CI, Qt GUI interaction,
+  active-project delete operation, event delivery or save/reopen checks ran.
+- Issue #1203 remains open pending full circuit lifecycle and end-to-end acceptance.
+======================================================================
