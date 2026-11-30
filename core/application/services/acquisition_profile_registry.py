@@ -72,6 +72,11 @@ class AcquisitionProfileRegistry:
             raise KeyError(f"Expected one active acquisition profile for source {key!r}; found {len(matches)}.")
         return matches[0]
 
+    def deactivate(self) -> None:
+        with self._lock:
+            self._project_id = None
+            self._profiles = {}
+
     def snapshot_state(self) -> tuple[str | None, dict[str, RegisteredAcquisitionProfile]]:
         with self._lock:
             return self._project_id, dict(self._profiles)
@@ -171,8 +176,11 @@ class AcquisitionProfileRegistry:
         if kind == "RTD":
             if not isinstance(equipment, RTD):
                 raise TypeError(f"Source {source_id!r} is not a Core RTD.")
+            wiring = RTDWiringConfiguration(data["wiring"])
+            if equipment.wiring_configuration is not wiring:
+                raise ValueError(f"RTD profile wiring does not match Core sensor {source_id!r}.")
             return RTDAcquisitionConfiguration(
-                sensor_id=source_id, wiring=RTDWiringConfiguration(data["wiring"]),
+                sensor_id=source_id, wiring=wiring,
                 nominal_resistance_ohm=data["nominal_resistance_ohm"],
                 coefficient_a=data["coefficient_a"], coefficient_b=data["coefficient_b"],
                 coefficient_c=data.get("coefficient_c", 0.0),
@@ -184,8 +192,11 @@ class AcquisitionProfileRegistry:
         if kind == "THERMOCOUPLE":
             if not isinstance(equipment, Thermocouple):
                 raise TypeError(f"Source {source_id!r} is not a Core Thermocouple.")
+            thermocouple_type = ThermocoupleType(data["thermocouple_type"])
+            if equipment.thermocouple_type is not thermocouple_type:
+                raise ValueError(f"Thermocouple profile type does not match Core sensor {source_id!r}.")
             return ThermocoupleAcquisitionConfiguration(
-                sensor_id=source_id, thermocouple_type=ThermocoupleType(data["thermocouple_type"]),
+                sensor_id=source_id, thermocouple_type=thermocouple_type,
                 emf_to_temperature_coefficients=tuple(data["emf_to_temperature_coefficients"]),
                 temperature_to_emf_coefficients=tuple(data["temperature_to_emf_coefficients"]),
                 calibration=cls._calibration(data.get("calibration"), temperature=True),
