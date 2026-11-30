@@ -44,6 +44,7 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         self._event_callback: Any | None = None
         self._records: dict[str, dict[str, Any]] = {}
         self._inventory: Any | None = None
+        self._editing_id: str | None = None
 
         self._content = QVBoxLayout(self)
         self._status = QLabel("Select a committed PT or CVT to inspect its physical secondary circuits.", self)
@@ -142,6 +143,7 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         self._refresh()
 
     def _new_record(self) -> None:
+        self._editing_id = None
         self._selector.setCurrentIndex(0)
         self._circuit_id.clear()
         self._phase.clear()
@@ -156,8 +158,10 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         record_id = self._selector.currentData()
         record = self._records.get(str(record_id)) if record_id else None
         if record is None:
+            self._editing_id = None
             self._save_button.setText("Create circuit")
             return
+        self._editing_id = str(record.get("id", ""))
         self._circuit_id.setText(str(record.get("id", "")))
         self._phase.setText(str(record.get("phase", "")))
         self._state.setCurrentIndex(max(0, self._state.findData(record.get("state"))))
@@ -249,7 +253,9 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
                 earth_pe_terminal_point_id=self._inputs["earth_pe"].text().strip(),
                 state=VoltageTransformerSecondaryState(str(self._state.currentData())),
             )
-            existing = self._records.get(circuit_id)
+            if self._editing_id is not None and circuit_id != self._editing_id:
+                raise ValueError("Circuit ID is a stable identity and cannot be changed during update.")
+            existing = self._records.get(self._editing_id) if self._editing_id is not None else None
             result = (
                 self._application.update_instrumentation_wiring_record(record)
                 if existing is not None
