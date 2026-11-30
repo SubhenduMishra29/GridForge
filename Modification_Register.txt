@@ -7743,3 +7743,19 @@ Verification boundary:
 - Static source integration only. Tests, imports, CI, GUI and project
   save/reopen were not executed.
 ======================================================================
+
+
+Follow-up regression coverage — temperature terminal-point validation
+Date: 2026-11-30
+Pull request: SubhenduMishra29/GridForge#1297
+
+- Added parameterized source-level regression cases for a terminal point owned
+  by another block, mismatched terminal number, mismatched designation,
+  retired terminal block and retired terminal point.
+- Each case exercises TemperatureInstrumentService._validate_inventory against
+  the candidate wiring inventory and expects fail-closed validation.
+- Existing positive inventory-resolution, missing stable ID, canonical route
+  identity and persistence compatibility cases remain in the same PR.
+
+Verification: source edit and fetch-back only. No tests, imports, CI, runtime,
+GUI or project save/reopen were executed.
