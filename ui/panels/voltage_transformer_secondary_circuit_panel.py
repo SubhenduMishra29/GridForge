@@ -162,8 +162,12 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
             target_kind = aliases.get(normalized) or aliases.get(equipment_type)
             if target_kind in {"PT", "CVT"}:
                 target_id = str(getattr(projection, "object_id", "")).strip() or None
+        next_kind = target_kind if target_id else None
+        if (target_id, next_kind) != (self._target_id, self._target_kind):
+            self._records = {}
+            self._new_record()
         self._target_id = target_id
-        self._target_kind = target_kind if target_id else None
+        self._target_kind = next_kind
         self.setVisible(target_id is not None)
         self.setTitle(f"{self._target_kind} Physical Secondary Circuits" if target_id else "PT/CVT Physical Secondary Circuits")
         self._refresh()
@@ -294,6 +298,17 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
             designation=item["designation"],
             terminal_point_id=item.get("terminal_point_id"),
         )
+
+    def _clear_inventory_selectors(self) -> None:
+        for selector in self._carrier_selectors.values():
+            selector.clear()
+            selector.addItem("No active carrier inventory", None)
+        for key, selector in self._inputs.items():
+            if key in self._route_inputs:
+                selector.clear()
+                continue
+            selector.clear()
+            selector.addItem("No active wiring inventory", None)
 
     def _populate_inventory_selectors(self) -> None:
         """Populate authoring choices only from the current canonical inventory."""
@@ -469,6 +484,7 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         if self._application is None or self._target_id is None or self._target_kind is None:
             self._status.setText("Select a committed PT or CVT to inspect its physical secondary circuits.")
             self._inventory = None
+            self._clear_inventory_selectors()
             self._records = {}
             self._editing_id = None
             self._delete_button.setEnabled(False)
@@ -489,6 +505,7 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         except (RuntimeError, TypeError, ValueError, AttributeError) as exc:
             self._status.setText(f"Physical wiring inventory unavailable: {exc}")
             self._inventory = None
+            self._clear_inventory_selectors()
             self._records = {}
             self._editing_id = None
             self._delete_button.setEnabled(False)
