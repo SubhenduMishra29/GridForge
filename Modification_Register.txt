@@ -8194,3 +8194,33 @@ Verification boundary:
 - Source inspection only; no imports, tests, CI, GUI or runtime checks.
 - PR #1296 remains draft; Issue #1203 remains open.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Retained logical consumer endpoint reconciliation
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Correction:
+- Added a dedicated read-only endpoint reconciliation projection to
+  InstrumentationWiringNavigator. It enumerates persisted Control/Protection
+  SignalEndpointBinding resolutions for the active project, including
+  UNRESOLVED and AMBIGUOUS states, while preserving project activation checks.
+- Kept endpoint reconciliation separate from provenance_targets(): SLD route
+  highlighting and consumer navigation continue to use only currently resolved
+  physical routes with canonical carrier identities.
+- Added a distinct read-only selector to SLD Properties showing each retained
+  logical consumer identity, signal, endpoint binding and current physical
+  route status/diagnostics. It does not offer navigation or imply continuity
+  for unresolved routes.
+- Receiver compatibility remains independently validated; no receiver
+  compatibility rule or Core identity was weakened or inferred.
+
+Verification boundary:
+- Source-level change only. No tests, imports, CI, Qt GUI interaction,
+  active-project retirement/reconciliation or save/reopen checks were run.
+- PR #1296 remains draft and Issue #1203 remains open.
+======================================================================
