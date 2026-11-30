@@ -51,8 +51,9 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
             equipment_type = str(attributes.get("equipment_type", "")).strip().lower()
             normalized = display_type.replace(" ", "_").replace("-", "_")
             aliases = {
-                "potential_transformer": "PT", "voltage_transformer": "PT",
-                "pt": "PT", "capacitive_voltage_transformer": "CVT",
+                "potential_transformer": "PT", "potentialtransformer": "PT",
+                "voltage_transformer": "PT", "voltagetransformer": "PT", "pt": "PT",
+                "capacitive_voltage_transformer": "CVT",
                 "capacitivevoltagetransformer": "CVT", "cvt": "CVT",
             }
             target_kind = aliases.get(normalized) or aliases.get(equipment_type)
