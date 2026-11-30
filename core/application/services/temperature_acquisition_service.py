@@ -272,8 +272,13 @@ class TemperatureAcquisitionService:
             raise PermissionError("Attestation channel does not match the prepared sample.")
         if getattr(attestation, "quality", None) is not sample.quality or getattr(attestation, "available", None) is not sample.available:
             raise PermissionError("Attestation quality/availability does not match the prepared sample.")
+        channel = self._channels.require(sample.channel_id)
+        factor = getattr(channel, "scale", 1.0) * getattr(channel, "polarity", 1.0)
+        if not math.isfinite(factor) or abs(factor) < 1e-15:
+            raise ValueError("Target channel scale/polarity must have a finite non-zero product.")
+        channel_input_value = sample.engineering_value_c / factor
         return self._channels.publish_sample(
-            sample.channel_id, sample.engineering_value_c, attestation=attestation,
+            sample.channel_id, channel_input_value, attestation=attestation,
             quality=sample.quality, available=sample.available,
         )
 
