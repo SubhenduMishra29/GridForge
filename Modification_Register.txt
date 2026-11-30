@@ -8227,3 +8227,36 @@ Verification boundary:
   or save/reopen checks were run.
 - PR #1296 remains draft and Issue #1203 remains open.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — PT/CVT circuit inventory-backed authoring selectors
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Correction:
+- Replaced free-text destination terminal-point and fuse/earth accessory
+  references in the PT/CVT circuit editor with selectors populated from the
+  current canonical instrumentation-wiring inventory.
+- Added ordered A/B route assembly controls. Engineers select registered,
+  active cable-core or panel-wire identities and append/remove route members;
+  route order is retained in the circuit record.
+- Excluded retired/replaced carriers and removed accessories from authoring
+  choices. Ambiguous duplicate carrier IDs across carrier collections are not
+  offered. Fuse and earth accessory selectors are constrained to FUSE_LINK and
+  EARTH_LINK respectively.
+- Existing references that are no longer present remain visible as unavailable
+  references during record editing; the editor does not silently substitute a
+  different terminal point or accessory.
+- Selector state is reset when the selected PT/CVT changes or the inventory
+  becomes unavailable. Exact Core topology and Application validation remain
+  authoritative.
+
+Verification boundary:
+- Source-level implementation only. No tests, imports, CI or Qt GUI exercise
+  was run. Active-project authoring and save/reopen acceptance remain pending.
+- PR #1296 remains draft; Issue #1203 remains open.
+======================================================================
