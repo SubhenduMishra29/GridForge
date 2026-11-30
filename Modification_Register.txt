@@ -8033,3 +8033,29 @@ Verification boundary:
 - Source-level correction only. No tests, imports, CI, Qt GUI, project activation or save/reopen checks were executed.
 - PT/CVT SLD Properties authoring controls and complete end-to-end circuit acceptance remain outstanding. Issue #1203 remains open.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — PT/CVT physical secondary circuit Properties projection
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Correction:
+- Added VoltageTransformerSecondaryCircuitPanel to the SLD Properties inspector.
+- The panel resolves the selected committed PT/CVT identity and displays only matching canonical physical secondary circuit records from Application.read_instrumentation_wiring().
+- Displays circuit identity, phase, declared service state, A/B physical carrier chains, fused leg/accessory and single-point earth accessory.
+- Subscribes to InstrumentationWiringChanged and refreshes from the detached Application read model; no direct Core or Qt-scene mutation is introduced.
+- Explicitly identifies itself as read-only while dedicated physical-circuit authoring/editing controls remain incomplete. It does not imply that a MeasurementChannel is equivalent to a physical secondary circuit.
+
+Architecture:
+- Core inventory remains authoritative for circuit topology and accessory/carrier constraints.
+- Application supplies the detached read model and change event.
+- UI is a read-only projection; no Qt/UI dependency enters Core.
+
+Verification boundary:
+- Source-level implementation only. No imports, tests, CI, Qt GUI, event delivery, project activation or save/reopen checks were executed.
+- Physical circuit create/update/delete controls and full circuit acceptance remain outstanding. Issue #1203 remains open.
+======================================================================
