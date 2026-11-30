@@ -519,3 +519,21 @@ def test_temperature_terminal_block_reference_requires_stable_point_id():
         TemperatureInstrumentService._validate_inventory(
             object(), TemperatureInstrumentInventory(receiver_inputs=(receiver,)), wiring,
         )
+
+
+def test_temperature_physical_route_does_not_collapse_distinct_terminal_points():
+    left = WiringTerminalReference("tb-route-1", "1", "X1:1", "tp-route-left")
+    right = WiringTerminalReference("sensor-1", "A", "A", "tp-route-right")
+    same_legacy_identity_different_point = WiringTerminalReference(
+        "tb-route-1", "1", "X1:1", "tp-route-replaced",
+    )
+    carrier = SimpleNamespace(
+        role=SimpleNamespace(value="SIGNAL"),
+        terminal_path=(left, right),
+    )
+    wiring = SimpleNamespace(cables=(), cores=(), panel_wires=(carrier,))
+
+    assert TemperatureInstrumentService._has_physical_route(wiring, (left,), (right,))
+    assert not TemperatureInstrumentService._has_physical_route(
+        wiring, (left,), (same_legacy_identity_different_point,),
+    )
