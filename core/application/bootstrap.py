@@ -69,6 +69,7 @@ from .services.control_service import ControlApplicationService
 from .services.model_service import ModelService
 from .services.protection_configuration_service import ProtectionConfigurationService
 from .services.measurement_channel_service import MeasurementChannelService, MeasurementSampleAttestation
+from .services.acquisition_profile_registry import AcquisitionProfileRegistry
 from .services.instrumentation_wiring_service import InstrumentationWiringService, InstrumentationWiringCommandHandlers
 from .services.instrumentation_receiver_compatibility import validate_inventory_receiver_bindings
 from .services.temperature_instrument_service import TemperatureInstrumentService, TemperatureInstrumentCommandHandlers
@@ -876,12 +877,14 @@ def create_application(
 
     persistence = ProjectPersistenceService()
     dynamic_models = DynamicMachineModelRegistry()
+    acquisition_profile_registry = AcquisitionProfileRegistry()
     active_acquisition_profiles: tuple[Mapping[str, Any], ...] = ()
 
     def activate_project_state(context: ProjectContext | None, loaded, network: Network, generation: int):
         """Install project-scoped protection/dynamic runtime state transactionally."""
         nonlocal synchronism_guard, active_acquisition_profiles
         previous_acquisition_profiles = active_acquisition_profiles
+        previous_acquisition_registry_state = acquisition_profile_registry.snapshot_state()
         previous_configuration = protection_configuration_service.configuration
         previous_synchronism_guard = synchronism_guard
         previous_measurement_state = measurement_channel_service.snapshot_state()
@@ -917,6 +920,7 @@ def create_application(
         def restore_project_state() -> None:
             nonlocal synchronism_guard, active_acquisition_profiles
             active_acquisition_profiles = previous_acquisition_profiles
+            acquisition_profile_registry.restore_state(previous_acquisition_registry_state)
             synchronism_guard = previous_synchronism_guard
             measurement_channel_service.restore_state(previous_measurement_state)
             instrumentation_wiring_service.restore_state(previous_wiring_state)
@@ -958,6 +962,15 @@ def create_application(
                 generation=generation,
             )
             temperature_instrument_service.validate_measurement_channels()
+            if context is None:
+                acquisition_profile_registry.deactivate()
+            else:
+                acquisition_profile_registry.activate(
+                    project_id=context.project_id,
+                    profiles=loaded.acquisition_profiles if loaded is not None else (),
+                    network=network,
+                    channels=measurement_channel_service.channels,
+                )
             active_acquisition_profiles = (
                 tuple(dict(item) for item in loaded.acquisition_profiles)
                 if context is not None and loaded is not None else ()
@@ -1215,6 +1228,7 @@ def create_application(
         return Network()
 
     application.dynamic_models = dynamic_models
+    application.acquisition_profile_registry = acquisition_profile_registry
     application.instrumentation_wiring_service = instrumentation_wiring_service
     application.temperature_instrument_service = temperature_instrument_service
 
