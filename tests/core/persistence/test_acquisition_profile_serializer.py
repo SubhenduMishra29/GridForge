@@ -79,3 +79,15 @@ def test_project_schema_10_migrates_to_empty_acquisition_inventory():
     })
     assert migrated["schema"] == 11
     assert migrated["acquisition_profiles"] == {"schema": 1, "profiles": []}
+
+def test_profile_channel_reference_must_belong_to_project():
+    from core.persistence.project_persistence import ProjectPersistenceError, ProjectPersistenceService
+
+    profiles = [_profile(channel_id="CH-MISSING")]
+    with pytest.raises(ProjectPersistenceError, match="references missing MeasurementChannel"):
+        ProjectPersistenceService._validate_acquisition_profile_channels(
+            profiles, [{"channel_id": "CH-001"}]
+        )
+    ProjectPersistenceService._validate_acquisition_profile_channels(
+        [_profile(channel_id="CH-001")], [{"channel_id": "CH-001"}]
+    )
