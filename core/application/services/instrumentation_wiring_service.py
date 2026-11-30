@@ -142,12 +142,14 @@ class InstrumentationWiringService:
                 )
             if not bool(getattr(ct, "in_service", False)):
                 continue
-            if circuit.test_disconnect_accessory_id is not None:
+            test_disconnect = (
+                accessories.get(circuit.test_disconnect_accessory_id)
+                if circuit.test_disconnect_accessory_id is not None else None
+            )
+            if circuit.test_disconnect_accessory_id is not None and test_disconnect is None:
                 raise ValueError(
-                    f"In-service CT '{circuit.ct_id}' references test-disconnect accessory "
-                    f"'{circuit.test_disconnect_accessory_id}', but the current circuit model does not "
-                    "identify CT-side and burden-side poles. The test-disconnect state cannot be "
-                    "safely validated; explicit pole topology is required before activation."
+                    f"In-service CT '{circuit.ct_id}' references missing test-disconnect accessory "
+                    f"'{circuit.test_disconnect_accessory_id}'."
                 )
             if circuit.secondary_state is CTSecondaryCircuitState.UNKNOWN:
                 raise ValueError(
@@ -161,12 +163,22 @@ class InstrumentationWiringService:
             if circuit.secondary_state is CTSecondaryCircuitState.OPEN:
                 if shorting.state is not TerminalAccessoryState.CLOSED:
                     raise ValueError(
-                        f"In-service CT '{circuit.ct_id}' secondary is OPEN without a CLOSED, explicitly bridged shorting link."
+                        f"In-service CT '{circuit.ct_id}' secondary is OPEN without a CLOSED, explicitly bridged CT-side shorting link."
+                    )
+                if test_disconnect is not None and test_disconnect.state is not TerminalAccessoryState.OPEN:
+                    raise ValueError(
+                        f"In-service CT '{circuit.ct_id}' is declared OPEN but its test-disconnect "
+                        "contacts are not explicitly OPEN; verify isolation with the CT-side shorting link closed."
                     )
             elif circuit.secondary_state is CTSecondaryCircuitState.CLOSED:
                 if shorting.state is not TerminalAccessoryState.OPEN:
                     raise ValueError(
-                        f"In-service CT '{circuit.ct_id}' normal CLOSED secondary service requires the shorting link to be explicitly OPEN."
+                        f"In-service CT '{circuit.ct_id}' normal CLOSED secondary service requires the CT-side shorting link to be explicitly OPEN."
+                    )
+                if test_disconnect is not None and test_disconnect.state is not TerminalAccessoryState.CLOSED:
+                    raise ValueError(
+                        f"In-service CT '{circuit.ct_id}' is declared CLOSED but its test-disconnect "
+                        "S1/S2 through-poles are not explicitly CLOSED."
                     )
 
     @classmethod
