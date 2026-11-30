@@ -1510,6 +1510,37 @@ class PropertiesPanelWidget(QWidget):
         receiver_selector.setEnabled(False)
         layout.addRow("Control/Protection compatibility (read-only)", receiver_selector)
 
+        # Logical endpoint bindings remain visible even when their physical
+        # carrier route is unresolved, retired or intentionally unbound. This
+        # list is informational only; route navigation remains resolved-only.
+        endpoint_selector = QComboBox(self)
+        endpoint_selector.setObjectName("InstrumentationLogicalEndpointReconciliation")
+        endpoint_targets: tuple[dict[str, Any], ...] = ()
+        navigator = self._instrumentation_wiring_navigator
+        if navigator is not None:
+            try:
+                endpoint_targets = tuple(navigator.endpoint_reconciliation_targets())
+            except (AttributeError, RuntimeError, TypeError, ValueError):
+                endpoint_targets = ()
+        for target in endpoint_targets:
+            status = str(target.get("route_status", "UNRESOLVED")).upper()
+            label = (
+                f"{target.get('consumer_kind')} / {target.get('consumer_identity')} / "
+                f"{target.get('port')} — Signal {target.get('signal_id')} [{status}]"
+            )
+            endpoint_selector.addItem(label, target)
+            diagnostic = "; ".join(target.get("diagnostics", ()))
+            endpoint_selector.setItemData(
+                endpoint_selector.count() - 1,
+                f"Logical endpoint binding {target.get('binding_id')} is retained. "
+                f"Physical route: {status}. {diagnostic}".strip(),
+                Qt.ItemDataRole.ToolTipRole,
+            )
+        if endpoint_selector.count() == 0:
+            endpoint_selector.addItem("No persisted Control/Protection endpoint bindings", None)
+        endpoint_selector.setEnabled(False)
+        layout.addRow("Logical consumer endpoints (read-only)", endpoint_selector)
+
         # Navigation targets come from the same exact endpoint resolver used by
         # SLD route provenance. They are revalidated again on activation.
         navigator = self._instrumentation_wiring_navigator
