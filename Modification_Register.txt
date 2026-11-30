@@ -8003,3 +8003,33 @@ Verification boundary:
 - Source-level review only. No tests, imports, CI, Qt GUI, project activation, runtime route tracing or save/reopen checks were performed.
 - PR #1296 remains draft and Issue #1203 remains open.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — PT/CVT secondary-circuit Application lifecycle integration
+Date: 2026-11-30
+Repository: SubhenduMishra29/GridForge
+Branch: fix/issue-1203-carrier-lifecycle
+Issue: #1203
+PR: #1296 (open draft; not merged)
+
+Confirmed integration defect:
+- The schema-11 Core inventory and serializer contained PT/CVT secondary-circuit records, but the Application record factory did not recognize VoltageTransformerSecondaryCircuit. The normal add/update record command path therefore could not author these records through the Application boundary.
+- InstrumentationWiringReadModel and InstrumentationWiringService.read_model() omitted PT/CVT secondary circuits, so UI/read-side consumers could not retrieve the persisted records.
+- Tag-policy candidate validation did not include the new PT/CVT collection, and carrier retirement diagnostics checked CT dependencies but omitted PT/CVT secondary-circuit dependencies.
+
+Correction:
+- Registered VoltageTransformerSecondaryCircuit in the Application record-to-collection mapping.
+- Included PT/CVT secondary-circuit records in tag-policy mutation guards and the detached immutable Application read model.
+- Added explicit PT/CVT dependency checks before physical carrier retirement, with circuit IDs in the rejection diagnostic.
+- Included PT/CVT secondary-circuit count in the Application inventory-change event payload.
+
+Architecture:
+- Core remains the authority for PT/CVT topology and carrier referential integrity.
+- Application owns controlled record mutation, dependency diagnostics and read-model projection.
+- No UI/Qt dependency was introduced into Core.
+
+Verification boundary:
+- Source-level correction only. No tests, imports, CI, Qt GUI, project activation or save/reopen checks were executed.
+- PT/CVT SLD Properties authoring controls and complete end-to-end circuit acceptance remain outstanding. Issue #1203 remains open.
+======================================================================
