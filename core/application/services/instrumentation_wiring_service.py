@@ -20,7 +20,7 @@ from core.model.instrument_wiring import (
     SignalCarrierBinding, SignalDefinition, SignalEndpointBinding, PhysicalConnectionHop,
     TerminalBlock, TerminalPoint, TerminalAccessory,
     CTSecondaryCircuitState, CTSecondaryCircuit,
-    TerminalAccessoryState,
+    TerminalAccessoryState, VoltageTransformerKind, VoltageTransformerSecondaryState,
 )
 
 
@@ -181,6 +181,43 @@ class InstrumentationWiringService:
                         "S1/S2 through-poles are not explicitly CLOSED."
                     )
 
+    @staticmethod
+    def _validate_voltage_transformer_secondary_circuits(
+        network: Any, inventory: InstrumentationWiringInventory
+    ) -> None:
+        """Resolve each secondary circuit against its exact Core PT or CVT identity."""
+        for circuit in inventory.voltage_transformer_secondary_circuits:
+            try:
+                transformer = network.get_by_identity(circuit.transformer_id)
+            except (KeyError, TypeError, ValueError) as exc:
+                raise ValueError(
+                    f"PT/CVT secondary circuit '{circuit.id}' references transformer "
+                    f"'{circuit.transformer_id}' which is not registered."
+                ) from exc
+            expected_type = circuit.transformer_kind.value
+            if getattr(transformer, "id", None) != circuit.transformer_id or getattr(
+                transformer, "element_type", None
+            ) != expected_type:
+                raise ValueError(
+                    f"Secondary circuit '{circuit.id}' must reference the exact Core {expected_type} identity."
+                )
+            InstrumentationWiringService._validate_terminal_reference(
+                network, circuit.secondary_a_terminal
+            )
+            InstrumentationWiringService._validate_terminal_reference(
+                network, circuit.secondary_b_terminal
+            )
+            if bool(getattr(transformer, "in_service", False)):
+                if circuit.state is not VoltageTransformerSecondaryState.IN_SERVICE:
+                    raise ValueError(
+                        f"In-service {expected_type} '{circuit.transformer_id}' must have an IN_SERVICE "
+                        "secondary circuit state."
+                    )
+            elif circuit.state is VoltageTransformerSecondaryState.IN_SERVICE:
+                raise ValueError(
+                    f"Out-of-service {expected_type} '{circuit.transformer_id}' cannot have an IN_SERVICE secondary circuit."
+                )
+
     @classmethod
     def _validate_inventory_terminals(cls, network: Any, inventory: InstrumentationWiringInventory) -> None:
         references = []
@@ -194,6 +231,8 @@ class InstrumentationWiringService:
         references.extend(binding.endpoint.physical_terminal for binding in inventory.endpoint_bindings)
         for circuit in inventory.ct_secondary_circuits:
             references.extend((circuit.s1_terminal, circuit.s2_terminal))
+        for circuit in inventory.voltage_transformer_secondary_circuits:
+            references.extend((circuit.secondary_a_terminal, circuit.secondary_b_terminal))
         terminal_points = {item.id: item for item in inventory.terminal_points}
         terminal_blocks = {item.id: item for item in inventory.terminal_blocks}
         seen: set[tuple[str, str, str | None]] = set()
@@ -777,6 +816,7 @@ class InstrumentationWiringService:
             self._validate_terminal_lifecycle_revision(expected, replacement)
         self._validate_inventory_terminals(network, replacement)
         self._validate_ct_secondary_circuits(network, replacement)
+        self._validate_voltage_transformer_secondary_circuits(network, replacement)
         if self._inventory_validator is not None:
             self._inventory_validator(replacement)
         self.validate_receiver_bindings(replacement)
@@ -851,6 +891,7 @@ class InstrumentationWiringService:
                 raise ValueError("An active project wiring inventory requires the canonical Core Network.")
             self._validate_inventory_terminals(network, candidate)
             self._validate_ct_secondary_circuits(network, candidate)
+            self._validate_voltage_transformer_secondary_circuits(network, candidate)
             next_project_id = project_id.strip()
             next_generation = generation
             next_network = network
