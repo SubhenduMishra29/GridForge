@@ -5729,6 +5729,13 @@ class Application:
             command = service.create_update_record_command(record)
             return self.execute(command)
 
+    def remove_instrumentation_wiring_record(self, record_type: type, record_id: str) -> ApplicationResult:
+        """Remove one dependency-free wiring record through the canonical Application command path."""
+        with self._execution_lock:
+            service = self._active_instrumentation_wiring_service()
+            command = service.create_remove_record_command(record_type, record_id)
+            return self.execute(command)
+
     def revise_instrumentation_carrier_route(
         self, carrier_kind: Any, carrier_id: str, terminal_path: tuple[Any, ...] | list[Any]
     ) -> ApplicationResult:
