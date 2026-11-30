@@ -113,7 +113,7 @@ def test_publish_requires_matching_attestation_and_uses_trusted_channel_ingress(
     config = RTDAcquisitionConfiguration(
         sensor_id="RTD-1", wiring=RTDWiringConfiguration.TWO_WIRE,
         nominal_resistance_ohm=100.0, coefficient_a=0.0039083,
-        coefficient_b=-5.775e-7,
+        coefficient_b=-5.775e-7, lead_resistance_correction_ohm=0.0,
     )
     sample = service.prepare_rtd(
         channel_id="TEMP-CH-1", sensor=sensor, configuration=config,
@@ -136,7 +136,7 @@ def test_publish_rejects_attestation_for_another_channel():
     config = RTDAcquisitionConfiguration(
         sensor_id="RTD-1", wiring=RTDWiringConfiguration.TWO_WIRE,
         nominal_resistance_ohm=100.0, coefficient_a=0.0039083,
-        coefficient_b=-5.775e-7,
+        coefficient_b=-5.775e-7, lead_resistance_correction_ohm=0.0,
     )
     sample = service.prepare_rtd(
         channel_id="TEMP-CH-1", sensor=sensor, configuration=config,
