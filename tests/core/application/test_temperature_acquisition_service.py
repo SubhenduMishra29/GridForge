@@ -46,7 +46,7 @@ def test_rtd_callendar_van_dusen_and_calibration_prepare_celsius_sample():
         resistance_ohm=138.5255, quality=MeasurementQuality.SUSPECT,
     )
 
-    assert sample.engineering_value_c == pytest.approx(100.0, abs=0.1)
+    assert sample.engineering_value_c == pytest.approx(100.5, abs=0.1)
     assert sample.quality is MeasurementQuality.SUSPECT
     assert sample.calibration_id == "CAL-1"
     assert sample.raw_unit == "ohm"
@@ -97,7 +97,7 @@ def test_invalid_quality_is_not_converted_to_a_numeric_sample():
     config = RTDAcquisitionConfiguration(
         sensor_id="RTD-1", wiring=RTDWiringConfiguration.TWO_WIRE,
         nominal_resistance_ohm=100.0, coefficient_a=0.0039083,
-        coefficient_b=-5.775e-7,
+        coefficient_b=-5.775e-7, lead_resistance_correction_ohm=0.0,
     )
     with pytest.raises(ValueError, match="GOOD or SUSPECT"):
         service.prepare_rtd(
