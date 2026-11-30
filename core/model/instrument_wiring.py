@@ -626,6 +626,10 @@ class CTSecondaryCircuit:
     shorting_s2_terminal_point_id: str
     secondary_state: CTSecondaryCircuitState = CTSecondaryCircuitState.UNKNOWN
     test_disconnect_accessory_id: Optional[str] = None
+    test_disconnect_ct_s1_terminal_point_id: Optional[str] = None
+    test_disconnect_ct_s2_terminal_point_id: Optional[str] = None
+    test_disconnect_burden_s1_terminal_point_id: Optional[str] = None
+    test_disconnect_burden_s2_terminal_point_id: Optional[str] = None
 
     def __post_init__(self) -> None:
         for name in ("id", "ct_id", "phase", "shorting_accessory_id",
@@ -650,6 +654,23 @@ class CTSecondaryCircuit:
             raise TypeError("secondary_state must be a CTSecondaryCircuitState.")
         object.__setattr__(self, "test_disconnect_accessory_id",
                            _optional_text(self.test_disconnect_accessory_id, "test_disconnect_accessory_id"))
+        test_point_fields = (
+            "test_disconnect_ct_s1_terminal_point_id",
+            "test_disconnect_ct_s2_terminal_point_id",
+            "test_disconnect_burden_s1_terminal_point_id",
+            "test_disconnect_burden_s2_terminal_point_id",
+        )
+        for name in test_point_fields:
+            object.__setattr__(self, name, _optional_text(getattr(self, name), name))
+        if self.test_disconnect_accessory_id is None:
+            if any(getattr(self, name) is not None for name in test_point_fields):
+                raise ValueError("CT test-disconnect pole terminal points require test_disconnect_accessory_id.")
+        elif any(getattr(self, name) is None for name in test_point_fields):
+            raise ValueError(
+                "A CT test-disconnect requires explicit CT-side S1/S2 and burden-side S1/S2 terminal-point IDs."
+            )
+        elif len({getattr(self, name) for name in test_point_fields}) != 4:
+            raise ValueError("CT test-disconnect pole terminal-point IDs must be four distinct points.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -1040,6 +1061,33 @@ class InstrumentationWiringInventory:
                 test_accessory = accessory_by_id.get(circuit.test_disconnect_accessory_id)
                 if test_accessory is None or test_accessory.kind is not TerminalAccessoryKind.TEST_DISCONNECT:
                     raise ValueError(f"CT secondary circuit '{circuit.id}' references an invalid test-disconnect accessory.")
+                ct_s1 = circuit.test_disconnect_ct_s1_terminal_point_id
+                ct_s2 = circuit.test_disconnect_ct_s2_terminal_point_id
+                burden_s1 = circuit.test_disconnect_burden_s1_terminal_point_id
+                burden_s2 = circuit.test_disconnect_burden_s2_terminal_point_id
+                pole_points = (ct_s1, ct_s2, burden_s1, burden_s2)
+                if set(pole_points) - set(test_accessory.terminal_point_ids):
+                    raise ValueError(
+                        f"CT secondary circuit '{circuit.id}' test-disconnect poles must all belong to "
+                        "the registered test-disconnect accessory."
+                    )
+                expected_poles = {
+                    tuple(sorted((ct_s1, burden_s1))),
+                    tuple(sorted((ct_s2, burden_s2))),
+                }
+                if expected_poles - set(test_accessory.conductive_pairs):
+                    raise ValueError(
+                        f"CT secondary circuit '{circuit.id}' test-disconnect accessory must explicitly "
+                        "bridge CT-side S1 to burden-side S1 and CT-side S2 to burden-side S2."
+                    )
+                if any(point_by_id[point_id].terminal_block_id != test_accessory.terminal_block_id for point_id in pole_points):
+                    raise ValueError(
+                        f"CT secondary circuit '{circuit.id}' test-disconnect poles must belong to the accessory terminal block."
+                    )
+                if ct_s1 != circuit.shorting_s1_terminal_point_id or ct_s2 != circuit.shorting_s2_terminal_point_id:
+                    raise ValueError(
+                        f"CT secondary circuit '{circuit.id}' shorting link must bridge the CT-side S1/S2 test-disconnect poles."
+                    )
 
     @staticmethod
     def _validate_unique_tags(records: tuple, label: str) -> None:
