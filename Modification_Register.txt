@@ -8730,3 +8730,39 @@ Remaining:
 Verification: source-level reconciliation only. The regression tests were not
 executed; no imports, CI, application startup, GUI, or project save/reopen
 runtime checks were run.
+
+
+======================================================================
+
+GridForge V2 — Engineering plugin trust-boundary correction
+Date: 2026-12-01
+Issue: #751
+Branch: docs/issue-751-plugin-trust-boundary
+
+Correction:
+- Corrected EngineeringPluginContext documentation: frozen dataclass and
+  read-only outer mappings are shallow protections, not immutability of
+  referenced services or a sandbox.
+- Explicitly documented EngineeringPluginHost as a trusted in-process
+  lifecycle owner, not a security boundary. Plugins execute with the
+  GridForge process privileges and can introspect reachable Python objects,
+  including the live Application reference.
+- Established the current V2 policy: only reviewed/trusted plugins may use
+  this host. Preserved the Motor Dynamics compatibility contract rather
+  than removing context.application without a migration design.
+- Documented that JSON Schema, descriptor validation, MappingProxyType,
+  private attribute naming, and capability conventions cannot sandbox
+  arbitrary Python code.
+- Linked untrusted plugin isolation to Issue #836: separate process, narrow
+  versioned schema-validated IPC/RPC, no live Application/Core references,
+  and explicit process/resource supervision.
+- Recorded that the cited BESS_SYSTEM/numerical_model_class execution path
+  was not evidenced in the audited current-main source.
+
+Remaining:
+- Implement and review the process-isolated plugin container and IPC/RPC
+  contract tracked by Issue #836. Issue #751 remains open until that
+  security boundary is implemented and reconciled with plugin compatibility.
+
+Verification: source/documentation review only. No tests, imports, CI,
+sandboxing, hostile-plugin execution, or runtime isolation checks were run.
