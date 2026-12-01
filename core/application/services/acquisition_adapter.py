@@ -1,0 +1,176 @@
+"""Hardware-independent acquisition adapter contracts and channel health.
+
+Concrete OPC UA, Modbus, fieldbus or DAQ drivers live outside this module.
+Adapters return raw, timestamped readings and an attestation minted by the
+configured trusted edge/security boundary; they never publish directly to Core.
+"""
+from __future__ import annotations
+
+from collections import deque
+from collections.abc import Mapping
+from dataclasses import dataclass
+import math
+from threading import RLock
+from typing import Any, Protocol, runtime_checkable
+
+from core.measurement.measurement_channel import (
+    MeasurementQuality, MeasurementValidity,
+)
+
+
+@dataclass(frozen=True, slots=True)
+class AcquisitionReading:
+    """One adapter result; raw values remain in their declared instrument units."""
+
+    raw_values: Mapping[str, float]
+    attestation: Any
+    quality: MeasurementQuality
+    available: bool
+    diagnostic_code: str | None = None
+    diagnostic_message: str | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.raw_values, Mapping):
+            raise TypeError("raw_values must be a mapping of named raw quantities.")
+        for name, value in self.raw_values.items():
+            if not isinstance(name, str) or not name.strip():
+                raise ValueError("Raw quantity names must be non-empty strings.")
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+                raise ValueError(f"Raw quantity {name!r} must be finite.")
+        if not isinstance(self.quality, MeasurementQuality):
+            raise TypeError("quality must be MeasurementQuality.")
+        if not isinstance(self.available, bool):
+            raise TypeError("available must be bool.")
+        if self.available and not self.raw_values:
+            raise ValueError("An available acquisition reading must contain raw quantities.")
+        if not self.available and self.raw_values:
+            raise ValueError("An unavailable reading must not carry substitute numeric values.")
+        if (self.diagnostic_code is None) != (self.diagnostic_message is None):
+            raise ValueError("Diagnostic code and message must be supplied together.")
+        if self.diagnostic_code is not None:
+            for field, value in (("diagnostic_code", self.diagnostic_code),
+                                 ("diagnostic_message", self.diagnostic_message)):
+                if not isinstance(value, str) or not value.strip() or value != value.strip():
+                    raise ValueError(f"{field} must be a canonical non-empty string.")
+        if getattr(self.attestation, "quality", None) is not self.quality:
+            raise ValueError("Reading quality must match its signed attestation.")
+        if getattr(self.attestation, "available", None) is not self.available:
+            raise ValueError("Reading availability must match its signed attestation.")
+
+
+@runtime_checkable
+class AcquisitionAdapter(Protocol):
+    """Protocol boundary for a hardware/protocol-specific acquisition driver."""
+
+    @property
+    def adapter_id(self) -> str: ...
+
+    def acquire(self, profile: Any) -> AcquisitionReading:
+        """Read one profile and return its authenticated edge reading."""
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class AcquisitionDiagnostic:
+    profile_id: str
+    channel_id: str
+    code: str
+    message: str
+    timestamp: float
+    severity: str = "WARNING"
+
+    def __post_init__(self) -> None:
+        for name in ("profile_id", "channel_id", "code", "message"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip() or value != value.strip():
+                raise ValueError(f"{name} must be a canonical non-empty string.")
+        if self.severity not in ("INFO", "WARNING", "ERROR", "CRITICAL"):
+            raise ValueError("Unsupported acquisition diagnostic severity.")
+        if isinstance(self.timestamp, bool) or not isinstance(self.timestamp, (int, float)) or not math.isfinite(self.timestamp):
+            raise ValueError("Diagnostic timestamp must be finite.")
+
+
+@dataclass(frozen=True, slots=True)
+class MeasurementChannelHealth:
+    channel_id: str
+    validity: MeasurementValidity
+    quality: MeasurementQuality
+    available: bool
+    timestamp: float | None
+    age_seconds: float | None
+    stale_after_seconds: float | None
+
+
+class AcquisitionHealthService:
+    """Evaluate freshness on demand and retain bounded adapter diagnostics.
+
+    No background timer is started. The Application scheduler/host calls
+    evaluate_channels at its configured cadence using the trusted clock.
+    """
+
+    def __init__(self, measurement_channel_service: Any, *, clock: Any, diagnostic_limit: int = 500) -> None:
+        if not callable(getattr(measurement_channel_service, "require", None)):
+            raise TypeError("measurement_channel_service must expose require().")
+        if not callable(clock):
+            raise TypeError("clock must be callable.")
+        if isinstance(diagnostic_limit, bool) or not isinstance(diagnostic_limit, int) or diagnostic_limit < 1:
+            raise ValueError("diagnostic_limit must be a positive integer.")
+        self._channels = measurement_channel_service
+        self._clock = clock
+        self._diagnostics: deque[AcquisitionDiagnostic] = deque(maxlen=diagnostic_limit)
+        self._lock = RLock()
+
+    def evaluate_channels(self) -> tuple[MeasurementChannelHealth, ...]:
+        now = self._clock()
+        if isinstance(now, bool) or not isinstance(now, (int, float)) or not math.isfinite(now):
+            raise ValueError("Trusted acquisition health clock returned a non-finite timestamp.")
+        channels = self._channels.channels
+        result: list[MeasurementChannelHealth] = []
+        for channel_id, channel in channels.items():
+            timestamp = channel.timestamp
+            age = None if timestamp is None else max(0.0, float(now) - float(timestamp))
+            result.append(MeasurementChannelHealth(
+                channel_id=channel_id,
+                validity=channel.validity(current_time=float(now)),
+                quality=channel.quality,
+                available=channel.available,
+                timestamp=timestamp,
+                age_seconds=age,
+                stale_after_seconds=channel.stale_after,
+            ))
+        return tuple(sorted(result, key=lambda item: item.channel_id))
+
+    def record_diagnostic(
+        self, *, profile_id: str, channel_id: str, code: str, message: str,
+        severity: str = "WARNING",
+    ) -> AcquisitionDiagnostic:
+        now = self._clock()
+        diagnostic = AcquisitionDiagnostic(
+            profile_id=profile_id, channel_id=channel_id, code=code,
+            message=message, timestamp=now, severity=severity,
+        )
+        # Do not invent or mutate a MeasurementChannel value when an adapter fails.
+        with self._lock:
+            self._diagnostics.append(diagnostic)
+        return diagnostic
+
+    @property
+    def diagnostics(self) -> tuple[AcquisitionDiagnostic, ...]:
+        with self._lock:
+            return tuple(self._diagnostics)
+
+    def clear_diagnostics(self, *, profile_id: str | None = None) -> None:
+        with self._lock:
+            if profile_id is None:
+                self._diagnostics.clear()
+            else:
+                self._diagnostics = deque(
+                    (item for item in self._diagnostics if item.profile_id != profile_id),
+                    maxlen=self._diagnostics.maxlen,
+                )
+
+
+__all__ = [
+    "AcquisitionReading", "AcquisitionAdapter", "AcquisitionDiagnostic",
+    "MeasurementChannelHealth", "AcquisitionHealthService",
+]
