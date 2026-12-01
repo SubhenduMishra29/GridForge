@@ -443,6 +443,36 @@ class ControlInspector(QWidget):
             ) = source_item.data(Qt.ItemDataRole.UserRole)
             component_id, input_name, input_type_name = input_item.data(Qt.ItemDataRole.UserRole)
             action_id = str(action_item.data(Qt.ItemDataRole.UserRole))
+            selected_component = next(
+                (item for item in self._application.read_control().components
+                 if item.component_id == component_id),
+                None,
+            )
+            if selected_component is None:
+                raise ValueError("Selected Control component is no longer present; refresh and retry.")
+            if (
+                selected_component.component_type == "undervoltage_comparator"
+                and source_domain == "measurement"
+            ):
+                configured_pickup = float(selected_component.configuration.get("pickup", 0.0))
+                pickup_unit = str(selected_component.configuration.get("pickup_unit", "")).strip()
+                signal_family = tuple(str(item).upper() for item in expected_signal_types)
+                phase_basis = tuple(str(item).upper() for item in expected_phases)
+                source_units = tuple(str(item).casefold() for item in accepted_units)
+                if configured_pickup <= 0.0:
+                    raise ValueError("Configure a positive undervoltage pickup before binding a source.")
+                if signal_family != ("VOLTAGE",):
+                    raise ValueError("UndervoltageComparator VALUE accepts VOLTAGE MeasurementChannels only.")
+                if not phase_basis or any(item in {"", "NONE"} for item in phase_basis):
+                    raise ValueError("UndervoltageComparator requires an explicit voltage phase/basis.")
+                if not pickup_unit or pickup_unit.casefold() not in source_units:
+                    raise ValueError(
+                        f"Measurement unit must match the configured comparator pickup unit {pickup_unit!r}; "
+                        "implicit conversion is not permitted."
+                    )
+                expected_signal_types = ("VOLTAGE",)
+                expected_phases = tuple(expected_phases)
+                accepted_units = (pickup_unit,)
             supported_types = {"bool": bool, "float": float, "int": int, "str": str}
             expected_type = supported_types.get(input_type_name)
             if expected_type is None:
@@ -498,6 +528,7 @@ class ControlInspector(QWidget):
         for widget in (
             self._preset_down, self._preset_up, self._cycle_mode,
             self._bind_button, self._interlock_button,
+            self._pickup_input, self._pickup_unit_input,
         ):
             widget.setEnabled(bool(enabled))
 
