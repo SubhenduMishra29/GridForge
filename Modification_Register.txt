@@ -9453,3 +9453,44 @@ Issue #1028 remains OPEN; ANSI 21 remains unavailable for protection-runtime
 activation.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — ANSI 21 runtime trip-authority fail-closed correction
+Date: 2026-12-01
+Issue: #1028
+Branch: fix/1028-ansi21-no-runtime-trip-authority
+
+Correction applied:
+- DistanceRelay.evaluate() now unconditionally returns a blocked,
+  non-trip-requesting decision. Direct instantiation/calls can no longer
+  bypass the Application catalog/configuration gate and turn the prototype's
+  magnitude-only impedance comparison into runtime trip authority.
+- The decision carries explicit diagnostic metadata:
+  implementation_status=PARTIAL, runtime_trip_authorized=False,
+  characteristic=MAGNITUDE_ONLY_RESEARCH.
+- Non-operational apparent_impedance() and determine_zone() helpers remain
+  available for explicitly diagnostic/study calculations; they do not grant
+  runtime protection authority.
+- ANSI 21 catalog status and CONTRACT_21.supported=False remain unchanged.
+
+Still outstanding before any operational ANSI 21 implementation:
+- Declared primary/secondary-ohm or per-unit basis, CT/PT ratios/polarity,
+  nominal voltage/frequency and protected-line impedance provenance.
+- Explicit AB/BC/CA and AG/BG/CG loop equations, phase rotation and validated
+  zero-sequence compensation.
+- Application-sealed coherent phasors with timestamp, quality, freshness,
+  skew and VT/CVT failure supervision.
+- Directional mho/quadrilateral/reactance characteristic and zone boundary,
+  timing, topology/line revision and remote-end coordination semantics.
+- Load encroachment, power-swing/fault-during-swing coordination with #1026,
+  memory polarization, close-in fault and weak-infeed policy.
+- Typed persistence, candidate activation validation and diagnostics under
+  #1005/#1006/#1008.
+
+Verification: source diff and static review only. No tests, imports, CI,
+phasor-loop, zone-boundary, VT/CVT-failure or transient simulation run.
+Issue #1028 remains OPEN; ANSI 21 remains unavailable for runtime use.
+
+======================================================================
