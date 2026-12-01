@@ -9644,3 +9644,30 @@ scenario tests, imports, CI or runtime checks were run.
 Issue #1029 remains OPEN; no claim of end-to-end primary/secondary safety.
 
 ======================================================================
+
+======================================================================
+GridForge V2 — Atomic multi-selection SLD mirror correction
+Date: 2026-12-01
+Repository: SubhenduMishra29/GridForge
+Issue: #1327
+Branch: fix/1327-atomic-multi-selection-mirror
+
+Correction:
+- Replaced independent per-node presentation commands with one
+  SetSLDNodeTransformsCommand for the complete selected set.
+- Added renderer-neutral preflight that rejects unresolved identities,
+  missing or unsupported symbol presentations, non-finite positions,
+  invalid rotation metadata, and malformed mirror flags before mutation.
+- Mirror action enablement and execution use the same complete-selection
+  preflight; no unsupported member is silently skipped.
+- Reused the existing SLDService transaction and single undo entry.
+- Corrected a malformed vertical-mirror branch in main.py.
+
+Verification:
+- Added focused preflight and late-mutation rollback regression cases.
+- Tests were not run, per repository workflow.
+- Static source review only; Python runtime/import and GUI acceptance
+  remain unverified.
+
+Issue #1327 may be closed once this correction is merged to main.
+======================================================================
