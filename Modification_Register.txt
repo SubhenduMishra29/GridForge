@@ -1,3 +1,38 @@
+GridForge V2 — ANSI 79 automatic-reclosing capability boundary
+Date: 2026-12-01
+Issue: #1022
+Branch: fix/issue-1022-ansi-79-capability-boundary
+
+Correction:
+- Registered ANSI 79 (Automatic reclosing) in the canonical Protection
+  function catalog as NOT_IMPLEMENTED.
+- No relay implementation, input contract, settings contract, project
+  policy or Application sequence service is advertised. Unsupported
+  activation remains fail-closed.
+- Preserved the boundary between Protection trip decisions, Application
+  breaker command dispatch, ANSI 25 close permission and physical breaker
+  mechanism feedback. Command acceptance is not physical open/closed proof.
+
+Remaining:
+- Project-scoped typed policy and Application-owned deterministic,
+  persisted/recoverable per-breaker sequence state machine.
+- Authoritative 52a/52b or supported mechanism feedback; dead-time must
+  not start from command acceptance or software breaker-state mutation.
+- Shot/reclaim/lockout/reset semantics, eligible initiating trip causes,
+  50BF/86 and other non-reclose inhibits, mechanism readiness and ANSI 25
+  close permissives.
+- Per-breaker concurrency/idempotency, stale/duplicate/out-of-order event
+  handling, project/topology revision checks and safe restart recovery.
+- Persisted target authority, durable correlated sequence/dispatch/
+  postcondition/physical-feedback audit and immutable read models.
+- Engineering-case verification and operational acceptance. Issue #1022
+  remains open; no automatic close operation is enabled.
+
+Verification: static source review only. No tests, imports, CI, breaker
+feedback, timing, synchronism, shot/retrip, lockout or restart simulation.
+
+======================================================================
+
 GridForge V2 — ANSI 47 negative-sequence voltage capability boundary
 Date: 2026-12-01
 Issue: #1021
