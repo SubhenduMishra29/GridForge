@@ -704,6 +704,8 @@ class SnapSystem:
         else:
             self._validate_tolerance(hysteresis)
             margin = float(hysteresis)
+            if margin > self.tolerance:
+                raise ValueError("hysteresis must not exceed the configured snap tolerance.")
 
         current = self.snap(
             scene_pos,
