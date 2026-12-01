@@ -9,6 +9,7 @@ migrated; it is not an independent calculation engine.
 
 from __future__ import annotations
 
+from types import MappingProxyType
 from typing import Iterable
 
 from core.protection.relay_functions import (
@@ -28,11 +29,14 @@ class TCCCurve:
     }
 
     # Retain read-only-compatible public shape without owning coefficients.
-    IEC_CURVES = {
-        "NORMAL_INVERSE": {"k": 0.14, "alpha": 0.02},
-        "VERY_INVERSE": {"k": 13.5, "alpha": 1.0},
-        "EXTREMELY_INVERSE": {"k": 80.0, "alpha": 2.0},
-    }
+    IEC_CURVES = MappingProxyType({
+        legacy_name: MappingProxyType(iec_curve_constants(canonical))
+        for canonical, legacy_name in (
+            ("SI", "NORMAL_INVERSE"),
+            ("VI", "VERY_INVERSE"),
+            ("EI", "EXTREMELY_INVERSE"),
+        )
+    })
 
     def __init__(self, curve_type: str = "NORMAL_INVERSE") -> None:
         if not isinstance(curve_type, str):
