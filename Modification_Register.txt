@@ -1,3 +1,44 @@
+GridForge V2 — ANSI 74 trip-circuit supervision capability boundary
+Date: 2026-12-01
+Issue: #1024
+Branch: fix/issue-1024-ansi-74-capability-boundary
+
+Correction:
+- Registered ANSI 74 (Trip-circuit supervision) in the canonical Protection
+  function catalog as NOT_IMPLEMENTED.
+- No relay implementation, input/settings contract, circuit configuration,
+  supervision service or healthy-status read model is advertised.
+  Unsupported activation remains fail-closed.
+- Generic DIGITAL/Control signals, breaker software state and successful
+  trip-command outcomes are not treated as proof of trip-coil continuity,
+  DC supply integrity or physical trip-circuit health.
+- Kept ANSI 74 distinct from ANSI 50BF breaker-failure evaluation and
+  ANSI 86 lockout authority.
+
+Remaining:
+- Immutable project-scoped circuit configuration bound to exact breaker,
+  trip circuit/coil, wiring topology, supported single/dual-coil
+  arrangement, contact polarity, DC source, fuse/MCB and auxiliary contacts.
+- Typed physical evidence with producer/provenance, quality, availability,
+  units/ranges, timestamp/clock domain, sequence and freshness; continuity
+  current or approved supervision injection and circuit-specific supply/
+  contact evidence.
+- Deterministic state semantics HEALTHY/ALARM/INVALID/UNKNOWN/BYPASSED/
+  OUT_OF_SERVICE, including breaker-state-dependent supervision,
+  debounce, alarm persistence/restoration and authorized expiring bypass.
+  Missing, stale, contradictory or untrusted evidence must never be healthy.
+- Application-owned event/read-model publication and durable audit;
+  project activation starts UNKNOWN until fresh valid physical evidence.
+  Persist configuration/revision without restoring healthy runtime state.
+- Coordination with #1023 reset permissives, #1008 audit and #1005
+  project lifecycle; engineering verification and operational acceptance.
+  Issue #1024 remains open; no trip-circuit health is inferred or enabled.
+
+Verification: static source review only. No tests, imports, CI, physical
+trip-loop measurement, failure injection, GUI or hardware acceptance.
+
+======================================================================
+
 GridForge V2 — ANSI 86 lockout capability boundary
 Date: 2026-12-01
 Issue: #1023
