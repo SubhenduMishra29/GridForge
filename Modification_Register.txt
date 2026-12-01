@@ -9281,3 +9281,45 @@ startup-supervision, trip-execution or GUI acceptance run.
 Issue #1018 remains open pending the complete ANSI 32 protection lifecycle.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — ANSI 68/78 explicit capability boundary
+Date: 2026-12-01
+Issue: #1026
+Branch: fix/issue-1026-ansi-68-78-capability-boundary
+
+Correction:
+- Added ANSI 68 (Power-swing blocking) and ANSI 78 (Out-of-step / pole-slip
+  protection) to the canonical Protection function catalog with explicit
+  NOT_IMPLEMENTED status.
+- Capability discovery now distinguishes these unsupported functions from
+  unknown ANSI codes. No implementation, input contract, or editable settings
+  contract is advertised, so the normal configuration/factory path remains
+  fail-closed.
+- ANSI 21 remains PARTIAL and magnitude-based; it is not represented as an
+  ANSI 68/78 trajectory or pole-slip implementation.
+- Updated this register; no protection behavior has been enabled.
+
+Remaining before implementation:
+- Protection-grade coherent impedance/phasor contract with explicit CT/PT
+  bases, ratios, polarity, phase/ground loop selection, freshness and provenance.
+- Documented R-X trajectory/swing-center/rate criteria separating stable swing,
+  unstable swing and fault trajectories; zone-specific blocking/unblocking and
+  fast-fault security.
+- ANSI 78 pole-slip criteria, count/timing policy and validated isolation targets.
+- Load encroachment, weak infeed, CVT transients, CT saturation, phase selection,
+  evolving faults and measurement-loss supervision.
+- Exact transient-run/project/activation/topology/sample provenance; persisted
+  revisioned settings and immutable diagnostics/read models.
+- Application-owned authorized trip dispatch coordinated with ANSI 86 (#1023),
+  ANSI 94 (#1025), target authority (#1006), configuration lifecycle (#1005)
+  and durable audit (#1008).
+
+Verification: catalog and register source diff reviewed only. No tests, imports,
+CI, trajectory classification, stable/unstable swing or fault-during-swing
+simulation, trip dispatch, GUI or hardware acceptance run. Issue #1026 remains
+open pending the complete ANSI 68/78 implementation.
+
+======================================================================

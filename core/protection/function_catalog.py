@@ -316,6 +316,8 @@ _SPECS = (
     ProtectionFunctionSpecification("67", "Directional overcurrent", ProtectionFunctionStatus.PARTIAL, DirectionalRelay, CONTRACT_67),
     ProtectionFunctionSpecification("67N", "Directional earth-fault overcurrent (zero sequence)", ProtectionFunctionStatus.NOT_IMPLEMENTED),
     ProtectionFunctionSpecification("67G", "Directional ground-fault overcurrent (zero sequence)", ProtectionFunctionStatus.NOT_IMPLEMENTED),
+    ProtectionFunctionSpecification("68", "Power-swing blocking", ProtectionFunctionStatus.NOT_IMPLEMENTED),
+    ProtectionFunctionSpecification("78", "Out-of-step / pole-slip protection", ProtectionFunctionStatus.NOT_IMPLEMENTED),
     ProtectionFunctionSpecification(
         "81", "Frequency (underfrequency/overfrequency with RoCoF confirmation)",
         ProtectionFunctionStatus.IMPLEMENTED, FrequencyProtectionRelay, CONTRACT_81,
