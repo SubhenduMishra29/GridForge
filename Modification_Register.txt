@@ -1,3 +1,37 @@
+GridForge V2 — ANSI 40 loss-of-excitation capability boundary
+Date: 2026-12-01
+Issue: #1019
+Branch: fix/issue-1019-ansi-40-capability-boundary
+
+Correction:
+- Registered ANSI 40 (Loss of Excitation) in the canonical Protection
+  function catalog with explicit NOT_IMPLEMENTED status.
+- No implementation, input contract, settings contract or editable
+  configuration is advertised. Existing configuration/factory gates
+  therefore remain fail-closed for ANSI 40.
+- Kept ANSI 40 distinct from ANSI 21 distance and ANSI 67 directional
+  protection. Generic IMPEDANCE/POWER channels and generator short-circuit
+  sequence impedances are not treated as an excitation measurement,
+  impedance trajectory or machine capability model.
+
+Remaining:
+- Typed, generator-bound impedance/admittance and/or field measurement
+  method with validated phasor convention, CT/PT bases, polarity,
+  provenance, quality and freshness.
+- OEM/machine-specific capability data and engineered multi-zone
+  characteristic, timing, reset and security supervision.
+- VT/CT failure, power-swing, topology, operating-state and island
+  supervision; project persistence/activation validation.
+- Application-owned authorized trip mapping and durable decision,
+  dispatch and physical-feedback audit; immutable diagnostic read model.
+- Engineering-case verification and operational acceptance. Issue #1019
+  remains open; no protection operation is enabled by this catalog entry.
+
+Verification: static source review only. No tests, imports, CI, generator
+simulation, protection timing, GUI or hardware acceptance performed.
+
+======================================================================
+
 GridForge V2 — Signal carrier binding reconciliation
 Date: 2026-11-29
 Issue: #1203
