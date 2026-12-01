@@ -270,7 +270,7 @@ class AcquisitionRuntimeService:
                     profile_id=profile.profile_id, channel_id=profile.channel_id,
                     code=code, message=message, severity="WARNING",
                 )
-                return AcquisitionCycleResult(profile.profile_id, profile.channel_id, False, code, message)
+                return AcquisitionCycleResult(profile.profile_id, profile.channel_id, True, code, message)
             if profile.profile_kind == "ANALOG":
                 configuration = profile.configuration
                 raw_key = configuration.input_id
