@@ -325,6 +325,7 @@ _SPECS = (
     ProtectionFunctionSpecification("50BF", "Breaker failure", ProtectionFunctionStatus.NOT_IMPLEMENTED),
     ProtectionFunctionSpecification("74", "Trip-circuit supervision", ProtectionFunctionStatus.NOT_IMPLEMENTED),
     ProtectionFunctionSpecification("86", "Lockout / master trip", ProtectionFunctionStatus.NOT_IMPLEMENTED),
+    ProtectionFunctionSpecification("94", "Tripping / master tripping relay", ProtectionFunctionStatus.NOT_IMPLEMENTED),
     ProtectionFunctionSpecification("79", "Automatic reclosing", ProtectionFunctionStatus.NOT_IMPLEMENTED),
     ProtectionFunctionSpecification("21", "Distance protection", ProtectionFunctionStatus.PARTIAL, DistanceRelay, CONTRACT_21),
 )
