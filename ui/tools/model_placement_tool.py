@@ -55,6 +55,7 @@ class ModelPlacementTool(ToolBase):
         self._accepted_endpoint_snap: Any | None = None
         self._active_draft_id: str | None = None
         self._placement_dragging = False
+        self._last_placement_snap: Any | None = None
 
     def bind_creation_context(self, creation_context: CreationContext) -> None:
         if not isinstance(creation_context, CreationContext):
@@ -450,7 +451,7 @@ class ModelPlacementTool(ToolBase):
                 # the cursor and keep the transient CreationDraft and symbol
                 # preview at the same snapped position. Persisting the draft
                 # only happens on release through place_creation_draft().
-                position = self._snap_position(event)
+                position = self._snap_position(event, stable=True)
                 if position is None:
                     return False
                 self._position = position
@@ -461,7 +462,7 @@ class ModelPlacementTool(ToolBase):
             self._preview_active = True
             self._show_preview(self._position or draft.placement_position)
             return True
-        position = self._snap_position(event)
+        position = self._snap_position(event, stable=True)
         if position is None:
             return False
         self._position = position
@@ -556,12 +557,28 @@ class ModelPlacementTool(ToolBase):
         self._ensure_active()
         self._clear_state()
 
-    def _snap_result(self, event: Any) -> Any:
+    def _snap_result(self, event: Any, *, stable: bool = False) -> Any:
         scene_position = self.event_position(event)
-        snap = getattr(self.get_snap_system(), "snap", None)
-        if not callable(snap):
-            raise TypeError("SnapSystem must provide snap().")
-        result = snap(scene_position, allow_grid=True, allow_object=True, intent="PLACE")
+        snap_system = self.get_snap_system()
+        stable_snap = getattr(snap_system, "snap_stable", None)
+        if stable and callable(stable_snap):
+            result = stable_snap(
+                scene_position,
+                previous_result=self._last_placement_snap,
+                allow_grid=True,
+                allow_object=True,
+                intent="PLACE",
+            )
+        else:
+            snap = getattr(snap_system, "snap", None)
+            if not callable(snap):
+                raise TypeError("SnapSystem must provide snap().")
+            result = snap(scene_position, allow_grid=True, allow_object=True, intent="PLACE")
+        self._last_placement_snap = (
+            result if getattr(getattr(result, "snap_type", None), "value", None) == "object"
+            or getattr(result, "snap_type", None) == "object"
+            else None
+        )
         if getattr(result, "position", None) is None:
             return None
         return result
@@ -576,8 +593,8 @@ class ModelPlacementTool(ToolBase):
             return None
         return result
 
-    def _snap_position(self, event: Any) -> Optional[Tuple[float, float]]:
-        result = self._snap_result(event)
+    def _snap_position(self, event: Any, *, stable: bool = False) -> Optional[Tuple[float, float]]:
+        result = self._snap_result(event, stable=stable)
         position = getattr(result, "position", None) if result is not None else None
         if position is None:
             return None
@@ -633,6 +650,7 @@ class ModelPlacementTool(ToolBase):
         self._accepted_endpoint_snap = None
         self._active_draft_id = None
         self._placement_dragging = False
+        self._last_placement_snap = None
         if self._preview_layer is not None:
             clear_preview = getattr(self._preview_layer, "clear_preview", None)
             if callable(clear_preview):
