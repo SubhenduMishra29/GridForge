@@ -60,6 +60,7 @@ from ui.sld.sld_layer_manager_widget import SLDLayerManagerWidget
 from ui.sld.sld_document import SLDDocument
 from ui.sld.sld_projection_manager import SLDProjectionManager
 from ui.sld.sld_state import SLDState
+from ui.sld.selection_transform import prepare_selected_symbol_transforms
 from ui.sld.sld_read_synchronizer import SLDReadSynchronizer
 from ui.workspace.project_workspace import ProjectWorkspaceLifecycle
 from ui.workspace.project_workspace_adapter import ProjectWorkspaceApplicationAdapter, ProjectWorkspaceChanged
@@ -77,7 +78,11 @@ from ui.tools.tool_settings import ToolSettings
 from ui.editors.study.study_tool_runtime import StudyToolRuntime
 from ui.editors.common.tool_icon_adapter import ToolIconAdapter
 from ui.protection.protection_tools import ProtectionInteractionController
-from core.application.commands.sld_commands import AddSLDNodeCommand, RemoveSLDNodeCommand, SetSLDNodePresentationCommand
+from core.application.commands.sld_commands import (
+    AddSLDNodeCommand,
+    RemoveSLDNodeCommand,
+    SetSLDNodeTransformsCommand,
+)
 from core.application.commands.model_commands import CREATE_BUS, CreateBusCommand, CreateTransformerCommand
 from core.application.commands.breaker_commands import CreateBreakerCommand
 from core.application.commands.simple_wire_commands import CREATE_SIMPLE_WIRE
@@ -1117,33 +1122,45 @@ def _build_application_impl(
         if not _delete_selection():
             sld_clipboard[:] = previous_clipboard
 
-    def _selected_sld_nodes() -> tuple[object, ...]:
-        return tuple(
-            node for node in (
-                _find_sld_node(selected_id)
-                for selected_id in canvas_composition.selection_manager.get_selected_ids()
-            )
-            if node is not None
+    def _selected_symbol_transform_payload(
+        *, rotation_delta: float = 0.0, mirror: str | None = None
+    ) -> tuple[dict[str, object], ...] | None:
+        return prepare_selected_symbol_transforms(
+            tuple(canvas_composition.selection_manager.get_selected_ids()),
+            _find_sld_node,
+            rotation_delta=rotation_delta,
+            mirror=mirror,
         )
 
-    def _transform_selected_symbols(*, rotation_delta: float = 0.0, mirror: str | None = None) -> None:
-        nodes = _selected_sld_nodes()
-        for node in nodes:
-            if node.presentation is None:
-                continue
-            presentation = node.presentation.to_dict()
-            if rotation_delta:
-                presentation["rotation"] = float(presentation.get("rotation", 0.0)) + rotation_delta
-            properties = dict(presentation.get("properties", {}))
-            if mirror == "horizontal":
-                properties["mirror_x"] = not bool(properties.get("mirror_x", False))
-            elif mirror == "vertical":                properties["mirror_y"] = not bool(properties.get("mirror_y", False))
-            presentation["properties"] = properties
-            result = gridforge_application.execute(
-                SetSLDNodePresentationCommand(node_id=str(node.node_id), presentation=presentation)
+    def _transform_selected_symbols(
+        *, rotation_delta: float = 0.0, mirror: str | None = None
+    ) -> bool:
+        transforms = _selected_symbol_transform_payload(
+            rotation_delta=rotation_delta,
+            mirror=mirror,
+        )
+        if transforms is None:
+            messages_panel.append_message(
+                "Mirror canceled: every selected item must resolve to an editable SLD symbol "
+                "with a valid presentation. Nothing was changed."
             )
-            if not result.success:
-                raise RuntimeError(result.message)
+            return False
+        try:
+            result = gridforge_application.execute(
+                SetSLDNodeTransformsCommand(transforms=list(transforms))
+            )
+        except (ExecutionError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+            messages_panel.append_message(
+                f"Mirror failed; the group command did not complete: {exc}"
+            )
+            return False
+        if not getattr(result, "success", False):
+            messages_panel.append_message(
+                "Mirror failed; the Application rejected the atomic group transform: "
+                f"{getattr(result, 'message', 'no diagnostic supplied')}"
+            )
+            return False
+        return True
 
     def _activate_select_for_editing() -> None:
         controller.set_tool("select", cancel_active_creation=True)
@@ -1505,8 +1522,16 @@ def _build_application_impl(
                 project_active and discipline == "sld"
                 and canvas_composition.view.can_rotate_single_selection()
             )
-        if action_id in {"edit.mirror_horizontal", "edit.mirror_vertical"}:
-            return project_active and discipline == "sld" and bool(_selected_sld_nodes())
+        if action_id == "edit.mirror_horizontal":
+            return (
+                project_active and discipline == "sld"
+                and _selected_symbol_transform_payload(mirror="horizontal") is not None
+            )
+        if action_id == "edit.mirror_vertical":
+            return (
+                project_active and discipline == "sld"
+                and _selected_symbol_transform_payload(mirror="vertical") is not None
+            )
         if action_id in {"paste", "edit.paste"}:
             return project_active and bool(sld_clipboard) and discipline == "sld"
         if action_id in {"edit.box_select", "edit.move", "edit.drag_move"}:
