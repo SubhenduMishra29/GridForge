@@ -16,6 +16,7 @@ from typing import Any, Protocol, runtime_checkable
 from core.measurement.measurement_channel import (
     MeasurementQuality, MeasurementValidity,
 )
+from .measurement_channel_service import MeasurementSampleAttestation
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,9 +53,11 @@ class AcquisitionReading:
                                  ("diagnostic_message", self.diagnostic_message)):
                 if not isinstance(value, str) or not value.strip() or value != value.strip():
                     raise ValueError(f"{field} must be a canonical non-empty string.")
-        if getattr(self.attestation, "quality", None) is not self.quality:
+        if not isinstance(self.attestation, MeasurementSampleAttestation):
+            raise TypeError("attestation must be a MeasurementSampleAttestation from the trusted edge boundary.")
+        if self.attestation.quality is not self.quality:
             raise ValueError("Reading quality must match its signed attestation.")
-        if getattr(self.attestation, "available", None) is not self.available:
+        if self.attestation.available is not self.available:
             raise ValueError("Reading availability must match its signed attestation.")
 
 
