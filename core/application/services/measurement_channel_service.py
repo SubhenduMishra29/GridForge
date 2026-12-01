@@ -41,6 +41,7 @@ class MeasurementSampleAttestation:
     channel_id: str
     quality: MeasurementQuality
     available: bool
+    payload_digest: str | None = None
 
     def __post_init__(self) -> None:
         for name in ("producer_id", "project_id", "timestamp_domain", "signature", "channel_id"):
@@ -57,6 +58,10 @@ class MeasurementSampleAttestation:
             raise TypeError("quality must be a MeasurementQuality.")
         if not isinstance(self.available, bool):
             raise TypeError("available must be bool.")
+        if self.payload_digest is not None:
+            if (not isinstance(self.payload_digest, str) or len(self.payload_digest) != 64
+                    or any(character not in "0123456789abcdef" for character in self.payload_digest)):
+                raise ValueError("payload_digest must be a lowercase SHA-256 hex digest.")
 
 
 class MeasurementChannelService:
