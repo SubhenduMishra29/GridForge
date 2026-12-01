@@ -8818,3 +8818,37 @@ Correction:
 Verification: source-level implementation and focused regression tests added;
 no GUI/runtime dense-layout reproduction, test execution, CI or profiling
 is claimed.
+
+
+======================================================================
+
+GridForge V2 — Fractional viewport-to-scene mapping in canvas interactions
+Date: 2026-12-01
+Issue: #770
+Branch: fix/issue-770-fractional-pointer-mapping
+
+Correction:
+- MouseEventAdapter now maps QPointF pointer coordinates through the inverse
+  viewportTransform before attempting the legacy integer mapToScene fallback.
+  This keeps semantic mouse coordinates and hit-test positions aligned with
+  the exact pointer location during fractional movement, zoom and pan.
+- GraphicsView palette fallback events use the same inverse-transform rule;
+  the insertion-corridor tolerance samples are also mapped without rounding.
+- The fallback remains available for legacy/lightweight adapters without an
+  invertible viewport transform. A singular transform still uses Qt's
+  mapToScene fallback rather than fabricating coordinates.
+- No scene geometry, Core coordinates, electrical topology, snapping policy,
+  or persisted layout values are changed.
+
+Finding boundary:
+- The prior PR #790 already preserves fractional pan displacement in
+  NavigationController. This correction addresses a separate remaining input
+  boundary where QPointF.toPoint() rounded pointer coordinates before
+  semantic hit testing and palette placement fallback.
+- The separate zoom/culling flicker report is not proven by this change and
+  remains open pending a viewport-edge GUI reproduction.
+
+Verification: source-level correction and focused regression-test source added.
+No tests, imports, CI, desktop GUI, pan/zoom interaction or culling runtime
+verification were executed. Issue #770 remains open for the unresolved
+zoom/culling acceptance item.
