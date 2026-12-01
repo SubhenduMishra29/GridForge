@@ -1,3 +1,37 @@
+GridForge V2 — ANSI 24 V/Hz overexcitation capability boundary
+Date: 2026-12-01
+Issue: #1020
+Branch: fix/issue-1020-ansi-24-capability-boundary
+
+Correction:
+- Registered ANSI 24 (Volts-per-hertz overexcitation) in the canonical
+  Protection function catalog as NOT_IMPLEMENTED.
+- No implementation, input contract, settings contract or editable
+  configuration is advertised; activation remains fail-closed.
+- Kept ANSI 24 distinct from ANSI 49 temperature overload, ANSI 59
+  overvoltage and ANSI 81 frequency protection. Separate generic voltage
+  and frequency channels are not treated as a coherent V/Hz input.
+
+Remaining:
+- Typed voltage/frequency sample pair bound to one protected asset,
+  winding and measurement point, with explicit voltage basis, rated
+  voltage/frequency bases, provenance, freshness and coherence.
+- Transformer/generator-specific nameplate and OEM withstand data;
+  engineered inverse-time/definite-time characteristic, reset,
+  hysteresis and accumulated damage state.
+- Deterministic duplicate/irregular-sample and restart/recovery semantics;
+  explicit startup/inrush and operating-state supervision.
+- Coordination with 27/59/81/49, project persistence/activation,
+  Application-owned authorized trip mapping and durable execution/
+  physical-feedback audit; immutable diagnostic read model.
+- Engineering-case verification and operational acceptance. Issue #1020
+  remains open; no ANSI 24 operation is enabled by this catalog entry.
+
+Verification: static source review only. No tests, imports, CI, V/Hz
+calculation, curve/timing simulation, GUI or hardware acceptance performed.
+
+======================================================================
+
 GridForge V2 — ANSI 40 loss-of-excitation capability boundary
 Date: 2026-12-01
 Issue: #1019
