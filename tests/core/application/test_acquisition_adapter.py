@@ -9,7 +9,7 @@ from core.application.services.acquisition_adapter import (
     AcquisitionDiagnostic,
     AcquisitionHealthService,
     AcquisitionReading,
-    AcquisitionChannelHealth,
+    AcquisitionRuntimeService, acquisition_payload_digest,
 )
 from core.measurement.measurement_channel import (
     MeasurementQuality,
