@@ -912,11 +912,12 @@ class ProjectPersistenceService:
         except (TypeError, ValueError, KeyError) as exc:
             raise ProjectPersistenceError(f"Invalid canonical acquisition_profiles: {exc}") from exc
         instrumentation = project.get("instrumentation")
-        if instrumentation is not None:
-            try:
-                ProjectInstrumentationCollection.from_mapping(instrumentation, project_id=project_id)
-            except (TypeError, ValueError, KeyError) as exc:
-                raise ProjectPersistenceError(f"Invalid canonical physical instrumentation collection: {exc}") from exc
+        if not isinstance(instrumentation, Mapping):
+            raise ProjectPersistenceError("Canonical physical instrumentation collection must be an object.")
+        try:
+            ProjectInstrumentationCollection.from_mapping(instrumentation, project_id=project_id)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid canonical physical instrumentation collection: {exc}") from exc
         study_cases = project.get("study_cases", [])
         if not isinstance(study_cases, list) or any(not isinstance(item, Mapping) for item in study_cases):
             raise ProjectPersistenceError("Canonical study_cases must be an array of objects.")

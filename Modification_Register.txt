@@ -8546,3 +8546,11 @@ Remaining:
 - Review measurement-channel physical-source definitions and command/API
   authoring paths before upstream contribution.
 - No tests, imports, CI, runtime, GUI, hardware or save/reopen checks were run.
+
+
+Schema migration follow-up — 2026-12-01
+- Canonical project schema advanced from 11 to 12.
+- Added the deterministic 11-to-12 migration, which creates an explicit empty
+  project-scoped physical instrumentation collection for historical projects.
+- Existing physical source IDs and installations are never inferred from
+  measurement-channel metadata.
