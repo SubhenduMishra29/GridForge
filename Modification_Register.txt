@@ -8889,3 +8889,13 @@ Escape-cancellation checks were executed. Issue #894 remains open.
 - Added focused uniform-grid tests and a Bus rotation regression test.
 - No Core topology, project persistence, or canonical SLD document state is indexed or evicted. No viewport-driven graphics unloading was introduced.
 - Verification status: source/diff review only; tests, imports, Qt runtime, GUI interaction, large-project benchmark, and before/after performance measurements have not been executed. Issue #834 remains open pending runtime verification and benchmark evidence.
+
+
+[2026-12-01] Issue #834 — indexed selection identity and non-destructive canvas lookup
+- Extended the first 2D spatial-index correction beyond snap candidate discovery: `SelectionManager` now maintains an object-ID-to-realized-wrapper registry with identity-safe registration, unregistration, stale-wrapper pruning, and compatibility fallback for items created outside the renderer.
+- `SLDCanvasRenderSystem` maintains that registry across realized-item attach/remove, degraded/fallback realization, selection-manager late binding, and snap-registration rollback.
+- `SelectionManager.sync_graphics()` uses Qt's selected-item set (`QGraphicsScene.clearSelection()/selectedItems()`) plus indexed lookup for the new selection rather than scanning every scene item on each selection change. Lightweight scene adapters retain the prior full-scan compatibility path.
+- `GraphicsView` selected-symbol and group contextual-strip resolution now batches accepted object-ID lookups through the selection registry rather than repeatedly traversing `scene.items()`.
+- Added focused tests for indexed lookup, stale wrapper pruning, exact unregistration, and selection projection without a scene-wide item scan.
+- This remains presentation/UI infrastructure only. No Core topology, canonical SLD document data, or persistence behavior changes. No viewport eviction was introduced.
+- Verification status: static source/diff review only; tests, imports, Qt runtime, GUI acceptance, and large-diagram benchmarks have not been executed. Issue #834 remains open pending runtime and performance acceptance.
