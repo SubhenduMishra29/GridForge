@@ -9,7 +9,7 @@ from __future__ import annotations
 from uuid import uuid4
 from typing import Any
 
-from ui.core.qt import QHBoxLayout, QLabel, QListWidget, QPushButton, QVBoxLayout, QWidget, Qt
+from ui.core.qt import QHBoxLayout, QLabel, QListWidget, QPushButton, QVBoxLayout, QWidget, Qt, QLineEdit
 from ui.instrumentation_wiring_provenance import instrumentation_wiring_provenance_lines
 from core.application.commands.control_commands import (
     AddControlActionBinding,
@@ -40,6 +40,12 @@ class ControlInspector(QWidget):
         self._selected_type: str | None = None
         self._preset = 1.0
         self._mode = "ton"
+        self._pickup = 0.0
+        self._pickup_unit = "V"
+        self._pickup_input = QLineEdit("0.0", self)
+        self._pickup_unit_input = QLineEdit("V", self)
+        self._pickup_input.setPlaceholderText("Voltage pickup")
+        self._pickup_unit_input.setPlaceholderText("V / kV / mV / pu")
         self._component_label = QLabel("Component: None", self)
         self._configuration_label = QLabel("", self)
         self._rung_label = QLabel("Rung: None", self)
@@ -89,6 +95,10 @@ class ControlInspector(QWidget):
         controls.addWidget(self._preset_up)
         root.addLayout(controls)
         root.addWidget(self._cycle_mode)
+        root.addWidget(QLabel("Undervoltage pickup", self))
+        root.addWidget(self._pickup_input)
+        root.addWidget(QLabel("Pickup unit (V, kV, mV, pu)", self))
+        root.addWidget(self._pickup_unit_input)
         root.addWidget(self._apply)
         root.addWidget(QLabel("Logic output", self))
         root.addWidget(self._outputs)
@@ -138,6 +148,10 @@ class ControlInspector(QWidget):
         configuration = dict(component.configuration)
         self._preset = float(configuration.get("preset", 1.0))
         self._mode = str(configuration.get("mode", "ton")).lower()
+        self._pickup = float(configuration.get("pickup", 0.0))
+        self._pickup_unit = str(configuration.get("pickup_unit", "V"))
+        self._pickup_input.setText(str(self._pickup))
+        self._pickup_unit_input.setText(self._pickup_unit)
         self._component_label.setText(f"Component: {component.component_id} ({component.component_type})")
         self._rung_label.setText(f"Rung: {component.rung_id or 'None'} | position={component.position}")
         self._configuration_label.setText(f"Configuration: {configuration}")
@@ -158,10 +172,17 @@ class ControlInspector(QWidget):
         self.refresh_wiring_provenance(component.component_id)
         self._update_locate_wiring_state()
         self._set_enabled(True)
+        self._apply.setText(
+            "Apply Timer Configuration" if component.component_type == "timer"
+            else "Apply Undervoltage Settings" if component.component_type == "undervoltage_comparator"
+            else "Apply Configuration"
+        )
         self._apply.setEnabled(
-            component.component_type == "timer"
+            component.component_type in {"timer", "undervoltage_comparator"}
             and self._application.supports("control.update_component")
         )
+        self._pickup_input.setEnabled(component.component_type == "undervoltage_comparator")
+        self._pickup_unit_input.setEnabled(component.component_type == "undervoltage_comparator")
         self._bind_button.setEnabled(
             bool(self._outputs.currentItem())
             and bool(self._targets.count())
@@ -228,12 +249,33 @@ class ControlInspector(QWidget):
         self._configuration_label.setText(f"Timer preset: {self._preset:g}; mode: {self._mode}")
 
     def _apply_configuration(self) -> None:
-        if self._selected_id is None or self._selected_type != "timer":
+        if self._selected_id is None:
+            return
+        if self._selected_type == "timer":
+            component_type = "timer"
+            configuration = {"preset": self._preset, "mode": self._mode}
+        elif self._selected_type == "undervoltage_comparator":
+            component_type = "undervoltage_comparator"
+            try:
+                pickup = float(self._pickup_input.text().strip())
+                pickup_unit = self._pickup_unit_input.text().strip()
+                if pickup_unit.casefold() not in {"v", "kv", "mv", "pu"}:
+                    raise ValueError("Pickup unit must be V, kV, mV or pu.")
+                self._application.execute(UpdateControlComponent(
+                    component_id=self._selected_id,
+                    component_type=component_type,
+                    configuration={"pickup": pickup, "pickup_unit": pickup_unit},
+                ))
+                self._signal_status.setText("Undervoltage pickup settings submitted.")
+            except (TypeError, ValueError) as exc:
+                self._signal_status.setText(f"Invalid undervoltage settings: {exc}")
+            return
+        else:
             return
         self._application.execute(UpdateControlComponent(
             component_id=self._selected_id,
-            component_type="timer",
-            configuration={"preset": self._preset, "mode": self._mode},
+            component_type=component_type,
+            configuration=configuration,
         ))
 
     def _refresh_action_choices(self) -> None:
