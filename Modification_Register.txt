@@ -8918,3 +8918,10 @@ Escape-cancellation checks were executed. Issue #894 remains open.
 - Added a read-only frame-consumer hook for a host SLD projection, with explicit None notification and deterministic timer/session cleanup when the result context is replaced or the widget closes.
 - Playback is enabled only for completed, current, non-historical transient results; archived/stale/incomplete results remain inspection-only.
 - Verification status: static source review only. No tests, imports, Qt runtime, GUI acceptance, or SLD overlay binding were executed. Issue #833 remains open pending lifecycle integration, typed trajectory channels, and verified SLD projection.
+
+
+[2026-12-01] Issue #1009 — Explicit ANSI 50BF capability declaration
+- Added ANSI 50BF (Breaker Failure) to the canonical Protection function catalog with explicit NOT_IMPLEMENTED status.
+- Capability discovery now distinguishes 50BF from an unknown ANSI code, while the existing factory/configuration gates continue to reject activation because no implementation or input/settings contract is advertised.
+- No breaker-failure timer, current/auxiliary supervision, retrip logic, backup-trip scheme, lockout integration, or field-feedback semantics are claimed or enabled by this catalog declaration.
+- Verification status: source-level change only; no tests, imports, CI, breaker timing, auxiliary-contact, current-interruption, backup-trip, or restart-recovery experiments were run. Issue #1009 remains open for the complete 50BF contract and implementation.
