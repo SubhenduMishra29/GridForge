@@ -314,9 +314,18 @@ class GraphicsView(QGraphicsView):
                 str(getattr(node, "equipment_id", "")),
                 f"presentation:{getattr(node, 'node_id', '')}",
             }
+            candidates = selection_manager.get_items_for_ids(
+                (
+                    selected_id,
+                    str(getattr(node, "node_id", "")),
+                    str(getattr(node, "equipment_id", "")),
+                    f"presentation:{getattr(node, 'node_id', '')}",
+                ),
+                scene=self._scene,
+            )
             item = next(
                 (
-                    candidate for candidate in self._scene.items()
+                    candidate for candidate in candidates
                     if str(getattr(candidate, "object_id", "")) in accepted_item_ids
                     and getattr(candidate, "symbol_instance", None) is not None
                 ),
@@ -429,21 +438,38 @@ class GraphicsView(QGraphicsView):
             if not selected:
                 self._contextual_strip.hide()
                 return
-            scene_bounds_list = []
+            selection_manager = getattr(self.tool_manager, "selection_manager", None)
+            if selection_manager is None:
+                self._contextual_strip.hide()
+                return
+            accepted_ids_by_node = []
+            requested_ids = []
             for node, _symbol in selected:
                 if active_nodes is not None and node.node_id not in active_nodes:
                     self._contextual_strip.hide()
                     return
-                accepted_ids = {
+                accepted_ids = (
                     str(node.node_id),
                     str(node.equipment_id),
                     f"presentation:{node.node_id}",
-                }
-                item = next((
-                    candidate for candidate in self._scene.items()
-                    if str(getattr(candidate, "object_id", "")) in accepted_ids
-                    and getattr(candidate, "symbol_instance", None) is not None
-                ), None)
+                )
+                accepted_ids_by_node.append(accepted_ids)
+                requested_ids.extend(accepted_ids)
+            candidates = selection_manager.get_items_for_ids(
+                requested_ids, scene=self._scene
+            )
+            candidates_by_id = {
+                str(getattr(candidate, "object_id", "")): candidate
+                for candidate in candidates
+                if getattr(candidate, "symbol_instance", None) is not None
+            }
+            scene_bounds_list = []
+            for accepted_ids in accepted_ids_by_node:
+                item = next(
+                    (candidates_by_id.get(object_id) for object_id in accepted_ids
+                     if candidates_by_id.get(object_id) is not None),
+                    None,
+                )
                 if item is None:
                     self._contextual_strip.hide()
                     return
