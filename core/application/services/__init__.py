@@ -18,6 +18,10 @@ from .electrical_connection_service import ElectricalConnectionCommandHandlers, 
 from .measurement_channel_service import MeasurementChannelService, MeasurementSampleAttestation
 from .temperature_acquisition_service import (TemperatureCalibration, RTDAcquisitionConfiguration, ThermocoupleAcquisitionConfiguration, PreparedTemperatureSample, TemperatureAcquisitionService)
 from .analog_acquisition_service import (AnalogInputKind, AnalogCalibration, AnalogInputConfiguration, PreparedAnalogSample, AnalogAcquisitionService)
+from .acquisition_adapter import (
+    AcquisitionReading, AcquisitionAdapter, AcquisitionDiagnostic,
+    MeasurementChannelHealth, AcquisitionHealthService,
+)
 from .acquisition_profile_registry import (
     AcquisitionProfileRegistry, AcquisitionProfileRegistryError,
     RegisteredAcquisitionProfile,
@@ -47,7 +51,7 @@ __all__ = [
     "AnalogInputConfiguration",
     "PreparedAnalogSample",
     "AnalogAcquisitionService",
-    "AcquisitionProfileRegistry",
+    "AcquisitionReading",\n    "AcquisitionAdapter",\n    "AcquisitionDiagnostic",\n    "MeasurementChannelHealth",\n    "AcquisitionHealthService",\n    "AcquisitionProfileRegistry",
     "AcquisitionProfileRegistryError",
     "RegisteredAcquisitionProfile",
     "CTMeasurementAssociationService",
