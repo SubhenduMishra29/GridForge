@@ -86,6 +86,8 @@ class TransientPlaybackFrame:
             raise ValueError("Unsupported transient playback state.")
         if not all(isinstance(item, TransientPlaybackSignalSample) for item in self.signals):
             raise TypeError("Playback frame signals must be typed transient signal samples.")
+        if any(item.source_index != self.sample_index for item in self.signals):
+            raise ValueError("Playback frame signal values must belong to the selected source sample.")
         if not all(isinstance(item, TransientEventReadModel) for item in self.events_reached):
             raise TypeError("Playback frame events must be transient event read models.")
         if not all(isinstance(item, TransientDiscontinuityReadModel) for item in self.discontinuities_at_sample):
@@ -139,13 +141,18 @@ class TransientPlaybackSession:
 
     @classmethod
     def _validate_rate(cls, rate: float) -> float:
+        if isinstance(rate, bool):
+            raise TypeError("Playback rate must be numeric, not bool.")
         value = float(rate)
         if not isfinite(value) or not cls.MIN_RATE <= value <= cls.MAX_RATE:
             raise ValueError(f"Playback rate must be between {cls.MIN_RATE:g}x and {cls.MAX_RATE:g}x.")
         return value
 
     def _wall_time(self, supplied: float | None) -> float:
-        value = float(self._clock() if supplied is None else supplied)
+        raw_value = self._clock() if supplied is None else supplied
+        if isinstance(raw_value, bool):
+            raise TypeError("Playback wall-clock time must be numeric, not bool.")
+        value = float(raw_value)
         if not isfinite(value):
             raise ValueError("Playback wall-clock time must be finite.")
         if self._last_wall_s is not None and value < self._last_wall_s:
