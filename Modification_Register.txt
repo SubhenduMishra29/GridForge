@@ -1,3 +1,37 @@
+GridForge V2 — ANSI 47 negative-sequence voltage capability boundary
+Date: 2026-12-01
+Issue: #1021
+Branch: fix/issue-1021-ansi-47-capability-boundary
+
+Correction:
+- Registered ANSI 47 (Negative-sequence voltage) in the canonical
+  Protection function catalog as NOT_IMPLEMENTED.
+- No implementation, input contract, settings contract or editable
+  configuration is advertised; unsupported activation remains fail-closed.
+- Kept ANSI 47 separate from ANSI 46 negative-sequence current and
+  ANSI 27/59 individual voltage-magnitude functions.
+- A sequence-labelled measurement channel is not treated as validated
+  symmetrical-component derivation from coherent A/B/C voltage phasors.
+
+Remaining:
+- Typed coherent three-phase phase-to-neutral voltage set, source channel
+  identity, PT/CVT scaling/polarity, common asset/winding, trusted clock,
+  timestamp/sequence and derivation provenance.
+- Documented ABC/ACB convention and V2/V1 or absolute V2 characteristic,
+  voltage base, pickup, timing, reset and hysteresis.
+- VT fuse-failure/loss-of-potential and phase-loss supervision; asset and
+  island binding; topology/sample/project invalidation.
+- Application-owned authorized trip mapping, persistence/activation,
+  durable execution and physical-feedback audit, immutable diagnostic
+  read model, engineering-case verification and operational acceptance.
+  Issue #1021 remains open; no ANSI 47 operation is enabled.
+
+Verification: static source review only. No tests, imports, CI,
+symmetrical-component calculations, phase-sequence/VT-failure simulation,
+GUI or hardware acceptance performed.
+
+======================================================================
+
 GridForge V2 — ANSI 24 V/Hz overexcitation capability boundary
 Date: 2026-12-01
 Issue: #1020
