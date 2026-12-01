@@ -67,6 +67,11 @@ class UndervoltageComparator(LogicControlComponent):
     def evaluate_logic(self, state: State, inputs: Inputs, time: float) -> LogicControlResult:
         del state
         value = inputs["VALUE"]
+        if self._pickup <= 0.0:
+            raise ValueError(
+                "UndervoltageComparator is not commissioned: configure a positive "
+                "pickup before enabling evaluation."
+            )
         if isinstance(value, bool):
             raise TypeError("UndervoltageComparator VALUE cannot be bool.")
         value = float(value)
