@@ -8918,3 +8918,32 @@ Escape-cancellation checks were executed. Issue #894 remains open.
 - Added a read-only frame-consumer hook for a host SLD projection, with explicit None notification and deterministic timer/session cleanup when the result context is replaced or the widget closes.
 - Playback is enabled only for completed, current, non-historical transient results; archived/stale/incomplete results remain inspection-only.
 - Verification status: static source review only. No tests, imports, Qt runtime, GUI acceptance, or SLD overlay binding were executed. Issue #833 remains open pending lifecycle integration, typed trajectory channels, and verified SLD projection.
+
+
+======================================================================
+GridForge V2 — ANSI 50BF explicit capability declaration
+Date: 2026-12-01
+Issue: #1009
+Branch: fix/issue-1009-ansi-50bf-capability
+
+Correction:
+- Added ANSI 50BF (Breaker Failure) to the canonical Protection function
+  catalog with explicit NOT_IMPLEMENTED status.
+- Capability discovery now distinguishes unsupported 50BF from an unknown
+  ANSI function code. The normal factory/configuration path remains fail-closed
+  because NOT_IMPLEMENTED entries have no implementation or input contract.
+- No breaker-failure timer, supervision, retrip, backup-trip, lockout or reset
+  behavior is claimed or enabled by this catalog declaration.
+
+Remaining:
+- Typed initiation and exact protected-breaker identity contract.
+- Independent current/52a/52b supervision, timer and retrip policy.
+- Persisted backup isolation scheme, Application-owned dispatch, lockout/reset
+  coordination, durable state recovery and dedicated read models.
+- Engineering validation and end-to-end safety acceptance remain outstanding.
+
+Verification: static source edit and diff review only; no tests, imports, CI,
+Protection simulation, breaker timing, contact feedback or GUI acceptance run.
+Issue #1009 remains open pending the complete 50BF implementation.
+
+======================================================================
