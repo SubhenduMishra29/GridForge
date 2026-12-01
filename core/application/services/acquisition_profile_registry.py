@@ -8,6 +8,7 @@ never stored here or persisted.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from copy import deepcopy
 from dataclasses import dataclass
 from threading import RLock
 from typing import Any
@@ -45,6 +46,7 @@ class AcquisitionProfileRegistry:
         self._lock = RLock()
         self._project_id: str | None = None
         self._profiles: dict[str, RegisteredAcquisitionProfile] = {}
+        self._definitions: tuple[dict[str, Any], ...] = ()
 
     @property
     def project_id(self) -> str | None:
@@ -72,21 +74,68 @@ class AcquisitionProfileRegistry:
             raise KeyError(f"Expected one active acquisition profile for source {key!r}; found {len(matches)}.")
         return matches[0]
 
+    @property
+    def definitions(self) -> tuple[Mapping[str, Any], ...]:
+        """Return detached declarative records suitable for project persistence."""
+        with self._lock:
+            return tuple(deepcopy(item) for item in self._definitions)
+
+    def serialize_definitions(self) -> tuple[dict[str, Any], ...]:
+        """Return the active project's declarative acquisition profile inventory."""
+        return tuple(dict(item) for item in self.definitions)
+
+    def upsert_profile(
+        self, profile: Mapping[str, Any], *, network: Any, channels: Mapping[str, Any],
+    ) -> RegisteredAcquisitionProfile:
+        """Create or replace one profile after validating the complete candidate set."""
+        if not isinstance(profile, Mapping):
+            raise TypeError("profile must be a declarative mapping.")
+        with self._lock:
+            project_id = self._project_id
+            if project_id is None:
+                raise AcquisitionProfileRegistryError("No active project; acquisition profiles cannot be authored.")
+            profile_id = self._identity(profile.get("profile_id"), "profile_id")
+            candidate = [deepcopy(item) for item in self._definitions if item.get("profile_id") != profile_id]
+            candidate.append(deepcopy(dict(profile)))
+            # RLock keeps the read/validate/replace sequence serializable across
+            # concurrent authoring calls; activate commits only after full validation.
+            self.activate(project_id=project_id, profiles=candidate, network=network, channels=channels)
+            return self.require(profile_id)
+
+    def remove_profile(
+        self, profile_id: str, *, network: Any, channels: Mapping[str, Any],
+    ) -> None:
+        """Remove one profile after validating and atomically installing the remainder."""
+        key = self._identity(profile_id, "profile_id")
+        with self._lock:
+            project_id = self._project_id
+            if project_id is None:
+                raise AcquisitionProfileRegistryError("No active project; acquisition profiles cannot be edited.")
+            candidate = [deepcopy(item) for item in self._definitions if item["profile_id"] != key]
+            if len(candidate) == len(self._definitions):
+                raise KeyError(f"ACQUISITION_PROFILE_NOT_FOUND: {key}")
+            self.activate(project_id=project_id, profiles=candidate, network=network, channels=channels)
+
     def deactivate(self) -> None:
         with self._lock:
             self._project_id = None
             self._profiles = {}
+            self._definitions = ()
 
-    def snapshot_state(self) -> tuple[str | None, dict[str, RegisteredAcquisitionProfile]]:
+    def snapshot_state(self) -> tuple[Any, ...]:
         with self._lock:
-            return self._project_id, dict(self._profiles)
+            return (
+                self._project_id, dict(self._profiles),
+                tuple(deepcopy(item) for item in self._definitions),
+            )
 
-    def restore_state(self, state: tuple[str | None, Mapping[str, RegisteredAcquisitionProfile]]) -> None:
-        if not isinstance(state, tuple) or len(state) != 2 or not isinstance(state[1], Mapping):
+    def restore_state(self, state: tuple[Any, ...]) -> None:
+        if not isinstance(state, tuple) or len(state) != 3 or not isinstance(state[1], Mapping):
             raise TypeError("Acquisition registry snapshot is invalid.")
         with self._lock:
             self._project_id = state[0]
             self._profiles = dict(state[1])
+            self._definitions = tuple(deepcopy(item) for item in state[2])
 
     def activate(
         self, *, project_id: str | None, profiles: Sequence[Mapping[str, Any]],
@@ -130,6 +179,7 @@ class AcquisitionProfileRegistry:
         with self._lock:
             self._project_id = project_id.strip()
             self._profiles = candidate
+            self._definitions = tuple(deepcopy(dict(item)) for item in profiles)
 
     @staticmethod
     def _identity(value: Any, field: str) -> str:

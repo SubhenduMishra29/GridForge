@@ -8514,7 +8514,77 @@ Verification: source-level review only; no tests, imports, CI, hardware,
 runtime project activation or save/reopen checks were executed.
 
 
-=================================================
+======================================================================
+
+GridForge V2 — Acquisition profile authoring and registry persistence
+Date: 2026-12-01
+Issue: #1200
+Branch: feat/issue-1200-acquisition-profile-authoring
+
+Correction:
+- Added Application-owned acquisition profile create/replace/remove operations.
+  Every mutation validates the complete candidate inventory against the
+  candidate project's physical Network and MeasurementChannels before atomic
+  registry replacement.
+- Failed authoring/replacement leaves the active typed registry and its
+  declarative persisted definitions unchanged; the read/validate/replace path
+  is serialized under the registry's re-entrant lock to prevent lost updates.
+- Registry now retains detached declarative profile definitions and exposes a
+  persistence snapshot; hardware/runtime objects remain excluded.
+- Application exposes project-scoped upsert/remove entry points that resolve the
+  active Network and MeasurementChannels rather than requiring UI callers to
+  reach into internal service dependencies.
+- Registry activation rollback snapshots now include declarative definitions.
+- Project save reads definitions from the active registry, so successful
+  authoring mutations are not lost on the next save.
+- Added regression-test source for create/replace/remove, failed replacement
+  atomicity and the active-project requirement.
+
+Verification: source-level changes only. No tests, imports, CI, runtime project
+activation or actual save/reopen checks were executed.
+
+
+======================================================================
+
+GridForge V2 — Hardware-independent acquisition adapter and sample health
+Date: 2026-12-01
+Issue: #1200
+Branch: feat/issue-1200-acquisition-adapter-lifecycle
+
+Correction:
+- Added an Application-owned AcquisitionAdapter protocol and immutable
+  AcquisitionReading contract. Adapters return named raw quantities and a
+  trusted edge attestation; device drivers do not publish directly to Core.
+- Available readings require raw quantities. Unavailable readings must carry
+  no substitute numeric values and must agree with signed quality/availability.
+- Added on-demand AcquisitionHealthService evaluation using the trusted clock
+  and MeasurementChannel validity contract to report VALID, STALE, UNKNOWN,
+  INVALID and UNAVAILABLE states with age/freshness metadata.
+- Added bounded structured diagnostics with severity and per-profile clearing.
+- Added MeasurementChannelService.publish_unavailable(), requiring a signed
+  unavailable attestation and preserving the last raw value while setting
+  channel availability false; consumers must use validity, not the retained
+  value, as the live-state authority.
+- Composed AcquisitionHealthService into the Application when a trusted
+  measurement clock is configured; no untrusted wall-clock fallback is used.
+- Exported adapter and health contracts; added regression-test source for
+  reading validation, signed unavailable transitions, freshness, bounded
+  diagnostics and trusted-clock rejection.
+
+Remaining:
+- Protocol-specific OPC UA/Modbus/DAQ adapters and secure edge attestation
+  implementations (deployment-specific; no driver or trust root is fabricated).
+- Runtime scheduler/orchestrator to invoke adapters and route raw payloads
+  through typed analog/RTD/thermocouple conversion and trusted publication.
+- Calibration certificates, traceability/uncertainty, approved coefficient
+  packs, filtering, alarm policies and end-to-end hardware acceptance.
+- Issue #1200 remains open.
+
+Verification: source-level review only; no tests, imports, CI, hardware,
+runtime acquisition or save/reopen checks were executed.
+
+
+
 
 GridForge V2 — Project-scoped physical instrumentation lifecycle integration
 Date: 2026-12-01

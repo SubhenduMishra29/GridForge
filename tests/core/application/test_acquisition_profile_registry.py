@@ -121,3 +121,51 @@ def test_core_temperature_sensors_are_network_members_and_round_trip():
     assert restored.get_by_identity("TC-PERSIST").thermocouple_type is ThermocoupleType.K
     assert len(restored.rtds) == 1
     assert len(restored.thermocouples) == 1
+
+
+def test_registry_upsert_and_remove_keep_declarative_inventory_in_sync():
+    registry = AcquisitionProfileRegistry()
+    channel = SimpleNamespace(signal_type=MeasurementSignalType.CUSTOM, unit="bar")
+    network = _Network()
+    registry.activate(
+        project_id="P-01", profiles=[_analog_profile()],
+        network=network, channels={"CH-01": channel},
+    )
+    replacement = _analog_profile()
+    replacement["configuration"] = {
+        **replacement["configuration"],
+        "engineering_min": 1.0,
+        "engineering_max": 21.0,
+    }
+    registered = registry.upsert_profile(
+        replacement, network=network, channels={"CH-01": channel},
+    )
+    assert registered.configuration.engineering_min == 1.0
+    assert registry.serialize_definitions()[0]["configuration"]["engineering_min"] == 1.0
+
+    registry.remove_profile("AP-01", network=network, channels={"CH-01": channel})
+    assert registry.profiles == {}
+    assert registry.serialize_definitions() == ()
+
+
+def test_registry_failed_upsert_preserves_active_profile_and_definitions():
+    registry = AcquisitionProfileRegistry()
+    channel = SimpleNamespace(signal_type=MeasurementSignalType.CUSTOM, unit="bar")
+    network = _Network()
+    registry.activate(
+        project_id="P-01", profiles=[_analog_profile()],
+        network=network, channels={"CH-01": channel},
+    )
+    before = registry.serialize_definitions()
+    invalid = _analog_profile()
+    invalid["configuration"] = {**invalid["configuration"], "engineering_unit": "psi"}
+    with pytest.raises(AcquisitionProfileRegistryError, match="unit"):
+        registry.upsert_profile(invalid, network=network, channels={"CH-01": channel})
+    assert registry.serialize_definitions() == before
+    assert registry.require("AP-01").configuration.engineering_unit == "bar"
+
+
+def test_registry_profile_authoring_requires_an_active_project():
+    registry = AcquisitionProfileRegistry()
+    with pytest.raises(AcquisitionProfileRegistryError, match="No active project"):
+        registry.upsert_profile(_analog_profile(), network=_Network(), channels={})

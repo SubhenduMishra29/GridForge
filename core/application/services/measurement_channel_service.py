@@ -228,6 +228,32 @@ class MeasurementChannelService:
                 )
             return None
 
+    def publish_unavailable(
+        self,
+        channel_id: str,
+        *,
+        attestation: MeasurementSampleAttestation,
+        quality: MeasurementQuality = MeasurementQuality.UNKNOWN,
+    ) -> Any:
+        """Publish an authenticated unavailable transition without inventing a value.
+
+        The signed attestation must cover the channel's retained raw value and
+        declare available=False. The last value remains for diagnostics/history,
+        but MeasurementChannel validity becomes UNAVAILABLE and consumers must
+        not treat that retained value as live.
+        """
+        if quality not in (MeasurementQuality.UNKNOWN, MeasurementQuality.INVALID):
+            raise ValueError("Unavailable transitions require UNKNOWN or INVALID quality.")
+        channel = self.require(channel_id)
+        if not isinstance(attestation, MeasurementSampleAttestation):
+            raise TypeError("attestation must be MeasurementSampleAttestation.")
+        if attestation.available:
+            raise PermissionError("Unavailable transition requires an attestation with available=False.")
+        return self.publish_sample(
+            channel.id, channel.raw_value, attestation=attestation,
+            quality=quality, available=False,
+        )
+
     def activate(
         self,
         context: Any | None,

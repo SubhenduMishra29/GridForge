@@ -71,6 +71,7 @@ from .services.model_service import ModelService
 from .services.protection_configuration_service import ProtectionConfigurationService
 from .services.measurement_channel_service import MeasurementChannelService, MeasurementSampleAttestation
 from .services.acquisition_profile_registry import AcquisitionProfileRegistry
+from .services.acquisition_adapter import AcquisitionHealthService
 from .services.analog_acquisition_service import AnalogAcquisitionService
 from .services.temperature_acquisition_service import TemperatureAcquisitionService
 from .services.instrumentation_wiring_service import InstrumentationWiringService, InstrumentationWiringCommandHandlers
@@ -777,6 +778,10 @@ def create_application(
     )
     application._project_instrumentation = initial_instrumentation
     measurement_channel_service.bind_execution_lock(application._execution_lock)
+    application.acquisition_health_service = (
+        AcquisitionHealthService(measurement_channel_service, clock=measurement_clock)
+        if measurement_clock is not None else None
+    )
 
     def measurement_channel_is_referenced(channel_id: str) -> bool:
         if protection_configuration_service.references_measurement_channel(channel_id):
@@ -1245,7 +1250,7 @@ def create_application(
             instrumentation_wiring=instrumentation_wiring_service.inventory,
             temperature_instruments=temperature_instrument_service.inventory,
             configuration_reviews=application.configuration_reviews,
-            acquisition_profiles=active_acquisition_profiles,
+            acquisition_profiles=acquisition_profile_registry.serialize_definitions(),
             instrumentation=active_project_instrumentation,
             protection_presentation=(                application.protection_presentation.to_dict()
                 if callable(getattr(getattr(application, "protection_presentation", None), "to_dict", None))
@@ -1255,7 +1260,27 @@ def create_application(
     def new_network() -> Network:
         return Network()
 
+    def upsert_acquisition_profile(profile: Mapping[str, Any]):
+        context = application.project_lifecycle.context
+        if context is None or acquisition_profile_registry.project_id != context.project_id:
+            raise RuntimeError("Acquisition profile authoring requires the active project's registry.")
+        return acquisition_profile_registry.upsert_profile(
+            profile, network=application.project_lifecycle.network,
+            channels=measurement_channel_service.channels,
+        )
+
+    def remove_acquisition_profile(profile_id: str) -> None:
+        context = application.project_lifecycle.context
+        if context is None or acquisition_profile_registry.project_id != context.project_id:
+            raise RuntimeError("Acquisition profile editing requires the active project's registry.")
+        acquisition_profile_registry.remove_profile(
+            profile_id, network=application.project_lifecycle.network,
+            channels=measurement_channel_service.channels,
+        )
+
     application.dynamic_models = dynamic_models
+    application.upsert_acquisition_profile = upsert_acquisition_profile
+    application.remove_acquisition_profile = remove_acquisition_profile
     application.acquisition_profile_registry = acquisition_profile_registry
     application.analog_acquisition_service = analog_acquisition_service
     application.temperature_acquisition_service = temperature_acquisition_service
