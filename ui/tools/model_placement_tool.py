@@ -574,11 +574,9 @@ class ModelPlacementTool(ToolBase):
             if not callable(snap):
                 raise TypeError("SnapSystem must provide snap().")
             result = snap(scene_position, allow_grid=True, allow_object=True, intent="PLACE")
-        self._last_placement_snap = (
-            result if getattr(getattr(result, "snap_type", None), "value", None) == "object"
-            or getattr(result, "snap_type", None) == "object"
-            else None
-        )
+        snap_type = getattr(result, "snap_type", None)
+        snap_type_value = getattr(snap_type, "value", snap_type)
+        self._last_placement_snap = result if snap_type_value == "object" else None
         if getattr(result, "position", None) is None:
             return None
         return result
