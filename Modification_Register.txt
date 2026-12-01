@@ -8527,7 +8527,8 @@ Correction:
   candidate project's physical Network and MeasurementChannels before atomic
   registry replacement.
 - Failed authoring/replacement leaves the active typed registry and its
-  declarative persisted definitions unchanged.
+  declarative persisted definitions unchanged; the read/validate/replace path
+  is serialized under the registry's re-entrant lock to prevent lost updates.
 - Registry now retains detached declarative profile definitions and exposes a
   persistence snapshot; hardware/runtime objects remain excluded.
 - Application exposes project-scoped upsert/remove entry points that resolve the
