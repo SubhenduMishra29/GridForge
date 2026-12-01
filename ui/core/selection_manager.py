@@ -30,6 +30,8 @@ class SelectionManager(QObject):
         super().__init__(parent)
         self._selected_ids_by_domain: dict[str, list[Any]] = {"default": []}
         self.scene = scene
+        # Renderer-maintained identity lookup for realized graphics wrappers.
+        self._items_by_object_id: dict[Any, dict[int, Any]] = {}
 
     @staticmethod
     def _require_domain(domain: str) -> str:
@@ -172,33 +174,114 @@ class SelectionManager(QObject):
     def reconcile(self, scene: Optional[QGraphicsScene] = None) -> None:
         self.sync_graphics(scene=scene)
 
+    def register_item(self, item: Any) -> None:
+        """Register a realized graphics item for identity lookup."""
+        if item is None:
+            raise ValueError("item must not be None.")
+        object_id = getattr(item, "object_id", None)
+        if object_id is None:
+            return
+        try:
+            hash(object_id)
+        except TypeError:
+            return
+        self._items_by_object_id.setdefault(object_id, {})[id(item)] = item
+
+    def unregister_item(self, item: Any) -> None:
+        """Remove one exact graphics wrapper from the identity lookup."""
+        if item is None:
+            return
+        object_id = getattr(item, "object_id", None)
+        try:
+            entries = self._items_by_object_id.get(object_id)
+        except TypeError:
+            return
+        if not entries:
+            return
+        entries.pop(id(item), None)
+        if not entries:
+            self._items_by_object_id.pop(object_id, None)
+
+    def _indexed_items_for_id(self, object_id: Any, scene: Any) -> tuple[Any, ...]:
+        try:
+            entries = self._items_by_object_id.get(object_id, {})
+        except TypeError:
+            return ()
+        active = []
+        stale = []
+        for item_key, item in tuple(entries.items()):
+            try:
+                attached = item.scene() is scene
+            except (AttributeError, RuntimeError, ReferenceError):
+                attached = False
+            if attached:
+                active.append(item)
+            else:
+                stale.append(item_key)
+        for item_key in stale:
+            entries.pop(item_key, None)
+        if not entries:
+            self._items_by_object_id.pop(object_id, None)
+        return tuple(active)
+
     def get_item_for_id(self, object_id: Any, scene: Optional[QGraphicsScene] = None) -> Optional[Any]:
         if object_id is None:
             return None
         target_scene = scene if scene is not None else self.scene
         if target_scene is None:
             return None
+        indexed = self._indexed_items_for_id(object_id, target_scene)
+        if indexed:
+            return indexed[0]
         items_method = getattr(target_scene, "items", None)
         if not callable(items_method):
             raise TypeError("scene must provide items().")
+        # Compatibility path for graphics items created outside the renderer.
         for item in tuple(items_method()):
             if getattr(item, "object_id", None) == object_id:
+                self.register_item(item)
                 return item
         return None
 
     def get_items_for_ids(self, object_ids: Iterable[Any], scene: Optional[QGraphicsScene] = None) -> tuple[Any, ...]:
         if object_ids is None:
             raise ValueError("object_ids must not be None.")
-        requested_ids = tuple(object_ids)
+        requested_ids = tuple(dict.fromkeys(value for value in object_ids if value is not None))
         if not requested_ids:
             return ()
         target_scene = scene if scene is not None else self.scene
         if target_scene is None:
             return ()
-        items_method = getattr(target_scene, "items", None)
-        if not callable(items_method):
-            raise TypeError("scene must provide items().")
-        return tuple(item for item in tuple(items_method()) if any(requested_id == getattr(item, "object_id", None) for requested_id in requested_ids))
+        indexed = []
+        missing = []
+        for object_id in requested_ids:
+            matches = self._indexed_items_for_id(object_id, target_scene)
+            if matches:
+                indexed.extend(matches)
+            else:
+                missing.append(object_id)
+        if missing:
+            items_method = getattr(target_scene, "items", None)
+            if not callable(items_method):
+                raise TypeError("scene must provide items().")
+            missing_set = set()
+            for object_id in missing:
+                try:
+                    hash(object_id)
+                except TypeError:
+                    continue
+                missing_set.add(object_id)
+            for item in tuple(items_method()):
+                object_id = getattr(item, "object_id", None)
+                if object_id in missing_set:
+                    self.register_item(item)
+                    indexed.append(item)
+        order = {object_id: index for index, object_id in enumerate(requested_ids)}
+        unique = {id(item): item for item in indexed}
+        return tuple(sorted(
+            unique.values(),
+            key=lambda item: order.get(getattr(item, "object_id", None), len(order)),
+        ))
 
     def get_selected_items(self, scene: Optional[QGraphicsScene] = None) -> tuple[Any, ...]:
         return self.get_items_for_ids(self.get_selected_ids(), scene=scene)
