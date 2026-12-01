@@ -90,7 +90,7 @@ class TransientResultViewWidget(QWidget):
         layout.addLayout(signal_row)
         layout.addWidget(self._chart_view)
         layout.addLayout(self._playback_controls)
-        layout.addWidget(QLabel("Event timeline (solver dispatch order)", self)
+        layout.addWidget(QLabel("Event timeline (solver dispatch order)", self))
         layout.addWidget(self._event_list)
         layout.addWidget(self._event_details)
         layout.addWidget(QLabel("Algebraic solver quality (recorded samples)", self))
