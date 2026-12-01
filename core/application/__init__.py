@@ -83,6 +83,11 @@ from .read_service import (
 )
 from .revision import ProjectRevision
 from .study import StudyCaseDefinition, StudyRequest, StudyResult
+from .transient_playback import (
+    TransientPlaybackFrame,
+    TransientPlaybackSignalSample,
+    TransientPlaybackSession,
+)
 from .protection_study import (
     ProtectionFaultScenario,
     ProtectionCoordinationTimingEnvelopeConfiguration,
@@ -178,6 +183,9 @@ __all__ = [
     "StudyCaseDefinition",
     "StudyRequest",
     "StudyResult",
+    "TransientPlaybackFrame",
+    "TransientPlaybackSignalSample",
+    "TransientPlaybackSession",
     "ProtectionFaultScenario",
     "ProtectionCoordinationTimingEnvelopeConfiguration",
     "ProtectionCoordinationPairConfiguration",

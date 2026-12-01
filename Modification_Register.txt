@@ -8899,3 +8899,14 @@ Escape-cancellation checks were executed. Issue #894 remains open.
 - Added focused tests for indexed lookup, stale wrapper pruning, exact unregistration, and selection projection without a scene-wide item scan.
 - This remains presentation/UI infrastructure only. No Core topology, canonical SLD document data, or persistence behavior changes. No viewport eviction was introduced.
 - Verification status: static source/diff review only; tests, imports, Qt runtime, GUI acceptance, and large-diagram benchmarks have not been executed. Issue #834 remains open pending runtime and performance acceptance.
+
+
+[2026-12-01] Issue #833 — Application-owned deterministic transient playback session foundation
+- Added `core/application/transient_playback.py` with immutable exact-sample playback frame/value DTOs and a deterministic session state machine over `TransientResultPresentationReadModel`.
+- Playback eligibility is restricted to completed, current, non-historical results with recorded samples. Frames retain study/project/activation/source-revision/archive-record identity.
+- Added play, pause, stop, exact-sample seek, forward/backward stepping, bounded playback rate (0.1x–16x), monotonic wall-clock advancement, and explicit invalidation.
+- Cursor advancement selects only the latest recorded sample at or before the target simulation time. No interpolation, down-sampling, solver calls, Core mutation, protection/control dispatch, or electrical state inference is performed.
+- Event history is exposed in original dispatch order once its recorded marker time has been reached; simultaneous events remain together and their original timestamps are preserved. Event discontinuities remain tied to exact recorded sample boundaries.
+- Exported the Application playback contracts and added deterministic tests for sample selection, pause/resume/rate, seek/step/stop, simultaneous and between-sample events, eligibility, bounded rates, monotonic time, and invalidation.
+- This is the Application session/cursor foundation only. No Qt control strip, scheduler integration, automatic project lifecycle invalidation wiring, branch/conductor current or thermal channels, typed breaker/switch state trajectories, or SLD overlay is included. Issue #833 remains open.
+- Verification status: static source/diff review only; tests, imports, CI, UI runtime, and GUI acceptance have not been executed.
