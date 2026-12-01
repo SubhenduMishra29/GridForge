@@ -148,45 +148,36 @@ class SelectionManager(QObject):
         current = self.get_selected_ids()
         if current == previous:
             return
-        self._sync_graphics_delta(previous, current)
+        self.sync_graphics()
         self.selection_changed.emit(current)
         if not current:
             self.selection_cleared.emit()
 
-    def _sync_graphics_delta(
-        self,
-        previous: tuple[Any, ...],
-        current: tuple[Any, ...],
-        scene: Optional[QGraphicsScene] = None,
-    ) -> None:
-        """Update only wrappers whose semantic selection state changed."""
-        target_scene = scene if scene is not None else self.scene
-        if target_scene is None:
-            return
-        changed_ids = tuple(dict.fromkeys(
-            object_id for object_id in (*previous, *current)
-            if (object_id in previous) != (object_id in current)
-        ))
-        if not changed_ids:
-            return
-        for item in self.get_items_for_ids(changed_ids, scene=target_scene):
-            set_selected = getattr(item, "setSelected", None)
-            if not callable(set_selected):
-                continue
-            object_id = getattr(item, "object_id", None)
-            set_selected(any(selected_id == object_id for selected_id in current))
-            refresh_pen = getattr(item, "_refresh_pen", None)
-            if callable(refresh_pen):
-                refresh_pen()
-
     def sync_graphics(self, scene: Optional[QGraphicsScene] = None) -> None:
+        """Project semantic selection using the indexed presentation registry."""
         target_scene = scene if scene is not None else self.scene
         if target_scene is None:
+            return
+        selected_ids = self.get_selected_ids()
+        clear_selection = getattr(target_scene, "clearSelection", None)
+        if callable(clear_selection):
+            # Qt tracks selected items internally, so clearing the current
+            # selection avoids traversing every graphics item. Resolve selected
+            # wrappers through the renderer-maintained identity index.
+            selected_items = self.get_items_for_ids(selected_ids, scene=target_scene)
+            clear_selection()
+            for item in selected_items:
+                set_selected = getattr(item, "setSelected", None)
+                if callable(set_selected):
+                    set_selected(True)
+                refresh_pen = getattr(item, "_refresh_pen", None)
+                if callable(refresh_pen):
+                    refresh_pen()
             return
         items_method = getattr(target_scene, "items", None)
         if not callable(items_method):
             raise TypeError("scene must provide items().")
-        selected_ids = self.get_selected_ids()
+        # Compatibility for lightweight scene adapters without Qt's clearSelection.
         for item in tuple(items_method()):
             set_selected = getattr(item, "setSelected", None)
             if not callable(set_selected):
