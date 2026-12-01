@@ -8565,8 +8565,10 @@ Correction:
   unavailable attestation and preserving the last raw value while setting
   channel availability false; consumers must use validity, not the retained
   value, as the live-state authority.
+- Composed AcquisitionHealthService into the Application when a trusted
+  measurement clock is configured; no untrusted wall-clock fallback is used.
 - Exported adapter and health contracts; added regression-test source for
-  reading validation, unavailable-value handling, freshness, bounded
+  reading validation, signed unavailable transitions, freshness, bounded
   diagnostics and trusted-clock rejection.
 
 Remaining:
