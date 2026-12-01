@@ -11,6 +11,8 @@ from collections.abc import Callable, Mapping, Sequence
 from math import isfinite
 from typing import Any
 
+from ui.equipment.symbol.symbol_base import SymbolBase
+
 
 def prepare_selected_symbol_transforms(
     selected_ids: Sequence[object],
@@ -72,7 +74,10 @@ def prepare_selected_symbol_transforms(
         if not isinstance(raw_presentation, Mapping):
             return None
 
-        presentation = dict(raw_presentation)
+        try:
+            presentation = SymbolBase.from_dict(raw_presentation).to_dict()
+        except (TypeError, ValueError, OverflowError):
+            return None
         raw_properties = presentation.get("properties", {})
         if not isinstance(raw_properties, Mapping):
             return None
