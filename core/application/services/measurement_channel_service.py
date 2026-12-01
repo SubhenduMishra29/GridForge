@@ -29,7 +29,11 @@ from core.network.network import Network
 
 @dataclass(frozen=True, slots=True)
 class MeasurementSampleAttestation:
-    """Signed producer envelope; verification is delegated to a deployment trust adapter."""
+    """Signed producer envelope; payload_digest binds the exact raw adapter payload.
+
+    The deployment trust adapter must cryptographically verify the complete
+    envelope, including payload_digest; digest equality alone is not trust.
+    """
 
     producer_id: str
     project_id: str
@@ -172,8 +176,10 @@ class MeasurementChannelService:
         """Publish only a signed, project-bound sample with trusted clock validation.
 
         The deployment verifier must authenticate producer identity and the
-        complete attestation/value tuple (for example, using a device certificate
-        and signature). Caller-supplied clock labels alone are never trusted.
+        complete attestation/value tuple, including payload_digest when supplied
+        (for example, using a device certificate and signature). The acquisition
+        runtime independently checks raw payload/digest equality before conversion.
+        Caller-supplied clock labels alone are never trusted.
         """
         with self._execution_lock:
             if self._source_verifier is None or self._clock is None or self._clock_domain is None:
