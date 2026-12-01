@@ -99,7 +99,7 @@ def _flatten_result_value(
             return [f"{prefix}: numerical array (metadata unavailable)"]
 
     if depth >= max_depth:
-        return [f"{prefix}: {value!r}"]
+        return [f"{prefix}: {type(value).__name__} (depth limit)"]
 
     if isinstance(value, Mapping):
         if not value:
@@ -130,19 +130,23 @@ def _flatten_result_value(
         return output or [f"{prefix}: {type(value).__name__} (no fields)"]
 
     if isinstance(value, (tuple, list, set, frozenset)):
-        values = tuple(value)
-        if not values:
+        item_count = len(value)
+        if item_count == 0:
             return [f"{prefix}: []"]
+        if isinstance(value, (tuple, list)):
+            selected = ((index, value[index]) for index in range(min(item_count, 20)))
+        else:
+            selected = enumerate(item for _, item in zip(range(20), iter(value)))
         output = []
-        for index, item in enumerate(values[:20]):
+        for index, item in selected:
             output.extend(_flatten_result_value(
                 item, prefix=f"{prefix}[{index}]", depth=depth + 1,
                 max_depth=max_depth, budget=budget,
             ))
             if budget[0] <= 0:
                 break
-        if len(values) > 20:
-            output.append(f"{prefix}: … {len(values) - 20} additional items omitted")
+        if item_count > 20:
+            output.append(f"{prefix}: … {item_count - 20} additional items omitted")
         return output
 
     # Unknown array-like objects are described without coercion. In particular,
