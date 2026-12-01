@@ -8979,3 +8979,41 @@ imports, CI, grounding-system or directional fault simulation, or GUI acceptance
 Issue #1013 remains open pending the dedicated execution contract.
 
 ======================================================================
+
+
+======================================================================
+GridForge V2 — ANSI 32 reverse-power capability boundary
+Date: 2026-12-01
+Issue: #1018
+Branch: fix/issue-1018-ansi-32-capability-boundary
+
+Correction:
+- Added ANSI 32 (Reverse Power) to the canonical Protection function catalog
+  with explicit NOT_IMPLEMENTED status.
+- Capability discovery now distinguishes unsupported ANSI 32 from an unknown
+  function code. No implementation, input contract or editable settings
+  contract is advertised, so the normal configuration/factory path remains
+  fail-closed.
+- The existing generator positive-active-power injection convention and
+  generic POWER signal classification are not treated as proof of a signed,
+  protection-grade three-phase measurement.
+- No reverse-power pickup, timing, CT/PT polarity normalization, motoring
+  supervision, generator binding or trip behavior is claimed or enabled.
+
+Remaining before implementation:
+- Typed signed three-phase active-power contract with explicit phase sequence,
+  voltage/current basis, CT/PT ratios, polarity and source provenance.
+- Exact generator/terminal/island association and candidate-topology validation.
+- Reverse-power pickup, intentional delay, dropout/hysteresis, latching and
+  authorized reset policy with explicit engineering units or generator base.
+- Explicit bounded startup/synchronizing/dead-machine supervision and audit.
+- Application-owned target validation, idempotent dispatch and durable audit
+  integration with #1005, #1006 and #1008; distinguish command acceptance from
+  physical breaker feedback.
+
+Verification: source edit and static diff review only; no tests, imports, CI,
+three-phase power calculation, polarity/phase-sequence, motoring/generating,
+startup-supervision, trip-execution or GUI acceptance run.
+Issue #1018 remains open pending the complete ANSI 32 protection lifecycle.
+
+======================================================================
