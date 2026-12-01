@@ -342,7 +342,7 @@ class SLDCanvasRenderSystem:
         self._selection_manager = selection_manager
         register = getattr(selection_manager, "register_item", None)
         if callable(register):
-            for items in tuple(self._items.values()):
+            for items in tuple(getattr(self, "_items", {}).values()):
                 for item in items:
                     register(item)
 
