@@ -70,6 +70,7 @@ from .services.model_service import ModelService
 from .services.protection_configuration_service import ProtectionConfigurationService
 from .services.measurement_channel_service import MeasurementChannelService, MeasurementSampleAttestation
 from .services.acquisition_profile_registry import AcquisitionProfileRegistry
+from .services.acquisition_adapter import AcquisitionHealthService
 from .services.analog_acquisition_service import AnalogAcquisitionService
 from .services.temperature_acquisition_service import TemperatureAcquisitionService
 from .services.instrumentation_wiring_service import InstrumentationWiringService, InstrumentationWiringCommandHandlers
@@ -772,6 +773,10 @@ def create_application(
         temperature_instrument_service=temperature_instrument_service,
     )
     measurement_channel_service.bind_execution_lock(application._execution_lock)
+    application.acquisition_health_service = (
+        AcquisitionHealthService(measurement_channel_service, clock=measurement_clock)
+        if measurement_clock is not None else None
+    )
 
     def measurement_channel_is_referenced(channel_id: str) -> bool:
         if protection_configuration_service.references_measurement_channel(channel_id):
