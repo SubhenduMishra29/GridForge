@@ -1,3 +1,41 @@
+GridForge V2 — ANSI 50N/51N residual-current normalization guard
+Date: 2026-12-01
+Issue: #1030
+Branch: fix/issue-1030-residual-normalization-guard
+
+Correction:
+- normalize_residual_current_source() now rejects an input whose provenance
+  already declares primary_current_normalized=True.
+- Prevents a normalized PRIMARY_AMPS sample from being silently treated as
+  CT-secondary amperes and multiplied by channel scale, polarity and CT ratio
+  a second time.
+- Existing explicit CT-secondary A requirement and primary-basis output
+  contract remain unchanged.
+
+Remaining:
+- Timestamp/time-domain/sequence/quality/freshness provenance and configured
+  max-age/max-skew enforcement for THREE_PHASE_SUM.
+- Explicit persisted signed RESIDUAL_3I0 versus ZERO_SEQUENCE_I0 convention
+  through relay settings, decisions, TCC and coordination; no implicit
+  factor-of-three conversion.
+- Auditable CT polarity mark/orientation, phase sequence and reference
+  direction distinct from channel polarity; physical source validation.
+- Canonical conductor/node topology proof for neutral CT and CBCT inclusion,
+  bypass and return paths.
+- Protected-zone grounding applicability and defensible earth-fault current
+  envelope; missing evidence must be NOT_EVALUABLE.
+- Explicit 50N/51N grading pairs with residual fault cases, CT basis,
+  breaker clearing evidence and CTI.
+- Preserve separation from 64REF and directional 67N; integrate lifecycle,
+  target authority and durable audit under #1005/#1006/#1008.
+- Issue #1030 remains OPEN; this guard is a bounded safety correction, not
+  completion of the residual earth-fault protection contract.
+
+Verification: static source inspection and fetch-back only. No tests,
+imports, CI, normalization parity, timestamp-skew, grounding, topology,
+coordination, relay or hardware acceptance performed.
+
+======================================================================
 GridForge V2 — ANSI 94 master-trip matrix capability boundary
 Date: 2026-12-01
 Issue: #1025
