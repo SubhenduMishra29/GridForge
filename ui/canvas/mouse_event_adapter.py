@@ -102,9 +102,25 @@ class MouseEventAdapter:
             raise TypeError("mouse position must be QPointF-compatible.")
 
     def _map_to_scene(self, position: Any) -> Any:
+        """Map a fractional viewport point without integer QPoint conversion."""
+        viewport_transform = getattr(self._view, "viewportTransform", None)
+        if callable(viewport_transform):
+            try:
+                inverted = viewport_transform().inverted()
+                if isinstance(inverted, tuple):
+                    inverse, invertible = inverted
+                else:
+                    inverse, invertible = inverted, True
+                if invertible:
+                    point = self._point(position)
+                    return inverse.map(point)
+            except (AttributeError, TypeError, ValueError):
+                # Lightweight/legacy adapters may expose an incomplete transform.
+                pass
+
         mapper = getattr(self._view, "mapToScene", None)
         if not callable(mapper):
-            raise TypeError("view must provide mapToScene().")
+            raise TypeError("view must provide viewportTransform() or mapToScene().")
         to_point = getattr(position, "toPoint", None)
         if callable(to_point):
             return mapper(to_point())

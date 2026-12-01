@@ -615,10 +615,19 @@ class GraphicsView(QGraphicsView):
         self._palette_drag_preview_started = False
         return True
 
+    def _map_viewport_to_scene_precise(self, position: Any) -> QPointF:
+        """Map viewport coordinates through the inverse transform without rounding."""
+        viewport_point = QPointF(float(position.x()), float(position.y()))
+        inverse, invertible = self.viewportTransform().inverted()
+        if invertible:
+            return QPointF(inverse.map(viewport_point))
+        # A singular view transform cannot be inverted; retain Qt's mapping fallback.
+        return QPointF(self.mapToScene(viewport_point.toPoint()))
+
     def _palette_event_without_hit(self, event: Any) -> CanvasMouseEvent:
         position = event.position()
         viewport_point = QPointF(float(position.x()), float(position.y()))
-        scene_point = self.mapToScene(viewport_point.toPoint())
+        scene_point = self._map_viewport_to_scene_precise(viewport_point)
         modifiers = int(event.modifiers())
         return CanvasMouseEvent(
             position=viewport_point,
@@ -641,10 +650,10 @@ class GraphicsView(QGraphicsView):
             viewport = semantic.position
             x, y = float(viewport.x()), float(viewport.y())
             center = semantic.scene_position
-            left = self.mapToScene(QPointF(x - 15.0, y).toPoint())
-            right = self.mapToScene(QPointF(x + 15.0, y).toPoint())
-            up = self.mapToScene(QPointF(x, y - 15.0).toPoint())
-            down = self.mapToScene(QPointF(x, y + 15.0).toPoint())
+            left = self._map_viewport_to_scene_precise(QPointF(x - 15.0, y))
+            right = self._map_viewport_to_scene_precise(QPointF(x + 15.0, y))
+            up = self._map_viewport_to_scene_precise(QPointF(x, y - 15.0))
+            down = self._map_viewport_to_scene_precise(QPointF(x, y + 15.0))
             tolerance = max(
                 math.hypot(float(left.x()) - float(center.x()), float(left.y()) - float(center.y())),
                 math.hypot(float(right.x()) - float(center.x()), float(right.y()) - float(center.y())),
