@@ -8852,3 +8852,29 @@ Verification: source-level correction and focused regression-test source added.
 No tests, imports, CI, desktop GUI, pan/zoom interaction or culling runtime
 verification were executed. Issue #770 remains open for the unresolved
 zoom/culling acceptance item.
+
+======================================================================
+
+GridForge V2 — Best-effort transient preview cleanup
+Date: 2026-12-01
+Issue: #894
+Branch: fix/issue-894-preview-cleanup
+
+Correction:
+- PreviewLayer.remove() now detaches a live owned item from its scene on a
+  best-effort basis and tolerates RuntimeError/ReferenceError when the Qt
+  wrapper has already been deleted.
+- Python ownership indexes are cleaned in a finally path using object identity,
+  avoiding stale references and avoiding Qt wrapper equality/access during
+  index reconciliation.
+- PreviewLayer.clear_preview() iterates a stable snapshot and continues after
+  an invalid wrapper; both ownership indexes are cleared after the pass.
+- Cleanup remains scoped to items owned by PreviewLayer. No scene-wide sweep
+  or committed SLD renderer object removal was introduced.
+
+Remaining:
+- Review the complete branch diff and obtain the multi-terminal Escape-cancel
+  runtime reproduction with a stale preview wrapper before issue closure.
+
+Verification: source-level review only; no tests, imports, CI, Qt GUI or runtime
+Escape-cancellation checks were executed. Issue #894 remains open.
