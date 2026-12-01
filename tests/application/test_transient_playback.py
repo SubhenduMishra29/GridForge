@@ -106,7 +106,7 @@ def test_simultaneous_events_are_grouped_at_the_exact_recorded_sample():
     session = TransientPlaybackSession(model)
     session.seek_sample(1)
     frame = session.frame
-    assert tuple(event.event_id for event in frame.events_at_sample) == ("event-a", "event-b")
+    assert tuple(event.event_id for event in frame.events_reached) == ("event-a", "event-b")
 
 
 @pytest.mark.parametrize(
@@ -143,3 +143,13 @@ def test_invalidation_prevents_further_frame_access():
     session.invalidate("project activation changed")
     with pytest.raises(RuntimeError, match="activation changed"):
         _ = session.frame
+
+
+def test_events_between_solver_samples_are_not_dropped():
+    model = make_model(events=(make_event("between-samples", time_s=0.25),))
+    session = TransientPlaybackSession(model)
+    session.seek_sample(1)
+    assert session.frame.events_reached == ()
+    session.seek_sample(2)
+    assert tuple(event.event_id for event in session.frame.events_reached) == ("between-samples",)
+    assert session.frame.events_reached[0].marker_time == 0.25
