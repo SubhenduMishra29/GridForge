@@ -21,6 +21,7 @@ from .analog_acquisition_service import (AnalogInputKind, AnalogCalibration, Ana
 from .acquisition_adapter import (
     AcquisitionReading, AcquisitionAdapter, AcquisitionDiagnostic,
     MeasurementChannelHealth, AcquisitionHealthService,
+    AcquisitionCycleResult, AcquisitionRuntimeService, acquisition_payload_digest,
 )
 from .acquisition_profile_registry import (
     AcquisitionProfileRegistry, AcquisitionProfileRegistryError,
@@ -51,7 +52,15 @@ __all__ = [
     "AnalogInputConfiguration",
     "PreparedAnalogSample",
     "AnalogAcquisitionService",
-    "AcquisitionReading",\n    "AcquisitionAdapter",\n    "AcquisitionDiagnostic",\n    "MeasurementChannelHealth",\n    "AcquisitionHealthService",\n    "AcquisitionProfileRegistry",
+    "AcquisitionReading",
+    "AcquisitionAdapter",
+    "AcquisitionDiagnostic",
+    "MeasurementChannelHealth",
+    "AcquisitionHealthService",
+    "AcquisitionCycleResult",
+    "AcquisitionRuntimeService",
+    "acquisition_payload_digest",
+    "AcquisitionProfileRegistry",
     "AcquisitionProfileRegistryError",
     "RegisteredAcquisitionProfile",
     "CTMeasurementAssociationService",

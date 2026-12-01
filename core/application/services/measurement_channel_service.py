@@ -29,7 +29,11 @@ from core.network.network import Network
 
 @dataclass(frozen=True, slots=True)
 class MeasurementSampleAttestation:
-    """Signed producer envelope; verification is delegated to a deployment trust adapter."""
+    """Signed producer envelope; payload_digest binds the exact raw adapter payload.
+
+    The deployment trust adapter must cryptographically verify the complete
+    envelope, including payload_digest; digest equality alone is not trust.
+    """
 
     producer_id: str
     project_id: str
@@ -41,6 +45,7 @@ class MeasurementSampleAttestation:
     channel_id: str
     quality: MeasurementQuality
     available: bool
+    payload_digest: str | None = None
 
     def __post_init__(self) -> None:
         for name in ("producer_id", "project_id", "timestamp_domain", "signature", "channel_id"):
@@ -57,6 +62,10 @@ class MeasurementSampleAttestation:
             raise TypeError("quality must be a MeasurementQuality.")
         if not isinstance(self.available, bool):
             raise TypeError("available must be bool.")
+        if self.payload_digest is not None:
+            if (not isinstance(self.payload_digest, str) or len(self.payload_digest) != 64
+                    or any(character not in "0123456789abcdef" for character in self.payload_digest)):
+                raise ValueError("payload_digest must be a lowercase SHA-256 hex digest.")
 
 
 class MeasurementChannelService:
@@ -167,8 +176,10 @@ class MeasurementChannelService:
         """Publish only a signed, project-bound sample with trusted clock validation.
 
         The deployment verifier must authenticate producer identity and the
-        complete attestation/value tuple (for example, using a device certificate
-        and signature). Caller-supplied clock labels alone are never trusted.
+        complete attestation/value tuple, including payload_digest when supplied
+        (for example, using a device certificate and signature). The acquisition
+        runtime independently checks raw payload/digest equality before conversion.
+        Caller-supplied clock labels alone are never trusted.
         """
         with self._execution_lock:
             if self._source_verifier is None or self._clock is None or self._clock_domain is None:
@@ -235,10 +246,12 @@ class MeasurementChannelService:
     ) -> Any:
         """Publish an authenticated unavailable transition without inventing a value.
 
-        The signed attestation must cover the channel's retained raw value and
-        declare available=False. The last value remains for diagnostics/history,
-        but MeasurementChannel validity becomes UNAVAILABLE and consumers must
-        not treat that retained value as live.
+        The signed attestation declares available=False and binds the unavailable
+        event (the acquisition runtime uses the digest of an empty raw payload).
+        The retained channel value is passed only to preserve Core's required
+        numeric storage contract; a verifier must not treat it as a new sample
+        when available=False. Consumers must use validity, not that retained
+        value, as the live-state authority.
         """
         if quality not in (MeasurementQuality.UNKNOWN, MeasurementQuality.INVALID):
             raise ValueError("Unavailable transitions require UNKNOWN or INVALID quality.")

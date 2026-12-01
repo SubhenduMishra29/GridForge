@@ -8582,3 +8582,46 @@ Remaining:
 
 Verification: source-level review only; no tests, imports, CI, hardware,
 runtime acquisition or save/reopen checks were executed.
+
+
+======================================================================
+
+GridForge V2 — Signed acquisition payload binding and runtime orchestration
+Date: 2026-12-01
+Issue: #1200
+Branch: feat/issue-1200-acquisition-runtime
+
+Correction:
+- Extended MeasurementSampleAttestation with an optional SHA-256 payload
+  digest. AcquisitionReading requires the digest to match canonical JSON
+  encoding of the exact named raw quantities; the raw mapping is frozen
+  after construction to prevent post-validation mutation.
+- Added AcquisitionRuntimeService to register adapters by configured
+  source identity, acquire one profile, verify signed source/channel identity,
+  validate exact payload keys and route ANALOG, RTD and THERMOCOUPLE raw
+  quantities through the existing typed conversion services and trusted
+  MeasurementChannelService publication path.
+- Unavailable readings require an empty signed payload and use the existing
+  authenticated unavailable transition; adapter diagnostics are retained
+  through the bounded health service.
+- Added explicit Core sensor-resolver binding for RTD/thermocouple so the
+  runtime does not guess physical equipment identities or use UI objects.
+- Composed the runtime into Application only when a trusted measurement
+  clock/health service is configured; no wall-clock fallback or hardware
+  driver dependency was introduced.
+- Added regression-test source for payload digest mismatch, immutable raw
+  mappings, signed analog routing and producer/source mismatch rejection.
+
+Remaining:
+- Deployment trust adapter must cryptographically verify the signature over
+  producer, project, activation generation, timestamp/domain, sequence,
+  channel, quality, availability and payload_digest. A digest alone is not
+  authentication and no trust root is fabricated here.
+- Bind a deployment-specific Core RTD/thermocouple sensor resolver and
+  hardware adapters; configure a scheduler/worker cadence outside Core.
+- Calibration certificate chain, uncertainty budgets, approved coefficient
+  packs, filtering/alarm policy and end-to-end hardware acceptance remain.
+- Issue #1200 remains open.
+
+Verification: source-level review only; no tests, imports, CI, hardware,
+runtime acquisition or save/reopen checks were executed.

@@ -9,7 +9,10 @@ from __future__ import annotations
 from collections import deque
 from collections.abc import Mapping
 from dataclasses import dataclass
+import hashlib
+import json
 import math
+from types import MappingProxyType
 from threading import RLock
 from typing import Any, Protocol, runtime_checkable
 
@@ -18,13 +21,27 @@ from core.measurement.measurement_channel import (
 )
 from .measurement_channel_service import MeasurementSampleAttestation
 
+def acquisition_payload_digest(raw_values: Mapping[str, float]) -> str:
+    """SHA-256 digest of canonical named raw quantities signed by the edge envelope."""
+    if not isinstance(raw_values, Mapping):
+        raise TypeError("raw_values must be a mapping.")
+    canonical: dict[str, float] = {}
+    for name, value in raw_values.items():
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("Raw quantity names must be non-empty strings.")
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ValueError(f"Raw quantity {name!r} must be finite.")
+        canonical[name] = float(value)
+    payload = json.dumps(canonical, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
 
 @dataclass(frozen=True, slots=True)
 class AcquisitionReading:
     """One adapter result; raw values remain in their declared instrument units."""
 
     raw_values: Mapping[str, float]
-    attestation: Any
+    attestation: MeasurementSampleAttestation
     quality: MeasurementQuality
     available: bool
     diagnostic_code: str | None = None
@@ -33,7 +50,9 @@ class AcquisitionReading:
     def __post_init__(self) -> None:
         if not isinstance(self.raw_values, Mapping):
             raise TypeError("raw_values must be a mapping of named raw quantities.")
-        for name, value in self.raw_values.items():
+        snapshot = dict(self.raw_values)
+        object.__setattr__(self, "raw_values", MappingProxyType(snapshot))
+        for name, value in snapshot.items():
             if not isinstance(name, str) or not name.strip():
                 raise ValueError("Raw quantity names must be non-empty strings.")
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
@@ -59,6 +78,8 @@ class AcquisitionReading:
             raise ValueError("Reading quality must match its signed attestation.")
         if self.attestation.available is not self.available:
             raise ValueError("Reading availability must match its signed attestation.")
+        if self.attestation.payload_digest != acquisition_payload_digest(self.raw_values):
+            raise ValueError("Raw acquisition payload does not match the signed payload digest.")
 
 
 @runtime_checkable
@@ -173,7 +194,145 @@ class AcquisitionHealthService:
                 )
 
 
+
+@dataclass(frozen=True, slots=True)
+class AcquisitionCycleResult:
+    profile_id: str
+    channel_id: str
+    published: bool
+    diagnostic_code: str | None = None
+    diagnostic_message: str | None = None
+
+
+class AcquisitionRuntimeService:
+    """Route signed adapter payloads through typed conversion and trusted ingress."""
+
+    def __init__(
+        self, *, registry: Any, analog_service: Any, temperature_service: Any,
+        measurement_channel_service: Any, health_service: AcquisitionHealthService,
+        sensor_resolver: Any | None = None,
+    ) -> None:
+        for name, value in (("registry", registry), ("analog_service", analog_service),
+                            ("temperature_service", temperature_service),
+                            ("measurement_channel_service", measurement_channel_service),
+                            ("health_service", health_service)):
+            if value is None:
+                raise TypeError(f"{name} is required.")
+        self._registry = registry
+        self._analog = analog_service
+        self._temperature = temperature_service
+        self._channels = measurement_channel_service
+        self._health = health_service
+        self._sensor_resolver = sensor_resolver
+        self._adapters: dict[str, AcquisitionAdapter] = {}
+        self._lock = RLock()
+
+    def bind_sensor_resolver(self, resolver: Any) -> None:
+        if not callable(resolver):
+            raise TypeError("sensor resolver must be callable.")
+        self._sensor_resolver = resolver
+
+    def register_adapter(self, source_id: str, adapter: AcquisitionAdapter) -> None:
+        if not isinstance(source_id, str) or not source_id.strip() or source_id != source_id.strip():
+            raise ValueError("source_id must be a canonical non-empty string.")
+        if not isinstance(adapter, AcquisitionAdapter):
+            raise TypeError("adapter must implement adapter_id and acquire(profile).")
+        adapter_id = adapter.adapter_id
+        if not isinstance(adapter_id, str) or not adapter_id.strip() or adapter_id != adapter_id.strip():
+            raise ValueError("adapter_id must be a canonical non-empty string.")
+        with self._lock:
+            self._adapters[source_id] = adapter
+
+    def unregister_adapter(self, source_id: str) -> None:
+        with self._lock:
+            self._adapters.pop(source_id, None)
+
+    def run_profile(self, profile_id: str) -> AcquisitionCycleResult:
+        profile = self._registry.require(profile_id)
+        channel_id = profile.channel_id
+        try:
+            with self._lock:
+                adapter = self._adapters.get(profile.source_id)
+            if adapter is None:
+                raise LookupError(f"No acquisition adapter registered for source {profile.source_id!r}.")
+            reading = adapter.acquire(profile)
+            if not isinstance(reading, AcquisitionReading):
+                raise TypeError("Acquisition adapter must return AcquisitionReading.")
+            attestation = reading.attestation
+            if attestation.channel_id != profile.channel_id or attestation.producer_id != profile.source_id:
+                raise PermissionError("Signed acquisition envelope does not match the profile source/channel identity.")
+            if not reading.available:
+                self._channels.publish_unavailable(
+                    profile.channel_id, attestation=attestation, quality=reading.quality,
+                )
+                code = reading.diagnostic_code or "SOURCE_UNAVAILABLE"
+                message = reading.diagnostic_message or "Acquisition source reported unavailable."
+                self._health.record_diagnostic(
+                    profile_id=profile.profile_id, channel_id=profile.channel_id,
+                    code=code, message=message, severity="WARNING",
+                )
+                return AcquisitionCycleResult(profile.profile_id, profile.channel_id, True, code, message)
+            if profile.profile_kind == "ANALOG":
+                configuration = profile.configuration
+                raw_key = configuration.input_id
+                if set(reading.raw_values) != {raw_key}:
+                    raise ValueError(f"ANALOG payload must contain exactly {raw_key!r}.")
+                prepared = self._analog.prepare_registered(
+                    registry=self._registry, profile_id=profile.profile_id,
+                    raw_value=reading.raw_values[raw_key], quality=reading.quality,
+                )
+                self._analog.publish(prepared, attestation=attestation)
+            elif profile.profile_kind == "RTD":
+                if self._sensor_resolver is None:
+                    raise RuntimeError("RTD/thermocouple acquisition requires an explicit Core sensor resolver.")
+                if set(reading.raw_values) != {"resistance_ohm"}:
+                    raise ValueError("RTD payload must contain exactly 'resistance_ohm'.")
+                sensor = self._sensor_resolver(profile.configuration.sensor_id)
+                prepared = self._temperature.prepare_registered_rtd(
+                    registry=self._registry, profile_id=profile.profile_id, sensor=sensor,
+                    resistance_ohm=reading.raw_values["resistance_ohm"], quality=reading.quality,
+                )
+                self._temperature.publish(prepared, attestation=attestation)
+            elif profile.profile_kind == "THERMOCOUPLE":
+                if self._sensor_resolver is None:
+                    raise RuntimeError("RTD/thermocouple acquisition requires an explicit Core sensor resolver.")
+                required = {"measured_emf_mv", "cold_junction_temperature_c"}
+                if set(reading.raw_values) != required:
+                    raise ValueError("Thermocouple payload must contain measured_emf_mv and cold_junction_temperature_c only.")
+                sensor = self._sensor_resolver(profile.configuration.sensor_id)
+                prepared = self._temperature.prepare_registered_thermocouple(
+                    registry=self._registry, profile_id=profile.profile_id, sensor=sensor,
+                    measured_emf_mv=reading.raw_values["measured_emf_mv"],
+                    cold_junction_temperature_c=reading.raw_values["cold_junction_temperature_c"],
+                    quality=reading.quality,
+                )
+                self._temperature.publish(prepared, attestation=attestation)
+            else:
+                raise ValueError(f"Unsupported acquisition profile kind {profile.profile_kind!r}.")
+            if reading.diagnostic_code is not None:
+                self._health.record_diagnostic(
+                    profile_id=profile.profile_id, channel_id=profile.channel_id,
+                    code=reading.diagnostic_code, message=reading.diagnostic_message or "Adapter diagnostic",
+                    severity="WARNING",
+                )
+            return AcquisitionCycleResult(profile.profile_id, profile.channel_id, True)
+        except Exception as exc:
+            code = "ACQUISITION_CYCLE_FAILED"
+            message = str(exc) or exc.__class__.__name__
+            try:
+                self._health.record_diagnostic(
+                    profile_id=profile.profile_id, channel_id=profile.channel_id,
+                    code=code, message=message, severity="ERROR",
+                )
+            except Exception:
+                pass
+            return AcquisitionCycleResult(profile.profile_id, channel_id, False, code, message)
+
+    def run_all(self) -> tuple[AcquisitionCycleResult, ...]:
+        return tuple(self.run_profile(profile_id) for profile_id in sorted(self._registry.profiles))
+
 __all__ = [
-    "AcquisitionReading", "AcquisitionAdapter", "AcquisitionDiagnostic",
-    "MeasurementChannelHealth", "AcquisitionHealthService",
+    "acquisition_payload_digest", "AcquisitionReading", "AcquisitionAdapter",
+    "AcquisitionDiagnostic", "MeasurementChannelHealth", "AcquisitionHealthService",
+    "AcquisitionCycleResult", "AcquisitionRuntimeService",
 ]

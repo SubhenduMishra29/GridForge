@@ -70,7 +70,7 @@ from .services.model_service import ModelService
 from .services.protection_configuration_service import ProtectionConfigurationService
 from .services.measurement_channel_service import MeasurementChannelService, MeasurementSampleAttestation
 from .services.acquisition_profile_registry import AcquisitionProfileRegistry
-from .services.acquisition_adapter import AcquisitionHealthService
+from .services.acquisition_adapter import AcquisitionHealthService, AcquisitionRuntimeService
 from .services.analog_acquisition_service import AnalogAcquisitionService
 from .services.temperature_acquisition_service import TemperatureAcquisitionService
 from .services.instrumentation_wiring_service import InstrumentationWiringService, InstrumentationWiringCommandHandlers
@@ -1260,6 +1260,16 @@ def create_application(
     application.acquisition_profile_registry = acquisition_profile_registry
     application.analog_acquisition_service = analog_acquisition_service
     application.temperature_acquisition_service = temperature_acquisition_service
+    application.acquisition_runtime_service = (
+        AcquisitionRuntimeService(
+            registry=acquisition_profile_registry,
+            analog_service=analog_acquisition_service,
+            temperature_service=temperature_acquisition_service,
+            measurement_channel_service=measurement_channel_service,
+            health_service=application.acquisition_health_service,
+        )
+        if application.acquisition_health_service is not None else None
+    )
     application.instrumentation_wiring_service = instrumentation_wiring_service
     application.temperature_instrument_service = temperature_instrument_service
 
