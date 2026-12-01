@@ -115,3 +115,32 @@ def test_health_service_rejects_invalid_trusted_clock():
     )
     with pytest.raises(ValueError, match="non-finite"):
         health.evaluate_channels()
+
+
+def test_unavailable_transition_preserves_last_raw_value_and_requires_signed_state():
+    from core.application.services.measurement_channel_service import (
+        MeasurementChannelService, MeasurementSampleAttestation,
+    )
+
+    service = MeasurementChannelService()
+    channel = SimpleNamespace(raw_value=17.25)
+    service.require = lambda channel_id: channel
+    captured = {}
+    service.publish_sample = lambda channel_id, value, **kwargs: captured.update(
+        channel_id=channel_id, value=value, **kwargs
+    ) or "published"
+    attestation = MeasurementSampleAttestation(
+        producer_id="EDGE-1", project_id="PROJECT-1",
+        activation_generation=1, timestamp=100.0, timestamp_domain="MONOTONIC",
+        sample_sequence=8, signature="signed-unavailable-state",
+        channel_id="CH-1", quality=MeasurementQuality.UNKNOWN, available=False,
+    )
+    assert service.publish_unavailable("CH-1", attestation=attestation) == "published"
+    assert captured["value"] == 17.25
+    assert captured["available"] is False
+    assert captured["quality"] is MeasurementQuality.UNKNOWN
+
+    with pytest.raises(ValueError, match="UNKNOWN or INVALID"):
+        service.publish_unavailable(
+            "CH-1", attestation=attestation, quality=MeasurementQuality.GOOD,
+        )
