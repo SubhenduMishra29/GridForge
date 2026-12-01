@@ -21,8 +21,8 @@ from .analog_acquisition_service import (AnalogInputKind, AnalogCalibration, Ana
 from .acquisition_adapter import (
     AcquisitionReading, AcquisitionAdapter, AcquisitionDiagnostic,
     MeasurementChannelHealth, AcquisitionHealthService,
-,
-    AcquisitionCycleResult, AcquisitionRuntimeService, acquisition_payload_digest)
+    AcquisitionCycleResult, AcquisitionRuntimeService, acquisition_payload_digest,
+)
 from .acquisition_profile_registry import (
     AcquisitionProfileRegistry, AcquisitionProfileRegistryError,
     RegisteredAcquisitionProfile,
