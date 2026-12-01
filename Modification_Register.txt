@@ -1,3 +1,38 @@
+GridForge V2 — Dynamic Control MeasurementChannel input integration
+Date: 2026-12-01
+Issue: #1031
+Branch: fix/issue-1031-dynamic-measurement-inputs
+
+Correction:
+- Removed the unconditional constructor rejection of measurement-domain
+  Dynamic Control bindings. The Application-owned dynamic cycle now resolves
+  them through the same ControlSignalMapping and MeasurementChannelReadService
+  contract used by logic Control.
+- Measurement-backed dynamic cycles require the active Application read
+  service and an explicit canonical timestamp_domain supplied by the
+  simulation/integrator caller; no Control-owned clock or time conversion
+  is introduced.
+- The shared resolver enforces source availability/quality, finite sample
+  timestamp, non-future sample, explicit finite stale_after ceiling,
+  publication sequence, exact timestamp-domain match, destination signal
+  family/phase/unit contract and declared Python value type.
+- DynamicControlCycleResult retains the immutable resolution alongside
+  derivatives and outputs, preserving detached source envelopes and binding
+  identity for cycle-level provenance.
+
+Remaining scope:
+- End-to-end transient DAE state-vector composition and controller derivative
+  integration remain tracked separately by #1055.
+- Consumer-specific semantic metadata must be explicitly configured in
+  destination contracts; no source-derived implicit unit conversion is made.
+- Producer retry/cross-consumer accepted-sample identity remains #1048/#1052.
+- Issue #1031 remains OPEN pending end-to-end source trace and requested
+  verification; this is the missing dynamic-consumer integration correction.
+
+Verification: static source inspection and fetch-back only. No tests, imports,
+CI, transient solver execution, clock-skew simulation or hardware acceptance.
+
+======================================================================
 GridForge V2 — ANSI 50N/51N residual-current normalization guard
 Date: 2026-12-01
 Issue: #1030
