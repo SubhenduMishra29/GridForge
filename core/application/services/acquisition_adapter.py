@@ -332,5 +332,6 @@ class AcquisitionRuntimeService:
 
 __all__ = [
     "acquisition_payload_digest", "AcquisitionReading", "AcquisitionAdapter",
-    "AcquisitionDiagnostic", "MeasurementChannelHealth", "AcquisitionHealthService",\n    "AcquisitionCycleResult", "AcquisitionRuntimeService",
+    "AcquisitionDiagnostic", "MeasurementChannelHealth", "AcquisitionHealthService",
+    "AcquisitionCycleResult", "AcquisitionRuntimeService",
 ]
