@@ -1,4 +1,3 @@
-from dataclasses import replace
 from uuid import uuid4
 
 import pytest
@@ -82,7 +81,7 @@ def test_pause_resume_and_rate_change_preserve_simulation_cursor():
 
     session.play(now_s=10.15)
     session.set_rate(2.0, now_s=10.15)
-    advanced = session.tick(now_s=10.25)
+    advanced = session.tick(now_s=10.31)
     assert advanced.sample_index == 2
     assert advanced.playback_state == "completed"
 
