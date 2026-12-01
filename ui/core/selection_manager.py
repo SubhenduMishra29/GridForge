@@ -165,11 +165,16 @@ class SelectionManager(QObject):
             # selection avoids traversing every graphics item. Resolve selected
             # wrappers through the renderer-maintained identity index.
             selected_items = self.get_items_for_ids(selected_ids, scene=target_scene)
+            selected_getter = getattr(target_scene, "selectedItems", None)
+            previously_selected = (
+                tuple(selected_getter()) if callable(selected_getter) else ()
+            )
             clear_selection()
             for item in selected_items:
                 set_selected = getattr(item, "setSelected", None)
                 if callable(set_selected):
                     set_selected(True)
+            for item in {id(value): value for value in (*previously_selected, *selected_items)}.values():
                 refresh_pen = getattr(item, "_refresh_pen", None)
                 if callable(refresh_pen):
                     refresh_pen()
@@ -290,7 +295,11 @@ class SelectionManager(QObject):
                 missing_set.add(object_id)
             for item in tuple(items_method()):
                 object_id = getattr(item, "object_id", None)
-                if object_id in missing_set:
+                try:
+                    is_missing = object_id in missing_set
+                except TypeError:
+                    is_missing = False
+                if is_missing:
                     self.register_item(item)
                     indexed.append(item)
         order = {object_id: index for index, object_id in enumerate(requested_ids)}
