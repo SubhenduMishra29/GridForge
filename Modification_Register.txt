@@ -8947,3 +8947,35 @@ Protection simulation, breaker timing, contact feedback or GUI acceptance run.
 Issue #1009 remains open pending the complete 50BF implementation.
 
 ======================================================================
+
+
+======================================================================
+GridForge V2 — ANSI 67N/67G explicit capability boundary
+Date: 2026-12-01
+Issue: #1013
+Branch: fix/issue-1013-67n-capability-boundary
+
+Correction:
+- Added separate ANSI 67N and 67G entries to the canonical Protection
+  function catalog, both explicitly NOT_IMPLEMENTED.
+- Generic phase-directional ANSI 67 remains PARTIAL and unchanged.
+- No generic phase-voltage/current contract, residual-current input, or
+  stale-memory behavior is reused to imply zero-sequence directional support.
+- Existing factory/configuration behavior remains fail-closed because these
+  declarations have no implementation or input contract.
+
+Remaining before implementation:
+- Typed and normalized 3I0/I0 operating-current and 3V0/V0 polarizing inputs.
+- Explicit grounding-system applicability and voltage/current/memory
+  polarization policy, MTA and forward/reverse sectors.
+- Coherent CT/PT/CVT sample provenance, sequence/phase reference and topology.
+- Directional gate integrated with 50N/51N timing and persisted target authority.
+- Durable settings, read models and audit correlation; reconcile #999 snapshot
+  issuance authority and #1030 residual-current sample coherence.
+- Reference fault studies and protection engineering acceptance.
+
+Verification: static source edit and fetch-back/diff review only. No tests,
+imports, CI, grounding-system or directional fault simulation, or GUI acceptance.
+Issue #1013 remains open pending the dedicated execution contract.
+
+======================================================================
