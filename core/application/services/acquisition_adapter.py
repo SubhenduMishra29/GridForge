@@ -50,7 +50,9 @@ class AcquisitionReading:
     def __post_init__(self) -> None:
         if not isinstance(self.raw_values, Mapping):
             raise TypeError("raw_values must be a mapping of named raw quantities.")
-        for name, value in self.raw_values.items():
+        snapshot = dict(self.raw_values)
+        object.__setattr__(self, "raw_values", MappingProxyType(snapshot))
+        for name, value in snapshot.items():
             if not isinstance(name, str) or not name.strip():
                 raise ValueError("Raw quantity names must be non-empty strings.")
             if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
@@ -70,7 +72,6 @@ class AcquisitionReading:
                                  ("diagnostic_message", self.diagnostic_message)):
                 if not isinstance(value, str) or not value.strip() or value != value.strip():
                     raise ValueError(f"{field} must be a canonical non-empty string.")
-        object.__setattr__(self, "raw_values", MappingProxyType(dict(self.raw_values)))
         if not isinstance(self.attestation, MeasurementSampleAttestation):
             raise TypeError("attestation must be a MeasurementSampleAttestation from the trusted edge boundary.")
         if self.attestation.quality is not self.quality:
