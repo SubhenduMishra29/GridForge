@@ -243,6 +243,19 @@ class TransientPlaybackSession:
             self._state = "playing"
             return self._build_frame()
 
+    def _advance_to(self, now: float) -> float:
+        assert self._anchor_wall_s is not None
+        assert self._anchor_simulation_s is not None
+        target = self._anchor_simulation_s + max(0.0, now - self._anchor_wall_s) * self._rate
+        times = self._model.time_s
+        self._sample_index = max(0, min(bisect_right(times, target) - 1, len(times) - 1))
+        if target >= times[-1]:
+            self._sample_index = len(times) - 1
+            self._state = "completed"
+            self._anchor_wall_s = None
+            self._anchor_simulation_s = None
+        return target
+
     def tick(self, *, now_s: float | None = None) -> TransientPlaybackFrame:
         """Advance to an exact recorded sample; call from a bounded UI scheduler."""
         with self._lock:
@@ -250,16 +263,7 @@ class TransientPlaybackSession:
             if self._state != "playing":
                 return self._build_frame()
             now = self._wall_time(now_s)
-            assert self._anchor_wall_s is not None
-            assert self._anchor_simulation_s is not None
-            target = self._anchor_simulation_s + max(0.0, now - self._anchor_wall_s) * self._rate
-            times = self._model.time_s
-            self._sample_index = max(0, min(bisect_right(times, target) - 1, len(times) - 1))
-            if target >= times[-1]:
-                self._sample_index = len(times) - 1
-                self._state = "completed"
-                self._anchor_wall_s = None
-                self._anchor_simulation_s = None
+            self._advance_to(now)
             return self._build_frame()
 
     def pause(self, *, now_s: float | None = None) -> TransientPlaybackFrame:
@@ -320,10 +324,13 @@ class TransientPlaybackSession:
             self._ensure_valid()
             value = self._validate_rate(rate)
             if self._state == "playing":
-                self.tick(now_s=now_s)
+                now = self._wall_time(now_s)
+                target = self._advance_to(now)
                 if self._state == "playing":
-                    self._anchor_wall_s = self._last_wall_s
-                    self._anchor_simulation_s = self._model.time_s[self._sample_index]
+                    # Retain the fractional simulation-time remainder when the
+                    # rate changes; the visible frame still uses exact samples.
+                    self._anchor_wall_s = now
+                    self._anchor_simulation_s = target
             self._rate = value
             return self._build_frame()
 
