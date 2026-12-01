@@ -8530,6 +8530,9 @@ Correction:
   declarative persisted definitions unchanged.
 - Registry now retains detached declarative profile definitions and exposes a
   persistence snapshot; hardware/runtime objects remain excluded.
+- Application exposes project-scoped upsert/remove entry points that resolve the
+  active Network and MeasurementChannels rather than requiring UI callers to
+  reach into internal service dependencies.
 - Registry activation rollback snapshots now include declarative definitions.
 - Project save reads definitions from the active registry, so successful
   authoring mutations are not lost on the next save.
