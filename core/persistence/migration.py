@@ -436,6 +436,32 @@ class _ProjectSchema10To11(ProjectMigration):
         return result
 
 
+class _ProjectSchema11To12(ProjectMigration):
+    source_schema = 11
+    target_schema = 12
+
+    def migrate(self, data: Mapping[str, Any]) -> Mapping[str, Any]:
+        result = deepcopy(dict(data))
+        if result.get("schema") != self.source_schema:
+            raise ProjectMigrationError("Project schema 11-to-12 received a non-schema-11 payload.")
+        metadata = result.get("project")
+        if not isinstance(metadata, Mapping):
+            raise ProjectMigrationError("Project schema 11-to-12 requires canonical project metadata.")
+        project_id = metadata.get("project_id")
+        if not isinstance(project_id, str) or not project_id or project_id != project_id.strip():
+            raise ProjectMigrationError("Project schema 11-to-12 requires a canonical project_id.")
+        # Physical measurement sources are project-owned configuration, not
+        # Network equipment or electrical terminal endpoints. Historical
+        # projects receive an explicit empty collection; no instruments or
+        # installations are inferred from existing measurement channels.
+        result.setdefault(
+            "instrumentation",
+            {"schema": 1, "project_id": project_id, "sources": [], "installations": []},
+        )
+        result["schema"] = self.target_schema
+        return result
+
+
 class SLDMigrationError(ProjectMigrationError):
     """Raised when an historical SLD representation cannot be migrated."""
 
@@ -865,6 +891,7 @@ class ProjectPersistenceMigration:
         8: _ProjectSchema8To9(),
         9: _ProjectSchema9To10(),
         10: _ProjectSchema10To11(),
+        11: _ProjectSchema11To12(),
     }
     _sld_steps: dict[int, SLDMigration] = {1: _SLDSchema1To2(), 2: _SLDSchema2To3(), 3: _SLDSchema3To4()}
 

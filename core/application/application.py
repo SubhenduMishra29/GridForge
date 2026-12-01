@@ -17,6 +17,7 @@ from typing import Any, Mapping
 from uuid import UUID, uuid4
 
 from core.control.context import ControlExecutionContext
+from .instrumentation import ProjectInstrumentationCollection
 from core.control.decision import ControlActionType, ControlDecision
 from core.control.engine import ControlEngine
 from core.model import EndpointReference, Terminal
@@ -182,6 +183,7 @@ class Application:
         self._workspace_dirty_provider: Callable[[], bool] | None = None
         self._draft_network: Any | None = None
         self._draft_network_collection: DraftNetworkCollection | None = None
+        self._project_instrumentation: ProjectInstrumentationCollection | None = None
         self._execution_lock = RLock()
         self._commit_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="gridforge-network-commit")
         self._commit_state_lock = RLock()
@@ -234,6 +236,11 @@ class Application:
     def terminal_roles_by_type(self) -> Mapping[str, tuple[str, ...]]:
         """Return the immutable Core-derived terminal-role contract."""
         return self.TERMINAL_ROLES_BY_TYPE
+
+    @property
+    def project_instrumentation(self) -> ProjectInstrumentationCollection | None:
+        """Return the immutable physical-instrument collection for the active project."""
+        return self._project_instrumentation
 
     @property
     def integrity_state(self) -> str:
