@@ -196,3 +196,36 @@ def test_unregister_item_removes_only_matching_wrapper():
     manager.unregister_item(first)
     assert manager.get_item_for_id("node-1") is second
     assert manager.get_items_for_ids(("node-1",)) == (second,)
+
+
+def test_selection_delta_updates_only_indexed_items():
+    class CountingScene(FakeScene):
+        def __init__(self):
+            super().__init__()
+            self.scan_count = 0
+
+        def items(self):
+            self.scan_count += 1
+            return super().items()
+
+    class AttachedItem(FakeItem):
+        def __init__(self, object_id, scene):
+            super().__init__(object_id)
+            self._scene = scene
+
+        def scene(self):
+            return self._scene
+
+    scene = CountingScene()
+    item = AttachedItem("node-1", scene)
+    scene._items.append(item)
+    manager = SelectionManager(scene)
+    manager.register_item(item)
+
+    manager.select("node-1")
+    assert item.selected is True
+    assert scene.scan_count == 0
+
+    manager.clear()
+    assert item.selected is False
+    assert scene.scan_count == 0
