@@ -8625,3 +8625,35 @@ Remaining:
 
 Verification: source-level review only; no tests, imports, CI, hardware,
 runtime acquisition or save/reopen checks were executed.
+
+======================================================================
+
+GridForge V2 — Bounded numerical-array presentation at Study UI boundary
+Date: 2026-12-01
+Issue: #747
+Branch: fix/issue-747-bounded-array-presentation
+
+Correction:
+- Study Projection no longer calls array-like tolist() before applying its
+  recursive display budget. That call materialized the entire numerical
+  matrix as nested Python objects and defeated the nominal 80-item output cap.
+- Numerical arrays are now represented by shape, dtype, size and at most six
+  indexed preview scalars for CPU-resident arrays.
+- Arrays exposing a non-CPU device are metadata-only; the formatter does not
+  index them or coerce scalars, preventing accidental device-to-host transfer.
+- Unknown array-like values are not coerced through tolist(), asarray() or
+  item() in the UI summary path.
+- Added regression-test source for large CPU arrays, device arrays and output
+  budget behavior.
+
+Finding boundary:
+- Current canonical power-flow execution remains CPU/NumPy; no live CUDA
+  transfer bottleneck is evidenced. This correction removes a real eager
+  full-array materialization in the Study UI summary path and establishes a
+  no-implicit-device-transfer presentation rule for array-like results.
+- This does not implement a GPU solver, a solver-backend residency contract,
+  or a general bounded transient time-series query API.
+
+Verification: source-level review only; no tests, imports, CI, runtime or
+accelerator profiling were executed. Issue #747 remains open pending the
+remaining solver-result boundary and future accelerator-backend contract.
