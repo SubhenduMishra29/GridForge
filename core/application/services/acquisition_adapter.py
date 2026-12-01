@@ -9,7 +9,10 @@ from __future__ import annotations
 from collections import deque
 from collections.abc import Mapping
 from dataclasses import dataclass
+import hashlib
+import json
 import math
+from types import MappingProxyType
 from threading import RLock
 from typing import Any, Protocol, runtime_checkable
 
@@ -17,6 +20,20 @@ from core.measurement.measurement_channel import (
     MeasurementQuality, MeasurementValidity,
 )
 from .measurement_channel_service import MeasurementSampleAttestation
+
+def acquisition_payload_digest(raw_values: Mapping[str, float]) -> str:
+    """SHA-256 digest of canonical named raw quantities signed by the edge envelope."""
+    if not isinstance(raw_values, Mapping):
+        raise TypeError("raw_values must be a mapping.")
+    canonical: dict[str, float] = {}
+    for name, value in raw_values.items():
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("Raw quantity names must be non-empty strings.")
+        if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+            raise ValueError(f"Raw quantity {name!r} must be finite.")
+        canonical[name] = float(value)
+    payload = json.dumps(canonical, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,12 +70,15 @@ class AcquisitionReading:
                                  ("diagnostic_message", self.diagnostic_message)):
                 if not isinstance(value, str) or not value.strip() or value != value.strip():
                     raise ValueError(f"{field} must be a canonical non-empty string.")
+        object.__setattr__(self, "raw_values", MappingProxyType(dict(self.raw_values)))
         if not isinstance(self.attestation, MeasurementSampleAttestation):
             raise TypeError("attestation must be a MeasurementSampleAttestation from the trusted edge boundary.")
         if self.attestation.quality is not self.quality:
             raise ValueError("Reading quality must match its signed attestation.")
         if self.attestation.available is not self.available:
             raise ValueError("Reading availability must match its signed attestation.")
+        if self.attestation.payload_digest != acquisition_payload_digest(self.raw_values):
+            raise ValueError("Raw acquisition payload does not match the signed payload digest.")
 
 
 @runtime_checkable
@@ -174,6 +194,6 @@ class AcquisitionHealthService:
 
 
 __all__ = [
-    "AcquisitionReading", "AcquisitionAdapter", "AcquisitionDiagnostic",
-    "MeasurementChannelHealth", "AcquisitionHealthService",
+    "acquisition_payload_digest", "AcquisitionReading", "AcquisitionAdapter",
+    "AcquisitionDiagnostic", "MeasurementChannelHealth", "AcquisitionHealthService",
 ]
