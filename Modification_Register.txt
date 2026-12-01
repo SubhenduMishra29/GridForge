@@ -8624,3 +8624,12 @@ Schema migration follow-up — 2026-12-01
   project-scoped physical instrumentation collection for historical projects.
 - Existing physical source IDs and installations are never inferred from
   measurement-channel metadata.
+
+
+Regression coverage added — 2026-12-01
+- Added value-object tests for canonical ProjectInstrumentationCollection mapping,
+  duplicate installation identity rejection and cross-project rejection.
+- Added schema 11-to-12 migration tests for empty legacy defaults and preserving
+  explicit instrumentation payloads.
+- Activation rollback and end-to-end persistence round-trip regression coverage
+  remain open; no tests were executed in this static-only work session.
