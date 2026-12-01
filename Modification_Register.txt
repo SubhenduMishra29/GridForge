@@ -8657,3 +8657,38 @@ Finding boundary:
 Verification: source-level review only; no tests, imports, CI, runtime or
 accelerator profiling were executed. Issue #747 remains open pending the
 remaining solver-result boundary and future accelerator-backend contract.
+
+======================================================================
+
+GridForge V2 — Numerical result ownership and presentation boundary
+Date: 2026-12-01
+Issue: #747
+Branch: docs/issue-747-result-memory-boundary
+
+Architecture correction:
+- Added section 6.3 to
+  docs/architecture/SIGNAL_INFRASTRUCTURE_AND_HETEROGENEOUS_SIMULATION_AMENDMENT_2026-11-03.md.
+- Solver backends own numerical working buffers during execution; solver
+  iterations do not publish full matrices/trajectories to UI projections.
+- Generic Application read models/UI formatters must not coerce arbitrary
+  array-like values or perform unbounded collection copies.
+- Routine Study UI summaries are bounded metadata/scalar projections.
+- Any future accelerator transfer must be explicit in a typed Application
+  adapter and record backend/device/precision provenance, transferred bytes
+  and synchronization.
+- Large time-series presentation requires bounded windows/paging/down-sampling,
+  original source indices and an exact-sample retrieval path.
+- Explicitly records CPU as current reference and does not claim current CUDA
+  implementation.
+
+Disposition:
+- Original Issue #747's premise that the current canonical solver is already
+  GPU/CUDA accelerated is not supported by current source. The active CPU
+  Study UI eager-array materialization defect was corrected in PR #1307;
+  its regression fixture was corrected in PR #1308.
+- The transient full-series presentation path is a separate CPU memory-scaling
+  concern and must be tracked independently; it is not a live host/device
+  streaming defect.
+
+Verification: source-level architecture review only; no tests, imports, CI,
+runtime or accelerator profiling were executed.
