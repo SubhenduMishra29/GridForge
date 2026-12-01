@@ -1,3 +1,45 @@
+GridForge V2 — ANSI 94 master-trip matrix capability boundary
+Date: 2026-12-01
+Issue: #1025
+Branch: fix/issue-1025-ansi-94-trip-matrix-capability
+
+Correction:
+- Registered ANSI 94 (Tripping / master tripping relay) in the canonical
+  Protection function catalog as NOT_IMPLEMENTED.
+- No project trip matrix, multi-target dispatch engine, matrix aggregate
+  outcome or ANSI 94 activation is advertised.
+- Existing single-target ProtectionFunctionConfiguration and generic
+  per-decision/Control trip batching are not represented as ANSI 94 support.
+- Preserve the distinction: ANSI 94 distributes configured trips; ANSI 86
+  owns latched lockout/reset and reclose inhibition; ANSI 50BF detects
+  failure to interrupt after a trip demand; ANSI 74 supervises trip-circuit
+  integrity.
+
+Remaining:
+- Immutable project-scoped TripMatrixConfiguration with stable identity/
+  revision, initiating source, protected zone, ordered exact target members,
+  target type/action, trip circuit selection and required/optional policy.
+- Consistent-snapshot validation of target existence/type/service status,
+  duplicate identity, zone membership, isolation coverage, ambiguity,
+  project/topology revision and stale/empty/cross-project rejection.
+- Explicit all-required/policy semantics, deterministic dispatch order and
+  non-atomic physical-operation handling. Application-owned per-target
+  commands with stable IDs and shared cycle/correlation/causation identity.
+- Separate accepted/rejected/indeterminate command result, Core
+  postcondition and trusted physical feedback for each target; aggregate
+  complete/partial/failed/indeterminate/stale/rejected outcomes. Partial
+  or uncertain execution must never mean complete isolation.
+- Project persistence/activation, revision revalidation, idempotency,
+  durable correlated audit and immutable engineering/operational read
+  models; coordinate #1005/#1006/#1008/#1009/#1023/#1024.
+- Issue #1025 remains open until the typed matrix and full lifecycle/
+  dispatch contract is implemented and verified.
+
+Verification: static source review only. No tests, imports, CI, multi-breaker
+dispatch, partial-failure experiment, physical feedback or hardware acceptance.
+
+======================================================================
+
 GridForge V2 — ANSI 74 trip-circuit supervision capability boundary
 Date: 2026-12-01
 Issue: #1024
