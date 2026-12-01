@@ -711,8 +711,13 @@ class SnapSystem:
             allow_object=allow_object,
             intent=intent,
         )
+        is_placement_intent = (
+            intent is SnapIntent.PLACE
+            or isinstance(intent, str) and intent.strip().lower() == SnapIntent.PLACE.value
+        )
         if (
-            previous_result is None
+            not is_placement_intent
+            or previous_result is None
             or previous_result.snap_type is not SnapType.OBJECT
             or not self.object_enabled
             or (allow_object is False)
