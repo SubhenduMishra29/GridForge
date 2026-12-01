@@ -225,15 +225,21 @@ def test_qt_selection_projection_uses_index_without_scene_scan():
             return self._scene
 
     scene = CountingScene()
-    item = AttachedItem("node-1", scene)
-    scene._items.append(item)
+    first = AttachedItem("node-1", scene)
+    second = AttachedItem("node-2", scene)
+    scene._items.extend((first, second))
     manager = SelectionManager(scene)
-    manager.register_item(item)
+    manager.register_item(first)
+    manager.register_item(second)
 
     manager.select("node-1")
-    assert item.selected is True
+    assert first.selected is True
+    assert second.selected is False
+    manager.select_single("node-2")
+    assert first.selected is False
+    assert second.selected is True
     assert scene.scan_count == 0
 
     manager.clear()
-    assert item.selected is False
+    assert second.selected is False
     assert scene.scan_count == 0
