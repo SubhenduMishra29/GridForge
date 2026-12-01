@@ -246,10 +246,12 @@ class MeasurementChannelService:
     ) -> Any:
         """Publish an authenticated unavailable transition without inventing a value.
 
-        The signed attestation must cover the channel's retained raw value and
-        declare available=False. The last value remains for diagnostics/history,
-        but MeasurementChannel validity becomes UNAVAILABLE and consumers must
-        not treat that retained value as live.
+        The signed attestation declares available=False and binds the unavailable
+        event (the acquisition runtime uses the digest of an empty raw payload).
+        The retained channel value is passed only to preserve Core's required
+        numeric storage contract; a verifier must not treat it as a new sample
+        when available=False. Consumers must use validity, not that retained
+        value, as the live-state authority.
         """
         if quality not in (MeasurementQuality.UNKNOWN, MeasurementQuality.INVALID):
             raise ValueError("Unavailable transitions require UNKNOWN or INVALID quality.")
