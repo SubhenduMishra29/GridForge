@@ -41,7 +41,7 @@ class AcquisitionReading:
     """One adapter result; raw values remain in their declared instrument units."""
 
     raw_values: Mapping[str, float]
-    attestation: Any
+    attestation: MeasurementSampleAttestation
     quality: MeasurementQuality
     available: bool
     diagnostic_code: str | None = None
