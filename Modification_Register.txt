@@ -8766,3 +8766,28 @@ Remaining:
 
 Verification: source/documentation review only. No tests, imports, CI,
 sandboxing, hostile-plugin execution, or runtime isolation checks were run.
+
+
+======================================================================
+
+GridForge V2 — Bounded undo-history retention
+Date: 2026-12-01
+Issue: #755
+Branch: fix/issue-755-undo-history-limit
+
+Correction:
+- CommandHistory now retains at most the newest 100 undo records.
+- When a 101st record is committed, the oldest undo record is evicted; its
+  command and inverse-closure references are released from the history stack.
+- The same bound is applied to undo-stack restoration paths so recovery and
+  redo transitions cannot silently bypass the retention invariant.
+- Redo semantics, immutable command envelopes, field-level inverse snapshots,
+  and Core object-identity restoration remain unchanged.
+- No whole-Network deepcopy or automatic memory-size estimation was added.
+
+Behavioral consequence:
+- Only the most recent 100 committed operations are undoable. Operations
+  older than that retention window cannot be recovered through Undo.
+
+Verification: source-level change only. No tests, imports, CI, runtime undo/redo,
+long-session memory profiling, or GUI checks were executed.
