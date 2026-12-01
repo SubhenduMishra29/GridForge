@@ -838,6 +838,10 @@ class SLDCanvasRenderSystem:
                     degraded.setOpacity(float(node.layer_opacity))
                     degraded.setVisible(bool(node.layer_visible))
                     self._scene.addItem(degraded)
+                    if self._selection_manager is not None:
+                        register_selection_item = getattr(self._selection_manager, "register_item", None)
+                        if callable(register_selection_item):
+                            register_selection_item(degraded)
                     self._items[node.node_id] = (degraded,)
                 else:
                     degraded.setToolTip(
@@ -964,6 +968,10 @@ class SLDCanvasRenderSystem:
                     )
                     fallback.setAcceptedMouseButtons(Qt.MouseButton.LeftButton)
                     self._scene.addItem(fallback)
+                    if self._selection_manager is not None:
+                        register_selection_item = getattr(self._selection_manager, "register_item", None)
+                        if callable(register_selection_item):
+                            register_selection_item(fallback)
                     self._items[render_id] = (fallback,)
                 fallback.setZValue(self._layer_z(layer.order, self.EQUIPMENT_Z_VALUE))
                 fallback.setOpacity(float(layer.opacity))
@@ -1571,6 +1579,10 @@ class SLDCanvasRenderSystem:
         resources before propagating the failure to the caller.
         """
         self._scene.addItem(item)
+        if self._selection_manager is not None:
+            register_selection_item = getattr(self._selection_manager, "register_item", None)
+            if callable(register_selection_item):
+                register_selection_item(item)
         try:
             if (
                 register_snap
@@ -1598,6 +1610,13 @@ class SLDCanvasRenderSystem:
                     self._unbind_route_edit_item(item)
                 except Exception:
                     _LOGGER.exception("Failed to unbind route-edit callback for SLD item %s", item_id)
+                try:
+                    if self._selection_manager is not None:
+                        unregister_selection_item = getattr(self._selection_manager, "unregister_item", None)
+                        if callable(unregister_selection_item):
+                            unregister_selection_item(item)
+                except Exception:
+                    _LOGGER.exception("Failed to unregister selection lookup item for SLD item %s", item_id)
                 try:
                     if self._snap_system is not None and callable(getattr(self._snap_system, "unregister_item", None)):
                         self._snap_system.unregister_item(item)
