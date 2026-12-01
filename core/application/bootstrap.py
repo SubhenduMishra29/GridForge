@@ -1222,7 +1222,7 @@ def create_application(
             instrumentation_wiring=instrumentation_wiring_service.inventory,
             temperature_instruments=temperature_instrument_service.inventory,
             configuration_reviews=application.configuration_reviews,
-            acquisition_profiles=active_acquisition_profiles,
+            acquisition_profiles=acquisition_profile_registry.serialize_definitions(),
             protection_presentation=(                application.protection_presentation.to_dict()
                 if callable(getattr(getattr(application, "protection_presentation", None), "to_dict", None))
                 else getattr(application, "protection_presentation", None)
