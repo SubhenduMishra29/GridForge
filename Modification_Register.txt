@@ -8512,3 +8512,29 @@ Remaining:
 
 Verification: source-level review only; no tests, imports, CI, hardware,
 runtime project activation or save/reopen checks were executed.
+
+
+======================================================================
+
+GridForge V2 — Acquisition profile authoring and registry persistence
+Date: 2026-12-01
+Issue: #1200
+Branch: feat/issue-1200-acquisition-profile-authoring
+
+Correction:
+- Added Application-owned acquisition profile create/replace/remove operations.
+  Every mutation validates the complete candidate inventory against the
+  candidate project's physical Network and MeasurementChannels before atomic
+  registry replacement.
+- Failed authoring/replacement leaves the active typed registry and its
+  declarative persisted definitions unchanged.
+- Registry now retains detached declarative profile definitions and exposes a
+  persistence snapshot; hardware/runtime objects remain excluded.
+- Registry activation rollback snapshots now include declarative definitions.
+- Project save reads definitions from the active registry, so successful
+  authoring mutations are not lost on the next save.
+- Added regression-test source for create/replace/remove, failed replacement
+  atomicity and the active-project requirement.
+
+Verification: source-level changes only. No tests, imports, CI, runtime project
+activation or actual save/reopen checks were executed.
