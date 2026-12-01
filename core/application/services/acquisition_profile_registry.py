@@ -92,14 +92,15 @@ class AcquisitionProfileRegistry:
             raise TypeError("profile must be a declarative mapping.")
         with self._lock:
             project_id = self._project_id
-            candidate = [deepcopy(item) for item in self._definitions]
-        if project_id is None:
-            raise AcquisitionProfileRegistryError("No active project; acquisition profiles cannot be authored.")
-        profile_id = self._identity(profile.get("profile_id"), "profile_id")
-        candidate = [item for item in candidate if item.get("profile_id") != profile_id]
-        candidate.append(deepcopy(dict(profile)))
-        self.activate(project_id=project_id, profiles=candidate, network=network, channels=channels)
-        return self.require(profile_id)
+            if project_id is None:
+                raise AcquisitionProfileRegistryError("No active project; acquisition profiles cannot be authored.")
+            profile_id = self._identity(profile.get("profile_id"), "profile_id")
+            candidate = [deepcopy(item) for item in self._definitions if item.get("profile_id") != profile_id]
+            candidate.append(deepcopy(dict(profile)))
+            # RLock keeps the read/validate/replace sequence serializable across
+            # concurrent authoring calls; activate commits only after full validation.
+            self.activate(project_id=project_id, profiles=candidate, network=network, channels=channels)
+            return self.require(profile_id)
 
     def remove_profile(
         self, profile_id: str, *, network: Any, channels: Mapping[str, Any],
@@ -108,13 +109,12 @@ class AcquisitionProfileRegistry:
         key = self._identity(profile_id, "profile_id")
         with self._lock:
             project_id = self._project_id
+            if project_id is None:
+                raise AcquisitionProfileRegistryError("No active project; acquisition profiles cannot be edited.")
             candidate = [deepcopy(item) for item in self._definitions if item["profile_id"] != key]
-            current_count = len(self._definitions)
-        if project_id is None:
-            raise AcquisitionProfileRegistryError("No active project; acquisition profiles cannot be edited.")
-        if len(candidate) == current_count:
-            raise KeyError(f"ACQUISITION_PROFILE_NOT_FOUND: {key}")
-        self.activate(project_id=project_id, profiles=candidate, network=network, channels=channels)
+            if len(candidate) == len(self._definitions):
+                raise KeyError(f"ACQUISITION_PROFILE_NOT_FOUND: {key}")
+            self.activate(project_id=project_id, profiles=candidate, network=network, channels=channels)
 
     def deactivate(self) -> None:
         with self._lock:
