@@ -9494,3 +9494,45 @@ phasor-loop, zone-boundary, VT/CVT-failure or transient simulation run.
 Issue #1028 remains OPEN; ANSI 21 remains unavailable for runtime use.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — ANSI 50/51 current-basis and TCC reconciliation
+Date: 2026-12-01
+Issue: #1029
+Branch: fix/1029-canonical-iec-tcc-facade
+
+Correction applied:
+- Removed the independent IEC inverse-time equation from legacy
+  core/protection/coordination/tcc_curve.py. TCCCurve now delegates curve
+  normalization, coefficient lookup and operating-time calculation to
+  core/protection/relay_functions, retaining the legacy API as a facade.
+- This eliminates one confirmed equation-drift path while preserving IEC
+  SI/VI/EI aliases and legacy curve-point dictionary shape.
+
+Current-basis integration is NOT complete and this issue remains OPEN:
+- IEC 51 and ANSI 50 settings still accept numeric pickup without typed
+  primary/CT-secondary basis or CT/channel normalization identity.
+- 50N/51N have their own residual-current semantics and require explicit
+  primary/secondary basis binding; they must not inherit phase-current basis
+  by assumption.
+- RelayInput and ProtectionMeasurementBinding do not yet expose a shared,
+  immutable current-basis identity that proves exactly-once normalization.
+- TCC read models and CoordinationRelayCharacteristic still omit shared
+  current-basis and source/configuration provenance.
+- Application Protection Study adapter still relies on its documented
+  CT-secondary convention rather than a basis object carried end-to-end.
+- The next correction must introduce one typed basis contract, bind it to
+  settings, CT identity/ratio/polarity, channel and normalization revision,
+  then enforce exact equality in live execution, TCC and coordination before
+  any numerical comparison. It must also extend detached report provenance.
+- Preserve explicit coordination pairs/contributions and NOT_EVALUABLE when
+  fault-current, breaker-clearing or manufacturer evidence is missing.
+
+Verification: static source review and source/register fetch-back only. No
+numerical parity, current-basis mismatch, CT scaling, 50N/51N or coordination
+scenario tests, imports, CI or runtime checks were run.
+Issue #1029 remains OPEN; no claim of end-to-end primary/secondary safety.
+
+======================================================================
