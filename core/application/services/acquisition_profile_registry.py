@@ -46,7 +46,7 @@ class AcquisitionProfileRegistry:
         self._lock = RLock()
         self._project_id: str | None = None
         self._profiles: dict[str, RegisteredAcquisitionProfile] = {}
-        self._definitions: tuple[dict[str, Any], ...] = {}
+        self._definitions: tuple[dict[str, Any], ...] = ()
 
     @property
     def project_id(self) -> str | None:
