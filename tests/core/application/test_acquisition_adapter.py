@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from core.application.services.measurement_channel_service import MeasurementSampleAttestation
 from core.application.services.acquisition_adapter import (
     AcquisitionDiagnostic,
     AcquisitionHealthService,
@@ -17,7 +18,12 @@ from core.measurement.measurement_channel import (
 
 
 def _attestation(*, quality=MeasurementQuality.GOOD, available=True):
-    return SimpleNamespace(quality=quality, available=available)
+    return MeasurementSampleAttestation(
+        producer_id="EDGE-1", project_id="PROJECT-1",
+        activation_generation=1, timestamp=100.0, timestamp_domain="MONOTONIC",
+        sample_sequence=1, signature="signed-test-envelope", channel_id="CH-1",
+        quality=quality, available=available,
+    )
 
 
 def test_acquisition_reading_requires_authenticated_quality_and_availability_match():
