@@ -1,3 +1,38 @@
+GridForge V2 — Control component lifecycle correction (partial)
+Date: 2026-12-01
+Issue: #1032
+Branch: fix/issue-1032-control-component-lifecycle
+
+Correction:
+- Added UndervoltageComparator to Core ControlConfiguration restoration and
+  Application ControlApplicationService creation/update factories.
+- Persist and restore its behavior-defining pickup and pickup_unit settings;
+  reject incomplete persisted or newly created comparator configuration.
+- Expose the comparator in the Control palette with explicit initial
+  configuration, and pass descriptor configuration through the Ladder
+  interaction command path.
+- Added a dedicated comparator canvas presentation mapping. Unknown component
+  types now fail closed rather than being rendered as generic operational
+  Control items.
+- Added Inspector editing for pickup and engineering unit, routed through the
+  existing UpdateControlComponent Application command.
+- Existing comparator evaluation still requires canonical fresh VOLTAGE input,
+  explicit phase/basis and matching engineering unit; no implicit conversion
+  or bypass of MeasurementChannel validation is introduced.
+
+Remaining #1032 scope:
+- A single canonical headless descriptor/capability registry has not yet
+  replaced all duplicated component lists.
+- Full lifecycle matrix, per-component schema validation and semantic
+  connection/action-output contract audit remain outstanding.
+- Inspector phase/basis editor and complete end-to-end lifecycle evidence,
+  including project save/reload/re-evaluation, remain outstanding.
+- #1032 remains OPEN; do not treat this partial comparator path as complete.
+
+Verification: static source edits and fetch-back only. No tests, imports, CI,
+Qt GUI, project save/reload or runtime evaluation performed.
+
+======================================================================
 GridForge V2 — Dynamic Control MeasurementChannel input integration
 Date: 2026-12-01
 Issue: #1031
