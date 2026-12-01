@@ -16,6 +16,7 @@ from time import monotonic
 from typing import Callable
 from uuid import UUID, uuid4
 
+from .revision import ProjectRevision
 from .read_models import (
     TransientDiscontinuityReadModel,
     TransientEventReadModel,
@@ -56,6 +57,8 @@ class TransientPlaybackFrame:
     study_id: UUID
     project_id: str
     activation_generation: int
+    source_revision: ProjectRevision
+    record_id: UUID | None
     sample_index: int
     simulation_time_s: float
     signals: tuple[TransientPlaybackSignalSample, ...]
@@ -70,6 +73,10 @@ class TransientPlaybackFrame:
             raise ValueError("Playback frame project_id must be non-empty.")
         if isinstance(self.activation_generation, bool) or not isinstance(self.activation_generation, int) or self.activation_generation < 1:
             raise ValueError("Playback frame activation_generation must be positive.")
+        if not isinstance(self.source_revision, ProjectRevision):
+            raise TypeError("Playback frame source_revision must be ProjectRevision.")
+        if self.record_id is not None and not isinstance(self.record_id, UUID):
+            raise TypeError("Playback frame record_id must be UUID or None.")
         if isinstance(self.sample_index, bool) or not isinstance(self.sample_index, int) or self.sample_index < 0:
             raise ValueError("Playback frame sample_index must be non-negative.")
         time_s = float(self.simulation_time_s)
@@ -202,6 +209,8 @@ class TransientPlaybackSession:
             study_id=self._model.study_id,
             project_id=self._model.project_id,
             activation_generation=self._model.activation_generation,
+            source_revision=self._model.source_revision,
+            record_id=self._model.record_id,
             sample_index=sample_index,
             simulation_time_s=time_s,
             signals=signals,
@@ -291,7 +300,7 @@ class TransientPlaybackSession:
             if self._state == "playing":
                 self.pause()
             self._sample_index = max(0, min(self._sample_index + samples, self._model.sample_count - 1))
-            if self._state == "stopped":
+            if self._state in {"stopped", "completed"}:
                 self._state = "paused"
             return self._build_frame()
 
