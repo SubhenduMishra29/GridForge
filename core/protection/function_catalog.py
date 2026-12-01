@@ -307,6 +307,7 @@ _SPECS = (
         OverVoltageRelay, CONTRACT_59,
         _settings_contract(OverVoltageSettings, _PICKUP_V),
     ),
+    ProtectionFunctionSpecification("32", "Reverse power", ProtectionFunctionStatus.NOT_IMPLEMENTED),
     ProtectionFunctionSpecification("46", "Negative-sequence / phase-balance overcurrent", ProtectionFunctionStatus.PARTIAL, NegativeSequenceOvercurrentRelay, CONTRACT_46),
     ProtectionFunctionSpecification("49", "Thermal overload", ProtectionFunctionStatus.PARTIAL, ThermalOverloadRelay, CONTRACT_49),
     ProtectionFunctionSpecification("67", "Directional overcurrent", ProtectionFunctionStatus.PARTIAL, DirectionalRelay, CONTRACT_67),
