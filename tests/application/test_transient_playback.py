@@ -153,3 +153,12 @@ def test_events_between_solver_samples_are_not_dropped():
     session.seek_sample(2)
     assert tuple(event.event_id for event in session.frame.events_reached) == ("between-samples",)
     assert session.frame.events_reached[0].marker_time == 0.25
+
+
+def test_rate_change_preserves_fractional_simulation_time():
+    session = TransientPlaybackSession(make_model())
+    session.play(now_s=10.0)
+    session.set_rate(2.0, now_s=10.05)
+    frame = session.tick(now_s=10.09)
+    assert frame.sample_index == 1
+    assert frame.simulation_time_s == 0.1
