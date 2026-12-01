@@ -336,7 +336,7 @@ class SLDCanvasRenderSystem:
         if previous is not None and previous is not selection_manager:
             unregister = getattr(previous, "unregister_item", None)
             if callable(unregister):
-                for items in tuple(self._items.values()):
+                for items in tuple(getattr(self, "_items", {}).values()):
                     for item in items:
                         unregister(item)
         self._selection_manager = selection_manager
