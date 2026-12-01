@@ -9385,3 +9385,71 @@ MTA boundary, voltage-collapse, fault security or trip simulations run.
 Issue #1027 remains OPEN; no ANSI 67 completion or production readiness claimed.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — ANSI 21 distance protection implementation boundary audit
+Date: 2026-12-01
+Issue: #1028
+Branch: audit/issue-1028-ansi-21-distance-protection-boundary
+
+Current-main reconciliation:
+- ANSI 21 remains PARTIAL and unavailable through canonical Application
+  configuration activation. CONTRACT_21.supported=False is intentional and
+  must not be relaxed to expose settings in the Inspector.
+- DistanceProtectionSettings defines three complex zone reaches and timers,
+  but does not declare primary ohms, secondary ohms or per-unit basis, CT/PT
+  ratios/polarity, nominal voltage/frequency, line impedance reference or
+  revision/provenance.
+- DistanceRelay calculates apparent V/I impedance and retains angle for
+  diagnostics, but the active zone discriminator compares only impedance
+  magnitudes. It is not a mho, quadrilateral or reactance characteristic.
+- The generic input contract accepts one voltage and one current channel; it
+  does not define AB/BC/CA or AG/BG/CG loop equations, sequence compensation,
+  coherent phasor skew, CT/PT provenance or VT/CVT failure supervision.
+- The prior PR #1080 was explicitly rejected because it relaxed the unsupported
+  input contract without delivering activation-path validation or complete
+  measurement/characteristic semantics. Do not revive that approach.
+- ANSI 68/78 (#1026) and ANSI 25 (#1010) are distinct functions and do not
+  complete distance protection. Keep their boundaries separate.
+
+Correction decision:
+- No executable source change is safe at this stage. Retain ANSI 21 PARTIAL,
+  CONTRACT_21.supported=False and canonical Application activation rejection.
+  Do not advertise magnitude-only reach as production distance protection.
+- This audit records the verified boundary and completion sequence; it does
+  not close #1028 or claim a protection implementation.
+
+Required implementation sequence:
+1. Define typed impedance basis (primary/secondary ohms or per-unit), voltage
+   and current bases, CT/PT ratios/polarity, nominal frequency and protected
+   line positive/zero-sequence impedance source/revision.
+2. Define explicit phase and ground loop equations, phase rotation, instrument
+   identity and zero-sequence compensation with validated source provenance.
+3. Extend the Application-issued sealed sample path for timestamp/domain,
+   quality, freshness, sequence and maximum V/I skew; reject VT/CVT fuse failure,
+   invalid phasors, zero/near-zero current and invalid compensation.
+4. Implement separately declared and tested mho, quadrilateral and/or reactance
+   characteristics with R/X reach, directional sectors, characteristic angle
+   and deterministic boundary tolerances.
+5. Implement zone reach/timing, transition reset, line/topology revision binding
+   and remote-end coordination; only add carrier/permissive schemes with their
+   own communication and supervision contracts.
+6. Coordinate load encroachment and stable/unstable swing/fault-during-swing
+   discrimination with #1026; define memory polarization, close-in faults,
+   weak infeed and polarizing-voltage collapse as blocked/not-evaluated unless
+   the required evidence is valid.
+7. Persist and atomically validate the complete settings/measurement contract
+   under #1005; retain target authority #1006 and durable audit #1008.
+8. Add immutable diagnostic read models for selected loop, V/I phasors,
+   apparent R+jX, basis, characteristic, zone margin, direction, polarization,
+   supervision and elapsed/remaining zone timing.
+
+Verification: current-main source inspection and issue/comment reconciliation
+only. No source behavior changed; no tests, imports, CI, phasor-loop, zone
+boundary, VT/CVT-failure, fault or power-swing simulation run.
+Issue #1028 remains OPEN; ANSI 21 remains unavailable for protection-runtime
+activation.
+
+======================================================================
