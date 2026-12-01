@@ -8878,3 +8878,14 @@ Remaining:
 
 Verification: source-level review only; no tests, imports, CI, Qt GUI or runtime
 Escape-cancellation checks were executed. Issue #894 remains open.
+
+
+[2026-12-01] Issue #834 — 2D spatial candidate indexing (source correction)
+- Replaced the proposed 3D octree / destructive quadrant-unload approach with a 2D uniform-grid broad-phase index for canonical SLD snap candidates.
+- Added `ui/core/spatial_index_2d.py`: bounded-cell uniform grid with exact rectangle-intersection filtering, negative-coordinate support, replacement/removal, and overflow handling for very large bounds.
+- Integrated the index into `SnapSystem`. Ordinary object snapping now queries only candidate bounds intersecting the scene-space tolerance window; exact terminal/attachment distances, hit-shape rules, ambiguity handling, and registration-order tie breaking remain in the existing narrow phase.
+- Preserved wire-start/wire-target behavior by retaining the full candidate set for symbol-interior hit testing, where the nearest terminal may be farther than the ordinary snap tolerance.
+- Added geometry-change notifications for EquipmentItem and BusItem transforms; BusItem span/radius changes also refresh the index. Position changes continue to refresh candidate bounds. Draft presentation items remain on the compatibility scan path until their geometry-change contract is explicit.
+- Added focused uniform-grid tests and a Bus rotation regression test.
+- No Core topology, project persistence, or canonical SLD document state is indexed or evicted. No viewport-driven graphics unloading was introduced.
+- Verification status: source/diff review only; tests, imports, Qt runtime, GUI interaction, large-project benchmark, and before/after performance measurements have not been executed. Issue #834 remains open pending runtime verification and benchmark evidence.

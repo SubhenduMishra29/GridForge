@@ -54,6 +54,7 @@ class BusItem(BaseItem):
     DEFAULT_LINE_WIDTH = 1.5
 
     position_changed = Signal(object)
+    geometry_changed = Signal()
 
     def __init__(
         self,
@@ -127,6 +128,8 @@ class BusItem(BaseItem):
         ):
             self._validate_point(value, "position")
             self.position_changed.emit(QPointF(value.x(), value.y()))
+        elif change == QGraphicsItem.GraphicsItemChange.ItemTransformHasChanged:
+            self.geometry_changed.emit()
         return result
 
     @property
@@ -145,6 +148,7 @@ class BusItem(BaseItem):
         self._end = QPointF(float(end.x()), float(end.y()))
         self._validate_bus_span()
         self.update()
+        self.geometry_changed.emit()
 
     def set_orientation(self, angle_deg: float) -> None:
         self.setRotation(float(angle_deg))
@@ -236,6 +240,7 @@ class BusItem(BaseItem):
         self.prepareGeometryChange()
         self._radius = radius
         self.update()
+        self.geometry_changed.emit()
 
     def get_radius(self) -> float:
         """Return visual Bus radius."""
