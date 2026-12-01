@@ -136,6 +136,10 @@ def test_registered_item_lookup_avoids_scene_wide_scan():
             self.scan_count += 1
             return super().items()
 
+        def clearSelection(self):
+            for item in self._items:
+                item.setSelected(False)
+
     class AttachedItem(FakeItem):
         def __init__(self, object_id, scene):
             super().__init__(object_id)
@@ -198,7 +202,7 @@ def test_unregister_item_removes_only_matching_wrapper():
     assert manager.get_items_for_ids(("node-1",)) == (second,)
 
 
-def test_selection_delta_updates_only_indexed_items():
+def test_qt_selection_projection_uses_index_without_scene_scan():
     class CountingScene(FakeScene):
         def __init__(self):
             super().__init__()
