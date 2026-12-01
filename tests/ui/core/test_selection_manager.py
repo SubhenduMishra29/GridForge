@@ -212,6 +212,10 @@ def test_qt_selection_projection_uses_index_without_scene_scan():
             self.scan_count += 1
             return super().items()
 
+        def clearSelection(self):
+            for item in self._items:
+                item.setSelected(False)
+
     class AttachedItem(FakeItem):
         def __init__(self, object_id, scene):
             super().__init__(object_id)
