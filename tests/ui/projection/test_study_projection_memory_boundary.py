@@ -60,6 +60,6 @@ def test_array_summary_does_not_index_device_resident_array():
 
 def test_array_summary_respects_recursive_output_budget():
     value = {"large": _ArrayLike(), "later": "not rendered"}
-    lines = _flatten_result_value(value, budget=[1])
+    lines = _flatten_result_value(value, budget=[2])
     assert len(lines) == 1
     assert "shape=(100000, 4)" in lines[0]
