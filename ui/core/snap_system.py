@@ -679,6 +679,116 @@ class SnapSystem:
 
     # --------------------------------------------------------
 
+    def snap_stable(
+        self,
+        scene_pos: Any,
+        *,
+        previous_result: SnapResult | None = None,
+        allow_grid: Optional[bool] = None,
+        allow_object: Optional[bool] = None,
+        intent: SnapIntent | str | None = SnapIntent.PLACE,
+        hysteresis: float | None = None,
+    ) -> SnapResult:
+        """Resolve a placement snap while resisting terminal-boundary chatter.
+
+        The previous object target is retained only while that exact canonical
+        endpoint is still registered, remains within the normal snap tolerance,
+        and no competing target is closer by more than the hysteresis margin.
+        This is presentation interaction state; it never changes endpoint IDs
+        or Core connectivity.
+        """
+        self._ensure_active()
+        self._validate_point(scene_pos, "scene_pos")
+        if hysteresis is None:
+            margin = min(2.0, self.tolerance * 0.2)
+        else:
+            self._validate_tolerance(hysteresis)
+            margin = float(hysteresis)
+            if margin > self.tolerance:
+                raise ValueError("hysteresis must not exceed the configured snap tolerance.")
+
+        current = self.snap(
+            scene_pos,
+            allow_grid=allow_grid,
+            allow_object=allow_object,
+            intent=intent,
+        )
+        is_placement_intent = (
+            intent is SnapIntent.PLACE
+            or isinstance(intent, str) and intent.strip().lower() == SnapIntent.PLACE.value
+        )
+        if (
+            not is_placement_intent
+            or previous_result is None
+            or previous_result.snap_type is not SnapType.OBJECT
+            or not self.object_enabled
+            or (allow_object is False)
+            or (allow_grid is not False and self.grid_priority > self.object_priority
+                and current.snap_type is SnapType.GRID)
+        ):
+            return current
+
+        previous = self._find_matching_registered_snap(scene_pos, previous_result)
+        if previous is None or previous.distance > self.tolerance:
+            return current
+        if current.snap_type is SnapType.OBJECT and self._same_snap_target(current, previous):
+            return current
+        if current.snap_type is SnapType.OBJECT and current.distance + margin < previous.distance:
+            return current
+
+        # A NONE result includes an exact tie between distinct endpoints. Keep
+        # the still-valid prior endpoint through that tie instead of dropping
+        # the preview snap for a single pointer event.
+        self._last_result = previous
+        return previous
+
+    def _find_matching_registered_snap(
+        self,
+        scene_pos: Any,
+        previous_result: SnapResult,
+    ) -> SnapResult | None:
+        """Re-resolve a previous endpoint from its live registered source."""
+        source = previous_result.source
+        if source is None or self._registered_items.get(id(source)) is not source:
+            return None
+        if not self._is_attached_to_active_scene(source):
+            self.unregister_item(source)
+            return None
+        for candidate in self._get_item_snap_points(source):
+            values = self._normalize_candidate(candidate, source)
+            position, object_id, terminal_id, terminal_name, bus_id, attachment_id, draft_id, draft_role, draft_type = values
+            resolved = SnapResult(
+                position=QPointF(float(position.x()), float(position.y())),
+                snap_type=SnapType.OBJECT,
+                object_id=object_id,
+                source=source,
+                terminal_id=terminal_id,
+                terminal_name=terminal_name,
+                bus_id=bus_id,
+                attachment_id=attachment_id,
+                draft_id=draft_id,
+                draft_terminal_role=draft_role,
+                draft_equipment_type=draft_type,
+                distance=self._distance(scene_pos, position),
+            )
+            if self._same_snap_target(previous_result, resolved):
+                return resolved
+        return None
+
+    @staticmethod
+    def _same_snap_target(left: SnapResult, right: SnapResult) -> bool:
+        """Compare canonical endpoint identity, not coordinates or visual proximity."""
+        return left.source is right.source and all(
+            str(getattr(left, field)) == str(getattr(right, field))
+            for field in (
+                "object_id", "terminal_id", "terminal_name", "bus_id",
+                "attachment_id", "draft_id", "draft_terminal_role",
+                "draft_equipment_type",
+            )
+        )
+
+    # --------------------------------------------------------
+
     def snap_endpoint(
         self,
         scene_pos: Any,
