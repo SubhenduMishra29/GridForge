@@ -83,6 +83,7 @@ class EquipmentItem(BaseItem):
     """Presentation-only graphics projection for one canonical SLD symbol."""
 
     position_changed = Signal(object)
+    geometry_changed = Signal()
 
     def __init__(
         self,
@@ -160,6 +161,8 @@ class EquipmentItem(BaseItem):
         result = super().itemChange(change, value)
         if change == QGraphicsItem.GraphicsItemChange.ItemPositionHasChanged and value is not None:
             self.position_changed.emit(QPointF(float(value.x()), float(value.y())))
+        elif change == QGraphicsItem.GraphicsItemChange.ItemTransformHasChanged:
+            self.geometry_changed.emit()
         return result
 
     @property
