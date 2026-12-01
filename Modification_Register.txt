@@ -8910,3 +8910,11 @@ Escape-cancellation checks were executed. Issue #894 remains open.
 - Exported the Application playback contracts and added deterministic tests for sample selection, pause/resume/rate, seek/step/stop, simultaneous and between-sample events, eligibility, bounded rates, monotonic time, and invalidation.
 - This is the Application session/cursor foundation only. No Qt control strip, scheduler integration, automatic project lifecycle invalidation wiring, branch/conductor current or thermal channels, typed breaker/switch state trajectories, or SLD overlay is included. Issue #833 remains open.
 - Verification status: static source/diff review only; tests, imports, CI, UI runtime, and GUI acceptance have not been executed.
+
+
+[2026-12-01] Issue #833 — Qt transient playback transport and bounded UI scheduler
+- Added a Study result playback transport strip with Play/Pause/Stop, exact-sample step controls, sample seeking, and bounded 0.1x–16x rate selection.
+- Added a 33 ms precise Qt timer that advances only the Application-owned TransientPlaybackSession and publishes immutable exact-sample frames; no solver work, interpolation, Core mutation, or actuation occurs in timer callbacks.
+- Added a read-only frame-consumer hook for a host SLD projection, with explicit None notification and deterministic timer/session cleanup when the result context is replaced or the widget closes.
+- Playback is enabled only for completed, current, non-historical transient results; archived/stale/incomplete results remain inspection-only.
+- Verification status: static source review only. No tests, imports, Qt runtime, GUI acceptance, or SLD overlay binding were executed. Issue #833 remains open pending lifecycle integration, typed trajectory channels, and verified SLD projection.
