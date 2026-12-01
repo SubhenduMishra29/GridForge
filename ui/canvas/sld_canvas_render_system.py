@@ -332,7 +332,19 @@ class SLDCanvasRenderSystem:
             raise TypeError("selection_manager must expose get_selected_ids().")
         if not callable(getattr(selection_manager, "is_selected", None)):
             raise TypeError("selection_manager must expose is_selected().")
+        previous = self._selection_manager
+        if previous is not None and previous is not selection_manager:
+            unregister = getattr(previous, "unregister_item", None)
+            if callable(unregister):
+                for items in tuple(self._items.values()):
+                    for item in items:
+                        unregister(item)
         self._selection_manager = selection_manager
+        register = getattr(selection_manager, "register_item", None)
+        if callable(register):
+            for items in tuple(self._items.values()):
+                for item in items:
+                    register(item)
 
     @property
     def selection_manager(self) -> Any:
@@ -1591,6 +1603,13 @@ class SLDCanvasRenderSystem:
             ):
                 self._snap_system.register_item(item)
         except Exception:
+            try:
+                if self._selection_manager is not None:
+                    unregister_selection_item = getattr(self._selection_manager, "unregister_item", None)
+                    if callable(unregister_selection_item):
+                        unregister_selection_item(item)
+            except Exception:
+                _LOGGER.exception("Failed to roll back selection lookup registration")
             try:
                 self._snap_system.unregister_item(item)
             except Exception:
