@@ -1,3 +1,47 @@
+GridForge V2 — ANSI 86 lockout capability boundary
+Date: 2026-12-01
+Issue: #1023
+Branch: fix/issue-1023-ansi-86-capability-boundary
+
+Correction:
+- Registered ANSI 86 (Lockout / master trip) in the canonical Protection
+  function catalog as NOT_IMPLEMENTED.
+- No relay implementation, input/settings contract, project lockout
+  scheme, latched state service, reset command or close-inhibit authority
+  is advertised. Unsupported activation remains fail-closed.
+- Kept ANSI 86 distinct from ANSI 50BF breaker failure, ProtectionElement
+  reset, ProtectionSystem reset and generic Control SR/RS latches.
+- Preserved the boundary between lockout state authority, Application-
+  owned trip dispatch, breaker physical feedback and ANSI 79 reclose.
+
+Remaining:
+- Project-scoped immutable scheme configuration: initiating functions/
+  external causes, protected zone, exact breaker isolation set, revision,
+  set-dominant latch and reset policy.
+- Application-owned durable latched state and append-only cause history;
+  any valid cause asserts lockout and source disappearance/reset,
+  measurement loss, project reload or breaker state cannot clear it.
+- Snapshot-validated complete trip targets; correlated idempotent
+  per-target Application dispatch; partial/unknown trip outcome leaves
+  lockout asserted and isolation visibly incomplete.
+- Authenticated, authorized manual reset with reason/confirmation and
+  fresh scheme-specific permissives; generic relay/system/control reset,
+  configuration edits and normal breaker close must never clear lockout.
+- Canonical close/reclose inhibit consumed by every manual/remote/79 path;
+  persisted recovery before any close dispatch, with unknown state failing
+  closed; per-target command, Core postcondition and physical feedback
+  kept distinct.
+- Integration with #1022, #1024, #1025 and durable project/target/audit
+  lifecycle (#1005/#1006/#1008), immutable read models and operational
+  verification. Issue #1023 remains open; no lockout or trip operation
+  is enabled by this catalog declaration.
+
+Verification: static source review only. No tests, imports, CI, breaker
+dispatch, physical feedback, reset authorization, restart/reload,
+close-inhibit or hardware acceptance performed.
+
+======================================================================
+
 GridForge V2 — ANSI 79 automatic-reclosing capability boundary
 Date: 2026-12-01
 Issue: #1022
