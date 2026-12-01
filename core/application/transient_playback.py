@@ -62,7 +62,7 @@ class TransientPlaybackFrame:
     sample_index: int
     simulation_time_s: float
     signals: tuple[TransientPlaybackSignalSample, ...]
-    events_at_sample: tuple[TransientEventReadModel, ...]
+    events_reached: tuple[TransientEventReadModel, ...]
     discontinuities_at_sample: tuple[TransientDiscontinuityReadModel, ...]
     playback_state: str
 
@@ -86,14 +86,14 @@ class TransientPlaybackFrame:
             raise ValueError("Unsupported transient playback state.")
         if not all(isinstance(item, TransientPlaybackSignalSample) for item in self.signals):
             raise TypeError("Playback frame signals must be typed transient signal samples.")
-        if not all(isinstance(item, TransientEventReadModel) for item in self.events_at_sample):
+        if not all(isinstance(item, TransientEventReadModel) for item in self.events_reached):
             raise TypeError("Playback frame events must be transient event read models.")
         if not all(isinstance(item, TransientDiscontinuityReadModel) for item in self.discontinuities_at_sample):
             raise TypeError("Playback frame discontinuities must be transient discontinuity read models.")
         object.__setattr__(self, "project_id", self.project_id.strip())
         object.__setattr__(self, "simulation_time_s", time_s)
         object.__setattr__(self, "signals", tuple(self.signals))
-        object.__setattr__(self, "events_at_sample", tuple(self.events_at_sample))
+        object.__setattr__(self, "events_reached", tuple(self.events_reached))
         object.__setattr__(self, "discontinuities_at_sample", tuple(self.discontinuities_at_sample))
 
 
@@ -196,9 +196,13 @@ class TransientPlaybackSession:
             )
             for signal in self._model.signals
         )
+        # Preserve dispatch order and expose events once the exact recorded
+        # cursor has reached their recorded marker time. Events between solver
+        # samples are therefore not silently skipped; their original time stays
+        # on the event read model and no electrical state is inferred.
         events = tuple(
             event for event in self._model.events
-            if isclose(event.marker_time, time_s, rel_tol=0.0, abs_tol=1e-12)
+            if event.marker_time <= time_s + 1e-12
         )
         discontinuities = tuple(
             item for item in self._model.discontinuities
@@ -214,7 +218,7 @@ class TransientPlaybackSession:
             sample_index=sample_index,
             simulation_time_s=time_s,
             signals=signals,
-            events_at_sample=events,
+            events_reached=events,
             discontinuities_at_sample=discontinuities,
             playback_state=self._state,
         )
