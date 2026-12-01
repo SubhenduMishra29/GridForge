@@ -9323,3 +9323,65 @@ simulation, trip dispatch, GUI or hardware acceptance run. Issue #1026 remains
 open pending the complete ANSI 68/78 implementation.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — ANSI 67 phase-directional implementation boundary audit
+Date: 2026-12-01
+Issue: #1027
+Branch: audit/issue-1027-ansi-67-phase-directional-gap
+
+Current-main reconciliation:
+- ANSI 67 remains PARTIAL and the canonical Application activation gate
+  rejects non-IMPLEMENTED functions. Preserve this fail-closed boundary.
+- DirectionalProtectionSettings contains only pickup, forward_angle and
+  tolerance. DirectionalRelay classifies a single voltage/current angle pair;
+  it does not implement named polarization modes, per-phase loops, a complete
+  MTA sector/deadband or minimum polarizing magnitude.
+- CONTRACT_67 currently declares one generic voltage and one generic current
+  input. MeasurementPhase supports phase and line-pair labels, but the contract
+  does not bind a coherent operating-current/polarizing-voltage pair for each
+  supported loop or encode CT/PT/CVT ratio, polarity and phase-sequence basis.
+- The Application-sealed, element-specific directional snapshot is retained;
+  its issuer/seal checks are a security boundary, not a substitute for typed
+  phase-loop, polarization and instrument provenance.
+- No memory/positive-sequence/cross-polarized acquisition, polarization-collapse
+  policy, explicit NOT_EVALUATED outcome, or typed 50/51 directional gate was
+  confirmed in the reviewed relay path. ANSI 67 must remain instantaneous
+  directional permission only until the coordinated operating path exists.
+- 67N/67G remains a separate zero-sequence workstream (#1013). Do not reuse its
+  residual-current semantics for phase 67.
+
+Correction decision:
+- No executable relay or input-contract change is made in this audit commit.
+  A superficial MTA setting or generic three-phase binding would imply
+  protection capability without the coherent sample acquisition, CT/PT
+  normalization, authority-bound snapshot, fault-security policy and 50/51
+  coordination required by #1027. Retain the existing PARTIAL/fail-closed gate.
+- This register entry records the exact implementation boundary; it does not
+  claim the requested protection correction is complete.
+
+Required implementation sequence:
+1. Define immutable Core typed phase-loop, phasor convention, CT/PT/CVT identity,
+   ratio/polarity, phase rotation and reference-direction contracts.
+2. Extend the Application snapshot issuer to mint only coherent, fresh,
+   timestamp-aligned per-loop samples with project/activation/topology/config
+   revisions and validated instrument provenance; reconcile #999 authority.
+3. Add explicit supported polarization modes only when acquisition exists;
+   define low-voltage, memory decay, close-in fault, weak-infeed and loss-of-
+   polarization behavior as blocked/not-evaluated, never default forward.
+4. Implement documented MTA, forward/reverse sectors, deadband and magnitude
+   floor with deterministic wraparound/boundary semantics.
+5. Add immutable directional diagnostics and a typed directional permission
+   gate on the separately configured 50/51 pickup/timing path; do not dispatch
+   trips or bypass persisted target authority (#1006) and audit (#1008).
+6. Persist/revision-check settings through #1005 lifecycle and validate
+   polarity, phase rotation, load and external-fault security cases.
+
+Verification: source-level current-main inspection and issue reconciliation
+only. No source behavior changed, tests/imports/CI, polarity/phase-rotation,
+MTA boundary, voltage-collapse, fault security or trip simulations run.
+Issue #1027 remains OPEN; no ANSI 67 completion or production readiness claimed.
+
+======================================================================
