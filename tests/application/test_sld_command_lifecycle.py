@@ -164,6 +164,30 @@ def test_group_transform_undo_redo_restores_exact_complete_member_state() -> Non
     assert application.undo_count() == 1
 
 
+
+def test_group_transform_rolls_back_when_later_symbol_setter_fails(monkeypatch) -> None:
+    application, document, before, transforms = _group_transform_fixture()
+    second = document.model.get_node("bus-2")
+    original_set_presentation = second.set_presentation
+    calls = 0
+
+    def fail_once(presentation):
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            raise ValueError("simulated late presentation mutation failure")
+        original_set_presentation(presentation)
+
+    monkeypatch.setattr(second, "set_presentation", fail_once)
+
+    with pytest.raises(ExecutionError):
+        application.execute(SetSLDNodeTransformsCommand(transforms=transforms))
+
+    assert _group_state(document) == before
+    assert application.undo_count() == 0
+    assert application.redo_count() == 0
+
+
 def test_group_transform_stale_member_rejects_undo_without_partial_restore() -> None:
     application, document, before, transforms = _group_transform_fixture()
 
