@@ -8791,3 +8791,30 @@ Behavioral consequence:
 
 Verification: source-level change only. No tests, imports, CI, runtime undo/redo,
 long-session memory profiling, or GUI checks were executed.
+
+
+======================================================================
+
+GridForge V2 — Stable placement snapping in dense terminal layouts
+Date: 2026-12-01
+Issue: #807
+Branch: fix/issue-807-placement-snap-stability
+
+Correction:
+- Added SnapSystem.snap_stable() for placement-intent interactions. It
+  re-resolves the previously selected canonical endpoint from its live,
+  registered source item on each pointer event.
+- Retains that endpoint only while it remains registered, attached to the
+  active scene, and within the ordinary snap tolerance. A challenger must
+  be closer by more than the hysteresis margin (default: min(2 scene units,
+  20% of configured tolerance)) before the selected target changes.
+- An exact ambiguous tie therefore preserves a still-valid prior endpoint;
+  stale, removed, out-of-tolerance or no-longer-registered targets are dropped.
+- ModelPlacementTool supplies its prior placement snap during mouse-move
+  preview updates and clears that transient identity at interaction reset.
+- No Core endpoint identity, topology, snapping tolerance, wire acquisition,
+  or non-placement snap policy is changed.
+
+Verification: source-level implementation and focused regression tests added;
+no GUI/runtime dense-layout reproduction, test execution, CI or profiling
+is claimed.
