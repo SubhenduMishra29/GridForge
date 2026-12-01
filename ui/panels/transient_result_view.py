@@ -235,8 +235,14 @@ class TransientResultViewWidget(QWidget):
         if self._playback_frame_handler is not None:
             self._playback_frame_handler(None)
 
-    def closeEvent(self, event) -> None:
+    def clear_result(self) -> None:
+        """Detach the current result and stop all playback resources."""
         self._clear_playback()
+        self._model = None
+        self.setVisible(False)
+
+    def closeEvent(self, event) -> None:
+        self.clear_result()
         super().closeEvent(event)
 
     def set_result(self, model: TransientResultPresentationReadModel) -> None:
