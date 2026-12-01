@@ -119,6 +119,7 @@ from typing import Any, Optional
 from ui.core.qt import QPointF
 from ui.items.bus_item import BusItem
 from ui.items.equipment_item import EquipmentItem
+from ui.core.spatial_index_2d import UniformGridSpatialIndex2D
 
 
 # ============================================================
@@ -296,7 +297,11 @@ class SnapSystem:
         # registers realized electrical graphics here; snapping never invents
         # candidates from unrelated scene geometry.
         self._registered_items: dict[int, Any] = {}
-        self._movement_callbacks: dict[int, tuple[Any, Any]] = {}
+        self._movement_callbacks: dict[int, tuple[tuple[Any, Any], ...]] = {}
+        self._registration_order: dict[int, int] = {}
+        self._next_registration_order = 0
+        self._spatial_index = UniformGridSpatialIndex2D()
+        self._spatial_indexed_keys: set[int] = set()
         self._last_result: SnapResult | None = None
 
         self._disposed = False
@@ -484,11 +489,19 @@ class SnapSystem:
             self.refresh_item(item)
             return
         self._registered_items[item_key] = item
-        movement_signal = getattr(item, "position_changed", None)
-        if movement_signal is not None and callable(getattr(movement_signal, "connect", None)):
+        self._registration_order[item_key] = self._next_registration_order
+        self._next_registration_order += 1
+        self._refresh_spatial_entry(item)
+        connected: list[tuple[Any, Any]] = []
+        for signal_name in ("position_changed", "geometry_changed"):
+            movement_signal = getattr(item, signal_name, None)
+            if movement_signal is None or not callable(getattr(movement_signal, "connect", None)):
+                continue
             callback = lambda *_args, _item=item: self.refresh_item(_item)
             movement_signal.connect(callback)
-            self._movement_callbacks[item_key] = (movement_signal, callback)
+            connected.append((movement_signal, callback))
+        if connected:
+            self._movement_callbacks[item_key] = tuple(connected)
 
     def _is_attached_to_active_scene(self, item: Any) -> bool:
         """Return whether an item still has a live wrapper attached to this scene."""
@@ -508,9 +521,8 @@ class SnapSystem:
         if item is None:
             return
         item_key = id(item)
-        callback_entry = self._movement_callbacks.pop(item_key, None)
-        if callback_entry is not None:
-            signal, callback = callback_entry
+        callback_entries = self._movement_callbacks.pop(item_key, ())
+        for signal, callback in callback_entries:
             disconnect = getattr(signal, "disconnect", None)
             if callable(disconnect):
                 try:
@@ -518,6 +530,9 @@ class SnapSystem:
                 except (TypeError, RuntimeError):
                     pass
         self._registered_items.pop(item_key, None)
+        self._registration_order.pop(item_key, None)
+        self._spatial_index.remove(item_key)
+        self._spatial_indexed_keys.discard(item_key)
 
     def refresh_item(self, item: Any) -> None:
         """Refresh one registered item after graphical movement or geometry changes."""
@@ -530,10 +545,58 @@ class SnapSystem:
         if self.scene is not None and not self._is_attached_to_active_scene(item):
             self.unregister_item(item)
             return
-        # Anchor positions are read from the item at snap time, so refresh
-        # deliberately updates registration identity rather than copying stale
-        # coordinates into a second geometry store.
         self._registered_items[id(item)] = item
+        self._refresh_spatial_entry(item)
+
+    def _refresh_spatial_entry(self, item: Any) -> None:
+        """Update the broad-phase bounds for a canonical Bus/equipment item."""
+        item_key = id(item)
+        if not isinstance(item, (BusItem, EquipmentItem)):
+            self._spatial_index.remove(item_key)
+            self._spatial_indexed_keys.discard(item_key)
+            return
+        bounds_getter = getattr(item, "sceneBoundingRect", None)
+        if not callable(bounds_getter):
+            self._spatial_index.remove(item_key)
+            self._spatial_indexed_keys.discard(item_key)
+            return
+        bounds = bounds_getter()
+        left = float(bounds.left())
+        top = float(bounds.top())
+        right = float(bounds.right())
+        bottom = float(bounds.bottom())
+        # Include the exact scene-space snap anchors as well as the symbol
+        # bounds. Some electrical terminal anchors intentionally sit just
+        # outside the painted symbol outline.
+        for candidate in self._get_item_snap_points(item):
+            position = candidate.get("position") if isinstance(candidate, dict) else candidate
+            self._validate_point(position, "object snap candidate position")
+            px, py = float(position.x()), float(position.y())
+            left, top = min(left, px), min(top, py)
+            right, bottom = max(right, px), max(bottom, py)
+        self._spatial_index.insert(item_key, (left, top, right - left, bottom - top))
+        self._spatial_indexed_keys.add(item_key)
+
+    def _candidate_items_for_snap(self, scene_pos: Any, *, allow_item_hit: bool) -> tuple[Any, ...]:
+        """Return nearby candidates in their original deterministic registration order."""
+        if allow_item_hit:
+            # A wire-start click inside a symbol may select its nearest terminal
+            # even when that terminal lies farther than snap tolerance.
+            candidate_keys = set(self._registered_items)
+        else:
+            x, y = float(scene_pos.x()), float(scene_pos.y())
+            tolerance = float(self.tolerance)
+            candidate_keys = self._spatial_index.query(
+                (x - tolerance, y - tolerance, tolerance * 2.0, tolerance * 2.0)
+            )
+            candidate_keys.update(
+                set(self._registered_items).difference(self._spatial_indexed_keys)
+            )
+        ordered_keys = sorted(
+            (key for key in candidate_keys if key in self._registered_items),
+            key=self._registration_order.__getitem__,
+        )
+        return tuple(self._registered_items[key] for key in ordered_keys)
 
     def clear_candidates(self) -> None:
         """Clear all presentation snap candidates without touching the scene."""
@@ -925,7 +988,7 @@ class SnapSystem:
         shape_candidates: list[tuple[float, int, SnapResult]] = []
         ordinary_candidates: list[tuple[float, int, SnapResult]] = []
 
-        for item in tuple(self._registered_items.values()):
+        for item in self._candidate_items_for_snap(scene_pos, allow_item_hit=allow_item_hit):
             if not self._is_attached_to_active_scene(item):
                 # Do not merely skip stale snap anchors: retaining the item
                 # also retains its movement callback and terminal identity.
@@ -1586,18 +1649,21 @@ class SnapSystem:
         # registry. Clearing only the dictionaries leaves signal connections
         # alive on long-lived graphics items and can retain this service or
         # invoke refresh_item() after disposal.
-        for item_key, callback_entry in tuple(self._movement_callbacks.items()):
-            signal, callback = callback_entry
-            disconnect = getattr(signal, "disconnect", None)
-            if callable(disconnect):
-                try:
-                    disconnect(callback)
-                except (TypeError, RuntimeError):
-                    # A deleted Qt sender or an already-disconnected signal
-                    # needs no further cleanup.
-                    pass
+        for item_key, callback_entries in tuple(self._movement_callbacks.items()):
+            for signal, callback in callback_entries:
+                disconnect = getattr(signal, "disconnect", None)
+                if callable(disconnect):
+                    try:
+                        disconnect(callback)
+                    except (TypeError, RuntimeError):
+                        # A deleted Qt sender or an already-disconnected signal
+                        # needs no further cleanup.
+                        pass
             self._movement_callbacks.pop(item_key, None)
         self._registered_items.clear()
+        self._registration_order.clear()
+        self._spatial_index = UniformGridSpatialIndex2D()
+        self._spatial_indexed_keys.clear()
         self._last_result = None
         self.grid_system = None
         self.scene = None
