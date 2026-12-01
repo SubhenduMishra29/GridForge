@@ -8692,3 +8692,41 @@ Disposition:
 
 Verification: source-level architecture review only; no tests, imports, CI,
 runtime or accelerator profiling were executed.
+
+
+======================================================================
+
+GridForge V2 — Legacy SLD coordinate migration fail-closed contract
+Date: 2026-12-01
+Issue: #174 (authoritative audit: SubhenduMishra29/GridForge#750)
+Branch: fix/issue-750-sld-coordinate-migration-contract
+
+Correction:
+- Schema-1 SLD migration now rejects a node that lacks explicit x and/or y
+  with an actionable migration error identifying the node index and explaining
+  that no coordinate alias or transform is declared for this historical
+  schema. It does not invent a nested-position alias, unit, origin, scale or
+  axis convention.
+- Added regression-test source proving explicit schema-1 node x/y values and
+  engineer-owned route points survive migration to canonical schema 4 exactly.
+- Added regression-test source proving an unmapped nested position payload is
+  rejected without mutating the source mapping.
+- Reconfirmed that presentation collection migration preserves the ordered
+  documents array and active_document_id. The existing multi-SLD ordering
+  concern does not require another production change.
+- Existing Application persistence validation continues to reject ERROR-level
+  SLD/Core association findings while retaining explicitly authored ORPHANED
+  presentation records as warnings.
+
+Remaining:
+- No authoritative historical project fixture has yet established any
+  alternate coordinate representation, source application/version, units,
+  origin, scale or axis semantics. No conversion rule can safely be added
+  until that fixture and expected migrated geometry are supplied.
+- This correction improves supported schema-1 coordinate preservation
+  coverage and fail-closed diagnostics; it does not claim conversion support
+  for unproven legacy coordinate formats. Issue #174/#750 remains open.
+
+Verification: source-level reconciliation only. The regression tests were not
+executed; no imports, CI, application startup, GUI, or project save/reopen
+runtime checks were run.
