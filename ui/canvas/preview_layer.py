@@ -366,31 +366,33 @@ class PreviewLayer:
         if item is None:
             return False
 
-        if item not in self._items:
+        owned = any(candidate is item for candidate in self._items) or any(
+            candidate is item
+            for owned_items in self._owner_items.values()
+            for candidate in owned_items
+        )
+        if not owned:
             return False
 
-        # Drop Python ownership first, then attempt Qt detachment. A Qt
-        # wrapper may already have been deleted by its C++ owner; that must
-        # not prevent cleanup of the remaining transient preview items.
-        try:
-            self._items.remove(item)
-        finally:
-            for owner, owned_items in tuple(self._owner_items.items()):
-                try:
-                    while item in owned_items:
-                        owned_items.remove(item)
-                finally:
-                    if not owned_items:
-                        self._owner_items.pop(owner, None)
-
+        # Detach from Qt while the wrapper is still reachable. A deleted
+        # C++ object raises RuntimeError/ReferenceError; it is already absent
+        # from the scene, so continue with Python-side ownership cleanup.
         try:
             item_scene = item.scene()
             if item_scene is self.scene:
                 self.scene.removeItem(item)
         except (RuntimeError, ReferenceError):
-            # The wrapper is already invalid. It is no longer retained by
-            # this PreviewLayer, and cleanup must continue for other items.
             pass
+        finally:
+            self._items[:] = [
+                candidate for candidate in self._items if candidate is not item
+            ]
+            for owner, owned_items in tuple(self._owner_items.items()):
+                owned_items[:] = [
+                    candidate for candidate in owned_items if candidate is not item
+                ]
+                if not owned_items:
+                    self._owner_items.pop(owner, None)
 
         return True
 
