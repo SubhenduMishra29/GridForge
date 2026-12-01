@@ -306,31 +306,23 @@ class GraphicsView(QGraphicsView):
         if active_nodes is not None and node.node_id not in active_nodes:
             return None, None
 
-        item = selection_manager.get_item_for_id(selected_ids[0], scene=self._scene)
-        if item is None or getattr(item, "symbol_instance", None) is None:
-            accepted_item_ids = {
-                selected_id,
-                str(getattr(node, "node_id", "")),
-                str(getattr(node, "equipment_id", "")),
-                f"presentation:{getattr(node, 'node_id', '')}",
-            }
-            candidates = selection_manager.get_items_for_ids(
-                (
-                    selected_id,
-                    str(getattr(node, "node_id", "")),
-                    str(getattr(node, "equipment_id", "")),
-                    f"presentation:{getattr(node, 'node_id', '')}",
-                ),
-                scene=self._scene,
-            )
-            item = next(
-                (
-                    candidate for candidate in candidates
-                    if str(getattr(candidate, "object_id", "")) in accepted_item_ids
-                    and getattr(candidate, "symbol_instance", None) is not None
-                ),
-                None,
-            )
+        accepted_item_ids = (
+            selected_id,
+            str(getattr(node, "node_id", "")),
+            str(getattr(node, "equipment_id", "")),
+            f"presentation:{getattr(node, 'node_id', '')}",
+        )
+        candidates = selection_manager.get_items_for_ids(
+            accepted_item_ids, scene=self._scene
+        )
+        item = next(
+            (
+                candidate for candidate in candidates
+                if str(getattr(candidate, "object_id", "")) in accepted_item_ids
+                and getattr(candidate, "symbol_instance", None) is not None
+            ),
+            None,
+        )
         if item is None or getattr(item, "symbol_instance", None) is None:
             return None, None
         return node, item
