@@ -1231,7 +1231,27 @@ def create_application(
     def new_network() -> Network:
         return Network()
 
+    def upsert_acquisition_profile(profile: Mapping[str, Any]):
+        context = application.project_lifecycle.context
+        if context is None or acquisition_profile_registry.project_id != context.project_id:
+            raise RuntimeError("Acquisition profile authoring requires the active project's registry.")
+        return acquisition_profile_registry.upsert_profile(
+            profile, network=application.project_lifecycle.network,
+            channels=measurement_channel_service.channels,
+        )
+
+    def remove_acquisition_profile(profile_id: str) -> None:
+        context = application.project_lifecycle.context
+        if context is None or acquisition_profile_registry.project_id != context.project_id:
+            raise RuntimeError("Acquisition profile editing requires the active project's registry.")
+        acquisition_profile_registry.remove_profile(
+            profile_id, network=application.project_lifecycle.network,
+            channels=measurement_channel_service.channels,
+        )
+
     application.dynamic_models = dynamic_models
+    application.upsert_acquisition_profile = upsert_acquisition_profile
+    application.remove_acquisition_profile = remove_acquisition_profile
     application.acquisition_profile_registry = acquisition_profile_registry
     application.analog_acquisition_service = analog_acquisition_service
     application.temperature_acquisition_service = temperature_acquisition_service
