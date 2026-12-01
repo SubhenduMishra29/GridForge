@@ -40,6 +40,10 @@ class UndervoltageComparator(LogicControlComponent):
     def pickup(self) -> float:
         return self._pickup
 
+    @property
+    def pickup_unit(self) -> str | None:
+        return self._pickup_unit
+
     def input_definition(self) -> Sequence[ControlSignal]:
         return (
             ControlSignal(
