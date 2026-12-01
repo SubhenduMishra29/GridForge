@@ -830,7 +830,7 @@ class ProjectPersistenceService:
             "schema", "project", "network", "presentations", "dynamic_models",
             "measurement", "control", "control_signal_mapping", "protection", "protection_presentation",
             "draft_network", "draft_networks", "study_cases", "instrumentation_wiring", "temperature_instruments",
-            "configuration_reviews", "acquisition_profiles",
+            "configuration_reviews", "acquisition_profiles", "instrumentation",
         }
         unknown = sorted(set(project) - allowed)
         if unknown:
@@ -911,6 +911,12 @@ class ProjectPersistenceService:
             deserialize_acquisition_profiles(acquisition_profiles)
         except (TypeError, ValueError, KeyError) as exc:
             raise ProjectPersistenceError(f"Invalid canonical acquisition_profiles: {exc}") from exc
+        instrumentation = project.get("instrumentation")
+        if instrumentation is not None:
+            try:
+                ProjectInstrumentationCollection.from_mapping(instrumentation, project_id=project_id)
+            except (TypeError, ValueError, KeyError) as exc:
+                raise ProjectPersistenceError(f"Invalid canonical physical instrumentation collection: {exc}") from exc
         study_cases = project.get("study_cases", [])
         if not isinstance(study_cases, list) or any(not isinstance(item, Mapping) for item in study_cases):
             raise ProjectPersistenceError("Canonical study_cases must be an array of objects.")

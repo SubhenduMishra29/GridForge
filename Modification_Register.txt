@@ -8512,3 +8512,37 @@ Remaining:
 
 Verification: source-level review only; no tests, imports, CI, hardware,
 runtime project activation or save/reopen checks were executed.
+
+
+=================================================
+
+GridForge V2 — Project-scoped physical instrumentation lifecycle integration
+Date: 2026-12-01
+Branch: feat/project-instrumentation-lifecycle-integration-2026-11-30
+
+Correction:
+- Added immutable ProjectInstrumentationCollection ownership to the Application
+  facade, keeping physical source identity separate from electrical
+  EndpointReference and Network terminal topology.
+- Added canonical physical-source interface and installation value objects,
+  plus MeasurementSourceReference and physical-source MeasurementChannel
+  provisioning alongside the existing CT/PT/CVT terminal-backed path.
+- Project activation now constructs a candidate instrumentation collection,
+  passes that exact candidate into measurement-channel provisioning, and only
+  publishes it as active after the remaining activation stages succeed.
+- Activation rollback restores the previous collection together with the
+  existing MeasurementChannel, Protection, Control, instrumentation-wiring,
+  temperature-instrument and dynamic project state.
+- Project persistence now loads/saves the collection under the canonical
+  instrumentation field. Older project packages without the field load as an
+  empty project-scoped collection; malformed or cross-project payloads fail
+  closed during canonical validation.
+- Project saves serialize the active Application-owned collection, rather
+  than reconstructing it from the live Network or a UI-owned inventory.
+
+Remaining:
+- Add focused lifecycle/persistence regression coverage for successful
+  activation, failed activation rollback, project close and legacy packages.
+- Review measurement-channel physical-source definitions and command/API
+  authoring paths before upstream contribution.
+- No tests, imports, CI, runtime, GUI, hardware or save/reopen checks were run.
