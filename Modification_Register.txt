@@ -10453,37 +10453,232 @@ Verification boundary:
 
 
 ======================================================================
-GridForge V2 — Fail-closed orthogonal route junction handling
+GridForge V2 — Visible/selectable SLD equipment terminal markers
+Date: 2026-12-02
+Issue: #1401
+Repository: SubhenduMishra29/GridForge
+Branch: feat/1401-visible-equipment-terminal-markers
+
+Correction:
+- Added presentation-only selectable marker children for every canonical
+  equipment terminal in the SLD EquipmentItem projection.
+- Marker positions use the exact SymbolDefinition terminal anchors already
+  consumed by EquipmentItem.snap_points(); rotation, mirroring, scale and
+  movement therefore transform markers and snap anchors together.
+- Marker pointer size is held constant in viewport space across zoom levels.
+- Marker hit identity carries equipment ID, terminal ID and terminal role;
+  CanvasHitTarget preserves these values for equipment-terminal hits.
+- Markers do not create Core terminals, Application endpoints, connections
+  or topology. Core/Application validation remains authoritative.
+
+Remaining:
+- Engineer-facing visibility mode, zoom-aware marker sizing/decluttering,
+  active-source/valid-target/invalid-target states and collision handling.
+- Verify SelectTool selection-manager behavior for equipment-terminal hits
+  and wire-start/target interaction; add regression coverage and GUI acceptance.
+- Check bus attachment interaction and existing annotation selection behavior.
+
+Verification:
+- Source edits committed through GitHub contents API only. No imports,
+  tests, Qt runtime, GUI interaction, snapping, persistence or connectivity
+  acceptance performed. Issue #1401 remains OPEN.
+
+
+======================================================================
+GridForge V2 — Zoom-consistent SLD electrical endpoint snapping
+Date: 2026-12-02
+Issue: #1402
+Branch: fix/1402-zoom-consistent-electrical-snapping
+
+Correction:
+- MouseEventAdapter converts a 10 device-independent viewport-pixel
+  electrical endpoint snap radius into scene units through the active
+  view's inverse viewport transform at the input boundary.
+- The conversion accounts for non-uniform transforms by taking the largest
+  of the four directional scene-space radii and rejects singular/non-finite
+  transforms rather than silently applying a misleading tolerance.
+- CanvasMouseEvent carries the converted endpoint tolerance separately from
+  the insertion-corridor tolerance.
+- WireTool passes the per-event scene-space tolerance to SnapSystem for both
+  wire start and wire target acquisition.
+- SnapSystem retains its scene-coordinate contract and default tolerance
+  for all existing callers; an explicit per-call object tolerance is
+  validated and used for the object-candidate spatial query and radius test.
+- Existing deterministic nearest-candidate resolution and equal-distance
+  distinct-endpoint rejection are preserved. Bus attachment and equipment
+  shape fallback policies remain unchanged.
+- Grid snapping, insertion corridor and route-edit gestures retain their
+  independent tolerance paths.
+
+Remaining:
+- A discoverable user setting/profile for the 10-pixel default is not yet
+  wired to application preferences.
+- Verify high-DPI device-pixel-ratio behavior, zoom factors, rotated/mirrored
+  equipment, overlapping terminals, bus fallback, wire start/target and
+  route-edit isolation.
+- Add focused regression tests and execute Qt GUI acceptance.
+- Issue #1402 remains OPEN pending runtime and engineering acceptance.
+
+Verification:
+- Source changes committed through GitHub contents API and statically fetched
+  back. No imports, tests, Qt runtime, GUI, DPI, connectivity or persistence
+  validation performed.
+
+
+======================================================================
+GridForge V2 — SLD grid and snap controls
+Date: 2026-12-02
+Issue: #1403
+Branch: feat/1403-sld-grid-snap-controls
+
+Correction:
+- Added SLD header controls for grid visibility, grid snapping, object/terminal
+  snapping and sensitivity presets (5, 10, 15, 20 scene units).
+- Grid visibility changes GridSystem presentation state and repaints the
+  scene; it does not change grid snapping.
+- Grid/object snapping controls call the active composition's canonical
+  SnapSystem setters; no Core/Application topology or study state is mutated.
+- Toggle states and status text are projected from the live GridSystem and
+  SnapSystem on editor activation and after each setting change.
+- Added shortcuts G (grid visibility), Ctrl+G (grid snapping), O (object
+  and terminal snapping).
+- Settings are runtime presentation preferences in this tranche; no document
+  revision or engineering undo entry is created.
+
+Remaining:
+- Connect persistent user preferences if the established preference store
+  supports them; current settings reset with canvas composition recreation.
+- Verify focus/shortcut routing, workspace/document switching, project
+  close/load and status refresh.
+- Add targeted UI tests and perform Qt GUI acceptance. Issue #1403 remains
+  OPEN pending acceptance.
+
+Verification:
+- Source committed through GitHub contents API and fetched back. No imports,
+  tests, CI or Qt GUI execution performed.
+
+
+======================================================================
+GridForge V2 — Shared semantic SLD equipment-delete capability
+Date: 2026-12-02
+Issue: #1399
+Branch: feat/1399-semantic-equipment-delete-capabilities
+
+Correction:
+- Added core.application.commands.equipment_deletion as the shared registry
+  for typed Core equipment delete intents. It exposes supports_equipment_delete,
+  create_equipment_delete_command and supported_equipment_delete_types.
+- Registered existing typed delete commands for Bus, Grid, Generator, Load,
+  Shunt, Line, Transformer, Cable, Switch, Breaker, Disconnector, Fuse,
+  Battery, Capacitor, CT, PT, CVT and Relay. No graphics-item deletion or
+  direct Core mutation is used.
+- SLDController resolves Core equipment deletion through the shared typed
+  command factory rather than a local three-type dispatch list.
+- Main SLD Delete enabled-state and Core-backed selection validation now use
+  the same capability registry, removing the duplicated UI allowlist.
+- Existing DeleteSelectionBatchCommand remains the single Application
+  transaction boundary for mixed selections; selection is cleared only after
+  successful commit. Existing connected Simple Wire cleanup remains in the
+  same batch.
+
+Not included / still blocked:
+- No typed delete command currently exists in the shared registry for Motor,
+  Synchronous Machine or Solar. These types remain unavailable for semantic
+  Delete until their lifecycle command/handler/service and rollback semantics
+  are implemented; they must not be deleted by presentation shortcut.
+- Validate dependency semantics for connected branches, instrumentation and
+  protection/control references per equipment type. Some existing services
+  may reject deletion when references remain; no implicit destructive cascade
+  is introduced.
+- Acceptance for every registered type, mixed selections, stale selections,
+  failed rollback, undo/redo and save/reopen remains outstanding.
+- Issue #1399 remains OPEN.
+
+Verification:
+- Static GitHub source fetch-back only. No imports, tests, CI, GUI, transaction
+  rollback or persistence acceptance performed.
+
+
+======================================================================
+GridForge V2 — Connection-aware SLD marquee selection
+Date: 2026-12-02
+Issue: #1400
+Branch: feat/1400-connection-aware-marquee-selection
+
+Correction:
+- SelectTool marquee selection now supports deliberate selection domains:
+  default drag selects nodes; Alt-drag selects canonical SLD connections;
+  Alt+Shift-drag selects both nodes and connections.
+- Preserves existing Shift additive and Ctrl/Meta toggle selection behavior.
+  SelectionManager stores node and connection identities in their existing
+  independent transient domains; no Core topology or endpoint is mutated.
+- Left-to-right drag uses window semantics (complete scene-bounds containment).
+  Right-to-left drag uses crossing semantics (scene geometry intersects the
+  marquee), including multi-segment connection paths.
+- Only canonical SLDConnectionItem instances are considered for connection
+  selection. Core identity is core_connection_id; draft identity is the
+  draft presentation object_id. Presentation IDs are not substituted for
+  committed Core identity.
+- Deduplicates semantic connection IDs and node IDs across graphics wrappers.
+  Terminal markers/terminal annotation handles are excluded from node marquee.
+- Wire selection does not enter node drag/move flow and does not imply endpoint
+  movement or electrical connectivity mutation.
+
+Remaining before acceptance:
+- Add an explicit on-canvas marquee preview and mode indicator; current
+  selection is committed on release and uses existing canvas feedback only.
+- Verify selection persistence/reconciliation across route refresh, undo/redo,
+  document activation and deletion; stale selected IDs must be reconciled.
+- Define and implement safe connection-only batch route-edit/delete operations;
+  mixed unsupported operations must fail closed.
+- Confirm whether instrumentation carrier route graphics should be included
+  as separately typed connection selections.
+- Add and execute regression coverage for crossing/window geometry, multi-
+  segment routes, committed/draft wires, modifier combinations, duplicate
+  wrappers, stale identities and mixed selections.
+- Issue #1400 remains OPEN.
+
+Verification:
+- Static GitHub source fetch-back only. No imports, tests, CI, Qt runtime,
+  pointer interaction, visual preview, route refresh, undo/redo or persistence
+  acceptance performed.
+
+
+======================================================================
+GridForge V2 — Identity-aware orthogonal route junction handling
 Date: 2026-12-02
 Issue: #1404
 Branch: fix/1404-fail-closed-route-junctions
 
 Correction:
-- Removed the coordinate-only exception that allowed a candidate orthogonal
-  route to intersect an existing route at its source or target point.
-- ConnectionRouter now rejects every geometric intersection, including
-  endpoint touches and T-junction-like contacts. Coordinates cannot prove a
-  shared Core terminal, bus attachment or Application-owned junction.
-- Existing route geometry that cannot be read is now a hard routing error;
-  the tool no longer silently omits an uninspectable route from collision
-  analysis.
-- Failure feedback explains that unverified crossings are blocked and directs
-  the engineer to connect through a canonical terminal or bus attachment.
-- No crossover graphic or new junction topology is created. This implements
-  the issue's fail-closed fallback until identity-aware junction resolution
-  is available across Application, renderer and read models.
+- Adds an immutable ExistingRoute descriptor carrying the realized route
+  geometry and its canonical source/target endpoint descriptors.
+- OrthogonalRoutingTool now supplies the canonical source and target endpoint
+  references for the candidate wire and extracts endpoint descriptors from
+  existing SLDConnectionItem projections.
+- ConnectionRouter permits a geometric endpoint touch only when the candidate
+  and existing route endpoint descriptors normalize to the same canonical
+  electrical endpoint. Bus identity includes bus ID and attachment ID;
+  equipment identity includes equipment ID and terminal role.
+- Coincident coordinates without matching endpoint identity, T-junctions
+  without a shared endpoint, perpendicular crossings, collinear overlaps and
+  unreadable existing routes remain blocked.
+- Route geometry remains presentation-only. No Core topology or Application
+  junction is inferred or mutated by the router.
+- Modification Register reconciled with current main before PR integration.
 
 Remaining:
-- Identity-aware route descriptors and authoritative shared-endpoint/
-  junction resolution.
-- Explicit non-connecting crossover presentation if adopted as product
-  semantics.
-- Acceptance for shared bus attachments, shared terminals, coincident but
-  distinct terminals, T-junctions, perpendicular crossings, collinear
-  overlap, reconnect, undo/redo and save/reopen.
-- GUI/runtime and topology read-model agreement validation. Issue #1404
-  remains OPEN pending acceptance.
+- Add and execute acceptance coverage for shared Bus attachments, shared
+  equipment terminals, coincident-but-distinct terminals, T-junctions,
+  perpendicular crossings, collinear overlap, reconnect, undo/redo and
+  save/reopen.
+- Verify renderer endpoint descriptors remain aligned with the authoritative
+  topology read model and that valid Bus branching is usable in the SLD GUI.
+- Explicit non-connecting crossover graphics remain unsupported and are not
+  implied by geometric crossing.
 
 Verification:
-- Static source changes committed and fetched back only. No imports, tests,
-  CI, Qt runtime, GUI, topology or persistence acceptance performed.
+- Static source inspection and GitHub fetch-back only.
+- No imports, tests, CI, Qt runtime, GUI, topology or persistence acceptance
+  performed. Issue #1404 remains OPEN pending acceptance.
+
