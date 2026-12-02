@@ -678,38 +678,14 @@ class ElectricalInsertionService:
         arrangement = payload.get("primary_connection_arrangement")
         conductor_role_a = payload.get("primary_conductor_role_a")
         conductor_role_b = payload.get("primary_conductor_role_b")
-        if arrangement is None or conductor_role_a is None or conductor_role_b is None:
-            raise ValidationError(
-                code="SHUNT_PRIMARY_PHASE_MAPPING_REQUIRED",
-                message="PT/CVT insertion requires an explicit primary arrangement and conductor role for each endpoint; no phase or neutral role is inferred.",
-                details={},
-            )
-        try:
-            arrangement = PrimaryConnectionArrangement(str(getattr(arrangement, "value", arrangement)).upper())
-            conductor_role_a, conductor_role_b = str(conductor_role_a).strip().upper(), str(conductor_role_b).strip().upper()
-            if conductor_role_a not in {"A", "B", "C", "N"} or conductor_role_b not in {"A", "B", "C", "N"} or conductor_role_a == conductor_role_b:
-                raise ValueError("Conductor roles must be distinct A/B/C/N values.")
-            if arrangement is PrimaryConnectionArrangement.PHASE_TO_PHASE:
-                if conductor_role_a not in {"A", "B", "C"} or conductor_role_b not in {"A", "B", "C"}:
-                    raise ValueError("Phase-to-phase requires two phase conductors.")
-            elif arrangement is PrimaryConnectionArrangement.PHASE_TO_NEUTRAL:
-                if (conductor_role_a in {"A", "B", "C"}) == (conductor_role_b in {"A", "B", "C"}):
-                    raise ValueError("Phase-to-neutral requires exactly one phase and one neutral conductor.")
-            else:
-                raise ValueError("Phase-to-earth requires an explicit earth-domain endpoint contract and is not yet enabled in this insertion workflow.")
-            phase_graph = network.build_phase_domain_conductor_snapshot()
-            for endpoint, role in ((endpoint_a, conductor_role_a), (endpoint_b, conductor_role_b)):
-                topology_reference = (
-                    TopologyEndpointReference.from_bus(endpoint)
-                    if endpoint.is_bus else TopologyEndpointReference.from_terminal(endpoint)
-                )
-                phase_graph.require_unique_topology_node(topology_reference, conductor_role=role)
-        except (KeyError, TypeError, ValueError) as exc:
-            raise ValidationError(
-                code="SHUNT_PRIMARY_PHASE_MAPPING_INVALID",
-                message=f"PT/CVT primary conductor arrangement is not proven by the canonical phase-domain graph: {exc}",
-                details={"arrangement": str(arrangement), "role_a": conductor_role_a, "role_b": conductor_role_b},
-            ) from exc
+        self._validate_shunt_primary_phase_mapping(
+            network=network,
+            endpoint_a=endpoint_a,
+            endpoint_b=endpoint_b,
+            arrangement=arrangement,
+            conductor_role_a=conductor_role_a,
+            conductor_role_b=conductor_role_b,
+        )
         equipment_id = str(payload["equipment_id"]).strip()
         if not equipment_id:
             raise ValidationError(code="INVALID_SHUNT_EQUIPMENT_ID", message="Shunt attachment requires a non-empty equipment identity.", details={})
@@ -818,6 +794,70 @@ class ElectricalInsertionService:
             },
         )
 
+
+    @staticmethod
+    def _validate_shunt_primary_phase_mapping(
+        *,
+        network: Any,
+        endpoint_a: EndpointReference,
+        endpoint_b: EndpointReference,
+        arrangement: Any,
+        conductor_role_a: Any,
+        conductor_role_b: Any,
+    ) -> None:
+        """Prove the selected PT/CVT conductor roles against Core phase topology."""
+        if arrangement is None or conductor_role_a is None or conductor_role_b is None:
+            raise ValidationError(
+                code="SHUNT_PRIMARY_PHASE_MAPPING_REQUIRED",
+                message=(
+                    "PT/CVT insertion requires an explicit primary arrangement and "
+                    "conductor role for each endpoint; no phase or neutral role is inferred."
+                ),
+                details={},
+            )
+        try:
+            arrangement = PrimaryConnectionArrangement(
+                str(getattr(arrangement, "value", arrangement)).upper()
+            )
+            role_a = str(conductor_role_a).strip().upper()
+            role_b = str(conductor_role_b).strip().upper()
+            if role_a not in {"A", "B", "C", "N"} or role_b not in {"A", "B", "C", "N"} or role_a == role_b:
+                raise ValueError("Conductor roles must be distinct A/B/C/N values.")
+            if arrangement is PrimaryConnectionArrangement.PHASE_TO_PHASE:
+                if role_a not in {"A", "B", "C"} or role_b not in {"A", "B", "C"}:
+                    raise ValueError("Phase-to-phase requires two phase conductors.")
+            elif arrangement is PrimaryConnectionArrangement.PHASE_TO_NEUTRAL:
+                if (role_a in {"A", "B", "C"}) == (role_b in {"A", "B", "C"}):
+                    raise ValueError("Phase-to-neutral requires exactly one phase and one neutral conductor.")
+            else:
+                raise ValueError(
+                    "Phase-to-earth requires a dedicated earth-domain equipment endpoint "
+                    "contract and is not enabled in this workflow."
+                )
+            phase_graph = network.build_phase_domain_conductor_snapshot()
+            for endpoint, role in ((endpoint_a, role_a), (endpoint_b, role_b)):
+                topology_reference = (
+                    TopologyEndpointReference.from_bus(endpoint)
+                    if endpoint.is_bus
+                    else TopologyEndpointReference.from_terminal(endpoint)
+                )
+                phase_graph.require_unique_topology_node(
+                    topology_reference,
+                    conductor_role=role,
+                )
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValidationError(
+                code="SHUNT_PRIMARY_PHASE_MAPPING_INVALID",
+                message=(
+                    "PT/CVT primary conductor arrangement is not proven by the "
+                    f"canonical phase-domain graph: {exc}"
+                ),
+                details={
+                    "arrangement": str(arrangement),
+                    "role_a": str(conductor_role_a),
+                    "role_b": str(conductor_role_b),
+                },
+            ) from exc
 
     @staticmethod
     def _validate_creation_parameters(
