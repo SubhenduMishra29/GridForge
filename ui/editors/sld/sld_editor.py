@@ -321,6 +321,8 @@ class SLDEditor(QWidget):
     def set_document_lifecycle(self, document_manager: object, *, activate, new_document, close_document) -> None:
         """Bind the tab strip to the canonical document lifecycle."""
         self._document_tabs.bind(document_manager, activate=activate, new_document=new_document, close_document=close_document)
+        self._refresh_canvas_controls()
+        self._refresh_canvas_status()
 
     def refresh_document_tabs(self) -> None:
         self._document_tabs.refresh()
@@ -751,6 +753,7 @@ class SLDEditor(QWidget):
         grid = getattr(composition, "grid_system", None)
         selected = getattr(getattr(self._editor_context, "engineering", None), "selected_ids", ()) or ()
         if snap is None or grid is None:
+            self._status_label.setText("SLD | Canvas settings unavailable")
             return
         self._status_label.setText(
             f"SLD | Grid Snap {'ON' if snap.grid_enabled else 'OFF'} | "
