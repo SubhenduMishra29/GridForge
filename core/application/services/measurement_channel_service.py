@@ -281,6 +281,10 @@ class MeasurementChannelService:
         generation: int = 0,
     ) -> Any:
         """Reconstruct candidate project channels and return one rollback callback."""
+        if isinstance(generation, bool) or not isinstance(generation, int) or generation < 0:
+            raise ValueError("Measurement activation generation must be a non-negative integer.")
+        if context is not None and generation < 1:
+            raise ValueError("An active project measurement registry requires a positive activation generation.")
         if context is None:
             if definitions:
                 raise ValueError("A project-less measurement activation cannot contain channel definitions.")
