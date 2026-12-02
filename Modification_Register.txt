@@ -10622,3 +10622,12 @@ Verification boundary:
 - No Python import, Qt runtime, user interaction, command execution, rollback,
   undo/redo, save/reopen or study runtime was performed. Issue #1394 remains
   open and PR #1398 remains draft/unmerged.
+
+
+Endpoint replacement panel hardening — 2026-12-02
+- Updated the panel to accept immutable MappingProxyType read-model endpoint
+  records rather than assuming mutable dict instances.
+- After a successful paired replacement, the panel disables another replacement
+  until the selected branch receives a refreshed ProjectionState. This avoids
+  resubmitting against stale expected endpoint IDs.
+- Static fetch-back only; no Qt runtime or command execution performed.
