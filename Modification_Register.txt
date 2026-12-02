@@ -9820,3 +9820,8 @@ Thermal-model scope clarification:
 - Temperature is a lumped, uniform per-branch/conductor state. Axial
   temperature gradients and spatially varying weather inputs are explicitly
   unavailable; this scalar channel is not presented as a resolved line gradient.
+- AlgebraicNetworkSolution now carries exact per-sample equipment in-service
+  states (archive schema v8; schema v1-v7 restore an empty compatibility map).
+  Thermal current calculation uses this state to suppress current for equipment
+  that is actually out of service, rather than inferring conduction from current
+  magnitude alone.
