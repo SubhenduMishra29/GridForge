@@ -455,7 +455,10 @@ class NetworkReadService(ReadService):
                 metadata["validation"] = {**dict(metadata.get("validation", {})), "nullable": True}
             if element_type in {"loads", "generators"} and parameter_id == "in_service":
                 metadata["editable"] = True
-            if element_type == "lines" and parameter_id == "in_service":
+            if element_type in {"lines", "cables"} and parameter_id == "in_service":
+                # Both branch families expose typed Update*Command lifecycle
+                # operations. Keep service-state editing symmetric so a Cable
+                # is not silently read-only while a Line is editable.
                 metadata["editable"] = True
             if element_type == "cables" and parameter_id == "conductor_count" and attributes.get("conductor_system_summary") is not None:
                 metadata["editable"] = False
