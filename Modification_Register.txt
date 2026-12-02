@@ -9721,3 +9721,48 @@ Verification boundary:
   the full multi-terminal visual symptom in #803 is resolved. Keep #803,
   #767 and #895 open pending the runtime evidence recorded on those issues.
 ======================================================================
+
+
+
+GridForge V2 — Transient solver electrical playback channels
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/833-transient-electrical-playback-channels
+Issue: #833
+
+Correction:
+- Extended AlgebraicNetworkSolution with immutable, validated two-terminal
+  complex branch-current channels and exact breaker conduction/availability
+  state maps for each algebraic evaluation.
+- Calculated branch currents from the solved bus voltages and prepared branch
+  parameters, including line charging and the same off-nominal complex-tap
+  convention used by YBusBuilder for transformers. Out-of-service equipment
+  remains represented by explicit zero-current samples.
+- Captured switch state and availability at every accepted DAE sample. The
+  transient result now stores immutable, sample-aligned branch-current and
+  switch-state trajectories; event pre/post sides remain available through
+  the typed pre/post AlgebraicNetworkSolution records.
+- Extended the Application read projection with per-terminal real, imaginary
+  and magnitude current signals, discrete conduction/availability signals,
+  and event-boundary pre/post electrical channels.
+- Versioned Study Result archive schema to v6. Schema v1-v5 transient and
+  algebraic records receive explicit empty defaults for the new optional
+  channels; v6 stores and validates the complete contract.
+- Marked conductor temperature unavailable in result provenance because the
+  solver has no conductor thermal model, thermal parameters or initial
+  thermal state. No temperature or thermal gradient is fabricated from current.
+
+Architecture:
+- Electrical calculations remain in Core analysis/solver; Application only
+  projects typed immutable result channels. No Qt, SLD scene or renderer
+  dependencies were introduced.
+- Playback consumes recorded samples; discrete switch states are not
+  interpolated. Thermal animation remains unavailable until a physical
+  conductor thermal model is implemented.
+
+Verification boundary:
+- Source-level contract and archive compatibility review only.
+- No tests, CI, imports, numerical cases, GUI runtime or playback acceptance
+  were run, consistent with the requested workflow.
+- PR review and main-branch integration remain pending.
+======================================================================

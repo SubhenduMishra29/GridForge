@@ -968,6 +968,9 @@ class StudyReadService:
                 "states": value.states,
                 "terminal_voltages": value.terminal_voltages,
                 "electrical_powers": value.electrical_powers,
+                "branch_currents": value.branch_currents,
+                "switch_states": value.switch_states,
+                "switch_availability_states": value.switch_availability_states,
                 "events": value.events,
                 "algebraic_quality": value.algebraic_quality,
                 "discontinuities": value.discontinuities,
@@ -990,6 +993,9 @@ class StudyReadService:
         raw_states = transient_fields.get("states", ())
         voltage_samples = tuple(dict(sample) for sample in transient_fields.get("terminal_voltages", ()))
         power_samples = tuple(dict(sample) for sample in transient_fields.get("electrical_powers", ()))
+        branch_current_samples = tuple(dict(sample) for sample in transient_fields.get("branch_currents", ()))
+        switch_state_samples = tuple(dict(sample) for sample in transient_fields.get("switch_states", ()))
+        switch_availability_samples = tuple(dict(sample) for sample in transient_fields.get("switch_availability_states", ()))
         sample_count = len(time_s)
         source_indices = tuple(range(sample_count))
         signals: list[TransientSignalReadModel] = []
@@ -1013,6 +1019,9 @@ class StudyReadService:
             raise ValueError("Transient state rows must retain a consistent column width.")
         if len(voltage_samples) != sample_count or len(power_samples) != sample_count:
             raise ValueError("Transient time, voltage and electrical-power sample counts must match exactly.")
+        for channel_name, samples in (("branch-current", branch_current_samples), ("switch-state", switch_state_samples), ("switch-availability", switch_availability_samples)):
+            if samples and len(samples) != sample_count:
+                raise ValueError(f"Transient time and {channel_name} sample counts must match exactly.")
         if state_descriptors:
             if not isinstance(state_descriptors, (tuple, list)):
                 raise ValueError("Transient solver state_signals provenance must be an ordered sequence.")
@@ -1127,6 +1136,67 @@ class StudyReadService:
                     source_indices=source_indices,
                     machine_id=machine_id,
                     component=component,
+                ))
+
+        if branch_current_samples:
+            branch_ids = tuple(sorted(str(branch_id) for branch_id in branch_current_samples[0]))
+            expected_branch_ids = set(branch_ids)
+            for sample_index, sample in enumerate(branch_current_samples):
+                if set(sample) != expected_branch_ids:
+                    raise ValueError(f"Transient branch-current identities changed at sample {sample_index}.")
+            for branch_id in branch_ids:
+                for terminal_index, terminal in ((0, "from"), (1, "to")):
+                    for component, label, getter in (
+                        ("real", "Re(I)", lambda value: value.real),
+                        ("imag", "Im(I)", lambda value: value.imag),
+                        ("magnitude", "|I|", abs),
+                    ):
+                        values = []
+                        for sample_index, sample in enumerate(branch_current_samples):
+                            pair = sample[branch_id]
+                            if not isinstance(pair, (tuple, list)) or len(pair) != 2:
+                                raise ValueError(f"Transient branch current '{branch_id}' sample {sample_index} must contain two terminal currents.")
+                            values.append(float(getter(complex(pair[terminal_index]))))
+                        signals.append(TransientSignalReadModel(
+                            signal_id=f"branch_current:{branch_id}:{terminal}:{component}",
+                            label=f"{branch_id} — {terminal.title()} {label}",
+                            quantity="branch_current",
+                            unit="p.u.",
+                            values=tuple(values),
+                            source_indices=source_indices,
+                            equipment_id=branch_id,
+                            component=f"{terminal}_{component}",
+                        ))
+        if switch_state_samples:
+            switch_ids = tuple(sorted(str(switch_id) for switch_id in switch_state_samples[0]))
+            expected_switch_ids = set(switch_ids)
+            if not switch_availability_samples or any(set(sample) != expected_switch_ids for sample in switch_availability_samples):
+                raise ValueError("Transient switch availability channels must cover every recorded switch sample.")
+            for sample_index, (sample, availability_sample) in enumerate(zip(switch_state_samples, switch_availability_samples)):
+                if set(sample) != expected_switch_ids or any(type(value) is not bool for value in sample.values()):
+                    raise ValueError(f"Transient switch conduction identities/states are invalid at sample {sample_index}.")
+                if set(availability_sample) != expected_switch_ids or any(type(value) is not bool for value in availability_sample.values()):
+                    raise ValueError(f"Transient switch availability identities/states are invalid at sample {sample_index}.")
+            for switch_id in switch_ids:
+                signals.append(TransientSignalReadModel(
+                    signal_id=f"switch:{switch_id}:conduction",
+                    label=f"{switch_id} — Conduction state",
+                    quantity="switch_conduction_state",
+                    unit="bool",
+                    values=tuple(1.0 if sample[switch_id] else 0.0 for sample in switch_state_samples),
+                    source_indices=source_indices,
+                    equipment_id=switch_id,
+                    component="discrete",
+                ))
+                signals.append(TransientSignalReadModel(
+                    signal_id=f"switch:{switch_id}:availability",
+                    label=f"{switch_id} — Availability",
+                    quantity="switch_availability_state",
+                    unit="bool",
+                    values=tuple(1.0 if sample[switch_id] else 0.0 for sample in switch_availability_samples),
+                    source_indices=source_indices,
+                    equipment_id=switch_id,
+                    component="discrete",
                 ))
 
         event_records = []
@@ -1268,6 +1338,9 @@ class StudyReadService:
                 active_fault_type=quality_value("active_fault_type"),
                 study_provenance=quality_value("study_provenance", {}),
                 diagnostics=tuple(quality_value("diagnostics", ())),
+                branch_currents=quality_value("branch_currents", {}),
+                switch_states=quality_value("switch_states", {}),
+                switch_availability_states=quality_value("switch_availability_states", {}),
             ))
         algebraic_quality = tuple(quality_records)
         discontinuity_records = []
@@ -1283,6 +1356,12 @@ class StudyReadService:
                     pre_terminal_voltages=discontinuity.pre_terminal_voltages,
                     pre_electrical_powers=discontinuity.pre_electrical_powers,
                     pre_topology_revision=discontinuity.pre_topology_revision,
+                    pre_branch_currents=(discontinuity.pre_algebraic_quality.branch_currents if discontinuity.pre_algebraic_quality is not None else {}),
+                    pre_switch_states=(discontinuity.pre_algebraic_quality.switch_states if discontinuity.pre_algebraic_quality is not None else {}),
+                    pre_switch_availability_states=(discontinuity.pre_algebraic_quality.switch_availability_states if discontinuity.pre_algebraic_quality is not None else {}),
+                    post_branch_currents=(discontinuity.post_algebraic_quality.branch_currents if discontinuity.post_algebraic_quality is not None else None),
+                    post_switch_states=(discontinuity.post_algebraic_quality.switch_states if discontinuity.post_algebraic_quality is not None else None),
+                    post_switch_availability_states=(discontinuity.post_algebraic_quality.switch_availability_states if discontinuity.post_algebraic_quality is not None else None),
                     post_state=None if discontinuity.post_state is None else tuple(float(value) for value in discontinuity.post_state),
                     post_terminal_voltages=discontinuity.post_terminal_voltages,
                     post_electrical_powers=discontinuity.post_electrical_powers,
@@ -1294,6 +1373,11 @@ class StudyReadService:
                 raise ValueError("Transient discontinuities contain an unknown record type.")
         discontinuities = tuple(discontinuity_records)
         provenance = dict(provenance_source)
+        provenance.setdefault("unavailable_physical_channels", {})
+        provenance["unavailable_physical_channels"] = {
+            **dict(provenance["unavailable_physical_channels"]),
+            "conductor_temperature": "No conductor thermal model, thermal parameters, or initial thermal state are part of the current transient solver contract.",
+        }
         lifecycle_metadata = getattr(row, "metadata", {})
         if isinstance(lifecycle_metadata, Mapping):
             provenance["study_lifecycle"] = dict(lifecycle_metadata)

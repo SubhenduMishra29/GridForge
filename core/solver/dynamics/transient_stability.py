@@ -139,7 +139,13 @@ class TransientDiscontinuity:
 
 @dataclass(frozen=True, slots=True)
 class TransientStabilityResult:
-    """Immutable coherent time/state/output samples."""
+    """Immutable coherent time/state/output samples.
+
+    Branch currents are complex per-unit values ordered as (from-end, to-end).
+    Switch conduction and availability are exact discrete states at each
+    accepted sample; conductor temperature is intentionally not represented
+    until a physical conductor thermal model is available.
+    """
 
     time: np.ndarray
     states: np.ndarray
@@ -149,6 +155,9 @@ class TransientStabilityResult:
     provenance: Mapping[str, object] = field(default_factory=dict)
     algebraic_quality: tuple[AlgebraicNetworkSolution, ...] = ()
     discontinuities: tuple[TransientDiscontinuity, ...] = ()
+    branch_currents: tuple[Mapping[str, tuple[complex, complex]], ...] = ()
+    switch_states: tuple[Mapping[str, bool], ...] = ()
+    switch_availability_states: tuple[Mapping[str, bool], ...] = ()
 
     def __post_init__(self) -> None:
         time = np.asarray(self.time, dtype=float).copy()
@@ -199,12 +208,47 @@ class TransientStabilityResult:
             MappingProxyType({str(machine_id): (float(values[0]), float(values[1])) for machine_id, values in sample.items()})
             for sample in self.electrical_powers
         )
+        def freeze_channel_samples(samples: tuple[Mapping[str, object], ...], name: str) -> tuple[Mapping[str, object], ...]:
+            if samples and len(samples) != len(time):
+                raise ValueError(f"Every transient time sample must have one {name} sample.")
+            if any(not isinstance(sample, Mapping) for sample in samples):
+                raise TypeError(f"Transient {name} samples must be mappings.")
+            frozen = tuple(MappingProxyType(dict(sample)) for sample in samples)
+            if frozen:
+                expected = set(frozen[0])
+                for index, sample in enumerate(frozen):
+                    if set(sample) != expected:
+                        raise ValueError(f"Transient {name} identities changed at sample {index}.")
+            return frozen
+        immutable_currents = []
+        for sample in freeze_channel_samples(self.branch_currents, "branch-current"):
+            converted = {}
+            for branch_id, pair in sample.items():
+                if not isinstance(pair, (tuple, list)) or len(pair) != 2:
+                    raise ValueError(f"Transient branch current '{branch_id}' must contain two terminal currents.")
+                values = (complex(pair[0]), complex(pair[1]))
+                if any(not (math.isfinite(value.real) and math.isfinite(value.imag)) for value in values):
+                    raise ValueError(f"Transient branch current '{branch_id}' contains non-finite values.")
+                converted[str(branch_id)] = values
+            immutable_currents.append(MappingProxyType(converted))
+        immutable_switches = freeze_channel_samples(self.switch_states, "switch-state")
+        immutable_availability = freeze_channel_samples(self.switch_availability_states, "switch-availability")
+        for index, sample in enumerate((*immutable_switches, *immutable_availability)):
+            if any(type(value) is not bool for value in sample.values()):
+                raise TypeError(f"Transient switch sample {index} must contain explicit boolean values.")
+        if bool(immutable_switches) != bool(immutable_availability):
+            raise ValueError("Transient switch conduction and availability trajectories must both be present or both be absent.")
+        if immutable_switches and any(set(a) != set(b) for a, b in zip(immutable_switches, immutable_availability)):
+            raise ValueError("Transient switch conduction and availability identities must match at every sample.")
         time.setflags(write=False)
         states.setflags(write=False)
         object.__setattr__(self, "time", time)
         object.__setattr__(self, "states", states)
         object.__setattr__(self, "terminal_voltages", immutable_voltages)
         object.__setattr__(self, "electrical_powers", immutable_powers)
+        object.__setattr__(self, "branch_currents", tuple(immutable_currents))
+        object.__setattr__(self, "switch_states", immutable_switches)
+        object.__setattr__(self, "switch_availability_states", immutable_availability)
         object.__setattr__(self, "algebraic_quality", tuple(self.algebraic_quality))
         object.__setattr__(self, "events", events)
         object.__setattr__(self, "discontinuities", discontinuities)
@@ -676,6 +720,14 @@ class TransientStabilitySolver:
     ) -> TransientStabilityResult:
         result_provenance = dict(self.provenance if provenance is None else provenance)
         result_provenance["execution_status"] = str(execution_status)
+        result_provenance["electrical_output_channels"] = {
+            "branch_current": {"unit": "p.u.", "components": ("from_end_complex", "to_end_complex")},
+            "switch_conduction_state": {"unit": "bool", "sampling": "exact_solver_sample"},
+            "switch_availability_state": {"unit": "bool", "sampling": "exact_solver_sample"},
+        }
+        result_provenance["unavailable_physical_channels"] = {
+            "conductor_temperature": "Unavailable: no conductor thermal model, thermal parameters, or initial thermal state are part of this solver contract."
+        }
         result_provenance["trajectory_status"] = (
             "interrupted" if execution_status == "cancelled"
             else ("incomplete" if execution_status in {"failed", "incomplete"} else "completed")
@@ -729,6 +781,9 @@ class TransientStabilitySolver:
             events=tuple(executions),
             algebraic_quality=tuple(algebraic_quality),
             discontinuities=tuple(discontinuities),
+            branch_currents=tuple(dict(item.branch_currents) for item in algebraic_quality),
+            switch_states=tuple(dict(item.switch_states) for item in algebraic_quality),
+            switch_availability_states=tuple(dict(item.switch_availability_states) for item in algebraic_quality),
             provenance=result_provenance,
         )
 
