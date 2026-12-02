@@ -74,8 +74,8 @@ class ConnectionPath:
 class ExistingRoute:
     """Existing rendered route and its canonical endpoint identities."""
     points: tuple[Point, ...]
-    source_endpoint_identity: tuple[str, ...] | None = None
-    target_endpoint_identity: tuple[str, ...] | None = None
+    source_endpoint_identity: object = None
+    target_endpoint_identity: object = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.points, tuple) or len(self.points) < 2:
