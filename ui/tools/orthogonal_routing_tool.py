@@ -309,7 +309,7 @@ class OrthogonalRoutingTool(WireTool):
         if not callable(converter):
             return None
         payload = converter()
-        return payload if isinstance(payload, dict) else None
+        return dict(payload) if callable(getattr(payload, "items", None)) else None
 
     @staticmethod
     def _scene_point(item: Any, point: Any) -> tuple[float, float]:
