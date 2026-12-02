@@ -287,19 +287,20 @@ class PreparedTransientStability:
             raise ValueError(
                 "Prepared transient Transformer applicability manifests must cover every detached Transformer exactly."
             )
-        operating_point_revision = tuple(self.power_flow_operating_point.get("source_revision", ()))
-        if len(operating_point_revision) != 4 or any(
-            isinstance(value, bool) or not isinstance(value, int) or value < 0
-            for value in operating_point_revision
-        ):
-            raise ValueError("Prepared transient Power Flow operating-point provenance lacks its exact source revision.")
-        if any(
-            item.source_revision != operating_point_revision
-            for item in self.network.transformer_applicability
-        ):
-            raise ValueError(
-                "Prepared transient Transformer applicability must bind the exact Power Flow source revision."
-            )
+        if self.network.transformers:
+            operating_point_revision = tuple(self.power_flow_operating_point.get("source_revision", ()))
+            if len(operating_point_revision) != 4 or any(
+                isinstance(value, bool) or not isinstance(value, int) or value < 0
+                for value in operating_point_revision
+            ):
+                raise ValueError("Prepared transient Power Flow operating-point provenance lacks its exact source revision.")
+            if any(
+                item.source_revision != operating_point_revision
+                for item in self.network.transformer_applicability
+            ):
+                raise ValueError(
+                    "Prepared transient Transformer applicability must bind the exact Power Flow source revision."
+                )
 
     @property
     def provenance(self) -> Mapping[str, object]:
