@@ -785,7 +785,20 @@ class TransientStabilitySolver:
         conductor_temperatures, thermal_unavailable = self._conductor_temperature_trajectory(times, algebraic_quality, discontinuities)
         if thermal_unavailable:
             result_provenance["unavailable_physical_channels"]["conductor_temperature"] = dict(thermal_unavailable)
-        result_provenance["unavailable_physical_channels"]["spatial_conductor_temperature_gradient"] = "The current model is lumped and uniform per branch/conductor; axial segmentation and spatially varying ambient/solar inputs are not yet modelled."
+        has_distributed_temperature_samples = any(
+            ":segment:" in str(channel_id)
+            for sample in conductor_temperatures
+            for channel_id in sample
+        )
+        if has_distributed_temperature_samples:
+            result_provenance["unavailable_physical_channels"]["spatial_conductor_temperature_gradient"] = (
+                "Temperature is resolved only at the explicitly configured finite-volume segments; "
+                "no sub-segment interpolation or finer spatial gradient is calculated."
+            )
+        else:
+            result_provenance["unavailable_physical_channels"]["spatial_conductor_temperature_gradient"] = (
+                "No distributed segment profile is configured; conductor temperature is lumped and uniform per branch/conductor."
+            )
         if conductor_temperatures:
             result_provenance["thermal_output_channel"] = {
                 "quantity": "conductor_temperature", "unit": "degC",
