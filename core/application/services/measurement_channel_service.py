@@ -25,6 +25,7 @@ from core.measurement.measurement_channel import (
 )
 from core.measurement.measurement_provisioning import MeasurementProvisioning
 from core.network.network import Network
+from core.network.voltage_instrument_measurement_association import VoltageInstrumentMeasurementAssociationResolver
 
 
 @dataclass(frozen=True, slots=True)
@@ -636,6 +637,12 @@ class MeasurementChannelService:
             raise ValueError("PT/CVT secondary channels must expose VOLTAGE.")
         if channel.phase is MeasurementPhase.NONE:
             raise ValueError("PT/CVT voltage channels require an explicit phase or sequence designation.")
+        if self._network is None:
+            raise RuntimeError("PT/CVT voltage channel validation requires the active canonical Network.")
+        # PT/CVT secondary terminals are measurement interfaces, not SimpleWire
+        # endpoints. Require committed, distinct primary phase-domain conductors.
+        association = VoltageInstrumentMeasurementAssociationResolver(self._network).resolve(channel.source)
+        _validate_voltage_phase_binding(association, channel.phase)
         if not isinstance(channel.unit, str) or channel.unit.strip().upper() not in {"V", "KV"}:
             raise ValueError("PT/CVT voltage channel unit must be V or kV.")
         if "phase" not in definition:
@@ -873,6 +880,28 @@ class MeasurementChannelService:
             "stale_after": channel.stale_after,
             "producer_id": getattr(channel, "producer_id", None),
         }
+
+
+def _validate_voltage_phase_binding(association: Any, phase: MeasurementPhase) -> None:
+    """Require the configured voltage phase to match resolved primary conductors."""
+    if association.primary_connection_arrangement == "PHASE_TO_NEUTRAL":
+        phase_role = next(role for role in (association.primary_a_conductor_role, association.primary_b_conductor_role) if role != "N")
+        expected = MeasurementPhase(phase_role)
+    elif association.primary_connection_arrangement == "PHASE_TO_PHASE":
+        pair = frozenset((association.primary_a_conductor_role, association.primary_b_conductor_role))
+        phase_by_pair = {
+            frozenset(("A", "B")): MeasurementPhase.AB,
+            frozenset(("B", "C")): MeasurementPhase.BC,
+            frozenset(("C", "A")): MeasurementPhase.CA,
+        }
+        try:
+            expected = phase_by_pair[pair]
+        except KeyError as exc:
+            raise ValueError("PT/CVT phase-to-phase channel requires two distinct phase conductors.") from exc
+    else:
+        raise ValueError(f"Unsupported resolved PT/CVT primary arrangement: {association.primary_connection_arrangement!r}.")
+    if phase is not expected:
+        raise ValueError(f"PT/CVT channel phase {phase.value!r} does not match resolved primary conductors; expected {expected.value!r}.")
 
 
 __all__ = ["MeasurementChannelService"]
