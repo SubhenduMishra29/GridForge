@@ -10363,9 +10363,10 @@ Correction:
   selected source indices. Optional algebraic-quality channels remain absent
   when the solver did not record them.
 - Adds exact source-index window methods for live and archived transient
-  results; each exact query is capped at 10,000 samples. Display requests are
-  also hard-capped at 10,000 samples. Full solver/archive results remain
-  authoritative and are not modified.
+  results; each public exact query is capped at 10,000 samples. Display
+  requests are also hard-capped at 10,000 samples. Full solver/archive results
+  remain authoritative and are not modified; exact analytical comparison
+  retains its full-source path rather than being silently down-sampled.
 - Extends the UI-neutral presentation read model with source sample count,
   displayed source indices, window bounds, full source time bounds and explicit
   exact/exact-window/down-sampled policy.
