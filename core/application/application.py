@@ -5955,6 +5955,17 @@ class Application:
                 elements=tuple(self._with_configuration_review(item) for item in network.elements),
             )
 
+    def read_study_applicability(self, study_id: str) -> Mapping[str, Any]:
+        """Read one equipment-data applicability report through the Application boundary."""
+        self._require_read_service()
+        with self._execution_lock:
+            reader = getattr(self._read_service, "study_applicability", None)
+            if not callable(reader):
+                raise RuntimeError(
+                    "Application read service does not provide study applicability diagnostics."
+                )
+            return reader(study_id)
+
     def read_element(self, element_type: str, object_id: str) -> ElementReadModel:
         self._require_read_service()
         with self._execution_lock:
