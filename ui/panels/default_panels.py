@@ -37,6 +37,7 @@ from .engineering_parameter_editor import EngineeringParameterEditor
 from .transformer_configuration_editor import TransformerConfigurationEditor
 from .ct_secondary_channel_editor import CTSecondaryChannelEditor
 from .voltage_transformer_secondary_circuit_panel import VoltageTransformerSecondaryCircuitPanel
+from .branch_conductor_configuration_editor import BranchConductorConfigurationEditor
 from .study_cases_panel import StudyCasesPanelWidget
 
 
@@ -363,6 +364,7 @@ class PropertiesPanelWidget(QWidget):
         self._transformer_configuration_editor = TransformerConfigurationEditor(self)
         self._ct_secondary_channel_editor = CTSecondaryChannelEditor(self)
         self._voltage_transformer_secondary_circuit_panel = VoltageTransformerSecondaryCircuitPanel(self)
+        self._branch_conductor_configuration_editor = BranchConductorConfigurationEditor(self)
         self._application: Any | None = None
         self._parameter_controls: dict[str, QWidget] = {}
         self._parameter_states: dict[str, EngineeringParameterState] = {}
@@ -406,6 +408,7 @@ class PropertiesPanelWidget(QWidget):
         single_layout.addWidget(self._transformer_configuration_editor)
         single_layout.addWidget(self._ct_secondary_channel_editor)
         single_layout.addWidget(self._voltage_transformer_secondary_circuit_panel)
+        single_layout.addWidget(self._branch_conductor_configuration_editor)
         self._annotation_layout = QFormLayout()
         single_layout.addWidget(QLabel("SLD Data Annotations", self))
         single_layout.addLayout(self._annotation_layout)
@@ -500,6 +503,8 @@ class PropertiesPanelWidget(QWidget):
         self._ct_secondary_channel_editor.set_target(self.logical_panel.target)
         self._voltage_transformer_secondary_circuit_panel.bind_application(application)
         self._voltage_transformer_secondary_circuit_panel.set_target(self.logical_panel.target)
+        self._branch_conductor_configuration_editor.bind_application(application)
+        self._branch_conductor_configuration_editor.set_target(self.logical_panel.target)
         self._creation_context = creation_context
         self._creation_controller = controller
         if controller is not None:
@@ -1939,6 +1944,7 @@ class PropertiesPanelWidget(QWidget):
         self._transformer_configuration_editor.set_target(target)
         self._ct_secondary_channel_editor.set_target(target)
         self._voltage_transformer_secondary_circuit_panel.set_target(target)
+        self._branch_conductor_configuration_editor.set_target(target)
         self._clear_parameter_controls()
         if target is None:
             if self._validation_label is not None:
