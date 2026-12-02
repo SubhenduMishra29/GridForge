@@ -11375,3 +11375,31 @@ Verification boundary:
 - Tests/imports and actual Application activation/serialization round-trip were
   not executed. No GUI, real project save/reopen, or solver validation done.
 - PR #1428 remains draft and issue #1384 remains open.
+
+
+GridForge V2 — PT/CVT voltage channel bound to resolved primary phase topology
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/1384-phase-aware-pt-cvt-shunt
+Issue: #1384 — OPEN
+
+Correction:
+- Preserved the creation-schema contract that PT/CVT secondary terminals are
+  measurement interfaces, not SimpleWire topology endpoints. No artificial
+  secondary SimpleWire edges or feeder continuity are created.
+- PT/CVT voltage-channel authoring and project activation now resolve the
+  instrument's canonical primary association against committed SimpleWire
+  and phase-domain topology before accepting the channel.
+- The configured channel phase must agree with the resolved primary
+  conductor pair: A-N/B-N/C-N map to A/B/C; A-B/B-C/C-A map to AB/BC/CA.
+- A channel with missing/unconnected primary leads, collapsed primary
+  topology, ambiguous conductor mapping or a mismatched phase designation
+  fails closed. Channel polarity remains explicit and is not inferred.
+- Added focused phase-binding regression cases for phase-to-phase,
+  phase-to-neutral and invalid conductor pairs.
+
+Verification boundary:
+- Source and tests committed and fetched back from GitHub.
+- Tests have not been executed; no imports, GUI/runtime, project activation,
+  package save/reopen or solver validation is claimed.
+- PR #1428 remains draft; issue #1384 remains open.
