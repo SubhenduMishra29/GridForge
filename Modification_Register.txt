@@ -10255,3 +10255,43 @@ Verification boundary:
 - Static source inspection and fetch-back only.
 - No tests, imports, voltage-balance simulation, sample-quality/freshness
   runtime checks, switching-transition checks, or CI were run.
+
+
+
+GridForge V2 — Fail closed on unmodeled Solar/Battery phase-domain sources
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: fix/1368-reject-unmodeled-inverter-sources
+Issue: #1368
+
+Correction:
+- Adds a canonical inventory guard for in-service Solar and Battery equipment
+  whenever phase-domain short-circuit preparation is requested.
+- Applies to automatic source-equivalent preparation and caller-supplied
+  phase-domain cases/source lists, so supplying a generic source primitive
+  cannot bypass the equipment-inventory check.
+- Rejects the phase-domain study with an explicit per-equipment diagnostic
+  rather than silently omitting inverter injections from a Power Flow-backed
+  operating point or substituting synchronous-machine sequence impedances.
+- Out-of-service Solar/Battery equipment is not treated as an active inverter
+  source by this guard.
+- Existing Grid/Generator/running Motor source construction remains unchanged.
+
+Remaining implementation scope — issue #1368 stays OPEN:
+- Define a versioned inverter-based source model for Solar and Battery with
+  current limits, sequence response, control priority/mode, ride-through and
+  operating-point dependence.
+- Define transformer-interface and neutral/grounding zero-sequence behavior.
+- Add a typed explicit study policy to exclude unsupported devices and retain
+  per-equipment exclusion diagnostics/provenance, rather than blocking all
+  phase-domain studies with active inverter injections.
+- Convert validated inverter contracts into immutable solver source
+  primitives tied to exact project/topology/operating-point provenance.
+- Preserve model identity/version, limits and exclusion decisions in results
+  and exports; add required engineering tests.
+
+Verification boundary:
+- Static source inspection, fetch-back and branch comparison only.
+- No tests, imports, inverter current-limit simulation, sequence-response
+  checks, grounding/interface checks, result-provenance runtime checks, or CI
+  were run.
