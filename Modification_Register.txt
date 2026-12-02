@@ -9894,5 +9894,6 @@ Architecture:
 Verification boundary:
 - Source-level correction and fetch-back review only. No tests, imports, CI,
   archive round-trip, malformed-record runtime case or GUI checks were run.
-- Issues #1353 and #1354 remain open until the reconciled correction is merged
-  into main.
+- PR #1359 was merged into main on 2026-12-02 (squash commit
+  c29297f339fa875fc377e8801490503c4bc93d52). Both corrections are integrated;
+  runtime archive round-trip and malformed-record acceptance remain outstanding.
