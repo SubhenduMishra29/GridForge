@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import math
 from typing import Any, Optional
 
 from ui.core.qt import QGraphicsItem, QPointF, Qt
@@ -35,6 +36,7 @@ class CanvasMouseEvent:
     timestamp: Optional[int] = None
     insertion_intent: bool = False
     insertion_tolerance_scene: float = 0.0
+    endpoint_snap_tolerance_scene: float | None = None
 
     @property
     def hit_target(self) -> CanvasHitTarget:
@@ -68,6 +70,7 @@ class MouseEventAdapter:
             return event
         viewport_position = self._event_position(event)
         scene_position = self._map_to_scene(viewport_position)
+        endpoint_snap_tolerance_scene = self._scene_radius_for_viewport_pixels(viewport_position, 10.0)
         viewport_point = self._point(viewport_position)
         scene_point = self._point(scene_position)
         hit = self._hit_test(scene_point)
@@ -84,6 +87,7 @@ class MouseEventAdapter:
             insertion_intent=bool(modifiers & shift_mask),
             event_type=self._event_flag(event, "type", allow_none=True),
             timestamp=self._event_integer(event, "timestamp", allow_none=True),
+            endpoint_snap_tolerance_scene=endpoint_snap_tolerance_scene,
         )
 
     @staticmethod
@@ -125,6 +129,35 @@ class MouseEventAdapter:
         if callable(to_point):
             return mapper(to_point())
         return mapper(position)
+
+
+    def _scene_radius_for_viewport_pixels(self, position: Any, pixels: float) -> float:
+        """Convert a device-independent viewport-pixel radius to scene units."""
+        radius = float(pixels)
+        if not math.isfinite(radius) or radius <= 0.0:
+            raise ValueError("viewport snap radius must be finite and positive.")
+        transform_getter = getattr(self._view, "viewportTransform", None)
+        if not callable(transform_getter):
+            raise TypeError("view must provide viewportTransform() for zoom-aware snapping.")
+        inverse, invertible = transform_getter().inverted()
+        if not invertible:
+            raise ValueError("Cannot convert viewport snap tolerance through a singular view transform.")
+        point = self._point(position)
+        center = inverse.map(point)
+        offsets = (
+            QPointF(float(point.x()) - radius, float(point.y())),
+            QPointF(float(point.x()) + radius, float(point.y())),
+            QPointF(float(point.x()), float(point.y()) - radius),
+            QPointF(float(point.x()), float(point.y()) + radius),
+        )
+        distances = []
+        for offset in offsets:
+            mapped = inverse.map(offset)
+            distances.append(((float(mapped.x()) - float(center.x())) ** 2 + (float(mapped.y()) - float(center.y())) ** 2) ** 0.5)
+        result = max(distances)
+        if not math.isfinite(result) or result <= 0.0:
+            raise ValueError("Converted scene snap tolerance is invalid.")
+        return result
 
     def _hit_test(self, scene_position: Any) -> CanvasHitTarget:
         x = float(scene_position.x())
