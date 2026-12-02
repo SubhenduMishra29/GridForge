@@ -11132,3 +11132,29 @@ Verification boundary:
 - Tests have been added but not executed. No import, Qt runtime, GUI,
   transaction, persistence or solver validation has been performed.
 - Issue #1384 remains open; PR #1428 remains draft and unmerged.
+
+
+GridForge V2 — PT/CVT canonical endpoint phase-graph regression coverage
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/1384-phase-aware-pt-cvt-shunt
+Issue: #1384 — OPEN
+
+Implementation:
+- Added tests using the real immutable Core PhaseDomainConductorNetwork rather
+  than only a recording fake.
+- Positive coverage proves explicit phase-to-phase PT/CVT mapping for two
+  canonical Bus attachment references.
+- Negative coverage proves a phase node on the same Bus is not accepted when
+  its canonical attachment identity differs from the selected SLD endpoint.
+- This guards against an unsafe Bus-ID-only match that could silently map a
+  terminal onto the wrong conductor slot.
+
+Files:
+- tests/application/test_electrical_insertion_contract.py
+- Modification_Register.txt
+
+Verification boundary:
+- Tests are committed but have not been executed. No imports, GUI/runtime,
+  transaction, persistence or solver validation is claimed.
+- PR #1428 remains draft; issue #1384 remains open.
