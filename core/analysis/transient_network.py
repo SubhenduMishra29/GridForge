@@ -287,8 +287,19 @@ class PreparedTransientStability:
             raise ValueError(
                 "Prepared transient Transformer applicability manifests must cover every detached Transformer exactly."
             )
-        if any(item.source_revision != self.source_revision for item in self.network.transformer_applicability):
-            raise ValueError("Prepared transient Transformer applicability must bind the exact study source revision.")
+        operating_point_revision = tuple(self.power_flow_operating_point.get("source_revision", ()))
+        if len(operating_point_revision) != 4 or any(
+            isinstance(value, bool) or not isinstance(value, int) or value < 0
+            for value in operating_point_revision
+        ):
+            raise ValueError("Prepared transient Power Flow operating-point provenance lacks its exact source revision.")
+        if any(
+            item.source_revision != operating_point_revision
+            for item in self.network.transformer_applicability
+        ):
+            raise ValueError(
+                "Prepared transient Transformer applicability must bind the exact Power Flow source revision."
+            )
 
     @property
     def provenance(self) -> Mapping[str, object]:
@@ -567,7 +578,7 @@ class PreparedTransientStability:
             mechanical[definition.machine_id] = definition.mechanical_power
 
         transformer_applicability = tuple(
-            item.applicability_manifest.bind_source_revision(source_revision)
+            item.applicability_manifest.bind_source_revision(tuple(prepared_power_flow.source_revision))
             for item in prepared_power_flow.transformers
             if item.applicability_manifest is not None
         )
@@ -664,7 +675,7 @@ class PreparedTransientStability:
                 "shift": item.shift, "in_service": item.in_service,
                 "applicability_manifest": (
                     None if item.applicability_manifest is None
-                    else item.applicability_manifest.bind_source_revision(source_revision).as_dict()
+                    else item.applicability_manifest.bind_source_revision(tuple(source_revision)).as_dict()
                 ),
             } for item in prepared.transformers),
             "shunts": tuple({
