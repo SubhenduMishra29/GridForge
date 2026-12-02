@@ -33,6 +33,8 @@ Author:
 
 from __future__ import annotations
 
+from core.application.services.insertion_contract import INSERTION_CONTRACTS
+
 import math
 from typing import Any, Optional
 
@@ -706,6 +708,10 @@ class GraphicsView(QGraphicsView):
         if not creation_context.active:
             return False
         draft = creation_context.require_draft()
+        contract = INSERTION_CONTRACTS.get(self._palette_drag_equipment_type)
+        shunt_primary = contract is not None and contract.insertion_mode == "SHUNT_PRIMARY"
+        if shunt_primary and not bool(getattr(semantic, "insertion_intent", False)):
+            return False
         insertion_tool = self.tool_manager.get_tool("electrical-insertion")
         parameters = dict(draft.snapshot_values())
         orientation = float(draft.orientation)
@@ -720,7 +726,8 @@ class GraphicsView(QGraphicsView):
                 return False
             hit_connection_id = getattr(hit, "core_connection_id", None)
             if (
-                getattr(getattr(hit, "kind", None), "value", None) == "simple_wire_segment"
+                not shunt_primary
+                and getattr(getattr(hit, "kind", None), "value", None) == "simple_wire_segment"
                 and hit_connection_id
                 and str(candidate.get("connection_id", "")) != str(hit_connection_id)
             ):
