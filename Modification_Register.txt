@@ -10427,3 +10427,14 @@ Verification boundary:
   save/reopen was executed.
 - Issue #1203 remains OPEN; this is one authoring tranche, not milestone
   completion.
+
+
+Implementation refinement — project tag allocation:
+- Signal creation now obtains its SIGNAL tag from
+  Application.allocate_instrumentation_wiring_tag("SIGNAL") and submits the
+  returned candidate tag-policy inventory together with the new SignalDefinition
+  through the same Application command. The editor does not invent a tag format
+  or mutate the tag counter outside the project transaction.
+- If the active project has no configured SIGNAL tag series, creation is
+  rejected with the project-policy diagnostic rather than falling back to a
+  hard-coded or manually fabricated tag.
