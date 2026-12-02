@@ -1662,7 +1662,7 @@ def _build_application_impl(
             status_bar.showMessage(
                 "Workspace projection needs reconciliation: " + failed
             )
-        else:
+        elif status_bar.currentMessage().startswith("Workspace projection needs reconciliation:"):
             status_bar.clearMessage()
 
     def _attempt_workspace_sync_step(
@@ -1756,12 +1756,20 @@ def _build_application_impl(
         generation: int,
         retry_number: int,
     ) -> None:
-        failed = False
-        for step, operation in _workspace_sync_operations(change):
-            if not _attempt_workspace_sync_step(step, operation, change):
-                failed = True
+        operations = _workspace_sync_operations(change)
+        available_steps = {step for step, _operation in operations}
+        # If the current authoritative document no longer has a failed
+        # surface (for example, an SLD reconciliation after a close), that
+        # failure is obsolete and must not keep the workspace degraded.
+        for obsolete_step in set(workspace_sync_failures) - available_steps:
+            workspace_sync_failures.pop(obsolete_step, None)
+        pending_steps = set(workspace_sync_failures) if retry_number else available_steps
+        for step, operation in operations:
+            if step not in pending_steps:
+                continue
+            _attempt_workspace_sync_step(step, operation, change)
         _publish_workspace_sync_health()
-        if not failed or retry_number >= workspace_sync_max_retries:
+        if not workspace_sync_failures or retry_number >= workspace_sync_max_retries:
             return
 
         delay = workspace_sync_retry_delays_ms[retry_number]
