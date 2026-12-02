@@ -198,13 +198,6 @@ class MeasurementChannelService:
                 raise PermissionError("Published quality/availability must exactly match the signed measurement attestation.")
             if getattr(channel, "producer_id", None) != attestation.producer_id:
                 raise PermissionError("Measurement producer identity does not match the configured channel producer.")
-            # A PT/CVT may be withdrawn or its primary topology changed after
-            # channel activation. Re-resolve its live association before an
-            # available sample is allowed into the trusted measurement path.
-            # Authenticated unavailable transitions remain publishable so the
-            # acquisition layer can report loss of source availability.
-            if available and self._is_voltage_instrument_channel(channel):
-                self._validate_live_voltage_source(channel)
             if attestation.project_id != self._project_id or attestation.activation_generation != self._activation_generation:
                 raise PermissionError("Measurement attestation belongs to a different project activation.")
             if attestation.timestamp_domain != self._clock_domain or channel.timestamp_domain != self._clock_domain:
@@ -223,6 +216,14 @@ class MeasurementChannelService:
                 raise PermissionError("Measurement source attestation verification failed.") from exc
             if verified is not True:
                 raise PermissionError("Measurement source attestation was not authenticated.")
+            # A PT/CVT may be withdrawn or its primary topology changed after
+            # channel activation. Re-resolve its live association only after
+            # the producer envelope has been authenticated, but before any
+            # available sample can mutate the trusted measurement channel.
+            # Authenticated unavailable transitions remain publishable so the
+            # acquisition layer can report loss of source availability.
+            if available and self._is_voltage_instrument_channel(channel):
+                self._validate_live_voltage_source(channel)
             if channel.sample_sequence is not None and attestation.sample_sequence <= channel.sample_sequence:
                 raise ValueError("Measurement sample sequence must increase monotonically.")
             if channel.timestamp is not None and attestation.timestamp < channel.timestamp:
