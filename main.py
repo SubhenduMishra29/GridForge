@@ -139,6 +139,12 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> None:
     engineering_plugin_host = resources.get("engineering_plugin_host")
     if isinstance(engineering_plugin_host, EngineeringPluginHost):
         _invoke_cleanup(engineering_plugin_host.shutdown_all, errors)
+    for error in errors:
+        logging.getLogger(__name__).error(
+            "Startup-failure cleanup step failed: %s",
+            error,
+            exc_info=(type(error), error, error.__traceback__),
+        )
 
 
 def _shutdown_components(*, ui_lifecycle: UILifecycle, workspace_controller: WorkspaceController, ui_update_boundary: UIUpdateBoundary, plugin_manager: PluginManager, engineering_plugin_host: EngineeringPluginHost | None = None, motor_dynamics_dashboard: MotorTelemetryDashboardWidget | None = None, application: Application | None = None, control_workspace: ControlWorkspace | None = None, protection_workspace: ProtectionWorkspace | None = None) -> None:
