@@ -139,6 +139,27 @@ class StudyCaseController:
         except Exception as exc:
             return self._handle_error(exc)
 
+    def study_applicability_report(self, study_type: str, fault_type: str = "3PH") -> object | None:
+        """Return the Application-projected Line/Cable data report for a selected study.
+
+        The report is equipment-data coverage only; StudyPreparationService
+        remains authoritative for whole-study validation and execution.
+        """
+        normalized_type = str(study_type).strip().lower()
+        if normalized_type == "power_flow":
+            report_id = "power_flow"
+        elif normalized_type == "short_circuit":
+            report_id = (
+                "short_circuit_three_phase"
+                if str(fault_type).strip().upper() == "3PH"
+                else "short_circuit_unbalanced"
+            )
+        else:
+            return None
+        snapshot = self._application.read_network()
+        reports = getattr(snapshot, "study_applicability", {})
+        return reports.get(report_id) if hasattr(reports, "get") else None
+
     def available_bus_ids(self) -> tuple[str, ...]:
         """Return canonical Bus identities from the Application read model."""
         read_network = getattr(self._application, "read_network", None)
