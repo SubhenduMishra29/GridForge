@@ -9962,3 +9962,43 @@ Verification boundary:
 - Static source inspection, targeted replacement check and fetch-back review.
 - No tests, imports, CI, Qt runtime, GUI pan/hover reproduction, or thread
   tracing were run. Issue #767 remains open pending runtime acceptance.
+
+
+
+GridForge V2 — Strict archived transient input manifest validation
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: fix/1364-strict-transient-input-manifest-validation
+Issue: #1364
+
+Correction:
+- Replaced permissive transient operating-point and event-scenario manifest
+  checks with strict original-value validation at the archive boundary.
+- Rejects boolean schema versions and integer fields, non-string snapshot/
+  project/Bus/event identities, duplicate Bus/event IDs, malformed revisions,
+  and invalid activation/topology/solver counters.
+- Requires sample-aligned solved-voltage arrays, finite numeric evidence,
+  positive finite voltage magnitudes, MVA/frequency bases and per-Bus voltage
+  bases, plus exact Bus voltage-base coverage.
+- Validates solver history, PV-to-PQ transition records, fingerprints,
+  nested input_data/network_model mappings and event metadata/operation
+  evidence without coercing strings or booleans to numbers.
+- Event window and event times require finite numeric values; event identity,
+  priority, enabled state, metadata and operation types are checked before
+  accepting the archive manifest.
+- Historical solver-only provenance without either transient manifest remains
+  readable. Existing archive schema version gates are unchanged.
+
+Architecture:
+- The immutable PowerFlowOperatingPointSnapshot and
+  TransientEventScenarioItem types now enforce the same strict scalar and
+  nested-evidence rules used by archive decoding.
+- Persistence reconstructs those canonical value types before accepting
+  transient provenance; the archive boundary does not maintain a weaker,
+  separate copy of their field validation.
+- This change does not silently migrate malformed current-schema manifests.
+
+Verification boundary:
+- Source-level implementation and fetch-back review only.
+- No tests, imports, CI, archive round-trip, recomputed-checksum malformed
+  archive cases, or runtime load/verify/list/export checks were executed.
