@@ -585,10 +585,18 @@ class MeasurementChannelService:
         if not isinstance(terminal_data, Mapping):
             raise ValueError("PT/CVT voltage channel authoring requires an explicit source_terminal mapping.")
         reference = self._endpoint_reference(terminal_data)
+        secondary_data = definition.get("secondary_terminal")
+        if not isinstance(secondary_data, Mapping):
+            raise ValueError("PT/CVT voltage channels require an explicit complementary secondary_terminal mapping.")
+        secondary_reference = self._endpoint_reference(secondary_data)
         source_type = str(getattr(reference.equipment_type, "value", "")).strip().upper()
         roles = {"PT": {"secondary_a", "secondary_b"}, "CVT": {"X1", "X2"}}
         if source_type not in roles or reference.terminal_role not in roles[source_type]:
             raise ValueError("Voltage channels must reference PT secondary_a/secondary_b or CVT X1/X2.")
+        if secondary_reference.equipment_type != reference.equipment_type or secondary_reference.equipment_id != source_id:
+            raise ValueError("Both PT/CVT secondary terminals must identify the same source equipment.")
+        if {reference.terminal_role, secondary_reference.terminal_role} != roles[source_type]:
+            raise ValueError("Voltage channel must bind the complete complementary PT/CVT secondary terminal pair.")
         if reference.equipment_id != source_id:
             raise ValueError("PT/CVT source identity does not match source_terminal identity.")
         source = self._network.get_by_identity(source_id)
@@ -613,6 +621,13 @@ class MeasurementChannelService:
         source_type = str(getattr(channel.source, "element_type", type(channel.source).__name__)).strip().upper()
         roles = {"PT": {"secondary_a", "secondary_b"}, "CVT": {"X1", "X2"}}
         reference = channel.source_terminal
+        return_reference = channel.secondary_terminal
+        if not isinstance(return_reference, EndpointReference):
+            raise ValueError("PT/CVT voltage channel must retain its complementary return terminal.")
+        if return_reference.equipment_type != reference.equipment_type or return_reference.equipment_id != reference.equipment_id:
+            raise ValueError("PT/CVT voltage input pair must belong to one physical instrument.")
+        if {reference.terminal_role, return_reference.terminal_role} != roles[source_type]:
+            raise ValueError("PT/CVT voltage channel must retain both complementary secondary terminals.")
         if source_type not in roles or not isinstance(reference, EndpointReference):
             raise ValueError("Voltage channel source must be an authoritative PT/CVT terminal.")
         if reference.terminal_role not in roles[source_type] or reference.equipment_id != getattr(channel.source, "id", None):
@@ -772,10 +787,20 @@ class MeasurementChannelService:
         signal_type = self._enum_value(MeasurementSignalType, definition.get("signal_type"), "signal_type")
         phase = self._enum_value(MeasurementPhase, definition.get("phase", MeasurementPhase.NONE.value), "phase")
         terminal = resolve_terminal_reference(context, reference)
+        secondary_data = definition.get("secondary_terminal")
+        secondary_reference = None
+        secondary_terminal = None
+        if secondary_data is not None:
+            if not isinstance(secondary_data, Mapping):
+                raise ValueError("secondary_terminal must be a canonical EndpointReference mapping.")
+            secondary_reference = self._endpoint_reference(secondary_data)
+            secondary_terminal = resolve_terminal_reference(context, secondary_reference)
         return MeasurementProvisioning.provision_channel(
             source=source,
             source_terminal=terminal,
             source_terminal_reference=reference,
+            secondary_terminal=secondary_terminal,
+            secondary_terminal_reference=secondary_reference,
             channel_id=channel_id,
             signal_type=signal_type,
             name=str(definition.get("name", "")),
@@ -835,6 +860,10 @@ class MeasurementChannelService:
             "name": channel.name,
             "source": channel.source_id,
             "source_terminal": dict(source_reference.to_mapping()),
+            "secondary_terminal": (
+                dict(channel.secondary_terminal.to_mapping())
+                if channel.secondary_terminal is not None else None
+            ),
             "phase": channel.phase.value,
             "unit": channel.unit,
             "nominal_value": channel.nominal_value,
