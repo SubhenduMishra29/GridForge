@@ -9825,3 +9825,41 @@ Thermal-model scope clarification:
   Thermal current calculation uses this state to suppress current for equipment
   that is actually out of service, rather than inferring conduction from current
   magnitude alone.
+
+
+GridForge V2 — Post-commit workspace projection recovery
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: fix/1326-workspace-projection-recovery
+Issue: #1326
+
+Corrections applied:
+- Post-commit workspace synchronization steps remain isolated; a failure in one
+  surface does not prevent other surfaces from attempting synchronization.
+- Failed step identifiers and exception summaries are retained in a workspace
+  health map and surfaced through the status bar. The warning is cleared only
+  when all tracked failures have reconciled, and does not clear unrelated
+  status-bar messages.
+- Added bounded Qt event-loop retries (250 ms, 1 s, 3 s; maximum three retries).
+- Retries re-read ProjectWorkspaceApplicationAdapter.state at execution time
+  and rerun only the surfaces that remain failed. They do not replay the
+  Application transition or reissue Core/Application commands.
+- A monotonically increasing workspace-sync generation invalidates queued
+  retries when a newer workspace event arrives, preventing an older retry from
+  overwriting a newer document/project projection.
+- Failures for surfaces no longer applicable to the current document are
+  discarded as obsolete; remaining failures stay visible after retry exhaustion.
+
+Architecture:
+- Application/lifecycle state remains authoritative. Retry is a UI projection
+  reconciliation only; no UI-to-Core mutation was introduced.
+- QTimer is imported through the existing ui.core.qt abstraction.
+- SLD presentation reconciliation, document tabs, canvas synchronization,
+  engineering context, previous-document interaction cleanup and properties
+  panel remain independently attempted.
+
+Verification boundary:
+- Source-level implementation and fetch-back review only. No tests, imports,
+  startup, Qt event-loop execution, GUI retry simulation, or CI were run.
+- Issue #1326 remains open until the correction is reconciled and merged into
+  main. No runtime acceptance or issue closure is claimed.
