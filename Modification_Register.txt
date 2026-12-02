@@ -10797,9 +10797,9 @@ Study Cases integration for network-wide Line/Cable data diagnostics — 2026-12
   GUI interaction, save/reopen or numerical study execution.
 
 PR #1398 reconciliation checkpoint — 2026-12-02
-- Latest comparison against main before this register update: 64 commits ahead,
+- Latest comparison against main before this register update: 65 commits ahead,
   0 behind; compare base 584e9cfee980b559e837d63d7856d42baab59e5f; branch head
-  e0fb3ddd90c78c5346ada85aaf8b4eaf8682f3e4.
+  bf3828b70b96cd8cf0807489a064ef6ca46cf2d4.
 - PR #1398 remains open and draft; GitHub reports mergeable. No merge or issue
   closure is authorized because runtime, persistence, GUI and engineering
   study acceptance have not been performed.
