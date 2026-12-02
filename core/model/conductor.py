@@ -202,6 +202,15 @@ class PhysicalConductor:
             value = getattr(self, name)
             if value is not None:
                 object.__setattr__(self, name, _finite_positive(value, name))
+        if self.distributed_thermal_profile is not None and self.cross_section_mm2 is not None:
+            declared_area_m2 = self.cross_section_mm2 * 1.0e-6
+            if not math.isclose(
+                self.distributed_thermal_profile.metallic_cross_section_m2,
+                declared_area_m2,
+                rel_tol=1.0e-3,
+                abs_tol=1.0e-12,
+            ):
+                raise ValueError("Distributed thermal metallic area must match the PhysicalConductor cross-section.")
 
     @property
     def phase_or_sequence(self) -> str:
@@ -278,6 +287,18 @@ class BranchConductorSystem:
         if len(matrix_ids) != len(set(matrix_ids)) or set(matrix_ids) != set(ids) or len(matrix_ids) != len(ids):
             raise ValueError("Impedance matrix conductor ordering must identify every physical conductor exactly once.")
         length = _finite_positive(self.length_km, "length_km")
+        for conductor in conductors:
+            profile = conductor.distributed_thermal_profile
+            if profile is not None and not math.isclose(
+                profile.total_length_m,
+                length * 1000.0,
+                rel_tol=1.0e-6,
+                abs_tol=1.0e-4,
+            ):
+                raise ValueError(
+                    f"Distributed thermal segment lengths for conductor {conductor.conductor_id!r} "
+                    "must sum to the owning branch conductor-system length."
+                )
         size = len(matrix_ids)
 
         def normalize_matrix(matrix: Any, name: str) -> tuple[tuple[complex, ...], ...]:
