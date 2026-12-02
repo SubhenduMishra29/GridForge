@@ -896,7 +896,7 @@ class TransientNetworkSolver:
             tap = float(transformer.tap) * np.exp(1j * float(transformer.shift))
             charging = 0.5j * float(transformer.b_pu)
             result[branch_id] = (
-                ((y + charging) / (abs(tap) ** 2)) * vf - (y / np.conjugate(tap)) * vt,
+                (y / (abs(tap) ** 2) + charging) * vf - (y / np.conjugate(tap)) * vt,
                 -(y / tap) * vf + (y + charging) * vt,
             )
         return result
