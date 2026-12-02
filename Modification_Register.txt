@@ -9766,3 +9766,62 @@ Verification boundary:
   were run, consistent with the requested workflow.
 - PR review and main-branch integration remain pending.
 ======================================================================
+
+
+GridForge V2 — Physical conductor thermal model for transient playback
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/833-conductor-thermal-model
+Issue: #833
+
+Correction:
+- Added explicit per-conductor thermal properties: 20 C resistance, resistance
+  temperature coefficient, thermal capacity per metre, external diameter,
+  emissivity, solar absorptivity and initial conductor temperature.
+- Added explicit ambient boundary conditions: ambient temperature, convective
+  heat-transfer coefficient and solar irradiance.
+- Implemented a bounded sub-stepped per-metre heat balance with Joule heating,
+  solar gain, convection and Stefan-Boltzmann radiation.
+- Preserved BranchConductorSystem through Power Flow preparation into the
+  detached transient network snapshot.
+- Passed the thermal environment and declared per-unit bases through
+  Application preparation and the transient runtime.
+- Integrated temperature trajectories from recorded branch-current samples.
+  Event-boundary intervals use pre-event current; conductor temperature remains
+  continuous across switching discontinuities.
+- Only explicitly parameterized A/B/C phase conductors are calculated. The
+  positive-sequence solver does not calculate neutral, PE, screen or pilot
+  currents; those channels remain explicitly unavailable.
+- Added Application temperature signals, archive schema v7 with v1-v6
+  backward defaults, and persisted the optional thermal environment in
+  transient Study Case configuration.
+
+Physical boundary:
+- Per-unit current is converted using the declared power base and FROM-bus
+  voltage base. Balanced positive-sequence RMS phase current is applied to
+  each explicit A/B/C phase conductor.
+- Missing conductor thermal data or ambient boundary conditions never result
+  in assumed temperatures.
+
+Verification:
+- Source-level implementation review only. No tests, CI, numerical cases or
+  GUI playback acceptance were run.
+======================================================================
+
+Thermal-model scope clarification:
+- The first implementation is one-way electrical-to-thermal post-processing. It
+  uses temperature-adjusted resistance in the heat balance but does not feed
+  conductor temperature back into the electrical network impedance solve.
+- The positive-sequence model requires exactly one explicit A, B and C phase
+  conductor per thermally modelled branch. Parallel bundles need a dedicated
+  current-sharing model; neutral/PE/screen/pilot currents are not inferred.
+- Transformer winding/oil/hotspot thermal channels remain explicitly
+  unavailable pending a separate transformer thermal model.
+- Temperature is a lumped, uniform per-branch/conductor state. Axial
+  temperature gradients and spatially varying weather inputs are explicitly
+  unavailable; this scalar channel is not presented as a resolved line gradient.
+- AlgebraicNetworkSolution now carries exact per-sample equipment in-service
+  states (archive schema v8; schema v1-v7 restore an empty compatibility map).
+  Thermal current calculation uses this state to suppress current for equipment
+  that is actually out of service, rather than inferring conduction from current
+  magnitude alone.
