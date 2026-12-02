@@ -87,13 +87,15 @@ class BranchConductorConfigurationEditor(QWidget):
         inventory_actions_layout.addWidget(self._add_conductor)
         inventory_actions_layout.addWidget(self._remove_conductor)
         form.addRow(inventory_actions)
-        self._controls["thermal_parameters"] = QPlainTextEdit(self)
-        self._controls["thermal_parameters"].setObjectName("BranchConductor_thermal_parameters")
-        self._controls["thermal_parameters"].setPlaceholderText(
-            "Optional JSON object keyed by conductor ID; each value must contain the complete Core thermal parameter set."
-        )
-        self._controls["thermal_parameters"].setMaximumHeight(90)
-        form.addRow("Optional explicit thermal parameters by conductor ID", self._controls["thermal_parameters"])
+        self._controls["thermal_parameters"] = QTableWidget(self)
+        self._controls["thermal_parameters"].setObjectName("BranchConductorThermalParametersGrid")
+        self._controls["thermal_parameters"].setColumnCount(8)
+        self._controls["thermal_parameters"].setHorizontalHeaderLabels([
+            "Conductor ID", "R20 (Ω/km)", "α (/°C)", "Capacity (J/m·°C)",
+            "Diameter (m)", "Emissivity", "Solar absorptivity", "Initial temp (°C)"
+        ])
+        self._controls["thermal_parameters"].setMinimumHeight(130)
+        form.addRow("Optional explicit per-conductor thermal parameters", self._controls["thermal_parameters"])
 
         self._controls["matrix_conductor_ids"] = QPlainTextEdit(self)
         self._controls["matrix_conductor_ids"].setObjectName("BranchConductor_matrix_conductor_ids")
@@ -155,12 +157,18 @@ class BranchConductorConfigurationEditor(QWidget):
         material = QComboBox(table)
         material.addItems(["", "COPPER", "ALUMINIUM", "ALUMINIUM_ALLOY", "STEEL", "OTHER"])
         table.setCellWidget(row, 3, material)
+        thermal = self._controls["thermal_parameters"]
+        thermal_row = thermal.rowCount()
+        thermal.insertRow(thermal_row)
+        for column in range(8):
+            thermal.setItem(thermal_row, column, QTableWidgetItem(""))
 
     def _remove_conductor_row(self) -> None:
         table = self._controls["conductors"]
         row = table.currentRow()
         if row >= 0:
             table.removeRow(row)
+            self._controls["thermal_parameters"].removeRow(row)
 
     def _load_conductor_inventory(self, conductors: Any) -> None:
         table = self._controls["conductors"]
@@ -183,20 +191,26 @@ class BranchConductorConfigurationEditor(QWidget):
                 table.setItem(row, column, QTableWidgetItem("" if value is None else str(value)))
             table.cellWidget(row, 1).setCurrentText(str(values[1]))
             table.cellWidget(row, 3).setCurrentText(str(values[3]))
+            thermal = self._controls["thermal_parameters"]
+            thermal_values = conductor.get("thermal_parameters") or {}
+            thermal_row = thermal.rowCount() - 1
+            thermal.setItem(thermal_row, 0, QTableWidgetItem(str(values[0])))
+            thermal_fields = (
+                "resistance_20c_ohm_per_km", "resistance_temp_coefficient_per_c",
+                "thermal_capacity_j_per_m_c", "outside_diameter_m", "emissivity",
+                "solar_absorptivity", "initial_temperature_c",
+            )
+            for column, field in enumerate(thermal_fields, start=1):
+                value = thermal_values.get(field) if isinstance(thermal_values, Mapping) else None
+                thermal.setItem(thermal_row, column, QTableWidgetItem("" if value is None else str(value)))
 
     def _read_conductor_inventory(self) -> list[dict[str, Any]]:
         table = self._controls["conductors"]
+        thermal_table = self._controls["thermal_parameters"]
         if table.rowCount() == 0:
             raise ValueError("At least one physical conductor row is required.")
-        try:
-            thermal_raw = self._controls["thermal_parameters"].toPlainText().strip()
-            thermal_by_id = json.loads(thermal_raw) if thermal_raw else {}
-        except json.JSONDecodeError as exc:
-            raise ValueError(
-                f"Thermal parameter JSON is invalid at line {exc.lineno}, column {exc.colno}."
-            ) from exc
-        if not isinstance(thermal_by_id, Mapping):
-            raise ValueError("Thermal parameters must be a JSON object keyed by conductor ID.")
+        if thermal_table.rowCount() != table.rowCount():
+            raise ValueError("Thermal parameter rows are not aligned with the physical conductor inventory.")
         conductors: list[dict[str, Any]] = []
         identities: set[str] = set()
         for row in range(table.rowCount()):
@@ -231,12 +245,33 @@ class BranchConductorConfigurationEditor(QWidget):
                     record[field] = value
                 else:
                     record[field] = None
-            if conductor_id in thermal_by_id:
-                record["thermal_parameters"] = thermal_by_id[conductor_id]
+            thermal_row = thermal_table.item(row, 0)
+            if thermal_row is None or thermal_row.text().strip() != conductor_id:
+                raise ValueError(f"Thermal parameter row {row + 1} does not match conductor ID {conductor_id}.")
+            thermal_fields = (
+                "resistance_20c_ohm_per_km", "resistance_temp_coefficient_per_c",
+                "thermal_capacity_j_per_m_c", "outside_diameter_m", "emissivity",
+                "solar_absorptivity", "initial_temperature_c",
+            )
+            raw_thermal = [
+                thermal_table.item(row, column).text().strip()
+                if thermal_table.item(row, column) is not None else ""
+                for column in range(1, 8)
+            ]
+            if any(raw_thermal):
+                if not all(raw_thermal):
+                    raise ValueError(f"Thermal parameters for {conductor_id} must be either all supplied or all blank.")
+                thermal_values: dict[str, float] = {}
+                for field, raw in zip(thermal_fields, raw_thermal):
+                    try:
+                        value = float(raw)
+                    except ValueError as exc:
+                        raise ValueError(f"{field} for conductor {conductor_id} must be numeric.") from exc
+                    if not math.isfinite(value):
+                        raise ValueError(f"{field} for conductor {conductor_id} must be finite.")
+                    thermal_values[field] = value
+                record["thermal_parameters"] = thermal_values
             conductors.append(record)
-        unknown = set(thermal_by_id) - identities
-        if unknown:
-            raise ValueError("Thermal parameters reference unknown conductor IDs: " + ", ".join(sorted(str(x) for x in unknown)))
         return conductors
 
     def _set_shunt_enabled(self, enabled: bool) -> None:
@@ -365,7 +400,7 @@ class BranchConductorConfigurationEditor(QWidget):
         if configuration is None:
             self._controls["length_km"].clear()
             self._controls["conductors"].setRowCount(0)
-            self._controls["thermal_parameters"].clear()
+            self._controls["thermal_parameters"].setRowCount(0)
             self._controls["matrix_conductor_ids"].clear()
             self._controls["source_reference"].clear()
             self._series_grid.clear()
