@@ -65,7 +65,9 @@ from .insertion_commands import (
 )
 from .connection_commands import (
     CONNECT_TERMINAL, DISCONNECT_TERMINAL, RECONNECT_TERMINAL,
+    REPLACE_BRANCH_ENDPOINTS,
     ConnectTerminalCommand, DisconnectTerminalCommand, ReconnectTerminalCommand,
+    ReplaceBranchEndpointsCommand,
 )
 from .sld_commands import (
     SET_SLD_NODE_POSITION, SET_SLD_NODE_POSITIONS, SET_SLD_NODE_TRANSFORMS, ADD_SLD_NODE, REMOVE_SLD_NODE,
