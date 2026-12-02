@@ -39,7 +39,7 @@ from ui.core.action_definition import ActionDefinition
 from ui.core.action_catalog import build_action_definitions, surface_action_definitions
 from ui.core.tool_manager import ToolManager
 from ui.bootstrap.presentation_bootstrap import PresentationBootstrap
-from ui.core.qt import QApplication, QFileDialog, QMessageBox, QWidget, QGraphicsView, QVBoxLayout, QTabWidget
+from ui.core.qt import QApplication, QFileDialog, QMessageBox, QWidget, QGraphicsView, QVBoxLayout, QTabWidget, QTimer
 from ui.events.sld_update_coordinator import SLDUpdateCoordinator
 from ui.events.update_boundary import UIUpdateBoundary
 from ui.lifecycle import UILifecycle
@@ -1647,18 +1647,44 @@ def _build_application_impl(
                 comparison_viewport.set_reconciliation_diagnostics(diagnostics)
         return snapshot
 
-    def _attempt_workspace_sync_step(step: str, operation: Callable[[], None], change: ProjectWorkspaceChanged) -> None:
+    # Post-commit workspace projections are recoverable, but never replay the
+    # committed Application transition. A retry always reads the current
+    # lifecycle state and is invalidated by any newer workspace event.
+    workspace_sync_generation = 0
+    workspace_sync_failures: dict[str, str] = {}
+    workspace_sync_max_retries = 3
+    workspace_sync_retry_delays_ms = (250, 1000, 3000)
+
+    def _publish_workspace_sync_health() -> None:
+        status_bar = window.statusBar()
+        if workspace_sync_failures:
+            failed = ", ".join(sorted(workspace_sync_failures))
+            status_bar.showMessage(
+                "Workspace projection needs reconciliation: " + failed
+            )
+        else:
+            status_bar.clearMessage()
+
+    def _attempt_workspace_sync_step(
+        step: str,
+        operation: Callable[[], None],
+        change: ProjectWorkspaceChanged,
+    ) -> bool:
         try:
             operation()
-        except Exception:
+        except Exception as exc:
+            workspace_sync_failures[step] = f"{type(exc).__name__}: {exc}"
             logging.getLogger(__name__).exception(
                 "Project workspace projection step failed: operation=%s project_id=%s step=%s",
                 change.operation,
                 change.project_id,
                 step,
             )
+            return False
+        workspace_sync_failures.pop(step, None)
+        return True
 
-    def handle_project_workspace_changed(change: ProjectWorkspaceChanged) -> None:
+    def _workspace_sync_operations(change: ProjectWorkspaceChanged) -> tuple[tuple[str, Callable[[], None]], ...]:
         document = change.state.document
         project = change.state.project
         next_document_id = document.document_id if isinstance(document, SLDDocument) else None
@@ -1675,11 +1701,6 @@ def _build_application_impl(
                 or current_context.project_id != getattr(project, "project_id", None)
                 or change.operation == "replace_document"
             ):
-                # Run only after the document transition commits. For an
-                # in-project document change, retain the current realization
-                # until the complete next snapshot can reconcile it incrementally.
-                # Crossing project boundaries still clears all project-owned
-                # graphics before the new document is surfaced.
                 next_project_id = getattr(project, "project_id", None)
                 if (
                     current_context.project_id is not None
@@ -1703,22 +1724,6 @@ def _build_application_impl(
                 selected_ids=tuple(str(value) for value in canvas_composition.selection_manager.get_selected_ids()),
             )
 
-        # These are independent projection steps after the Application transition
-        # commits. A failure in one step must not prevent the remaining surfaces
-        # from attempting to synchronize to the authoritative workspace state.
-        _attempt_workspace_sync_step("previous canvas document state", clear_previous_canvas_state, change)
-        _attempt_workspace_sync_step("engineering context", update_context, change)
-        if isinstance(document, SLDDocument):
-            _attempt_workspace_sync_step("SLD presentation reconciliation", sld_controller.reconcile_presentation, change)
-
-        # The adapter's presentation-activation bridge already adopted this
-        # document (or None on close) before publishing the committed change.
-        # Do not call set_sld_document() again here: it is a transactional
-        # participant with rollback semantics, not a post-commit projection.
-
-        _attempt_workspace_sync_step("SLD document tabs", workspace_surface_host.refresh_sld_document_tabs, change)
-        _attempt_workspace_sync_step("canvas synchronization", synchronize_canvas, change)
-
         def update_properties_panel() -> None:
             properties_panel = panels_plugin.get_panel("properties")
             if isinstance(document, SLDDocument):
@@ -1730,7 +1735,65 @@ def _build_application_impl(
                 if callable(clear_annotations):
                     clear_annotations()
 
-        _attempt_workspace_sync_step("properties panel", update_properties_panel, change)
+        operations: list[tuple[str, Callable[[], None]]] = [
+            ("previous canvas document state", clear_previous_canvas_state),
+            ("engineering context", update_context),
+        ]
+        if isinstance(document, SLDDocument):
+            operations.append(("SLD presentation reconciliation", sld_controller.reconcile_presentation))
+        # The adapter's presentation-activation bridge already adopted this
+        # document (or None on close) before publishing the committed change.
+        # Do not call set_sld_document() here: it is a transactional participant.
+        operations.extend((
+            ("SLD document tabs", workspace_surface_host.refresh_sld_document_tabs),
+            ("canvas synchronization", synchronize_canvas),
+            ("properties panel", update_properties_panel),
+        ))
+        return tuple(operations)
+
+    def _run_workspace_sync(
+        change: ProjectWorkspaceChanged,
+        generation: int,
+        retry_number: int,
+    ) -> None:
+        failed = False
+        for step, operation in _workspace_sync_operations(change):
+            if not _attempt_workspace_sync_step(step, operation, change):
+                failed = True
+        _publish_workspace_sync_health()
+        if not failed or retry_number >= workspace_sync_max_retries:
+            return
+
+        delay = workspace_sync_retry_delays_ms[retry_number]
+
+        def retry_from_authoritative_state() -> None:
+            if generation != workspace_sync_generation:
+                return
+            current_state = project_workspace_adapter.state
+            current_project = current_state.project
+            current_project_id = (
+                current_project.project_id
+                if current_project is not None
+                else change.project_id
+            )
+            retry_change = ProjectWorkspaceChanged(
+                operation=change.operation,
+                state=current_state,
+                project_id=current_project_id,
+            )
+            # The Application transition is already committed. Reconcile
+            # projections from the latest adapter state; never replay commands.
+            _run_workspace_sync(retry_change, generation, retry_number + 1)
+
+        QTimer.singleShot(delay, retry_from_authoritative_state)
+
+    def handle_project_workspace_changed(change: ProjectWorkspaceChanged) -> None:
+        nonlocal workspace_sync_generation
+        workspace_sync_generation += 1
+        generation = workspace_sync_generation
+        workspace_sync_failures.clear()
+        _publish_workspace_sync_health()
+        _run_workspace_sync(change, generation, 0)
 
     project_workspace_adapter.subscribe(handle_project_workspace_changed)
 
