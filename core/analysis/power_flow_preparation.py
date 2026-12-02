@@ -82,6 +82,12 @@ class PreparedTransformer:
                 raise TypeError("Prepared transformer applicability_manifest must be a TransformerModelApplicabilityManifest.")
             if self.applicability_manifest.equipment_id != self.branch_id:
                 raise ValueError("Prepared transformer applicability identity must match branch_id.")
+            configuration = self.applicability_manifest.source_configuration
+            if (
+                configuration.get("from_bus_id") != self.from_bus_id
+                or configuration.get("to_bus_id") != self.to_bus_id
+            ):
+                raise ValueError("Prepared transformer applicability endpoint evidence must match its detached branch endpoints.")
         for value, name in ((self.r_pu, "r_pu"), (self.x_pu, "x_pu"), (self.b_pu, "b_pu"), (self.tap, "tap"), (self.shift, "shift")):
             if not math.isfinite(float(value)):
                 raise ValueError(f"Prepared transformer {name} must be finite.")
