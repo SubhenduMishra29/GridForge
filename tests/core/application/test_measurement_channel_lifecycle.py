@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
 from core.application.project import ProjectContext
 from core.application.services.measurement_channel_service import MeasurementChannelService
+from core.model import EndpointReference, EquipmentType, PT
+from core.measurement.measurement_channel import MeasurementPhase
 from core.network.network import Network
 
 
@@ -74,3 +78,37 @@ def test_measurement_activation_rollback_restores_exact_previous_registry():
     # Compensation is intentionally safe to repeat.
     rollback()
     assert service.snapshot_state()[4] is before[4]
+
+
+
+def test_live_pt_source_withdrawal_is_rejected_before_sample_publication():
+    service = MeasurementChannelService()
+    context = _context("project-live-pt")
+    network = Network()
+    instrument = PT("VT-LIVE-WITHDRAWAL")
+    network.add_potential_transformer(instrument)
+    service.activate(context, network, (), generation=11)
+
+    channel = SimpleNamespace(
+        source=instrument,
+        source_id=instrument.id,
+        phase=MeasurementPhase.AN,
+        source_terminal=EndpointReference.terminal(
+            equipment_type=EquipmentType.PT,
+            equipment_id=instrument.id,
+            terminal_role="secondary_a",
+        ),
+        secondary_terminal=EndpointReference.terminal(
+            equipment_type=EquipmentType.PT,
+            equipment_id=instrument.id,
+            terminal_role="secondary_b",
+        ),
+    )
+
+    # The canonical Network membership check succeeds while the instrument is
+    # registered; withdrawing it must invalidate the live measurement source.
+    assert network.get_by_identity(instrument.id) is instrument
+    network.remove_potential_transformer(instrument)
+
+    with pytest.raises(PermissionError, match="no longer the canonical instrument"):
+        service._validate_live_voltage_source(channel)
