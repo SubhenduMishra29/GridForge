@@ -65,3 +65,12 @@ def test_pt_cvt_shunt_command_rejects_duplicate_or_unsupported_conductor_roles()
         _shunt_command(primary_conductor_role_b="A")
     with pytest.raises(ValueError, match="A, B, C or N"):
         _shunt_command(primary_conductor_role_b="PE")
+
+
+def test_pt_cvt_shunt_command_rejects_partial_roles_without_arrangement():
+    with pytest.raises(ValueError, match="supplied together"):
+        _shunt_command(
+            primary_connection_arrangement=None,
+            primary_conductor_role_a="A",
+            primary_conductor_role_b=None,
+        )
