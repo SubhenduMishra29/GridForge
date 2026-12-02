@@ -10192,3 +10192,30 @@ Verification boundary:
 - No tests, imports, startup-failure injection, recovery-shell runtime,
   repeated-disposal checks, event-bus subscriber-count checks, Qt destruction
   checks, or CI were run.
+
+
+
+GridForge V2 — Contextual startup cleanup failure reporting
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: fix/1325-contextual-startup-cleanup-errors
+Issue: #1325
+
+Correction:
+- _invoke_cleanup records each secondary failure with an explicit operation
+  and resource label while continuing through the remaining cleanup actions.
+- Startup-failure cleanup emits one structured error entry per failed action,
+  including the operation context and original exception traceback.
+- Cleanup logging is itself guarded so a failing logging handler cannot mask
+  the original startup exception re-raised by build_application().
+- Normal shutdown retains best-effort cleanup and reports collected failures
+  through a BaseExceptionGroup; original exceptions carry cleanup-operation
+  notes and remain the grouped causes.
+- Covers UIUpdateBoundary, Control/Protection workspaces, window, SLD
+  controller, splash, lifecycle/project adapter, Application studies,
+  dashboard and plugin hosts.
+
+Verification boundary:
+- Static source inspection, fetch-back and branch comparison only.
+- No tests, injected multi-cleanup-failure scenario, startup exception
+  preservation runtime check, imports, or CI were run.
