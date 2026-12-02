@@ -86,7 +86,10 @@ class PowerFlowOperatingPointSnapshot:
             for value in values:
                 if isinstance(value, bool) or not isinstance(value, (int, float)):
                     raise ValueError(f"{field_name} must contain numeric values.")
-                number = float(value)
+                try:
+                    number = float(value)
+                except (OverflowError, ValueError) as exc:
+                    raise ValueError(f"{field_name} value is outside the supported numeric range.") from exc
                 if not math.isfinite(number) or (positive and number <= 0.0):
                     raise ValueError(f"{field_name} contains an invalid numeric value.")
                 result.append(number)
