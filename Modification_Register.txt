@@ -11326,3 +11326,50 @@ Verification boundary:
 - Test not executed. No actual project-package save/reopen, GUI, transaction
   or solver validation performed.
 - PR #1428 remains draft; issue #1384 remains open.
+
+
+GridForge V2 — explicit two-terminal PT/CVT voltage-channel contract
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/1384-phase-aware-pt-cvt-shunt
+Issue: #1384 — OPEN
+
+Implementation:
+- Extended Core MeasurementChannel with an optional immutable secondary_terminal
+  EndpointReference. For PT/CVT voltage channels this is the complementary
+  return-side terminal; source_terminal remains the explicitly designated
+  positive/reference-side terminal.
+- MeasurementProvisioning now accepts both resolved Core Terminal objects and
+  canonical EndpointReference values, verifies ownership by the same PT/CVT,
+  rejects duplicate or mixed-equipment references, and requires the exact
+  complementary PT secondary_a/secondary_b or CVT X1/X2 pair.
+- Application MeasurementChannelService now requires secondary_terminal in
+  PT/CVT voltage definitions, resolves both references through the canonical
+  project endpoint resolver, verifies the complete pair, and persists both
+  references in channel definitions.
+- Added Core provisioning regression coverage for valid PT and CVT pairs,
+  missing return terminal, duplicate terminal and foreign-equipment pairing.
+- Existing CT channels remain single-terminal channels; temperature channels
+  are not changed. No CT polarity or current-source semantics were altered.
+
+Files:
+- core/measurement/measurement_channel.py
+- core/measurement/measurement_provisioning.py
+- core/application/services/measurement_channel_service.py
+- tests/core/measurement/test_voltage_secondary_pair_provisioning.py
+- Modification_Register.txt
+
+Engineering contract:
+- The voltage channel is a differential measurement across the explicitly
+  ordered source_terminal and secondary_terminal. Existing channel polarity
+  remains the channel-level sign convention; no polarity is inferred from
+  terminal names, wiring geometry or instrument nameplate.
+- This does not yet create secondary SimpleWire connectivity or a relay input.
+  Secondary wiring continuity, terminal-to-channel binding, and consumer
+  association remain explicit follow-on work.
+
+Verification boundary:
+- Source and regression test committed and fetched back from GitHub.
+- Tests/imports and actual Application activation/serialization round-trip were
+  not executed. No GUI, real project save/reopen, or solver validation done.
+- PR #1428 remains draft and issue #1384 remains open.
