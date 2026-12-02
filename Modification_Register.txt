@@ -11489,3 +11489,22 @@ Verification boundary:
 - Changes committed and fetched back from GitHub. Tests/imports and live
   project-transition execution were not run. PR #1428 and issue #1384 remain
   open; no merge or closure.
+
+GridForge V2 — authenticate PT/CVT sample before live topology resolution
+Date: 2026-12-02
+Issue: #1384 — OPEN
+
+Ingress ordering correction:
+- Reordered the PT/CVT live-source association check so project/generation,
+  trusted-clock and producer-attestation checks complete before the live
+  Core topology resolver is invoked.
+- The resolver still runs before MeasurementChannel mutation and before
+  protection/sample-published callbacks. An unauthenticated producer can no
+  longer trigger the more expensive live topology-resolution path.
+- Authenticated unavailable transitions remain exempt from available-source
+  topology validation so loss-of-source events can be reported.
+
+Verification boundary:
+- Source committed and fetched back from GitHub. No tests, imports, live
+  acquisition, GUI, project save/reopen or solver validation performed.
+- PR #1428 remains draft; issue #1384 remains open.
