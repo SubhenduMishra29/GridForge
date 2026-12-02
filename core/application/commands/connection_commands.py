@@ -114,4 +114,9 @@ class DisconnectTerminalCommand(Command):
         super().__init__(command_type=DISCONNECT_TERMINAL, payload={"terminal": terminal, "expected_target": expected_target}, command_id=command_id or uuid4(), correlation_id=correlation_id, causation_id=causation_id)
 
 
-__all__ = ["CONNECT_TERMINAL", "DISCONNECT_TERMINAL", "RECONNECT_TERMINAL", "ConnectTerminalCommand", "DisconnectTerminalCommand", "ReconnectTerminalCommand"]
+__all__ = [
+    "CONNECT_TERMINAL", "DISCONNECT_TERMINAL", "RECONNECT_TERMINAL",
+    "REPLACE_BRANCH_ENDPOINTS", "ConnectTerminalCommand",
+    "DisconnectTerminalCommand", "ReconnectTerminalCommand",
+    "ReplaceBranchEndpointsCommand",
+]
