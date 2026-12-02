@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from typing import Any
+from collections.abc import Mapping
 
 from ui.core.qt import QComboBox, QFormLayout, QGroupBox, QLabel, QMessageBox, QPushButton, QVBoxLayout, QWidget
 from ui.projection.projection_state import ProjectionState
@@ -69,10 +70,10 @@ class BranchEndpointReplacementPanel(QWidget):
 
     @staticmethod
     def _bus_reference(raw: Any) -> EndpointReference | None:
-        if not isinstance(raw, dict) or raw.get("kind") != "bus":
+        if not isinstance(raw, Mapping) or raw.get("kind") != "bus":
             return None
         endpoint = raw.get("endpoint", raw)
-        if not isinstance(endpoint, dict) or endpoint.get("kind") != "bus":
+        if not isinstance(endpoint, Mapping) or endpoint.get("kind") != "bus":
             return None
         bus_id = endpoint.get("object_id")
         attachment_id = endpoint.get("attachment_id")
@@ -152,7 +153,7 @@ class BranchEndpointReplacementPanel(QWidget):
         endpoint_projection = attributes.get("branch_endpoint_references") or {}
         for role in ("FROM", "TO"):
             state = endpoint_projection.get(role) or {}
-            if state.get("status") != "resolved" or not isinstance(state.get("reference"), dict):
+            if state.get("status") != "resolved" or not isinstance(state.get("reference"), Mapping):
                 self._status.setText(f"Current {role} endpoint is not uniquely resolved in Simple Wire topology; replacement is blocked.")
                 return
         expected_from = attributes.get("from_endpoint") or attributes.get("endpoint_from_id")
