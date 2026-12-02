@@ -324,8 +324,8 @@ def _build_application_impl(
     )
     resources["canvas_composition"] = canvas_composition
     control_workspace = ControlWorkspace(application=gridforge_application, controller=controller, selection_manager=canvas_preparation.selection_manager, parent=None)
-    protection_workspace = ProtectionWorkspace(application=gridforge_application, selection_manager=canvas_preparation.selection_manager, parent=None)
     resources["control_workspace"] = control_workspace
+    protection_workspace = ProtectionWorkspace(application=gridforge_application, selection_manager=canvas_preparation.selection_manager, parent=None)
     resources["protection_workspace"] = protection_workspace
     sld_tool_definitions = contextual_tool_definitions(
         tool_manager.get_tool_ids(),
@@ -2323,6 +2323,8 @@ def recover_application_shell(
             engineering_plugin_host=current_resources.get("engineering_plugin_host"),
             motor_dynamics_dashboard=current_resources.get("motor_dynamics_dashboard"),
             application=current_resources.get("application") if isinstance(current_resources.get("application"), Application) else None,
+            control_workspace=current_resources.get("control_workspace") if isinstance(current_resources.get("control_workspace"), ControlWorkspace) else None,
+            protection_workspace=current_resources.get("protection_workspace") if isinstance(current_resources.get("protection_workspace"), ProtectionWorkspace) else None,
         )
     except BaseException:
         logging.getLogger(__name__).exception(
@@ -2341,7 +2343,19 @@ def main() -> int:
     if not isinstance(motor_dynamics_dashboard, MotorTelemetryDashboardWidget):
         raise RuntimeError("Motor Dynamics dashboard was not retained by the composition root.")
     try: return int(app.exec())
-    finally: _shutdown_components(ui_lifecycle=ui_lifecycle, workspace_controller=workspace_controller, ui_update_boundary=ui_update_boundary, plugin_manager=plugin_manager, engineering_plugin_host=engineering_plugin_host, motor_dynamics_dashboard=motor_dynamics_dashboard, application=getattr(window, "_gridforge_resources", {}).get("application"))
+    finally:
+        resources = getattr(window, "_gridforge_resources", {})
+        _shutdown_components(
+            ui_lifecycle=ui_lifecycle,
+            workspace_controller=workspace_controller,
+            ui_update_boundary=ui_update_boundary,
+            plugin_manager=plugin_manager,
+            engineering_plugin_host=engineering_plugin_host,
+            motor_dynamics_dashboard=motor_dynamics_dashboard,
+            application=resources.get("application") if isinstance(resources.get("application"), Application) else None,
+            control_workspace=resources.get("control_workspace") if isinstance(resources.get("control_workspace"), ControlWorkspace) else None,
+            protection_workspace=resources.get("protection_workspace") if isinstance(resources.get("protection_workspace"), ProtectionWorkspace) else None,
+        )
 
 
 if __name__ == "__main__": raise SystemExit(main())
