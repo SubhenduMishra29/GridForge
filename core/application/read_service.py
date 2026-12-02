@@ -304,7 +304,20 @@ class NetworkReadService(ReadService):
             )
             for connection in self._network.connectivity.connections
         )
-        return NetworkReadModel(elements=tuple(elements), simple_wires=simple_wires)
+        bus_attachment_candidates = tuple(
+            {
+                "kind": "bus",
+                "object_id": str(bus.id),
+                "attachment_id": f"attachment-{index}",
+            }
+            for bus in self._network.buses
+            for index in range(9)
+        )
+        return NetworkReadModel(
+            elements=tuple(elements),
+            simple_wires=simple_wires,
+            bus_attachment_candidates=bus_attachment_candidates,
+        )
     def element(self, element_type: str, object_id: str) -> ElementReadModel:
         """Return one NETWORK-domain element read model.
 
