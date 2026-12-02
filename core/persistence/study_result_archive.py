@@ -55,7 +55,7 @@ from core.solver.short_circuit.result import (
 
 
 ARCHIVE_FORMAT = "GridForgeStudyResult"
-ARCHIVE_SCHEMA_VERSION = 8
+ARCHIVE_SCHEMA_VERSION = 9
 
 
 class StudyResultArchiveError(RuntimeError):
@@ -687,6 +687,9 @@ class StudyResultArchive:
             "topology_revision": revision.topology_revision,
             "presentation_revision": revision.presentation_revision,
             "persisted_revision": revision.persisted_revision,
+            "instrumentation_revision": revision.instrumentation_revision,
+            "protection_equipment_revision": revision.protection_equipment_revision,
+            "protection_configuration_revision": revision.protection_configuration_revision,
         }
 
     @classmethod
@@ -826,10 +829,20 @@ class StudyResultArchive:
             except (ValueError, AttributeError) as exc:
                 raise StudyResultArchiveError("Persisted Study Result identity is not a valid UUID.") from exc
             revision_data = payload["source_revision"]
-            revision_fields = {
+            historical_revision_fields = {
                 "model_revision", "topology_revision",
                 "presentation_revision", "persisted_revision",
             }
+            current_revision_fields = historical_revision_fields | {
+                "instrumentation_revision",
+                "protection_equipment_revision",
+                "protection_configuration_revision",
+            }
+            revision_fields = (
+                historical_revision_fields
+                if schema_version < 9
+                else current_revision_fields
+            )
             if not isinstance(revision_data, Mapping) or set(revision_data) != revision_fields:
                 raise StudyResultArchiveError("Persisted Study Result source revision is malformed.")
             for field_name, revision_value in revision_data.items():
@@ -846,6 +859,9 @@ class StudyResultArchive:
                 topology_revision=revision_data["topology_revision"],
                 presentation_revision=revision_data["presentation_revision"],
                 persisted_revision=revision_data["persisted_revision"],
+                instrumentation_revision=revision_data.get("instrumentation_revision", 0),
+                protection_equipment_revision=revision_data.get("protection_equipment_revision", 0),
+                protection_configuration_revision=revision_data.get("protection_configuration_revision", 0),
             )
             metadata = _decode_value(payload.get("metadata", {}), schema_version=schema_version)
             if not isinstance(metadata, Mapping):
