@@ -10665,3 +10665,28 @@ Read-model candidate validation hardening — 2026-12-02
   be a Mapping with kind='bus' before validating canonical Bus/slot identity
   and uniqueness. Invalid DTO construction fails closed with a clear error.
 - Static source fetch-back only; no runtime validation performed.
+
+
+Guided Line/Cable impedance matrix editor — 2026-12-02
+- Replaced raw JSON entry for series impedance and optional shunt admittance
+  matrices with editable QTableWidget grids.
+- Matrix row/column headers use the explicit ordered conductor IDs, making
+  each complex matrix entry visibly associated with its physical conductor.
+- Each cell is entered as real, imaginary (R, X for series ohm/km; G, B for
+  shunt S/km) and is parsed into the canonical [real, imaginary] representation.
+- Added a deliberate Build/Refresh action. It validates that matrix IDs are
+  non-empty and unique, every ID exists in the conductor inventory, and the
+  matrix order includes every declared conductor exactly once before building
+  the identity-labelled grids.
+- Missing matrix cells, malformed values, non-finite values, and dimension/order
+  mismatches are rejected in the UI before Application submission. Core still
+  owns authoritative electrical validation (reciprocity, passivity, dimensions,
+  physical conductor data).
+- Shunt matrix remains explicitly optional; an unchecked shunt toggle submits
+  None and does not synthesize missing admittance data.
+- Existing conductor inventory and matrix-order inputs remain staged buffers;
+  configuration is submitted through EngineeringParameterEditor/Application.
+- Static GitHub fetch-back confirmed QTableWidget exports, matrix identity
+  headers, uniqueness/order checks, optional shunt handling and Application
+  submission. No imports, Qt runtime, GUI interaction, command execution,
+  undo/redo, save/reopen or study execution performed.
