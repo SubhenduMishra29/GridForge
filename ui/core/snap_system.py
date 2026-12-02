@@ -577,7 +577,7 @@ class SnapSystem:
         self._spatial_index.insert(item_key, (left, top, right - left, bottom - top))
         self._spatial_indexed_keys.add(item_key)
 
-    def _candidate_items_for_snap(self, scene_pos: Any, *, allow_item_hit: bool) -> tuple[Any, ...]:
+    def _candidate_items_for_snap(self, scene_pos: Any, *, allow_item_hit: bool, tolerance: float | None = None) -> tuple[Any, ...]:
         """Return nearby candidates in their original deterministic registration order."""
         if allow_item_hit:
             # A wire-start click inside a symbol may select its nearest terminal
@@ -585,7 +585,7 @@ class SnapSystem:
             candidate_keys = set(self._registered_items)
         else:
             x, y = float(scene_pos.x()), float(scene_pos.y())
-            tolerance = float(self.tolerance)
+            tolerance = float(self.tolerance if tolerance is None else tolerance)
             candidate_keys = self._spatial_index.query(
                 (x - tolerance, y - tolerance, tolerance * 2.0, tolerance * 2.0)
             )
@@ -621,6 +621,7 @@ class SnapSystem:
         allow_grid: Optional[bool] = None,
         allow_object: Optional[bool] = None,
         intent: SnapIntent | str | None = None,
+        object_tolerance: float | None = None,
     ) -> SnapResult:
         """
         Resolve the best snap candidate for a scene position.
@@ -663,6 +664,9 @@ class SnapSystem:
             raise TypeError(
                 "intent must be a SnapIntent, a supported string, or None."
             )
+        resolved_object_tolerance = self.tolerance if object_tolerance is None else float(object_tolerance)
+        self._validate_tolerance(resolved_object_tolerance)
+
         use_grid = self._resolve_bool_override(
             allow_grid,
             self.grid_enabled,
@@ -691,6 +695,7 @@ class SnapSystem:
                 self._find_object_snap(
                     scene_pos,
                     allow_item_hit=resolved_intent in {SnapIntent.WIRE_START, SnapIntent.WIRE_TARGET},
+                    tolerance=resolved_object_tolerance,
                 )
             )
 
@@ -970,6 +975,7 @@ class SnapSystem:
         scene_pos: Any,
         *,
         allow_item_hit: bool = False,
+        tolerance: float | None = None,
     ) -> Optional[SnapResult]:
         """
         Find the nearest valid object snap candidate.
@@ -981,6 +987,8 @@ class SnapSystem:
         """
         if self.scene is None:
             return None
+        effective_tolerance = self.tolerance if tolerance is None else float(tolerance)
+        self._validate_tolerance(effective_tolerance)
 
         best: Optional[tuple[float, int, SnapResult]] = None
         ambiguous_best = False
@@ -989,7 +997,7 @@ class SnapSystem:
         ordinary_candidates: list[tuple[float, int, SnapResult]] = []
         bus_shape_candidates: list[tuple[float, int, SnapResult]] = []
 
-        for item in self._candidate_items_for_snap(scene_pos, allow_item_hit=allow_item_hit):
+        for item in self._candidate_items_for_snap(scene_pos, allow_item_hit=allow_item_hit, tolerance=effective_tolerance):
             if not self._is_attached_to_active_scene(item):
                 # Do not merely skip stale snap anchors: retaining the item
                 # also retains its movement callback and terminal identity.
@@ -1017,7 +1025,7 @@ class SnapSystem:
                 item_candidates.append((distance, candidate_order, result))
                 candidate_order += 1
 
-            eligible = [entry for entry in item_candidates if entry[0] <= self.tolerance]
+            eligible = [entry for entry in item_candidates if entry[0] <= effective_tolerance]
             if isinstance(item, BusItem) and eligible:
                 nearest_distance = min(entry[0] for entry in eligible)
                 nearest = [
