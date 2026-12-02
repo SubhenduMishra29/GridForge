@@ -9990,8 +9990,12 @@ Correction:
   readable. Existing archive schema version gates are unchanged.
 
 Architecture:
-- Validation remains at the persistence boundary and does not mutate Core,
-  Application input evidence, or solver results.
+- The immutable PowerFlowOperatingPointSnapshot and
+  TransientEventScenarioItem types now enforce the same strict scalar and
+  nested-evidence rules used by archive decoding.
+- Persistence reconstructs those canonical value types before accepting
+  transient provenance; the archive boundary does not maintain a weaker,
+  separate copy of their field validation.
 - This change does not silently migrate malformed current-schema manifests.
 
 Verification boundary:
