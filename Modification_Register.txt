@@ -9861,3 +9861,41 @@ Verification:
 - Source-level implementation review only. No tests, imports, numerical
   thermal cases, CI or GUI playback acceptance were run.
 - Issue #833 remains OPEN.
+
+
+GridForge V2 — Distributed conductor thermal transient integration (partial)
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/833-distributed-conductor-thermal-model
+Issue: #833
+
+Additional correction:
+- PhysicalConductor now accepts an optional typed DistributedConductorThermalProfile.
+  A distributed profile is rejected unless the conductor also has explicit
+  ConductorThermalParameters. Its summary includes the segment lengths,
+  initial temperatures, local environmental boundaries, axial conductivity and
+  metallic cross-sectional area.
+- The transient solver now initializes and integrates configured segment
+  temperatures at every accepted electrical sample. Each segment is published
+  as a distinct sample-aligned conductor temperature channel identified by
+  branch, conductor and segment index. No spatial interpolation is used.
+- Segment-local environmental boundaries are used directly. The global
+  lumped environment is only required for conductors still using the legacy
+  lumped model. Mixed lumped/distributed inventories are handled explicitly.
+- Existing result/archive channel remains the sample-aligned scalar mapping;
+  segment identities are represented in the channel key, so existing archive
+  and Application typed-signal projection can carry the segment temperatures.
+
+Still incomplete:
+- The canonical project persistence serializer/deserializer has not yet been
+  extended to round-trip distributed profiles attached to PhysicalConductor.
+  A profile created in memory must not be considered durable across save/load.
+- No Application authoring command/property workflow exists for creating or
+  editing segment profiles.
+- No SLD segment geometry/overlay mapping or playback colour projection exists.
+- Electrical/thermal feedback remains one-way. Current is the solver's
+  balanced positive-sequence phase RMS current; bundled conductor current
+  sharing, neutral/PE/screen currents and transformer thermal models remain
+  unavailable.
+- No tests, imports, numerical thermal cases, CI or GUI playback acceptance
+  were run. Issue #833 remains OPEN.
