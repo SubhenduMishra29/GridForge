@@ -24,6 +24,7 @@ class BranchEndpointReplacementPanel(QWidget):
         self._application: Any | None = None
         self._target: ProjectionState | None = None
         self._candidates: tuple[EndpointReference, ...] = ()
+        self._awaiting_projection_refresh = False
         self._status = QLabel("Select a committed Line or Cable to replace its endpoints.", self)
         self._status.setWordWrap(True)
         group = QGroupBox("Line / Cable endpoint replacement", self)
@@ -57,6 +58,7 @@ class BranchEndpointReplacementPanel(QWidget):
 
     def set_target(self, target: ProjectionState | None) -> None:
         self._target = target
+        self._awaiting_projection_refresh = False
         kind = str(getattr(target, "display_type", "")).strip().lower() if target is not None else ""
         supported = target is not None and target.identity_kind == "element" and kind in {"line", "lines", "cable", "cables"}
         self.setVisible(bool(supported))
@@ -116,7 +118,7 @@ class BranchEndpointReplacementPanel(QWidget):
             label = self._label(reference)
             self._from_combo.addItem(label, reference)
             self._to_combo.addItem(label, reference)
-        enabled = len(self._candidates) >= 2
+        enabled = len(self._candidates) >= 2 and not self._awaiting_projection_refresh
         self._apply.setEnabled(enabled)
         if not enabled:
             self._status.setText("At least two distinct, connected Bus attachment references are required. No endpoint identity was inferred.")
@@ -136,11 +138,14 @@ class BranchEndpointReplacementPanel(QWidget):
             f"TO → {self._label(target)}\n"
             "Both branch endpoints will be replaced atomically; branch identity and conductor/electrical parameters remain unchanged."
         )
-        self._apply.setEnabled(source != target and self._target is not None and self._application is not None)
+        self._apply.setEnabled(source != target and self._target is not None and self._application is not None and not self._awaiting_projection_refresh)
 
     def _confirm_replacement(self) -> None:
         target = self._target
         application = self._application
+        if self._awaiting_projection_refresh:
+            self._status.setText("Replacement was submitted. Refresh the selected branch projection before another endpoint change.")
+            return
         if target is None or application is None:
             self._status.setText("Replacement is unavailable: no committed branch or Application runtime is selected.")
             return
@@ -202,7 +207,8 @@ class BranchEndpointReplacementPanel(QWidget):
         if not bool(getattr(result, "success", False)):
             self._status.setText("Endpoint replacement rejected; no changes committed: " + str(getattr(result, "message", "Application command failed.")))
             return
-        self._status.setText("Both endpoints replaced successfully through one Application transaction. Refresh the selected branch to review the updated topology.")
+        self._awaiting_projection_refresh = True
+        self._status.setText("Both endpoints replaced successfully through one Application transaction. Refresh or reselect this branch to load the new current endpoints; another replacement is disabled until then.")
         self._refresh_candidates()
 
 
