@@ -10531,3 +10531,21 @@ Limitations / remaining:
 - Runtime validation, command execution, rollback fault injection, undo/redo,
   persistence and solver verification were not performed.
 - PR #1398 remains draft and issue #1394 remains open.
+
+
+GridForge V2 — Register atomic Line/Cable endpoint replacement command
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/1394-branch-conductor-configuration-editor-reconciled
+Issue: #1394
+PR: #1398
+
+Correction:
+- Registered REPLACE_BRANCH_ENDPOINTS in ElectricalConnectionCommandHandlers.handlers().
+- Added the dedicated replace_branch_endpoints handler method, dispatching through the existing ElectricalConnectionService transaction path.
+- This closes a command-dispatch gap: the service supported the command, but the composition handler map previously exposed only connect, disconnect and reconnect, so normal Application command registration could not route the paired replacement intent.
+
+Verification boundary:
+- Static source inspection and GitHub fetch-back only.
+- No Application bootstrap, command dispatch, rollback, undo/redo, GUI, persistence or study runtime was executed.
+- Engineer-facing endpoint selection and impact preview remain outstanding; issue #1394 remains open.
