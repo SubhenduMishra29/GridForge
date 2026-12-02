@@ -302,7 +302,7 @@ class MeasurementChannelService:
                     )
                 elif str(getattr(channel.source, "element_type", type(channel.source).__name__)).strip().upper() in {"PT", "CVT"}:
                     self._validate_voltage_channel_definition(
-                        definition, channel, existing_channels=next_channels
+                        definition, channel, existing_channels=next_channels, network=network
                     )
                     channel.reset(
                         0.0, quality=MeasurementQuality.UNKNOWN, available=False,
@@ -616,7 +616,7 @@ class MeasurementChannelService:
 
     def _validate_voltage_channel_definition(
         self, definition: Mapping[str, Any], channel: MeasurementChannel,
-        *, existing_channels: Mapping[str, MeasurementChannel],
+        *, existing_channels: Mapping[str, MeasurementChannel], network: Network | None = None,
     ) -> None:
         """Validate PT/CVT voltage source, terminal, engineering and producer identity."""
         source_type = str(getattr(channel.source, "element_type", type(channel.source).__name__)).strip().upper()
@@ -637,11 +637,12 @@ class MeasurementChannelService:
             raise ValueError("PT/CVT secondary channels must expose VOLTAGE.")
         if channel.phase is MeasurementPhase.NONE:
             raise ValueError("PT/CVT voltage channels require an explicit phase or sequence designation.")
-        if self._network is None:
-            raise RuntimeError("PT/CVT voltage channel validation requires the active canonical Network.")
+        active_network = network if network is not None else self._network
+        if not isinstance(active_network, Network):
+            raise RuntimeError("PT/CVT voltage channel validation requires the candidate or active canonical Network.")
         # PT/CVT secondary terminals are measurement interfaces, not SimpleWire
         # endpoints. Require committed, distinct primary phase-domain conductors.
-        association = VoltageInstrumentMeasurementAssociationResolver(self._network).resolve(channel.source)
+        association = VoltageInstrumentMeasurementAssociationResolver(active_network).resolve(channel.source)
         _validate_voltage_phase_binding(association, channel.phase)
         if not isinstance(channel.unit, str) or channel.unit.strip().upper() not in {"V", "KV"}:
             raise ValueError("PT/CVT voltage channel unit must be V or kV.")
