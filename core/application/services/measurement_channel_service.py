@@ -387,11 +387,25 @@ class MeasurementChannelService:
             next_channels[channel.id] = channel
             transaction.record_undo(lambda previous=previous: self._restore_channels(previous))
             self._channels = next_channels
+            source_type = str(
+                getattr(channel.source, "element_type", type(channel.source).__name__)
+            ).strip().upper()
             return ApplicationResult.success_result(
                 value=channel.id,
-                message=f"CT secondary measurement channel created: {channel.id}",
-                metadata={"channel_id": channel.id, "source_id": channel.source_id,
-                          "terminal_role": channel.source_terminal.terminal_role},
+                message=(
+                    f"{source_type} secondary voltage measurement channel created: {channel.id}"
+                    if source_type in {"PT", "CVT"}
+                    else f"CT secondary current measurement channel created: {channel.id}"
+                ),
+                metadata={
+                    "channel_id": channel.id,
+                    "source_id": channel.source_id,
+                    "source_type": source_type,
+                    "terminal_role": channel.source_terminal.terminal_role,
+                    "signal_type": channel.signal_type.value,
+                    "phase": channel.phase.value,
+                    "unit": channel.unit,
+                },
             )
 
     def create_temperature_channel(
