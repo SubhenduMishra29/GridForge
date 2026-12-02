@@ -84,24 +84,26 @@ class ExistingRoute:
 
 
 def _endpoint_identity(value: object) -> tuple[str, ...] | None:
-    """Normalize only complete canonical endpoint descriptors."""
-    converter = getattr(value, "to_dict", None)
+    """Normalize canonical Core or SLD endpoint descriptors."""
+    converter = getattr(value, "to_dict", None) or getattr(value, "to_mapping", None)
     if callable(converter):
         value = converter()
     if not isinstance(value, Mapping):
         return value if isinstance(value, tuple) and value and all(isinstance(v, str) for v in value) else None
-    kind, node_id = value.get("kind"), value.get("node_id")
-    if kind not in {"equipment", "bus"} or not isinstance(node_id, str) or not node_id:
-        return None
-    if kind == "equipment":
-        equipment_id, role = value.get("equipment_id"), value.get("terminal_role")
+    kind = value.get("kind")
+    if kind == "bus":
+        bus_id = value.get("bus_id") or value.get("object_id")
+        attachment_id = value.get("attachment_id")
+        if not isinstance(bus_id, str) or not bus_id or not isinstance(attachment_id, str) or not attachment_id:
+            return None
+        return ("bus", bus_id, attachment_id)
+    if kind in {"equipment", "terminal"}:
+        equipment_id = value.get("equipment_id") or value.get("object_id") or value.get("node_id")
+        role = value.get("terminal_role")
         if not isinstance(equipment_id, str) or not equipment_id or not isinstance(role, str) or not role:
             return None
-        return ("equipment", node_id, equipment_id, role, str(value.get("terminal_point_id") or ""))
-    bus_id, attachment_id = value.get("bus_id"), value.get("attachment_id")
-    if not isinstance(bus_id, str) or not bus_id or not isinstance(attachment_id, str) or not attachment_id:
-        return None
-    return ("bus", node_id, bus_id, attachment_id)
+        return ("equipment", equipment_id, role)
+    return None
 
 
 def _inside(p: Point, r: Bounds) -> bool:
