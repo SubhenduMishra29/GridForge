@@ -969,8 +969,9 @@ class StudyReadService:
             isinstance(max_display_samples, bool)
             or not isinstance(max_display_samples, int)
             or max_display_samples <= 0
+            or max_display_samples > 10000
         ):
-            raise ValueError("max_display_samples must be a positive integer or None.")
+            raise ValueError("max_display_samples must be an integer from 1 through 10000 or None.")
         if count <= max_display_samples:
             return tuple(range(start_index, end_index))
         pinned = {start_index, end_index - 1}
