@@ -88,11 +88,6 @@ class ControlWorkspace(QWidget):
             canvas=self._canvas,
             canvas_refresh=self._presentation_refresh,
         )
-        self._subscriptions: list[tuple[type, Any]] = []
-        for event_type in self._coordinator.event_types:
-            application.event_bus.subscribe(event_type, self._coordinator.refresh)
-            self._subscriptions.append((event_type, self._coordinator.refresh))
-
         self._inspector.setMinimumWidth(280)
         self._inspector.setMaximumWidth(420)
         self._view.setMinimumWidth(500)
@@ -104,6 +99,11 @@ class ControlWorkspace(QWidget):
         # registry metadata and activation, not a second tool-presentation widget.
 
         self.refresh()
+
+    @property
+    def update_coordinator(self) -> ControlUpdateCoordinator:
+        """Return the single coordinator registered with the central UI boundary."""
+        return self._coordinator
 
     @property
     def canvas(self) -> ControlCanvas:
@@ -251,9 +251,6 @@ class ControlWorkspace(QWidget):
     def dispose(self) -> None:
         self.bind_instrumentation_navigator(None)
         self._interaction.clear_project_state()
-        for event_type, handler in tuple(self._subscriptions):
-            self._application.event_bus.unsubscribe(event_type, handler)
-        self._subscriptions.clear()
         try:
             self._selection_manager.selection_changed.disconnect(self._on_canonical_selection)
         except (RuntimeError, TypeError):
