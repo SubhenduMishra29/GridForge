@@ -11097,3 +11097,38 @@ Remaining:
 Verification boundary:
 - Source changes committed and fetched back from GitHub.
 - No tests, imports, Qt runtime or GUI execution performed.
+
+
+GridForge V2 — PT/CVT phase-domain validation extraction and service contracts
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/1384-phase-aware-pt-cvt-shunt
+Issue: #1384 — OPEN
+Priority: CRITICAL — SLD PT/CVT shunt insertion
+
+Implementation:
+- Extracted PT/CVT primary arrangement and endpoint-conductor proof into
+  ElectricalInsertionService._validate_shunt_primary_phase_mapping.
+- The validator enforces phase-to-phase and phase-to-neutral role semantics,
+  then requires a unique Core phase-domain node for each exact endpoint/role.
+- Missing, unsupported, or ambiguous phase mappings fail closed with explicit
+  Application validation codes.
+- Added focused service-contract tests for phase-to-phase, phase-to-neutral,
+  missing/ambiguous conductor mapping, incomplete input, and deliberately
+  unsupported phase-to-earth handling.
+- Phase-to-earth remains disabled: the existing PT/CVT Core equipment
+  creation contract requires two canonical electrical terminal endpoints.
+  A phase-domain EARTH_REFERENCE is not a substitute for a Core equipment
+  terminal. Typed earth-domain integration must be designed across equipment,
+  topology, command, transaction, projection and persistence before enabling it.
+
+Files:
+- core/application/services/electrical_insertion_service.py
+- tests/application/test_electrical_insertion_contract.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source changes committed and fetched back from GitHub.
+- Tests have been added but not executed. No import, Qt runtime, GUI,
+  transaction, persistence or solver validation has been performed.
+- Issue #1384 remains open; PR #1428 remains draft and unmerged.
