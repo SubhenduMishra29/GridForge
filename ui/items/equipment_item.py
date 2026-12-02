@@ -99,6 +99,8 @@ class EquipmentTerminalMarkerItem(QGraphicsEllipseItem):
         self.setZValue(5.0)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, True)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsFocusable, True)
+        # Keep the marker's pointer target legible at every canvas zoom level.
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
         self.setAcceptedMouseButtons(Qt.MouseButton.LeftButton)
         self.setToolTip(f"{self.equipment_id} — terminal {self.terminal_role} [{self.terminal_id}]")
 
