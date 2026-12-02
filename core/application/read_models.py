@@ -315,6 +315,8 @@ class NetworkReadModel:
         object.__setattr__(self, "elements", tuple(self.elements))
         object.__setattr__(self, "simple_wires", tuple(self.simple_wires))
         candidates = tuple(_freeze(item) for item in self.bus_attachment_candidates)
+        if any(not isinstance(item, Mapping) or item.get("kind") != "bus" for item in candidates):
+            raise TypeError("NetworkReadModel Bus attachment candidates must be Bus endpoint mappings.")
         identities = [
             (str(item.get("object_id", "")), str(item.get("attachment_id", "")))
             for item in candidates
