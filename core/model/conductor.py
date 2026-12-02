@@ -110,7 +110,7 @@ class ConductorThermalEnvironment:
     """Explicit constant ambient boundary conditions for a transient run."""
     ambient_temperature_c: float
     convective_heat_transfer_w_m2_c: float
-    solar_irradiance_w_m2: float = 0.0
+    solar_irradiance_w_m2: float
 
     def __post_init__(self) -> None:
         a, h, g = float(self.ambient_temperature_c), float(self.convective_heat_transfer_w_m2_c), float(self.solar_irradiance_w_m2)
