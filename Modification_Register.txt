@@ -10095,3 +10095,33 @@ Verification boundary:
 - No tests, imports, CI, seven-counter archive round-trip, historical fixture
   checks, malformed checksummed payload tests, or runtime verify/load/list/
   comparison/export checks ran.
+
+
+
+GridForge V2 — Protection study event Qt-thread dispatch
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: fix/1340-queue-protection-study-events
+Issue: #1340
+
+Correction:
+- ProtectionWorkspace now uses a UI-owned Qt Signal with explicit
+  QueuedConnection for StudyStarted, StudyCompleted, StudyFailed and
+  StudyCancelled events published by Application worker threads.
+- Event-bus callbacks only validate the event envelope, assign a per-study
+  monotonic sequence under a lock, and emit the queued signal; they do not
+  mutate widgets.
+- The queued receiver runs on the workspace QObject's owning Qt thread.
+- Per-study sequence tracking prevents a delayed older start from overwriting
+  a newer terminal event.
+- Active project ID and activation generation are revalidated at application
+  time, after queue delivery.
+- Disposal is idempotent, marks the workspace inactive, disconnects the
+  queued receiver, and unsubscribes all Application event handlers.
+- Core/Application remain free of Qt dependencies. Project close/load and
+  non-study event handling retain their existing refresh path.
+
+Verification boundary:
+- Static source review and fetch-back only.
+- No tests, imports, Qt runtime/thread-identity checks, queued-ordering tests,
+  project replacement tests, disposal tests, or CI were run.
