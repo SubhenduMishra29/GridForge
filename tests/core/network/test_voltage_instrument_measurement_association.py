@@ -120,3 +120,69 @@ def test_voltage_instrument_association_rejects_phase_to_neutral_role_mismatch()
             secondary_b_terminal_reference=association.secondary_b_terminal_reference,
             in_service=True, topology_revision=7,
         )
+
+
+def test_voltage_instrument_association_reconstructs_after_network_serialization_round_trip():
+    from core.model import Bus, PT
+    from core.network import (
+        Network,
+        PhaseDomainConductorNode,
+        PhaseDomainNodeKind,
+        SimpleWireConnection,
+    )
+    from core.persistence.network_serializer import deserialize_network, serialize_network
+
+    network = Network()
+    bus = Bus("BUS-1", nominal_voltage_kv=11.0)
+    network.add_bus(bus)
+    instrument = PT("VT-ROUNDTRIP", primary_a=bus, primary_b=bus)
+    network.add_potential_transformer(instrument)
+
+    bus_a = EndpointReference.bus("BUS-1", "attachment-0")
+    bus_b = EndpointReference.bus("BUS-1", "attachment-1")
+    primary_a = EndpointReference.terminal(
+        equipment_type=EquipmentType.PT,
+        equipment_id=instrument.id,
+        terminal_role="primary_a",
+    )
+    primary_b = EndpointReference.terminal(
+        equipment_type=EquipmentType.PT,
+        equipment_id=instrument.id,
+        terminal_role="primary_b",
+    )
+    network.add_simple_wire_connection(SimpleWireConnection(
+        "WIRE-PT-A",
+        TopologyEndpointReference.from_terminal(primary_a),
+        TopologyEndpointReference.from_bus(bus_a),
+    ))
+    network.add_simple_wire_connection(SimpleWireConnection(
+        "WIRE-PT-B",
+        TopologyEndpointReference.from_terminal(primary_b),
+        TopologyEndpointReference.from_bus(bus_b),
+    ))
+    network.add_phase_domain_node(PhaseDomainConductorNode(
+        node_id="BUS-1-A",
+        kind=PhaseDomainNodeKind.BUS_CONDUCTOR,
+        conductor_role="A",
+        conductor_id="BUS-1-CONDUCTOR-A",
+        bus_id="BUS-1",
+        topology_reference=TopologyEndpointReference.from_bus(bus_a),
+    ))
+    network.add_phase_domain_node(PhaseDomainConductorNode(
+        node_id="BUS-1-B",
+        kind=PhaseDomainNodeKind.BUS_CONDUCTOR,
+        conductor_role="B",
+        conductor_id="BUS-1-CONDUCTOR-B",
+        bus_id="BUS-1",
+        topology_reference=TopologyEndpointReference.from_bus(bus_b),
+    ))
+
+    network.rebuild_topology()
+    restored = deserialize_network(serialize_network(network))
+    association = VoltageInstrumentMeasurementAssociationResolver(restored).resolve("VT-ROUNDTRIP")
+
+    assert association.primary_a_network_endpoint == TopologyEndpointReference.from_bus(bus_a)
+    assert association.primary_b_network_endpoint == TopologyEndpointReference.from_bus(bus_b)
+    assert association.primary_a_conductor_role == "A"
+    assert association.primary_b_conductor_role == "B"
+    assert association.primary_connection_arrangement == "PHASE_TO_PHASE"
