@@ -33,8 +33,13 @@ class VoltageInstrumentMeasurementAssociation:
     instrument_type: str
     primary_a_terminal_reference: EndpointReference
     primary_a_component: tuple[TopologyEndpointReference, ...]
+    primary_a_network_endpoint: TopologyEndpointReference
+    primary_a_conductor_role: str
     primary_b_terminal_reference: EndpointReference
     primary_b_component: tuple[TopologyEndpointReference, ...]
+    primary_b_network_endpoint: TopologyEndpointReference
+    primary_b_conductor_role: str
+    primary_connection_arrangement: str
     secondary_a_terminal_reference: EndpointReference
     secondary_b_terminal_reference: EndpointReference
     in_service: bool
@@ -80,6 +85,25 @@ class VoltageInstrumentMeasurementAssociation:
             raise ValueError("Primary-B topology component must contain its canonical instrument terminal.")
         if any(item.is_junction for item in self.primary_a_component + self.primary_b_component):
             raise ValueError("PT/CVT primary lead components must not traverse a Junction.")
+        for field, component, role in (
+            ("primary_a_network_endpoint", primary_a, self.primary_a_conductor_role),
+            ("primary_b_network_endpoint", primary_b, self.primary_b_conductor_role),
+        ):
+            endpoint = getattr(self, field)
+            if not isinstance(endpoint, TopologyEndpointReference) or endpoint not in component or endpoint.is_junction:
+                raise ValueError(f"{field} must identify a non-Junction endpoint in its primary component.")
+            normalized_role = str(role).strip().upper()
+            if normalized_role not in {"A", "B", "C", "N"}:
+                raise ValueError(f"{field} requires an explicit phase/neutral conductor role.")
+            object.__setattr__(self, "primary_a_conductor_role" if field.startswith("primary_a") else "primary_b_conductor_role", normalized_role)
+        role_a = self.primary_a_conductor_role
+        role_b = self.primary_b_conductor_role
+        expected_arrangement = "PHASE_TO_NEUTRAL" if "N" in {role_a, role_b} else "PHASE_TO_PHASE"
+        if role_a == role_b or (role_a == "N" and role_b == "N"):
+            raise ValueError("PT/CVT primary conductor roles must be distinct.")
+        if str(self.primary_connection_arrangement).strip().upper() != expected_arrangement:
+            raise ValueError("PT/CVT primary arrangement does not match its explicit conductor roles.")
+        object.__setattr__(self, "primary_connection_arrangement", expected_arrangement)
         if not isinstance(self.in_service, bool):
             raise TypeError("in_service must be a boolean.")
         if (isinstance(self.topology_revision, bool) or not isinstance(self.topology_revision, int)
@@ -131,6 +155,18 @@ class VoltageInstrumentMeasurementAssociationResolver:
         )
         primary_a_component = self._resolve_primary_component(instrument, references[0])
         primary_b_component = self._resolve_primary_component(instrument, references[1])
+        primary_a_endpoint, primary_a_role = self._resolve_primary_network_endpoint(instrument, references[0])
+        primary_b_endpoint, primary_b_role = self._resolve_primary_network_endpoint(instrument, references[1])
+        if primary_a_role == primary_b_role:
+            raise ValueError(f"{instrument_type} {instrument.id!r} primary leads resolve to the same conductor role.")
+        if "N" in {primary_a_role, primary_b_role}:
+            if "N" not in {primary_a_role, primary_b_role} or not ({primary_a_role, primary_b_role} & {"A", "B", "C"}):
+                raise ValueError(f"{instrument_type} {instrument.id!r} requires exactly one phase and one neutral.")
+            arrangement = "PHASE_TO_NEUTRAL"
+        else:
+            if primary_a_role not in {"A", "B", "C"} or primary_b_role not in {"A", "B", "C"}:
+                raise ValueError(f"{instrument_type} {instrument.id!r} phase-to-phase association requires two phase conductors.")
+            arrangement = "PHASE_TO_PHASE"
         if set(primary_a_component) & set(primary_b_component):
             raise ValueError(
                 f"{instrument_type} {instrument.id!r} primary terminals resolve to the same "
@@ -141,8 +177,13 @@ class VoltageInstrumentMeasurementAssociationResolver:
             instrument_type=instrument_type,
             primary_a_terminal_reference=references[0],
             primary_a_component=primary_a_component,
+            primary_a_network_endpoint=primary_a_endpoint,
+            primary_a_conductor_role=primary_a_role,
             primary_b_terminal_reference=references[1],
             primary_b_component=primary_b_component,
+            primary_b_network_endpoint=primary_b_endpoint,
+            primary_b_conductor_role=primary_b_role,
+            primary_connection_arrangement=arrangement,
             secondary_a_terminal_reference=references[2],
             secondary_b_terminal_reference=references[3],
             in_service=bool(instrument.in_service),
@@ -167,6 +208,40 @@ class VoltageInstrumentMeasurementAssociationResolver:
                 f"{reference.terminal_role} has no committed SimpleWire lead."
             )
         return component
+
+    def _resolve_primary_network_endpoint(
+        self, instrument: VoltageInstrument, terminal_reference: EndpointReference,
+    ) -> tuple[TopologyEndpointReference, str]:
+        """Recover the directly wired network endpoint and its persisted conductor role."""
+        terminal_endpoint = TopologyEndpointReference.from_terminal(terminal_reference)
+        try:
+            incident = self._network.connectivity.connections_for_endpoint(terminal_endpoint)
+        except (ConnectivityError, TypeError, ValueError) as exc:
+            raise ValueError(f"Cannot inspect {instrument.element_type} primary lead: {exc}") from exc
+        if len(incident) != 1:
+            raise ValueError(
+                f"{instrument.element_type} {instrument.id!r} primary terminal "
+                f"{terminal_reference.terminal_role} must have exactly one direct SimpleWire lead; found {len(incident)}."
+            )
+        connection = incident[0]
+        network_endpoint = connection.endpoint_b if connection.endpoint_a == terminal_endpoint else connection.endpoint_a
+        if network_endpoint.is_junction:
+            raise ValueError("PT/CVT primary lead cannot terminate at an untyped Junction.")
+        try:
+            phase_graph = self._network.build_phase_domain_conductor_snapshot()
+            matches = tuple(
+                node for node in phase_graph.nodes
+                if node.topology_reference == network_endpoint
+                and node.conductor_role in {"A", "B", "C", "N"}
+            )
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ValueError(f"Cannot resolve persisted PT/CVT primary conductor mapping: {exc}") from exc
+        if len(matches) != 1:
+            raise ValueError(
+                f"{instrument.element_type} {instrument.id!r} primary endpoint {network_endpoint!s} "
+                f"must map to exactly one phase/neutral conductor node; found {len(matches)}."
+            )
+        return network_endpoint, matches[0].conductor_role
 
     @staticmethod
     def _terminal_reference(
