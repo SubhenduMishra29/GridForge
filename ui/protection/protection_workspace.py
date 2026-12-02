@@ -1064,9 +1064,6 @@ class ProtectionWorkspace(QWidget):
             parent=self,
         )
         self._subscriptions: list[tuple[Any, Any]] = []
-        for event_type in self._EVENT_TYPES:
-            application.event_bus.subscribe(event_type, self._on_application_event)
-            self._subscriptions.append((event_type, self._on_application_event))
         self._toolbar.setVisible(False)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
