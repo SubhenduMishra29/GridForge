@@ -10769,3 +10769,37 @@ PR #1398 reconciliation checkpoint — 2026-12-02
 - PR #1398 remains open and draft; GitHub reports mergeable. No merge or issue
   closure is authorized because runtime, persistence, GUI and engineering
   study acceptance have not been performed.
+
+
+Study Cases integration for network-wide Line/Cable data diagnostics — 2026-12-02
+- Added targeted NetworkReadService.study_applicability(study_id) and public
+  Application.read_study_applicability(study_id). Only the requested report is
+  calculated; normal read_network() does not incur repeated study assessments.
+- The read service returns a detached immutable report with immutable
+  equipment-finding mappings. Core analysis remains read-only and authoritative
+  for the equipment-local assessment.
+- StudyCaseController maps the Study Cases selection to the correct report:
+  Power Flow, 3PH, LL, or ground-involving LG/LLG short circuit.
+- Added a Line/Cable readiness section in StudyCasesPanelWidget. It refreshes
+  on study/fault selection changes and on the existing StudyProjection refresh
+  path for network/equipment/topology events.
+- Each finding shows equipment identity, severity, diagnostic code, status,
+  message and missing data; report scope boundaries and active/total counts
+  remain visible. Whole-study readiness is explicitly NOT_ASSESSED.
+- Corrected the LL diagnostic contract: line-to-line faults need positive and
+  negative sequence data but do not require zero-sequence data. LG/LLG continue
+  to require an explicit non-zero zero-sequence R/X pair.
+- This presentation is advisory and does not block Run Study or replace
+  StudyPreparationService. Solver preparation remains authoritative for
+  topology, Bus bases, source equivalents, fault connections, other equipment
+  and numerical solver support.
+- Static GitHub fetch-back and compare only. No imports, tests, Qt runtime,
+  GUI interaction, save/reopen or numerical study execution.
+
+PR #1398 reconciliation checkpoint — 2026-12-02
+- Latest comparison against main before this register update: 64 commits ahead,
+  0 behind; compare base 584e9cfee980b559e837d63d7856d42baab59e5f; branch head
+  e0fb3ddd90c78c5346ada85aaf8b4eaf8682f3e4.
+- PR #1398 remains open and draft; GitHub reports mergeable. No merge or issue
+  closure is authorized because runtime, persistence, GUI and engineering
+  study acceptance have not been performed.
