@@ -1172,9 +1172,11 @@ class StudyReadService:
             expected_switch_ids = set(switch_ids)
             if not switch_availability_samples or any(set(sample) != expected_switch_ids for sample in switch_availability_samples):
                 raise ValueError("Transient switch availability channels must cover every recorded switch sample.")
-            for sample_index, sample in enumerate(switch_state_samples):
+            for sample_index, (sample, availability_sample) in enumerate(zip(switch_state_samples, switch_availability_samples)):
                 if set(sample) != expected_switch_ids or any(type(value) is not bool for value in sample.values()):
                     raise ValueError(f"Transient switch conduction identities/states are invalid at sample {sample_index}.")
+                if set(availability_sample) != expected_switch_ids or any(type(value) is not bool for value in availability_sample.values()):
+                    raise ValueError(f"Transient switch availability identities/states are invalid at sample {sample_index}.")
             for switch_id in switch_ids:
                 signals.append(TransientSignalReadModel(
                     signal_id=f"switch:{switch_id}:conduction",
