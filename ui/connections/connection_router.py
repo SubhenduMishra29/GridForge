@@ -106,28 +106,19 @@ def _route_conflicts(
     d: Point,
     *,
     clearance: float,
-    allowed_junctions: set[Point],
 ) -> bool:
     """Return whether a candidate segment crosses or crowds an existing route.
 
-    A single endpoint touch is permitted only at an explicitly shared route
-    endpoint. Collinear overlap and all other crossings are prohibited.
+    Every geometric intersection is rejected. Coordinates alone cannot prove
+    shared electrical endpoint identity, so this router fails closed until an
+    authoritative junction identity is available. Collinear overlap and all
+    other crossings are prohibited.
     Parallel runs must retain the configured centre-line separation wherever
     their projected intervals overlap.
     """
     a_horizontal = a[1] == b[1]
     c_horizontal = c[1] == d[1]
     if _crosses(a, b, c, d):
-        if a_horizontal != c_horizontal:
-            horizontal_start, horizontal_end = (a, b) if a_horizontal else (c, d)
-            vertical_start, vertical_end = (c, d) if a_horizontal else (a, b)
-            intersection = (vertical_start[0], horizontal_start[1])
-            if (
-                intersection in allowed_junctions
-                and intersection in (a, b)
-                and intersection in (c, d)
-            ):
-                return False
         return True
     if a_horizontal != c_horizontal or clearance <= 0:
         return False
@@ -164,9 +155,10 @@ class ConnectionRouter:
     anchors outside its clearance bounds. Existing-route intersections and
     parallel runs closer than route_clearance are hard constraints. The
     crossing_penalty argument remains accepted for source compatibility but
-    is no longer used. Route geometry never establishes electrical
-    connectivity. A blocked route raises ValueError rather than silently
-    drawing through an obstacle.
+    is no longer used. Every intersection with an existing route is rejected
+    because scene coordinates cannot prove canonical electrical endpoint
+    identity. Route geometry never establishes electrical connectivity. A
+    blocked route raises ValueError rather than silently drawing through it.
     """
 
     def route(
@@ -244,15 +236,13 @@ class ConnectionRouter:
             rows.setdefault(p[1], []).append(p)
             cols.setdefault(p[0], []).append(p)
 
-        allowed_junctions = {source, target}
-
         def connect(a: Point, b: Point) -> None:
             if any(_blocked(a, b, rect) for rect in rects):
                 return
             # Route conflicts are hard constraints, not finite-cost preferences:
             # no shorter path may cross or run too close to an existing circuit.
             if any(
-                _route_conflicts(a, b, c, d, clearance=float(route_clearance), allowed_junctions=allowed_junctions)
+                _route_conflicts(a, b, c, d, clearance=float(route_clearance))
                 for route in routes
                 for c, d in zip(route, route[1:])
             ):
