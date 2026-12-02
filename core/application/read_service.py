@@ -1160,11 +1160,11 @@ class StudyReadService:
             raise ValueError("Transient time and state sample counts must match exactly.")
         if any(len(sample) != state_width for sample in raw_states):
             raise ValueError("Transient state rows must retain a consistent column width.")
-        if len(voltage_samples) != sample_count or len(power_samples) != sample_count:
-            raise ValueError("Transient time, voltage and electrical-power sample counts must match exactly.")
+        if len(voltage_samples) != display_sample_count or len(power_samples) != display_sample_count:
+            raise ValueError("Displayed transient time, voltage and electrical-power samples must align exactly.")
         for channel_name, samples in (("branch-current", branch_current_samples), ("switch-state", switch_state_samples), ("switch-availability", switch_availability_samples)):
-            if samples and len(samples) != sample_count:
-                raise ValueError(f"Transient time and {channel_name} sample counts must match exactly.")
+            if samples and len(samples) != display_sample_count:
+                raise ValueError(f"Displayed transient time and {channel_name} samples must align exactly.")
         if state_descriptors:
             if not isinstance(state_descriptors, (tuple, list)):
                 raise ValueError("Transient solver state_signals provenance must be an ordered sequence.")
@@ -1204,7 +1204,7 @@ class StudyReadService:
                 label=str(descriptor.get("label") or f"State {index}"),
                 quantity=str(descriptor.get("state_name") or f"state_{index}"),
                 unit=str(descriptor.get("unit") or "unknown"),
-                values=tuple(float(sample[index]) for sample in raw_states),
+                values=tuple(float(raw_states[source_index][index]) for source_index in source_indices),
                 source_indices=source_indices,
                 machine_id=(
                     None if descriptor.get("machine_id") is None
@@ -1343,8 +1343,8 @@ class StudyReadService:
                 ))
 
         if conductor_temperature_samples:
-            if len(conductor_temperature_samples) != sample_count:
-                raise ValueError("Transient time and conductor-temperature sample counts must match exactly.")
+            if len(conductor_temperature_samples) != display_sample_count:
+                raise ValueError("Displayed transient time and conductor-temperature sample counts must match exactly.")
             conductor_ids = tuple(sorted(str(key) for key in conductor_temperature_samples[0]))
             expected_conductor_ids = set(conductor_ids)
             for sample_index, sample in enumerate(conductor_temperature_samples):
