@@ -184,7 +184,12 @@ class TransientEventScenarioItem:
             raise ValueError("Scenario event_id must be non-empty.")
         if not isinstance(self.event_type, str) or not self.event_type.strip():
             raise ValueError("Scenario event_type must be non-empty.")
-        time = float(self.time)
+        if isinstance(self.time, bool) or not isinstance(self.time, (int, float)):
+            raise TypeError("Scenario event time must be numeric.")
+        try:
+            time = float(self.time)
+        except (OverflowError, ValueError) as exc:
+            raise ValueError("Scenario event time is outside the supported numeric range.") from exc
         if not math.isfinite(time) or time < 0:
             raise ValueError("Scenario event time must be finite and non-negative.")
         if isinstance(self.priority, bool) or not isinstance(self.priority, int):
@@ -227,7 +232,7 @@ class TransientEventScenario:
         ids = tuple(item.event_id for item in events)
         if len(ids) != len(set(ids)):
             raise ValueError("Transient scenario event identities must be unique.")
-        if isinstance(self.schema_version, bool) or self.schema_version != 1:
+        if isinstance(self.schema_version, bool) or not isinstance(self.schema_version, int) or self.schema_version != 1:
             raise ValueError("Unsupported transient scenario schema version.")
         object.__setattr__(self, "events", tuple(sorted(events, key=lambda item: (item.time, item.priority, item.event_id))))
 
