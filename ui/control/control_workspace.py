@@ -63,6 +63,7 @@ class ControlWorkspace(QWidget):
         super().__init__(parent)
         if application is None:
             raise ValueError("application is required.")
+        self._disposed = False
         self._application = application
         self._controller = controller
         if selection_manager is None:
@@ -82,7 +83,6 @@ class ControlWorkspace(QWidget):
         )
         self._tool_registry = ControlToolRegistry.create_default(application=application)
         self._view = _LadderView(interaction=self._interaction, scene=self._canvas)
-        self._selection_manager.selection_changed.connect(self._on_canonical_selection)
         self._coordinator = ControlUpdateCoordinator(
             application=application,
             canvas=self._canvas,
@@ -99,6 +99,7 @@ class ControlWorkspace(QWidget):
         # registry metadata and activation, not a second tool-presentation widget.
 
         self.refresh()
+        self._selection_manager.selection_changed.connect(self._on_canonical_selection)
 
     @property
     def update_coordinator(self) -> ControlUpdateCoordinator:
@@ -249,6 +250,9 @@ class ControlWorkspace(QWidget):
             )
 
     def dispose(self) -> None:
+        if self._disposed:
+            return
+        self._disposed = True
         self.bind_instrumentation_navigator(None)
         self._interaction.clear_project_state()
         try:
