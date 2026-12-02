@@ -10450,3 +10450,45 @@ Verification boundary:
 - User runtime verification remains required; do not close a related issue
   until the correction is confirmed in main and the drawing workflow is
   verified.
+
+
+
+
+
+GridForge V2 — Shared Line/Cable physical conductor configuration editor
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/1394-branch-conductor-configuration-editor
+Issue: #1394
+
+Implementation tranche:
+- Added a complete, read-projected BranchConductorSystem configuration record
+  while preserving the existing concise summary contract.
+- Exposed the same physical conductor configuration for both Line and Cable
+  read models; no electrical data is inferred from SLD route geometry.
+- Added a shared Properties-panel editor for committed Lines and Cables.
+- The editor stages ordered physical conductor inventory, matrix conductor
+  identities, reciprocal complex series impedance matrix (ohm/km), optional
+  explicitly supplied shunt-admittance matrix (S/km), physical length and
+  source reference.
+- Application engineering preparation converts editor mappings into typed
+  PhysicalConductor, ConductorThermalParameters and BranchConductorSystem Core
+  values. Core constructors remain authoritative for identity, matrix shape,
+  reciprocity, passivity and physical parameter validation.
+- Cable physical length and conductor count are synchronized from the typed
+  conductor system when an explicit conductor-system replacement is submitted.
+- Updates use existing UpdateLineCommand / UpdateCableCommand and transactional
+  LineModelService / CableModelService paths; branch identity and endpoint
+  topology are not changed by this editor.
+
+Limitations / remaining:
+- This tranche configures an existing committed Line or Cable; palette-time
+  physical conductor authoring is not yet integrated into creation drafts.
+- No separate endpoint replacement workflow or preview/impact confirmation
+  has been added yet.
+- Solver applicability diagnostics, persistence round-trip and runtime Qt
+  acceptance remain outstanding.
+- JSON matrix entry is the initial shared editing surface; a guided matrix grid
+  and conductor catalogue selection can follow after lifecycle correctness.
+- No tests, imports, Qt runtime, undo/redo, save/reopen or study execution were
+  performed in this tranche. Do not treat issue #1394 as closed.
