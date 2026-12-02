@@ -218,7 +218,10 @@ class AttachVoltageInstrumentShuntCommand(Command):
                     raise ValueError("PT/CVT primary conductor roles must be A, B, C or N.")
                 role = role.strip().upper()
             roles.append(role)
-        if (primary_connection_arrangement is None) != (roles[0] is None or roles[1] is None):
+        if (
+            (primary_connection_arrangement is None and any(role is not None for role in roles))
+            or (primary_connection_arrangement is not None and any(role is None for role in roles))
+        ):
             raise ValueError("PT/CVT primary arrangement and both conductor roles must be supplied together.")
         if primary_connection_arrangement is not None and (roles[0] is None or roles[1] is None or roles[0] == roles[1]):
             raise ValueError("PT/CVT primary conductor roles must be distinct and complete.")
