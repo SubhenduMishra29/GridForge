@@ -10658,3 +10658,10 @@ Canonical Bus attachment inventory projection — 2026-12-02
   authoritative for actual network membership and compatibility.
 - Static fetch-back only. No tests, imports, Qt runtime, command execution,
   undo/redo, save/reopen or study execution performed.
+
+
+Read-model candidate validation hardening — 2026-12-02
+- NetworkReadModel now explicitly requires every Bus attachment candidate to
+  be a Mapping with kind='bus' before validating canonical Bus/slot identity
+  and uniqueness. Invalid DTO construction fails closed with a clear error.
+- Static source fetch-back only; no runtime validation performed.
