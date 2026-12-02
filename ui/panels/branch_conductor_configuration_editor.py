@@ -173,6 +173,7 @@ class BranchConductorConfigurationEditor(QWidget):
     def _load_conductor_inventory(self, conductors: Any) -> None:
         table = self._controls["conductors"]
         table.setRowCount(0)
+        self._controls["thermal_parameters"].setRowCount(0)
         for conductor in conductors or ():
             if not isinstance(conductor, Mapping):
                 raise ValueError("Physical conductor inventory contains a non-mapping record.")
