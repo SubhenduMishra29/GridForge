@@ -643,6 +643,8 @@ class MeasurementChannelService:
         # PT/CVT secondary terminals are measurement interfaces, not SimpleWire
         # endpoints. Require committed, distinct primary phase-domain conductors.
         association = VoltageInstrumentMeasurementAssociationResolver(active_network).resolve(channel.source)
+        if not association.in_service:
+            raise ValueError(f"{source_type} {channel.source.id!r} is out of service; it cannot publish an active voltage measurement channel.")
         _validate_voltage_phase_binding(association, channel.phase)
         if not isinstance(channel.unit, str) or channel.unit.strip().upper() not in {"V", "KV"}:
             raise ValueError("PT/CVT voltage channel unit must be V or kV.")
@@ -667,12 +669,24 @@ class MeasurementChannelService:
             raise ValueError("PT/CVT polarity must be +/-1 and stale_after must be finite and positive.")
         for existing_id, existing in existing_channels.items():
             old_ref = existing.source_terminal
+            old_return_ref = existing.secondary_terminal
             old_type = str(getattr(existing.source, "element_type", type(existing.source).__name__)).strip().upper()
-            if (existing_id != channel.id and old_type == source_type
-                    and getattr(existing.source, "id", None) == channel.source.id
-                    and isinstance(old_ref, EndpointReference)
-                    and old_ref.terminal_role == reference.terminal_role):
-                raise ValueError(f"{source_type} secondary terminal {channel.source.id}:{reference.terminal_role} already has channel {existing_id!r}.")
+            same_instrument = (
+                old_type == source_type
+                and getattr(existing.source, "id", None) == channel.source.id
+            )
+            same_physical_pair = (
+                isinstance(old_ref, EndpointReference)
+                and isinstance(old_return_ref, EndpointReference)
+                and {old_ref.terminal_role, old_return_ref.terminal_role}
+                == {reference.terminal_role, return_reference.terminal_role}
+            )
+            if existing_id != channel.id and same_instrument and same_physical_pair:
+                raise ValueError(
+                    f"{source_type} secondary pair {channel.source.id}:"
+                    f"{reference.terminal_role}/{return_reference.terminal_role} "
+                    f"already has channel {existing_id!r}."
+                )
 
     def _build_ct_channel(self, definition: Mapping[str, Any]) -> MeasurementChannel:
         if not isinstance(definition, Mapping):
