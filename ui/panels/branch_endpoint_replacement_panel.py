@@ -108,11 +108,10 @@ class BranchEndpointReplacementPanel(QWidget):
             self._apply.setEnabled(False)
             return
         candidates: dict[tuple[str, str], EndpointReference] = {}
-        for wire in getattr(network, "simple_wires", ()):
-            for raw in (getattr(wire, "endpoint_a", None), getattr(wire, "endpoint_b", None)):
-                reference = self._bus_reference(raw)
-                if reference is not None:
-                    candidates[self._key(reference)] = reference
+        for raw in getattr(network, "bus_attachment_candidates", ()):
+            reference = self._bus_reference(raw)
+            if reference is not None:
+                candidates[self._key(reference)] = reference
         self._candidates = tuple(candidates[key] for key in sorted(candidates))
         for reference in self._candidates:
             label = self._label(reference)
@@ -121,11 +120,11 @@ class BranchEndpointReplacementPanel(QWidget):
         enabled = len(self._candidates) >= 2 and not self._awaiting_projection_refresh
         self._apply.setEnabled(enabled)
         if len(self._candidates) < 2:
-            self._status.setText("At least two distinct, connected Bus attachment references are required. No endpoint identity was inferred.")
+            self._status.setText("At least two distinct canonical Bus attachment slots are required. No endpoint identity was inferred.")
         elif self._awaiting_projection_refresh:
             self._status.setText("Replacement was submitted. Refresh or reselect this branch to load the new current endpoints; another replacement is disabled until then.")
         else:
-            self._status.setText(f"{len(self._candidates)} canonical Bus attachment candidate(s) loaded from Simple Wire topology.")
+            self._status.setText(f"{len(self._candidates)} canonical Bus attachment slot(s) loaded from the Application Network read model.")
         self._refresh_preview()
 
     def _refresh_preview(self, *_args: Any) -> None:
