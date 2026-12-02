@@ -55,6 +55,33 @@ class SLDEditor(QWidget):
         header_layout.addWidget(title)
         header_layout.addStretch(1)
 
+
+        self._canvas_surface = canvas
+        self._canvas_controls: dict[str, QToolButton] = {}
+        self._snap_tolerance_combo = QComboBox(header)
+        self._snap_tolerance_combo.setObjectName("SLDSnapTolerance")
+        self._snap_tolerance_combo.setAccessibleName("Electrical snap sensitivity")
+        self._snap_tolerance_combo.setToolTip("Electrical endpoint/object snap radius in scene units.")
+        for value in (5.0, 10.0, 15.0, 20.0):
+            self._snap_tolerance_combo.addItem(f"Snap {value:g}", value)
+        self._snap_tolerance_combo.currentIndexChanged.connect(self._set_snap_tolerance)
+        header_layout.addWidget(self._snap_tolerance_combo)
+        for key, label, tooltip, shortcut in (
+            ("grid_visible", "Grid", "Show/hide the background grid; grid snapping is independent.", "G"),
+            ("grid_snap", "Grid Snap", "Enable/disable snapping to grid coordinates.", "Ctrl+G"),
+            ("object_snap", "Object Snap", "Enable/disable equipment terminal and bus attachment snapping.", "O"),
+        ):
+            button = QToolButton(header)
+            button.setText(label)
+            button.setObjectName(f"SLDControl_{key}")
+            button.setAccessibleName(label)
+            button.setToolTip(f"{tooltip} Shortcut: {shortcut}")
+            button.setCheckable(True)
+            button.setAutoRaise(True)
+            button.clicked.connect(lambda checked, control=key: self._set_canvas_control(control, checked))
+            self._canvas_controls[key] = button
+            header_layout.addWidget(button)
+
         self._panel_buttons: dict[str, QToolButton] = {}
         for region_id, label in (
             ("explorer", "Explorer"),
@@ -574,6 +601,92 @@ class SLDEditor(QWidget):
         if callable(self._maximize_callback):
             self._maximize_callback(maximized)
 
+
+    def _canvas_composition(self):
+        """Return the active canvas aggregate; do not create a second settings owner."""
+        return getattr(self._canvas_surface, "_composition", None)
+
+    def _refresh_canvas_controls(self) -> None:
+        composition = self._canvas_composition()
+        snap = getattr(composition, "snap_system", None)
+        grid = getattr(composition, "grid_system", None)
+        if snap is None or grid is None:
+            for button in self._canvas_controls.values():
+                button.setEnabled(False)
+            self._snap_tolerance_combo.setEnabled(False)
+            return
+        values = {"grid_visible": bool(grid.visible), "grid_snap": bool(snap.grid_enabled), "object_snap": bool(snap.object_enabled)}
+        for key, value in values.items():
+            button = self._canvas_controls[key]
+            button.blockSignals(True)
+            button.setChecked(value)
+            button.blockSignals(False)
+            button.setEnabled(True)
+        self._snap_tolerance_combo.setEnabled(True)
+        index = self._snap_tolerance_combo.findData(float(snap.tolerance))
+        self._snap_tolerance_combo.blockSignals(True)
+        self._snap_tolerance_combo.setCurrentIndex(index)
+        self._snap_tolerance_combo.blockSignals(False)
+
+    def _set_canvas_control(self, control: str, enabled: bool) -> None:
+        composition = self._canvas_composition()
+        if composition is None:
+            self._refresh_canvas_controls()
+            return
+        if control == "grid_visible":
+            composition.grid_system.set_visible(bool(enabled))
+            composition.scene.update()
+        elif control == "grid_snap":
+            composition.snap_system.set_grid_enabled(bool(enabled))
+        elif control == "object_snap":
+            composition.snap_system.set_object_enabled(bool(enabled))
+        else:
+            raise ValueError(f"Unsupported SLD canvas control: {control!r}")
+        self._refresh_canvas_controls()
+        self._refresh_canvas_status()
+
+    def _set_snap_tolerance(self, index: int) -> None:
+        if index < 0:
+            return
+        composition = self._canvas_composition()
+        if composition is None:
+            self._refresh_canvas_controls()
+            return
+        composition.snap_system.set_tolerance(float(self._snap_tolerance_combo.itemData(index)))
+        self._refresh_canvas_controls()
+        self._refresh_canvas_status()
+
+    def _refresh_canvas_status(self) -> None:
+        composition = self._canvas_composition()
+        snap = getattr(composition, "snap_system", None)
+        grid = getattr(composition, "grid_system", None)
+        selected = getattr(getattr(self._editor_context, "engineering", None), "selected_ids", ()) or ()
+        if snap is None or grid is None:
+            return
+        self._status_label.setText(
+            f"SLD | Grid Snap {'ON' if snap.grid_enabled else 'OFF'} | "
+            f"Object Snap {'ON' if snap.object_enabled else 'OFF'} | "
+            f"Grid {'ON' if grid.visible else 'OFF'} | "
+            f"Tolerance {snap.tolerance:g} | Selected: {len(selected)}"
+        )
+
+    def keyPressEvent(self, event) -> None:
+        key, modifiers = event.key(), event.modifiers()
+        if key == Qt.Key.Key_G:
+            control = "grid_snap" if modifiers & Qt.KeyboardModifier.ControlModifier else "grid_visible"
+        elif key == Qt.Key.Key_O and modifiers == Qt.KeyboardModifier.NoModifier:
+            control = "object_snap"
+        else:
+            super().keyPressEvent(event)
+            return
+        button = self._canvas_controls[control]
+        if not button.isEnabled():
+            super().keyPressEvent(event)
+            return
+        button.setChecked(not button.isChecked())
+        self._set_canvas_control(control, button.isChecked())
+        event.accept()
+
     def set_editor_context(self, context: object | None) -> None:
         self._editor_context = context
         setter = getattr(self._tool_shelf, "refresh_runtime_state", None)
@@ -588,13 +701,8 @@ class SLDEditor(QWidget):
         has_tool_settings = bool(tool_settings is not None and getattr(tool_settings, "values", {}))
         self.set_region_visible("tool_settings", has_tool_settings, user=False)
         self.update_contextual_regions()
-        selected = getattr(getattr(context, "engineering", None), "selected_ids", ()) or ()
-        snap = getattr(getattr(context, "engineering", None), "snap_enabled", True)
-        grid = getattr(getattr(context, "engineering", None), "grid_visible", True)
-        self._status_label.setText(
-            f"SLD | {active or 'Select'} | Snap {'ON' if snap else 'OFF'} | "
-            f"Grid {'ON' if grid else 'OFF'} | Selected: {len(selected)}"
-        )
+        self._refresh_canvas_controls()
+        self._refresh_canvas_status()
 
 
 __all__ = ["SLDEditor", "ToolDefinition"]
