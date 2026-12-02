@@ -2,7 +2,7 @@
 # GridForge V2 — Electrical Insertion Interaction Tool
 # ============================================================
 
-"""Transient UI interaction for dropping insertion-capable equipment onto a Simple Wire."""
+"""Transient UI interaction for series insertion and explicit PT/CVT shunt attachment."""
 
 from __future__ import annotations
 
@@ -102,7 +102,7 @@ class ElectricalInsertionTool(ToolBase):
         self._clear_shunt_state()
 
     def on_mouse_press(self, event: Any) -> bool:
-        """Accept an explicit insertion gesture only on a resolvable Core wire."""
+        """Accept a series-wire insertion or begin a two-endpoint PT/CVT shunt workflow."""
         self._ensure_active()
         if self._equipment_type is None:
             return False
@@ -240,6 +240,7 @@ class ElectricalInsertionTool(ToolBase):
             self._report_feedback("The second PT/CVT primary endpoint must be distinct from the first.")
             return False
         self._pending_shunt_endpoint = (endpoint, position)
+        self._show_shunt_preview(position)
         return True
 
     def _on_shunt_mouse_move(self, event: Any) -> bool:
