@@ -784,10 +784,12 @@ class TransientStabilitySolver:
         conductor_temperatures, thermal_unavailable = self._conductor_temperature_trajectory(times, algebraic_quality, discontinuities)
         if thermal_unavailable:
             result_provenance["unavailable_physical_channels"]["conductor_temperature"] = dict(thermal_unavailable)
+        result_provenance["unavailable_physical_channels"]["spatial_conductor_temperature_gradient"] = "The current model is lumped and uniform per branch/conductor; axial segmentation and spatially varying ambient/solar inputs are not yet modelled."
         if conductor_temperatures:
             result_provenance["thermal_output_channel"] = {
                 "quantity": "conductor_temperature", "unit": "degC",
                 "model": "lumped_per_metre_heat_balance",
+                "temperature_representation": "uniform_per_branch_conductor; not_spatially_resolved",
                 "heat_terms": ("joule_heating", "solar_gain", "convection", "thermal_radiation"),
                 "current_basis": "balanced_positive_sequence_rms_phase_current",
                 "coupling_mode": "one_way_electrical_current_to_thermal; temperature-adjusted resistance is used in the heat balance, but electrical network impedance is not re-solved as conductor temperature changes",
