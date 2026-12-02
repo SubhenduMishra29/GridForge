@@ -56,7 +56,11 @@ def assess_network_line_cable_study_applicability(
             item for item in assess_line_cable_study_applicability(branch)
             if item["study_id"] == normalized_study
         )
-        if not matches and normalized_study == "phase_domain_shunt":
+        if (
+            not matches
+            and bool(getattr(branch, "in_service", True))
+            and normalized_study == "phase_domain_shunt"
+        ):
             matches = ({
                 "study_id": normalized_study,
                 "status": "BLOCKED",
