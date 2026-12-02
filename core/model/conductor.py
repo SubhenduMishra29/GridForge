@@ -304,6 +304,22 @@ class BranchConductorSystem:
             raise KeyError("Conductor is not present in the impedance matrix.") from exc
         return self.series_impedance_matrix_ohm_per_km[row][column] * self.length_km
 
+    def configuration(self) -> dict[str, Any]:
+        """Return the complete declared configuration for Application read projection.
+
+        Complex matrix entries remain complex values here; presentation adapters
+        may encode them as explicit [real, imag] pairs. No absent shunt matrix or
+        physical conductor property is synthesized.
+        """
+        return {
+            "conductors": tuple(item.summary() for item in self.conductors),
+            "length_km": self.length_km,
+            "matrix_conductor_ids": self.matrix_conductor_ids,
+            "series_impedance_matrix_ohm_per_km": self.series_impedance_matrix_ohm_per_km,
+            "shunt_admittance_matrix_siemens_per_km": self.shunt_admittance_matrix_siemens_per_km,
+            "source_reference": self.source_reference,
+        }
+
     def summary(self) -> dict[str, Any]:
         return {
             "conductor_ids": tuple(item.conductor_id for item in self.conductors),
