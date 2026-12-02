@@ -11181,3 +11181,31 @@ Verification boundary:
 - Source committed and fetched back from GitHub.
 - No tests or runtime validation executed. PR #1428 remains draft and issue
   #1384 remains open.
+
+
+GridForge V2 — Canonical PT/CVT primary placement and secondary terminal association
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/1384-phase-aware-pt-cvt-shunt
+Issue: #1384 — OPEN
+
+Implementation:
+- Added Core VoltageInstrumentMeasurementAssociation and resolver for registered
+  PT/CVT equipment.
+- Resolves the two physical primary terminal references and their independent
+  committed SimpleWire topology components; rejects unconnected primary leads
+  and a topology component collapse that would short the two shunt sides.
+- Exposes the canonical secondary terminal pair (PT secondary_a/secondary_b;
+  CVT X1/X2), service state and topology revision as immutable association data.
+- Resolver intentionally does not infer a measurement channel, relay input,
+  protection zone, or consumer. Primary leads are not represented as a direct
+  feeder-to-feeder bridge.
+- Exported the resolver through core.network and added association contract
+  tests for PT/CVT terminal identities, distinct primary components, foreign
+  secondary identity and Junction exclusion.
+
+Verification boundary:
+- Source and test files committed and fetched back from GitHub.
+- Tests have not been executed; no runtime, GUI, project persistence or
+  measurement-channel end-to-end validation has been performed.
+- PR #1428 remains draft; issue #1384 remains open.
