@@ -814,8 +814,12 @@ class TransientStabilitySolver:
         snapshot = getattr(event_state, "snapshot", None)
         environment = getattr(runtime, "thermal_environment", None)
         branches = tuple(getattr(snapshot, "branches", ()))
+        transformers = tuple(getattr(snapshot, "transformers", ()))
         if not branches:
-            return (), MappingProxyType({"scope": "No prepared line/cable conductor inventories are available."})
+            reasons = {"scope": "No prepared line/cable conductor inventories are available."}
+            if transformers:
+                reasons["transformers"] = "Transformer winding, oil and hotspot thermal models are not implemented by this conductor heat-balance model."
+            return (), MappingProxyType(reasons)
         if environment is None:
             return (), MappingProxyType({"scope": "Thermal environment is not configured; ambient temperature, convection and solar boundary conditions are required."})
         base_mva = getattr(runtime, "base_mva", None)
@@ -826,6 +830,8 @@ class TransientStabilitySolver:
             raise ValueError("Thermal integration requires exact time/current sample alignment.")
         enabled: dict[str, tuple[object, float]] = {}
         unavailable: dict[str, str] = {}
+        if transformers:
+            unavailable["transformers"] = "Transformer winding, oil and hotspot thermal models are not implemented by this conductor heat-balance model."
         for branch in branches:
             branch_id = str(branch.branch_id)
             system = getattr(branch, "conductor_system", None)
