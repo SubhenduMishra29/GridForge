@@ -11348,7 +11348,9 @@ Implementation:
   project endpoint resolver, verifies the complete pair, and persists both
   references in channel definitions.
 - Added Core provisioning regression coverage for valid PT and CVT pairs,
-  missing return terminal, duplicate terminal and foreign-equipment pairing.
+  missing return terminal, duplicate terminal and foreign-equipment pairing;
+  added a channel-definition serialization assertion proving both physical
+  secondary terminal references are retained.
 - Existing CT channels remain single-terminal channels; temperature channels
   are not changed. No CT polarity or current-source semantics were altered.
 
