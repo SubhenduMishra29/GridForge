@@ -10450,3 +10450,40 @@ Verification boundary:
 - User runtime verification remains required; do not close a related issue
   until the correction is confirmed in main and the drawing workflow is
   verified.
+
+
+======================================================================
+GridForge V2 — Fail-closed orthogonal route junction handling
+Date: 2026-12-02
+Issue: #1404
+Branch: fix/1404-fail-closed-route-junctions
+
+Correction:
+- Removed the coordinate-only exception that allowed a candidate orthogonal
+  route to intersect an existing route at its source or target point.
+- ConnectionRouter now rejects every geometric intersection, including
+  endpoint touches and T-junction-like contacts. Coordinates cannot prove a
+  shared Core terminal, bus attachment or Application-owned junction.
+- Existing route geometry that cannot be read is now a hard routing error;
+  the tool no longer silently omits an uninspectable route from collision
+  analysis.
+- Failure feedback explains that unverified crossings are blocked and directs
+  the engineer to connect through a canonical terminal or bus attachment.
+- No crossover graphic or new junction topology is created. This implements
+  the issue's fail-closed fallback until identity-aware junction resolution
+  is available across Application, renderer and read models.
+
+Remaining:
+- Identity-aware route descriptors and authoritative shared-endpoint/
+  junction resolution.
+- Explicit non-connecting crossover presentation if adopted as product
+  semantics.
+- Acceptance for shared bus attachments, shared terminals, coincident but
+  distinct terminals, T-junctions, perpendicular crossings, collinear
+  overlap, reconnect, undo/redo and save/reopen.
+- GUI/runtime and topology read-model agreement validation. Issue #1404
+  remains OPEN pending acceptance.
+
+Verification:
+- Static source changes committed and fetched back only. No imports, tests,
+  CI, Qt runtime, GUI, topology or persistence acceptance performed.
