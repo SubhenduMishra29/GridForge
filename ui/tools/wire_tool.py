@@ -231,7 +231,10 @@ class WireTool(ToolBase):
         if not callable(snap):
             raise TypeError("SnapSystem must provide snap().")
         intent = SnapIntent.WIRE_TARGET if self._preview.source_endpoint is not None else SnapIntent.WIRE_START
-        result = snap(scene_position, allow_grid=False, allow_object=True, intent=intent)
+        result = snap(
+            scene_position, allow_grid=False, allow_object=True, intent=intent,
+            object_tolerance=getattr(event, "endpoint_snap_tolerance_scene", None),
+        )
         if getattr(result, "position", None) is None:
             return None
         return result
