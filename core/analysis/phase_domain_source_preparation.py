@@ -84,7 +84,7 @@ def require_supported_inverter_source_inventory(network: Any) -> None:
             equipment_id = getattr(equipment, "id", None)
             if not isinstance(equipment_id, str) or not equipment_id.strip():
                 raise ValueError(
-                    f"In-service {collection_name[:-1]} equipment requires a canonical identity."
+                    f"In-service {equipment_label.lower()} equipment requires a canonical identity."
                 )
             if network.get_by_identity(equipment_id) is not equipment:
                 raise ValueError(
