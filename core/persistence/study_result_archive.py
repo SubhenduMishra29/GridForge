@@ -174,7 +174,10 @@ def _validate_transient_input_manifest(provenance: Any) -> None:
     def require_number(value: Any, *, field_name: str, positive: bool = False) -> float:
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise StudyResultArchiveError(f"Transient {field_name} must be a numeric value.")
-        number = float(value)
+        try:
+            number = float(value)
+        except (OverflowError, ValueError) as exc:
+            raise StudyResultArchiveError(f"Transient {field_name} is outside the supported numeric range.") from exc
         if not math.isfinite(number) or (positive and number <= 0.0):
             qualifier = "positive and finite" if positive else "finite"
             raise StudyResultArchiveError(f"Transient {field_name} must be {qualifier}.")
