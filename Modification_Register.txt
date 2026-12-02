@@ -10180,7 +10180,7 @@ Correction:
   Application event subscriptions, releases selection connections and
   disposes owned interaction/panel resources.
 - Startup cleanup logs every collected cleanup failure after attempting all
-  remaining cleanup operations. Normal teardown raises an ExceptionGroup
+  remaining cleanup operations. Normal teardown raises a BaseExceptionGroup
   after attempting every step.
 
 Architecture:
