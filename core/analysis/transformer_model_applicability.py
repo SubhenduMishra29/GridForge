@@ -77,10 +77,14 @@ class TransformerModelApplicabilityManifest:
         reduced = tuple(self.reduced_fields)
         if not consumed or len(consumed) != len(set(consumed)):
             raise ValueError("Transformer consumed_fields must be non-empty and unique.")
-        if len(reduced) != len(set(reduced)) or set(consumed) & set(reduced):
-            raise ValueError("Transformer reduced_fields must be unique and disjoint from consumed_fields.")
+        if not reduced or len(reduced) != len(set(reduced)) or set(consumed) & set(reduced):
+            raise ValueError("Transformer reduced_fields must be non-empty, unique and disjoint from consumed_fields.")
         if any(not isinstance(item, str) or not item.strip() for item in (*consumed, *reduced)):
             raise ValueError("Transformer applicability field names must be non-empty strings.")
+        if canonical.get("equipment_id") != self.equipment_id.strip():
+            raise ValueError("Transformer applicability source identity does not match equipment_id.")
+        if set(consumed) | set(reduced) != set(canonical) - {"equipment_id"}:
+            raise ValueError("Transformer consumed/reduced field declarations must cover the complete captured configuration.")
         if self.source_revision is not None:
             revision = tuple(self.source_revision)
             if len(revision) != 4 or any(
