@@ -166,7 +166,7 @@ def _shutdown_components(*, ui_lifecycle: UILifecycle, workspace_controller: Wor
     if engineering_plugin_host is not None:
         _invoke_cleanup(engineering_plugin_host.shutdown_all, errors)
     if errors:
-        raise ExceptionGroup("One or more application shell resources failed to dispose.", errors)
+        raise BaseExceptionGroup("One or more application shell resources failed to dispose.", errors)
 
 
 def _build_application_impl(
