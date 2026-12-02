@@ -18,6 +18,7 @@ from core.analysis.dynamic_initial_state import (
     DynamicMachineModelDefinition,
 )
 from core.analysis.dynamic_model_association import DynamicMachineModelRegistry
+from core.analysis.transformer_model_applicability import TransformerModelApplicabilityManifest
 from core.analysis.power_flow_preparation import (
     PreparedBranch,
     PreparedPowerFlow,
@@ -71,6 +72,7 @@ class DetachedTransientNetworkState:
     bus_ids: tuple[str, ...]
     branches: tuple[PreparedBranch, ...] = ()
     transformers: tuple[PreparedTransformer, ...] = ()
+    transformer_applicability: tuple[TransformerModelApplicabilityManifest, ...] = ()
     shunts: tuple[PreparedShunt, ...] = ()
     breaker_states: Mapping[str, bool] = MappingProxyType({})
     switch_available_states: Mapping[str, bool] = MappingProxyType({})
@@ -91,6 +93,15 @@ class DetachedTransientNetworkState:
         object.__setattr__(self, "bus_ids", bus_ids)
         object.__setattr__(self, "branches", tuple(self.branches))
         object.__setattr__(self, "transformers", tuple(self.transformers))
+        manifests = tuple(self.transformer_applicability)
+        if any(not isinstance(item, TransformerModelApplicabilityManifest) for item in manifests):
+            raise TypeError("Detached transient Transformer applicability entries must be typed manifests.")
+        manifest_ids = tuple(item.equipment_id for item in manifests)
+        if len(manifest_ids) != len(set(manifest_ids)):
+            raise ValueError("Detached transient Transformer applicability identities must be unique.")
+        if manifests and set(manifest_ids) != {item.branch_id for item in self.transformers}:
+            raise ValueError("Detached transient Transformer applicability must cover exactly its Transformer branch identities.")
+        object.__setattr__(self, "transformer_applicability", manifests)
         object.__setattr__(self, "shunts", tuple(self.shunts))
         if any(type(value) is not bool for value in self.breaker_states.values()):
             raise TypeError("Detached transient breaker states must be explicit bool values.")
@@ -257,6 +268,14 @@ class PreparedTransientStability:
             raise ValueError("Prepared transient mechanical-power identities must match its machine identities.")
         if self.model_types and set(machine_ids) != set(self.model_types):
             raise ValueError("Prepared transient declared model types must match its machine identities.")
+        transformer_ids = {item.branch_id for item in self.network.transformers}
+        applicability_ids = {item.equipment_id for item in self.network.transformer_applicability}
+        if transformer_ids != applicability_ids:
+            raise ValueError(
+                "Prepared transient Transformer applicability manifests must cover every detached Transformer exactly."
+            )
+        if any(item.source_revision != self.source_revision for item in self.network.transformer_applicability):
+            raise ValueError("Prepared transient Transformer applicability must bind the exact study source revision.")
 
     @property
     def provenance(self) -> Mapping[str, object]:
@@ -322,7 +341,14 @@ class PreparedTransientStability:
                 for item in self.network.branches
             )),
             "transformers": tuple(sorted(
-                (item.branch_id, item.from_bus_id, item.to_bus_id)
+                (
+                    item.branch_id, item.from_bus_id, item.to_bus_id,
+                    next(
+                        manifest.source_configuration_fingerprint
+                        for manifest in self.network.transformer_applicability
+                        if manifest.equipment_id == item.branch_id
+                    ),
+                )
                 for item in self.network.transformers
             )),
             "shunts": tuple(sorted(
@@ -373,6 +399,9 @@ class PreparedTransientStability:
             "switch_availability_states": dict(self.network.switch_available_states),
             "switch_connections": dict(self.network.switch_connections),
             "machine_model_manifest": MappingProxyType(manifest),
+            "transformer_model_applicability": tuple(
+                item.as_dict() for item in self.network.transformer_applicability
+            ),
             "power_flow_operating_point": self.power_flow_operating_point,
             "event_scenario": self.event_scenario,
             "conductor_thermal_environment": None if self.thermal_environment is None else {
@@ -524,10 +553,25 @@ class PreparedTransientStability:
             initial_states.extend(prepared_initial.state_vector)
             mechanical[definition.machine_id] = definition.mechanical_power
 
+        transformer_applicability = tuple(
+            item.applicability_manifest.bind_source_revision(source_revision)
+            for item in prepared_power_flow.transformers
+            if item.applicability_manifest is not None
+        )
+        if len(transformer_applicability) != len(prepared_power_flow.transformers):
+            missing = tuple(
+                item.branch_id for item in prepared_power_flow.transformers
+                if item.applicability_manifest is None
+            )
+            raise ValueError(
+                "Transient preparation requires Transformer applicability evidence "
+                f"captured during Power Flow preparation; missing={missing!r}."
+            )
         network = DetachedTransientNetworkState(
             bus_ids=prepared_power_flow.bus_ids,
             branches=prepared_power_flow.branches,
             transformers=prepared_power_flow.transformers,
+            transformer_applicability=transformer_applicability,
             shunts=prepared_power_flow.shunts,
             breaker_states=switch_states,
             switch_available_states=switch_available_states,
@@ -595,6 +639,10 @@ class PreparedTransientStability:
                 "to_bus_id": item.to_bus_id, "r_pu": item.r_pu,
                 "x_pu": item.x_pu, "b_pu": item.b_pu, "tap": item.tap,
                 "shift": item.shift, "in_service": item.in_service,
+                "applicability_manifest": (
+                    None if item.applicability_manifest is None
+                    else item.applicability_manifest.bind_source_revision(source_revision).as_dict()
+                ),
             } for item in prepared.transformers),
             "shunts": tuple({
                 "id": item.shunt_id, "bus_id": item.bus_id,
