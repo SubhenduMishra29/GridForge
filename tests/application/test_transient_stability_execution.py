@@ -14,6 +14,7 @@ from core.application.read_service import StudyReadService
 from core.application.revision import ProjectRevision
 from ui.controllers.study_case_controller import StudyCaseController
 from core.solver.dynamics.events import EventExecution, EventTransition
+from core.solver.dynamics.dae_solver import AlgebraicNetworkSolution
 from core.solver.dynamics.transient_stability import TransientDiscontinuity, TransientStabilityResult
 
 from core.analysis.dynamic_initial_state import DynamicMachineModelDefinition
@@ -665,6 +666,17 @@ def test_transient_presentation_downsamples_with_exact_source_indices_and_preser
         post_status="dispatch_failed",
     )
     result_type = f"{TransientStabilityResult.__module__}.{TransientStabilityResult.__qualname__}"
+    quality_type = f"{AlgebraicNetworkSolution.__module__}.{AlgebraicNetworkSolution.__qualname__}"
+    quality = tuple({
+        "$dataclass": quality_type,
+        "fields": {
+            "simulation_time": float(sample_time),
+            "status": "ACCEPTED",
+            "accepted": True,
+            "quality_verified": False,
+            "solver_name": "bounded-presentation-test",
+        },
+    } for sample_time in time)
     row = SimpleNamespace(
         study_id=uuid4(),
         project_id="bounded-transient-project",
@@ -682,6 +694,7 @@ def test_transient_presentation_downsamples_with_exact_source_indices_and_preser
                 "states": states,
                 "terminal_voltages": voltages,
                 "electrical_powers": powers,
+                "algebraic_quality": quality,
                 "events": (event,),
                 "discontinuities": (discontinuity,),
                 "provenance": {},
@@ -704,6 +717,8 @@ def test_transient_presentation_downsamples_with_exact_source_indices_and_preser
     state_signal = next(item for item in displayed.signals if item.quantity == "state_0")
     assert state_signal.source_indices == displayed.source_indices
     assert state_signal.values == tuple(states[index, 0] for index in displayed.source_indices)
+    assert tuple(item.sample_index for item in displayed.algebraic_quality) == displayed.source_indices
+    assert tuple(item.time_s for item in displayed.algebraic_quality) == displayed.time_s
     assert len(displayed.events) == 1
     assert displayed.events[0].event_id == event.event_id
     assert len(displayed.discontinuities) == 1
@@ -723,6 +738,8 @@ def test_transient_presentation_downsamples_with_exact_source_indices_and_preser
     assert exact_window.time_s == tuple(time[4000:4050])
     window_state_signal = next(item for item in exact_window.signals if item.quantity == "state_0")
     assert window_state_signal.values == tuple(states[index, 0] for index in range(4000, 4050))
+    assert tuple(item.sample_index for item in exact_window.algebraic_quality) == tuple(range(4000, 4050))
+    assert tuple(item.time_s for item in exact_window.algebraic_quality) == exact_window.time_s
     assert len(exact_window.events) == 1
     assert len(exact_window.discontinuities) == 1
     with pytest.raises(ValueError, match="limited to 10000"):
