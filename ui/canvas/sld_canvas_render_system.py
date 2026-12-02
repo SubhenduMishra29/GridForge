@@ -1621,38 +1621,70 @@ class SLDCanvasRenderSystem:
             raise
 
     def _remove_realized(self, item_id: str) -> None:
-        """Best-effort cleanup that cannot strand later items after one failure."""
-        items = self._items.pop(item_id, ())
-        try:
-            for item in items:
-                try:
-                    self._unbind_route_edit_item(item)
-                except Exception:
-                    _LOGGER.exception("Failed to unbind route-edit callback for SLD item %s", item_id)
-                try:
-                    if self._selection_manager is not None:
-                        unregister_selection_item = getattr(self._selection_manager, "unregister_item", None)
-                        if callable(unregister_selection_item):
-                            unregister_selection_item(item)
-                except Exception:
-                    _LOGGER.exception("Failed to unregister selection lookup item for SLD item %s", item_id)
-                try:
-                    if self._snap_system is not None and callable(getattr(self._snap_system, "unregister_item", None)):
-                        self._snap_system.unregister_item(item)
-                except Exception:
-                    _LOGGER.exception("Failed to unregister snap candidate for SLD item %s", item_id)
-                try:
-                    if item is not None and item.scene() is self._scene:
+        """Remove one realization without dropping ownership before cleanup succeeds."""
+        items = self._items.get(item_id, ())
+        retained: list[Any] = []
+        for item in items:
+            cleanup_failed = False
+            try:
+                self._unbind_route_edit_item(item)
+            except (RuntimeError, ReferenceError):
+                # A deleted Qt wrapper cannot retain a live callback target.
+                pass
+            except Exception:
+                cleanup_failed = True
+                _LOGGER.exception("Failed to unbind route-edit callback for SLD item %s", item_id)
+
+            try:
+                if self._selection_manager is not None:
+                    unregister_selection_item = getattr(self._selection_manager, "unregister_item", None)
+                    if callable(unregister_selection_item):
+                        unregister_selection_item(item)
+            except (RuntimeError, ReferenceError):
+                pass
+            except Exception:
+                cleanup_failed = True
+                _LOGGER.exception("Failed to unregister selection lookup item for SLD item %s", item_id)
+
+            try:
+                if self._snap_system is not None and callable(getattr(self._snap_system, "unregister_item", None)):
+                    self._snap_system.unregister_item(item)
+            except (RuntimeError, ReferenceError):
+                pass
+            except Exception:
+                cleanup_failed = True
+                _LOGGER.exception("Failed to unregister snap candidate for SLD item %s", item_id)
+
+            try:
+                if item is not None:
+                    scene = item.scene()
+                    if scene is self._scene:
                         self._scene.removeItem(item)
-                except Exception:
-                    _LOGGER.exception("Failed to remove SLD graphics item %s from scene", item_id)
-        finally:
-            self._render_signatures.pop(item_id, None)
-            self._annotation_base_visibility.pop(item_id, None)
-            self._annotation_priorities.pop(item_id, None)
-            self._degraded_diagnostics.pop(item_id, None)
-            self._clear_reported_diagnostic(item_id)
-            self._degraded_node_ids.discard(item_id)
+                    elif scene is not None:
+                        cleanup_failed = True
+            except (RuntimeError, ReferenceError):
+                # The C++ graphics object is already gone; there is no scene item to retry.
+                pass
+            except Exception:
+                cleanup_failed = True
+                _LOGGER.exception("Failed to remove SLD graphics item %s from scene", item_id)
+
+            if cleanup_failed:
+                retained.append(item)
+
+        if retained:
+            # Keep the exact objects reachable so a later synchronize()/clear()
+            # can retry unregister/detach operations that failed transiently.
+            self._items[item_id] = retained
+            return
+
+        self._items.pop(item_id, None)
+        self._render_signatures.pop(item_id, None)
+        self._annotation_base_visibility.pop(item_id, None)
+        self._annotation_priorities.pop(item_id, None)
+        self._degraded_diagnostics.pop(item_id, None)
+        self._clear_reported_diagnostic(item_id)
+        self._degraded_node_ids.discard(item_id)
 
     def clear(self) -> None:
         """Clear every tracked realization even if individual cleanup steps fail."""
