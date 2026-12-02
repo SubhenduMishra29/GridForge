@@ -10710,3 +10710,21 @@ Structured physical conductor inventory editor — 2026-12-02
   add/remove operations, thermal data preservation, matrix grids and
   Application submission. No Python import, Qt runtime, GUI interaction,
   command execution, undo/redo, persistence or study execution performed.
+
+
+Structured optional conductor thermal-parameter editor — 2026-12-02
+- Replaced the advanced thermal-parameter JSON mapping with a dedicated
+  editable table aligned row-for-row to the physical conductor inventory.
+- Each conductor can have all seven explicit Core thermal fields entered:
+  R20, temperature coefficient, thermal capacity, outside diameter,
+  emissivity, solar absorptivity and initial temperature.
+- All seven values must be supplied together or all left blank for a
+  conductor. The editor rejects partial, nonnumeric and non-finite records;
+  Core remains authoritative for physical range validation.
+- Thermal row identity is checked against the corresponding conductor ID,
+  and the thermal table is reset/rebuilt whenever the inventory is reloaded.
+  No default thermal values are introduced.
+- Static fetch-back confirmed structured inventory, thermal and impedance
+  grids, Qt exports, inventory/thermal row alignment and Application submit.
+  No imports, Qt runtime, GUI interaction, command execution, undo/redo,
+  persistence or study execution performed.
