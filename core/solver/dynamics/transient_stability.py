@@ -837,6 +837,11 @@ class TransientStabilitySolver:
                 unavailable[branch_id] = "FROM-bus voltage base is missing."
                 continue
             current_base_a = float(base_mva) * 1.0e6 / (math.sqrt(3.0) * float(voltage_base) * 1.0e3)
+            phase_conductors = tuple(item for item in system.conductors if item.role in (ConductorRole.PHASE_A, ConductorRole.PHASE_B, ConductorRole.PHASE_C))
+            phase_roles = tuple(item.role for item in phase_conductors)
+            if len(phase_conductors) != 3 or set(phase_roles) != {ConductorRole.PHASE_A, ConductorRole.PHASE_B, ConductorRole.PHASE_C}:
+                unavailable[branch_id] = "Thermal calculation requires exactly one explicit A, B and C phase conductor; parallel bundles require a conductor-current distribution model."
+                continue
             for conductor in system.conductors:
                 key = f"{branch_id}:{conductor.conductor_id}"
                 if conductor.role not in (ConductorRole.PHASE_A, ConductorRole.PHASE_B, ConductorRole.PHASE_C):
@@ -850,33 +855,47 @@ class TransientStabilitySolver:
         if not times:
             return (), MappingProxyType({**unavailable, "scope": "No accepted electrical samples are available."})
         pre_event = {float(item.time): item.pre_algebraic_quality.branch_currents for item in discontinuities if item.pre_algebraic_quality is not None}
-        required_branch_ids = {str(branch.branch_id) for branch, _ in enabled.values()}
+        required_branches = {str(branch.branch_id): branch for branch, _ in enabled.values()}
+        def series_current_pu(quality: AlgebraicNetworkSolution, branch: object) -> float | None:
+            branch_id = str(branch.branch_id)
+            terminal_pair = quality.branch_currents.get(branch_id)
+            if terminal_pair is None:
+                return None
+            vf = quality.bus_voltages.get(str(branch.from_bus_id))
+            vt = quality.bus_voltages.get(str(branch.to_bus_id))
+            if vf is None or vt is None:
+                return None
+            # A zero terminal-current pair is the solver's explicit out-of-service
+            # representation. Otherwise use series current only, excluding the
+            # nominal-pi charging current from conductor Joule heating.
+            if abs(complex(terminal_pair[0])) <= 1e-15 and abs(complex(terminal_pair[1])) <= 1e-15:
+                return 0.0
+            impedance = complex(branch.r_pu, branch.x_pu)
+            return abs((complex(vf) - complex(vt)) / impedance)
         for sample_index, quality in enumerate(algebraic_quality):
-            if not required_branch_ids.issubset(quality.branch_currents):
-                return (), MappingProxyType({**unavailable, "scope": f"Branch-current channels are incomplete at solver sample {sample_index}; no temperature trajectory is published."})
+            if any(series_current_pu(quality, branch) is None for branch in required_branches.values()):
+                return (), MappingProxyType({**unavailable, "scope": f"Required bus-voltage/branch-current data are incomplete at solver sample {sample_index}; no temperature trajectory is published."})
         for event_time, event_currents in pre_event.items():
-            if any(math.isclose(event_time, float(sample_time), rel_tol=0.0, abs_tol=1e-12) for sample_time in times) and not required_branch_ids.issubset(event_currents):
-                return (), MappingProxyType({**unavailable, "scope": f"Pre-event branch-current channels are incomplete at event time {event_time:g} s; no temperature trajectory is published."})
+            if any(math.isclose(event_time, float(sample_time), rel_tol=0.0, abs_tol=1e-12) for sample_time in times):
+                boundary = next((item.pre_algebraic_quality for item in discontinuities if item.pre_algebraic_quality is not None and math.isclose(float(item.time), event_time, rel_tol=0.0, abs_tol=1e-12)), None)
+                if boundary is None or any(series_current_pu(boundary, branch) is None for branch in required_branches.values()):
+                    return (), MappingProxyType({**unavailable, "scope": f"Pre-event bus-voltage/branch-current data are incomplete at {event_time:g} s; no temperature trajectory is published."})
         temperatures = {key: float(branch.conductor_system.conductor(key.split(":", 1)[1]).thermal_parameters.initial_temperature_c) for key, (branch, _) in enabled.items()}
         samples: list[Mapping[str, float]] = [MappingProxyType(dict(temperatures))]
         for index in range(1, len(times)):
             duration = float(times[index] - times[index - 1])
             if duration <= 0.0:
                 raise ValueError("Thermal integration requires strictly increasing sample times.")
-            end_currents = algebraic_quality[index].branch_currents
-            for event_time, pre_currents in pre_event.items():
+            end_quality = algebraic_quality[index]
+            for event_time in pre_event:
                 if math.isclose(event_time, float(times[index]), rel_tol=0.0, abs_tol=1e-12):
-                    end_currents = pre_currents
+                    end_quality = next(item.pre_algebraic_quality for item in discontinuities if item.pre_algebraic_quality is not None and math.isclose(float(item.time), event_time, rel_tol=0.0, abs_tol=1e-12))
                     break
-            start_currents = algebraic_quality[index - 1].branch_currents
+            start_quality = algebraic_quality[index - 1]
             for key, (branch, current_base_a) in enabled.items():
                 branch_id, conductor_id = key.split(":", 1)
-                pair0, pair1 = start_currents.get(branch_id), end_currents.get(branch_id)
-                if pair0 is None or pair1 is None:
-                    unavailable[key] = "A required branch-current sample is missing; temperature is not estimated."
-                    continue
-                i0 = abs(complex(pair0[0])) * current_base_a
-                i1 = abs(complex(pair1[0])) * current_base_a
+                i0 = float(series_current_pu(start_quality, branch)) * current_base_a
+                i1 = float(series_current_pu(end_quality, branch)) * current_base_a
                 current_rms = math.sqrt(max(0.0, 0.5 * (i0 * i0 + i1 * i1)))
                 parameters = branch.conductor_system.conductor(conductor_id).thermal_parameters
                 temperatures[key] = ConductorThermalModel.advance_temperature(parameters, environment, temperatures[key], current_rms, duration)
