@@ -155,3 +155,96 @@ def test_pt_cvt_primary_phase_mapping_requires_explicit_arrangement_and_roles():
             conductor_role_b=None,
         )
     assert error.value.code == "SHUNT_PRIMARY_PHASE_MAPPING_REQUIRED"
+
+
+def test_pt_cvt_primary_mapping_uses_exact_core_bus_attachment_and_phase_role():
+    from core.network.phase_domain_conductor_network import (
+        PhaseDomainConductorNetwork,
+        PhaseDomainConductorNode,
+        PhaseDomainNodeKind,
+    )
+    from core.network.topology_endpoint_reference import TopologyEndpointReference
+
+    endpoint_a = EndpointReference.bus("BUS-1", "slot-A")
+    endpoint_b = EndpointReference.bus("BUS-2", "slot-B")
+    graph = PhaseDomainConductorNetwork(
+        project_id="PROJECT-1",
+        activation_generation=1,
+        topology_revision=7,
+        nodes=(
+            PhaseDomainConductorNode(
+                node_id="bus-1-A",
+                kind=PhaseDomainNodeKind.BUS_CONDUCTOR,
+                conductor_role="A",
+                conductor_id="BUS-1:A",
+                bus_id="BUS-1",
+                topology_reference=TopologyEndpointReference.from_bus(endpoint_a),
+            ),
+            PhaseDomainConductorNode(
+                node_id="bus-2-B",
+                kind=PhaseDomainNodeKind.BUS_CONDUCTOR,
+                conductor_role="B",
+                conductor_id="BUS-2:B",
+                bus_id="BUS-2",
+                topology_reference=TopologyEndpointReference.from_bus(endpoint_b),
+            ),
+        ),
+        connections=(),
+    )
+
+    ElectricalInsertionService._validate_shunt_primary_phase_mapping(
+        network=_PhaseGraphNetwork(graph),
+        endpoint_a=endpoint_a,
+        endpoint_b=endpoint_b,
+        arrangement=PrimaryConnectionArrangement.PHASE_TO_PHASE,
+        conductor_role_a="A",
+        conductor_role_b="B",
+    )
+
+
+def test_pt_cvt_primary_mapping_rejects_wrong_bus_attachment_even_when_bus_has_phase():
+    from core.network.phase_domain_conductor_network import (
+        PhaseDomainConductorNetwork,
+        PhaseDomainConductorNode,
+        PhaseDomainNodeKind,
+    )
+    from core.network.topology_endpoint_reference import TopologyEndpointReference
+
+    endpoint_a = EndpointReference.bus("BUS-1", "slot-A")
+    endpoint_b = EndpointReference.bus("BUS-2", "slot-B")
+    wrong_endpoint_b = EndpointReference.bus("BUS-2", "different-slot")
+    graph = PhaseDomainConductorNetwork(
+        project_id="PROJECT-1",
+        activation_generation=1,
+        topology_revision=7,
+        nodes=(
+            PhaseDomainConductorNode(
+                node_id="bus-1-A",
+                kind=PhaseDomainNodeKind.BUS_CONDUCTOR,
+                conductor_role="A",
+                conductor_id="BUS-1:A",
+                bus_id="BUS-1",
+                topology_reference=TopologyEndpointReference.from_bus(endpoint_a),
+            ),
+            PhaseDomainConductorNode(
+                node_id="bus-2-B",
+                kind=PhaseDomainNodeKind.BUS_CONDUCTOR,
+                conductor_role="B",
+                conductor_id="BUS-2:B",
+                bus_id="BUS-2",
+                topology_reference=TopologyEndpointReference.from_bus(wrong_endpoint_b),
+            ),
+        ),
+        connections=(),
+    )
+
+    with pytest.raises(ValidationError) as error:
+        ElectricalInsertionService._validate_shunt_primary_phase_mapping(
+            network=_PhaseGraphNetwork(graph),
+            endpoint_a=endpoint_a,
+            endpoint_b=endpoint_b,
+            arrangement=PrimaryConnectionArrangement.PHASE_TO_PHASE,
+            conductor_role_a="A",
+            conductor_role_b="B",
+        )
+    assert error.value.code == "SHUNT_PRIMARY_PHASE_MAPPING_INVALID"
