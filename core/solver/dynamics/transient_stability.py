@@ -876,7 +876,9 @@ class TransientStabilitySolver:
             # A zero terminal-current pair is the solver's explicit out-of-service
             # representation. Otherwise use series current only, excluding the
             # nominal-pi charging current from conductor Joule heating.
-            if abs(complex(terminal_pair[0])) <= 1e-15 and abs(complex(terminal_pair[1])) <= 1e-15:
+            if quality.equipment_states and not quality.equipment_states.get(branch_id, bool(getattr(branch, "in_service", True))):
+                return 0.0
+            if not quality.equipment_states and abs(complex(terminal_pair[0])) <= 1e-15 and abs(complex(terminal_pair[1])) <= 1e-15:
                 return 0.0
             impedance = complex(branch.r_pu, branch.x_pu)
             return abs((complex(vf) - complex(vt)) / impedance)
