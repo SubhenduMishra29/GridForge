@@ -264,9 +264,14 @@ class StudyCasesPanelWidget(QWidget):
             missing = finding.get("missing_data", ())
             missing_text = ", ".join(str(value) for value in missing) if missing else "none reported"
             message = str(finding.get("message", "")).strip()
+            code = str(finding.get("code", "")).strip()
+            boundary = str(finding.get("boundary", "")).strip()
+            detail = f" [{code}]" if code else ""
+            if boundary:
+                message = f"{message} Scope: {boundary}"
             self._readiness_list.addItem(
                 f"[{finding.get('severity', 'INFO')}] {equipment} — "
-                f"{finding.get('status', 'NOT_ASSESSED')}: {message} "
+                f"{finding.get('status', 'NOT_ASSESSED')}{detail}: {message} "
                 f"(Missing: {missing_text})"
             )
         boundary = str(report.get("whole_study_boundary", "")).strip()
