@@ -69,9 +69,9 @@ def require_supported_inverter_source_inventory(network: Any) -> None:
     omitting in-service Solar/Battery equipment or treating it as synchronous.
     """
     unsupported: list[str] = []
-    for collection_name, expected_type in (
-        ("solar", Solar),
-        ("batteries", Battery),
+    for collection_name, equipment_label, expected_type in (
+        ("solar", "Solar", Solar),
+        ("batteries", "Battery", Battery),
     ):
         for equipment in tuple(getattr(network, collection_name, ()) or ()):
             if not isinstance(equipment, expected_type):
@@ -90,7 +90,7 @@ def require_supported_inverter_source_inventory(network: Any) -> None:
                 raise ValueError(
                     f"In-service inverter injection {equipment_id!r} is not the canonical registered object."
                 )
-            unsupported.append(f"{collection_name[:-1]}:{equipment_id}")
+            unsupported.append(f"{equipment_label}:{equipment_id}")
     if unsupported:
         inventory = ", ".join(sorted(unsupported))
         raise ValueError(
