@@ -11266,3 +11266,31 @@ Verification:
 - New service and package exports committed and fetched back from GitHub.
 - No imports, tests, GUI or project save/reopen validation executed.
 - PR #1428 remains draft; issue #1384 remains open.
+
+
+GridForge V2 — Correct PT/CVT association service project-scope contract
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/1384-phase-aware-pt-cvt-shunt
+Issue: #1384 — OPEN
+
+Implementation:
+- Corrected the Application facade to accept ProjectContext and canonical
+  Network as separate dependencies, matching the existing V2 architecture.
+  ProjectContext owns project_id; it does not expose a Network. ApplicationContext
+  exposes a Network but does not own project identity.
+- Both single-instrument and all-instrument resolution now require the explicit
+  ProjectContext + Network pair. Invalid scope and blank instrument identities
+  fail before Core resolution.
+- Added service-contract regression coverage for dependency separation,
+  invalid scope, normalized instrument identity, and an empty project Network.
+
+Files:
+- core/application/services/voltage_instrument_measurement_association_service.py
+- tests/application/test_voltage_instrument_measurement_association_service.py
+- Modification_Register.txt
+
+Verification boundary:
+- Changes committed and fetched back from GitHub.
+- Tests, imports, GUI/runtime and project save/reopen have not been executed.
+- PR #1428 remains draft and issue #1384 remains open.
