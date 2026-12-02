@@ -9899,3 +9899,17 @@ Still incomplete:
   unavailable.
 - No tests, imports, numerical thermal cases, CI or GUI playback acceptance
   were run. Issue #833 remains OPEN.
+
+
+Persistence lifecycle reconciliation — 2026-12-02
+- Reconciled the earlier assumption that a custom project serializer change is
+  required. Canonical Network persistence uses model_to_dto/_encode and
+  restore_state/_decode, which recursively encode and reconstruct nested
+  dataclasses and tuples. BranchConductorSystem and PhysicalConductor are
+  dataclass state, and DistributedConductorThermalProfile, its segments and
+  ConductorThermalEnvironment are nested dataclasses. The existing generic
+  DTO path therefore covers this new profile without a separate serializer
+  branch or schema bump.
+- This is a source-contract reconciliation only; no save/load round-trip was
+  executed. Do not claim runtime persistence acceptance until a real project
+  save/load round-trip has been performed.
