@@ -9864,3 +9864,35 @@ Verification boundary:
 - PR #1357 was merged into main on 2026-12-02 (squash commit
   8f758ebfd5bcd2580466d13a08eb985ce3969035). The correction is integrated;
   runtime GUI acceptance remains outstanding.
+
+
+GridForge V2 — Study Result archive schema and timestamp integrity correction
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: fix/1353-1354-study-result-archive-contract-v2
+Issues: #1353, #1354
+
+Corrections applied:
+- Aligned the archive reader's supported schema range with the current schema-v8
+  writer. Versions 1 through 8 are accepted; version 0, malformed versions and
+  future versions remain fail-closed.
+- Preserved explicit version-gated decoding rules for schema v1-v8, including
+  historical defaults for fields introduced after each record's schema version.
+- Added persistence-boundary ISO-8601 validation. The original JSON value must
+  be a non-empty timestamp string containing a date and time and parse as a
+  valid ISO-8601 datetime; arbitrary string coercion is rejected.
+- Preserved historical naive ISO timestamps because the Application projection
+  explicitly interprets them as UTC. Current writes remain aware UTC timestamps.
+- Load and verification share the same reader validation path; malformed
+  timestamp records are reported as invalid by archive verification.
+
+Architecture:
+- Archive schema, checksum, timestamp and migration rules remain owned by Core
+  Persistence. Application continues to project validated detached records.
+- No thermal-model work is included; thermal implementation remains deferred.
+
+Verification boundary:
+- Source-level correction and fetch-back review only. No tests, imports, CI,
+  archive round-trip, malformed-record runtime case or GUI checks were run.
+- Issues #1353 and #1354 remain open until the reconciled correction is merged
+  into main.
