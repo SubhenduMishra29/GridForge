@@ -1072,12 +1072,16 @@ class ProtectionWorkspace(QWidget):
         # event-bus subscriptions, so failed construction leaves no retained
         # workspace callbacks.
         self.refresh()
-        self._canvas.bind_selection_manager()
-        self._explorer.bind_selection_manager()
-        self._inspector.bind_selection_manager()
-        for event_type in self._EVENT_TYPES:
-            application.event_bus.subscribe(event_type, self._on_application_event)
-            self._subscriptions.append((event_type, self._on_application_event))
+        try:
+            self._canvas.bind_selection_manager()
+            self._explorer.bind_selection_manager()
+            self._inspector.bind_selection_manager()
+            for event_type in self._EVENT_TYPES:
+                application.event_bus.subscribe(event_type, self._on_application_event)
+                self._subscriptions.append((event_type, self._on_application_event))
+        except BaseException:
+            self.dispose()
+            raise
 
     @property
     def selection_manager(self) -> SelectionManager:
