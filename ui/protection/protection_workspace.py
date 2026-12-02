@@ -23,6 +23,7 @@ from ui.core.qt import (
     QAction, QGraphicsLineItem, QGraphicsRectItem, QGraphicsScene, QGraphicsTextItem,
     QGraphicsView, QGroupBox, QLabel, QListWidget, QPen, QSplitter, QTabWidget, QToolBar,
     QVBoxLayout, QWidget, QComboBox, QLineEdit, QPushButton, QFormLayout, QCheckBox, QDoubleValidator,
+    Qt, Signal,
 )
 from ui.core.selection_manager import SelectionManager
 from ui.instrumentation_wiring_provenance import instrumentation_wiring_provenance_lines
@@ -69,6 +70,11 @@ class ProtectionGraphicsSurface(QGraphicsView):
         self.setMouseTracking(True)
         self._application = application
         self._selection_manager = selection_manager
+        self._disposed = False
+        self._queued_study_event.connect(
+            self._apply_queued_study_event,
+            Qt.ConnectionType.QueuedConnection,
+        )
         self._adapter = adapter
         self._interaction = interaction
         self._presentation = presentation
@@ -934,6 +940,9 @@ def _study_event_matches_active_project(application: Any, payload: Any) -> bool:
 
 
 class ProtectionWorkspace(QWidget):
+    # Application events remain headless; this UI-owned signal is the only
+    # boundary that transfers worker-published study events to Qt's thread.
+    _queued_study_event = Signal(object)
     workspace_id = "protection"
     _EVENT_TYPES = (
         ElementCreated, ElementRemoved, ElementUpdated, NetworkChanged,
@@ -1072,6 +1081,28 @@ class ProtectionWorkspace(QWidget):
         self._toolbar.set_active(self._interaction.active_tool)
 
     def _on_application_event(self, event: Any) -> None:
+        """Receive Application events without touching widgets on worker threads."""
+        if self._disposed:
+            return
+        if isinstance(event, (StudyStarted, StudyCompleted, StudyFailed, StudyCancelled)):
+            # Signal delivery is explicitly queued to this QWidget's owning
+            # thread. The active-project check is repeated after queue delivery.
+            self._queued_study_event.emit(event)
+            return
+        self._apply_application_event(event)
+
+    def _apply_queued_study_event(self, event: Any) -> None:
+        """Apply a queued study event on the workspace's Qt thread."""
+        if self._disposed:
+            return
+        if not isinstance(event, (StudyStarted, StudyCompleted, StudyFailed, StudyCancelled)):
+            return
+        self._apply_application_event(event)
+
+    def _apply_application_event(self, event: Any) -> None:
+        """Apply an Application event; callers must be on the UI thread."""
+        if self._disposed:
+            return
         if isinstance(event, ProjectClosed):
             self._coordination_study.clear_in_progress()
             self._interaction.cancel()
@@ -1100,6 +1131,13 @@ class ProtectionWorkspace(QWidget):
                 self._application.protection_presentation = self._presentation
         self.refresh()
     def dispose(self) -> None:
+        if self._disposed:
+            return
+        self._disposed = True
+        try:
+            self._queued_study_event.disconnect(self._apply_queued_study_event)
+        except (RuntimeError, TypeError):
+            pass
         self.bind_instrumentation_navigator(None)
         for event_type, handler in tuple(self._subscriptions):
             self._application.event_bus.unsubscribe(event_type, handler)
