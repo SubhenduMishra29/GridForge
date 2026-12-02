@@ -135,11 +135,23 @@ class BranchConductorConfigurationEditor(QWidget):
         self._apply = QPushButton("Apply Physical Conductor Model", self)
         self._apply.setObjectName("ApplyBranchConductorConfiguration")
         self._apply.clicked.connect(self._apply_configuration)
+        diagnostics_group = QGroupBox("Study applicability and missing-data diagnostics", self)
+        diagnostics_layout = QVBoxLayout(diagnostics_group)
+        self._diagnostics = QPlainTextEdit(diagnostics_group)
+        self._diagnostics.setObjectName("BranchConductorStudyApplicabilityDiagnostics")
+        self._diagnostics.setReadOnly(True)
+        self._diagnostics.setMaximumHeight(180)
+        self._diagnostics.setPlaceholderText(
+            "Select a committed Line or Cable to inspect study-specific data readiness."
+        )
+        diagnostics_layout.addWidget(self._diagnostics)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 8, 0, 8)
         layout.addWidget(group)
         layout.addWidget(self._apply)
         layout.addWidget(self._status)
+        layout.addWidget(diagnostics_group)
+        self._diagnostics_group = diagnostics_group
         self.hide()
 
     def bind_application(self, application: Any) -> None:
@@ -394,9 +406,14 @@ class BranchConductorConfigurationEditor(QWidget):
         }
         self.setVisible(bool(supported))
         self._apply.setEnabled(bool(supported and self._editor is not None))
+        self._diagnostics_group.setVisible(bool(supported))
         if not supported:
+            self._diagnostics.clear()
             return
         attributes = dict(target.attributes or {})
+        self._render_applicability_diagnostics(
+            attributes.get("study_applicability_diagnostics", ())
+        )
         configuration = attributes.get("conductor_system_configuration")
         if configuration is None:
             self._controls["length_km"].clear()
@@ -443,6 +460,29 @@ class BranchConductorConfigurationEditor(QWidget):
             f"{kind.title()} {target.object_id}: {len(config.get('conductors') or ())} declared physical "
             f"conductor(s); {config.get('length_km')} km; shunt-admittance matrix {shunt}. "
             f"Matrix order: {', '.join(summary.get('matrix_conductor_ids') or config.get('matrix_conductor_ids') or ())}."
+        )
+
+    def _render_applicability_diagnostics(self, diagnostics: Any) -> None:
+        lines: list[str] = []
+        for item in diagnostics or ():
+            if not isinstance(item, Mapping):
+                continue
+            study = str(item.get("study_id", "study")).replace("_", " ").title()
+            status = str(item.get("status", "UNKNOWN")).replace("_", " ")
+            severity = str(item.get("severity", "INFO")).upper()
+            lines.append(f"[{severity}] {study} — {status}")
+            lines.append(str(item.get("message", "")))
+            missing = tuple(item.get("missing_data") or ())
+            if missing:
+                lines.append("Missing: " + "; ".join(str(value) for value in missing))
+            boundary = item.get("boundary")
+            if boundary:
+                lines.append("Scope: " + str(boundary))
+            lines.append("")
+        self._diagnostics.setPlainText(
+            "\\n".join(lines).strip()
+            if lines
+            else "No equipment-local applicability diagnostics were supplied by the Application read model."
         )
 
     def _apply_configuration(self) -> None:
