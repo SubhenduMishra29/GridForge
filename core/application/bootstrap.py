@@ -1496,7 +1496,7 @@ def create_application(
             return None
         machine_system = MultiMachineSystem(prepared.machines)
         event_state = TransientEventState.from_snapshot(prepared.network)
-        network_runtime = TransientNetworkRuntime(event_state, machine_system)
+        network_runtime = TransientNetworkRuntime(event_state, machine_system, thermal_environment=prepared.thermal_environment, base_mva=prepared.base_mva, bus_voltage_bases_kv=prepared.bus_voltage_bases_kv)
         event_manager = EventManager()
         configure_transient_events(request, event_manager, event_state)
         dae_solver = DAESolver(machine_system, network_runtime.solve, prepared.mechanical_powers, integrator=Integrator("RK4"))
