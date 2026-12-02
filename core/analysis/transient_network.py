@@ -763,6 +763,7 @@ class TransientNetworkSolver:
             },
             "switch_states": dict(self.network_state.breaker_states),
             "switch_availability_states": dict(self.network_state.switch_available_states),
+            "equipment_states": dict(self.network_state.equipment_states),
         }
         if not np.all(np.isfinite(matrix.real)) or not np.all(np.isfinite(matrix.imag)):
             raise ValueError(
