@@ -1,3 +1,4 @@
+from dataclasses import replace
 from uuid import uuid4
 
 import pytest
@@ -162,3 +163,22 @@ def test_rate_change_preserves_fractional_simulation_time():
     frame = session.tick(now_s=10.09)
     assert frame.sample_index == 1
     assert frame.simulation_time_s == 0.1
+
+
+def test_playback_rejects_bounded_or_downsampled_presentation():
+    full = make_model()
+    signal = replace(
+        full.signals[0],
+        values=(1.0, 0.95),
+        source_indices=(0, 2),
+    )
+    bounded = replace(
+        full,
+        time_s=(0.0, 0.4),
+        signals=(signal,),
+        source_indices=(0, 2),
+        source_sample_count=3,
+        display_policy="deterministic_downsample",
+    )
+    with pytest.raises(ValueError, match="full authoritative source trajectory"):
+        TransientPlaybackSession(bounded)
