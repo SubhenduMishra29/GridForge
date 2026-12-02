@@ -310,7 +310,6 @@ class NetworkReadModel:
     elements: tuple[ElementReadModel, ...]
     simple_wires: tuple[SimpleWireReadModel, ...] = ()
     bus_attachment_candidates: tuple[Mapping[str, Any], ...] = ()
-    study_applicability: Mapping[str, Mapping[str, Any]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "elements", tuple(self.elements))
@@ -327,12 +326,6 @@ class NetworkReadModel:
         if len(set(identities)) != len(identities):
             raise ValueError("NetworkReadModel Bus attachment candidates must be unique.")
         object.__setattr__(self, "bus_attachment_candidates", candidates)
-        if not isinstance(self.study_applicability, Mapping):
-            raise TypeError("NetworkReadModel.study_applicability must be a mapping.")
-        reports = {str(key): _freeze(value) for key, value in self.study_applicability.items()}
-        if any(not isinstance(value, Mapping) for value in reports.values()):
-            raise TypeError("NetworkReadModel study applicability reports must be mappings.")
-        object.__setattr__(self, "study_applicability", _freeze(reports))
 
     @property
     def structural_fingerprint(self) -> str:
