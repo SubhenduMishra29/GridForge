@@ -26,6 +26,7 @@ from core.analysis.power_flow_preparation import (
 )
 from core.analysis.transient_fault import TransientFault
 from core.numerical.ybus import YBusBuilder
+from core.model.conductor import ConductorThermalEnvironment
 from core.solver.dynamics.dae_solver import AlgebraicNetworkSolution
 from core.solver.dynamics.machine_models import ClassicalSynchronousMachine
 from core.solver.dynamics.multimachine import MultiMachineSystem
@@ -192,6 +193,7 @@ class PreparedTransientStability:
     canonical_topology_fingerprint: str | None = None
     power_flow_operating_point: Mapping[str, object] = field(default_factory=lambda: MappingProxyType({}))
     event_scenario: Mapping[str, object] = field(default_factory=lambda: MappingProxyType({}))
+    thermal_environment: ConductorThermalEnvironment | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.project_id, str) or not self.project_id.strip():
@@ -230,6 +232,8 @@ class PreparedTransientStability:
                 raise ValueError("Prepared canonical topology fingerprint must be a lowercase SHA-256 digest.")
             object.__setattr__(self, "canonical_topology_fingerprint", fingerprint)
         object.__setattr__(self, "initial_state", tuple(float(v) for v in self.initial_state))
+        if self.thermal_environment is not None and not isinstance(self.thermal_environment, ConductorThermalEnvironment):
+            raise TypeError("Prepared transient thermal_environment must be ConductorThermalEnvironment or None.")
         if not isinstance(self.power_flow_operating_point, Mapping) or not isinstance(self.event_scenario, Mapping):
             raise TypeError("Prepared transient operating-point and event-scenario manifests must be mappings.")
         object.__setattr__(self, "power_flow_operating_point", MappingProxyType(dict(self.power_flow_operating_point)))
@@ -371,6 +375,11 @@ class PreparedTransientStability:
             "machine_model_manifest": MappingProxyType(manifest),
             "power_flow_operating_point": self.power_flow_operating_point,
             "event_scenario": self.event_scenario,
+            "conductor_thermal_environment": None if self.thermal_environment is None else {
+                "ambient_temperature_c": self.thermal_environment.ambient_temperature_c,
+                "convective_heat_transfer_w_m2_c": self.thermal_environment.convective_heat_transfer_w_m2_c,
+                "solar_irradiance_w_m2": self.thermal_environment.solar_irradiance_w_m2,
+            },
         }
         if len(state_signals) == global_index:
             result["state_signals"] = tuple(state_signals)
@@ -393,6 +402,7 @@ class PreparedTransientStability:
         switch_connections: Mapping[str, tuple[str, str]],
         event_scenario: TransientEventScenario | tuple[TransientEventScenarioItem, ...] = (),
         simulation_window: Mapping[str, float],
+        thermal_environment: ConductorThermalEnvironment | None = None,
     ) -> "PreparedTransientStability":
         if not isinstance(prepared_power_flow, PreparedPowerFlow):
             raise TypeError("prepared_power_flow must be PreparedPowerFlow.")
@@ -552,6 +562,7 @@ class PreparedTransientStability:
             prepared_power_flow.canonical_topology_fingerprint,
             cls._operating_point_manifest(prepared_power_flow, power_flow_result, project_id, activation_generation, tuple(prepared_power_flow.source_revision)),
             cls._event_scenario_manifest(event_scenario, simulation_window),
+            thermal_environment,
         )
 
     @staticmethod
