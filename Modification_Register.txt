@@ -11057,3 +11057,43 @@ Verification boundary:
 - Static source edits and GitHub fetch-back only.
 - No test execution, imports, Qt runtime, GUI, transaction, persistence or
   solver validation performed.
+
+
+GridForge V2 — PT/CVT primary arrangement selector integration
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/1384-phase-aware-pt-cvt-shunt
+Issue: #1384 — OPEN
+Priority: CRITICAL — SLD PT/CVT shunt insertion
+
+Implementation:
+- Added a modal SLD insertion configuration dialog for PT/CVT shunt placement.
+- The engineer selects phase-to-phase or phase-to-neutral arrangement and
+  explicit primary conductor roles before the insertion interaction starts.
+- Phase-to-phase choices are restricted to two distinct A/B/C conductors;
+  phase-to-neutral requires one A/B/C phase and N neutral.
+- The selected values flow from GraphicsView through ToolManager into
+  ElectricalInsertionTool and the immutable Application command, where the
+  Core phase-domain graph performs the authoritative endpoint-role check.
+- The Qt dialog classes are exposed through ui.core.qt to preserve the single
+  Qt import boundary.
+- Phase-to-earth is explicitly disclosed as unavailable in this dialog until
+  the separate earth-domain endpoint and typed grounding connection workflow
+  is implemented. No ordinary Bus wire is substituted for an earth reference.
+
+Files:
+- ui/core/qt.py
+- ui/core/tool_manager.py
+- ui/canvas/graphics_view.py
+- Modification_Register.txt
+
+Remaining:
+- Implement earth-domain endpoint selection and typed earth connection creation.
+- Add service-level tests for phase-domain endpoint resolution and failure cases.
+- Validate PT/CVT primary association semantics, secondary measurement wiring,
+  transaction rollback, undo/redo, save/reopen and study-model behavior.
+- Complete runtime/GUI acceptance before merge. Issue #1384 remains open.
+
+Verification boundary:
+- Source changes committed and fetched back from GitHub.
+- No tests, imports, Qt runtime or GUI execution performed.
