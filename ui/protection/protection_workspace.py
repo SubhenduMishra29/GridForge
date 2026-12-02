@@ -1215,12 +1215,12 @@ class ProtectionWorkspace(QWidget):
         for event_type, handler in tuple(self._subscriptions):
             self._application.event_bus.unsubscribe(event_type, handler)
         self._subscriptions.clear()
-        self._interaction.dispose()
-        self._state_machine.cancel()
         self._explorer.dispose()
         self._canvas.dispose()
         self._inspector.dispose()
         self._tcc_panel.dispose()
+        self._interaction.dispose()
+        self._state_machine.cancel()
 
 
 __all__ = [
