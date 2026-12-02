@@ -17,6 +17,7 @@ import numpy as np
 from .dae_solver import AlgebraicNetworkSolution, DAESolution, DAESolver
 from .events import EventExecution, EventManager
 from core.model.conductor import ConductorRole, ConductorThermalModel
+from core.model.distributed_conductor_thermal import DistributedConductorThermalModel
 
 
 def _freeze_provenance_value(value: object) -> object:
@@ -788,9 +789,9 @@ class TransientStabilitySolver:
         if conductor_temperatures:
             result_provenance["thermal_output_channel"] = {
                 "quantity": "conductor_temperature", "unit": "degC",
-                "model": "lumped_per_metre_heat_balance",
-                "temperature_representation": "uniform_per_branch_conductor; not_spatially_resolved",
-                "heat_terms": ("joule_heating", "solar_gain", "convection", "thermal_radiation"),
+                "model": "distributed_finite_volume_when_profile_configured; otherwise_lumped_per_metre_heat_balance",
+                "temperature_representation": "segment_resolved_only_for_explicit_distributed_profiles; no_spatial_interpolation",
+                "heat_terms": ("joule_heating", "solar_gain", "convection", "thermal_radiation", "axial_fourier_conduction_for_distributed_profiles"),
                 "current_basis": "balanced_positive_sequence_rms_phase_current",
                 "coupling_mode": "one_way_electrical_current_to_thermal; temperature-adjusted resistance is used in the heat balance, but electrical network impedance is not re-solved as conductor temperature changes",
             }
@@ -894,7 +895,23 @@ class TransientStabilitySolver:
                 if boundary is None or any(series_current_pu(boundary, branch) is None for branch in required_branches.values()):
                     return (), MappingProxyType({**unavailable, "scope": f"Pre-event bus-voltage/branch-current data are incomplete at {event_time:g} s; no temperature trajectory is published."})
         temperatures = {key: float(branch.conductor_system.conductor(key.split(":", 1)[1]).thermal_parameters.initial_temperature_c) for key, (branch, _) in enabled.items()}
-        samples: list[Mapping[str, float]] = [MappingProxyType(dict(temperatures))]
+        segment_states = {
+            key: DistributedConductorThermalModel.initial_state(conductor.distributed_thermal_profile)
+            for key, (branch, _) in enabled.items()
+            for conductor in (branch.conductor_system.conductor(key.split(":", 1)[1]),)
+            if conductor.distributed_thermal_profile is not None
+        }
+        def publish_temperature_sample() -> Mapping[str, float]:
+            published: dict[str, float] = {}
+            for key, (branch, _) in enabled.items():
+                conductor = branch.conductor_system.conductor(key.split(":", 1)[1])
+                if conductor.distributed_thermal_profile is None:
+                    published[key] = temperatures[key]
+                    continue
+                for segment_index, value in enumerate(segment_states[key]):
+                    published[f"{key}:segment:{segment_index:04d}"] = float(value)
+            return MappingProxyType(published)
+        samples: list[Mapping[str, float]] = [publish_temperature_sample()]
         for index in range(1, len(times)):
             duration = float(times[index] - times[index - 1])
             if duration <= 0.0:
@@ -910,9 +927,19 @@ class TransientStabilitySolver:
                 i0 = float(series_current_pu(start_quality, branch)) * current_base_a
                 i1 = float(series_current_pu(end_quality, branch)) * current_base_a
                 current_rms = math.sqrt(max(0.0, 0.5 * (i0 * i0 + i1 * i1)))
-                parameters = branch.conductor_system.conductor(conductor_id).thermal_parameters
-                temperatures[key] = ConductorThermalModel.advance_temperature(parameters, environment, temperatures[key], current_rms, duration)
-            samples.append(MappingProxyType(dict(temperatures)))
+                conductor = branch.conductor_system.conductor(conductor_id)
+                parameters = conductor.thermal_parameters
+                if conductor.distributed_thermal_profile is not None:
+                    segment_states[key] = DistributedConductorThermalModel.advance(
+                        parameters,
+                        conductor.distributed_thermal_profile,
+                        segment_states[key],
+                        current_rms,
+                        duration,
+                    )
+                else:
+                    temperatures[key] = ConductorThermalModel.advance_temperature(parameters, environment, temperatures[key], current_rms, duration)
+            samples.append(publish_temperature_sample())
         return tuple(samples), MappingProxyType(unavailable)
 
     def _record(
