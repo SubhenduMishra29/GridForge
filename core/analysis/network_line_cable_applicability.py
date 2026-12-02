@@ -17,6 +17,7 @@ from .branch_conductor_applicability import assess_line_cable_study_applicabilit
 _SUPPORTED_STUDIES = frozenset({
     "power_flow",
     "short_circuit_three_phase",
+    "short_circuit_line_to_line",
     "short_circuit_unbalanced",
     "phase_domain_short_circuit",
     "conductor_thermal",
