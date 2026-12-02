@@ -10219,3 +10219,39 @@ Verification boundary:
 - Static source inspection, fetch-back and branch comparison only.
 - No tests, injected multi-cleanup-failure scenario, startup exception
   preservation runtime check, imports, or CI were run.
+
+
+
+GridForge V2 — Explicit ANSI 60 capability status
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: fix/1373-declare-ansi60-unsupported
+Issue: #1373
+
+Correction:
+- Adds ANSI 60 voltage-balance / loss-of-potential supervision to the
+  canonical Protection function catalog with status NOT_IMPLEMENTED.
+- No ANSI 60 input contract, settings contract, relay implementation,
+  activation or dispatch path is exposed. Protection configuration therefore
+  continues to reject attempted activation through the canonical
+  PROTECTION_FUNCTION_NOT_IMPLEMENTED guard.
+- Does not infer PT fuse failure from one scalar voltage, generic ANSI 27/59
+  undervoltage/overvoltage measurements, or unrelated sequence channels.
+
+Remaining implementation scope — issue #1373 stays OPEN:
+- Define supported fuse-failure/loss-of-potential modes and explicit
+  unsupported variants.
+- Establish coherent phase/sequence voltage sample contracts with source
+  identity, quality, freshness, timestamps and sequence validation.
+- Engineer deterministic detection, time qualification, dropout/reset and
+  switching/topology supervision.
+- Define explicit ANSI 27/59 block/alarm coordination that never suppresses
+  valid trips on missing, stale or contradictory supervision evidence.
+- Persist project-scoped policy and expose auditable supervision state/events.
+- Add the required phase-loss, fuse-failure, legitimate-unbalance, switching,
+  stale-input, dropout and reset tests.
+
+Verification boundary:
+- Static source inspection and fetch-back only.
+- No tests, imports, voltage-balance simulation, sample-quality/freshness
+  runtime checks, switching-transition checks, or CI were run.

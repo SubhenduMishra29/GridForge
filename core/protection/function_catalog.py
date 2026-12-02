@@ -307,6 +307,10 @@ _SPECS = (
         OverVoltageRelay, CONTRACT_59,
         _settings_contract(OverVoltageSettings, _PICKUP_V),
     ),
+    ProtectionFunctionSpecification(
+        "60", "Voltage-balance / loss-of-potential supervision",
+        ProtectionFunctionStatus.NOT_IMPLEMENTED,
+    ),
     ProtectionFunctionSpecification("32", "Reverse power", ProtectionFunctionStatus.NOT_IMPLEMENTED),
     ProtectionFunctionSpecification("40", "Loss of excitation", ProtectionFunctionStatus.NOT_IMPLEMENTED),
     ProtectionFunctionSpecification("24", "Volts-per-hertz overexcitation", ProtectionFunctionStatus.NOT_IMPLEMENTED),
