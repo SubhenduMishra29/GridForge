@@ -74,3 +74,84 @@ def test_pt_cvt_shunt_command_rejects_partial_roles_without_arrangement():
             primary_conductor_role_a="A",
             primary_conductor_role_b=None,
         )
+
+
+class _RecordingPhaseGraph:
+    def __init__(self, *, reject_role=None):
+        self.calls = []
+        self.reject_role = reject_role
+
+    def require_unique_topology_node(self, reference, *, conductor_role):
+        self.calls.append((reference, conductor_role))
+        if conductor_role == self.reject_role:
+            raise ValueError(f"no unique {conductor_role} conductor node")
+
+
+class _PhaseGraphNetwork:
+    def __init__(self, graph):
+        self.graph = graph
+
+    def build_phase_domain_conductor_snapshot(self):
+        return self.graph
+
+
+@pytest.mark.parametrize(
+    "arrangement, role_a, role_b",
+    (
+        (PrimaryConnectionArrangement.PHASE_TO_PHASE, "A", "B"),
+        (PrimaryConnectionArrangement.PHASE_TO_NEUTRAL, "C", "N"),
+    ),
+)
+def test_pt_cvt_primary_phase_mapping_resolves_each_explicit_endpoint_role(
+    arrangement, role_a, role_b
+):
+    graph = _RecordingPhaseGraph()
+    ElectricalInsertionService._validate_shunt_primary_phase_mapping(
+        network=_PhaseGraphNetwork(graph),
+        endpoint_a=EndpointReference.bus("BUS-1", "attachment-0"),
+        endpoint_b=EndpointReference.bus("BUS-2", "attachment-1"),
+        arrangement=arrangement,
+        conductor_role_a=role_a,
+        conductor_role_b=role_b,
+    )
+    assert [role for _, role in graph.calls] == [role_a, role_b]
+
+
+def test_pt_cvt_primary_phase_mapping_rejects_missing_or_ambiguous_core_conductor():
+    graph = _RecordingPhaseGraph(reject_role="B")
+    with pytest.raises(ValidationError) as error:
+        ElectricalInsertionService._validate_shunt_primary_phase_mapping(
+            network=_PhaseGraphNetwork(graph),
+            endpoint_a=EndpointReference.bus("BUS-1", "attachment-0"),
+            endpoint_b=EndpointReference.bus("BUS-2", "attachment-1"),
+            arrangement=PrimaryConnectionArrangement.PHASE_TO_PHASE,
+            conductor_role_a="A",
+            conductor_role_b="B",
+        )
+    assert error.value.code == "SHUNT_PRIMARY_PHASE_MAPPING_INVALID"
+
+
+def test_pt_cvt_primary_phase_mapping_rejects_phase_to_earth_until_typed_equipment_endpoint_exists():
+    with pytest.raises(ValidationError) as error:
+        ElectricalInsertionService._validate_shunt_primary_phase_mapping(
+            network=_PhaseGraphNetwork(_RecordingPhaseGraph()),
+            endpoint_a=EndpointReference.bus("BUS-1", "attachment-0"),
+            endpoint_b=EndpointReference.bus("BUS-2", "attachment-1"),
+            arrangement=PrimaryConnectionArrangement.PHASE_TO_EARTH,
+            conductor_role_a="A",
+            conductor_role_b="EARTH",
+        )
+    assert error.value.code == "SHUNT_PRIMARY_PHASE_MAPPING_INVALID"
+
+
+def test_pt_cvt_primary_phase_mapping_requires_explicit_arrangement_and_roles():
+    with pytest.raises(ValidationError) as error:
+        ElectricalInsertionService._validate_shunt_primary_phase_mapping(
+            network=_PhaseGraphNetwork(_RecordingPhaseGraph()),
+            endpoint_a=EndpointReference.bus("BUS-1", "attachment-0"),
+            endpoint_b=EndpointReference.bus("BUS-2", "attachment-1"),
+            arrangement=None,
+            conductor_role_a="A",
+            conductor_role_b=None,
+        )
+    assert error.value.code == "SHUNT_PRIMARY_PHASE_MAPPING_REQUIRED"
