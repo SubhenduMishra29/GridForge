@@ -9897,3 +9897,36 @@ Verification boundary:
 - PR #1359 was merged into main on 2026-12-02 (squash commit
   c29297f339fa875fc377e8801490503c4bc93d52). Both corrections are integrated;
   runtime archive round-trip and malformed-record acceptance remain outstanding.
+
+
+GridForge V2 — Preview cleanup ownership retention on detach failure
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: fix/894-preserve-preview-ownership-on-detach-failure
+Issue: #894
+
+Correction:
+- PreviewLayer.remove() now releases Python ownership only after successful
+  scene detachment, confirmation that the item is already outside the owned
+  scene, or a RuntimeError/ReferenceError indicating an invalid/deleted Qt
+  wrapper.
+- Unexpected detach exceptions no longer pass through an unconditional
+  finally block that erased ownership for a potentially live scene item.
+- Added one identity-based ownership-index cleanup helper so both ownership
+  registries are reconciled consistently.
+- PreviewLayer.clear_preview() isolates each item cleanup, logs failures,
+  continues processing later previews, and retains failed items in ownership
+  indexes so a subsequent cleanup can retry them.
+- Removed unconditional clearing of both ownership indexes after a best-effort
+  pass; this avoids losing references to scene items that were not detached.
+- Cleanup remains scoped to PreviewLayer-owned items. No scene-wide sweep and
+  no committed SLD renderer mutation were introduced.
+
+Architecture:
+- PreviewLayer remains the sole owner of transient preview item cleanup.
+- Core/Application state and committed SLD presentation are unchanged.
+
+Verification boundary:
+- Source-level change and fetch-back review only. No tests, imports, Qt runtime,
+  multi-terminal Escape cancellation, stale-wrapper injection or GUI checks
+  were run. Issue #894 remains open pending runtime acceptance.

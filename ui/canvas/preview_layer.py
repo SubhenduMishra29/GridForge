@@ -78,6 +78,7 @@ No direct PySide6/PyQt imports are permitted.
 from __future__ import annotations
 
 from typing import Any, Iterable
+import logging
 
 from ui.core.qt import (
     QGraphicsItem,
@@ -375,26 +376,32 @@ class PreviewLayer:
             return False
 
         # Detach from Qt while the wrapper is still reachable. A deleted
-        # C++ object raises RuntimeError/ReferenceError; it is already absent
-        # from the scene, so continue with Python-side ownership cleanup.
+        # C++ object raises RuntimeError/ReferenceError; that wrapper no longer
+        # has a scene representation, so its Python ownership can be released.
+        # For any other failure, retain ownership so a later cleanup attempt
+        # can retry instead of losing the only record of a possibly live item.
         try:
             item_scene = item.scene()
             if item_scene is self.scene:
                 self.scene.removeItem(item)
         except (RuntimeError, ReferenceError):
-            pass
-        finally:
-            self._items[:] = [
-                candidate for candidate in self._items if candidate is not item
-            ]
-            for owner, owned_items in tuple(self._owner_items.items()):
-                owned_items[:] = [
-                    candidate for candidate in owned_items if candidate is not item
-                ]
-                if not owned_items:
-                    self._owner_items.pop(owner, None)
+            self._forget_owned_item(item)
+            return True
 
+        self._forget_owned_item(item)
         return True
+
+    def _forget_owned_item(self, item: QGraphicsItem) -> None:
+        """Remove one item from Python ownership indexes by object identity."""
+        self._items[:] = [
+            candidate for candidate in self._items if candidate is not item
+        ]
+        for owner, owned_items in tuple(self._owner_items.items()):
+            owned_items[:] = [
+                candidate for candidate in owned_items if candidate is not item
+            ]
+            if not owned_items:
+                self._owner_items.pop(owner, None)
 
     # --------------------------------------------------------
 
@@ -437,36 +444,19 @@ class PreviewLayer:
     ) -> None:
         """Remove transient preview graphics without touching committed items.
 
-        PreviewLayer is a transient interaction owner, not a canvas-wide scene
-        owner. A committed SLD item must never be removed merely because a
-        tool is being deactivated.
+        Failed detach operations retain their ownership entries for a later
+        retry. One failing item must not prevent independent previews from
+        being cleaned up.
         """
-        # Work from a stable snapshot: remove() updates both ownership
-        # indexes. Each item is isolated so one invalid Qt wrapper cannot
-        # strand later previews on the canvas.
-        try:
-            for item in tuple(self._items):
-                try:
-                    self.remove(item)
-                except (RuntimeError, ReferenceError):
-                    # A deleted C++ object has no scene representation left.
-                    # Remove every Python-side ownership reference regardless.
-                    try:
-                        while item in self._items:
-                            self._items.remove(item)
-                    finally:
-                        for owner, owned_items in tuple(self._owner_items.items()):
-                            try:
-                                while item in owned_items:
-                                    owned_items.remove(item)
-                            finally:
-                                if not owned_items:
-                                    self._owner_items.pop(owner, None)
-        finally:
-            # PreviewLayer owns only transient items. Never sweep the scene:
-            # committed renderer objects are outside this ownership boundary.
-            self._items.clear()
-            self._owner_items.clear()
+        for item in tuple(self._items):
+            try:
+                self.remove(item)
+            except Exception:
+                # Do not discard ownership when a live Qt item could not be
+                # detached. The retained entry is the only safe retry handle.
+                logging.getLogger(__name__).exception(
+                    "Preview item cleanup failed; ownership retained for retry."
+                )
 
     def clear(
         self,
