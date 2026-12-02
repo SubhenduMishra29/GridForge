@@ -10450,3 +10450,36 @@ Verification boundary:
 - User runtime verification remains required; do not close a related issue
   until the correction is confirmed in main and the drawing workflow is
   verified.
+
+
+======================================================================
+GridForge V2 — SLD grid and snap controls
+Date: 2026-12-02
+Issue: #1403
+Branch: feat/1403-sld-grid-snap-controls
+
+Correction:
+- Added SLD header controls for grid visibility, grid snapping, object/terminal
+  snapping and sensitivity presets (5, 10, 15, 20 scene units).
+- Grid visibility changes GridSystem presentation state and repaints the
+  scene; it does not change grid snapping.
+- Grid/object snapping controls call the active composition's canonical
+  SnapSystem setters; no Core/Application topology or study state is mutated.
+- Toggle states and status text are projected from the live GridSystem and
+  SnapSystem on editor activation and after each setting change.
+- Added shortcuts G (grid visibility), Ctrl+G (grid snapping), O (object
+  and terminal snapping).
+- Settings are runtime presentation preferences in this tranche; no document
+  revision or engineering undo entry is created.
+
+Remaining:
+- Connect persistent user preferences if the established preference store
+  supports them; current settings reset with canvas composition recreation.
+- Verify focus/shortcut routing, workspace/document switching, project
+  close/load and status refresh.
+- Add targeted UI tests and perform Qt GUI acceptance. Issue #1403 remains
+  OPEN pending acceptance.
+
+Verification:
+- Source committed through GitHub contents API and fetched back. No imports,
+  tests, CI or Qt GUI execution performed.
