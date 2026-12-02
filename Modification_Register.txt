@@ -10453,6 +10453,38 @@ Verification boundary:
 
 
 ======================================================================
+GridForge V2 — Visible/selectable SLD equipment terminal markers
+Date: 2026-12-02
+Issue: #1401
+Repository: SubhenduMishra29/GridForge
+Branch: feat/1401-visible-equipment-terminal-markers
+
+Correction:
+- Added presentation-only selectable marker children for every canonical
+  equipment terminal in the SLD EquipmentItem projection.
+- Marker positions use the exact SymbolDefinition terminal anchors already
+  consumed by EquipmentItem.snap_points(); rotation, mirroring, scale and
+  movement therefore transform markers and snap anchors together.
+- Marker pointer size is held constant in viewport space across zoom levels.
+- Marker hit identity carries equipment ID, terminal ID and terminal role;
+  CanvasHitTarget preserves these values for equipment-terminal hits.
+- Markers do not create Core terminals, Application endpoints, connections
+  or topology. Core/Application validation remains authoritative.
+
+Remaining:
+- Engineer-facing visibility mode, zoom-aware marker sizing/decluttering,
+  active-source/valid-target/invalid-target states and collision handling.
+- Verify SelectTool selection-manager behavior for equipment-terminal hits
+  and wire-start/target interaction; add regression coverage and GUI acceptance.
+- Check bus attachment interaction and existing annotation selection behavior.
+
+Verification:
+- Source edits committed through GitHub contents API only. No imports,
+  tests, Qt runtime, GUI interaction, snapping, persistence or connectivity
+  acceptance performed. Issue #1401 remains OPEN.
+
+
+======================================================================
 GridForge V2 — SLD grid and snap controls
 Date: 2026-12-02
 Issue: #1403
