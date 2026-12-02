@@ -14,8 +14,9 @@ from enum import Enum
 from typing import Any
 
 from ui.core.qt import (
-    QFormLayout, QGroupBox, QLabel, QLineEdit, QPushButton,
-    QPlainTextEdit, QVBoxLayout, QWidget,
+    QCheckBox, QFormLayout, QGroupBox, QLabel, QLineEdit, QMessageBox,
+    QPushButton, QPlainTextEdit, QTableWidget, QTableWidgetItem,
+    QVBoxLayout, QWidget,
 )
 from ui.projection.projection_state import ProjectionState
 from .engineering_parameter_editor import (
@@ -39,11 +40,10 @@ def _json_safe(value: Any) -> Any:
 
 
 class BranchConductorConfigurationEditor(QWidget):
-    """Shared staged editor for Line and Cable BranchConductorSystem data.
+    """Staged Line/Cable conductor editor with identity-labelled impedance grids.
 
-    This widget edits only presentation buffers. The Application preparer
-    constructs the typed Core value object; Core validates matrix dimensions,
-    reciprocity, resistance passivity, identities and physical conductor data.
+    The widget edits presentation buffers only. Application preparation creates
+    typed Core values; Core remains authoritative for electrical validation.
     """
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -52,6 +52,7 @@ class BranchConductorConfigurationEditor(QWidget):
         self._target: ProjectionState | None = None
         self._editor: EngineeringParameterEditor | None = None
         self._controls: dict[str, Any] = {}
+        self._matrix_ids: list[str] = []
         self._status = QLabel(
             "Select a committed Line or Cable to configure its physical conductor model.",
             self,
@@ -60,27 +61,59 @@ class BranchConductorConfigurationEditor(QWidget):
         self._status.setWordWrap(True)
         group = QGroupBox("Physical conductor configuration — Line / Cable", self)
         form = QFormLayout(group)
-        specifications = (
-            ("length_km", "Physical route length (km)", "Positive physical length"),
-            ("conductors", "Ordered physical conductor inventory", "JSON array: conductor_id, role, designation, material, cross_section_mm2, rated_current_a, optional thermal_parameters"),
-            ("matrix_conductor_ids", "Impedance matrix conductor order", 'JSON array, e.g. ["A","B","C","N"]'),
-            ("series_impedance_matrix_ohm_per_km", "Series impedance matrix (ohm/km)", "JSON square matrix; each complex cell is [R, X]"),
-            ("shunt_admittance_matrix_siemens_per_km", "Shunt admittance matrix (S/km)", "Optional JSON square matrix; each complex cell is [G, B]. Leave blank only when unavailable."),
+
+        self._controls["length_km"] = QLineEdit(self)
+        self._controls["length_km"].setObjectName("BranchConductor_length_km")
+        self._controls["length_km"].setPlaceholderText("Positive physical route length")
+        form.addRow("Physical route length (km)", self._controls["length_km"])
+
+        self._controls["conductors"] = QPlainTextEdit(self)
+        self._controls["conductors"].setObjectName("BranchConductor_conductors")
+        self._controls["conductors"].setToolTip(
+            "JSON array of physical conductor records: conductor_id, role, designation, material, cross_section_mm2, rated_current_a, optional thermal_parameters"
         )
-        for field, label, hint in specifications:
-            control = QLineEdit(self) if field == "length_km" else QPlainTextEdit(self)
-            control.setObjectName("BranchConductor_" + field)
-            control.setToolTip(hint)
-            control.setPlaceholderText(hint)
-            if isinstance(control, QPlainTextEdit):
-                control.setMinimumHeight(72 if field == "conductors" else 96)
-                control.setMaximumHeight(150)
-            self._controls[field] = control
-            form.addRow(label, control)
+        self._controls["conductors"].setPlaceholderText(
+            '[{"conductor_id":"A","role":"A","designation":"Phase A","material":"copper","cross_section_mm2":...,"rated_current_a":...}]'
+        )
+        self._controls["conductors"].setMinimumHeight(90)
+        self._controls["conductors"].setMaximumHeight(150)
+        form.addRow("Ordered physical conductor inventory", self._controls["conductors"])
+
+        self._controls["matrix_conductor_ids"] = QPlainTextEdit(self)
+        self._controls["matrix_conductor_ids"].setObjectName("BranchConductor_matrix_conductor_ids")
+        self._controls["matrix_conductor_ids"].setPlaceholderText('["A","B","C","N"]')
+        self._controls["matrix_conductor_ids"].setMaximumHeight(64)
+        form.addRow("Impedance matrix conductor order", self._controls["matrix_conductor_ids"])
+
+        self._build_grid = QPushButton("Build / Refresh Identity-Labelled Matrix Grids", self)
+        self._build_grid.setObjectName("BuildBranchConductorMatrixGrids")
+        self._build_grid.clicked.connect(self._build_matrix_grids)
+        form.addRow(self._build_grid)
+
+        self._series_grid = QTableWidget(self)
+        self._series_grid.setObjectName("BranchConductorSeriesImpedanceGrid")
+        self._series_grid.setMinimumHeight(150)
+        self._series_grid.setToolTip("Each cell is a complex impedance in ohm/km. Enter R, X.")
+        form.addRow("Series impedance matrix (ohm/km)", self._series_grid)
+
+        self._shunt_enabled = QCheckBox("Shunt-admittance matrix explicitly supplied", self)
+        self._shunt_enabled.setObjectName("BranchConductorShuntMatrixEnabled")
+        self._shunt_enabled.toggled.connect(self._set_shunt_enabled)
+        form.addRow(self._shunt_enabled)
+        self._shunt_grid = QTableWidget(self)
+        self._shunt_grid.setObjectName("BranchConductorShuntAdmittanceGrid")
+        self._shunt_grid.setMinimumHeight(150)
+        self._shunt_grid.setToolTip("Each cell is a complex admittance in S/km. Enter G, B.")
+        self._shunt_grid.setEnabled(False)
+        form.addRow("Optional shunt-admittance matrix (S/km)", self._shunt_grid)
+
         self._controls["source_reference"] = QLineEdit(self)
         self._controls["source_reference"].setObjectName("BranchConductor_source_reference")
-        self._controls["source_reference"].setPlaceholderText("Manufacturer datasheet / test report reference (optional)")
+        self._controls["source_reference"].setPlaceholderText(
+            "Manufacturer datasheet / test report reference (optional)"
+        )
         form.addRow("Source reference", self._controls["source_reference"])
+
         self._apply = QPushButton("Apply Physical Conductor Model", self)
         self._apply.setObjectName("ApplyBranchConductorConfiguration")
         self._apply.clicked.connect(self._apply_configuration)
@@ -93,6 +126,135 @@ class BranchConductorConfigurationEditor(QWidget):
 
     def bind_application(self, application: Any) -> None:
         self._editor = EngineeringParameterEditor(application)
+
+    def _set_shunt_enabled(self, enabled: bool) -> None:
+        self._shunt_grid.setEnabled(bool(enabled))
+
+    @staticmethod
+    def _read_matrix_ids(raw: str) -> list[str]:
+        try:
+            values = json.loads(raw)
+        except json.JSONDecodeError as exc:
+            raise ValueError(
+                f"Matrix conductor order contains invalid JSON at line {exc.lineno}, column {exc.colno}."
+            ) from exc
+        if not isinstance(values, list) or not values:
+            raise ValueError("Matrix conductor order must be a non-empty JSON array.")
+        if any(not isinstance(value, str) or not value.strip() for value in values):
+            raise ValueError("Every matrix conductor identity must be a non-empty string.")
+        identities = [value.strip() for value in values]
+        if len(set(identities)) != len(identities):
+            raise ValueError("Matrix conductor identities must be unique.")
+        return identities
+
+    @staticmethod
+    def _cell_text(value: Any) -> str:
+        if not isinstance(value, (list, tuple)) or len(value) != 2:
+            raise ValueError("Each complex matrix cell must be represented as [real, imaginary].")
+        real, imaginary = float(value[0]), float(value[1])
+        if not math.isfinite(real) or not math.isfinite(imaginary):
+            raise ValueError("Matrix cells must contain finite real and imaginary values.")
+        return f"{real:.12g}, {imaginary:.12g}"
+
+    def _populate_grid(self, grid: QTableWidget, matrix: Any, size: int, label: str) -> None:
+        grid.setRowCount(size)
+        grid.setColumnCount(size)
+        grid.setHorizontalHeaderLabels(self._matrix_ids)
+        grid.setVerticalHeaderLabels(self._matrix_ids)
+        for row in range(size):
+            for column in range(size):
+                value = matrix[row][column] if matrix is not None else [0.0, 0.0]
+                item = QTableWidgetItem(self._cell_text(value))
+                item.setToolTip(
+                    f"{label}: {self._matrix_ids[row]} × {self._matrix_ids[column]} "
+                    "(real, imaginary)"
+                )
+                grid.setItem(row, column, item)
+        grid.resizeColumnsToContents()
+
+    def _build_matrix_grids(self, series: Any = None, shunt: Any = None) -> None:
+        try:
+            identities = self._read_matrix_ids(
+                self._controls["matrix_conductor_ids"].toPlainText().strip()
+            )
+            conductors_raw = self._controls["conductors"].toPlainText().strip()
+            try:
+                conductors = json.loads(conductors_raw)
+            except json.JSONDecodeError as exc:
+                raise ValueError(
+                    f"Conductor inventory contains invalid JSON at line {exc.lineno}, column {exc.colno}."
+                ) from exc
+            if not isinstance(conductors, list) or not conductors:
+                raise ValueError("Enter the physical conductor inventory before building the matrix grids.")
+            conductor_ids = [
+                item.get("conductor_id")
+                for item in conductors
+                if isinstance(item, Mapping)
+            ]
+            if len(conductor_ids) != len(conductors) or any(
+                not isinstance(value, str) or not value.strip() for value in conductor_ids
+            ):
+                raise ValueError("Every physical conductor requires a non-empty conductor_id.")
+            if len(set(conductor_ids)) != len(conductor_ids):
+                raise ValueError("Physical conductor IDs must be unique.")
+            missing = [identity for identity in identities if identity not in conductor_ids]
+            if missing:
+                raise ValueError(
+                    "Matrix order references conductor IDs absent from the inventory: "
+                    + ", ".join(missing)
+                )
+            if len(identities) != len(conductor_ids):
+                raise ValueError(
+                    "Matrix order must include every declared physical conductor exactly once."
+                )
+            self._matrix_ids = identities
+            self._populate_grid(self._series_grid, series, len(identities), "Series impedance")
+            if shunt is not None:
+                self._populate_grid(self._shunt_grid, shunt, len(identities), "Shunt admittance")
+                self._shunt_enabled.setChecked(True)
+            else:
+                self._populate_grid(self._shunt_grid, None, len(identities), "Shunt admittance")
+                self._shunt_enabled.setChecked(False)
+            self._status.setText(
+                f"Matrix grids built for {len(identities)} conductors in explicit order: "
+                + " → ".join(identities)
+                + ". Each cell uses real, imaginary values."
+            )
+        except (TypeError, ValueError, KeyError, IndexError, OverflowError) as exc:
+            self._status.setText(f"Matrix grid not built: {exc}")
+
+    @staticmethod
+    def _read_grid(grid: QTableWidget, identities: list[str], field: str) -> list[list[list[float]]]:
+        size = len(identities)
+        if size == 0 or grid.rowCount() != size or grid.columnCount() != size:
+            raise ValueError(f"Build the {field} grid using the current conductor order before applying.")
+        matrix: list[list[list[float]]] = []
+        for row in range(size):
+            values: list[list[float]] = []
+            for column in range(size):
+                item = grid.item(row, column)
+                if item is None:
+                    raise ValueError(
+                        f"{field} cell {identities[row]} × {identities[column]} is empty."
+                    )
+                parts = [part.strip() for part in item.text().split(",")]
+                if len(parts) != 2:
+                    raise ValueError(
+                        f"{field} cell {identities[row]} × {identities[column]} must be entered as R, X."
+                    )
+                try:
+                    real, imaginary = float(parts[0]), float(parts[1])
+                except ValueError as exc:
+                    raise ValueError(
+                        f"{field} cell {identities[row]} × {identities[column]} is not numeric."
+                    ) from exc
+                if not math.isfinite(real) or not math.isfinite(imaginary):
+                    raise ValueError(
+                        f"{field} cell {identities[row]} × {identities[column]} must be finite."
+                    )
+                values.append([real, imaginary])
+            matrix.append(values)
+        return matrix
 
     def set_target(self, target: ProjectionState | None) -> None:
         self._target = target
@@ -107,31 +269,44 @@ class BranchConductorConfigurationEditor(QWidget):
         attributes = dict(target.attributes or {})
         configuration = attributes.get("conductor_system_configuration")
         if configuration is None:
-            for field, control in self._controls.items():
-                control.clear()
+            self._controls["length_km"].clear()
+            self._controls["conductors"].clear()
+            self._controls["matrix_conductor_ids"].clear()
+            self._controls["source_reference"].clear()
+            self._series_grid.clear()
+            self._series_grid.setRowCount(0)
+            self._series_grid.setColumnCount(0)
+            self._shunt_grid.clear()
+            self._shunt_grid.setRowCount(0)
+            self._shunt_grid.setColumnCount(0)
+            self._shunt_enabled.setChecked(False)
             self._status.setText(
                 "No explicit physical conductor model is configured. Enter the complete ordered "
-                "inventory and series matrix; absent shunt data must remain blank."
+                "inventory and matrix conductor IDs, then build the labelled grids. Do not infer absent shunt data."
             )
-        else:
-            config = _json_safe(configuration)
-            for field, control in self._controls.items():
-                value = config.get(field)
-                if field == "length_km":
-                    control.setText("" if value is None else str(value))
-                elif field == "source_reference":
-                    control.setText("" if value is None else str(value))
-                else:
-                    control.setPlainText("" if value is None else json.dumps(value, indent=2))
-            summary = attributes.get("conductor_system_summary") or {}
-            count = len(config.get("conductors") or ())
-            shunt = "available" if config.get("shunt_admittance_matrix_siemens_per_km") is not None else "not supplied"
-            self._status.setText(
-                f"{kind.title()} {target.object_id}: {count} declared physical conductor(s); "
-                f"{config.get('length_km')} km; shunt-admittance matrix {shunt}. "
-                f"Matrix order: {', '.join(summary.get('matrix_conductor_ids') or config.get('matrix_conductor_ids') or ())}."
-            )
-        self._apply.setEnabled(self._editor is not None)
+            return
+        config = _json_safe(configuration)
+        self._controls["length_km"].setText(
+            "" if config.get("length_km") is None else str(config.get("length_km"))
+        )
+        self._controls["conductors"].setPlainText(
+            json.dumps(config.get("conductors") or [], indent=2)
+        )
+        self._controls["matrix_conductor_ids"].setPlainText(
+            json.dumps(config.get("matrix_conductor_ids") or [], indent=2)
+        )
+        self._controls["source_reference"].setText(config.get("source_reference") or "")
+        self._build_matrix_grids(
+            config.get("series_impedance_matrix_ohm_per_km"),
+            config.get("shunt_admittance_matrix_siemens_per_km"),
+        )
+        summary = attributes.get("conductor_system_summary") or {}
+        shunt = "available" if config.get("shunt_admittance_matrix_siemens_per_km") is not None else "not supplied"
+        self._status.setText(
+            f"{kind.title()} {target.object_id}: {len(config.get('conductors') or ())} declared physical "
+            f"conductor(s); {config.get('length_km')} km; shunt-admittance matrix {shunt}. "
+            f"Matrix order: {', '.join(summary.get('matrix_conductor_ids') or config.get('matrix_conductor_ids') or ())}."
+        )
 
     def _apply_configuration(self) -> None:
         target = self._target
@@ -143,32 +318,38 @@ class BranchConductorConfigurationEditor(QWidget):
             length_km = float(raw_length)
             if not math.isfinite(length_km) or length_km <= 0:
                 raise ValueError("Physical route length must be a finite positive number.")
-            def parse_array(field: str, *, optional: bool = False) -> Any:
-                raw = self._controls[field].toPlainText().strip()
-                if not raw and optional:
-                    return None
-                if not raw:
-                    raise ValueError(f"{field} is required.")
-                try:
-                    return json.loads(raw)
-                except json.JSONDecodeError as exc:
-                    raise ValueError(f"{field} contains invalid JSON at line {exc.lineno}, column {exc.colno}.") from exc
-            conductors = parse_array("conductors")
-            matrix_ids = parse_array("matrix_conductor_ids")
-            series = parse_array("series_impedance_matrix_ohm_per_km")
-            shunt = parse_array("shunt_admittance_matrix_siemens_per_km", optional=True)
+            raw_conductors = self._controls["conductors"].toPlainText().strip()
+            try:
+                conductors = json.loads(raw_conductors)
+            except json.JSONDecodeError as exc:
+                raise ValueError(
+                    f"Conductor inventory contains invalid JSON at line {exc.lineno}, column {exc.colno}."
+                ) from exc
             if not isinstance(conductors, list) or not conductors:
                 raise ValueError("At least one explicit physical conductor record is required.")
-            if not isinstance(matrix_ids, list):
-                raise ValueError("Matrix conductor order must be an explicit JSON array.")
-            source_reference = self._controls["source_reference"].text().strip() or None
+            matrix_ids = self._read_matrix_ids(
+                self._controls["matrix_conductor_ids"].toPlainText().strip()
+            )
+            conductor_ids = [
+                item.get("conductor_id") for item in conductors if isinstance(item, Mapping)
+            ]
+            if len(conductor_ids) != len(conductors) or set(conductor_ids) != set(matrix_ids):
+                raise ValueError(
+                    "Matrix order must contain every physical conductor ID exactly once."
+                )
+            series = self._read_grid(self._series_grid, matrix_ids, "Series impedance")
+            shunt = (
+                self._read_grid(self._shunt_grid, matrix_ids, "Shunt admittance")
+                if self._shunt_enabled.isChecked()
+                else None
+            )
             configuration = {
                 "conductors": conductors,
                 "length_km": length_km,
                 "matrix_conductor_ids": matrix_ids,
                 "series_impedance_matrix_ohm_per_km": series,
                 "shunt_admittance_matrix_siemens_per_km": shunt,
-                "source_reference": source_reference,
+                "source_reference": self._controls["source_reference"].text().strip() or None,
             }
             intent = EngineeringConfigurationIntent(
                 element_type=target.display_type,
