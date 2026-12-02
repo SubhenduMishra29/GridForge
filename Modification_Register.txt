@@ -10065,3 +10065,33 @@ Verification boundary:
 - Source-level implementation and fetch-back review only.
 - No tests, imports, CI, correctly re-checksummed malformed-record cases,
   archive round-trip, or runtime verify/load/list/comparison/export checks ran.
+
+
+
+GridForge V2 — Preserve all ProjectRevision counters in Study Result archives
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: fix/1358-preserve-all-project-revision-counters
+Issue: #1358
+
+Correction:
+- Bumped Study Result archive writer schema from v8 to v9.
+- Newly written source_revision objects persist all seven ProjectRevision
+  counters: model, topology, presentation, persisted, instrumentation,
+  protection equipment, and protection configuration.
+- Schema v9 decoding requires exactly all seven counters.
+- Schemas v1-v8 retain their historical four-counter contract; omitted
+  instrumentation/protection counters are explicitly migrated to zero.
+- Every present counter is validated as a non-boolean, non-negative integer.
+  Missing or unexpected fields are rejected for the applicable schema version.
+- Verification and reconstruction share the same _read() decoder.
+
+Architecture:
+- Persistence owns the versioned migration at the archive boundary; restored
+  StudyResult provenance uses the complete current ProjectRevision contract.
+
+Verification boundary:
+- Source-level implementation and fetch-back review only.
+- No tests, imports, CI, seven-counter archive round-trip, historical fixture
+  checks, malformed checksummed payload tests, or runtime verify/load/list/
+  comparison/export checks ran.
