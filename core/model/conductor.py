@@ -170,6 +170,7 @@ class PhysicalConductor:
     cross_section_mm2: float | None = None
     rated_current_a: float | None = None
     thermal_parameters: ConductorThermalParameters | None = None
+    distributed_thermal_profile: \"DistributedConductorThermalProfile | None\" = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.conductor_id, str) or not self.conductor_id.strip():
@@ -191,6 +192,12 @@ class PhysicalConductor:
             object.__setattr__(self, "material", material)
         if self.thermal_parameters is not None and not isinstance(self.thermal_parameters, ConductorThermalParameters):
             raise TypeError("thermal_parameters must be ConductorThermalParameters or None.")
+        if self.distributed_thermal_profile is not None:
+            from .distributed_conductor_thermal import DistributedConductorThermalProfile
+            if not isinstance(self.distributed_thermal_profile, DistributedConductorThermalProfile):
+                raise TypeError("distributed_thermal_profile must be DistributedConductorThermalProfile or None.")
+            if self.thermal_parameters is None:
+                raise ValueError("Distributed thermal profiles require the conductor's electrical/thermal material parameters.")
         for name in ("cross_section_mm2", "rated_current_a"):
             value = getattr(self, name)
             if value is not None:
@@ -209,7 +216,7 @@ class PhysicalConductor:
             "material": self.material.value if self.material is not None else None,
             "cross_section_mm2": self.cross_section_mm2,
             "rated_current_a": self.rated_current_a,
-            "thermal_parameters": None if self.thermal_parameters is None else {
+            "distributed_thermal_profile": None if self.distributed_thermal_profile is None else {\n                "axial_thermal_conductivity_w_m_k": self.distributed_thermal_profile.axial_thermal_conductivity_w_m_k,\n                "metallic_cross_section_m2": self.distributed_thermal_profile.metallic_cross_section_m2,\n                "segments": tuple({\n                    "length_m": segment.length_m,\n                    "initial_temperature_c": segment.initial_temperature_c,\n                    "environment": {\n                        "ambient_temperature_c": segment.environment.ambient_temperature_c,\n                        "convective_heat_transfer_w_m2_c": segment.environment.convective_heat_transfer_w_m2_c,\n                        "solar_irradiance_w_m2": segment.environment.solar_irradiance_w_m2,\n                    },\n                } for segment in self.distributed_thermal_profile.segments),\n            },\n            "thermal_parameters": None if self.thermal_parameters is None else {
                 "resistance_20c_ohm_per_km": self.thermal_parameters.resistance_20c_ohm_per_km,
                 "resistance_temp_coefficient_per_c": self.thermal_parameters.resistance_temp_coefficient_per_c,
                 "thermal_capacity_j_per_m_c": self.thermal_parameters.thermal_capacity_j_per_m_c,
