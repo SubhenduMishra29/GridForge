@@ -143,6 +143,16 @@ def _route_conflicts(
     """Permit a touch only when both route endpoints share canonical identity."""
     a_horizontal = a[1] == b[1]
     c_horizontal = c[1] == d[1]
+    if a_horizontal == c_horizontal and set((a, b)).intersection((c, d)):
+        if a_horizontal:
+            overlap = min(max(a[0], b[0]), max(c[0], d[0])) - max(min(a[0], b[0]), min(c[0], d[0]))
+        else:
+            overlap = min(max(a[1], b[1]), max(c[1], d[1])) - max(min(a[1], b[1]), min(c[1], d[1]))
+        if overlap == 0:
+            shared_point = next(iter(set((a, b)).intersection((c, d))))
+            candidate_identity = candidate_endpoint_identities.get(shared_point)
+            existing_identity = existing_endpoint_identities.get(shared_point)
+            return candidate_identity is None or candidate_identity != existing_identity
     if _crosses(a, b, c, d):
         if a_horizontal != c_horizontal:
             horizontal_start, horizontal_end = (a, b) if a_horizontal else (c, d)
