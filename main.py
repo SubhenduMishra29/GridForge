@@ -91,82 +91,111 @@ from ui.splash_screen import StartupSplash
 Cleanup = Callable[[], None]
 
 
-def _invoke_cleanup(cleanup: Cleanup, errors: list[BaseException]) -> None:
-    try: cleanup()
-    except BaseException as exc: errors.append(exc)
+def _invoke_cleanup(
+    cleanup: Cleanup,
+    errors: list[tuple[str, BaseException]],
+    *,
+    context: str,
+) -> None:
+    """Attempt one cleanup action and retain its resource/operation context."""
+    try:
+        cleanup()
+    except BaseException as exc:
+        try:
+            exc.add_note(f"Cleanup operation: {context}")
+        except BaseException:
+            pass
+        errors.append((context, exc))
 
 
 def _cleanup_startup_failure(resources: dict[str, object]) -> None:
-    errors: list[BaseException] = []
+    errors: list[tuple[str, BaseException]] = []
     # Stop event ingress first, then release workspace-owned subscribers before
     # closing publishers or destroying the shell widgets.
     ui_update_boundary = resources.get("ui_update_boundary")
     if isinstance(ui_update_boundary, UIUpdateBoundary):
-        _invoke_cleanup(ui_update_boundary.dispose, errors)
+        _invoke_cleanup(ui_update_boundary.dispose, errors, context="UIUpdateBoundary.dispose")
     for key, workspace_type in (
         ("control_workspace", ControlWorkspace),
         ("protection_workspace", ProtectionWorkspace),
     ):
         workspace = resources.get(key)
         if isinstance(workspace, workspace_type):
-            _invoke_cleanup(workspace.dispose, errors)
+            _invoke_cleanup(workspace.dispose, errors, context=f"{key}.dispose")
     window = resources.get("window")
     if isinstance(window, MainWindow):
-        _invoke_cleanup(window.hide, errors)
-        _invoke_cleanup(window.deleteLater, errors)
+        _invoke_cleanup(window.hide, errors, context="MainWindow.hide")
+        _invoke_cleanup(window.deleteLater, errors, context="MainWindow.deleteLater")
     sld_controller = resources.get("sld_controller")
     if isinstance(sld_controller, SLDController):
-        _invoke_cleanup(sld_controller.dispose, errors)
+        _invoke_cleanup(sld_controller.dispose, errors, context="SLDController.dispose")
     startup_splash = resources.get("startup_splash")
     if isinstance(startup_splash, StartupSplash):
-        _invoke_cleanup(startup_splash.close, errors)
-    ui_lifecycle = resources.get("ui_lifecycle"); workspace_controller = resources.get("workspace_controller")
+        _invoke_cleanup(startup_splash.close, errors, context="StartupSplash.close")
+    ui_lifecycle = resources.get("ui_lifecycle")
+    workspace_controller = resources.get("workspace_controller")
     if isinstance(ui_lifecycle, UILifecycle):
-        _invoke_cleanup(ui_lifecycle.close, errors)
-        if not ui_lifecycle.closed and isinstance(workspace_controller, WorkspaceController): _invoke_cleanup(workspace_controller.close, errors)
+        _invoke_cleanup(ui_lifecycle.close, errors, context="UILifecycle.close")
+        if not ui_lifecycle.closed and isinstance(workspace_controller, WorkspaceController):
+            _invoke_cleanup(workspace_controller.close, errors, context="WorkspaceController.close")
     else:
         adapter = resources.get("project_workspace_adapter")
-        if isinstance(adapter, ProjectWorkspaceApplicationAdapter): _invoke_cleanup(adapter.close_project, errors)
-        if isinstance(workspace_controller, WorkspaceController): _invoke_cleanup(workspace_controller.close, errors)
+        if isinstance(adapter, ProjectWorkspaceApplicationAdapter):
+            _invoke_cleanup(adapter.close_project, errors, context="ProjectWorkspaceApplicationAdapter.close_project")
+        if isinstance(workspace_controller, WorkspaceController):
+            _invoke_cleanup(workspace_controller.close, errors, context="WorkspaceController.close")
     application = resources.get("application")
     if isinstance(application, Application):
-        _invoke_cleanup(application.shutdown_studies, errors)
+        _invoke_cleanup(application.shutdown_studies, errors, context="Application.shutdown_studies")
     motor_dynamics_dashboard = resources.get("motor_dynamics_dashboard")
     if isinstance(motor_dynamics_dashboard, MotorTelemetryDashboardWidget):
-        _invoke_cleanup(motor_dynamics_dashboard.close, errors)
+        _invoke_cleanup(motor_dynamics_dashboard.close, errors, context="MotorTelemetryDashboardWidget.close")
     plugin_manager = resources.get("plugin_manager")
-    if isinstance(plugin_manager, PluginManager): _invoke_cleanup(plugin_manager.shutdown_all, errors)
+    if isinstance(plugin_manager, PluginManager):
+        _invoke_cleanup(plugin_manager.shutdown_all, errors, context="PluginManager.shutdown_all")
     engineering_plugin_host = resources.get("engineering_plugin_host")
     if isinstance(engineering_plugin_host, EngineeringPluginHost):
-        _invoke_cleanup(engineering_plugin_host.shutdown_all, errors)
-    for error in errors:
-        logging.getLogger(__name__).error(
-            "Startup-failure cleanup step failed: %s",
-            error,
-            exc_info=(type(error), error, error.__traceback__),
-        )
+        _invoke_cleanup(engineering_plugin_host.shutdown_all, errors, context="EngineeringPluginHost.shutdown_all")
+    logger = logging.getLogger(__name__)
+    for context, error in errors:
+        try:
+            logger.error(
+                "Startup-failure cleanup failed for %s: %s",
+                context,
+                error,
+                exc_info=(type(error), error, error.__traceback__),
+            )
+        except BaseException:
+            # Reporting must never replace the original startup exception.
+            pass
 
 
 def _shutdown_components(*, ui_lifecycle: UILifecycle, workspace_controller: WorkspaceController, ui_update_boundary: UIUpdateBoundary, plugin_manager: PluginManager, engineering_plugin_host: EngineeringPluginHost | None = None, motor_dynamics_dashboard: MotorTelemetryDashboardWidget | None = None, application: Application | None = None, control_workspace: ControlWorkspace | None = None, protection_workspace: ProtectionWorkspace | None = None) -> None:
-    errors: list[BaseException] = []
+    errors: list[tuple[str, BaseException]] = []
     # Stop the central event ingress before disposing workspace subscribers.
-    _invoke_cleanup(ui_update_boundary.dispose, errors)
-    for workspace in (control_workspace, protection_workspace):
+    _invoke_cleanup(ui_update_boundary.dispose, errors, context="UIUpdateBoundary.dispose")
+    for workspace, label in (
+        (control_workspace, "ControlWorkspace.dispose"),
+        (protection_workspace, "ProtectionWorkspace.dispose"),
+    ):
         if workspace is not None:
-            _invoke_cleanup(workspace.dispose, errors)
-    _invoke_cleanup(ui_lifecycle.close, errors)
+            _invoke_cleanup(workspace.dispose, errors, context=label)
+    _invoke_cleanup(ui_lifecycle.close, errors, context="UILifecycle.close")
     if not ui_lifecycle.closed:
-        _invoke_cleanup(workspace_controller.close, errors)
+        _invoke_cleanup(workspace_controller.close, errors, context="WorkspaceController.close")
     if application is not None:
-        _invoke_cleanup(application.shutdown_studies, errors)
+        _invoke_cleanup(application.shutdown_studies, errors, context="Application.shutdown_studies")
     # UI subscribers are closed before their headless engineering publishers.
     if motor_dynamics_dashboard is not None:
-        _invoke_cleanup(motor_dynamics_dashboard.close, errors)
-    _invoke_cleanup(plugin_manager.shutdown_all, errors)
+        _invoke_cleanup(motor_dynamics_dashboard.close, errors, context="MotorTelemetryDashboardWidget.close")
+    _invoke_cleanup(plugin_manager.shutdown_all, errors, context="PluginManager.shutdown_all")
     if engineering_plugin_host is not None:
-        _invoke_cleanup(engineering_plugin_host.shutdown_all, errors)
+        _invoke_cleanup(engineering_plugin_host.shutdown_all, errors, context="EngineeringPluginHost.shutdown_all")
     if errors:
-        raise BaseExceptionGroup("One or more application shell resources failed to dispose.", errors)
+        raise BaseExceptionGroup(
+            "One or more application shell resources failed to dispose.",
+            [error for _context, error in errors],
+        )
 
 
 def _build_application_impl(
