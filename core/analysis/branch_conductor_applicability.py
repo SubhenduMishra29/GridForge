@@ -58,6 +58,7 @@ def assess_line_cable_study_applicability(branch: Any) -> tuple[dict[str, Any], 
         for study_id in (
             "power_flow",
             "short_circuit_three_phase",
+            "short_circuit_line_to_line",
             "short_circuit_unbalanced",
             "phase_domain_short_circuit",
             "conductor_thermal",
