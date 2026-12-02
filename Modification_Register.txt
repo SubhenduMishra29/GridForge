@@ -10728,3 +10728,35 @@ Structured optional conductor thermal-parameter editor — 2026-12-02
   grids, Qt exports, inventory/thermal row alignment and Application submit.
   No imports, Qt runtime, GUI interaction, command execution, undo/redo,
   persistence or study execution performed.
+
+
+Line/Cable study-applicability diagnostics — 2026-12-02
+- Added Core analysis read-side assessor
+  `assess_line_cable_study_applicability` with deterministic, equipment-local
+  findings for conventional power flow, three-phase sequence short circuit,
+  unbalanced sequence short circuit, phase-domain short circuit, conductor
+  thermal readiness and explicit physical shunt-admittance availability.
+- Diagnostics distinguish scalar positive-sequence branch data from the
+  separate physical multi-conductor matrix. They explicitly state that the
+  conventional scalar power-flow/sequence paths do not silently substitute
+  the physical matrix.
+- Three-phase sequence readiness is separated from unbalanced-fault readiness;
+  the latter requires an explicit non-zero zero-sequence R/X pair. No Z0,
+  neutral, PE, screen or earth-return path is inferred.
+- Phase-domain diagnostics distinguish equipment-data readiness from complete
+  study readiness, which still requires network-wide active branch coverage,
+  canonical terminal topology, compatible voltage bases, study MVA base,
+  source equivalents and explicit fault connections.
+- Thermal readiness requires explicit thermal parameters for every declared
+  physical conductor. Ambient/environment, current history and duration remain
+  explicit study inputs, not defaults on the equipment record.
+- NetworkReadService now exposes the structured findings as
+  `study_applicability_diagnostics` on Line/Cable ElementReadModel attributes;
+  metadata is excluded from editable engineering-parameter rows and remains
+  recursively frozen by ElementReadModel.
+- Shared Properties-panel editor displays severity, study, status, message,
+  missing data and scope/boundary for each finding.
+- Static GitHub fetch-back verified assessor rules, read-model integration,
+  metadata exclusion, immutable read-model freezing and UI diagnostic rendering.
+  No Python imports, tests, Qt runtime, GUI interaction, solver execution,
+  save/reopen or study acceptance performed.
