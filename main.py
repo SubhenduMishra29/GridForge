@@ -98,6 +98,18 @@ def _invoke_cleanup(cleanup: Cleanup, errors: list[BaseException]) -> None:
 
 def _cleanup_startup_failure(resources: dict[str, object]) -> None:
     errors: list[BaseException] = []
+    # Stop event ingress first, then release workspace-owned subscribers before
+    # closing publishers or destroying the shell widgets.
+    ui_update_boundary = resources.get("ui_update_boundary")
+    if isinstance(ui_update_boundary, UIUpdateBoundary):
+        _invoke_cleanup(ui_update_boundary.dispose, errors)
+    for key, workspace_type in (
+        ("control_workspace", ControlWorkspace),
+        ("protection_workspace", ProtectionWorkspace),
+    ):
+        workspace = resources.get(key)
+        if isinstance(workspace, workspace_type):
+            _invoke_cleanup(workspace.dispose, errors)
     window = resources.get("window")
     if isinstance(window, MainWindow):
         _invoke_cleanup(window.hide, errors)
@@ -119,8 +131,6 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> None:
     application = resources.get("application")
     if isinstance(application, Application):
         _invoke_cleanup(application.shutdown_studies, errors)
-    ui_update_boundary = resources.get("ui_update_boundary")
-    if isinstance(ui_update_boundary, UIUpdateBoundary): _invoke_cleanup(ui_update_boundary.dispose, errors)
     motor_dynamics_dashboard = resources.get("motor_dynamics_dashboard")
     if isinstance(motor_dynamics_dashboard, MotorTelemetryDashboardWidget):
         _invoke_cleanup(motor_dynamics_dashboard.close, errors)
@@ -131,19 +141,26 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> None:
         _invoke_cleanup(engineering_plugin_host.shutdown_all, errors)
 
 
-def _shutdown_components(*, ui_lifecycle: UILifecycle, workspace_controller: WorkspaceController, ui_update_boundary: UIUpdateBoundary, plugin_manager: PluginManager, engineering_plugin_host: EngineeringPluginHost | None = None, motor_dynamics_dashboard: MotorTelemetryDashboardWidget | None = None, application: Application | None = None) -> None:
-    errors: list[BaseException] = []; _invoke_cleanup(ui_lifecycle.close, errors)
-    if not ui_lifecycle.closed: _invoke_cleanup(workspace_controller.close, errors)
+def _shutdown_components(*, ui_lifecycle: UILifecycle, workspace_controller: WorkspaceController, ui_update_boundary: UIUpdateBoundary, plugin_manager: PluginManager, engineering_plugin_host: EngineeringPluginHost | None = None, motor_dynamics_dashboard: MotorTelemetryDashboardWidget | None = None, application: Application | None = None, control_workspace: ControlWorkspace | None = None, protection_workspace: ProtectionWorkspace | None = None) -> None:
+    errors: list[BaseException] = []
+    # Stop the central event ingress before disposing workspace subscribers.
+    _invoke_cleanup(ui_update_boundary.dispose, errors)
+    for workspace in (control_workspace, protection_workspace):
+        if workspace is not None:
+            _invoke_cleanup(workspace.dispose, errors)
+    _invoke_cleanup(ui_lifecycle.close, errors)
+    if not ui_lifecycle.closed:
+        _invoke_cleanup(workspace_controller.close, errors)
     if application is not None:
         _invoke_cleanup(application.shutdown_studies, errors)
-    _invoke_cleanup(ui_update_boundary.dispose, errors)
-    # The UI subscriber is closed before its headless engineering publisher.
+    # UI subscribers are closed before their headless engineering publishers.
     if motor_dynamics_dashboard is not None:
         _invoke_cleanup(motor_dynamics_dashboard.close, errors)
     _invoke_cleanup(plugin_manager.shutdown_all, errors)
     if engineering_plugin_host is not None:
         _invoke_cleanup(engineering_plugin_host.shutdown_all, errors)
-    if errors: raise errors[0]
+    if errors:
+        raise ExceptionGroup("One or more application shell resources failed to dispose.", errors)
 
 
 def _build_application_impl(
