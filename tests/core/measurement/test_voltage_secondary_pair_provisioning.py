@@ -50,7 +50,7 @@ def test_voltage_provisioning_rejects_incomplete_pair():
     with pytest.raises(ValueError, match="supplied together"):
         MeasurementProvisioning.provision_channel(
             source=source,
-            source_terminal=source.secondary_a_terminal,
+            source_terminal=source.secondary_a,
             source_terminal_reference=positive,
             channel_id="VOLTAGE-INCOMPLETE",
             signal_type=MeasurementSignalType.VOLTAGE,
@@ -65,9 +65,9 @@ def test_voltage_provisioning_rejects_wrong_return_terminal_role():
     with pytest.raises(ValueError, match="distinct"):
         MeasurementProvisioning.provision_channel(
             source=source,
-            source_terminal=source.secondary_a_terminal,
+            source_terminal=source.secondary_a,
             source_terminal_reference=positive,
-            secondary_terminal=source.secondary_a_terminal,
+            secondary_terminal=source.secondary_a,
             secondary_terminal_reference=wrong_return,
             channel_id="VOLTAGE-WRONG",
             signal_type=MeasurementSignalType.VOLTAGE,
@@ -82,9 +82,9 @@ def test_voltage_provisioning_rejects_mixed_equipment_pair():
     with pytest.raises(ValueError, match="same source"):
         MeasurementProvisioning.provision_channel(
             source=source,
-            source_terminal=source.secondary_a_terminal,
+            source_terminal=source.secondary_a,
             source_terminal_reference=positive,
-            secondary_terminal=source.secondary_b_terminal,
+            secondary_terminal=source.secondary_b,
             secondary_terminal_reference=foreign_return,
             channel_id="VOLTAGE-MIXED",
             signal_type=MeasurementSignalType.VOLTAGE,
