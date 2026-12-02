@@ -59,6 +59,9 @@ class ElectricalInsertionTool(ToolBase):
         self._pending_shunt_endpoint: tuple[Any, tuple[float, float]] | None = None
         self._placement_started_this_interaction = False
         self._shunt_hover_position: tuple[float, float] | None = None
+        self._primary_connection_arrangement: str | None = None
+        self._primary_conductor_role_a: str | None = None
+        self._primary_conductor_role_b: str | None = None
 
     @property
     def tool_id(self) -> str:
@@ -70,7 +73,10 @@ class ElectricalInsertionTool(ToolBase):
 
     def begin(self, equipment_type: str, *, equipment_id: str | None = None,
               creation_parameters: Mapping[str, Any] | None = None,
-              orientation: float = 0.0) -> None:
+              orientation: float = 0.0,
+              primary_connection_arrangement: str | None = None,
+              primary_conductor_role_a: str | None = None,
+              primary_conductor_role_b: str | None = None) -> None:
         equipment_type = str(equipment_type).strip().lower()
         contract = INSERTION_CONTRACTS.get(equipment_type)
         if contract is None:
@@ -83,6 +89,9 @@ class ElectricalInsertionTool(ToolBase):
         self._equipment_id = equipment_id
         self._creation_parameters = dict(creation_parameters or {})
         self._orientation = float(orientation)
+        self._primary_connection_arrangement = primary_connection_arrangement
+        self._primary_conductor_role_a = primary_conductor_role_a
+        self._primary_conductor_role_b = primary_conductor_role_b
         self._clear_target()
 
     @property
@@ -333,6 +342,12 @@ class ElectricalInsertionTool(ToolBase):
     def _commit_shunt(self, endpoint_b: Any, endpoint_b_position: tuple[float, float]) -> bool:
         if self._equipment_type is None or self._shunt_position is None or self._shunt_endpoint_a is None:
             return False
+        if not all((self._primary_connection_arrangement, self._primary_conductor_role_a, self._primary_conductor_role_b)):
+            self._report_feedback(
+                "PT/CVT insertion requires an explicit primary arrangement and conductor roles. "
+                "Configure phase-to-phase or phase-to-neutral with endpoint conductor roles before insertion."
+            )
+            return False
         mapping = INSERTION_CONTRACTS[self._equipment_type].terminal_mapping
         anchors = self._terminal_anchors()
         missing = tuple(role for role in mapping if role not in anchors)
@@ -357,6 +372,9 @@ class ElectricalInsertionTool(ToolBase):
                 creation_parameters=self._creation_parameters,
                 equipment_id=self._equipment_id,
                 layer_id=layer_id,
+                primary_connection_arrangement=self._primary_connection_arrangement,
+                primary_conductor_role_a=self._primary_conductor_role_a,
+                primary_conductor_role_b=self._primary_conductor_role_b,
             )
             result = self.execute_command(command)
             if not getattr(result, "success", False):
