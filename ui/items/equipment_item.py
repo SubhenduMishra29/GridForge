@@ -11,7 +11,7 @@ from collections.abc import Mapping
 from math import isfinite
 from typing import Any, Optional
 
-from ui.core.qt import QBrush, QFont, QGraphicsItem, QLineF, QPainter, QPainterPath, QPainterPathStroker, QPen, QRectF, QPointF, QTransform, Qt, QColor, Signal
+from ui.core.qt import QBrush, QFont, QGraphicsEllipseItem, QGraphicsItem, QLineF, QPainter, QPainterPath, QPainterPathStroker, QPen, QRectF, QPointF, QTransform, Qt, QColor, Signal
 from ui.equipment.equipment_base import EquipmentBase
 from ui.equipment.symbol.symbol_base import SymbolBase
 from ui.equipment.symbol.symbol_definition import SymbolDefinition
@@ -78,6 +78,31 @@ def _validate_symbol_primitives(definition: SymbolDefinition) -> None:
                     f"Symbol {definition.symbol_id!r} primitive {index} field {field!r} must be greater than zero."
                 )
 
+
+
+class EquipmentTerminalMarkerItem(QGraphicsEllipseItem):
+    """Selectable presentation marker for one canonical equipment terminal."""
+
+    def __init__(self, equipment_id: Any, terminal: Any, anchor: tuple[float, float], parent: QGraphicsItem) -> None:
+        terminal_id = str(terminal.terminal_id)
+        terminal_role = str(terminal.terminal_name)
+        identity = f"__gf_equipment_terminal__:{equipment_id}:{terminal_id}"
+        super().__init__(-3.0, -3.0, 6.0, 6.0, parent)
+        self.object_id = identity
+        self.terminal_selection_kind = "equipment_terminal"
+        self.equipment_id = str(equipment_id)
+        self.terminal_id = terminal_id
+        self.terminal_role = terminal_role
+        self.setPos(float(anchor[0]), float(anchor[1]))
+        self.setBrush(QBrush(Qt.GlobalColor.white))
+        self.setPen(QPen(Qt.GlobalColor.darkBlue, 1.4))
+        self.setZValue(5.0)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, True)
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsFocusable, True)
+        # Keep the marker's pointer target legible at every canvas zoom level.
+        self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
+        self.setAcceptedMouseButtons(Qt.MouseButton.LeftButton)
+        self.setToolTip(f"{self.equipment_id} — terminal {self.terminal_role} [{self.terminal_id}]")
 
 class EquipmentItem(BaseItem):
     """Presentation-only graphics projection for one canonical SLD symbol."""
@@ -156,6 +181,7 @@ class EquipmentItem(BaseItem):
         self.setVisible(self._symbol_instance.visible)
         if position is not None:
             self.setPos(position)
+        self._terminal_markers = self._create_terminal_markers()
 
     def itemChange(self, change: Any, value: Any) -> Any:
         result = super().itemChange(change, value)
@@ -193,6 +219,22 @@ class EquipmentItem(BaseItem):
 
     def set_invalid(self, invalid: bool = True) -> None:
         self.set_visual_state(VisualState.INVALID if invalid else VisualState.NORMAL)
+
+
+    def _create_terminal_markers(self) -> tuple[EquipmentTerminalMarkerItem, ...]:
+        """Create overlays from the same anchors consumed by SnapSystem."""
+        markers = []
+        for terminal in self._equipment.terminals:
+            anchor = self._symbol_definition.get_terminal_anchor(terminal.terminal_name)
+            markers.append(EquipmentTerminalMarkerItem(
+                self.object_id, terminal, (float(anchor[0]), float(anchor[1])), self
+            ))
+        return tuple(markers)
+
+    @property
+    def terminal_markers(self) -> tuple[EquipmentTerminalMarkerItem, ...]:
+        """Return presentation-only terminal marker children."""
+        return self._terminal_markers
 
     def snap_points(self):
         points = []
