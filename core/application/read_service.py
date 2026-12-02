@@ -1453,14 +1453,14 @@ class StudyReadService:
         if not isinstance(quality_source, (tuple, list)):
             raise ValueError("Transient algebraic_quality must be an ordered sequence.")
         quality_records = []
-        if "algebraic_quality" in transient_fields and len(quality_source) != sample_count:
+        if quality_source and len(quality_source) != sample_count:
             raise ValueError(
                 "Transient algebraic-quality record count must match the recorded time sample count."
             )
         algebraic_solution_name = (
             f"{AlgebraicNetworkSolution.__module__}.{AlgebraicNetworkSolution.__qualname__}"
         )
-        for display_index, sample_index in enumerate(source_indices):
+        for display_index, sample_index in enumerate(source_indices if quality_source else ()):
             record = quality_source[sample_index]
             if isinstance(record, AlgebraicNetworkSolution):
                 quality_fields = record
