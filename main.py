@@ -98,6 +98,18 @@ def _invoke_cleanup(cleanup: Cleanup, errors: list[BaseException]) -> None:
 
 def _cleanup_startup_failure(resources: dict[str, object]) -> None:
     errors: list[BaseException] = []
+    # Stop event ingress first, then release workspace-owned subscribers before
+    # closing publishers or destroying the shell widgets.
+    ui_update_boundary = resources.get("ui_update_boundary")
+    if isinstance(ui_update_boundary, UIUpdateBoundary):
+        _invoke_cleanup(ui_update_boundary.dispose, errors)
+    for key, workspace_type in (
+        ("control_workspace", ControlWorkspace),
+        ("protection_workspace", ProtectionWorkspace),
+    ):
+        workspace = resources.get(key)
+        if isinstance(workspace, workspace_type):
+            _invoke_cleanup(workspace.dispose, errors)
     window = resources.get("window")
     if isinstance(window, MainWindow):
         _invoke_cleanup(window.hide, errors)
@@ -119,8 +131,6 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> None:
     application = resources.get("application")
     if isinstance(application, Application):
         _invoke_cleanup(application.shutdown_studies, errors)
-    ui_update_boundary = resources.get("ui_update_boundary")
-    if isinstance(ui_update_boundary, UIUpdateBoundary): _invoke_cleanup(ui_update_boundary.dispose, errors)
     motor_dynamics_dashboard = resources.get("motor_dynamics_dashboard")
     if isinstance(motor_dynamics_dashboard, MotorTelemetryDashboardWidget):
         _invoke_cleanup(motor_dynamics_dashboard.close, errors)
@@ -129,21 +139,34 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> None:
     engineering_plugin_host = resources.get("engineering_plugin_host")
     if isinstance(engineering_plugin_host, EngineeringPluginHost):
         _invoke_cleanup(engineering_plugin_host.shutdown_all, errors)
+    for error in errors:
+        logging.getLogger(__name__).error(
+            "Startup-failure cleanup step failed: %s",
+            error,
+            exc_info=(type(error), error, error.__traceback__),
+        )
 
 
-def _shutdown_components(*, ui_lifecycle: UILifecycle, workspace_controller: WorkspaceController, ui_update_boundary: UIUpdateBoundary, plugin_manager: PluginManager, engineering_plugin_host: EngineeringPluginHost | None = None, motor_dynamics_dashboard: MotorTelemetryDashboardWidget | None = None, application: Application | None = None) -> None:
-    errors: list[BaseException] = []; _invoke_cleanup(ui_lifecycle.close, errors)
-    if not ui_lifecycle.closed: _invoke_cleanup(workspace_controller.close, errors)
+def _shutdown_components(*, ui_lifecycle: UILifecycle, workspace_controller: WorkspaceController, ui_update_boundary: UIUpdateBoundary, plugin_manager: PluginManager, engineering_plugin_host: EngineeringPluginHost | None = None, motor_dynamics_dashboard: MotorTelemetryDashboardWidget | None = None, application: Application | None = None, control_workspace: ControlWorkspace | None = None, protection_workspace: ProtectionWorkspace | None = None) -> None:
+    errors: list[BaseException] = []
+    # Stop the central event ingress before disposing workspace subscribers.
+    _invoke_cleanup(ui_update_boundary.dispose, errors)
+    for workspace in (control_workspace, protection_workspace):
+        if workspace is not None:
+            _invoke_cleanup(workspace.dispose, errors)
+    _invoke_cleanup(ui_lifecycle.close, errors)
+    if not ui_lifecycle.closed:
+        _invoke_cleanup(workspace_controller.close, errors)
     if application is not None:
         _invoke_cleanup(application.shutdown_studies, errors)
-    _invoke_cleanup(ui_update_boundary.dispose, errors)
-    # The UI subscriber is closed before its headless engineering publisher.
+    # UI subscribers are closed before their headless engineering publishers.
     if motor_dynamics_dashboard is not None:
         _invoke_cleanup(motor_dynamics_dashboard.close, errors)
     _invoke_cleanup(plugin_manager.shutdown_all, errors)
     if engineering_plugin_host is not None:
         _invoke_cleanup(engineering_plugin_host.shutdown_all, errors)
-    if errors: raise errors[0]
+    if errors:
+        raise BaseExceptionGroup("One or more application shell resources failed to dispose.", errors)
 
 
 def _build_application_impl(
@@ -307,8 +330,8 @@ def _build_application_impl(
     )
     resources["canvas_composition"] = canvas_composition
     control_workspace = ControlWorkspace(application=gridforge_application, controller=controller, selection_manager=canvas_preparation.selection_manager, parent=None)
-    protection_workspace = ProtectionWorkspace(application=gridforge_application, selection_manager=canvas_preparation.selection_manager, parent=None)
     resources["control_workspace"] = control_workspace
+    protection_workspace = ProtectionWorkspace(application=gridforge_application, selection_manager=canvas_preparation.selection_manager, parent=None)
     resources["protection_workspace"] = protection_workspace
     sld_tool_definitions = contextual_tool_definitions(
         tool_manager.get_tool_ids(),
@@ -2306,6 +2329,8 @@ def recover_application_shell(
             engineering_plugin_host=current_resources.get("engineering_plugin_host"),
             motor_dynamics_dashboard=current_resources.get("motor_dynamics_dashboard"),
             application=current_resources.get("application") if isinstance(current_resources.get("application"), Application) else None,
+            control_workspace=current_resources.get("control_workspace") if isinstance(current_resources.get("control_workspace"), ControlWorkspace) else None,
+            protection_workspace=current_resources.get("protection_workspace") if isinstance(current_resources.get("protection_workspace"), ProtectionWorkspace) else None,
         )
     except BaseException:
         logging.getLogger(__name__).exception(
@@ -2324,7 +2349,19 @@ def main() -> int:
     if not isinstance(motor_dynamics_dashboard, MotorTelemetryDashboardWidget):
         raise RuntimeError("Motor Dynamics dashboard was not retained by the composition root.")
     try: return int(app.exec())
-    finally: _shutdown_components(ui_lifecycle=ui_lifecycle, workspace_controller=workspace_controller, ui_update_boundary=ui_update_boundary, plugin_manager=plugin_manager, engineering_plugin_host=engineering_plugin_host, motor_dynamics_dashboard=motor_dynamics_dashboard, application=getattr(window, "_gridforge_resources", {}).get("application"))
+    finally:
+        resources = getattr(window, "_gridforge_resources", {})
+        _shutdown_components(
+            ui_lifecycle=ui_lifecycle,
+            workspace_controller=workspace_controller,
+            ui_update_boundary=ui_update_boundary,
+            plugin_manager=plugin_manager,
+            engineering_plugin_host=engineering_plugin_host,
+            motor_dynamics_dashboard=motor_dynamics_dashboard,
+            application=resources.get("application") if isinstance(resources.get("application"), Application) else None,
+            control_workspace=resources.get("control_workspace") if isinstance(resources.get("control_workspace"), ControlWorkspace) else None,
+            protection_workspace=resources.get("protection_workspace") if isinstance(resources.get("protection_workspace"), ProtectionWorkspace) else None,
+        )
 
 
 if __name__ == "__main__": raise SystemExit(main())

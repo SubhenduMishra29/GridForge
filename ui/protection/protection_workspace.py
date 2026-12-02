@@ -77,8 +77,26 @@ class ProtectionGraphicsSurface(QGraphicsView):
         self._nodes: dict[str, ProtectionGraphicsNode] = {}
         self._preview_line: QGraphicsLineItem | None = None
         self._scene.selectionChanged.connect(self._on_scene_selection)
-        selection_manager.selection_changed.connect(self._on_canonical_selection)
+        self._selection_bound = False
+        self._disposed = False
         self.setMinimumHeight(360)
+
+    def bind_selection_manager(self) -> None:
+        if self._disposed or self._selection_bound:
+            return
+        self._selection_manager.selection_changed.connect(self._on_canonical_selection)
+        self._selection_bound = True
+
+    def dispose(self) -> None:
+        if self._disposed:
+            return
+        self._disposed = True
+        if self._selection_bound:
+            try:
+                self._selection_manager.selection_changed.disconnect(self._on_canonical_selection)
+            except (RuntimeError, TypeError):
+                pass
+            self._selection_bound = False
 
     @property
     def presentation(self) -> ProtectionPresentationDocument:
@@ -414,7 +432,25 @@ class ProtectionExplorer(QListWidget):
         self._application = application
         self._selection_manager = selection_manager
         self.currentRowChanged.connect(self._selection_changed)
-        selection_manager.selection_changed.connect(self._selection_changed_from_manager)
+        self._selection_bound = False
+        self._disposed = False
+
+    def bind_selection_manager(self) -> None:
+        if self._disposed or self._selection_bound:
+            return
+        self._selection_manager.selection_changed.connect(self._selection_changed_from_manager)
+        self._selection_bound = True
+
+    def dispose(self) -> None:
+        if self._disposed:
+            return
+        self._disposed = True
+        if self._selection_bound:
+            try:
+                self._selection_manager.selection_changed.disconnect(self._selection_changed_from_manager)
+            except (RuntimeError, TypeError):
+                pass
+            self._selection_bound = False
 
     def refresh(self) -> None:
         self.clear()
@@ -485,8 +521,14 @@ class ProtectionInspector(QGroupBox):
         self._locate_wiring_button.clicked.connect(
             lambda _checked=False: self._locate_selected_wiring()
         )
-        selection_manager.selection_changed.connect(self._on_selection_changed)
+        self._selection_bound = False
         self.refresh()
+
+    def bind_selection_manager(self) -> None:
+        if self._selection_bound:
+            return
+        self._selection_manager.selection_changed.connect(self._on_selection_changed)
+        self._selection_bound = True
 
     def _on_selection_changed(self, _ids: Any) -> None:
         self.refresh()
@@ -518,10 +560,12 @@ class ProtectionInspector(QGroupBox):
         self._instrumentation_navigator = None
         self._visible_element_ids = ()
         self._update_locate_wiring_state()
-        try:
-            self._selection_manager.selection_changed.disconnect(self._on_selection_changed)
-        except (RuntimeError, TypeError):
-            pass
+        if self._selection_bound:
+            try:
+                self._selection_manager.selection_changed.disconnect(self._on_selection_changed)
+            except (RuntimeError, TypeError):
+                pass
+            self._selection_bound = False
 
     def _clear_editor(self) -> None:
         while self._editor_form.count():
@@ -1020,16 +1064,24 @@ class ProtectionWorkspace(QWidget):
             parent=self,
         )
         self._subscriptions: list[tuple[Any, Any]] = []
-        for event_type in self._EVENT_TYPES:
-            application.event_bus.subscribe(event_type, self._on_application_event)
-            self._subscriptions.append((event_type, self._on_application_event))
         self._toolbar.setVisible(False)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self._canvas, 1)
-        # Explorer, inspector and the historical toolbar are retained as
-        # compatibility-owned widgets and are realized by ProtectionEditor.
+        # Realize initial read models before establishing external signal and
+        # event-bus subscriptions, so failed construction leaves no retained
+        # workspace callbacks.
         self.refresh()
+        try:
+            self._canvas.bind_selection_manager()
+            self._explorer.bind_selection_manager()
+            self._inspector.bind_selection_manager()
+            for event_type in self._EVENT_TYPES:
+                application.event_bus.subscribe(event_type, self._on_application_event)
+                self._subscriptions.append((event_type, self._on_application_event))
+        except BaseException:
+            self.dispose()
+            raise
 
     @property
     def selection_manager(self) -> SelectionManager:
@@ -1163,10 +1215,12 @@ class ProtectionWorkspace(QWidget):
         for event_type, handler in tuple(self._subscriptions):
             self._application.event_bus.unsubscribe(event_type, handler)
         self._subscriptions.clear()
-        self._interaction.dispose()
-        self._state_machine.cancel()
+        self._explorer.dispose()
+        self._canvas.dispose()
         self._inspector.dispose()
         self._tcc_panel.dispose()
+        self._interaction.dispose()
+        self._state_machine.cancel()
 
 
 __all__ = [

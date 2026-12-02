@@ -10151,3 +10151,44 @@ Verification boundary:
 - Static source review, fetch-back and branch comparison only.
 - No tests, imports, UI event-count instrumentation, runtime event replay,
   teardown tests, or CI were run.
+
+
+
+GridForge V2 — Explicit Control and Protection workspace teardown
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: fix/1338-dispose-workspaces-on-shell-teardown
+Issue: #1338
+
+Correction:
+- Composition-root startup-failure cleanup now disposes the central
+  UIUpdateBoundary first, then disposes any constructed Control/Protection
+  workspaces before closing Application/plugin publishers.
+- Normal shutdown and successful-recovery old-shell teardown pass both
+  workspaces to the same ordered teardown contract.
+- Recovery-candidate failure uses the startup-failure cleanup path.
+- Workspace references are registered in the resource ledger immediately
+  after each successful construction, so a later workspace failure still
+  disposes earlier constructed workspaces.
+- ControlWorkspace disposal is idempotent; its canonical selection connection
+  is established only after initial projection succeeds.
+- ProtectionExplorer, ProtectionGraphicsSurface and ProtectionInspector now
+  expose explicit idempotent selection disconnect paths. Their external
+  SelectionManager connections are deferred until initial workspace refresh
+  succeeds; partial binding/subscription failure invokes workspace disposal.
+- Protection workspace disposal disconnects queued study delivery, removes
+  Application event subscriptions, releases selection connections and
+  disposes owned interaction/panel resources.
+- Startup cleanup logs every collected cleanup failure after attempting all
+  remaining cleanup operations. Normal teardown raises a BaseExceptionGroup
+  after attempting every step.
+
+Architecture:
+- UIUpdateBoundary remains the central event ingress. Workspace-owned
+  resources are released before Application and plugin publishers shut down.
+
+Verification boundary:
+- Static source review, fetch-back and branch comparison only.
+- No tests, imports, startup-failure injection, recovery-shell runtime,
+  repeated-disposal checks, event-bus subscriber-count checks, Qt destruction
+  checks, or CI were run.
