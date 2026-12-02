@@ -10760,3 +10760,12 @@ Line/Cable study-applicability diagnostics — 2026-12-02
   metadata exclusion, immutable read-model freezing and UI diagnostic rendering.
   No Python imports, tests, Qt runtime, GUI interaction, solver execution,
   save/reopen or study acceptance performed.
+
+
+PR #1398 reconciliation checkpoint — 2026-12-02
+- Latest comparison against main: 44 commits ahead, 0 behind; compare base
+  584e9cfee980b559e837d63d7856d42baab59e5f; branch head
+  e14020892bc072f65116143d8c3ee8f9198059d9.
+- PR #1398 remains open and draft; GitHub reports mergeable. No merge or issue
+  closure is authorized by this checkpoint because runtime, persistence and
+  engineering study acceptance have not been performed.
