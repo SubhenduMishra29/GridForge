@@ -725,6 +725,14 @@ def test_transient_presentation_downsamples_with_exact_source_indices_and_preser
     assert window_state_signal.values == tuple(states[index, 0] for index in range(4000, 4050))
     assert len(exact_window.events) == 1
     assert len(exact_window.discontinuities) == 1
+    with pytest.raises(ValueError, match="limited to 10000"):
+        StudyReadService._transient_presentation(
+            row,
+            historical=False,
+            sample_start_index=0,
+            sample_end_index=10001,
+            max_display_samples=None,
+        )
 
 
 def test_transient_presentation_rejects_display_bounds_above_10000():
