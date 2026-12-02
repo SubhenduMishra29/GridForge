@@ -71,11 +71,6 @@ class ProtectionGraphicsSurface(QGraphicsView):
         self.setMouseTracking(True)
         self._application = application
         self._selection_manager = selection_manager
-        self._disposed = False
-        self._queued_study_event.connect(
-            self._apply_queued_study_event,
-            Qt.ConnectionType.QueuedConnection,
-        )
         self._adapter = adapter
         self._interaction = interaction
         self._presentation = presentation
