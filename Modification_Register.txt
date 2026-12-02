@@ -10386,3 +10386,55 @@ Verification boundary:
 - No tests, imports, Qt runtime, GUI playback, memory profiling, archive
   round-trip, or CI were run. The regression-test source was added but not
   executed.
+
+
+
+GridForge V2 — Instrumentation signal definition and physical carrier authoring
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/1203-signal-carrier-authoring
+Issue: #1203
+
+Implementation:
+- Extends the SLD terminal-block Properties inspector with explicit creation of a
+  SignalDefinition from an existing project MeasurementChannel configuration.
+- Requires the MeasurementChannel to declare a canonical physical source
+  equipment identity and terminal reference. The signal kind is mapped only
+  for CURRENT, VOLTAGE, DIGITAL and TEMPERATURE; unsupported types fail closed.
+- Copies the exact configured phase and engineering unit from the selected
+  MeasurementChannel. No CT/PT ratio, unit conversion or source inference is
+  performed by this editor.
+- Adds explicit SignalCarrierBinding authoring for an existing logical signal
+  and an active CableCore or PanelWire, with user-selected direction.
+- Uses stable Core record identities and the existing Application
+  add_instrumentation_wiring_record command path. No direct Core mutation,
+  parallel signal registry, physical carrier record or topology is introduced.
+- Uses detached Application wiring read-model mappings when listing existing
+  signals and carriers.
+
+Remaining #1203 scope:
+- SignalEndpointBinding authoring to exact Control/Protection consumer inputs
+  with explicit physical sink terminals.
+- Complete end-to-end source-to-consumer route authoring, terminal/intermediate
+  route editing ergonomics, cross-canvas lifecycle acceptance, complete
+  schedules/export/sign-off and project save/reopen/GUI acceptance.
+- Broader instrument acquisition and calibration remain coordinated with
+  #1198–#1201 and are not duplicated here.
+
+Verification boundary:
+- GitHub source fetch-back and static contract review only.
+- No tests, imports, CI, Qt GUI interaction, Application runtime or project
+  save/reopen was executed.
+- Issue #1203 remains OPEN; this is one authoring tranche, not milestone
+  completion.
+
+
+Implementation refinement — project tag allocation:
+- Signal creation now obtains its SIGNAL tag from
+  Application.allocate_instrumentation_wiring_tag("SIGNAL") and submits the
+  returned candidate tag-policy inventory together with the new SignalDefinition
+  through the same Application command. The editor does not invent a tag format
+  or mutate the tag counter outside the project transaction.
+- If the active project has no configured SIGNAL tag series, creation is
+  rejected with the project-policy diagnostic rather than falling back to a
+  hard-coded or manually fabricated tag.
