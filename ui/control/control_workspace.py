@@ -254,11 +254,11 @@ class ControlWorkspace(QWidget):
             return
         self._disposed = True
         self.bind_instrumentation_navigator(None)
-        self._interaction.clear_project_state()
         try:
             self._selection_manager.selection_changed.disconnect(self._on_canonical_selection)
         except (RuntimeError, TypeError):
             pass
+        self._interaction.clear_project_state()
         self._coordinator.dispose()
 
 
