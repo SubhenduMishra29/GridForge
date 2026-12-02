@@ -17,6 +17,7 @@ from types import MappingProxyType
 from typing import Any, Mapping
 
 from core.analysis.power_flow_configuration import PowerFlowStudyConfiguration
+from core.analysis.transformer_model_applicability import TransformerModelApplicabilityManifest
 from core.base.per_unit import PerUnitSystem
 from core.model.cable import Cable
 from core.model.conductor import BranchConductorSystem
@@ -71,10 +72,16 @@ class PreparedTransformer:
     tap: float
     shift: float
     in_service: bool = True
+    applicability_manifest: TransformerModelApplicabilityManifest | None = None
 
     def __post_init__(self) -> None:
         if not self.branch_id or not self.from_bus_id or not self.to_bus_id:
             raise ValueError("Prepared transformer identifiers must be non-empty.")
+        if self.applicability_manifest is not None:
+            if not isinstance(self.applicability_manifest, TransformerModelApplicabilityManifest):
+                raise TypeError("Prepared transformer applicability_manifest must be a TransformerModelApplicabilityManifest.")
+            if self.applicability_manifest.equipment_id != self.branch_id:
+                raise ValueError("Prepared transformer applicability identity must match branch_id.")
         for value, name in ((self.r_pu, "r_pu"), (self.x_pu, "x_pu"), (self.b_pu, "b_pu"), (self.tap, "tap"), (self.shift, "shift")):
             if not math.isfinite(float(value)):
                 raise ValueError(f"Prepared transformer {name} must be finite.")
@@ -443,6 +450,11 @@ class PowerFlowPreparation:
                     transformer.tap,
                     transformer.shift,
                     True,
+                    TransformerModelApplicabilityManifest.from_transformer(
+                        transformer,
+                        from_bus_id=str(from_bus.id),
+                        to_bus_id=str(to_bus.id),
+                    ),
                 )
             )
         return tuple(prepared)
