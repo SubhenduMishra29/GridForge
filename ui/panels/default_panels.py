@@ -1600,7 +1600,8 @@ class PropertiesPanelWidget(QWidget):
         if signal_inventory is not None:
             for signal in signal_inventory.signals:
                 signal_to_carrier.addItem(
-                    f"{signal.tag} / {signal.id} — {signal.description}", signal.id
+                    f"{signal.get('tag', signal.get('id'))} / {signal.get('id')} — "
+                    f"{signal.get('description', '')}", signal.get("id")
                 )
         if signal_to_carrier.count() == 0:
             signal_to_carrier.addItem("No logical signal definitions", None)
