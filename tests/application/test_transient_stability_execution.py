@@ -732,6 +732,7 @@ def test_transient_presentation_downsamples_with_exact_source_indices_and_preser
             sample_start_index=0,
             sample_end_index=10001,
             max_display_samples=None,
+            max_exact_window_samples=10000,
         )
 
 
