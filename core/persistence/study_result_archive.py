@@ -336,6 +336,8 @@ def _encode_value(value: Any) -> Any:
 def _decode_ndarray(value: Mapping[str, Any], *, schema_version: int) -> np.ndarray:
     """Rebuild an ndarray only when every decoded scalar is losslessly representable."""
     try:
+        if not isinstance(value["dtype"], str) or not value["dtype"]:
+            raise ValueError("array dtype must be a non-empty string")
         dtype = np.dtype(value["dtype"])
         shape_data = value["shape"]
         if dtype.kind not in "biufc" or dtype.hasobject:
@@ -390,6 +392,8 @@ def _decode_ndarray(value: Mapping[str, Any], *, schema_version: int) -> np.ndar
                 if item < limits.min or item > limits.max:
                     raise ValueError("integer ndarray value is outside the declared dtype range")
         elif dtype.kind == "f":
+            # Float arrays preserve the archive's explicit NaN/infinity tags;
+            # finite values must remain exactly representable in the declared dtype.
             for item in scalars:
                 if isinstance(item, bool) or not isinstance(item, (int, float)):
                     raise ValueError("floating ndarray data must contain real numeric values")
@@ -465,7 +469,13 @@ def _decode_value(value: Any, *, schema_version: int = 1) -> Any:
             return float("-inf")
         raise StudyResultArchiveError("Persisted non-finite float tag is invalid.")
     if kind == "complex" and set(value) == {"$type", "real", "imag"}:
-        real, imag = float(value["real"]), float(value["imag"])
+        components = (value["real"], value["imag"])
+        if any(isinstance(item, bool) or not isinstance(item, (int, float)) for item in components):
+            raise StudyResultArchiveError("Persisted complex components must be numeric.")
+        try:
+            real, imag = (float(item) for item in components)
+        except (OverflowError, ValueError) as exc:
+            raise StudyResultArchiveError("Persisted complex component is outside the supported numeric range.") from exc
         if not math.isfinite(real) or not math.isfinite(imag):
             raise StudyResultArchiveError("Persisted complex value is not finite.")
         return complex(real, imag)
