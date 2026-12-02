@@ -28,11 +28,9 @@ def test_voltage_provisioning_retains_complete_complementary_secondary_pair(
 
     channel = MeasurementProvisioning.provision_channel(
         source=source,
-        source_terminal=getattr(source, "secondary_a_terminal", None)
-        or getattr(source, "x1_terminal", None),
+        source_terminal=source.secondary_a if isinstance(source, PT) else source.x1_terminal,
         source_terminal_reference=positive,
-        secondary_terminal=getattr(source, "secondary_b_terminal", None)
-        or getattr(source, "x2_terminal", None),
+        secondary_terminal=source.secondary_b if isinstance(source, PT) else source.x2_terminal,
         secondary_terminal_reference=return_terminal,
         channel_id="VOLTAGE-1",
         signal_type=MeasurementSignalType.VOLTAGE,
