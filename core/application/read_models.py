@@ -630,6 +630,10 @@ class TransientSignalReadModel:
             raise ValueError("Transient signal values must be finite.")
         if any(isinstance(index, bool) or not isinstance(index, int) or index < 0 for index in indices):
             raise ValueError("Transient signal source indices must be non-negative integers.")
+        if self.equipment_id is not None and (not isinstance(self.equipment_id, str) or not self.equipment_id.strip()):
+            raise ValueError("Transient signal equipment_id must be non-empty when supplied.")
+        if self.equipment_id is not None:
+            object.__setattr__(self, "equipment_id", self.equipment_id.strip())
         object.__setattr__(self, "values", values)
         object.__setattr__(self, "source_indices", indices)
 
