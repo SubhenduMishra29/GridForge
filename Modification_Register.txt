@@ -10549,3 +10549,34 @@ Verification boundary:
 - Static source inspection and GitHub fetch-back only.
 - No Application bootstrap, command dispatch, rollback, undo/redo, GUI, persistence or study runtime was executed.
 - Engineer-facing endpoint selection and impact preview remain outstanding; issue #1394 remains open.
+
+
+GridForge V2 — Canonical Line/Cable endpoint identity read projection
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/1394-branch-conductor-configuration-editor-reconciled
+Issue: #1394
+PR: #1398
+
+Correction:
+- NetworkReadService now receives the authoritative Network when projecting
+  Line/Cable elements and exposes branch_endpoint_references for FROM and TO.
+- Each reference is derived by joining the branch's canonical terminal
+  EndpointReference to the authoritative ConnectivityStore Simple Wire
+  records. For Bus peers, the read model preserves the actual attachment_id;
+  it does not synthesize an attachment slot from the Bus ID or SLD geometry.
+- A reference is marked resolved only when exactly one supported topology
+  peer is present. Missing, multiple, Junction-only or unsupported topology
+  is explicitly reported as unavailable/ambiguous rather than guessed.
+- The projection is included in both network-wide and single-element read
+  paths. Existing concise endpoint-ID fields remain unchanged for backward
+  compatibility.
+
+Remaining:
+- Build engineer-facing FROM/TO selectors using these canonical references,
+  an explicit proposed endpoint preview and impact confirmation.
+- Confirm the terminal identity/role contract against live branch instances;
+  execute command dispatch and verify endpoint replacement, rollback,
+  undo/redo, save/reopen and study invalidation at runtime.
+- No tests, imports or GUI/runtime checks were run in this tranche. Issue
+  #1394 remains open; PR #1398 remains draft and unmerged.
