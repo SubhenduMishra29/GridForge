@@ -864,6 +864,15 @@ class TransientDiscontinuityReadModel:
         object.__setattr__(self, "post_state", post_state)
         object.__setattr__(self, "pre_terminal_voltages", _freeze(self.pre_terminal_voltages))
         object.__setattr__(self, "pre_electrical_powers", _freeze(self.pre_electrical_powers))
+        for name, channels in (("pre_branch_currents", self.pre_branch_currents), ("pre_switch_states", self.pre_switch_states), ("pre_switch_availability_states", self.pre_switch_availability_states)):
+            if not isinstance(channels, Mapping):
+                raise TypeError(f"Transient discontinuity {name} must be a mapping.")
+        if self.post_branch_currents is not None and not isinstance(self.post_branch_currents, Mapping):
+            raise TypeError("Transient discontinuity post_branch_currents must be a mapping or None.")
+        if self.post_switch_states is not None and not isinstance(self.post_switch_states, Mapping):
+            raise TypeError("Transient discontinuity post_switch_states must be a mapping or None.")
+        if self.post_switch_availability_states is not None and not isinstance(self.post_switch_availability_states, Mapping):
+            raise TypeError("Transient discontinuity post_switch_availability_states must be a mapping or None.")
         object.__setattr__(self, "pre_branch_currents", _freeze(self.pre_branch_currents))
         object.__setattr__(self, "pre_switch_states", _freeze(self.pre_switch_states))
         object.__setattr__(self, "pre_switch_availability_states", _freeze(self.pre_switch_availability_states))
