@@ -11209,3 +11209,37 @@ Verification boundary:
 - Tests have not been executed; no runtime, GUI, project persistence or
   measurement-channel end-to-end validation has been performed.
 - PR #1428 remains draft; issue #1384 remains open.
+
+
+GridForge V2 — PT/CVT primary conductor mapping reconstruction from persisted Core topology
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/1384-phase-aware-pt-cvt-shunt
+Issue: #1384 — OPEN
+
+Implementation:
+- Extended the immutable PT/CVT measurement association with the exact external
+  primary network endpoints, their physical conductor roles, and the resolved
+  phase-to-phase / phase-to-neutral arrangement.
+- Resolver follows each canonical instrument primary terminal's direct
+  committed SimpleWire relationship to recover its external endpoint.
+- It then resolves that exact endpoint against the canonical phase-domain
+  conductor graph. The phase role is reconstructed from the graph that is
+  already part of Network persistence; it is not inferred from symbol order,
+  coordinates, or equipment naming.
+- Resolver rejects missing/multiple direct primary leads, Junction endpoints,
+  missing/ambiguous phase-domain mappings, duplicate conductor roles, and
+  arrangement/role inconsistencies.
+- Added contract coverage for the explicit primary endpoint/role fields and
+  phase-to-neutral arrangement mismatch.
+
+Persistence boundary:
+- This reconstruction depends on the canonical SimpleWire and phase-domain
+  node records already serialized in Network state. It does not add a second
+  independent copy of PT/CVT phase mapping to equipment DTO state.
+- Save/reopen reconstruction still requires execution against a real project
+  package; no end-to-end persistence claim is made.
+
+Verification:
+- Source and test updates committed and fetched back from GitHub.
+- Tests have not been executed. PR #1428 remains draft; issue #1384 remains open.
