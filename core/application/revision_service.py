@@ -29,7 +29,7 @@ class RevisionService:
     # though they do not mutate the committed Core Network until commit.
     _MUTATING_COMMAND_PREFIXES = ("model.", "control.", "protection.", "measurement.", "application.", "connectivity.", "network.", "draft.")
     _TOPOLOGY_COMMANDS = frozenset({
-        "model.connect_terminal", "model.disconnect_terminal", "model.reconnect_terminal",
+        "model.connect_terminal", "model.disconnect_terminal", "model.reconnect_terminal", "model.replace_branch_endpoints",
         "connectivity.create_simple_wire", "connectivity.remove_simple_wire",
         "connectivity.create_junction", "connectivity.remove_junction",
         "network.commit_draft", "model.create_bus", "model.delete_bus", "model.create_line", "model.delete_line",
