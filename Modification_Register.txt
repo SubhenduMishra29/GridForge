@@ -11158,3 +11158,26 @@ Verification boundary:
 - Tests are committed but have not been executed. No imports, GUI/runtime,
   transaction, persistence or solver validation is claimed.
 - PR #1428 remains draft; issue #1384 remains open.
+
+
+GridForge V2 — Correct PT/CVT secondary channel creation result metadata
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/1384-phase-aware-pt-cvt-shunt
+Issue: #1384 — OPEN
+
+Implementation:
+- Corrected MeasurementChannelService.create_channel, which already provisions
+  CT, PT and CVT secondary channels but always reported the result as a CT
+  secondary channel.
+- Result messages now distinguish CT secondary current channels from PT/CVT
+  secondary voltage channels.
+- Result metadata now exposes source type, signal type, phase and engineering
+  unit alongside channel/source/terminal identities.
+- No channel source, scaling, polarity, sample-ingress or persistence semantics
+  were changed.
+
+Verification boundary:
+- Source committed and fetched back from GitHub.
+- No tests or runtime validation executed. PR #1428 remains draft and issue
+  #1384 remains open.
