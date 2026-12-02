@@ -971,6 +971,7 @@ class StudyReadService:
                 "branch_currents": value.branch_currents,
                 "switch_states": value.switch_states,
                 "switch_availability_states": value.switch_availability_states,
+                "conductor_temperatures": value.conductor_temperatures,
                 "events": value.events,
                 "algebraic_quality": value.algebraic_quality,
                 "discontinuities": value.discontinuities,
@@ -996,6 +997,7 @@ class StudyReadService:
         branch_current_samples = tuple(dict(sample) for sample in transient_fields.get("branch_currents", ()))
         switch_state_samples = tuple(dict(sample) for sample in transient_fields.get("switch_states", ()))
         switch_availability_samples = tuple(dict(sample) for sample in transient_fields.get("switch_availability_states", ()))
+        conductor_temperature_samples = tuple(dict(sample) for sample in transient_fields.get("conductor_temperatures", ()))
         sample_count = len(time_s)
         source_indices = tuple(range(sample_count))
         signals: list[TransientSignalReadModel] = []
@@ -1197,6 +1199,27 @@ class StudyReadService:
                     source_indices=source_indices,
                     equipment_id=switch_id,
                     component="discrete",
+                ))
+
+        if conductor_temperature_samples:
+            if len(conductor_temperature_samples) != sample_count:
+                raise ValueError("Transient time and conductor-temperature sample counts must match exactly.")
+            conductor_ids = tuple(sorted(str(key) for key in conductor_temperature_samples[0]))
+            expected_conductor_ids = set(conductor_ids)
+            for sample_index, sample in enumerate(conductor_temperature_samples):
+                if set(sample) != expected_conductor_ids:
+                    raise ValueError(f"Transient conductor-temperature identities changed at sample {sample_index}.")
+            for conductor_key in conductor_ids:
+                branch_id, conductor_id = conductor_key.split(":", 1)
+                signals.append(TransientSignalReadModel(
+                    signal_id=f"conductor_temperature:{conductor_key}",
+                    label=f"{branch_id} — Conductor {conductor_id} temperature",
+                    quantity="conductor_temperature",
+                    unit="degC",
+                    values=tuple(float(sample[conductor_key]) for sample in conductor_temperature_samples),
+                    source_indices=source_indices,
+                    equipment_id=branch_id,
+                    component=conductor_id,
                 ))
 
         event_records = []
