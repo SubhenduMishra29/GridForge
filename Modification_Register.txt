@@ -10342,3 +10342,47 @@ Verification boundary:
 - Static source inspection, fetch-back and branch comparison only.
 - No tests, imports, Transformer mutation/invalidation runtime checks,
   archive round-trip/reopen, comparison/export runtime checks, or CI were run.
+
+
+GridForge V2 — Bounded transient result presentation and exact source windows
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: fix/1311-window-transient-result-presentation
+Issue: #1311
+
+Correction:
+- Replaces full-trajectory UI projection with deterministic bounded display
+  selection (default maximum 2,000 samples) while preserving exact solver
+  timestamps and original source sample indices.
+- Always pins source-window endpoints and nearest recorded samples at every
+  event discontinuity. If the requested display bound cannot retain all
+  required anchors, the projection fails explicitly instead of dropping an
+  event boundary.
+- Materializes time, state, voltage, power, branch-current, switch-state,
+  conductor-temperature and algebraic-quality display channels only for the
+  selected source indices. Optional algebraic-quality channels remain absent
+  when the solver did not record them.
+- Adds exact source-index window methods for live and archived transient
+  results; each public exact query is capped at 10,000 samples. Display
+  requests are also hard-capped at 10,000 samples. Full solver/archive results
+  remain authoritative and are not modified; exact analytical comparison
+  retains its full-source path rather than being silently down-sampled.
+- Extends the UI-neutral presentation read model with source sample count,
+  displayed source indices, window bounds, full source time bounds and explicit
+  exact/exact-window/down-sampled policy.
+- Preserves complete event and discontinuity histories and provenance.
+- Updates the transient result widget to chart compacted display positions
+  against their exact times, report displayed versus source counts, and avoid
+  enabling full-trajectory playback for a bounded/down-sampled projection.
+  The Application playback session independently rejects partial or
+  down-sampled trajectories.
+- Adds large-trajectory regression-test source covering deterministic
+  down-sampling, exact source-index/time alignment, event/discontinuity
+  retention and exact source-window retrieval.
+- Updates this Modification Register.
+
+Verification boundary:
+- Static source inspection and fetch-back only.
+- No tests, imports, Qt runtime, GUI playback, memory profiling, archive
+  round-trip, or CI were run. The regression-test source was added but not
+  executed.

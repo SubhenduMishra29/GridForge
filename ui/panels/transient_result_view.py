@@ -1,4 +1,4 @@
-"""Dedicated presentation widget for complete transient-stability results."""
+"""Dedicated presentation widget for bounded transient-stability result windows."""
 
 from __future__ import annotations
 
@@ -25,10 +25,10 @@ from ui.core.qt import (
 
 
 class TransientResultViewWidget(QWidget):
-    """Inspect complete transient signals and ordered event history.
+    """Inspect bounded transient signals and complete event/discontinuity history.
 
-    The widget renders every source sample. It does not down-sample, interpolate,
-    reorder or regenerate solver data.
+    The Application projection supplies exact source indices. Display down-sampling
+    never changes the authoritative solver/archive trajectory.
     """
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -250,7 +250,13 @@ class TransientResultViewWidget(QWidget):
             raise TypeError("TransientResultViewWidget requires TransientResultPresentationReadModel.")
         self._clear_playback()
         self._model = model
-        if model.status == "completed" and model.current and not model.historical and model.sample_count:
+        if (
+            model.status == "completed"
+            and model.current
+            and not model.historical
+            and model.sample_count
+            and model.is_full_source_trajectory
+        ):
             try:
                 self._playback_session = TransientPlaybackSession(model)
             except (TypeError, ValueError):
@@ -263,7 +269,12 @@ class TransientResultViewWidget(QWidget):
             self._cursor.setRange(0, max(0, model.sample_count - 1))
             self._set_playback_enabled(False)
             self._playback_time.setText(
-                "Playback unavailable — result must be completed, current and non-historical."
+                (
+                    "Playback unavailable — it requires a completed, current, non-historical "
+                    "full-source trajectory; this result is a bounded display projection."
+                    if model.sample_count and not model.is_full_source_trajectory
+                    else "Playback unavailable — result must be completed, current and non-historical."
+                )
             )
 
         blocked = self._signal_combo.blockSignals(True)
@@ -289,7 +300,7 @@ class TransientResultViewWidget(QWidget):
             f"Activation: {model.activation_generation}",
             f"Source revision: {model.source_revision}",
             f"Study type/status: {model.study_type} / {model.status}",
-            f"Samples: {model.sample_count}",
+            f"Displayed samples: {model.sample_count} / source samples: {model.source_sample_count}",
             f"Signals: {len(model.signals)}",
             f"Events: {len(model.events)}",
             f"Algebraic quality records: {len(model.algebraic_quality)}",
@@ -568,9 +579,10 @@ class TransientResultViewWidget(QWidget):
         line = QLineSeries()
         line.setName(signal.label)
         for position, source_index in enumerate(signal.source_indices):
-            # Source indices are retained by the Application read model and
-            # map directly to the original solver time vector.
-            line.append(model.time_s[source_index], signal.values[position])
+            # The time vector is the bounded display window; source_index is
+            # provenance into the authoritative solver trajectory, not a
+            # positional index into this compacted display vector.
+            line.append(model.time_s[position], signal.values[position])
         chart.addSeries(line)
 
         x_min = model.time_s[0]
@@ -616,8 +628,9 @@ class TransientResultViewWidget(QWidget):
         chart.legend().hide()
         self._chart_view.setChart(chart)
         self._message.setText(
-            f"Displaying {len(signal.values)} of {model.sample_count} source samples "
+            f"Displaying {len(signal.values)} of {model.source_sample_count} source samples "
             f"using original indices {signal.source_indices[0]}–{signal.source_indices[-1]}."
+            if signal.source_indices else "No source samples are available for this signal."
         )
 
 

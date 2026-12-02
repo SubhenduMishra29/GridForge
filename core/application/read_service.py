@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from bisect import bisect_left
 from collections.abc import Mapping
 from dataclasses import dataclass, fields, is_dataclass
 from enum import Enum
@@ -953,12 +954,78 @@ class StudyReadService:
         )
 
     @staticmethod
+    def _select_transient_sample_indices(
+        time_source: Any,
+        discontinuities: Any,
+        *,
+        start_index: int,
+        end_index: int,
+        max_display_samples: int | None,
+    ) -> tuple[int, ...]:
+        count = end_index - start_index
+        if max_display_samples is None:
+            return tuple(range(start_index, end_index))
+        if (
+            isinstance(max_display_samples, bool)
+            or not isinstance(max_display_samples, int)
+            or max_display_samples <= 0
+            or max_display_samples > 10000
+        ):
+            raise ValueError("max_display_samples must be an integer from 1 through 10000 or None.")
+        if count <= max_display_samples:
+            return tuple(range(start_index, end_index))
+        pinned = {start_index, end_index - 1}
+        for record in discontinuities or ():
+            boundary_time = getattr(record, "time", None)
+            if boundary_time is None or not math.isfinite(float(boundary_time)):
+                continue
+            if count == 0:
+                continue
+            position = bisect_left(time_source, float(boundary_time), start_index, end_index)
+            candidates = [
+                candidate for candidate in (position - 1, position)
+                if start_index <= candidate < end_index
+            ]
+            if candidates:
+                nearest = min(
+                    candidates,
+                    key=lambda candidate: abs(float(time_source[candidate]) - float(boundary_time)),
+                )
+                pinned.add(nearest)
+        if len(pinned) > max_display_samples:
+            raise ValueError(
+                "The requested transient display bound is smaller than the number of "
+                "required trajectory endpoints and event-discontinuity anchors."
+            )
+        selected = set(pinned)
+        slots = max_display_samples - len(selected)
+        if slots:
+            span = max(0, count - 1)
+            for index in range(slots):
+                candidate = (
+                    start_index
+                    if slots == 1
+                    else start_index + round(index * span / (slots - 1))
+                )
+                selected.add(candidate)
+            if len(selected) < max_display_samples:
+                for candidate in range(start_index, end_index):
+                    selected.add(candidate)
+                    if len(selected) >= max_display_samples:
+                        break
+        return tuple(sorted(selected))
+
+    @staticmethod
     def _transient_presentation(
         row: Any,
         *,
         historical: bool,
         record_id: UUID | None = None,
         saved_at: str | None = None,
+        sample_start_index: int = 0,
+        sample_end_index: int | None = None,
+        max_display_samples: int | None = 2000,
+        max_exact_window_samples: int | None = None,
     ) -> TransientResultPresentationReadModel | None:
         value = getattr(row, "value", None)
         transient_fields: Mapping[str, Any] | None = None
@@ -990,16 +1057,103 @@ class StudyReadService:
         else:
             return None
 
-        time_s = tuple(float(item) for item in transient_fields.get("time", ()))
+        time_source = transient_fields.get("time", ())
         raw_states = transient_fields.get("states", ())
-        voltage_samples = tuple(dict(sample) for sample in transient_fields.get("terminal_voltages", ()))
-        power_samples = tuple(dict(sample) for sample in transient_fields.get("electrical_powers", ()))
-        branch_current_samples = tuple(dict(sample) for sample in transient_fields.get("branch_currents", ()))
-        switch_state_samples = tuple(dict(sample) for sample in transient_fields.get("switch_states", ()))
-        switch_availability_samples = tuple(dict(sample) for sample in transient_fields.get("switch_availability_states", ()))
-        conductor_temperature_samples = tuple(dict(sample) for sample in transient_fields.get("conductor_temperatures", ()))
-        sample_count = len(time_s)
-        source_indices = tuple(range(sample_count))
+        voltage_source = transient_fields.get("terminal_voltages", ())
+        power_source = transient_fields.get("electrical_powers", ())
+        branch_current_source = transient_fields.get("branch_currents", ())
+        switch_state_source = transient_fields.get("switch_states", ())
+        switch_availability_source = transient_fields.get("switch_availability_states", ())
+        conductor_temperature_source = transient_fields.get("conductor_temperatures", ())
+        raw_discontinuities = transient_fields.get("discontinuities", ())
+        source_sample_count = len(time_source)
+        if (
+            isinstance(sample_start_index, bool)
+            or not isinstance(sample_start_index, int)
+            or sample_start_index < 0
+            or sample_start_index > source_sample_count
+        ):
+            raise ValueError("Transient sample_start_index is outside the authoritative trajectory.")
+        sample_end = source_sample_count if sample_end_index is None else sample_end_index
+        if (
+            isinstance(sample_end, bool)
+            or not isinstance(sample_end, int)
+            or sample_end < sample_start_index
+            or sample_end > source_sample_count
+        ):
+            raise ValueError("Transient sample_end_index is outside the authoritative trajectory.")
+        if max_exact_window_samples is not None and (
+            isinstance(max_exact_window_samples, bool)
+            or not isinstance(max_exact_window_samples, int)
+            or max_exact_window_samples <= 0
+        ):
+            raise ValueError("max_exact_window_samples must be a positive integer or None.")
+        if (
+            max_exact_window_samples is not None
+            and sample_end - sample_start_index > max_exact_window_samples
+        ):
+            raise ValueError(
+                f"Exact transient sample windows are limited to {max_exact_window_samples} source samples per query."
+            )
+        previous_time = None
+        for source_index in range(source_sample_count):
+            source_time = float(time_source[source_index])
+            if not math.isfinite(source_time) or (
+                previous_time is not None and source_time <= previous_time
+            ):
+                raise ValueError("Transient source time samples must be finite and strictly increasing.")
+            previous_time = source_time
+        source_time_start = None if source_sample_count == 0 else float(time_source[0])
+        source_time_end = None if source_sample_count == 0 else float(time_source[-1])
+        sample_count = source_sample_count
+        if len(raw_states) != sample_count:
+            raise ValueError("Transient time and state sample counts must match exactly.")
+        if len(voltage_source) != sample_count or len(power_source) != sample_count:
+            raise ValueError("Transient time, voltage and electrical-power sample counts must match exactly.")
+        for channel_name, channel_source in (
+            ("branch-current", branch_current_source),
+            ("switch-state", switch_state_source),
+            ("switch-availability", switch_availability_source),
+            ("conductor-temperature", conductor_temperature_source),
+        ):
+            if channel_source and len(channel_source) != sample_count:
+                raise ValueError(f"Transient time and {channel_name} sample counts must match exactly.")
+
+        def validate_mapping_identity(channel_name: str, channel_source: Any) -> None:
+            if not channel_source or sample_count == 0:
+                return
+            expected_identity = set(channel_source[0])
+            for source_index in range(sample_count):
+                if set(channel_source[source_index]) != expected_identity:
+                    raise ValueError(
+                        f"Transient {channel_name} identities changed at source sample {source_index}."
+                    )
+
+        for channel_name, channel_source in (
+            ("terminal-voltage", voltage_source),
+            ("electrical-power", power_source),
+            ("branch-current", branch_current_source),
+            ("switch-state", switch_state_source),
+            ("switch-availability", switch_availability_source),
+            ("conductor-temperature", conductor_temperature_source),
+        ):
+            validate_mapping_identity(channel_name, channel_source)
+
+        source_indices = StudyReadService._select_transient_sample_indices(
+            time_source,
+            raw_discontinuities,
+            start_index=sample_start_index,
+            end_index=sample_end,
+            max_display_samples=max_display_samples,
+        )
+        time_s = tuple(float(time_source[index]) for index in source_indices)
+        voltage_samples = tuple(dict(voltage_source[index]) for index in source_indices)
+        power_samples = tuple(dict(power_source[index]) for index in source_indices)
+        branch_current_samples = tuple(dict(branch_current_source[index]) for index in source_indices)
+        switch_state_samples = tuple(dict(switch_state_source[index]) for index in source_indices)
+        switch_availability_samples = tuple(dict(switch_availability_source[index]) for index in source_indices)
+        conductor_temperature_samples = tuple(dict(conductor_temperature_source[index]) for index in source_indices)
+        display_sample_count = len(source_indices)
         signals: list[TransientSignalReadModel] = []
 
         # State column labels are authored by the solver from its global
@@ -1019,11 +1173,11 @@ class StudyReadService:
             raise ValueError("Transient time and state sample counts must match exactly.")
         if any(len(sample) != state_width for sample in raw_states):
             raise ValueError("Transient state rows must retain a consistent column width.")
-        if len(voltage_samples) != sample_count or len(power_samples) != sample_count:
-            raise ValueError("Transient time, voltage and electrical-power sample counts must match exactly.")
+        if len(voltage_samples) != display_sample_count or len(power_samples) != display_sample_count:
+            raise ValueError("Displayed transient time, voltage and electrical-power samples must align exactly.")
         for channel_name, samples in (("branch-current", branch_current_samples), ("switch-state", switch_state_samples), ("switch-availability", switch_availability_samples)):
-            if samples and len(samples) != sample_count:
-                raise ValueError(f"Transient time and {channel_name} sample counts must match exactly.")
+            if samples and len(samples) != display_sample_count:
+                raise ValueError(f"Displayed transient time and {channel_name} samples must align exactly.")
         if state_descriptors:
             if not isinstance(state_descriptors, (tuple, list)):
                 raise ValueError("Transient solver state_signals provenance must be an ordered sequence.")
@@ -1063,7 +1217,7 @@ class StudyReadService:
                 label=str(descriptor.get("label") or f"State {index}"),
                 quantity=str(descriptor.get("state_name") or f"state_{index}"),
                 unit=str(descriptor.get("unit") or "unknown"),
-                values=tuple(float(sample[index]) for sample in raw_states),
+                values=tuple(float(raw_states[source_index][index]) for source_index in source_indices),
                 source_indices=source_indices,
                 machine_id=(
                     None if descriptor.get("machine_id") is None
@@ -1202,8 +1356,8 @@ class StudyReadService:
                 ))
 
         if conductor_temperature_samples:
-            if len(conductor_temperature_samples) != sample_count:
-                raise ValueError("Transient time and conductor-temperature sample counts must match exactly.")
+            if len(conductor_temperature_samples) != display_sample_count:
+                raise ValueError("Displayed transient time and conductor-temperature sample counts must match exactly.")
             conductor_ids = tuple(sorted(str(key) for key in conductor_temperature_samples[0]))
             expected_conductor_ids = set(conductor_ids)
             for sample_index, sample in enumerate(conductor_temperature_samples):
@@ -1312,14 +1466,15 @@ class StudyReadService:
         if not isinstance(quality_source, (tuple, list)):
             raise ValueError("Transient algebraic_quality must be an ordered sequence.")
         quality_records = []
-        if "algebraic_quality" in transient_fields and len(quality_source) != sample_count:
+        if quality_source and len(quality_source) != sample_count:
             raise ValueError(
                 "Transient algebraic-quality record count must match the recorded time sample count."
             )
         algebraic_solution_name = (
             f"{AlgebraicNetworkSolution.__module__}.{AlgebraicNetworkSolution.__qualname__}"
         )
-        for sample_index, record in enumerate(quality_source):
+        for display_index, sample_index in enumerate(source_indices if quality_source else ()):
+            record = quality_source[sample_index]
             if isinstance(record, AlgebraicNetworkSolution):
                 quality_fields = record
                 def quality_value(name: str, default: Any = None) -> Any:
@@ -1334,14 +1489,14 @@ class StudyReadService:
                 raise ValueError("Transient algebraic quality contains an unknown record type.")
             solver_time = quality_value("simulation_time")
             if solver_time is not None and not math.isclose(
-                float(solver_time), time_s[sample_index], rel_tol=0.0, abs_tol=1e-12
+                float(solver_time), time_s[display_index], rel_tol=0.0, abs_tol=1e-12
             ):
                 raise ValueError(
-                    f"Transient algebraic-quality sample {sample_index} time does not match the recorded time vector."
+                    f"Transient algebraic-quality source sample {sample_index} time does not match the recorded time vector."
                 )
             quality_records.append(TransientAlgebraicQualityReadModel(
                 sample_index=sample_index,
-                time_s=time_s[sample_index],
+                time_s=time_s[display_index],
                 status=quality_value("status", "UNAVAILABLE"),
                 accepted=quality_value("accepted", False),
                 quality_verified=quality_value("quality_verified", False),
@@ -1404,6 +1559,23 @@ class StudyReadService:
         lifecycle_metadata = getattr(row, "metadata", {})
         if isinstance(lifecycle_metadata, Mapping):
             provenance["study_lifecycle"] = dict(lifecycle_metadata)
+        display_policy = (
+            "exact"
+            if source_indices == tuple(range(source_sample_count))
+            else (
+                "exact_window"
+                if len(source_indices) == sample_end - sample_start_index
+                else "deterministic_downsample"
+            )
+        )
+        provenance["presentation_window"] = {
+            "source_sample_count": source_sample_count,
+            "displayed_sample_count": display_sample_count,
+            "start_index": sample_start_index,
+            "end_index_exclusive": sample_end,
+            "source_indices": source_indices,
+            "display_policy": display_policy,
+        }
         provenance["application_status"] = str(getattr(row, "status", "unknown"))
         provenance["execution_identity"] = {
             "study_id": str(row.study_id),
@@ -1430,6 +1602,13 @@ class StudyReadService:
             time_s=time_s,
             signals=tuple(signals),
             events=events,
+            source_indices=source_indices,
+            source_sample_count=source_sample_count,
+            window_start_index=sample_start_index,
+            window_end_index=sample_end,
+            source_time_start_s=source_time_start,
+            source_time_end_s=source_time_end,
+            display_policy=display_policy,
             provenance=provenance,
             algebraic_quality=algebraic_quality,
             discontinuities=discontinuities,
@@ -1442,6 +1621,7 @@ class StudyReadService:
         project_id: str,
         activation_generation: int,
         current_revision: ProjectRevision | None = None,
+        max_display_samples: int = 2000,
     ) -> TransientResultPresentationReadModel | None:
         row = self.result(
             study_id,
@@ -1451,7 +1631,37 @@ class StudyReadService:
         )
         if row is None:
             return None
-        return self._transient_presentation(row, historical=False)
+        return self._transient_presentation(
+            row, historical=False, max_display_samples=max_display_samples
+        )
+
+    def transient_result_window(
+        self,
+        study_id: UUID,
+        *,
+        project_id: str,
+        activation_generation: int,
+        start_index: int,
+        end_index: int,
+        current_revision: ProjectRevision | None = None,
+    ) -> TransientResultPresentationReadModel | None:
+        """Return an exact, bounded source-index window without down-sampling."""
+        row = self.result(
+            study_id,
+            project_id=project_id,
+            activation_generation=activation_generation,
+            current_revision=current_revision,
+        )
+        if row is None:
+            return None
+        return self._transient_presentation(
+            row,
+            historical=False,
+            sample_start_index=start_index,
+            sample_end_index=end_index,
+            max_display_samples=None,
+            max_exact_window_samples=10000,
+        )
 
     def archived_transient_result(
         self,
@@ -1459,6 +1669,7 @@ class StudyReadService:
         *,
         project_id: str,
         activation_generation: int | None = None,
+        max_display_samples: int = 2000,
     ) -> TransientResultPresentationReadModel | None:
         row = self.archived_result(
             record_id,
@@ -1470,6 +1681,33 @@ class StudyReadService:
             historical=True,
             record_id=row.record_id,
             saved_at=row.saved_at,
+            max_display_samples=max_display_samples,
+        )
+
+    def archived_transient_result_window(
+        self,
+        record_id: UUID,
+        *,
+        project_id: str,
+        start_index: int,
+        end_index: int,
+        activation_generation: int | None = None,
+    ) -> TransientResultPresentationReadModel | None:
+        """Return an exact archived source-index window without down-sampling."""
+        row = self.archived_result(
+            record_id,
+            project_id=project_id,
+            activation_generation=activation_generation,
+        )
+        return self._transient_presentation(
+            row,
+            historical=True,
+            record_id=row.record_id,
+            saved_at=row.saved_at,
+            sample_start_index=start_index,
+            sample_end_index=end_index,
+            max_display_samples=None,
+            max_exact_window_samples=10000,
         )
 
     def result(
@@ -1623,13 +1861,18 @@ class StudyReadService:
         right = resolve(right_record_id)
         left_is_historical = isinstance(left, ArchivedStudyResultReadModel)
         right_is_historical = isinstance(right, ArchivedStudyResultReadModel)
+        # Result comparison is an explicit exact analytical operation, not a
+        # chart projection; retain every source sample so its time-grid and
+        # signal deltas are never inferred from a down-sampled display.
         left_transient = self._transient_presentation(
             left, historical=left_is_historical,
             record_id=getattr(left, "record_id", None), saved_at=getattr(left, "saved_at", None),
+            max_display_samples=None,
         )
         right_transient = self._transient_presentation(
             right, historical=right_is_historical,
             record_id=getattr(right, "record_id", None), saved_at=getattr(right, "saved_at", None),
+            max_display_samples=None,
         )
         if left_transient is not None or right_transient is not None:
             diagnostics: list[str] = []

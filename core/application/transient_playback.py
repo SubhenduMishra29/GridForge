@@ -125,6 +125,11 @@ class TransientPlaybackSession:
             raise ValueError("Stale or historical results cannot be played over the active SLD.")
         if model.sample_count < 1:
             raise ValueError("Transient playback requires at least one recorded sample.")
+        if not model.is_full_source_trajectory:
+            raise ValueError(
+                "Transient playback requires the full authoritative source trajectory; "
+                "bounded windows and down-sampled display projections are not playable."
+            )
         if not callable(clock):
             raise TypeError("clock must be callable.")
         self._model = model
