@@ -1120,7 +1120,7 @@ class PropertiesPanelWidget(QWidget):
                     "MeasurementChannel must declare one canonical source equipment and terminal."
                 )
             inventory = application.read_instrumentation_wiring()
-            if any(item.measurement_channel_id == channel_id for item in inventory.signals):
+            if any(item.get("measurement_channel_id") == channel_id for item in inventory.signals):
                 raise ValueError(
                     f"MeasurementChannel {channel_id!r} is already assigned to an instrumentation signal."
                 )
@@ -1147,24 +1147,24 @@ class PropertiesPanelWidget(QWidget):
         """Bind an existing signal to one existing physical carrier by stable IDs."""
         try:
             inventory = controller.application.read_instrumentation_wiring()
-            signals = tuple(item for item in inventory.signals if item.id == signal_id)
+            signals = tuple(item for item in inventory.signals if item.get("id") == signal_id)
             if len(signals) != 1:
                 raise ValueError("Selected signal is missing or ambiguous.")
             kind = CarrierKind(carrier_kind)
             if kind is CarrierKind.CABLE_CORE:
-                carriers = tuple(item for item in inventory.cores if item.id == carrier_id)
+                carriers = tuple(item for item in inventory.cores if item.get("id") == carrier_id)
             elif kind is CarrierKind.PANEL_WIRE:
-                carriers = tuple(item for item in inventory.panel_wires if item.id == carrier_id)
+                carriers = tuple(item for item in inventory.panel_wires if item.get("id") == carrier_id)
             else:
                 raise ValueError("Only physical cable cores and panel wires can carry this route.")
             if len(carriers) != 1:
                 raise ValueError("Selected physical carrier is missing or ambiguous.")
-            if carriers[0].lifecycle_status not in {"PLANNED", "INSTALLED"}:
+            if carriers[0].get("lifecycle_status", "PLANNED") not in {"PLANNED", "INSTALLED"}:
                 raise ValueError("Retired or replaced carriers cannot receive new signal bindings.")
             if any(
-                item.signal_id == signal_id
-                and item.carrier_kind is kind
-                and item.carrier_id == carrier_id
+                item.get("signal_id") == signal_id
+                and item.get("carrier_kind") == kind.value
+                and item.get("carrier_id") == carrier_id
                 for item in inventory.signal_bindings
             ):
                 raise ValueError("This signal is already bound to the selected physical carrier.")
