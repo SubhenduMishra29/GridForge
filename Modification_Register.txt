@@ -10422,3 +10422,31 @@ Verification boundary:
 - Static source inspection and fetch-back only.
 - No tests, imports, GUI/runtime, transaction rollback/undo/redo, save/reopen,
   or study execution were run. This phase is not issue closure.
+
+
+
+GridForge V2 — Multiple Bus-to-Bus connections at shared Bus attachments
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: fix/sld-multiple-bus-to-bus-connections
+
+Correction:
+- Changes Core Simple Wire incidence cardinality so an equipment Terminal
+  remains single-connection, while a Bus attachment represents a shared
+  point on the continuous Bus conductor and may carry multiple independent
+  incident Simple Wires.
+- Preserves duplicate/reversed endpoint-pair rejection and connection-ID
+  uniqueness. Repeating the exact same Bus-to-Bus relationship is still
+  rejected.
+- Keeps Bus attachment identity, endpoint indexing, topology adjacency and
+  persistence representation unchanged; the additional incident wires are
+  retained as separate SimpleWireConnection records.
+- This allows one Bus attachment to connect to multiple other Bus attachments
+  without weakening equipment-terminal cardinality or changing CT/PT rules.
+
+Verification boundary:
+- Static source inspection and GitHub fetch-back only.
+- No tests, imports, Qt runtime, GUI drawing, save/reopen, or CI were run.
+- User runtime verification remains required; do not close a related issue
+  until the correction is confirmed in main and the drawing workflow is
+  verified.
