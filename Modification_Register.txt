@@ -10386,3 +10386,39 @@ Verification boundary:
 - No tests, imports, Qt runtime, GUI playback, memory profiling, archive
   round-trip, or CI were run. The regression-test source was added but not
   executed.
+
+
+GridForge V2 — Separate CT series insertion from PT/CVT shunt attachment
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: fix/1384-separate-ct-series-from-pt-shunt
+Issue: #1384 — partial safety correction; issue remains open
+
+Correction in this phase:
+- Reclassifies PT and CVT primary terminal contracts as SHUNT_PRIMARY.
+  CurrentTransformer remains SERIES_PRIMARY; breaker, disconnector and
+  transformer series contracts remain unchanged.
+- ElectricalInsertionService rejects PT/CVT before reading or mutating the
+  selected Simple Wire, with SHUNT_INSTRUMENT_REQUIRES_ATTACHMENT.
+- ElectricalInsertionTool refuses to route PT/CVT through the series-wire
+  preview/commit path. This prevents the existing UI from visually previewing
+  or committing a false series insertion.
+- Adds regression-test source for the mode distinction and fail-closed
+  Application service boundary.
+
+Remaining work before #1384 can close:
+- Implement a separate explicit PT/CVT shunt-primary attachment command and
+  transactional service; preserve the existing Simple Wire identity and
+  topology.
+- Define and validate bus/line-endpoint conductor phase, neutral/earth
+  reference, primary connection arrangement, polarity and ratio semantics.
+- Integrate phase-domain conductor nodes/connections and persistence/undo.
+- Add SLD shunt-attachment preview, snapping, ambiguity rejection and
+  transaction-safe projection; verify save/reopen and study boundary behavior.
+- Add regression tests for actual CT-in-series and PT/CVT-shunt topology,
+  invalid series PT insertion, ambiguous targets and topology preservation.
+
+Verification boundary:
+- Static source inspection and fetch-back only.
+- No tests, imports, GUI/runtime, transaction rollback/undo/redo, save/reopen,
+  or study execution were run. This phase is not issue closure.
