@@ -615,6 +615,8 @@ class TransientSignalReadModel:
     bus_id: str | None = None
     equipment_id: str | None = None
     component: str | None = None
+    conductor_id: str | None = None
+    segment_index: int | None = None
 
     def __post_init__(self) -> None:
         for name in ("signal_id", "label", "quantity", "unit"):
@@ -634,6 +636,15 @@ class TransientSignalReadModel:
             raise ValueError("Transient signal equipment_id must be non-empty when supplied.")
         if self.equipment_id is not None:
             object.__setattr__(self, "equipment_id", self.equipment_id.strip())
+        if self.conductor_id is not None:
+            if not isinstance(self.conductor_id, str) or not self.conductor_id.strip():
+                raise ValueError("Transient signal conductor_id must be non-empty when supplied.")
+            object.__setattr__(self, "conductor_id", self.conductor_id.strip())
+        if self.segment_index is not None:
+            if isinstance(self.segment_index, bool) or not isinstance(self.segment_index, int) or self.segment_index < 0:
+                raise ValueError("Transient signal segment_index must be a non-negative integer.")
+            if self.conductor_id is None or self.quantity != "conductor_temperature":
+                raise ValueError("A thermal segment index requires a conductor identity and conductor_temperature quantity.")
         object.__setattr__(self, "values", values)
         object.__setattr__(self, "source_indices", indices)
 
