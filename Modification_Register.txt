@@ -10492,3 +10492,42 @@ Limitations / remaining:
   and conductor catalogue selection can follow after lifecycle correctness.
 - No tests, imports, Qt runtime, undo/redo, save/reopen or study execution were
   performed in this tranche. Do not treat issue #1394 as closed.
+
+
+GridForge V2 — Atomic Line/Cable endpoint replacement
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/1394-branch-conductor-configuration-editor-reconciled
+Issue: #1394
+PR: #1398
+
+Implementation tranche:
+- Added ReplaceBranchEndpointsCommand to the canonical Application command
+  vocabulary. It requires explicit canonical FROM and TO terminal references,
+  explicit target EndpointReferences, and expected existing endpoint IDs.
+- Restricted the paired operation to the FROM/TO terminals of one Line or
+  Cable. Duplicate terminal identity, duplicate target identity, unsupported
+  equipment families and missing expected endpoint identities are rejected.
+- ElectricalConnectionService resolves both current terminals and both target
+  endpoints before mutation, verifies optimistic endpoint IDs and validates
+  both target identities before changing either terminal.
+- Both Core Terminal attachments are committed as one Application transaction.
+  If either attachment fails, the previous pair is restored before propagating
+  the failure. Undo restores both original endpoints together.
+- The operation preserves the branch object ID, equipment family, conductor
+  configuration and other engineering parameters. It changes only the two
+  explicit terminal endpoint bindings.
+- Network topology is invalidated once after successful paired mutation;
+  RevisionService and Application semantic event publication recognize the new
+  topology command.
+- No UI selector or endpoint choice is synthesized from SLD geometry. The
+  command requires caller-supplied canonical EndpointReference values and
+  optimistic existing endpoint IDs.
+
+Limitations / remaining:
+- Engineer-facing endpoint selection and impact-preview UI remains outstanding.
+  A valid bus EndpointReference must carry its real attachment_id; this is not
+  guessed from a bus label or SLD route.
+- Runtime validation, command execution, rollback fault injection, undo/redo,
+  persistence and solver verification were not performed.
+- PR #1398 remains draft and issue #1394 remains open.
