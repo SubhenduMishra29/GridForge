@@ -10690,3 +10690,23 @@ Guided Line/Cable impedance matrix editor — 2026-12-02
   headers, uniqueness/order checks, optional shunt handling and Application
   submission. No imports, Qt runtime, GUI interaction, command execution,
   undo/redo, save/reopen or study execution performed.
+
+
+Structured physical conductor inventory editor — 2026-12-02
+- Replaced the raw JSON physical conductor inventory with an editable table.
+  Each row has stable conductor ID, physical role, designation, material,
+  cross-section and rated current. Role and material use controlled selectors
+  matching Core ConductorRole and ConductorMaterial values.
+- Added explicit Add Conductor and Remove Selected Conductor operations.
+- Inventory loading preserves the complete existing conductor records.
+  Optional thermal parameters remain explicit, keyed by conductor ID in a
+  separate advanced JSON field; no thermal values are defaulted or inferred.
+- Before submission, the editor validates non-empty unique IDs, supported
+  roles/materials, positive finite supplied cross-sections/rated currents,
+  and rejects thermal parameter entries for unknown conductor IDs.
+- The guided matrix grid uses the inventory identities and requires matrix
+  order to include every declared conductor exactly once.
+- Static GitHub fetch-back confirmed Qt exports, inventory table/dropdowns,
+  add/remove operations, thermal data preservation, matrix grids and
+  Application submission. No Python import, Qt runtime, GUI interaction,
+  command execution, undo/redo, persistence or study execution performed.
