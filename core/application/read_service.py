@@ -159,7 +159,11 @@ _PARAMETER_METADATA: dict[str, dict[str, Any]] = {
     "conductor_count": {"datatype": "int", "editable": True, "study_impact": True, "validation": {"authoritative": "Core", "minimum": 1}},
     "conductor_system_summary": {
         "datatype": "mapping", "editable": False, "derived": True, "study_impact": True,
-        "validation": {"description": "Read-only inventory and impedance-matrix summary; edit through the typed Cable conductor configuration workflow."},
+        "validation": {"description": "Read-only physical conductor inventory and matrix summary."},
+    },
+    "conductor_system_configuration": {
+        "datatype": "mapping", "editable": False, "derived": True, "study_impact": True,
+        "validation": {"description": "Complete explicit physical conductor configuration, including ordered series impedance and optional supplied shunt-admittance matrices. Edit through the shared Line/Cable conductor editor."},
     },
     "transformer_configuration_summary": {
         "datatype": "mapping", "editable": False, "derived": True, "study_impact": True,
@@ -343,10 +347,13 @@ class NetworkReadService(ReadService):
             if isinstance(value, (str, int, float, bool, complex)): attributes[canonical] = value
             elif canonical in _REQUIRED_FIELDS.get(element_type, ()): missing_required.append(canonical)
         if missing_required: raise ValueError(f"Missing required Application field(s) for {element_type}: {', '.join(missing_required)}")
-        if element_type == "cables":
+        if element_type in {"lines", "cables"}:
             conductor_system = getattr(model, "conductor_system", None)
             attributes["conductor_system_summary"] = (
                 conductor_system.summary() if conductor_system is not None else None
+            )
+            attributes["conductor_system_configuration"] = (
+                conductor_system.configuration() if conductor_system is not None else None
             )
         if element_type == "transformers":
             enum_value = lambda value: value.value if hasattr(value, "value") else value
