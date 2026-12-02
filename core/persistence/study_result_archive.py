@@ -158,19 +158,57 @@ _SOLVER_ENUM_TYPES = {
 
 
 def _validate_transient_input_manifest(provenance: Any) -> None:
-    """Validate the versioned operating-point and event-intent archive contract."""
+    """Validate transient input evidence without coercing persisted JSON values."""
     if not isinstance(provenance, Mapping):
         raise StudyResultArchiveError("Transient result provenance must be a mapping.")
     operating_point = provenance.get("power_flow_operating_point")
     event_scenario = provenance.get("event_scenario")
     if operating_point is None and event_scenario is None:
         return  # Historical solver-only records remain readable.
-    if operating_point is not None and not isinstance(operating_point, Mapping):
-        raise StudyResultArchiveError("Transient Power Flow operating-point manifest must be an object.")
-    if event_scenario is not None and not isinstance(event_scenario, Mapping):
-        raise StudyResultArchiveError("Transient event-scenario manifest must be an object.")
+
+    def require_int(value: Any, *, minimum: int, field_name: str) -> int:
+        if isinstance(value, bool) or not isinstance(value, int) or value < minimum:
+            raise StudyResultArchiveError(f"Transient {field_name} must be an integer >= {minimum}.")
+        return value
+
+    def require_number(value: Any, *, field_name: str, positive: bool = False) -> float:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise StudyResultArchiveError(f"Transient {field_name} must be a numeric value.")
+        number = float(value)
+        if not math.isfinite(number) or (positive and number <= 0.0):
+            qualifier = "positive and finite" if positive else "finite"
+            raise StudyResultArchiveError(f"Transient {field_name} must be {qualifier}.")
+        return number
+
+    def validate_evidence_mapping(value: Any, *, field_name: str) -> None:
+        if not isinstance(value, Mapping):
+            raise StudyResultArchiveError(f"Transient {field_name} must be an object.")
+        def visit(item: Any) -> None:
+            if item is None or isinstance(item, (str, bool, int)):
+                return
+            if isinstance(item, float):
+                if not math.isfinite(item):
+                    raise StudyResultArchiveError(f"Transient {field_name} contains a non-finite number.")
+                return
+            if isinstance(item, Mapping):
+                if any(not isinstance(key, str) for key in item):
+                    raise StudyResultArchiveError(f"Transient {field_name} contains a non-string key.")
+                for nested in item.values():
+                    visit(nested)
+                return
+            if isinstance(item, (tuple, list)):
+                for nested in item:
+                    visit(nested)
+                return
+            raise StudyResultArchiveError(
+                f"Transient {field_name} contains unsupported evidence value {type(item).__name__}."
+            )
+        visit(value)
+
     if operating_point is not None:
-        required_operating_point = {
+        if not isinstance(operating_point, Mapping):
+            raise StudyResultArchiveError("Transient Power Flow operating-point manifest must be an object.")
+        required = {
             "schema_version", "snapshot_id", "project_id", "activation_generation",
             "source_revision", "topology_revision", "bus_ids", "input_data",
             "solved_voltage_magnitudes", "solved_voltage_angles", "solver_iterations",
@@ -178,58 +216,115 @@ def _validate_transient_input_manifest(provenance: Any) -> None:
             "base_mva", "bus_voltage_bases_kv", "nominal_frequency_hz",
             "canonical_topology_fingerprint", "network_model", "ybus_fingerprint",
         }
-        if set(operating_point) != required_operating_point or operating_point.get("schema_version") != 1:
-            raise StudyResultArchiveError("Transient Power Flow operating-point manifest has an unsupported schema.")
-        revision = operating_point.get("source_revision")
-        buses = operating_point.get("bus_ids")
-        vm = operating_point.get("solved_voltage_magnitudes")
-        va = operating_point.get("solved_voltage_angles")
-        if not isinstance(revision, (tuple, list)) or len(revision) != 4 or any(
-            isinstance(item, bool) or not isinstance(item, int) or item < 0 for item in revision
+        if set(operating_point) != required:
+            raise StudyResultArchiveError("Transient Power Flow operating-point manifest fields are incomplete or unknown.")
+        if require_int(operating_point["schema_version"], minimum=1, field_name="operating-point schema version") != 1:
+            raise StudyResultArchiveError("Unsupported transient Power Flow operating-point schema.")
+        for field_name in ("snapshot_id", "project_id"):
+            value = operating_point[field_name]
+            if not isinstance(value, str) or not value.strip():
+                raise StudyResultArchiveError(f"Transient operating-point {field_name} is invalid.")
+        require_int(operating_point["activation_generation"], minimum=1, field_name="activation generation")
+        require_int(operating_point["topology_revision"], minimum=0, field_name="topology revision")
+        require_int(operating_point["solver_iterations"], minimum=0, field_name="solver iteration count")
+        revision = operating_point["source_revision"]
+        if not isinstance(revision, (tuple, list)) or len(revision) != 4:
+            raise StudyResultArchiveError("Transient operating-point source revision must contain four counters.")
+        for value in revision:
+            require_int(value, minimum=0, field_name="source revision counter")
+
+        buses = operating_point["bus_ids"]
+        if (
+            not isinstance(buses, (tuple, list)) or not buses
+            or any(not isinstance(bus_id, str) or not bus_id.strip() for bus_id in buses)
+            or len(set(buses)) != len(buses)
         ):
-            raise StudyResultArchiveError("Transient operating-point source revision is invalid.")
-        if not isinstance(buses, (tuple, list)) or not buses or len(set(buses)) != len(buses):
-            raise StudyResultArchiveError("Transient operating-point Bus identities are invalid.")
-        if not isinstance(vm, (tuple, list)) or not isinstance(va, (tuple, list)) or len(vm) != len(buses) or len(va) != len(buses):
-            raise StudyResultArchiveError("Transient operating-point solved voltages do not match Bus ordering.")
-        if not isinstance(operating_point.get("input_data"), Mapping) or not isinstance(operating_point.get("network_model"), Mapping):
-            raise StudyResultArchiveError("Transient operating-point numerical input evidence is malformed.")
-        if not isinstance(operating_point.get("bus_voltage_bases_kv"), Mapping):
-            raise StudyResultArchiveError("Transient operating-point voltage-base evidence is malformed.")
-        if set(operating_point["bus_voltage_bases_kv"]) != set(buses):
-            raise StudyResultArchiveError("Transient operating-point voltage bases do not cover its Bus identities.")
+            raise StudyResultArchiveError("Transient operating-point Bus identities must be unique non-empty strings.")
+        for field_name, positive in (
+            ("solved_voltage_magnitudes", True),
+            ("solved_voltage_angles", False),
+        ):
+            values = operating_point[field_name]
+            if not isinstance(values, (tuple, list)) or len(values) != len(buses):
+                raise StudyResultArchiveError(f"Transient {field_name} must align with canonical Bus ordering.")
+            for value in values:
+                require_number(value, field_name=field_name, positive=positive)
+
+        require_number(operating_point["solver_error"], field_name="solver error")
+        history = operating_point["solver_history"]
+        if not isinstance(history, (tuple, list)):
+            raise StudyResultArchiveError("Transient solver history must be an ordered sequence.")
+        for value in history:
+            require_number(value, field_name="solver history entry")
+        if not isinstance(operating_point["solver_message"], str):
+            raise StudyResultArchiveError("Transient solver message must be a string.")
+        transitions = operating_point["pv_to_pq_transitions"]
+        if not isinstance(transitions, (tuple, list)) or any(not isinstance(item, Mapping) for item in transitions):
+            raise StudyResultArchiveError("Transient PV-to-PQ transition evidence must be a sequence of objects.")
+
+        require_number(operating_point["base_mva"], field_name="base MVA", positive=True)
+        require_number(operating_point["nominal_frequency_hz"], field_name="nominal frequency", positive=True)
+        bases = operating_point["bus_voltage_bases_kv"]
+        if not isinstance(bases, Mapping) or set(bases) != set(buses):
+            raise StudyResultArchiveError("Transient operating-point voltage bases must cover every Bus identity exactly.")
+        for value in bases.values():
+            require_number(value, field_name="Bus voltage base", positive=True)
+
+        for field_name in ("canonical_topology_fingerprint", "ybus_fingerprint"):
+            fingerprint = operating_point[field_name]
+            if not isinstance(fingerprint, str):
+                raise StudyResultArchiveError(f"Transient {field_name} must be a string.")
+            if field_name == "canonical_topology_fingerprint" or fingerprint:
+                if len(fingerprint) != 64 or any(char not in "0123456789abcdef" for char in fingerprint):
+                    raise StudyResultArchiveError(f"Transient {field_name} must be a lowercase SHA-256 digest.")
+        validate_evidence_mapping(operating_point["input_data"], field_name="Power Flow input_data")
+        validate_evidence_mapping(operating_point["network_model"], field_name="Power Flow network_model")
+
     if event_scenario is not None:
-        if not isinstance(event_scenario, Mapping) or set(event_scenario) != {"schema_version", "start_time", "end_time", "dt", "events"} or event_scenario.get("schema_version") != 1:
-            raise StudyResultArchiveError("Transient event-scenario manifest has an unsupported schema.")
-        try:
-            start, end, step = (float(event_scenario[key]) for key in ("start_time", "end_time", "dt"))
-        except (TypeError, ValueError, KeyError) as exc:
-            raise StudyResultArchiveError("Transient event-scenario simulation window is malformed.") from exc
-        if not all(math.isfinite(value) for value in (start, end, step)) or start < 0.0 or end <= start or step <= 0.0:
+        if not isinstance(event_scenario, Mapping) or set(event_scenario) != {
+            "schema_version", "start_time", "end_time", "dt", "events"
+        }:
+            raise StudyResultArchiveError("Transient event-scenario manifest has missing or unknown fields.")
+        if require_int(event_scenario["schema_version"], minimum=1, field_name="event-scenario schema version") != 1:
+            raise StudyResultArchiveError("Unsupported transient event-scenario schema.")
+        start = require_number(event_scenario["start_time"], field_name="event-scenario start time")
+        end = require_number(event_scenario["end_time"], field_name="event-scenario end time")
+        step = require_number(event_scenario["dt"], field_name="event-scenario time step", positive=True)
+        if start < 0.0 or end <= start:
             raise StudyResultArchiveError("Transient event-scenario simulation window is invalid.")
-        events = event_scenario.get("events")
+        events = event_scenario["events"]
         if not isinstance(events, (tuple, list)):
             raise StudyResultArchiveError("Transient event-scenario events must be an ordered sequence.")
-        event_ids = []
-        ordering = []
-        required_event = {"event_id", "event_type", "time", "priority", "enabled", "description", "metadata", "operation"}
+        event_ids: list[str] = []
+        ordering: list[tuple[float, int, str]] = []
+        required_event = {
+            "event_id", "event_type", "time", "priority", "enabled",
+            "description", "metadata", "operation",
+        }
         for event in events:
             if not isinstance(event, Mapping) or set(event) != required_event:
                 raise StudyResultArchiveError("Transient event-scenario entry has missing or unknown fields.")
-            if not isinstance(event["event_id"], str) or not event["event_id"].strip():
+            event_id = event["event_id"]
+            event_type = event["event_type"]
+            if not isinstance(event_id, str) or not event_id.strip():
                 raise StudyResultArchiveError("Transient event-scenario identity is invalid.")
-            if not isinstance(event["event_type"], str) or not event["event_type"].strip():
+            if not isinstance(event_type, str) or not event_type.strip():
                 raise StudyResultArchiveError("Transient event-scenario type is invalid.")
-            if isinstance(event["time"], bool) or not isinstance(event["time"], (int, float)) or not math.isfinite(float(event["time"])) or event["time"] < 0:
-                raise StudyResultArchiveError("Transient event-scenario time is invalid.")
-            if isinstance(event["priority"], bool) or not isinstance(event["priority"], int) or type(event["enabled"]) is not bool:
-                raise StudyResultArchiveError("Transient event-scenario priority or enabled state is invalid.")
+            event_time = require_number(event["time"], field_name="event time")
+            if event_time < 0.0 or event_time < start or event_time > end:
+                raise StudyResultArchiveError("Transient event time lies outside the simulation window.")
+            priority = require_int(event["priority"], minimum=-(2**63), field_name="event priority")
+            if type(event["enabled"]) is not bool:
+                raise StudyResultArchiveError("Transient event enabled state must be boolean.")
             if not isinstance(event["description"], str) or not isinstance(event["metadata"], Mapping):
-                raise StudyResultArchiveError("Transient event-scenario descriptive metadata is invalid.")
+                raise StudyResultArchiveError("Transient event descriptive metadata is invalid.")
             if event["operation"] is not None and not isinstance(event["operation"], Mapping):
-                raise StudyResultArchiveError("Transient event-scenario operation is invalid.")
-            event_ids.append(event["event_id"])
-            ordering.append((float(event["time"]), event["priority"], event["event_id"]))
+                raise StudyResultArchiveError("Transient event operation must be an object or null.")
+            validate_evidence_mapping(event["metadata"], field_name="event metadata")
+            if event["operation"] is not None:
+                validate_evidence_mapping(event["operation"], field_name="event operation")
+            event_ids.append(event_id)
+            ordering.append((event_time, priority, event_id))
         if len(event_ids) != len(set(event_ids)) or ordering != sorted(ordering):
             raise StudyResultArchiveError("Transient event-scenario identities or deterministic ordering are invalid.")
 
