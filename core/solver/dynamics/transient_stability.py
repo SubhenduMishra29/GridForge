@@ -790,6 +790,7 @@ class TransientStabilitySolver:
                 "model": "lumped_per_metre_heat_balance",
                 "heat_terms": ("joule_heating", "solar_gain", "convection", "thermal_radiation"),
                 "current_basis": "balanced_positive_sequence_rms_phase_current",
+                "coupling_mode": "one_way_electrical_current_to_thermal; temperature-adjusted resistance is used in the heat balance, but electrical network impedance is not re-solved as conductor temperature changes",
             }
         return TransientStabilityResult(
             time=np.asarray(times, dtype=float),
@@ -849,6 +850,13 @@ class TransientStabilitySolver:
         if not times:
             return (), MappingProxyType({**unavailable, "scope": "No accepted electrical samples are available."})
         pre_event = {float(item.time): item.pre_algebraic_quality.branch_currents for item in discontinuities if item.pre_algebraic_quality is not None}
+        required_branch_ids = {str(branch.branch_id) for branch, _ in enabled.values()}
+        for sample_index, quality in enumerate(algebraic_quality):
+            if not required_branch_ids.issubset(quality.branch_currents):
+                return (), MappingProxyType({**unavailable, "scope": f"Branch-current channels are incomplete at solver sample {sample_index}; no temperature trajectory is published."})
+        for event_time, event_currents in pre_event.items():
+            if any(math.isclose(event_time, float(sample_time), rel_tol=0.0, abs_tol=1e-12) for sample_time in times) and not required_branch_ids.issubset(event_currents):
+                return (), MappingProxyType({**unavailable, "scope": f"Pre-event branch-current channels are incomplete at event time {event_time:g} s; no temperature trajectory is published."})
         temperatures = {key: float(branch.conductor_system.conductor(key.split(":", 1)[1]).thermal_parameters.initial_temperature_c) for key, (branch, _) in enabled.items()}
         samples: list[Mapping[str, float]] = [MappingProxyType(dict(temperatures))]
         for index in range(1, len(times)):
