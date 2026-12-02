@@ -10597,3 +10597,48 @@ Not included / still blocked:
 Verification:
 - Static GitHub source fetch-back only. No imports, tests, CI, GUI, transaction
   rollback or persistence acceptance performed.
+
+
+======================================================================
+GridForge V2 — Connection-aware SLD marquee selection
+Date: 2026-12-02
+Issue: #1400
+Branch: feat/1400-connection-aware-marquee-selection
+
+Correction:
+- SelectTool marquee selection now supports deliberate selection domains:
+  default drag selects nodes; Alt-drag selects canonical SLD connections;
+  Alt+Shift-drag selects both nodes and connections.
+- Preserves existing Shift additive and Ctrl/Meta toggle selection behavior.
+  SelectionManager stores node and connection identities in their existing
+  independent transient domains; no Core topology or endpoint is mutated.
+- Left-to-right drag uses window semantics (complete scene-bounds containment).
+  Right-to-left drag uses crossing semantics (scene geometry intersects the
+  marquee), including multi-segment connection paths.
+- Only canonical SLDConnectionItem instances are considered for connection
+  selection. Core identity is core_connection_id; draft identity is the
+  draft presentation object_id. Presentation IDs are not substituted for
+  committed Core identity.
+- Deduplicates semantic connection IDs and node IDs across graphics wrappers.
+  Terminal markers/terminal annotation handles are excluded from node marquee.
+- Wire selection does not enter node drag/move flow and does not imply endpoint
+  movement or electrical connectivity mutation.
+
+Remaining before acceptance:
+- Add an explicit on-canvas marquee preview and mode indicator; current
+  selection is committed on release and uses existing canvas feedback only.
+- Verify selection persistence/reconciliation across route refresh, undo/redo,
+  document activation and deletion; stale selected IDs must be reconciled.
+- Define and implement safe connection-only batch route-edit/delete operations;
+  mixed unsupported operations must fail closed.
+- Confirm whether instrumentation carrier route graphics should be included
+  as separately typed connection selections.
+- Add and execute regression coverage for crossing/window geometry, multi-
+  segment routes, committed/draft wires, modifier combinations, duplicate
+  wrappers, stale identities and mixed selections.
+- Issue #1400 remains OPEN.
+
+Verification:
+- Static GitHub source fetch-back only. No imports, tests, CI, Qt runtime,
+  pointer interaction, visual preview, route refresh, undo/redo or persistence
+  acceptance performed.
