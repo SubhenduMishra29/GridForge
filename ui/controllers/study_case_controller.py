@@ -149,9 +149,12 @@ class StudyCaseController:
         if normalized_type == "power_flow":
             report_id = "power_flow"
         elif normalized_type == "short_circuit":
+            normalized_fault = str(fault_type).strip().upper()
             report_id = (
                 "short_circuit_three_phase"
-                if str(fault_type).strip().upper() == "3PH"
+                if normalized_fault == "3PH"
+                else "short_circuit_line_to_line"
+                if normalized_fault == "LL"
                 else "short_circuit_unbalanced"
             )
         else:
