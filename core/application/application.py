@@ -5955,6 +5955,17 @@ class Application:
                 elements=tuple(self._with_configuration_review(item) for item in network.elements),
             )
 
+    def read_study_applicability(self, study_id: str) -> Mapping[str, Any]:
+        """Read one equipment-data applicability report through the Application boundary."""
+        self._require_read_service()
+        with self._execution_lock:
+            reader = getattr(self._read_service, "study_applicability", None)
+            if not callable(reader):
+                raise RuntimeError(
+                    "Application read service does not provide study applicability diagnostics."
+                )
+            return reader(study_id)
+
     def read_element(self, element_type: str, object_id: str) -> ElementReadModel:
         self._require_read_service()
         with self._execution_lock:
@@ -6446,7 +6457,7 @@ class Application:
             ))
             self._event_bus.publish(TopologyChanged(operation=operation, metadata=metadata, correlation_id=command.correlation_id, causation_id=command.causation_id))
             self._event_bus.publish(NetworkChanged(operation=operation, metadata=metadata, correlation_id=command.correlation_id, causation_id=command.causation_id))
-        elif command.command_type in {"model.connect_terminal", "model.disconnect_terminal", "model.reconnect_terminal"}:
+        elif command.command_type in {"model.connect_terminal", "model.disconnect_terminal", "model.reconnect_terminal", "model.replace_branch_endpoints"}:
             self._event_bus.publish(TopologyChanged(operation=operation, metadata=metadata, correlation_id=command.correlation_id, causation_id=command.causation_id))
             self._event_bus.publish(NetworkChanged(operation=operation, metadata=metadata, correlation_id=command.correlation_id, causation_id=command.causation_id))
         elif command.command_type == "control.execute_trip_batch":

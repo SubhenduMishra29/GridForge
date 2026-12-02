@@ -75,6 +75,7 @@ from core.analysis.transformer_zero_sequence import (
     build_transformer_zero_sequence_shunt,
     classify_transformer_zero_sequence,
 )
+from core.analysis.network_line_cable_applicability import assess_network_line_cable_study_applicability
 from core.analysis.contingency import (
     ContingencyAnalysis,
     ContingencyResult,
@@ -83,6 +84,7 @@ from core.analysis.contingency import (
 )
 
 __all__ = [
+    "assess_network_line_cable_study_applicability",
     "PowerFlowAnalysis",
     "PowerFlowStudyConfiguration",
     "PowerFlowPreparation",

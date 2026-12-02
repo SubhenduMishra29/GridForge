@@ -10450,3 +10450,370 @@ Verification boundary:
 - User runtime verification remains required; do not close a related issue
   until the correction is confirmed in main and the drawing workflow is
   verified.
+
+
+
+
+
+GridForge V2 — Shared Line/Cable physical conductor configuration editor
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/1394-branch-conductor-configuration-editor
+Issue: #1394
+
+Implementation tranche:
+- Added a complete, read-projected BranchConductorSystem configuration record
+  while preserving the existing concise summary contract.
+- Exposed the same physical conductor configuration for both Line and Cable
+  read models; no electrical data is inferred from SLD route geometry.
+- Added a shared Properties-panel editor for committed Lines and Cables.
+- The editor stages ordered physical conductor inventory, matrix conductor
+  identities, reciprocal complex series impedance matrix (ohm/km), optional
+  explicitly supplied shunt-admittance matrix (S/km), physical length and
+  source reference.
+- Application engineering preparation converts editor mappings into typed
+  PhysicalConductor, ConductorThermalParameters and BranchConductorSystem Core
+  values. Core constructors remain authoritative for identity, matrix shape,
+  reciprocity, passivity and physical parameter validation.
+- Cable physical length and conductor count are synchronized from the typed
+  conductor system when an explicit conductor-system replacement is submitted.
+- Updates use existing UpdateLineCommand / UpdateCableCommand and transactional
+  LineModelService / CableModelService paths; branch identity and endpoint
+  topology are not changed by this editor.
+
+Limitations / remaining:
+- This tranche configures an existing committed Line or Cable; palette-time
+  physical conductor authoring is not yet integrated into creation drafts.
+- No separate endpoint replacement workflow or preview/impact confirmation
+  has been added yet.
+- Solver applicability diagnostics, persistence round-trip and runtime Qt
+  acceptance remain outstanding.
+- JSON matrix entry is the initial shared editing surface; a guided matrix grid
+  and conductor catalogue selection can follow after lifecycle correctness.
+- No tests, imports, Qt runtime, undo/redo, save/reopen or study execution were
+  performed in this tranche. Do not treat issue #1394 as closed.
+
+
+GridForge V2 — Atomic Line/Cable endpoint replacement
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/1394-branch-conductor-configuration-editor-reconciled
+Issue: #1394
+PR: #1398
+
+Implementation tranche:
+- Added ReplaceBranchEndpointsCommand to the canonical Application command
+  vocabulary. It requires explicit canonical FROM and TO terminal references,
+  explicit target EndpointReferences, and expected existing endpoint IDs.
+- Restricted the paired operation to the FROM/TO terminals of one Line or
+  Cable. Duplicate terminal identity, duplicate target identity, unsupported
+  equipment families and missing expected endpoint identities are rejected.
+- ElectricalConnectionService resolves both current terminals and both target
+  endpoints before mutation, verifies optimistic endpoint IDs and validates
+  both target identities before changing either terminal.
+- Both Core Terminal attachments are committed as one Application transaction.
+  If either attachment fails, the previous pair is restored before propagating
+  the failure. Undo restores both original endpoints together.
+- The operation preserves the branch object ID, equipment family, conductor
+  configuration and other engineering parameters. It changes only the two
+  explicit terminal endpoint bindings.
+- Network topology is invalidated once after successful paired mutation;
+  RevisionService and Application semantic event publication recognize the new
+  topology command.
+- No UI selector or endpoint choice is synthesized from SLD geometry. The
+  command requires caller-supplied canonical EndpointReference values and
+  optimistic existing endpoint IDs.
+
+Limitations / remaining:
+- Engineer-facing endpoint selection and impact-preview UI remains outstanding.
+  A valid bus EndpointReference must carry its real attachment_id; this is not
+  guessed from a bus label or SLD route.
+- Runtime validation, command execution, rollback fault injection, undo/redo,
+  persistence and solver verification were not performed.
+- PR #1398 remains draft and issue #1394 remains open.
+
+
+GridForge V2 — Register atomic Line/Cable endpoint replacement command
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/1394-branch-conductor-configuration-editor-reconciled
+Issue: #1394
+PR: #1398
+
+Correction:
+- Registered REPLACE_BRANCH_ENDPOINTS in ElectricalConnectionCommandHandlers.handlers().
+- Added the dedicated replace_branch_endpoints handler method, dispatching through the existing ElectricalConnectionService transaction path.
+- This closes a command-dispatch gap: the service supported the command, but the composition handler map previously exposed only connect, disconnect and reconnect, so normal Application command registration could not route the paired replacement intent.
+
+Verification boundary:
+- Static source inspection and GitHub fetch-back only.
+- No Application bootstrap, command dispatch, rollback, undo/redo, GUI, persistence or study runtime was executed.
+- Engineer-facing endpoint selection and impact preview remain outstanding; issue #1394 remains open.
+
+
+GridForge V2 — Canonical Line/Cable endpoint identity read projection
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/1394-branch-conductor-configuration-editor-reconciled
+Issue: #1394
+PR: #1398
+
+Correction:
+- NetworkReadService now receives the authoritative Network when projecting
+  Line/Cable elements and exposes branch_endpoint_references for FROM and TO.
+- Each reference is derived by joining the branch's canonical terminal
+  EndpointReference to the authoritative ConnectivityStore Simple Wire
+  records. For Bus peers, the read model preserves the actual attachment_id;
+  it does not synthesize an attachment slot from the Bus ID or SLD geometry.
+- A reference is marked resolved only when exactly one supported topology
+  peer is present. Missing, multiple, Junction-only or unsupported topology
+  is explicitly reported as unavailable/ambiguous rather than guessed.
+- The projection is included in both network-wide and single-element read
+  paths. Existing concise endpoint-ID fields remain unchanged for backward
+  compatibility.
+
+Remaining:
+- Build engineer-facing FROM/TO selectors using these canonical references,
+  an explicit proposed endpoint preview and impact confirmation.
+- Confirm the terminal identity/role contract against live branch instances;
+  execute command dispatch and verify endpoint replacement, rollback,
+  undo/redo, save/reopen and study invalidation at runtime.
+- No tests, imports or GUI/runtime checks were run in this tranche. Issue
+  #1394 remains open; PR #1398 remains draft and unmerged.
+
+
+GridForge V2 — Engineer-facing Line/Cable endpoint replacement panel
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/1394-branch-conductor-configuration-editor-reconciled
+Issue: #1394
+PR: #1398
+
+Correction:
+- Added ui/panels/branch_endpoint_replacement_panel.py and integrated it into
+  the existing Properties panel beside the shared conductor configuration
+  editor.
+- The panel loads candidate Bus attachment references from the Application
+  NetworkReadModel Simple Wire collection. It accepts only canonical Bus
+  endpoint mappings with a non-empty Bus ID and actual attachment ID; it does
+  not synthesize attachment IDs or infer them from SLD geometry.
+- FROM and TO selectors display Bus ID plus attachment ID. A live preview
+  describes the proposed pair and states that branch identity and electrical
+  conductor configuration are preserved.
+- Before dispatch, the panel requires both current endpoint projections to
+  have status=resolved and both current endpoint IDs to be present. Ambiguous
+  or incomplete current topology blocks replacement.
+- The confirmation dialog shows current and proposed FROM/TO endpoints. On
+  approval, the UI creates ReplaceBranchEndpointsCommand and dispatches it
+  through Application.execute(), preserving the canonical command/transaction
+  boundary. Application rejection is surfaced without claiming success.
+
+Scope limitation:
+- Candidate targets are currently Bus attachment references already visible
+  in Simple Wire topology; free/unconnected Bus attachment slots are not yet
+  enumerated by the read model and therefore are not offered.
+- After a successful replacement the panel requests a fresh candidate read,
+  but the selected Properties projection still needs its normal selection/read
+  refresh to display the updated current endpoint pair.
+
+Verification boundary:
+- GitHub source fetch-back confirmed the new panel, Qt exports and Properties
+  integration; branch compare reports 19 commits ahead, 0 behind main.
+- No Python import, Qt runtime, user interaction, command execution, rollback,
+  undo/redo, save/reopen or study runtime was performed. Issue #1394 remains
+  open and PR #1398 remains draft/unmerged.
+
+
+Endpoint replacement panel hardening — 2026-12-02
+- Updated the panel to accept immutable MappingProxyType read-model endpoint
+  records rather than assuming mutable dict instances.
+- After a successful paired replacement, the panel disables another replacement
+  until the selected branch receives a refreshed ProjectionState. This avoids
+  resubmitting against stale expected endpoint IDs.
+- Static fetch-back only; no Qt runtime or command execution performed.
+
+
+Endpoint panel status-flow correction — 2026-12-02
+- Corrected status-branch ordering so the post-success "awaiting refreshed
+  ProjectionState" message is not overwritten by the insufficient-candidate
+  warning when the Apply control is intentionally disabled.
+- Static fetch-back only; no runtime validation performed.
+
+
+Canonical Bus attachment inventory projection — 2026-12-02
+- Extended immutable NetworkReadModel with bus_attachment_candidates.
+- NetworkReadService now projects all nine canonical Bus attachment slots
+  (attachment-0 through attachment-8) for each registered Core Bus. This is
+  based on the existing Core topology identity contract and the canonical SLD
+  Bus presentation attachment count; no slot IDs are inferred from wires.
+- NetworkReadModel freezes the candidate mappings and validates canonical Bus
+  IDs, attachment IDs and uniqueness.
+- Properties endpoint replacement panel now loads candidate slots from this
+  authoritative Application read model instead of restricting choices to Bus
+  attachment points already used by Simple Wire connections. This makes
+  unconnected slots available for selecting replacement endpoints.
+- The Simple Wire topology remains the authority for validating the branch's
+  current FROM/TO endpoint pair before dispatch; target selection is a valid
+  canonical Bus attachment reference and command-side validation remains
+  authoritative for actual network membership and compatibility.
+- Static fetch-back only. No tests, imports, Qt runtime, command execution,
+  undo/redo, save/reopen or study execution performed.
+
+
+Read-model candidate validation hardening — 2026-12-02
+- NetworkReadModel now explicitly requires every Bus attachment candidate to
+  be a Mapping with kind='bus' before validating canonical Bus/slot identity
+  and uniqueness. Invalid DTO construction fails closed with a clear error.
+- Static source fetch-back only; no runtime validation performed.
+
+
+Guided Line/Cable impedance matrix editor — 2026-12-02
+- Replaced raw JSON entry for series impedance and optional shunt admittance
+  matrices with editable QTableWidget grids.
+- Matrix row/column headers use the explicit ordered conductor IDs, making
+  each complex matrix entry visibly associated with its physical conductor.
+- Each cell is entered as real, imaginary (R, X for series ohm/km; G, B for
+  shunt S/km) and is parsed into the canonical [real, imaginary] representation.
+- Added a deliberate Build/Refresh action. It validates that matrix IDs are
+  non-empty and unique, every ID exists in the conductor inventory, and the
+  matrix order includes every declared conductor exactly once before building
+  the identity-labelled grids.
+- Missing matrix cells, malformed values, non-finite values, and dimension/order
+  mismatches are rejected in the UI before Application submission. Core still
+  owns authoritative electrical validation (reciprocity, passivity, dimensions,
+  physical conductor data).
+- Shunt matrix remains explicitly optional; an unchecked shunt toggle submits
+  None and does not synthesize missing admittance data.
+- Existing conductor inventory and matrix-order inputs remain staged buffers;
+  configuration is submitted through EngineeringParameterEditor/Application.
+- Static GitHub fetch-back confirmed QTableWidget exports, matrix identity
+  headers, uniqueness/order checks, optional shunt handling and Application
+  submission. No imports, Qt runtime, GUI interaction, command execution,
+  undo/redo, save/reopen or study execution performed.
+
+
+Structured physical conductor inventory editor — 2026-12-02
+- Replaced the raw JSON physical conductor inventory with an editable table.
+  Each row has stable conductor ID, physical role, designation, material,
+  cross-section and rated current. Role and material use controlled selectors
+  matching Core ConductorRole and ConductorMaterial values.
+- Added explicit Add Conductor and Remove Selected Conductor operations.
+- Inventory loading preserves the complete existing conductor records.
+  Optional thermal parameters remain explicit, keyed by conductor ID in a
+  separate advanced JSON field; no thermal values are defaulted or inferred.
+- Before submission, the editor validates non-empty unique IDs, supported
+  roles/materials, positive finite supplied cross-sections/rated currents,
+  and rejects thermal parameter entries for unknown conductor IDs.
+- The guided matrix grid uses the inventory identities and requires matrix
+  order to include every declared conductor exactly once.
+- Static GitHub fetch-back confirmed Qt exports, inventory table/dropdowns,
+  add/remove operations, thermal data preservation, matrix grids and
+  Application submission. No Python import, Qt runtime, GUI interaction,
+  command execution, undo/redo, persistence or study execution performed.
+
+
+Structured optional conductor thermal-parameter editor — 2026-12-02
+- Replaced the advanced thermal-parameter JSON mapping with a dedicated
+  editable table aligned row-for-row to the physical conductor inventory.
+- Each conductor can have all seven explicit Core thermal fields entered:
+  R20, temperature coefficient, thermal capacity, outside diameter,
+  emissivity, solar absorptivity and initial temperature.
+- All seven values must be supplied together or all left blank for a
+  conductor. The editor rejects partial, nonnumeric and non-finite records;
+  Core remains authoritative for physical range validation.
+- Thermal row identity is checked against the corresponding conductor ID,
+  and the thermal table is reset/rebuilt whenever the inventory is reloaded.
+  No default thermal values are introduced.
+- Static fetch-back confirmed structured inventory, thermal and impedance
+  grids, Qt exports, inventory/thermal row alignment and Application submit.
+  No imports, Qt runtime, GUI interaction, command execution, undo/redo,
+  persistence or study execution performed.
+
+
+Line/Cable study-applicability diagnostics — 2026-12-02
+- Added Core analysis read-side assessor
+  `assess_line_cable_study_applicability` with deterministic, equipment-local
+  findings for conventional power flow, three-phase sequence short circuit,
+  unbalanced sequence short circuit, phase-domain short circuit, conductor
+  thermal readiness and explicit physical shunt-admittance availability.
+- Diagnostics distinguish scalar positive-sequence branch data from the
+  separate physical multi-conductor matrix. They explicitly state that the
+  conventional scalar power-flow/sequence paths do not silently substitute
+  the physical matrix.
+- Three-phase sequence readiness is separated from unbalanced-fault readiness;
+  the latter requires an explicit non-zero zero-sequence R/X pair. No Z0,
+  neutral, PE, screen or earth-return path is inferred.
+- Phase-domain diagnostics distinguish equipment-data readiness from complete
+  study readiness, which still requires network-wide active branch coverage,
+  canonical terminal topology, compatible voltage bases, study MVA base,
+  source equivalents and explicit fault connections.
+- Thermal readiness requires explicit thermal parameters for every declared
+  physical conductor. Ambient/environment, current history and duration remain
+  explicit study inputs, not defaults on the equipment record.
+- NetworkReadService now exposes the structured findings as
+  `study_applicability_diagnostics` on Line/Cable ElementReadModel attributes;
+  metadata is excluded from editable engineering-parameter rows and remains
+  recursively frozen by ElementReadModel.
+- Shared Properties-panel editor displays severity, study, status, message,
+  missing data and scope/boundary for each finding.
+- Static GitHub fetch-back verified assessor rules, read-model integration,
+  metadata exclusion, immutable read-model freezing and UI diagnostic rendering.
+  No Python imports, tests, Qt runtime, GUI interaction, solver execution,
+  save/reopen or study acceptance performed.
+
+
+PR #1398 reconciliation checkpoint — 2026-12-02
+- Latest comparison against main: 49 commits ahead, 0 behind; compare base
+  584e9cfee980b559e837d63d7856d42baab59e5f; branch head
+  8deece55792b4e16ebf893db2adf39821c5be7ed.
+- PR #1398 remains open and draft; GitHub reports mergeable. No merge or issue
+  closure is authorized because runtime, persistence, GUI and engineering
+  study acceptance have not been performed.
+
+
+Study Cases integration for network-wide Line/Cable data diagnostics — 2026-12-02
+- Added targeted NetworkReadService.study_applicability(study_id) and public
+  Application.read_study_applicability(study_id). Only the requested report is
+  calculated; normal read_network() does not incur repeated study assessments.
+- The read service returns a detached immutable report with immutable
+  equipment-finding mappings. Core analysis remains read-only and authoritative
+  for the equipment-local assessment.
+- StudyCaseController maps the Study Cases selection to the correct report:
+  Power Flow, 3PH, LL, or ground-involving LG/LLG short circuit.
+- Added a Line/Cable readiness section in StudyCasesPanelWidget. It refreshes
+  on study/fault selection changes and on the existing StudyProjection refresh
+  path for network/equipment/topology events.
+- Each finding shows equipment identity, severity, diagnostic code, status,
+  message and missing data; report scope boundaries and active/total counts
+  remain visible. Whole-study readiness is explicitly NOT_ASSESSED.
+- Corrected the LL diagnostic contract: line-to-line faults need positive and
+  negative sequence data but do not require zero-sequence data. LG/LLG continue
+  to require an explicit non-zero zero-sequence R/X pair.
+- This presentation is advisory and does not block Run Study or replace
+  StudyPreparationService. Solver preparation remains authoritative for
+  topology, Bus bases, source equivalents, fault connections, other equipment
+  and numerical solver support.
+- Static GitHub fetch-back and compare only. No imports, tests, Qt runtime,
+  GUI interaction, save/reopen or numerical study execution.
+
+PR #1398 reconciliation checkpoint — 2026-12-02
+- Latest comparison against main before this register update: 65 commits ahead,
+  0 behind; compare base 584e9cfee980b559e837d63d7856d42baab59e5f; branch head
+  bf3828b70b96cd8cf0807489a064ef6ca46cf2d4.
+- PR #1398 remains open and draft; GitHub reports mergeable. No merge or issue
+  closure is authorized because runtime, persistence, GUI and engineering
+  study acceptance have not been performed.
+
+Line-to-line short-circuit applicability correction — 2026-12-02
+- Corrected a report-contract mismatch: StudyCaseController selected
+  `short_circuit_line_to_line` for LL faults, and the network aggregator
+  accepted that report ID, but the equipment-local assessor emitted only the
+  generic unbalanced-fault report. Consequently, the LL Study Cases panel
+  could display an empty/NOT_ASSESSED Line/Cable report.
+- Added a dedicated LL equipment-data finding based on the current
+  positive/negative-sequence preparation path. It explicitly does not require
+  zero-sequence data and discloses that the current sequence solver reuses
+  positive-sequence branch impedance for negative sequence.
+- Out-of-service branches already carry the LL NOT_APPLICABLE finding.
+- Static source fetch-back only; no Python imports, tests, Qt runtime, GUI
+  interaction, solver execution, save/reopen or numerical acceptance.

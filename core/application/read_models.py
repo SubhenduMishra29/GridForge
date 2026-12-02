@@ -309,6 +309,23 @@ class NetworkReadModel:
 
     elements: tuple[ElementReadModel, ...]
     simple_wires: tuple[SimpleWireReadModel, ...] = ()
+    bus_attachment_candidates: tuple[Mapping[str, Any], ...] = ()
+
+    def __post_init__(self) -> None:
+        object.__setattr__(self, "elements", tuple(self.elements))
+        object.__setattr__(self, "simple_wires", tuple(self.simple_wires))
+        candidates = tuple(_freeze(item) for item in self.bus_attachment_candidates)
+        if any(not isinstance(item, Mapping) or item.get("kind") != "bus" for item in candidates):
+            raise TypeError("NetworkReadModel Bus attachment candidates must be Bus endpoint mappings.")
+        identities = [
+            (str(item.get("object_id", "")), str(item.get("attachment_id", "")))
+            for item in candidates
+        ]
+        if any(not bus_id or attachment_id not in {f"attachment-{index}" for index in range(9)} for bus_id, attachment_id in identities):
+            raise ValueError("NetworkReadModel Bus attachment candidates must use canonical Bus and attachment identities.")
+        if len(set(identities)) != len(identities):
+            raise ValueError("NetworkReadModel Bus attachment candidates must be unique.")
+        object.__setattr__(self, "bus_attachment_candidates", candidates)
 
     @property
     def structural_fingerprint(self) -> str:

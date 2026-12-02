@@ -15,6 +15,7 @@ from enum import Enum
 import json
 import math
 from datetime import datetime, timezone
+from types import MappingProxyType
 from typing import Any, Callable
 from uuid import UUID
 
@@ -159,7 +160,11 @@ _PARAMETER_METADATA: dict[str, dict[str, Any]] = {
     "conductor_count": {"datatype": "int", "editable": True, "study_impact": True, "validation": {"authoritative": "Core", "minimum": 1}},
     "conductor_system_summary": {
         "datatype": "mapping", "editable": False, "derived": True, "study_impact": True,
-        "validation": {"description": "Read-only inventory and impedance-matrix summary; edit through the typed Cable conductor configuration workflow."},
+        "validation": {"description": "Read-only physical conductor inventory and matrix summary."},
+    },
+    "conductor_system_configuration": {
+        "datatype": "mapping", "editable": False, "derived": True, "study_impact": True,
+        "validation": {"description": "Complete explicit physical conductor configuration, including ordered series impedance and optional supplied shunt-admittance matrices. Edit through the shared Line/Cable conductor editor."},
     },
     "transformer_configuration_summary": {
         "datatype": "mapping", "editable": False, "derived": True, "study_impact": True,
@@ -290,7 +295,7 @@ class NetworkReadService(ReadService):
         """
         elements: list[ElementReadModel] = []
         for element_type in _ELEMENT_COLLECTIONS:
-            for model in getattr(self._network, element_type): elements.append(self._to_read_model(element_type, model))
+            for model in getattr(self._network, element_type): elements.append(self._to_read_model(element_type, model, self._network))
         simple_wires = tuple(
             SimpleWireReadModel(
                 connection_id=connection.connection_id,
@@ -300,7 +305,35 @@ class NetworkReadService(ReadService):
             )
             for connection in self._network.connectivity.connections
         )
-        return NetworkReadModel(elements=tuple(elements), simple_wires=simple_wires)
+        bus_attachment_candidates = tuple(
+            {
+                "kind": "bus",
+                "object_id": str(bus.id),
+                "attachment_id": f"attachment-{index}",
+            }
+            for bus in self._network.buses
+            for index in range(9)
+        )
+        return NetworkReadModel(
+            elements=tuple(elements),
+            simple_wires=simple_wires,
+            bus_attachment_candidates=bus_attachment_candidates,
+        )
+    def study_applicability(self, study_id: str) -> Mapping[str, Any]:
+        """Return one immutable, network-wide Line/Cable study-data report."""
+        from core.analysis.network_line_cable_applicability import (
+            assess_network_line_cable_study_applicability,
+        )
+
+        report = assess_network_line_cable_study_applicability(self._network, study_id)
+        findings = tuple(
+            MappingProxyType(dict(item))
+            for item in report.get("equipment_findings", ())
+        )
+        detached = dict(report)
+        detached["equipment_findings"] = findings
+        return MappingProxyType(detached)
+
     def element(self, element_type: str, object_id: str) -> ElementReadModel:
         """Return one NETWORK-domain element read model.
 
@@ -325,7 +358,7 @@ class NetworkReadService(ReadService):
         if core_type is None:
             raise KeyError(f"Unknown Application network element type: {element_type}")
         model = self._network.get_by_id(core_type, object_id)
-        return self._to_read_model(read_model_type, model)
+        return self._to_read_model(read_model_type, model, self._network)
     @staticmethod
     def _value(model: Any, names: tuple[str, ...]) -> Any:
         for name in names:
@@ -343,10 +376,13 @@ class NetworkReadService(ReadService):
             if isinstance(value, (str, int, float, bool, complex)): attributes[canonical] = value
             elif canonical in _REQUIRED_FIELDS.get(element_type, ()): missing_required.append(canonical)
         if missing_required: raise ValueError(f"Missing required Application field(s) for {element_type}: {', '.join(missing_required)}")
-        if element_type == "cables":
+        if element_type in {"lines", "cables"}:
             conductor_system = getattr(model, "conductor_system", None)
             attributes["conductor_system_summary"] = (
                 conductor_system.summary() if conductor_system is not None else None
+            )
+            attributes["conductor_system_configuration"] = (
+                conductor_system.configuration() if conductor_system is not None else None
             )
         if element_type == "transformers":
             enum_value = lambda value: value.value if hasattr(value, "value") else value
@@ -414,9 +450,19 @@ class NetworkReadService(ReadService):
                 stored = float(attributes["energy_capacity_mwh"]) * float(attributes["soc"]); attributes["stored_energy_mwh"] = stored; attributes["available_energy_mwh"] = max(0.0, float(attributes["energy_capacity_mwh"]) - stored)
         return attributes
     @staticmethod
-    def _to_read_model(element_type: str, model: Any) -> ElementReadModel:
+    def _to_read_model(element_type: str, model: Any, network: Network | None = None) -> ElementReadModel:
         object_id = str(getattr(model, "id")); name = getattr(model, "name", None); labels = {"name": str(name)} if name is not None else {}
         connectivity_refs, terminal_connectivity = NetworkReadService._connectivity(model); attributes = NetworkReadService._project_attributes(element_type, model)
+        if element_type in {"lines", "cables"}:
+            attributes["branch_endpoint_references"] = NetworkReadService._branch_endpoint_references(
+                model, network
+            )
+            from core.analysis.branch_conductor_applicability import (
+                assess_line_cable_study_applicability,
+            )
+            attributes["study_applicability_diagnostics"] = (
+                assess_line_cable_study_applicability(model)
+            )
         engineering_parameters = NetworkReadService._engineering_parameters(
             element_type,
             attributes,
@@ -443,7 +489,12 @@ class NetworkReadService(ReadService):
                 attributes.setdefault(optional_field, None)
         basis = str(attributes.get("impedance_basis", "")).lower()
         for parameter_id, value in attributes.items():
-            if parameter_id in {"from_endpoint", "endpoint_from_id", "from_terminal", "to_endpoint", "endpoint_to_id", "to_terminal", "terminal_connectivity"}:
+            if parameter_id in {
+                "from_endpoint", "endpoint_from_id", "from_terminal",
+                "to_endpoint", "endpoint_to_id", "to_terminal",
+                "terminal_connectivity", "branch_endpoint_references",
+                "study_applicability_diagnostics",
+            }:
                 continue
             metadata = dict(_PARAMETER_METADATA.get(parameter_id, {}))
             if element_type == "grids" and parameter_id in {
@@ -545,6 +596,69 @@ class NetworkReadService(ReadService):
                 refs.append(str(value_id))
         # Branch endpoint order is semantic (from -> to), so retain it.
         return tuple(dict.fromkeys(refs)), ()
+    @staticmethod
+    def _branch_endpoint_references(model: Any, network: Network | None) -> dict[str, Any]:
+        """Project exact FROM/TO topology references for safe endpoint replacement.
+
+        A physical Bus ID alone is insufficient: Simple Wire topology identifies
+        the actual Bus attachment slot. This read projection joins the branch's
+        canonical terminal identities to the authoritative ConnectivityStore
+        and exposes a replacement target only when exactly one unambiguous
+        Simple Wire peer is present.
+        """
+        from core.model import EndpointReference, EquipmentType
+        from core.network.topology_endpoint_reference import TopologyEndpointReference
+
+        result: dict[str, Any] = {}
+        for role, terminal in (
+            ("FROM", getattr(model, "from_terminal", None)),
+            ("TO", getattr(model, "to_terminal", None)),
+        ):
+            if terminal is None or network is None:
+                result[role] = {"status": "unavailable", "reference": None}
+                continue
+            raw_type = str(getattr(model, "element_type", "")).strip().lower()
+            if raw_type in {"", "electrical_object"}:
+                raw_type = type(model).__name__.strip().lower()
+            try:
+                terminal_reference = EndpointReference.terminal(
+                    equipment_type=EquipmentType(raw_type),
+                    equipment_id=str(model.id),
+                    terminal_role=role,
+                )
+                topology_terminal = TopologyEndpointReference.from_terminal(terminal_reference)
+            except (TypeError, ValueError):
+                result[role] = {"status": "unsupported_terminal_identity", "reference": None}
+                continue
+            matches = [
+                connection
+                for connection in network.connectivity.connections_for_endpoint(topology_terminal)
+            ]
+            peers = []
+            for connection in matches:
+                peer = (
+                    connection.endpoint_b
+                    if connection.endpoint_a == topology_terminal
+                    else connection.endpoint_a
+                )
+                if peer.is_bus:
+                    peers.append(dict(peer.bus_reference.to_mapping()))
+                elif peer.is_terminal:
+                    peers.append(dict(peer.terminal_reference.to_mapping()))
+                else:
+                    peers.append(None)
+            if len(peers) == 1 and peers[0] is not None:
+                result[role] = {"status": "resolved", "reference": peers[0]}
+            elif not peers:
+                result[role] = {"status": "not_connected_in_simple_wire_topology", "reference": None}
+            else:
+                result[role] = {
+                    "status": "ambiguous_or_unsupported_topology",
+                    "reference": None,
+                    "connection_count": len(peers),
+                }
+        return result
+
     @staticmethod
     def _branch_endpoint_ids(model: Any) -> tuple[str | None, str | None]:
         def endpoint_id(terminal: Any) -> str | None:
