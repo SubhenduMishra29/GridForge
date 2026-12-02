@@ -836,7 +836,7 @@ class TransientStabilitySolver:
             return (), MappingProxyType({"scope": "Power base and bus voltage bases are required to convert per-unit current to RMS amperes."})
         if len(times) != len(algebraic_quality):
             raise ValueError("Thermal integration requires exact time/current sample alignment.")
-        enabled: dict[str, tuple[object, float]] = {}
+        enabled: dict[str, tuple[object, float, object]] = {}
         unavailable: dict[str, str] = {}
         if transformers:
             unavailable["transformers"] = "Transformer winding, oil and hotspot thermal models are not implemented by this conductor heat-balance model."
@@ -865,13 +865,13 @@ class TransientStabilitySolver:
                 elif conductor.distributed_thermal_profile is None and environment is None:
                     unavailable[key] = "Lumped conductor thermal environment is not configured; distributed profiles require explicit segment-local environments."
                 else:
-                    enabled[key] = (branch, current_base_a)
+                    enabled[key] = (branch, current_base_a, conductor)
         if not enabled:
             return (), MappingProxyType(unavailable or {"scope": "No phase conductor has a complete thermal parameter set."})
         if not times:
             return (), MappingProxyType({**unavailable, "scope": "No accepted electrical samples are available."})
         pre_event = {float(item.time): item.pre_algebraic_quality.branch_currents for item in discontinuities if item.pre_algebraic_quality is not None}
-        required_branches = {str(branch.branch_id): branch for branch, _ in enabled.values()}
+        required_branches = {str(branch.branch_id): branch for branch, _, _ in enabled.values()}
         def series_current_pu(quality: AlgebraicNetworkSolution, branch: object) -> float | None:
             branch_id = str(branch.branch_id)
             terminal_pair = quality.branch_currents.get(branch_id)
@@ -901,17 +901,15 @@ class TransientStabilitySolver:
                 boundary = next((item.pre_algebraic_quality for item in discontinuities if item.pre_algebraic_quality is not None and math.isclose(float(item.time), event_time, rel_tol=0.0, abs_tol=1e-12)), None)
                 if boundary is None or any(series_current_pu(boundary, branch) is None for branch in required_branches.values()):
                     return (), MappingProxyType({**unavailable, "scope": f"Pre-event bus-voltage/branch-current data are incomplete at {event_time:g} s; no temperature trajectory is published."})
-        temperatures = {key: float(branch.conductor_system.conductor(key.split(":", 1)[1]).thermal_parameters.initial_temperature_c) for key, (branch, _) in enabled.items()}
+        temperatures = {key: float(conductor.thermal_parameters.initial_temperature_c) for key, (_, _, conductor) in enabled.items()}
         segment_states = {
             key: DistributedConductorThermalModel.initial_state(conductor.distributed_thermal_profile)
-            for key, (branch, _) in enabled.items()
-            for conductor in (branch.conductor_system.conductor(key.split(":", 1)[1]),)
+            for key, (_, _, conductor) in enabled.items()
             if conductor.distributed_thermal_profile is not None
         }
         def publish_temperature_sample() -> Mapping[str, float]:
             published: dict[str, float] = {}
-            for key, (branch, _) in enabled.items():
-                conductor = branch.conductor_system.conductor(key.split(":", 1)[1])
+            for key, (_, _, conductor) in enabled.items():
                 if conductor.distributed_thermal_profile is None:
                     published[key] = temperatures[key]
                     continue
@@ -929,12 +927,10 @@ class TransientStabilitySolver:
                     end_quality = next(item.pre_algebraic_quality for item in discontinuities if item.pre_algebraic_quality is not None and math.isclose(float(item.time), event_time, rel_tol=0.0, abs_tol=1e-12))
                     break
             start_quality = algebraic_quality[index - 1]
-            for key, (branch, current_base_a) in enabled.items():
-                branch_id, conductor_id = key.split(":", 1)
+            for key, (branch, current_base_a, conductor) in enabled.items():
                 i0 = float(series_current_pu(start_quality, branch)) * current_base_a
                 i1 = float(series_current_pu(end_quality, branch)) * current_base_a
                 current_rms = math.sqrt(max(0.0, 0.5 * (i0 * i0 + i1 * i1)))
-                conductor = branch.conductor_system.conductor(conductor_id)
                 parameters = conductor.thermal_parameters
                 if conductor.distributed_thermal_profile is not None:
                     segment_states[key] = DistributedConductorThermalModel.advance(
