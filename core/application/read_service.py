@@ -27,6 +27,7 @@ from core.solver.dynamics.transient_stability import TransientDiscontinuity, Tra
 from core.solver.short_circuit.result import ShortCircuitConductorCurrent, ShortCircuitTransformerDeltaLoopCurrent
 
 from core.network.network import Network
+from core.analysis.network_line_cable_applicability import assess_network_line_cable_study_applicability
 from core.protection.protection_system import ProtectionSystem
 from core.protection.decision import ProtectionDecision
 from core.model.ct import CTPolarity
@@ -313,10 +314,22 @@ class NetworkReadService(ReadService):
             for bus in self._network.buses
             for index in range(9)
         )
+        study_applicability = {
+            study_id: assess_network_line_cable_study_applicability(self._network, study_id)
+            for study_id in (
+                "power_flow",
+                "short_circuit_three_phase",
+                "short_circuit_unbalanced",
+                "phase_domain_short_circuit",
+                "conductor_thermal",
+                "phase_domain_shunt",
+            )
+        }
         return NetworkReadModel(
             elements=tuple(elements),
             simple_wires=simple_wires,
             bus_attachment_candidates=bus_attachment_candidates,
+            study_applicability=study_applicability,
         )
     def element(self, element_type: str, object_id: str) -> ElementReadModel:
         """Return one NETWORK-domain element read model.
