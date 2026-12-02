@@ -6,7 +6,7 @@ activation provenance, without modifying the canonical .gridforge package.
 
 Schema v1 remains readable with its historical generic-dataclass mapping
 semantics. Schema v2 adds allowlisted transient result/event reconstruction;
-schema v3 adds typed detached event-transition reconstruction.
+schema v3 adds typed detached event-transition reconstruction, schema v4 adds typed discontinuities, schema v5 adds typed study extensions, and schema v6 adds sample-aligned transient branch-current and switch-state channels.
 """
 
 from __future__ import annotations
