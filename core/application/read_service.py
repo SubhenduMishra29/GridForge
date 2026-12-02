@@ -1846,13 +1846,18 @@ class StudyReadService:
         right = resolve(right_record_id)
         left_is_historical = isinstance(left, ArchivedStudyResultReadModel)
         right_is_historical = isinstance(right, ArchivedStudyResultReadModel)
+        # Result comparison is an explicit exact analytical operation, not a
+        # chart projection; retain every source sample so its time-grid and
+        # signal deltas are never inferred from a down-sampled display.
         left_transient = self._transient_presentation(
             left, historical=left_is_historical,
             record_id=getattr(left, "record_id", None), saved_at=getattr(left, "saved_at", None),
+            max_display_samples=None,
         )
         right_transient = self._transient_presentation(
             right, historical=right_is_historical,
             record_id=getattr(right, "record_id", None), saved_at=getattr(right, "saved_at", None),
+            max_display_samples=None,
         )
         if left_transient is not None or right_transient is not None:
             diagnostics: list[str] = []
