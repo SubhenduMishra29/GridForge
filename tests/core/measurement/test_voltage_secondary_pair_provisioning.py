@@ -1,6 +1,6 @@
 import pytest
 
-from core.measurement.measurement_channel import MeasurementSignalType
+from core.measurement.measurement_channel import MeasurementPhase, MeasurementSignalType
 from core.measurement.measurement_provisioning import MeasurementProvisioning
 from core.model import CVT, PT, EndpointReference, EquipmentType
 
@@ -36,7 +36,7 @@ def test_voltage_provisioning_retains_complete_complementary_secondary_pair(
         secondary_terminal_reference=return_terminal,
         channel_id="VOLTAGE-1",
         signal_type=MeasurementSignalType.VOLTAGE,
-        phase=__import__("core.measurement.measurement_channel", fromlist=["MeasurementPhase"]).MeasurementPhase.A,
+        phase=MeasurementPhase.A,
         unit="V",
         nominal_value=110.0,
     )
