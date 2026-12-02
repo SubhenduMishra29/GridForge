@@ -10631,3 +10631,10 @@ Endpoint replacement panel hardening — 2026-12-02
   until the selected branch receives a refreshed ProjectionState. This avoids
   resubmitting against stale expected endpoint IDs.
 - Static fetch-back only; no Qt runtime or command execution performed.
+
+
+Endpoint panel status-flow correction — 2026-12-02
+- Corrected status-branch ordering so the post-success "awaiting refreshed
+  ProjectionState" message is not overwritten by the insufficient-candidate
+  warning when the Apply control is intentionally disabled.
+- Static fetch-back only; no runtime validation performed.
