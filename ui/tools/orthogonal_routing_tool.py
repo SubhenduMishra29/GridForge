@@ -305,7 +305,7 @@ class OrthogonalRoutingTool(WireTool):
         """Return a canonical endpoint descriptor, never a scene-coordinate key."""
         if endpoint is None:
             return None
-        converter = getattr(endpoint, "to_dict", None)
+        converter = getattr(endpoint, "to_dict", None) or getattr(endpoint, "to_mapping", None)
         if not callable(converter):
             return None
         payload = converter()
