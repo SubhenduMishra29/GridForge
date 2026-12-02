@@ -207,11 +207,17 @@ class BranchConductorConfigurationEditor(QWidget):
             if not conductor_id or conductor_id in identities:
                 raise ValueError("Every physical conductor requires a unique, non-empty ID.")
             identities.add(conductor_id)
+            role = table.cellWidget(row, 1).currentText()
+            material = table.cellWidget(row, 3).currentText()
+            if role not in {"A", "B", "C", "N", "PE", "SHIELD", "PILOT", "OTHER"}:
+                raise ValueError(f"Conductor {conductor_id} requires a valid physical role.")
+            if material not in {"", "COPPER", "ALUMINIUM", "ALUMINIUM_ALLOY", "STEEL", "OTHER"}:
+                raise ValueError(f"Conductor {conductor_id} has an unsupported material.")
             record: dict[str, Any] = {
                 "conductor_id": conductor_id,
-                "role": table.cellWidget(row, 1).currentText(),
+                "role": role,
                 "designation": cell(2),
-                "material": table.cellWidget(row, 3).currentText() or None,
+                "material": material or None,
             }
             for column, field in ((4, "cross_section_mm2"), (5, "rated_current_a")):
                 raw = cell(column)
