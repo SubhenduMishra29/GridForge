@@ -86,6 +86,9 @@ class AlgebraicNetworkSolution:
     active_fault_bus_id: str | None = None
     active_fault_type: str | None = None
     study_provenance: Mapping[str, object] = field(default_factory=dict)
+    branch_currents: Mapping[str, tuple[complex, complex]] = field(default_factory=dict)
+    switch_states: Mapping[str, bool] = field(default_factory=dict)
+    switch_availability_states: Mapping[str, bool] = field(default_factory=dict)
     diagnostics: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
@@ -145,7 +148,24 @@ class AlgebraicNetworkSolution:
         object.__setattr__(self, "bus_voltages", MappingProxyType(voltages))
         object.__setattr__(self, "bus_ids", tuple(str(value) for value in self.bus_ids))
         object.__setattr__(self, "source_ids", tuple(str(value) for value in self.source_ids))
+        branch_currents = {}
+        for branch_id, pair in self.branch_currents.items():
+            if not isinstance(pair, (tuple, list)) or len(pair) != 2:
+                raise ValueError(f"Branch current '{branch_id}' must contain from-end and to-end complex currents.")
+            values = (complex(pair[0]), complex(pair[1]))
+            if any(not (np.isfinite(item.real) and np.isfinite(item.imag)) for item in values):
+                raise ValueError(f"Branch current '{branch_id}' contains a non-finite value.")
+            branch_currents[str(branch_id)] = values
+        switch_states = {str(key): value for key, value in self.switch_states.items()}
+        availability = {str(key): value for key, value in self.switch_availability_states.items()}
+        if any(type(value) is not bool for value in (*switch_states.values(), *availability.values())):
+            raise TypeError("Transient switch conduction and availability samples must be explicit booleans.")
+        if set(switch_states) != set(availability):
+            raise ValueError("Transient switch conduction and availability samples must cover identical identities.")
         object.__setattr__(self, "study_provenance", MappingProxyType(dict(self.study_provenance)))
+        object.__setattr__(self, "branch_currents", MappingProxyType(branch_currents))
+        object.__setattr__(self, "switch_states", MappingProxyType(switch_states))
+        object.__setattr__(self, "switch_availability_states", MappingProxyType(availability))
         object.__setattr__(self, "diagnostics", tuple(str(value) for value in self.diagnostics))
 
 
