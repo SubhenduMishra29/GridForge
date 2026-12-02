@@ -139,7 +139,13 @@ class TransientDiscontinuity:
 
 @dataclass(frozen=True, slots=True)
 class TransientStabilityResult:
-    """Immutable coherent time/state/output samples."""
+    """Immutable coherent time/state/output samples.
+
+    Branch currents are complex per-unit values ordered as (from-end, to-end).
+    Switch conduction and availability are exact discrete states at each
+    accepted sample; conductor temperature is intentionally not represented
+    until a physical conductor thermal model is available.
+    """
 
     time: np.ndarray
     states: np.ndarray
