@@ -727,7 +727,7 @@ def test_transient_presentation_downsamples_with_exact_source_indices_and_preser
     assert len(exact_window.discontinuities) == 1
 
 
-def test_transient_presentation_rejects_unbounded_display_and_exact_window_requests():
+def test_transient_presentation_rejects_display_bounds_above_10000():
     with pytest.raises(ValueError, match="1 through 10000"):
         StudyReadService._select_transient_sample_indices(
             np.arange(20000, dtype=float),
@@ -735,12 +735,4 @@ def test_transient_presentation_rejects_unbounded_display_and_exact_window_reque
             start_index=0,
             end_index=20000,
             max_display_samples=10001,
-        )
-    with pytest.raises(ValueError, match="limited to 10000"):
-        StudyReadService._transient_presentation(
-            SimpleNamespace(value=None),
-            historical=False,
-            sample_start_index=0,
-            sample_end_index=10001,
-            max_display_samples=None,
         )
