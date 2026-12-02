@@ -750,6 +750,8 @@ class TransientNetworkSolver:
                 "activation_generation": self.network_state.activation_generation,
                 "source_revision": self.network_state.source_revision,
             },
+            "switch_states": dict(self.network_state.breaker_states),
+            "switch_availability_states": dict(self.network_state.switch_available_states),
         }
         if not np.all(np.isfinite(matrix.real)) or not np.all(np.isfinite(matrix.imag)):
             raise ValueError(
@@ -859,8 +861,45 @@ class TransientNetworkSolver:
             condition_number=condition_number,
             condition_limit=self.condition_limit,
             diagnostics=tuple(diagnostics),
+            branch_currents=self._calculate_branch_currents({
+                bus_id: complex(voltages[bus_to_index[bus_id]]) for bus_id in passive.bus_ids
+            }),
             **context,
         )
+
+    def _calculate_branch_currents(self, bus_voltages: Mapping[str, complex]) -> Mapping[str, tuple[complex, complex]]:
+        """Calculate physical two-terminal series/charging currents in per-unit.
+
+        Transformer currents use the same complex off-nominal tap convention as
+        the Y-bus stamping. Out-of-service equipment is retained as an explicit
+        zero-current channel so channel identity remains stable through events.
+        """
+        result: dict[str, tuple[complex, complex]] = {}
+        for branch in self.network_state.branches:
+            branch_id = str(branch.branch_id)
+            if not self.network_state.is_element_conducting(branch_id, branch.in_service):
+                result[branch_id] = (0j, 0j)
+                continue
+            vf = complex(bus_voltages[branch.from_bus_id])
+            vt = complex(bus_voltages[branch.to_bus_id])
+            y = 1.0 / complex(branch.r_pu, branch.x_pu)
+            charging = 0.5j * float(branch.b_pu)
+            result[branch_id] = ((vf - vt) * y + charging * vf, (vt - vf) * y + charging * vt)
+        for transformer in self.network_state.transformers:
+            branch_id = str(transformer.branch_id)
+            if not self.network_state.is_element_conducting(branch_id, transformer.in_service):
+                result[branch_id] = (0j, 0j)
+                continue
+            vf = complex(bus_voltages[transformer.from_bus_id])
+            vt = complex(bus_voltages[transformer.to_bus_id])
+            y = 1.0 / complex(transformer.r_pu, transformer.x_pu)
+            tap = float(transformer.tap) * np.exp(1j * float(transformer.shift))
+            charging = 0.5j * float(transformer.b_pu)
+            result[branch_id] = (
+                ((y + charging) / (abs(tap) ** 2)) * vf - (y / np.conjugate(tap)) * vt,
+                -(y / tap) * vf + (y + charging) * vt,
+            )
+        return result
 
     def _contract_closed_switches(
         self,
