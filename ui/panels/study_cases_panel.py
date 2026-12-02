@@ -45,6 +45,16 @@ class StudyCasesPanelWidget(QWidget):
         self._study_type.addItem("Power Flow", "power_flow")
         self._study_type.addItem("Short-Circuit", "short_circuit")
         self._study_type.addItem("Transient Stability", "transient_stability")
+        self._applicability_provider: Callable[[str, str], object | None] | None = None
+        self._readiness_heading = QLabel("Line / Cable data readiness", self)
+        self._readiness_summary = QLabel(
+            "Select Power Flow or Short-Circuit to inspect Line/Cable data coverage.", self
+        )
+        self._readiness_summary.setWordWrap(True)
+        self._readiness_list = QListWidget(self)
+        self._readiness_list.setMinimumHeight(105)
+        self._readiness_list.setMaximumHeight(190)
+        self._study_type.currentIndexChanged.connect(self._refresh_study_applicability)
         self._slack_bus = QComboBox(self)
         self._fault_bus = QComboBox(self)
         self._pv_buses = QLineEdit(self)
@@ -55,6 +65,7 @@ class StudyCasesPanelWidget(QWidget):
         for label, value in (("Three-phase (3PH)", "3PH"), ("Single-line-to-ground (LG)", "LG"),
                              ("Line-to-line (LL)", "LL"), ("Double-line-to-ground (LLG)", "LLG")):
             self._fault_type.addItem(label, value)
+        self._fault_type.currentIndexChanged.connect(self._refresh_study_applicability)
         self._fault_r = QLineEdit(self)
         self._fault_r.setPlaceholderText("Fault resistance in ohms (default 0)")
         self._fault_x = QLineEdit(self)
@@ -128,6 +139,9 @@ class StudyCasesPanelWidget(QWidget):
         layout = QVBoxLayout(self)
         layout.addWidget(QLabel("Create Study Case", self))
         layout.addLayout(form)
+        layout.addWidget(self._readiness_heading)
+        layout.addWidget(self._readiness_summary)
+        layout.addWidget(self._readiness_list)
         layout.addWidget(self._create)
         layout.addWidget(self._list)
         layout.addWidget(self._run)
@@ -183,8 +197,81 @@ class StudyCasesPanelWidget(QWidget):
         finally:
             self._list.blockSignals(previous_signal_state)
         self._on_case_selected(self._list.currentRow())
+        self._refresh_study_applicability()
         if not self._case_rows:
             self.set_result_details("No study results are available.", ())
+
+    def set_applicability_provider(
+        self, provider: Callable[[str, str], object | None] | None
+    ) -> None:
+        """Bind an Application-backed, read-only study data report provider."""
+        self._applicability_provider = provider
+        self._refresh_study_applicability()
+
+    def refresh_study_applicability(self) -> None:
+        """Refresh Line/Cable diagnostics after an Application network update."""
+        self._refresh_study_applicability()
+
+    def _refresh_study_applicability(self, *_args: object) -> None:
+        study_type = str(self._study_type.currentData() or "")
+        fault_type = str(self._fault_type.currentData() or "3PH")
+        if study_type not in {"power_flow", "short_circuit"}:
+            self._readiness_summary.setText(
+                "Line/Cable applicability is not currently assessed for this study type. "
+                "Study preparation remains authoritative."
+            )
+            self._readiness_list.clear()
+            return
+        if self._applicability_provider is None:
+            self._readiness_summary.setText(
+                "Line/Cable diagnostics are not connected to the Application read service."
+            )
+            self._readiness_list.clear()
+            return
+        try:
+            report = self._applicability_provider(study_type, fault_type)
+        except Exception as exc:
+            self._readiness_summary.setText(
+                f"Unable to retrieve Line/Cable data diagnostics: {type(exc).__name__}: {exc}"
+            )
+            self._readiness_list.clear()
+            return
+        if not hasattr(report, "get"):
+            self._readiness_summary.setText(
+                "No Line/Cable applicability report is available for this study selection."
+            )
+            self._readiness_list.clear()
+            return
+        status = str(report.get("equipment_data_status", "NOT_ASSESSED"))
+        active = int(report.get("active_line_cable_count", 0) or 0)
+        total = int(report.get("total_line_cable_count", 0) or 0)
+        blocked = int(report.get("blocked_equipment_finding_count", 0) or 0)
+        ready = int(report.get("ready_equipment_finding_count", 0) or 0)
+        whole = str(report.get("whole_study_readiness", "NOT_ASSESSED"))
+        self._readiness_summary.setText(
+            f"Line/Cable equipment data: {status} — {active}/{total} active; "
+            f"{blocked} blocking findings; {ready} ready findings. "
+            f"Whole-study readiness: {whole}. This is not solver validation."
+        )
+        self._readiness_list.clear()
+        for finding in report.get("equipment_findings", ()):
+            if not hasattr(finding, "get"):
+                continue
+            equipment = (
+                f"{finding.get('equipment_type', 'branch')} "
+                f"{finding.get('equipment_id', 'unknown')}"
+            )
+            missing = finding.get("missing_data", ())
+            missing_text = ", ".join(str(value) for value in missing) if missing else "none reported"
+            message = str(finding.get("message", "")).strip()
+            self._readiness_list.addItem(
+                f"[{finding.get('severity', 'INFO')}] {equipment} — "
+                f"{finding.get('status', 'NOT_ASSESSED')}: {message} "
+                f"(Missing: {missing_text})"
+            )
+        boundary = str(report.get("whole_study_boundary", "")).strip()
+        if boundary:
+            self._readiness_list.addItem(f"Scope boundary: {boundary}")
 
     def set_create_handler(self, handler: Callable[..., object] | None) -> None:
         self._create_handler = handler
