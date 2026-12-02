@@ -803,7 +803,7 @@ def _build_application_impl(
             element = _find_network_element(selected_id)
             if element is not None:
                 element_type = str(element.element_type).strip().lower()
-                if not supports_equipment_delete(element_type):
+                if (operation == "delete" and not supports_equipment_delete(element_type)) or (operation == "copy" and element_type not in {"bus", "transformer", "breaker"}):
                     return False
                 if operation == "copy" and _find_sld_node(selected_id) is None:
                     return False
@@ -856,7 +856,7 @@ def _build_application_impl(
             node = _find_sld_node(selected_id)
             if node is not None and getattr(node, "equipment_id", None) is not None:
                 element = _find_network_element(node.equipment_id)
-                if element is None or not supports_equipment_delete(element.element_type):
+                if element is None or ((operation == "delete" and not supports_equipment_delete(element.element_type)) or (operation == "copy" and str(element.element_type).strip().lower() not in {"bus", "transformer", "breaker"})):
                     return False
                 if operation == "copy" and str(element.element_type).strip().lower() == "transformer":
                     read_model = gridforge_application.read_element(
