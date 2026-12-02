@@ -20,8 +20,7 @@ from typing import Any, Dict, Optional
 
 from core.application import Application
 from core.application.commands.selection_commands import DeleteSelectionBatchCommand
-from core.application.commands.model_commands import DeleteBusCommand, DeleteTransformerCommand
-from core.application.commands.breaker_commands import DeleteBreakerCommand
+from core.application.commands.equipment_deletion import create_equipment_delete_command
 from core.application.commands.simple_wire_commands import RemoveSimpleWireConnectionCommand
 from core.application.commands.draft_commands import RemoveDraftEquipmentCommand, RemoveDraftConnectionCommand
 from core.application.events import ProjectClosed, ProjectLoaded
@@ -539,16 +538,7 @@ class SLDController:
             if node is None:
                 if node_id in elements:
                     element_type = str(elements[node_id].element_type).strip().upper()
-                    if element_type == "BUS":
-                        append(DeleteBusCommand(bus_id=node_id), node_id)
-                    elif element_type == "TRANSFORMER":
-                        append(DeleteTransformerCommand(transformer_id=node_id), node_id)
-                    elif element_type == "BREAKER":
-                        append(DeleteBreakerCommand(breaker_id=node_id), node_id)
-                    else:
-                        raise ValueError(
-                            f"Deletion of Core equipment type {element_type!r} is unsupported; selection was not changed."
-                        )
+                    append(create_equipment_delete_command(element_type, node_id), node_id)
                     selected_core_equipment.add(node_id)
                     continue
                 if node_id in draft_equipment:
@@ -559,16 +549,7 @@ class SLDController:
             equipment_id = str(node.equipment_id or "").strip()
             if equipment_id and equipment_id in elements:
                 element_type = str(elements[equipment_id].element_type).strip().upper()
-                if element_type == "BUS":
-                    append(DeleteBusCommand(bus_id=equipment_id), equipment_id)
-                elif element_type == "TRANSFORMER":
-                    append(DeleteTransformerCommand(transformer_id=equipment_id), equipment_id)
-                elif element_type == "BREAKER":
-                    append(DeleteBreakerCommand(breaker_id=equipment_id), equipment_id)
-                else:
-                    raise ValueError(
-                        f"Deletion of Core equipment type {element_type!r} is unsupported; selection was not changed."
-                    )
+                append(create_equipment_delete_command(element_type, equipment_id), equipment_id)
                 selected_core_equipment.add(equipment_id)
                 continue
             properties = node.properties if isinstance(node.properties, Mapping) else {}
