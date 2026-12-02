@@ -7936,10 +7936,16 @@ Correction:
 - Existing E/Q single-symbol shortcuts and contextual buttons are unchanged.
 
 Verification boundary:
-- Static source/diff review only. No tests, CI, imports, Qt startup or GUI
-  rotation/wire-selection acceptance was performed.
-- Issue #771 remains open pending 45/90-degree, mirror, wire-anchor and
-  selection-hit-test acceptance in the desktop application.
+- Source corrections from PRs #1210 and #1284 and commits b931e35,
+  9752576 are present on authoritative main. EquipmentItem uses transformed
+  local hit geometry and terminal anchors; connection projection signatures
+  include resolved terminal coordinates; orthogonal authored bends are
+  preserved with presentation-only endpoint elbows.
+- Issue #771 is closed for the source correction because the identified
+  presentation defects have been corrected in main. Desktop Qt interaction,
+  45/90-degree and mirror combinations, undo/redo, and save/reopen remain
+  unverified acceptance evidence; no tests, CI or runtime checks were run.
+- Core terminal identity and electrical topology remain unchanged by rotation.
 ======================================================================
 
 GridForge V2 — canonical terminal-role snap identity
