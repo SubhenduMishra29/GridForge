@@ -101,6 +101,18 @@ class DetachedTransientNetworkState:
             raise ValueError("Detached transient Transformer applicability identities must be unique.")
         if manifests and set(manifest_ids) != {item.branch_id for item in self.transformers}:
             raise ValueError("Detached transient Transformer applicability must cover exactly its Transformer branch identities.")
+        if manifests:
+            prepared_by_id = {item.branch_id: item.applicability_manifest for item in self.transformers}
+            for manifest in manifests:
+                prepared_manifest = prepared_by_id[manifest.equipment_id]
+                if prepared_manifest is None or (
+                    prepared_manifest.source_configuration_fingerprint
+                    != manifest.source_configuration_fingerprint
+                ):
+                    raise ValueError(
+                        f"Detached transient Transformer applicability for {manifest.equipment_id!r} "
+                        "does not match the prepared Power Flow source snapshot."
+                    )
         object.__setattr__(self, "transformer_applicability", manifests)
         object.__setattr__(self, "shunts", tuple(self.shunts))
         if any(type(value) is not bool for value in self.breaker_states.values()):
