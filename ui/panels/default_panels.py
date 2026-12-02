@@ -1080,15 +1080,14 @@ class PropertiesPanelWidget(QWidget):
         )
 
     def _add_instrumentation_signal_definition(
-        self, controller: Any, channel_id: str, tag: str, description: str,
+        self, controller: Any, channel_id: str, description: str,
     ) -> None:
-        """Create one logical signal from an existing, explicitly sourced MeasurementChannel."""
+        """Create one logical signal from an explicitly sourced MeasurementChannel."""
         try:
             channel_id = channel_id.strip()
-            tag = tag.strip()
             description = description.strip()
-            if not channel_id or not tag or not description:
-                raise ValueError("MeasurementChannel, signal tag and description are required.")
+            if not channel_id or not description:
+                raise ValueError("MeasurementChannel and signal description are required.")
             application = controller.application
             configurations = tuple(application.read_measurement_channel_configurations())
             matches = tuple(item for item in configurations if item.channel_id == channel_id)
@@ -1124,6 +1123,7 @@ class PropertiesPanelWidget(QWidget):
                 raise ValueError(
                     f"MeasurementChannel {channel_id!r} is already assigned to an instrumentation signal."
                 )
+            tag, tag_policy_inventory = application.allocate_instrumentation_wiring_tag("SIGNAL")
             record = SignalDefinition(
                 id=f"signal-{uuid4().hex}",
                 tag=tag,
@@ -1133,7 +1133,9 @@ class PropertiesPanelWidget(QWidget):
                 phase=channel.phase,
                 measurement_channel_id=channel_id,
             )
-            result = application.add_instrumentation_wiring_record(record)
+            result = application.add_instrumentation_wiring_record(
+                record, tag_policy_inventory=tag_policy_inventory,
+            )
         except (AttributeError, KeyError, RuntimeError, TypeError, ValueError) as exc:
             if self._validation_label is not None:
                 self._validation_label.setText(f"Signal creation rejected: {exc}")
@@ -1430,7 +1432,7 @@ class PropertiesPanelWidget(QWidget):
         layout.addRow(QLabel("Create logical signal from MeasurementChannel", self))
         channel_selector = QComboBox(self)
         channel_selector.setObjectName("InstrumentationSignalChannelSelector")
-        channel_tag, channel_description = QLineEdit("", self), QLineEdit("", self)
+        channel_description = QLineEdit("", self)
         try:
             channel_configurations = controller.application.read_measurement_channel_configurations()
         except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
@@ -1446,15 +1448,15 @@ class PropertiesPanelWidget(QWidget):
         if channel_selector.count() == 0:
             channel_selector.addItem("No configured MeasurementChannels", None)
         layout.addRow("MeasurementChannel", channel_selector)
-        layout.addRow("Project signal tag", channel_tag)
+        layout.addRow(QLabel("Signal tag is allocated by the active project tag policy.", self))
         layout.addRow("Signal description", channel_description)
         add_signal = QPushButton("Create Signal Definition", self)
         add_signal.setObjectName("CreateInstrumentationSignalDefinition")
         add_signal.setEnabled(channel_selector.currentData() is not None)
         add_signal.clicked.connect(
-            lambda _=False, ch=channel_selector, tag=channel_tag, desc=channel_description:
+            lambda _=False, ch=channel_selector, desc=channel_description:
             self._add_instrumentation_signal_definition(
-                controller, str(ch.currentData() or ""), tag.text(), desc.text(),
+                controller, str(ch.currentData() or ""), desc.text(),
             )
         )
         layout.addRow(add_signal)
