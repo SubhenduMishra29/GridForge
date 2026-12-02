@@ -809,7 +809,38 @@ class StudyResultArchive:
             generation = payload["activation_generation"]
             if isinstance(generation, bool) or not isinstance(generation, int) or generation < 1:
                 raise StudyResultArchiveError("Persisted Study Result activation generation is invalid.")
+            study_type = payload["study_type"]
+            if not isinstance(study_type, str) or not study_type.strip():
+                raise StudyResultArchiveError("Persisted Study Result study type must be a non-empty string.")
+            status = payload["status"]
+            if not isinstance(status, str) or status not in {"completed", "failed", "cancelled"}:
+                raise StudyResultArchiveError("Persisted Study Result status is invalid.")
+            message = payload.get("message", "")
+            if not isinstance(message, str):
+                raise StudyResultArchiveError("Persisted Study Result message must be a string.")
+            study_id_value = payload["study_id"]
+            if not isinstance(study_id_value, str) or not study_id_value.strip():
+                raise StudyResultArchiveError("Persisted Study Result identity must be a UUID string.")
+            try:
+                study_id = UUID(study_id_value)
+            except (ValueError, AttributeError) as exc:
+                raise StudyResultArchiveError("Persisted Study Result identity is not a valid UUID.") from exc
             revision_data = payload["source_revision"]
+            revision_fields = {
+                "model_revision", "topology_revision",
+                "presentation_revision", "persisted_revision",
+            }
+            if not isinstance(revision_data, Mapping) or set(revision_data) != revision_fields:
+                raise StudyResultArchiveError("Persisted Study Result source revision is malformed.")
+            for field_name, revision_value in revision_data.items():
+                if (
+                    isinstance(revision_value, bool)
+                    or not isinstance(revision_value, int)
+                    or revision_value < 0
+                ):
+                    raise StudyResultArchiveError(
+                        f"Persisted Study Result {field_name} must be a non-negative integer."
+                    )
             revision = ProjectRevision(
                 model_revision=revision_data["model_revision"],
                 topology_revision=revision_data["topology_revision"],
@@ -820,14 +851,14 @@ class StudyResultArchive:
             if not isinstance(metadata, Mapping):
                 raise StudyResultArchiveError("Restored Study Result metadata must be an object.")
             result = StudyResult(
-                study_id=UUID(str(payload["study_id"])),
-                project_id=str(project_id),
+                study_id=study_id,
+                project_id=project_id,
                 activation_generation=generation,
                 source_revision=revision,
-                study_type=str(payload["study_type"]),
-                status=str(payload["status"]),
+                study_type=study_type,
+                status=status,
                 value=_decode_value(payload.get("value"), schema_version=schema_version),
-                message=str(payload.get("message", "")),
+                message=message,
                 metadata=metadata,
                 draft_document_id=payload.get("draft_document_id"),
                 draft_snapshot_id=payload.get("draft_snapshot_id"),
