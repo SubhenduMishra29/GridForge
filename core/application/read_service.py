@@ -1025,6 +1025,7 @@ class StudyReadService:
         sample_start_index: int = 0,
         sample_end_index: int | None = None,
         max_display_samples: int | None = 2000,
+        max_exact_window_samples: int | None = None,
     ) -> TransientResultPresentationReadModel | None:
         value = getattr(row, "value", None)
         transient_fields: Mapping[str, Any] | None = None
@@ -1081,8 +1082,19 @@ class StudyReadService:
             or sample_end > source_sample_count
         ):
             raise ValueError("Transient sample_end_index is outside the authoritative trajectory.")
-        if sample_end - sample_start_index > 10000 and max_display_samples is None:
-            raise ValueError("Exact transient sample windows are limited to 10000 source samples per query.")
+        if max_exact_window_samples is not None and (
+            isinstance(max_exact_window_samples, bool)
+            or not isinstance(max_exact_window_samples, int)
+            or max_exact_window_samples <= 0
+        ):
+            raise ValueError("max_exact_window_samples must be a positive integer or None.")
+        if (
+            max_exact_window_samples is not None
+            and sample_end - sample_start_index > max_exact_window_samples
+        ):
+            raise ValueError(
+                f"Exact transient sample windows are limited to {max_exact_window_samples} source samples per query."
+            )
         previous_time = None
         for source_index in range(source_sample_count):
             source_time = float(time_source[source_index])
@@ -1648,6 +1660,7 @@ class StudyReadService:
             sample_start_index=start_index,
             sample_end_index=end_index,
             max_display_samples=None,
+            max_exact_window_samples=10000,
         )
 
     def archived_transient_result(
@@ -1694,6 +1707,7 @@ class StudyReadService:
             sample_start_index=start_index,
             sample_end_index=end_index,
             max_display_samples=None,
+            max_exact_window_samples=10000,
         )
 
     def result(
