@@ -7,48 +7,58 @@
 
 from __future__ import annotations
 
-from typing import Any
-
+from core.application.project import ProjectContext
 from core.network import (
+    Network,
     VoltageInstrumentMeasurementAssociation,
     VoltageInstrumentMeasurementAssociationResolver,
 )
 
 
 class VoltageInstrumentMeasurementAssociationService:
-    """Resolve PT/CVT placement against the active project's canonical Network."""
+    """Resolve PT/CVT placement for an explicit active project and Network.
+
+    Project identity and Core dependencies are deliberately separate in V2:
+    ProjectContext owns the project_id, while the caller supplies the
+    canonical Network from the Application composition/lifecycle boundary.
+    """
+
+    @staticmethod
+    def _require_scope(project_context: ProjectContext, network: Network) -> None:
+        if not isinstance(project_context, ProjectContext):
+            raise TypeError("project_context must be the active ProjectContext.")
+        if not isinstance(network, Network):
+            raise TypeError("network must be the canonical Core Network.")
 
     def resolve(
-        self, context: Any, instrument_id: str,
+        self,
+        project_context: ProjectContext,
+        network: Network,
+        instrument_id: str,
     ) -> VoltageInstrumentMeasurementAssociation:
-        if context is None:
-            raise ValueError("An active project context is required for PT/CVT association resolution.")
-        project_id = getattr(context, "project_id", None)
-        if not isinstance(project_id, str) or not project_id.strip():
-            raise ValueError("The active project context must expose a valid project_id.")
-        network = getattr(context, "network", None)
-        if network is None:
-            raise ValueError("The active project context does not expose its canonical Network.")
-        return VoltageInstrumentMeasurementAssociationResolver(network).resolve(instrument_id)
+        """Resolve one registered PT/CVT in the supplied active project Network."""
+        self._require_scope(project_context, network)
+        if not isinstance(instrument_id, str) or not instrument_id.strip():
+            raise ValueError("instrument_id must be a non-empty canonical identity.")
+        return VoltageInstrumentMeasurementAssociationResolver(network).resolve(
+            instrument_id.strip()
+        )
 
     def resolve_all(
-        self, context: Any,
+        self,
+        project_context: ProjectContext,
+        network: Network,
     ) -> tuple[VoltageInstrumentMeasurementAssociation, ...]:
-        if context is None:
-            raise ValueError("An active project context is required for PT/CVT association resolution.")
-        project_id = getattr(context, "project_id", None)
-        if not isinstance(project_id, str) or not project_id.strip():
-            raise ValueError("The active project context must expose a valid project_id.")
-        network = getattr(context, "network", None)
-        if network is None:
-            raise ValueError("The active project context does not expose its canonical Network.")
+        """Resolve all registered PT/CVT instruments in deterministic ID order."""
+        self._require_scope(project_context, network)
         resolver = VoltageInstrumentMeasurementAssociationResolver(network)
+        instruments = (
+            *network.potential_transformers,
+            *network.capacitive_voltage_transformers,
+        )
         return tuple(
             resolver.resolve(item)
-            for item in sorted(
-                (*network.potential_transformers, *network.capacitive_voltage_transformers),
-                key=lambda value: value.id,
-            )
+            for item in sorted(instruments, key=lambda value: value.id)
         )
 
 
