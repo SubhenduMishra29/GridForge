@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import math
+from threading import Lock
 from typing import Any
 
 from core.protection import get_protection_function
@@ -23,6 +24,7 @@ from ui.core.qt import (
     QAction, QGraphicsLineItem, QGraphicsRectItem, QGraphicsScene, QGraphicsTextItem,
     QGraphicsView, QGroupBox, QLabel, QListWidget, QPen, QSplitter, QTabWidget, QToolBar,
     QVBoxLayout, QWidget, QComboBox, QLineEdit, QPushButton, QFormLayout, QCheckBox, QDoubleValidator,
+    Qt, Signal,
 )
 from ui.core.selection_manager import SelectionManager
 from ui.instrumentation_wiring_provenance import instrumentation_wiring_provenance_lines
@@ -934,6 +936,9 @@ def _study_event_matches_active_project(application: Any, payload: Any) -> bool:
 
 
 class ProtectionWorkspace(QWidget):
+    # Application events remain headless; this UI-owned signal is the only
+    # boundary that transfers worker-published study events to Qt's thread.
+    _queued_study_event = Signal(object)
     workspace_id = "protection"
     _EVENT_TYPES = (
         ElementCreated, ElementRemoved, ElementUpdated, NetworkChanged,
@@ -951,6 +956,14 @@ class ProtectionWorkspace(QWidget):
             raise ValueError("ProtectionWorkspace requires the canonical SelectionManager.")
         self._application = application
         self._selection_manager = selection_manager
+        self._disposed = False
+        self._study_event_lock = Lock()
+        self._study_event_sequences: dict[str, int] = {}
+        self._applied_study_event_sequences: dict[str, int] = {}
+        self._queued_study_event.connect(
+            self._apply_queued_study_event,
+            Qt.ConnectionType.QueuedConnection,
+        )
         self._state_machine = CanvasStateMachine(workspace_id=self.workspace_id)
         self._adapter = CanvasInteractionAdapter(workspace_id=self.workspace_id, discipline=self.workspace_id)
         self._interaction = ProtectionInteractionController(
@@ -1072,6 +1085,45 @@ class ProtectionWorkspace(QWidget):
         self._toolbar.set_active(self._interaction.active_tool)
 
     def _on_application_event(self, event: Any) -> None:
+        """Receive Application events without touching widgets on worker threads."""
+        if self._disposed:
+            return
+        if isinstance(event, (StudyStarted, StudyCompleted, StudyFailed, StudyCancelled)):
+            # Assign a per-study sequence before queueing. This prevents an
+            # older start from being applied after a newer terminal event even
+            # if publishers race from different worker threads.
+            payload = getattr(event, "payload", {})
+            study_id = str(payload.get("study_id", "")).strip() if hasattr(payload, "get") else ""
+            if not study_id:
+                return
+            with self._study_event_lock:
+                sequence = self._study_event_sequences.get(study_id, 0) + 1
+                self._study_event_sequences[study_id] = sequence
+            # Signal delivery is explicitly queued to this QWidget's owning
+            # thread. Project activation is rechecked after queue delivery.
+            self._queued_study_event.emit((event, study_id, sequence))
+            return
+        self._apply_application_event(event)
+
+    def _apply_queued_study_event(self, queued: Any) -> None:
+        """Apply an ordered study event on the workspace's Qt thread."""
+        if self._disposed or not isinstance(queued, tuple) or len(queued) != 3:
+            return
+        event, study_id, sequence = queued
+        if not isinstance(event, (StudyStarted, StudyCompleted, StudyFailed, StudyCancelled)):
+            return
+        if not isinstance(sequence, int) or isinstance(sequence, bool):
+            return
+        previous = self._applied_study_event_sequences.get(study_id, 0)
+        if sequence <= previous:
+            return
+        self._applied_study_event_sequences[study_id] = sequence
+        self._apply_application_event(event)
+
+    def _apply_application_event(self, event: Any) -> None:
+        """Apply an Application event; callers must be on the UI thread."""
+        if self._disposed:
+            return
         if isinstance(event, ProjectClosed):
             self._coordination_study.clear_in_progress()
             self._interaction.cancel()
@@ -1100,6 +1152,13 @@ class ProtectionWorkspace(QWidget):
                 self._application.protection_presentation = self._presentation
         self.refresh()
     def dispose(self) -> None:
+        if self._disposed:
+            return
+        self._disposed = True
+        try:
+            self._queued_study_event.disconnect(self._apply_queued_study_event)
+        except (RuntimeError, TypeError):
+            pass
         self.bind_instrumentation_navigator(None)
         for event_type, handler in tuple(self._subscriptions):
             self._application.event_bus.unsubscribe(event_type, handler)
