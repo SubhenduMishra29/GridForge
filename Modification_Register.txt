@@ -10485,6 +10485,47 @@ Verification:
 
 
 ======================================================================
+GridForge V2 — Zoom-consistent SLD electrical endpoint snapping
+Date: 2026-12-02
+Issue: #1402
+Branch: fix/1402-zoom-consistent-electrical-snapping
+
+Correction:
+- MouseEventAdapter converts a 10 device-independent viewport-pixel
+  electrical endpoint snap radius into scene units through the active
+  view's inverse viewport transform at the input boundary.
+- The conversion accounts for non-uniform transforms by taking the largest
+  of the four directional scene-space radii and rejects singular/non-finite
+  transforms rather than silently applying a misleading tolerance.
+- CanvasMouseEvent carries the converted endpoint tolerance separately from
+  the insertion-corridor tolerance.
+- WireTool passes the per-event scene-space tolerance to SnapSystem for both
+  wire start and wire target acquisition.
+- SnapSystem retains its scene-coordinate contract and default tolerance
+  for all existing callers; an explicit per-call object tolerance is
+  validated and used for the object-candidate spatial query and radius test.
+- Existing deterministic nearest-candidate resolution and equal-distance
+  distinct-endpoint rejection are preserved. Bus attachment and equipment
+  shape fallback policies remain unchanged.
+- Grid snapping, insertion corridor and route-edit gestures retain their
+  independent tolerance paths.
+
+Remaining:
+- A discoverable user setting/profile for the 10-pixel default is not yet
+  wired to application preferences.
+- Verify high-DPI device-pixel-ratio behavior, zoom factors, rotated/mirrored
+  equipment, overlapping terminals, bus fallback, wire start/target and
+  route-edit isolation.
+- Add focused regression tests and execute Qt GUI acceptance.
+- Issue #1402 remains OPEN pending runtime and engineering acceptance.
+
+Verification:
+- Source changes committed through GitHub contents API and statically fetched
+  back. No imports, tests, Qt runtime, GUI, DPI, connectivity or persistence
+  validation performed.
+
+
+======================================================================
 GridForge V2 — SLD grid and snap controls
 Date: 2026-12-02
 Issue: #1403
