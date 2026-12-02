@@ -11,7 +11,7 @@ from heapq import heappop, heappush
 from itertools import count
 from math import isfinite
 from numbers import Real
-from typing import Iterable, TypeAlias
+from typing import Iterable, TypeAlias, Mapping
 
 Point: TypeAlias = tuple[float, float]
 Bounds: TypeAlias = tuple[float, float, float, float]
@@ -70,6 +70,40 @@ class ConnectionPath:
         return self.points[-1]
 
 
+@dataclass(frozen=True)
+class ExistingRoute:
+    """Existing rendered route and its canonical endpoint identities."""
+    points: tuple[Point, ...]
+    source_endpoint_identity: tuple[str, ...] | None = None
+    target_endpoint_identity: tuple[str, ...] | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.points, tuple) or len(self.points) < 2:
+            raise ValueError("ExistingRoute.points must contain at least two points.")
+        object.__setattr__(self, "points", tuple(_point(p, f"points[{i}]") for i, p in enumerate(self.points)))
+
+
+def _endpoint_identity(value: object) -> tuple[str, ...] | None:
+    """Normalize only complete canonical endpoint descriptors."""
+    converter = getattr(value, "to_dict", None)
+    if callable(converter):
+        value = converter()
+    if not isinstance(value, Mapping):
+        return value if isinstance(value, tuple) and value and all(isinstance(v, str) for v in value) else None
+    kind, node_id = value.get("kind"), value.get("node_id")
+    if kind not in {"equipment", "bus"} or not isinstance(node_id, str) or not node_id:
+        return None
+    if kind == "equipment":
+        equipment_id, role = value.get("equipment_id"), value.get("terminal_role")
+        if not isinstance(equipment_id, str) or not equipment_id or not isinstance(role, str) or not role:
+            return None
+        return ("equipment", node_id, equipment_id, role, str(value.get("terminal_point_id") or ""))
+    bus_id, attachment_id = value.get("bus_id"), value.get("attachment_id")
+    if not isinstance(bus_id, str) or not bus_id or not isinstance(attachment_id, str) or not attachment_id:
+        return None
+    return ("bus", node_id, bus_id, attachment_id)
+
+
 def _inside(p: Point, r: Bounds) -> bool:
     return r[0] < p[0] < r[2] and r[1] < p[1] < r[3]
 
@@ -100,25 +134,23 @@ def _crosses(a: Point, b: Point, c: Point, d: Point) -> bool:
 
 
 def _route_conflicts(
-    a: Point,
-    b: Point,
-    c: Point,
-    d: Point,
-    *,
-    clearance: float,
+    a: Point, b: Point, c: Point, d: Point, *, clearance: float,
+    candidate_endpoint_identities: dict[Point, tuple[str, ...]],
+    existing_endpoint_identities: dict[Point, tuple[str, ...]],
 ) -> bool:
-    """Return whether a candidate segment crosses or crowds an existing route.
-
-    Every geometric intersection is rejected. Coordinates alone cannot prove
-    shared electrical endpoint identity, so this router fails closed until an
-    authoritative junction identity is available. Collinear overlap and all
-    other crossings are prohibited.
-    Parallel runs must retain the configured centre-line separation wherever
-    their projected intervals overlap.
-    """
+    """Permit a touch only when both route endpoints share canonical identity."""
     a_horizontal = a[1] == b[1]
     c_horizontal = c[1] == d[1]
     if _crosses(a, b, c, d):
+        if a_horizontal != c_horizontal:
+            horizontal_start, horizontal_end = (a, b) if a_horizontal else (c, d)
+            vertical_start, vertical_end = (c, d) if a_horizontal else (a, b)
+            intersection = (vertical_start[0], horizontal_start[1])
+            if intersection in (a, b) and intersection in (c, d):
+                candidate_identity = candidate_endpoint_identities.get(intersection)
+                existing_identity = existing_endpoint_identities.get(intersection)
+                if candidate_identity is not None and candidate_identity == existing_identity:
+                    return False
         return True
     if a_horizontal != c_horizontal or clearance <= 0:
         return False
@@ -167,7 +199,9 @@ class ConnectionRouter:
         target_position: Point,
         *,
         obstacles: Iterable[Bounds] = (),
-        existing_routes: Iterable[ConnectionPath | Iterable[Point]] = (),
+        existing_routes: Iterable[ExistingRoute | ConnectionPath | Iterable[Point]] = (),
+        source_endpoint_identity: object = None,
+        target_endpoint_identity: object = None,
         clearance: float = 8.0,
         bend_penalty: float = 12.0,
         crossing_penalty: float = 24.0,
@@ -185,12 +219,20 @@ class ConnectionRouter:
         for i, raw in enumerate(obstacles):
             l, t, r, b = _bounds(raw, f"obstacles[{i}]")
             rects.append((l - clearance, t - clearance, r + clearance, b + clearance))
-        routes = []
+        routes: list[ExistingRoute] = []
         for i, raw in enumerate(existing_routes):
-            raw_points = raw.points if isinstance(raw, ConnectionPath) else tuple(raw)
-            pts = tuple(_point(p, f"existing_routes[{i}]") for p in raw_points)
-            if len(pts) >= 2:
-                routes.append(pts)
+            if isinstance(raw, ExistingRoute):
+                points = raw.points
+                source_identity = _endpoint_identity(raw.source_endpoint_identity)
+                target_identity = _endpoint_identity(raw.target_endpoint_identity)
+            else:
+                raw_points = raw.points if isinstance(raw, ConnectionPath) else tuple(raw)
+                points = tuple(_point(p, f"existing_routes[{i}]") for p in raw_points)
+                source_identity = target_identity = None
+            if len(points) >= 2:
+                routes.append(ExistingRoute(tuple(points), source_identity, target_identity))
+        candidate_source_identity = _endpoint_identity(source_endpoint_identity)
+        candidate_target_identity = _endpoint_identity(target_endpoint_identity)
         if any(_inside(p, r) for p in (source, target) for r in rects):
             raise ValueError("An endpoint lies inside an obstacle clearance region.")
 
@@ -242,9 +284,21 @@ class ConnectionRouter:
             # Route conflicts are hard constraints, not finite-cost preferences:
             # no shorter path may cross or run too close to an existing circuit.
             if any(
-                _route_conflicts(a, b, c, d, clearance=float(route_clearance))
+                _route_conflicts(
+                    a, b, c, d,
+                    clearance=float(route_clearance),
+                    candidate_endpoint_identities=candidate_endpoint_identities,
+                    existing_endpoint_identities={
+                        point: identity
+                        for point, identity in (
+                            (route.points[0], route.source_endpoint_identity),
+                            (route.points[-1], route.target_endpoint_identity),
+                        )
+                        if identity is not None
+                    },
+                )
                 for route in routes
-                for c, d in zip(route, route[1:])
+                for c, d in zip(route.points, route.points[1:])
             ):
                 return
             direction = 0 if a[1] == b[1] else 1
@@ -296,4 +350,4 @@ class ConnectionRouter:
         return ConnectionPath(_simplify(path))
 
 
-__all__ = ["Bounds", "ConnectionPath", "ConnectionRouter", "Point"]
+__all__ = ["Bounds", "ConnectionPath", "ConnectionRouter", "ExistingRoute", "Point"]
