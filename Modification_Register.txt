@@ -10450,3 +10450,44 @@ Verification boundary:
 - User runtime verification remains required; do not close a related issue
   until the correction is confirmed in main and the drawing workflow is
   verified.
+
+
+======================================================================
+GridForge V2 — Shared semantic SLD equipment-delete capability
+Date: 2026-12-02
+Issue: #1399
+Branch: feat/1399-semantic-equipment-delete-capabilities
+
+Correction:
+- Added core.application.commands.equipment_deletion as the shared registry
+  for typed Core equipment delete intents. It exposes supports_equipment_delete,
+  create_equipment_delete_command and supported_equipment_delete_types.
+- Registered existing typed delete commands for Bus, Grid, Generator, Load,
+  Shunt, Line, Transformer, Cable, Switch, Breaker, Disconnector, Fuse,
+  Battery, Capacitor, CT, PT, CVT and Relay. No graphics-item deletion or
+  direct Core mutation is used.
+- SLDController resolves Core equipment deletion through the shared typed
+  command factory rather than a local three-type dispatch list.
+- Main SLD Delete enabled-state and Core-backed selection validation now use
+  the same capability registry, removing the duplicated UI allowlist.
+- Existing DeleteSelectionBatchCommand remains the single Application
+  transaction boundary for mixed selections; selection is cleared only after
+  successful commit. Existing connected Simple Wire cleanup remains in the
+  same batch.
+
+Not included / still blocked:
+- No typed delete command currently exists in the shared registry for Motor,
+  Synchronous Machine or Solar. These types remain unavailable for semantic
+  Delete until their lifecycle command/handler/service and rollback semantics
+  are implemented; they must not be deleted by presentation shortcut.
+- Validate dependency semantics for connected branches, instrumentation and
+  protection/control references per equipment type. Some existing services
+  may reject deletion when references remain; no implicit destructive cascade
+  is introduced.
+- Acceptance for every registered type, mixed selections, stale selections,
+  failed rollback, undo/redo and save/reopen remains outstanding.
+- Issue #1399 remains OPEN.
+
+Verification:
+- Static GitHub source fetch-back only. No imports, tests, CI, GUI, transaction
+  rollback or persistence acceptance performed.
