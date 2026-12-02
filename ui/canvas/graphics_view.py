@@ -732,6 +732,12 @@ class GraphicsView(QGraphicsView):
                 and str(candidate.get("connection_id", "")) != str(hit_connection_id)
             ):
                 return False
+            primary_configuration: dict[str, str] = {}
+            if shunt_primary:
+                selected = self._request_pt_cvt_primary_configuration()
+                if selected is None:
+                    return False
+                primary_configuration = selected
             return bool(
                 self.tool_manager.begin_equipment_insertion(
                     self._palette_drag_equipment_type,
@@ -739,6 +745,7 @@ class GraphicsView(QGraphicsView):
                     orientation=orientation,
                     equipment_id=None,
                     initial_event=semantic,
+                    **primary_configuration,
                 )
             )
         except (KeyError, TypeError, ValueError, RuntimeError):
