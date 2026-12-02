@@ -611,7 +611,9 @@ class SelectTool(ToolBase):
             ):
                 continue
             object_id = getattr(item, "object_id", None)
-            if object_id is None:
+            # Select the symbol-bearing node projection, not its labels,
+            # selection handles, terminal markers or other same-ID overlays.
+            if object_id is None or getattr(item, "symbol_instance", None) is None:
                 continue
             node_id = str(object_id)
             if not node_id or node_id in seen_nodes:
