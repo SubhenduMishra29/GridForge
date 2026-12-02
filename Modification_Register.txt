@@ -10682,3 +10682,36 @@ Verification:
 - No imports, tests, CI, Qt runtime, GUI, topology or persistence acceptance
   performed. Issue #1404 remains OPEN pending acceptance.
 
+
+
+======================================================================
+GridForge V2 — Persistent SLD grid/snap preferences and focus-safe controls
+Date: 2026-12-02
+Issue: #1403
+Branch: fix/1403-persist-sld-canvas-preferences
+
+Correction:
+- Added the missing QComboBox import used by the existing SLD header
+  sensitivity control; the required QAction, QComboBox and QSettings types
+  are already exported by ui.core.qt, so the Qt boundary is unchanged.
+- Persisted grid visibility, grid snapping, object/terminal snapping and
+  snap sensitivity as user-level QSettings under sld/canvas/*. These values
+  remain outside project packages, Core state, Application revisions and
+  engineering undo history.
+- Applied saved preferences once to each newly composed canvas through the
+  canonical GridSystem and SnapSystem setters. Invalid stored tolerance data
+  fails safely and leaves the composition's validated default unchanged.
+- Replaced parent-only keyPressEvent handling with SLD-scoped QAction shortcuts
+  using WidgetWithChildrenShortcut, so G, Ctrl+G and O share the same mutation
+  path as the visible toggle controls while focus is inside child widgets.
+- Kept grid visibility independent from grid snapping; state and status remain
+  projected from the live GridSystem/SnapSystem after changes, editor-context
+  activation, document-tab refresh and project-state clearing.
+
+Remaining verification boundary:
+- Static syntax/import-surface and diff checks only. No tests, CI, Qt runtime,
+  GUI focus exercise, project/document switching, high-DPI or engineering
+  drawing acceptance was performed.
+- Merge this focused correction into main before closing issue #1403; GUI
+  acceptance remains explicitly deferred.
+

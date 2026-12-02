@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 
-from ui.core.qt import QEvent, QLabel, QHBoxLayout, QSplitter, QToolButton, QVBoxLayout, QWidget, Qt, Signal
+from ui.core.qt import QAction, QComboBox, QEvent, QLabel, QHBoxLayout, QSettings, QSplitter, QToolButton, QVBoxLayout, QWidget, Qt, Signal
 from ui.editors.common.editor_host import EditorRegionFrame
 from ui.editors.common.tool_shelf import ToolShelf, ToolSettingsPanel
 from ui.tools.tool_definition import ToolDefinition, contextual_tool_definitions
@@ -57,6 +57,10 @@ class SLDEditor(QWidget):
 
 
         self._canvas_surface = canvas
+        # These are user-level presentation preferences, deliberately kept
+        # outside project data, Application revisions and Core engineering state.
+        self._canvas_preferences = QSettings("GridForge", "GridForge")
+        self._canvas_preferences_composition = None
         self._canvas_controls: dict[str, QToolButton] = {}
         self._snap_tolerance_combo = QComboBox(header)
         self._snap_tolerance_combo.setObjectName("SLDSnapTolerance")
@@ -81,6 +85,25 @@ class SLDEditor(QWidget):
             button.clicked.connect(lambda checked, control=key: self._set_canvas_control(control, checked))
             self._canvas_controls[key] = button
             header_layout.addWidget(button)
+
+        # WidgetWithChildrenShortcut keeps these controls usable while focus is
+        # inside the canvas, tool shelf, or sensitivity selector. All paths call
+        # the same settings mutation method as the visible toggle buttons.
+        self._canvas_control_actions: dict[str, QAction] = {}
+        for key, label, shortcut in (
+            ("grid_visible", "Toggle grid visibility", "G"),
+            ("grid_snap", "Toggle grid snapping", "Ctrl+G"),
+            ("object_snap", "Toggle object/terminal snapping", "O"),
+        ):
+            action = QAction(label, self)
+            action.setObjectName(f"SLDShortcut_{key}")
+            action.setShortcut(shortcut)
+            action.setShortcutContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+            action.triggered.connect(
+                lambda _checked=False, control=key: self._toggle_canvas_control(control)
+            )
+            self.addAction(action)
+            self._canvas_control_actions[key] = action
 
         self._panel_buttons: dict[str, QToolButton] = {}
         for region_id, label in (
@@ -284,6 +307,8 @@ class SLDEditor(QWidget):
         clear = getattr(canvas_surface, "clear_project_state", None)
         if callable(clear):
             clear()
+        self._refresh_canvas_controls()
+        self._refresh_canvas_status()
 
     def dispose_editor(self) -> None:
         """Permanently dispose the canvas aggregate owned by this editor."""
@@ -296,9 +321,13 @@ class SLDEditor(QWidget):
     def set_document_lifecycle(self, document_manager: object, *, activate, new_document, close_document) -> None:
         """Bind the tab strip to the canonical document lifecycle."""
         self._document_tabs.bind(document_manager, activate=activate, new_document=new_document, close_document=close_document)
+        self._refresh_canvas_controls()
+        self._refresh_canvas_status()
 
     def refresh_document_tabs(self) -> None:
         self._document_tabs.refresh()
+        self._refresh_canvas_controls()
+        self._refresh_canvas_status()
 
     def set_maximize_callback(self, callback) -> None:
         if callback is not None and not callable(callback):
@@ -606,6 +635,49 @@ class SLDEditor(QWidget):
         """Return the active canvas aggregate; do not create a second settings owner."""
         return getattr(self._canvas_surface, "_composition", None)
 
+    def _read_canvas_bool_preference(self, key: str, default: bool) -> bool:
+        value = self._canvas_preferences.value(f"sld/canvas/{key}", default)
+        if isinstance(value, bool):
+            return value
+        if isinstance(value, (int, float)) and value in (0, 1):
+            return bool(value)
+        if isinstance(value, str):
+            normalized = value.strip().lower()
+            if normalized in {"true", "1", "yes", "on"}:
+                return True
+            if normalized in {"false", "0", "no", "off"}:
+                return False
+        return bool(default)
+
+    def _read_canvas_float_preference(self, key: str, default: float) -> float:
+        value = self._canvas_preferences.value(f"sld/canvas/{key}", default)
+        try:
+            return float(value)
+        except (TypeError, ValueError, OverflowError):
+            return float(default)
+
+    def _apply_saved_canvas_preferences(self, composition) -> None:
+        """Apply user preferences once to each newly composed SLD canvas."""
+        if self._canvas_preferences_composition is composition:
+            return
+        self._canvas_preferences_composition = composition
+        grid = composition.grid_system
+        snap = composition.snap_system
+        grid.set_visible(self._read_canvas_bool_preference("grid_visible", grid.visible))
+        snap.set_grid_enabled(self._read_canvas_bool_preference("grid_snap", snap.grid_enabled))
+        snap.set_object_enabled(self._read_canvas_bool_preference("object_snap", snap.object_enabled))
+        tolerance = self._read_canvas_float_preference("snap_tolerance", snap.tolerance)
+        try:
+            snap.set_tolerance(tolerance)
+        except (TypeError, ValueError, OverflowError):
+            # Invalid/obsolete local preference data must not prevent the SLD
+            # editor from opening; retain the composition's validated default.
+            pass
+        composition.scene.update()
+
+    def _persist_canvas_preference(self, key: str, value: object) -> None:
+        self._canvas_preferences.setValue(f"sld/canvas/{key}", value)
+
     def _refresh_canvas_controls(self) -> None:
         composition = self._canvas_composition()
         snap = getattr(composition, "snap_system", None)
@@ -615,6 +687,7 @@ class SLDEditor(QWidget):
                 button.setEnabled(False)
             self._snap_tolerance_combo.setEnabled(False)
             return
+        self._apply_saved_canvas_preferences(composition)
         values = {"grid_visible": bool(grid.visible), "grid_snap": bool(snap.grid_enabled), "object_snap": bool(snap.object_enabled)}
         for key, value in values.items():
             button = self._canvas_controls[key]
@@ -623,13 +696,28 @@ class SLDEditor(QWidget):
             button.blockSignals(False)
             button.setEnabled(True)
         self._snap_tolerance_combo.setEnabled(True)
-        index = self._snap_tolerance_combo.findData(float(snap.tolerance))
-        self._snap_tolerance_combo.blockSignals(True)
+        tolerance = float(snap.tolerance)
+        index = self._snap_tolerance_combo.findData(tolerance)
+        previous_blocked = self._snap_tolerance_combo.blockSignals(True)
+        if index < 0:
+            self._snap_tolerance_combo.addItem(f"Snap {tolerance:g}", tolerance)
+            index = self._snap_tolerance_combo.findData(tolerance)
         self._snap_tolerance_combo.setCurrentIndex(index)
-        self._snap_tolerance_combo.blockSignals(False)
+        self._snap_tolerance_combo.blockSignals(previous_blocked)
+
+    def _toggle_canvas_control(self, control: str) -> None:
+        button = self._canvas_controls[control]
+        if button.isEnabled():
+            self._set_canvas_control(control, not button.isChecked())
 
     def _set_canvas_control(self, control: str, enabled: bool) -> None:
         composition = self._canvas_composition()
+        if control not in self._canvas_controls:
+            raise ValueError(f"Unsupported SLD canvas control: {control!r}")
+        button = self._canvas_controls[control]
+        previous_blocked = button.blockSignals(True)
+        button.setChecked(bool(enabled))
+        button.blockSignals(previous_blocked)
         if composition is None:
             self._refresh_canvas_controls()
             return
@@ -642,6 +730,7 @@ class SLDEditor(QWidget):
             composition.snap_system.set_object_enabled(bool(enabled))
         else:
             raise ValueError(f"Unsupported SLD canvas control: {control!r}")
+        self._persist_canvas_preference(control, bool(enabled))
         self._refresh_canvas_controls()
         self._refresh_canvas_status()
 
@@ -652,7 +741,9 @@ class SLDEditor(QWidget):
         if composition is None:
             self._refresh_canvas_controls()
             return
-        composition.snap_system.set_tolerance(float(self._snap_tolerance_combo.itemData(index)))
+        tolerance = float(self._snap_tolerance_combo.itemData(index))
+        composition.snap_system.set_tolerance(tolerance)
+        self._persist_canvas_preference("snap_tolerance", tolerance)
         self._refresh_canvas_controls()
         self._refresh_canvas_status()
 
@@ -662,6 +753,7 @@ class SLDEditor(QWidget):
         grid = getattr(composition, "grid_system", None)
         selected = getattr(getattr(self._editor_context, "engineering", None), "selected_ids", ()) or ()
         if snap is None or grid is None:
+            self._status_label.setText("SLD | Canvas settings unavailable")
             return
         self._status_label.setText(
             f"SLD | Grid Snap {'ON' if snap.grid_enabled else 'OFF'} | "
@@ -669,23 +761,6 @@ class SLDEditor(QWidget):
             f"Grid {'ON' if grid.visible else 'OFF'} | "
             f"Tolerance {snap.tolerance:g} | Selected: {len(selected)}"
         )
-
-    def keyPressEvent(self, event) -> None:
-        key, modifiers = event.key(), event.modifiers()
-        if key == Qt.Key.Key_G:
-            control = "grid_snap" if modifiers & Qt.KeyboardModifier.ControlModifier else "grid_visible"
-        elif key == Qt.Key.Key_O and modifiers == Qt.KeyboardModifier.NoModifier:
-            control = "object_snap"
-        else:
-            super().keyPressEvent(event)
-            return
-        button = self._canvas_controls[control]
-        if not button.isEnabled():
-            super().keyPressEvent(event)
-            return
-        button.setChecked(not button.isChecked())
-        self._set_canvas_control(control, button.isChecked())
-        event.accept()
 
     def set_editor_context(self, context: object | None) -> None:
         self._editor_context = context
