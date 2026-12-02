@@ -10465,6 +10465,7 @@ Correction:
 - Marker positions use the exact SymbolDefinition terminal anchors already
   consumed by EquipmentItem.snap_points(); rotation, mirroring, scale and
   movement therefore transform markers and snap anchors together.
+- Marker pointer size is held constant in viewport space across zoom levels.
 - Marker hit identity carries equipment ID, terminal ID and terminal role;
   CanvasHitTarget preserves these values for equipment-terminal hits.
 - Markers do not create Core terminals, Application endpoints, connections
