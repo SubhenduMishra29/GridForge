@@ -10002,3 +10002,37 @@ Verification boundary:
 - Source-level implementation and fetch-back review only.
 - No tests, imports, CI, archive round-trip, recomputed-checksum malformed
   archive cases, or runtime load/verify/list/export checks were executed.
+
+
+
+GridForge V2 — Lossless NumPy array archive decoding
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: fix/1363-lossless-study-result-array-decoding
+Issue: #1363
+
+Correction:
+- ndarray decoding now validates the encoded dtype and shape before
+  reconstruction, checks rectangular nested data and exact element counts,
+  and rejects ragged or shape-inconsistent payloads.
+- Boolean arrays accept only boolean scalars.
+- Signed/unsigned integer arrays accept only non-boolean integers within the
+  declared dtype's representable range.
+- Floating arrays reject booleans, strings, complex values, overflow and
+  finite values that would change when cast to the declared precision.
+  Existing explicit NaN and infinity float tags remain supported.
+- Complex arrays require complex scalar payloads and reject any precision loss
+  when represented by the declared complex dtype. Complex scalar tags now
+  reject boolean/string components and non-finite values.
+- Empty arrays retain their declared zero-sized shape without inventing data.
+- The strict decoder is shared by the archive's normal read/verify/reconstruct
+  path; no checksum relaxation or schema migration is introduced.
+
+Architecture:
+- Validation remains at the persistence boundary. Numerical values are not
+  silently changed to satisfy a persisted dtype declaration.
+
+Verification boundary:
+- Source-level implementation and fetch-back review only.
+- No tests, imports, CI, array round-trip, correctly re-checksummed malformed
+  archive cases, or runtime load/verify/list/comparison/export checks ran.
