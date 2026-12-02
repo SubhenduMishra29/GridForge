@@ -10803,3 +10803,17 @@ PR #1398 reconciliation checkpoint — 2026-12-02
 - PR #1398 remains open and draft; GitHub reports mergeable. No merge or issue
   closure is authorized because runtime, persistence, GUI and engineering
   study acceptance have not been performed.
+
+Line-to-line short-circuit applicability correction — 2026-12-02
+- Corrected a report-contract mismatch: StudyCaseController selected
+  `short_circuit_line_to_line` for LL faults, and the network aggregator
+  accepted that report ID, but the equipment-local assessor emitted only the
+  generic unbalanced-fault report. Consequently, the LL Study Cases panel
+  could display an empty/NOT_ASSESSED Line/Cable report.
+- Added a dedicated LL equipment-data finding based on the current
+  positive/negative-sequence preparation path. It explicitly does not require
+  zero-sequence data and discloses that the current sequence solver reuses
+  positive-sequence branch impedance for negative sequence.
+- Out-of-service branches already carry the LL NOT_APPLICABLE finding.
+- Static source fetch-back only; no Python imports, tests, Qt runtime, GUI
+  interaction, solver execution, save/reopen or numerical acceptance.
