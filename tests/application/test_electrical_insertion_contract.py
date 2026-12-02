@@ -6,6 +6,8 @@ from core.application.errors import ValidationError
 from core.application.services.electrical_insertion_service import ElectricalInsertionService
 from core.application.services.insertion_contract import INSERTION_CONTRACTS
 from core.application.transaction import Transaction
+from core.application.commands.insertion_commands import AttachVoltageInstrumentShuntCommand, PrimaryConnectionArrangement
+from core.model.endpoint_reference import EndpointReference
 
 
 @pytest.mark.parametrize("equipment_type", ("potential_transformer", "cvt"))
@@ -28,3 +30,38 @@ def test_series_insertion_service_rejects_voltage_transformer_before_topology_ac
         service.execute(command, context, Transaction())
 
     assert error.value.code == "SHUNT_INSTRUMENT_REQUIRES_ATTACHMENT"
+
+
+
+def _shunt_command(**overrides):
+    values = dict(
+        equipment_type="potential_transformer",
+        primary_endpoint_a=EndpointReference.bus("BUS-1", "attachment-0"),
+        primary_endpoint_b=EndpointReference.bus("BUS-2", "attachment-0"),
+        insertion_position=(10.0, 20.0),
+        creation_parameters={"primary_voltage_kv": 11.0, "secondary_voltage_v": 110.0},
+        primary_connection_arrangement=PrimaryConnectionArrangement.PHASE_TO_PHASE,
+        primary_conductor_role_a="A",
+        primary_conductor_role_b="B",
+    )
+    values.update(overrides)
+    return AttachVoltageInstrumentShuntCommand(**values)
+
+
+def test_pt_cvt_shunt_command_carries_explicit_primary_arrangement_and_roles():
+    command = _shunt_command()
+    assert command.payload["primary_connection_arrangement"] == "PHASE_TO_PHASE"
+    assert command.payload["primary_conductor_role_a"] == "A"
+    assert command.payload["primary_conductor_role_b"] == "B"
+
+
+def test_pt_cvt_shunt_command_rejects_arrangement_without_both_conductor_roles():
+    with pytest.raises(ValueError, match="supplied together"):
+        _shunt_command(primary_conductor_role_b=None)
+
+
+def test_pt_cvt_shunt_command_rejects_duplicate_or_unsupported_conductor_roles():
+    with pytest.raises(ValueError, match="distinct"):
+        _shunt_command(primary_conductor_role_b="A")
+    with pytest.raises(ValueError, match="A, B, C or N"):
+        _shunt_command(primary_conductor_role_b="PE")
