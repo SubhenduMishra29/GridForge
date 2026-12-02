@@ -92,6 +92,8 @@ class AlgebraicNetworkSolution:
     diagnostics: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
+        if not isinstance(self.branch_currents, Mapping) or not isinstance(self.switch_states, Mapping) or not isinstance(self.switch_availability_states, Mapping):
+            raise TypeError("Algebraic electrical channels must be mappings.")
         voltages = {str(key): complex(value) for key, value in self.bus_voltages.items()}
         for bus_id, value in voltages.items():
             if not (np.isfinite(value.real) and np.isfinite(value.imag)):
