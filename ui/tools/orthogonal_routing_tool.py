@@ -229,7 +229,7 @@ class OrthogonalRoutingTool(WireTool):
         except (TypeError, ValueError, RuntimeError) as exc:
             self._route_valid = False
             self._route_points = ()
-            self._failure_reason = f"No orthogonal route: {exc}"
+            self._failure_reason = f"No orthogonal route: {exc}. Unverified crossings are blocked; connect through a canonical terminal or bus attachment."
             return False
         self._route_valid = True
         self._failure_reason = ""
@@ -264,8 +264,11 @@ class OrthogonalRoutingTool(WireTool):
                     ) + (self._scene_point(item, target),)
                     if len(points) >= 2:
                         existing_routes.append(points)
-                except (AttributeError, TypeError, ValueError, RuntimeError):
-                    continue
+                except (AttributeError, TypeError, ValueError, RuntimeError) as exc:
+                    # Never omit an existing route we could not inspect.
+                    raise RuntimeError(
+                        "Cannot verify an existing SLD route; orthogonal routing is blocked."
+                    ) from exc
                 continue
             parent_getter = getattr(item, "parentItem", None)
             if callable(parent_getter) and parent_getter() is not None:
