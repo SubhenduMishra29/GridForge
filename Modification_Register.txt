@@ -11403,3 +11403,19 @@ Verification boundary:
 - Tests have not been executed; no imports, GUI/runtime, project activation,
   package save/reopen or solver validation is claimed.
 - PR #1428 remains draft; issue #1384 remains open.
+
+GridForge V2 — candidate-network validation during measurement activation
+Date: 2026-12-02
+Issue: #1384 — OPEN
+
+Lifecycle correction:
+- MeasurementChannelService.activate validates restored PT/CVT definitions
+  against the candidate Network supplied for that activation, not the
+  previously active project's Network. This preserves project-switch
+  isolation and prevents stale topology from authorizing a new channel.
+- Interactive channel creation continues to validate against the currently
+  active canonical Network.
+
+Verification:
+- Static source fetch-back only. No activation, project-switch, test or
+  save/reopen execution performed.
