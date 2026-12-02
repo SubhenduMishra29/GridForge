@@ -16,7 +16,7 @@ from core.application.commands.selection_commands import MoveSelectionBatchComma
 from ui.equipment.symbol.symbol_base import SymbolBase
 from core.application.services.insertion_contract import INSERTION_CONTRACTS
 from .electrical_insertion_tool import ElectricalInsertionTool
-from ui.core.qt import QPointF
+from ui.core.qt import QPointF, QRectF, QPainterPath
 from ui.canvas.canvas_hit import CanvasHitKind, CanvasHitTarget
 from .tool_base import ToolBase
 from .tool_settings import ToolSettings
@@ -29,6 +29,7 @@ class SelectTool(ToolBase):
     SHIFT_MODIFIER = 0x02000000
     CTRL_MODIFIER = 0x04000000
     META_MODIFIER = 0x10000000
+    ALT_MODIFIER = 0x08000000
     DRAG_TOLERANCE = 3.0
 
     def __init__(self, controller: Any, application: Any, selection_manager: Any, snap_system: Any) -> None:
@@ -533,49 +534,118 @@ class SelectTool(ToolBase):
         return True
 
     def _box_select(self, start: Tuple[float, float], end: Tuple[float, float], modifiers: int) -> None:
+        """Select semantic SLD objects using deliberate marquee domains.
+
+        Drag left-to-right is a window marquee (complete containment);
+        right-to-left is a crossing marquee (route geometry intersects).
+        Alt selects connections only, Alt+Shift selects nodes and connections,
+        and the unmodified gesture remains node-only. Existing Shift/Ctrl
+        additive/toggle semantics are preserved within each selected domain.
+        """
         scene = self._scene()
         if scene is None:
             return
-        left, right = sorted((start[0], end[0]))
-        top, bottom = sorted((start[1], end[1]))
-        selected: list[Any] = []
+        left, right = sorted((float(start[0]), float(end[0])))
+        top, bottom = sorted((float(start[1]), float(end[1])))
+        marquee = QRectF(left, top, right - left, bottom - top)
+        window_mode = float(end[0]) >= float(start[0])
+        alt = bool(modifiers & self.ALT_MODIFIER)
+        shift = self._has_additive_modifier(modifiers)
+        include_nodes = not alt or (alt and shift)
+        include_connections = alt
+        selected_nodes: list[Any] = []
+        selected_connections: list[Any] = []
+        seen_nodes: set[str] = set()
+        seen_connections: set[str] = set()
         items_method = getattr(scene, "items", None)
         if not callable(items_method):
             return
+
         for item in tuple(items_method()):
+            # A semantic connection is represented once regardless of how
+            # many segment/label wrappers the renderer has realized.
+            core_id = getattr(item, "core_connection_id", None)
+            draft_id = getattr(item, "draft_connection_id", None)
+            is_connection = (
+                core_id is not None or draft_id is not None
+                or getattr(item, "connection_kind", None) is not None
+                or (getattr(item, "source_node_id", None) is not None
+                    and getattr(item, "target_node_id", None) is not None)
+            )
+            if is_connection:
+                if not include_connections:
+                    continue
+                semantic_id = core_id if core_id is not None else draft_id
+                if semantic_id is None:
+                    semantic_id = getattr(item, "object_id", None)
+                if semantic_id is None:
+                    continue
+                semantic_id = str(semantic_id)
+                if not semantic_id or semantic_id in seen_connections:
+                    continue
+                bounds_getter = getattr(item, "sceneBoundingRect", None)
+                if not callable(bounds_getter):
+                    continue
+                try:
+                    bounds = bounds_getter()
+                    if window_mode:
+                        hit = marquee.contains(bounds)
+                    else:
+                        shape_getter = getattr(item, "shape", None)
+                        if callable(shape_getter):
+                            scene_shape = item.mapToScene(shape_getter())
+                            hit = scene_shape.intersects(QPainterPath(marquee))
+                        else:
+                            hit = marquee.intersects(bounds)
+                except (RuntimeError, ReferenceError, TypeError, ValueError):
+                    continue
+                if hit:
+                    seen_connections.add(semantic_id)
+                    selected_connections.append(semantic_id)
+                continue
+
+            if not include_nodes:
+                continue
+            # Terminal markers and terminal annotation handles are a separate
+            # selection domain and are deliberately excluded from node marquee.
+            if (
+                getattr(item, "terminal_id", None) is not None
+                or getattr(item, "terminal_kind", None) is not None
+                or getattr(item, "hit_kind", None) == "terminal"
+            ):
+                continue
             object_id = getattr(item, "object_id", None)
             if object_id is None:
                 continue
-            # Connection graphics may expose object_id for compatibility,
-            # but marquee selection is node-only. Wires remain selectable by
-            # an explicit pointer hit or modifier-assisted click.
-            if (
-                getattr(item, "core_connection_id", None) is not None
-                or getattr(item, "connection_kind", None) is not None
-                or getattr(item, "source_node_id", None) is not None
-                or getattr(item, "target_node_id", None) is not None
-            ):
+            node_id = str(object_id)
+            if not node_id or node_id in seen_nodes:
                 continue
             rect_method = getattr(item, "sceneBoundingRect", None)
             if not callable(rect_method):
                 continue
-            rect = rect_method()
-            rx = rect.x() if callable(getattr(rect, "x", None)) else 0.0
-            ry = rect.y() if callable(getattr(rect, "y", None)) else 0.0
-            rw = rect.width() if callable(getattr(rect, "width", None)) else 0.0
-            rh = rect.height() if callable(getattr(rect, "height", None)) else 0.0
-            if not (rx + rw < left or rx > right or ry + rh < top or ry > bottom):
-                selected.append(object_id)
+            try:
+                bounds = rect_method()
+                hit = marquee.contains(bounds) if window_mode else marquee.intersects(bounds)
+            except (RuntimeError, ReferenceError, TypeError, ValueError):
+                continue
+            if hit:
+                seen_nodes.add(node_id)
+                selected_nodes.append(object_id)
+
         manager = self.get_selection_manager()
         additive = self._has_additive_modifier(modifiers)
         toggle = self._has_toggle_modifier(modifiers)
         if not additive and not toggle:
             manager.clear()
-        for object_id in selected:
-            if toggle:
-                manager.toggle_selection(object_id)
-            else:
-                manager.add_to_selection(object_id)
+        for domain, object_ids in (
+            (manager.NODE, selected_nodes),
+            (manager.CONNECTION, selected_connections),
+        ):
+            for object_id in object_ids:
+                if toggle:
+                    manager.toggle_selection(object_id, domain=domain)
+                else:
+                    manager.add_to_selection(object_id, domain=domain)
 
     def _commit_drag_move(self, object_id: Any, end: Tuple[float, float]) -> None:
         application = self.application
