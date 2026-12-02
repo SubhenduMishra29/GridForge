@@ -133,6 +133,28 @@ def assess_line_cable_study_applicability(branch: Any) -> tuple[dict[str, Any], 
             missing_data=("valid positive-sequence series impedance",),
         ))
 
+    # LL faults use positive and negative sequence networks, not zero sequence.
+    # The current preparation path reuses positive-sequence branch impedance
+    # for negative sequence; keep that limitation explicit in the report.
+    if scalar_pair:
+        findings.append(_diagnostic(
+            "short_circuit_line_to_line",
+            "READY",
+            "POSITIVE_SEQUENCE_DATA_AVAILABLE",
+            "INFO",
+            f"{branch_type.title()} {equipment_id} has the branch data used by the current positive/negative-sequence line-to-line preparation path.",
+            boundary="The current solver uses positive-sequence branch impedance for negative sequence. Zero-sequence data is not required for an LL fault. Network topology, study base, source equivalents and fault definition remain preparation requirements.",
+        ))
+    else:
+        findings.append(_diagnostic(
+            "short_circuit_line_to_line",
+            "BLOCKED",
+            "POSITIVE_SEQUENCE_DATA_MISSING",
+            "ERROR",
+            f"{branch_type.title()} {equipment_id} cannot provide valid positive-sequence impedance for the current line-to-line sequence preparation path.",
+            missing_data=("valid positive-sequence series impedance",),
+        ))
+
     z0_available = _finite_nonzero_pair(*zero_pair)
     if z0_available:
         findings.append(_diagnostic(
