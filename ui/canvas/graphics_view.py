@@ -38,7 +38,7 @@ from core.application.services.insertion_contract import INSERTION_CONTRACTS
 import math
 from typing import Any, Optional
 
-from ui.core.qt import QAction, QBrush, QGraphicsScene, QGraphicsView, QMenu, QPainter, QPointF, QRectF, Qt, Signal, QHBoxLayout, QToolButton, QWidget
+from ui.core.qt import QAction, QBrush, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGraphicsScene, QGraphicsView, QMenu, QPainter, QPointF, QRectF, Qt, Signal, QHBoxLayout, QToolButton, QWidget, QLabel
 from ui.styling.presentation_style import token_color
 from ui.canvas.interaction_manager import InteractionManager
 from ui.canvas.navigation_controller import NavigationController
@@ -695,6 +695,52 @@ class GraphicsView(QGraphicsView):
             )
         except (AttributeError, TypeError, ValueError, RuntimeError):
             return None
+
+    def _request_pt_cvt_primary_configuration(self) -> dict[str, str] | None:
+        """Collect explicit PT/CVT primary arrangement and conductor roles."""
+        dialog = QDialog(self)
+        dialog.setWindowTitle("PT/CVT Primary Connection")
+        dialog.setModal(True)
+        form = QFormLayout(dialog)
+        form.addRow(QLabel("Select the measured primary conductors. Phase-to-earth insertion is not yet available."))
+        arrangement = QComboBox(dialog)
+        arrangement.addItem("Phase-to-phase", "PHASE_TO_PHASE")
+        arrangement.addItem("Phase-to-neutral", "PHASE_TO_NEUTRAL")
+        role_a = QComboBox(dialog)
+        role_b = QComboBox(dialog)
+        form.addRow("Primary conductor A", role_a)
+        form.addRow("Primary conductor B", role_b)
+        form.insertRow(0, "Primary arrangement", arrangement)
+        def refresh_roles(*_args: Any) -> None:
+            selected_a = role_a.currentData()
+            role_a.blockSignals(True)
+            role_a.clear()
+            for role in ("A", "B", "C"):
+                role_a.addItem(role, role)
+            if selected_a in {"A", "B", "C"}:
+                role_a.setCurrentIndex(("A", "B", "C").index(selected_a))
+            role_a.blockSignals(False)
+            role_b.clear()
+            if arrangement.currentData() == "PHASE_TO_NEUTRAL":
+                role_b.addItem("N — Neutral", "N")
+            else:
+                for role in ("A", "B", "C"):
+                    if role != role_a.currentData():
+                        role_b.addItem(role, role)
+        arrangement.currentIndexChanged.connect(refresh_roles)
+        role_a.currentIndexChanged.connect(refresh_roles)
+        refresh_roles()
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel, parent=dialog)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        form.addRow(buttons)
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return None
+        return {
+            "primary_connection_arrangement": str(arrangement.currentData()),
+            "primary_conductor_role_a": str(role_a.currentData()),
+            "primary_conductor_role_b": str(role_b.currentData()),
+        }
 
     def _begin_palette_insertion(self, event: Any) -> bool:
         semantic = self._adapt_palette_event(event)
