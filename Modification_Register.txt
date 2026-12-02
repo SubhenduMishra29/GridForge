@@ -11508,3 +11508,21 @@ Verification boundary:
 - Source committed and fetched back from GitHub. No tests, imports, live
   acquisition, GUI, project save/reopen or solver validation performed.
 - PR #1428 remains draft; issue #1384 remains open.
+
+GridForge V2 — PT live-source withdrawal regression
+Date: 2026-12-02
+Issue: #1384 — OPEN
+
+Regression coverage:
+- Added a focused lifecycle regression that provisions a canonical PT in the
+  active Network, withdraws it from Network membership, and verifies the live
+  PT/CVT source guard rejects the stale channel source before sample mutation.
+- The check exercises canonical object membership rather than relying on a
+  topology-revision comparison, so unrelated topology revision changes remain
+  non-invalidating by design.
+
+Verification boundary:
+- Test source committed and fetched back from GitHub. Test not executed.
+- Full authenticated publish_sample fixture, primary lead topology mutation,
+  GUI, save/reopen and solver validation remain outstanding.
+- PR #1428 remains draft; issue #1384 remains open.
