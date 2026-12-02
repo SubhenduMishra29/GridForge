@@ -10462,3 +10462,30 @@ Remaining work before #1384 can close:
 Verification boundary:
 - Static source inspection only. No tests, imports, Qt runtime, command
   execution, transaction rollback, save/reopen or solver execution performed.
+
+
+GridForge V2 — PT/CVT shunt insertion UI interaction follow-up
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/1384-pt-cvt-shunt-attachment-command
+PR: #1389
+
+UI implementation:
+- Extends ElectricalInsertionTool with a distinct SHUNT_PRIMARY interaction
+  while preserving the existing CT SERIES_PRIMARY wire-splitting path.
+- PT/CVT placement starts with an explicit symbol position, then requires two
+  separately snapped, canonical EndpointReference selections.
+- Shows the instrument symbol preview and independent primary lead previews;
+  supports 90-degree R rotation and Escape cancellation.
+- Routes Shift insertion gestures for SHUNT_PRIMARY equipment without
+  requiring or splitting a selected SimpleWire. Existing feeder topology is
+  untouched by the shunt interaction.
+- The final Application command is submitted only after two distinct endpoint
+  references have been acquired.
+
+Remaining engineering limitations:
+- Current endpoint pair validation enforces distinct canonical references and
+  endpoint compatibility, but does not yet model explicit phase-to-phase,
+  phase-to-neutral or phase-to-earth connection arrangement semantics.
+- Runtime GUI interaction, snap ambiguity/crossing behavior, SLD save/reopen,
+  undo/redo and study-result verification remain deferred.
