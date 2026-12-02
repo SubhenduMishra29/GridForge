@@ -9,8 +9,8 @@ def _conflict(
     candidate_identity: tuple[str, ...] | None,
     existing_identity: tuple[str, ...] | None,
 ) -> bool:
-    candidate_ids = {candidate[0]: candidate_identity} if candidate_identity else {}
-    existing_ids = {existing[0]: existing_identity} if existing_identity else {}
+    candidate_ids = {point: candidate_identity for point in candidate if candidate_identity}
+    existing_ids = {point: existing_identity for point in existing if existing_identity}
     return _route_conflicts(
         *candidate,
         *existing,
