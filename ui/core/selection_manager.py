@@ -32,6 +32,9 @@ class SelectionManager(QObject):
         self.scene = scene
         # Renderer-maintained identity lookup for realized graphics wrappers.
         self._items_by_object_id: dict[Any, dict[int, Any]] = {}
+        # Reverse lookup lets renderer teardown unregister an exact wrapper
+        # by Python identity without dereferencing a possibly-deleted Qt object.
+        self._object_id_by_item_key: dict[int, Any] = {}
 
     @staticmethod
     def _require_domain(domain: str) -> str:
@@ -207,20 +210,34 @@ class SelectionManager(QObject):
             hash(object_id)
         except TypeError:
             return
-        self._items_by_object_id.setdefault(object_id, {})[id(item)] = item
+        item_key = id(item)
+        previous_object_id = self._object_id_by_item_key.get(item_key)
+        if previous_object_id is not None and previous_object_id != object_id:
+            previous_entries = self._items_by_object_id.get(previous_object_id)
+            if previous_entries is not None:
+                previous_entries.pop(item_key, None)
+                if not previous_entries:
+                    self._items_by_object_id.pop(previous_object_id, None)
+        self._items_by_object_id.setdefault(object_id, {})[item_key] = item
+        self._object_id_by_item_key[item_key] = object_id
 
     def unregister_item(self, item: Any) -> None:
-        """Remove one exact graphics wrapper from the identity lookup."""
+        """Remove one exact graphics wrapper without reading its Qt properties.
+
+        Qt may already have destroyed the underlying C++ item by the time
+        renderer teardown reaches this method. The reverse index is populated
+        while the wrapper is live, so removal only needs Python object identity.
+        """
         if item is None:
             return
-        object_id = getattr(item, "object_id", None)
-        try:
-            entries = self._items_by_object_id.get(object_id)
-        except TypeError:
+        item_key = id(item)
+        object_id = self._object_id_by_item_key.pop(item_key, None)
+        if object_id is None:
             return
+        entries = self._items_by_object_id.get(object_id)
         if not entries:
             return
-        entries.pop(id(item), None)
+        entries.pop(item_key, None)
         if not entries:
             self._items_by_object_id.pop(object_id, None)
 
@@ -242,6 +259,7 @@ class SelectionManager(QObject):
                 stale.append(item_key)
         for item_key in stale:
             entries.pop(item_key, None)
+            self._object_id_by_item_key.pop(item_key, None)
         if not entries:
             self._items_by_object_id.pop(object_id, None)
         return tuple(active)
