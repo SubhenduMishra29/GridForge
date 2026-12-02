@@ -676,9 +676,9 @@ class ElectricalInsertionService:
         if endpoint_a == endpoint_b:
             raise ValidationError(code="SHUNT_PRIMARY_ENDPOINTS_NOT_DISTINCT", message="PT/CVT primary terminals must attach to two distinct electrical endpoints.", details={})
         arrangement = payload.get("primary_connection_arrangement")
-        role_a = payload.get("primary_conductor_role_a")
-        role_b = payload.get("primary_conductor_role_b")
-        if arrangement is None or role_a is None or role_b is None:
+        conductor_role_a = payload.get("primary_conductor_role_a")
+        conductor_role_b = payload.get("primary_conductor_role_b")
+        if arrangement is None or conductor_role_a is None or conductor_role_b is None:
             raise ValidationError(
                 code="SHUNT_PRIMARY_PHASE_MAPPING_REQUIRED",
                 message="PT/CVT insertion requires an explicit primary arrangement and conductor role for each endpoint; no phase or neutral role is inferred.",
@@ -686,19 +686,19 @@ class ElectricalInsertionService:
             )
         try:
             arrangement = PrimaryConnectionArrangement(str(getattr(arrangement, "value", arrangement)).upper())
-            role_a, role_b = str(role_a).strip().upper(), str(role_b).strip().upper()
-            if role_a not in {"A", "B", "C", "N"} or role_b not in {"A", "B", "C", "N"} or role_a == role_b:
+            conductor_role_a, conductor_role_b = str(conductor_role_a).strip().upper(), str(conductor_role_b).strip().upper()
+            if conductor_role_a not in {"A", "B", "C", "N"} or conductor_role_b not in {"A", "B", "C", "N"} or conductor_role_a == conductor_role_b:
                 raise ValueError("Conductor roles must be distinct A/B/C/N values.")
             if arrangement is PrimaryConnectionArrangement.PHASE_TO_PHASE:
-                if role_a not in {"A", "B", "C"} or role_b not in {"A", "B", "C"}:
+                if conductor_role_a not in {"A", "B", "C"} or conductor_role_b not in {"A", "B", "C"}:
                     raise ValueError("Phase-to-phase requires two phase conductors.")
             elif arrangement is PrimaryConnectionArrangement.PHASE_TO_NEUTRAL:
-                if (role_a in {"A", "B", "C"}) == (role_b in {"A", "B", "C"}):
+                if (conductor_role_a in {"A", "B", "C"}) == (conductor_role_b in {"A", "B", "C"}):
                     raise ValueError("Phase-to-neutral requires exactly one phase and one neutral conductor.")
             else:
                 raise ValueError("Phase-to-earth requires an explicit earth-domain endpoint contract and is not yet enabled in this insertion workflow.")
             phase_graph = network.build_phase_domain_conductor_snapshot()
-            for endpoint, role in ((endpoint_a, role_a), (endpoint_b, role_b)):
+            for endpoint, role in ((endpoint_a, conductor_role_a), (endpoint_b, conductor_role_b)):
                 topology_reference = (
                     TopologyEndpointReference.from_bus(endpoint)
                     if endpoint.is_bus else TopologyEndpointReference.from_terminal(endpoint)
@@ -708,7 +708,7 @@ class ElectricalInsertionService:
             raise ValidationError(
                 code="SHUNT_PRIMARY_PHASE_MAPPING_INVALID",
                 message=f"PT/CVT primary conductor arrangement is not proven by the canonical phase-domain graph: {exc}",
-                details={"arrangement": str(arrangement), "role_a": role_a, "role_b": role_b},
+                details={"arrangement": str(arrangement), "role_a": conductor_role_a, "role_b": conductor_role_b},
             ) from exc
         equipment_id = str(payload["equipment_id"]).strip()
         if not equipment_id:
@@ -806,7 +806,7 @@ class ElectricalInsertionService:
                 "insertion_position": tuple(position), "orientation": float(orientation), "layer_id": layer_id,
                 "terminal_mapping": tuple(contract.terminal_mapping),
                 "primary_connection_arrangement": arrangement.value,
-                "primary_conductor_roles": (role_a, role_b), "sld_node_id": f"sld-core-{equipment_id}",
+                "primary_conductor_roles": (conductor_role_a, conductor_role_b), "sld_node_id": f"sld-core-{equipment_id}",
                 "connections": tuple({
                     "connection_id": connection_id, "sld_connection_id": f"sld-wire-{connection_id}",
                     "endpoint_a": dict(terminal_ref.to_mapping()), "endpoint_b": dict(target_ref.to_mapping()),
