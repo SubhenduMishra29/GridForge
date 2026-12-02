@@ -89,3 +89,28 @@ def test_voltage_provisioning_rejects_mixed_equipment_pair():
             channel_id="VOLTAGE-MIXED",
             signal_type=MeasurementSignalType.VOLTAGE,
         )
+
+
+def test_voltage_channel_definition_serializes_both_physical_secondary_terminals():
+    from core.application.services.measurement_channel_service import MeasurementChannelService
+
+    source = PT("PT-SERIALIZE")
+    positive = _reference(EquipmentType.PT, source.id, "secondary_a")
+    return_terminal = _reference(EquipmentType.PT, source.id, "secondary_b")
+    channel = MeasurementProvisioning.provision_channel(
+        source=source,
+        source_terminal=source.secondary_a,
+        source_terminal_reference=positive,
+        secondary_terminal=source.secondary_b,
+        secondary_terminal_reference=return_terminal,
+        channel_id="VOLTAGE-SERIALIZE",
+        signal_type=MeasurementSignalType.VOLTAGE,
+        phase=MeasurementPhase.A,
+        unit="V",
+        nominal_value=110.0,
+    )
+
+    definition = MeasurementChannelService._serialize_channel(channel)
+
+    assert definition["source_terminal"] == positive.to_mapping()
+    assert definition["secondary_terminal"] == return_terminal.to_mapping()
