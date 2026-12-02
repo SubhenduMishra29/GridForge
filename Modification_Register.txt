@@ -11437,3 +11437,28 @@ Correction:
 Verification:
 - Static source committed and fetched back. No tests, imports, GUI or
   project activation were executed.
+
+GridForge V2 — live PT/CVT source-state validation at measurement ingress
+Date: 2026-12-02
+Issue: #1384 — OPEN
+
+Correction:
+- Available PT/CVT voltage samples now re-resolve the instrument through the
+  currently active canonical Network immediately before authenticated sample
+  publication.
+- The ingress path rejects a replaced/non-canonical source object, an
+  out-of-service instrument, an invalid or disconnected primary association,
+  and a voltage phase that no longer matches the current primary conductor
+  arrangement.
+- Validation deliberately compares current electrical association rather than
+  requiring an unchanged global topology revision, so unrelated network edits
+  do not invalidate a valid channel.
+- Authenticated unavailable transitions remain allowed for reporting source
+  loss; they do not publish a new available voltage value.
+- Existing complementary secondary-pair identity is rechecked at ingress.
+  No inferred wiring, relay, or protection-consumer association is introduced.
+
+Verification boundary:
+- Source correction committed and fetched back from GitHub.
+- No tests, imports, live acquisition, GUI, or real project save/reopen
+  execution performed. PR #1428 remains draft and issue #1384 remains open.
