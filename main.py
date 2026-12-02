@@ -23,7 +23,6 @@ from plugins.motor_dynamics.dashboard import MotorTelemetryDashboardWidget
 from core.network.network import Network
 
 from ui.canvas.canvas_composition import CanvasComposer, ReadOnlySLDViewport
-from ui.events.control_update_coordinator import ControlUpdateCoordinator
 from ui.control.control_surface_host import ControlSurfaceHost
 from ui.control.control_workspace import ControlWorkspace
 from ui.protection.protection_workspace import ProtectionWorkspace
@@ -1991,7 +1990,10 @@ def _build_application_impl(
     comparison_viewport.set_reconciliation_diagnostics_provider(
         _comparison_diagnostics_for_document
     )
-    control_update_coordinator = ControlUpdateCoordinator(application=gridforge_application, canvas=control_workspace.canvas, canvas_refresh=control_workspace.refresh)
+    # The workspace and central UI boundary share one coordinator. The
+    # coordinator owns event projection; its callback refreshes only the
+    # inspector/status presentation, never a second canvas projection.
+    control_update_coordinator = control_workspace.update_coordinator
     element_list_panel.bind_selection_manager(canvas_composition.selection_manager)
     bind_project_selection = getattr(project_panel, "bind_selection_manager", None)
     if callable(bind_project_selection):
