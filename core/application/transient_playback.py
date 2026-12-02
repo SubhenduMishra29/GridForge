@@ -34,6 +34,9 @@ class TransientPlaybackSignalSample:
     unit: str
     value: float
     source_index: int
+    equipment_id: str | None = None
+    conductor_id: str | None = None
+    segment_index: int | None = None
 
     def __post_init__(self) -> None:
         for name in ("signal_id", "label", "quantity", "unit"):
@@ -46,6 +49,15 @@ class TransientPlaybackSignalSample:
             raise ValueError("Playback signal value must be finite.")
         if isinstance(self.source_index, bool) or not isinstance(self.source_index, int) or self.source_index < 0:
             raise ValueError("Playback source_index must be a non-negative integer.")
+        if self.equipment_id is not None and (not isinstance(self.equipment_id, str) or not self.equipment_id.strip()):
+            raise ValueError("Playback signal equipment_id must be non-empty when supplied.")
+        if self.conductor_id is not None and (not isinstance(self.conductor_id, str) or not self.conductor_id.strip()):
+            raise ValueError("Playback signal conductor_id must be non-empty when supplied.")
+        if self.segment_index is not None:
+            if isinstance(self.segment_index, bool) or not isinstance(self.segment_index, int) or self.segment_index < 0:
+                raise ValueError("Playback signal segment_index must be a non-negative integer.")
+            if self.conductor_id is None or self.quantity != "conductor_temperature":
+                raise ValueError("Playback segment identity requires a conductor-temperature signal.")
         object.__setattr__(self, "value", numeric)
 
 
@@ -200,6 +212,9 @@ class TransientPlaybackSession:
                 unit=signal.unit,
                 value=signal.values[sample_index],
                 source_index=signal.source_indices[sample_index],
+                equipment_id=signal.equipment_id,
+                conductor_id=signal.conductor_id,
+                segment_index=signal.segment_index,
             )
             for signal in self._model.signals
         )

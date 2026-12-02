@@ -17,6 +17,7 @@ import numpy as np
 from .dae_solver import AlgebraicNetworkSolution, DAESolution, DAESolver
 from .events import EventExecution, EventManager
 from core.model.conductor import ConductorRole, ConductorThermalModel
+from core.model.distributed_conductor_thermal import DistributedConductorThermalModel
 
 
 def _freeze_provenance_value(value: object) -> object:
@@ -784,13 +785,26 @@ class TransientStabilitySolver:
         conductor_temperatures, thermal_unavailable = self._conductor_temperature_trajectory(times, algebraic_quality, discontinuities)
         if thermal_unavailable:
             result_provenance["unavailable_physical_channels"]["conductor_temperature"] = dict(thermal_unavailable)
-        result_provenance["unavailable_physical_channels"]["spatial_conductor_temperature_gradient"] = "The current model is lumped and uniform per branch/conductor; axial segmentation and spatially varying ambient/solar inputs are not yet modelled."
+        has_distributed_temperature_samples = any(
+            ":segment:" in str(channel_id)
+            for sample in conductor_temperatures
+            for channel_id in sample
+        )
+        if has_distributed_temperature_samples:
+            result_provenance["unavailable_physical_channels"]["spatial_conductor_temperature_gradient"] = (
+                "Temperature is resolved only at the explicitly configured finite-volume segments; "
+                "no sub-segment interpolation or finer spatial gradient is calculated."
+            )
+        else:
+            result_provenance["unavailable_physical_channels"]["spatial_conductor_temperature_gradient"] = (
+                "No distributed segment profile is configured; conductor temperature is lumped and uniform per branch/conductor."
+            )
         if conductor_temperatures:
             result_provenance["thermal_output_channel"] = {
                 "quantity": "conductor_temperature", "unit": "degC",
-                "model": "lumped_per_metre_heat_balance",
-                "temperature_representation": "uniform_per_branch_conductor; not_spatially_resolved",
-                "heat_terms": ("joule_heating", "solar_gain", "convection", "thermal_radiation"),
+                "model": "distributed_finite_volume_when_profile_configured; otherwise_lumped_per_metre_heat_balance",
+                "temperature_representation": "segment_resolved_only_for_explicit_distributed_profiles; no_spatial_interpolation",
+                "heat_terms": ("joule_heating", "solar_gain", "convection", "thermal_radiation", "axial_fourier_conduction_for_distributed_profiles"),
                 "current_basis": "balanced_positive_sequence_rms_phase_current",
                 "coupling_mode": "one_way_electrical_current_to_thermal; temperature-adjusted resistance is used in the heat balance, but electrical network impedance is not re-solved as conductor temperature changes",
             }
@@ -822,15 +836,20 @@ class TransientStabilitySolver:
             if transformers:
                 reasons["transformers"] = "Transformer winding, oil and hotspot thermal models are not implemented by this conductor heat-balance model."
             return (), MappingProxyType(reasons)
-        if environment is None:
-            return (), MappingProxyType({"scope": "Thermal environment is not configured; ambient temperature, convection and solar boundary conditions are required."})
+        distributed_profiles_present = any(
+            conductor.distributed_thermal_profile is not None
+            for branch in branches
+            for conductor in getattr(getattr(branch, "conductor_system", None), "conductors", ())
+        )
+        if environment is None and not distributed_profiles_present:
+            return (), MappingProxyType({"scope": "Thermal environment is not configured; lumped conductors require ambient temperature, convection and solar boundary conditions."})
         base_mva = getattr(runtime, "base_mva", None)
         voltage_bases = getattr(runtime, "bus_voltage_bases_kv", {})
         if base_mva is None or not voltage_bases:
             return (), MappingProxyType({"scope": "Power base and bus voltage bases are required to convert per-unit current to RMS amperes."})
         if len(times) != len(algebraic_quality):
             raise ValueError("Thermal integration requires exact time/current sample alignment.")
-        enabled: dict[str, tuple[object, float]] = {}
+        enabled: dict[str, tuple[object, float, object]] = {}
         unavailable: dict[str, str] = {}
         if transformers:
             unavailable["transformers"] = "Transformer winding, oil and hotspot thermal models are not implemented by this conductor heat-balance model."
@@ -856,14 +875,16 @@ class TransientStabilitySolver:
                     unavailable[key] = "Positive-sequence solver does not calculate neutral, PE, screen or pilot currents."
                 elif conductor.thermal_parameters is None:
                     unavailable[key] = "Conductor thermal parameters and initial temperature are not configured."
+                elif conductor.distributed_thermal_profile is None and environment is None:
+                    unavailable[key] = "Lumped conductor thermal environment is not configured; distributed profiles require explicit segment-local environments."
                 else:
-                    enabled[key] = (branch, current_base_a)
+                    enabled[key] = (branch, current_base_a, conductor)
         if not enabled:
             return (), MappingProxyType(unavailable or {"scope": "No phase conductor has a complete thermal parameter set."})
         if not times:
             return (), MappingProxyType({**unavailable, "scope": "No accepted electrical samples are available."})
         pre_event = {float(item.time): item.pre_algebraic_quality.branch_currents for item in discontinuities if item.pre_algebraic_quality is not None}
-        required_branches = {str(branch.branch_id): branch for branch, _ in enabled.values()}
+        required_branches = {str(branch.branch_id): branch for branch, _, _ in enabled.values()}
         def series_current_pu(quality: AlgebraicNetworkSolution, branch: object) -> float | None:
             branch_id = str(branch.branch_id)
             terminal_pair = quality.branch_currents.get(branch_id)
@@ -893,8 +914,22 @@ class TransientStabilitySolver:
                 boundary = next((item.pre_algebraic_quality for item in discontinuities if item.pre_algebraic_quality is not None and math.isclose(float(item.time), event_time, rel_tol=0.0, abs_tol=1e-12)), None)
                 if boundary is None or any(series_current_pu(boundary, branch) is None for branch in required_branches.values()):
                     return (), MappingProxyType({**unavailable, "scope": f"Pre-event bus-voltage/branch-current data are incomplete at {event_time:g} s; no temperature trajectory is published."})
-        temperatures = {key: float(branch.conductor_system.conductor(key.split(":", 1)[1]).thermal_parameters.initial_temperature_c) for key, (branch, _) in enabled.items()}
-        samples: list[Mapping[str, float]] = [MappingProxyType(dict(temperatures))]
+        temperatures = {key: float(conductor.thermal_parameters.initial_temperature_c) for key, (_, _, conductor) in enabled.items()}
+        segment_states = {
+            key: DistributedConductorThermalModel.initial_state(conductor.distributed_thermal_profile)
+            for key, (_, _, conductor) in enabled.items()
+            if conductor.distributed_thermal_profile is not None
+        }
+        def publish_temperature_sample() -> Mapping[str, float]:
+            published: dict[str, float] = {}
+            for key, (_, _, conductor) in enabled.items():
+                if conductor.distributed_thermal_profile is None:
+                    published[key] = temperatures[key]
+                    continue
+                for segment_index, value in enumerate(segment_states[key]):
+                    published[f"{key}:segment:{segment_index:04d}"] = float(value)
+            return MappingProxyType(published)
+        samples: list[Mapping[str, float]] = [publish_temperature_sample()]
         for index in range(1, len(times)):
             duration = float(times[index] - times[index - 1])
             if duration <= 0.0:
@@ -905,14 +940,22 @@ class TransientStabilitySolver:
                     end_quality = next(item.pre_algebraic_quality for item in discontinuities if item.pre_algebraic_quality is not None and math.isclose(float(item.time), event_time, rel_tol=0.0, abs_tol=1e-12))
                     break
             start_quality = algebraic_quality[index - 1]
-            for key, (branch, current_base_a) in enabled.items():
-                branch_id, conductor_id = key.split(":", 1)
+            for key, (branch, current_base_a, conductor) in enabled.items():
                 i0 = float(series_current_pu(start_quality, branch)) * current_base_a
                 i1 = float(series_current_pu(end_quality, branch)) * current_base_a
                 current_rms = math.sqrt(max(0.0, 0.5 * (i0 * i0 + i1 * i1)))
-                parameters = branch.conductor_system.conductor(conductor_id).thermal_parameters
-                temperatures[key] = ConductorThermalModel.advance_temperature(parameters, environment, temperatures[key], current_rms, duration)
-            samples.append(MappingProxyType(dict(temperatures)))
+                parameters = conductor.thermal_parameters
+                if conductor.distributed_thermal_profile is not None:
+                    segment_states[key] = DistributedConductorThermalModel.advance(
+                        parameters,
+                        conductor.distributed_thermal_profile,
+                        segment_states[key],
+                        current_rms,
+                        duration,
+                    )
+                else:
+                    temperatures[key] = ConductorThermalModel.advance_temperature(parameters, environment, temperatures[key], current_rms, duration)
+            samples.append(publish_temperature_sample())
         return tuple(samples), MappingProxyType(unavailable)
 
     def _record(

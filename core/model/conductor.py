@@ -170,6 +170,7 @@ class PhysicalConductor:
     cross_section_mm2: float | None = None
     rated_current_a: float | None = None
     thermal_parameters: ConductorThermalParameters | None = None
+    distributed_thermal_profile: \"DistributedConductorThermalProfile | None\" = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.conductor_id, str) or not self.conductor_id.strip():
@@ -191,10 +192,25 @@ class PhysicalConductor:
             object.__setattr__(self, "material", material)
         if self.thermal_parameters is not None and not isinstance(self.thermal_parameters, ConductorThermalParameters):
             raise TypeError("thermal_parameters must be ConductorThermalParameters or None.")
+        if self.distributed_thermal_profile is not None:
+            from .distributed_conductor_thermal import DistributedConductorThermalProfile
+            if not isinstance(self.distributed_thermal_profile, DistributedConductorThermalProfile):
+                raise TypeError("distributed_thermal_profile must be DistributedConductorThermalProfile or None.")
+            if self.thermal_parameters is None:
+                raise ValueError("Distributed thermal profiles require the conductor's electrical/thermal material parameters.")
         for name in ("cross_section_mm2", "rated_current_a"):
             value = getattr(self, name)
             if value is not None:
                 object.__setattr__(self, name, _finite_positive(value, name))
+        if self.distributed_thermal_profile is not None and self.cross_section_mm2 is not None:
+            declared_area_m2 = self.cross_section_mm2 * 1.0e-6
+            if not math.isclose(
+                self.distributed_thermal_profile.metallic_cross_section_m2,
+                declared_area_m2,
+                rel_tol=1.0e-3,
+                abs_tol=1.0e-12,
+            ):
+                raise ValueError("Distributed thermal metallic area must match the PhysicalConductor cross-section.")
 
     @property
     def phase_or_sequence(self) -> str:
@@ -209,6 +225,19 @@ class PhysicalConductor:
             "material": self.material.value if self.material is not None else None,
             "cross_section_mm2": self.cross_section_mm2,
             "rated_current_a": self.rated_current_a,
+            "distributed_thermal_profile": None if self.distributed_thermal_profile is None else {
+                "axial_thermal_conductivity_w_m_k": self.distributed_thermal_profile.axial_thermal_conductivity_w_m_k,
+                "metallic_cross_section_m2": self.distributed_thermal_profile.metallic_cross_section_m2,
+                "segments": tuple({
+                    "length_m": segment.length_m,
+                    "initial_temperature_c": segment.initial_temperature_c,
+                    "environment": {
+                        "ambient_temperature_c": segment.environment.ambient_temperature_c,
+                        "convective_heat_transfer_w_m2_c": segment.environment.convective_heat_transfer_w_m2_c,
+                        "solar_irradiance_w_m2": segment.environment.solar_irradiance_w_m2,
+                    },
+                } for segment in self.distributed_thermal_profile.segments),
+            },
             "thermal_parameters": None if self.thermal_parameters is None else {
                 "resistance_20c_ohm_per_km": self.thermal_parameters.resistance_20c_ohm_per_km,
                 "resistance_temp_coefficient_per_c": self.thermal_parameters.resistance_temp_coefficient_per_c,
@@ -258,6 +287,18 @@ class BranchConductorSystem:
         if len(matrix_ids) != len(set(matrix_ids)) or set(matrix_ids) != set(ids) or len(matrix_ids) != len(ids):
             raise ValueError("Impedance matrix conductor ordering must identify every physical conductor exactly once.")
         length = _finite_positive(self.length_km, "length_km")
+        for conductor in conductors:
+            profile = conductor.distributed_thermal_profile
+            if profile is not None and not math.isclose(
+                profile.total_length_m,
+                length * 1000.0,
+                rel_tol=1.0e-6,
+                abs_tol=1.0e-4,
+            ):
+                raise ValueError(
+                    f"Distributed thermal segment lengths for conductor {conductor.conductor_id!r} "
+                    "must sum to the owning branch conductor-system length."
+                )
         size = len(matrix_ids)
 
         def normalize_matrix(matrix: Any, name: str) -> tuple[tuple[complex, ...], ...]:

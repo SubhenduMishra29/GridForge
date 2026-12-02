@@ -1210,16 +1210,38 @@ class StudyReadService:
                 if set(sample) != expected_conductor_ids:
                     raise ValueError(f"Transient conductor-temperature identities changed at sample {sample_index}.")
             for conductor_key in conductor_ids:
-                branch_id, conductor_id = conductor_key.split(":", 1)
+                if ":" not in conductor_key:
+                    raise ValueError(
+                        f"Transient conductor-temperature identity {conductor_key!r} "
+                        "must include branch and conductor identities."
+                    )
+                branch_id, conductor_identity = conductor_key.split(":", 1)
+                segment_index = None
+                conductor_id = conductor_identity
+                marker = ":segment:"
+                if marker in conductor_identity:
+                    conductor_id, raw_segment_index = conductor_identity.rsplit(marker, 1)
+                    if not conductor_id or not raw_segment_index.isdecimal():
+                        raise ValueError(
+                            f"Transient distributed conductor-temperature identity {conductor_key!r} "
+                            "has an invalid segment identity."
+                        )
+                    segment_index = int(raw_segment_index)
                 signals.append(TransientSignalReadModel(
                     signal_id=f"conductor_temperature:{conductor_key}",
-                    label=f"{branch_id} — Conductor {conductor_id} temperature",
+                    label=(
+                        f"{branch_id} — Conductor {conductor_id} segment {segment_index + 1} temperature"
+                        if segment_index is not None
+                        else f"{branch_id} — Conductor {conductor_id} temperature"
+                    ),
                     quantity="conductor_temperature",
                     unit="degC",
                     values=tuple(float(sample[conductor_key]) for sample in conductor_temperature_samples),
                     source_indices=source_indices,
                     equipment_id=branch_id,
                     component=conductor_id,
+                    conductor_id=conductor_id,
+                    segment_index=segment_index,
                 ))
 
         event_records = []
