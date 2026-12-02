@@ -10313,7 +10313,8 @@ Correction:
   admittance matrix, multiport evidence and delta-loop state.
 - A deterministic SHA-256 source-configuration fingerprint binds the
   complete captured configuration. PreparedTransientStability binds each
-  manifest to the exact four-part study source revision.
+  manifest to the exact four-part source revision of the prepared Power Flow
+  operating point.
 - The manifest explicitly identifies the selected model as
   classical_positive_sequence_two_terminal, lists fields consumed by the
   scalar branch, lists physical fields reduced/ignored, and declares
