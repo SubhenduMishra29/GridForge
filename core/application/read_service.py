@@ -1608,6 +1608,7 @@ class StudyReadService:
         project_id: str,
         activation_generation: int,
         current_revision: ProjectRevision | None = None,
+        max_display_samples: int = 2000,
     ) -> TransientResultPresentationReadModel | None:
         row = self.result(
             study_id,
@@ -1617,7 +1618,36 @@ class StudyReadService:
         )
         if row is None:
             return None
-        return self._transient_presentation(row, historical=False)
+        return self._transient_presentation(
+            row, historical=False, max_display_samples=max_display_samples
+        )
+
+    def transient_result_window(
+        self,
+        study_id: UUID,
+        *,
+        project_id: str,
+        activation_generation: int,
+        start_index: int,
+        end_index: int,
+        current_revision: ProjectRevision | None = None,
+    ) -> TransientResultPresentationReadModel | None:
+        """Return an exact, bounded source-index window without down-sampling."""
+        row = self.result(
+            study_id,
+            project_id=project_id,
+            activation_generation=activation_generation,
+            current_revision=current_revision,
+        )
+        if row is None:
+            return None
+        return self._transient_presentation(
+            row,
+            historical=False,
+            sample_start_index=start_index,
+            sample_end_index=end_index,
+            max_display_samples=None,
+        )
 
     def archived_transient_result(
         self,
@@ -1625,6 +1655,7 @@ class StudyReadService:
         *,
         project_id: str,
         activation_generation: int | None = None,
+        max_display_samples: int = 2000,
     ) -> TransientResultPresentationReadModel | None:
         row = self.archived_result(
             record_id,
@@ -1636,6 +1667,32 @@ class StudyReadService:
             historical=True,
             record_id=row.record_id,
             saved_at=row.saved_at,
+            max_display_samples=max_display_samples,
+        )
+
+    def archived_transient_result_window(
+        self,
+        record_id: UUID,
+        *,
+        project_id: str,
+        start_index: int,
+        end_index: int,
+        activation_generation: int | None = None,
+    ) -> TransientResultPresentationReadModel | None:
+        """Return an exact archived source-index window without down-sampling."""
+        row = self.archived_result(
+            record_id,
+            project_id=project_id,
+            activation_generation=activation_generation,
+        )
+        return self._transient_presentation(
+            row,
+            historical=True,
+            record_id=row.record_id,
+            saved_at=row.saved_at,
+            sample_start_index=start_index,
+            sample_end_index=end_index,
+            max_display_samples=None,
         )
 
     def result(
