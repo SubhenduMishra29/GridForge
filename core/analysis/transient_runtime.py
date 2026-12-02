@@ -21,7 +21,7 @@ class TransientNetworkRuntime:
         self.event_state = event_state
         self.machine_system = machine_system
 
-    def solve(self, state: np.ndarray, time: float) -> dict[str, complex]:
+    def solve(self, state: np.ndarray, time: float):
         detached = self.event_state.detached_view()
         return TransientNetworkSolver(detached, self.machine_system).solve(state, time)
 
