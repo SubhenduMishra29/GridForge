@@ -11009,3 +11009,51 @@ Remaining engineering limitations:
   phase-to-neutral or phase-to-earth connection arrangement semantics.
 - Runtime GUI interaction, snap ambiguity/crossing behavior, SLD save/reopen,
   undo/redo and study-result verification remain deferred.
+
+
+GridForge V2 — Phase-aware PT/CVT shunt-primary validation (implementation tranche)
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/1384-phase-aware-pt-cvt-shunt
+Issue: #1384 — remains OPEN
+Priority: CRITICAL — correct PT/CVT shunt primary arrangement
+
+Implementation:
+- Adds an explicit PrimaryConnectionArrangement command vocabulary:
+  PHASE_TO_PHASE, PHASE_TO_NEUTRAL and PHASE_TO_EARTH.
+- Carries both primary conductor roles as immutable command payload values;
+  rejects incomplete, duplicate or unsupported role assignments.
+- Application validates phase-to-phase and phase-to-neutral role semantics,
+  then resolves each selected endpoint against the canonical
+  PhaseDomainConductorNetwork using TopologyEndpointReference and the
+  graph's exact-one-node lookup. No phase/neutral role is inferred from
+  coordinates, equipment type or generic endpoint compatibility.
+- Phase-to-earth is deliberately rejected until the command can carry an
+  explicit earth-domain reference and the insertion path can create the
+  appropriate typed earth connection. It is not represented as an ordinary
+  SimpleWire to a Bus or terminal.
+- ElectricalInsertionTool now accepts the arrangement and endpoint conductor
+  roles as explicit begin-time configuration and passes them to the command.
+  If they are absent, it blocks the commit and explains the missing engineering
+  configuration. A complete user-facing selector/editor is still outstanding.
+- CT series insertion remains unchanged.
+
+Remaining:
+- Integrate an engineer-facing arrangement/conductor selector into the SLD
+  insertion workflow; current tool API accepts explicit configuration but
+  does not yet provide the full selector UI.
+- Implement explicit earth-domain endpoint selection and typed earth-return /
+  grounding semantics for phase-to-earth PT/CVT arrangements.
+- Confirm whether PT/CVT primary attachment should be represented as
+  measurement association edges rather than ordinary SimpleWire continuity
+  in the phase-domain graph; preserve electrical measurement semantics.
+- Add service-level tests with canonical multi-phase Bus, Breaker and
+  Transformer graphs, including ambiguous/missing conductor-role rejection.
+- Verify transaction rollback, SLD projection, undo/redo, save/reopen and
+  study results. No issue closure until the complete workflow is reconciled
+  into main.
+
+Verification boundary:
+- Static source edits and GitHub fetch-back only.
+- No test execution, imports, Qt runtime, GUI, transaction, persistence or
+  solver validation performed.
