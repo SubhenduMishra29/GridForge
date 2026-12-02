@@ -10580,3 +10580,45 @@ Remaining:
   undo/redo, save/reopen and study invalidation at runtime.
 - No tests, imports or GUI/runtime checks were run in this tranche. Issue
   #1394 remains open; PR #1398 remains draft and unmerged.
+
+
+GridForge V2 — Engineer-facing Line/Cable endpoint replacement panel
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/1394-branch-conductor-configuration-editor-reconciled
+Issue: #1394
+PR: #1398
+
+Correction:
+- Added ui/panels/branch_endpoint_replacement_panel.py and integrated it into
+  the existing Properties panel beside the shared conductor configuration
+  editor.
+- The panel loads candidate Bus attachment references from the Application
+  NetworkReadModel Simple Wire collection. It accepts only canonical Bus
+  endpoint mappings with a non-empty Bus ID and actual attachment ID; it does
+  not synthesize attachment IDs or infer them from SLD geometry.
+- FROM and TO selectors display Bus ID plus attachment ID. A live preview
+  describes the proposed pair and states that branch identity and electrical
+  conductor configuration are preserved.
+- Before dispatch, the panel requires both current endpoint projections to
+  have status=resolved and both current endpoint IDs to be present. Ambiguous
+  or incomplete current topology blocks replacement.
+- The confirmation dialog shows current and proposed FROM/TO endpoints. On
+  approval, the UI creates ReplaceBranchEndpointsCommand and dispatches it
+  through Application.execute(), preserving the canonical command/transaction
+  boundary. Application rejection is surfaced without claiming success.
+
+Scope limitation:
+- Candidate targets are currently Bus attachment references already visible
+  in Simple Wire topology; free/unconnected Bus attachment slots are not yet
+  enumerated by the read model and therefore are not offered.
+- After a successful replacement the panel requests a fresh candidate read,
+  but the selected Properties projection still needs its normal selection/read
+  refresh to display the updated current endpoint pair.
+
+Verification boundary:
+- GitHub source fetch-back confirmed the new panel, Qt exports and Properties
+  integration; branch compare reports 19 commits ahead, 0 behind main.
+- No Python import, Qt runtime, user interaction, command execution, rollback,
+  undo/redo, save/reopen or study runtime was performed. Issue #1394 remains
+  open and PR #1398 remains draft/unmerged.
