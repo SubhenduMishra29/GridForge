@@ -156,9 +156,10 @@ class StudyCaseController:
             )
         else:
             return None
-        snapshot = self._application.read_network()
-        reports = getattr(snapshot, "study_applicability", {})
-        return reports.get(report_id) if hasattr(reports, "get") else None
+        reader = getattr(self._application, "read_study_applicability", None)
+        if not callable(reader):
+            raise RuntimeError("Application study applicability read is unavailable.")
+        return reader(report_id)
 
     def available_bus_ids(self) -> tuple[str, ...]:
         """Return canonical Bus identities from the Application read model."""
