@@ -441,6 +441,12 @@ class NetworkReadService(ReadService):
             attributes["branch_endpoint_references"] = NetworkReadService._branch_endpoint_references(
                 model, network
             )
+            from core.analysis.branch_conductor_applicability import (
+                assess_line_cable_study_applicability,
+            )
+            attributes["study_applicability_diagnostics"] = (
+                assess_line_cable_study_applicability(model)
+            )
         engineering_parameters = NetworkReadService._engineering_parameters(
             element_type,
             attributes,
@@ -467,7 +473,12 @@ class NetworkReadService(ReadService):
                 attributes.setdefault(optional_field, None)
         basis = str(attributes.get("impedance_basis", "")).lower()
         for parameter_id, value in attributes.items():
-            if parameter_id in {"from_endpoint", "endpoint_from_id", "from_terminal", "to_endpoint", "endpoint_to_id", "to_terminal", "terminal_connectivity"}:
+            if parameter_id in {
+                "from_endpoint", "endpoint_from_id", "from_terminal",
+                "to_endpoint", "endpoint_to_id", "to_terminal",
+                "terminal_connectivity", "branch_endpoint_references",
+                "study_applicability_diagnostics",
+            }:
                 continue
             metadata = dict(_PARAMETER_METADATA.get(parameter_id, {}))
             if element_type == "grids" and parameter_id in {
