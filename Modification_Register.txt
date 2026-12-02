@@ -11243,3 +11243,26 @@ Persistence boundary:
 Verification:
 - Source and test updates committed and fetched back from GitHub.
 - Tests have not been executed. PR #1428 remains draft; issue #1384 remains open.
+
+
+GridForge V2 — Application facade for PT/CVT measurement association
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/1384-phase-aware-pt-cvt-shunt
+Issue: #1384 — OPEN
+
+Implementation:
+- Added VoltageInstrumentMeasurementAssociationService as the project-scoped
+  Application facade over the Core resolver.
+- Supports resolving one PT/CVT by canonical identity and deterministic
+  resolution of all registered PT/CVT instruments in the active Network.
+- Validates active project context and canonical Network presence.
+- Exported the service through core.application.services and core.application.
+- The Core resolver reconstructs the external primary endpoints and conductor
+  roles from persisted SimpleWire + phase-domain topology records; the
+  Application service does not duplicate or mutate this domain state.
+
+Verification:
+- New service and package exports committed and fetched back from GitHub.
+- No imports, tests, GUI or project save/reopen validation executed.
+- PR #1428 remains draft; issue #1384 remains open.
