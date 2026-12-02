@@ -9825,3 +9825,48 @@ Thermal-model scope clarification:
   Thermal current calculation uses this state to suppress current for equipment
   that is actually out of service, rather than inferring conduction from current
   magnitude alone.
+
+
+======================================================================
+GridForge V2 — Critical-equipment thermal modelling architecture freeze
+Date: 2026-12-02
+Status: Requirements and architecture baseline recorded; implementation not
+declared complete.
+
+Frozen decisions:
+- Coverage is critical equipment only, explicitly designated per project.
+- Initial classes: cable, overhead line, transformer, motor, busbar/bus duct
+  and generator.
+- Transformer is first priority; initial target is oil-immersed transformers.
+- Iterative two-way electrothermal coupling is required where physically
+  justified; convergence/validity must be explicit.
+- Engineering estimates are permitted only with source category, basis,
+  confidence, assumptions and revision. Estimates are not manufacturer data.
+
+Architecture:
+- Common thermal contracts with equipment-specific physical Core models.
+- Lumped and multi-node models first; distributed models only when justified.
+- Core owns physics/results; Application owns commands, lifecycle,
+  orchestration, coupling, persistence coordination and read models;
+  UI/SLD owns configuration and projection.
+- Typed sample-aligned outputs preserve equipment/node identity,
+  provenance, validity, convergence and model/parameter revision.
+- Lumped results do not imply spatial gradients. Spatial overlays require
+  distributed outputs and canonical physical-to-SLD mapping.
+- Thermal alarms do not directly operate protection; existing Protection
+  Decision and Application command/feedback boundaries remain authoritative.
+- Unknown physically essential parameters fail closed; no silent defaults.
+
+Specification:
+  docs/architecture/THERMAL_MODELLING_REQUIREMENTS_2026-12-02.md
+Architecture authority:
+  docs/architecture/GRIDFORGE_V2_ARCHITECTURE_2026-11-02.md, section 15
+
+Relationship to #833:
+- Existing lumped/distributed conductor work is a bounded foundation only.
+- It is not the universal thermal architecture and does not complete the
+  thermal programme. Transformer remains first implementation priority.
+
+Verification: documentation/source fetch and content review only. No
+implementation, tests, numerical validation, CI, runtime, GUI or hardware
+acceptance performed.
