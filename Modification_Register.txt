@@ -9930,3 +9930,35 @@ Verification boundary:
 - Source-level change and fetch-back review only. No tests, imports, Qt runtime,
   multi-terminal Escape cancellation, stale-wrapper injection or GUI checks
   were run. Issue #894 remains open pending runtime acceptance.
+
+
+
+GridForge V2 — SLD renderer cleanup ownership retention
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: fix/767-retain-render-ownership-on-cleanup-failure
+Issue: #767
+
+Correction:
+- SLDCanvasRenderSystem._remove_realized() no longer removes an item from
+  the renderer ownership registry before cleanup has completed.
+- Route-edit callback, selection lookup, snap candidate and scene detachment
+  cleanup are attempted independently so one failure does not starve later
+  cleanup steps.
+- Unexpected cleanup failures retain the exact graphics-item references in
+  the renderer registry. A later synchronize()/clear() can retry cleanup.
+- Renderer metadata is released only after the realization has been fully
+  cleaned or its Qt wrapper is confirmed invalid/deleted.
+- Cleanup remains renderer-owned; no Core topology mutation or coordinate-
+  based connectivity behavior was introduced.
+
+Architecture:
+- Renderer remains owner of realized SLD graphics and snap/selection
+  registrations. Core equipment and connectivity identity are unchanged.
+- This correction hardens retryable cleanup but does not prove the reported
+  pan/hover Qt race is absent or resolved.
+
+Verification boundary:
+- Static source inspection, targeted replacement check and fetch-back review.
+- No tests, imports, CI, Qt runtime, GUI pan/hover reproduction, or thread
+  tracing were run. Issue #767 remains open pending runtime acceptance.
