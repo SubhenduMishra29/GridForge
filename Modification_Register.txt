@@ -10295,3 +10295,50 @@ Verification boundary:
 - No tests, imports, inverter current-limit simulation, sequence-response
   checks, grounding/interface checks, result-provenance runtime checks, or CI
   were run.
+
+
+
+GridForge V2 — Transformer transient model applicability and reduction provenance
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: fix/1365-transformer-transient-applicability-manifest
+Issue: #1365
+
+Correction:
+- Adds a typed, immutable, versioned TransformerModelApplicabilityManifest.
+- Power Flow preparation captures each active Transformer's canonical
+  endpoint identities, impedance basis and bases, r/x/b, tap/shift, winding
+  connections, phase/neutral roles, neutral grounding/earth-return data,
+  vector group, zero-sequence test data, core construction, terminal
+  admittance matrix, multiport evidence and delta-loop state.
+- A deterministic SHA-256 source-configuration fingerprint binds the
+  complete captured configuration. PreparedTransientStability binds each
+  manifest to the exact four-part source revision of the prepared Power Flow
+  operating point.
+- The manifest explicitly identifies the selected model as
+  classical_positive_sequence_two_terminal, lists fields consumed by the
+  scalar branch, lists physical fields reduced/ignored, and declares
+  zero-sequence, phase-domain multiport, neutral/earth-return and delta-loop
+  physics unsupported by this solver path.
+- PreparedTransformer validates manifest identity and endpoint consistency.
+  DetachedTransientNetworkState reconciles manifest coverage/fingerprints
+  against the exact prepared Transformer set. PreparedTransientStability
+  requires complete coverage and matching source revision.
+- Transient event-state detached views preserve the manifest.
+- The manifest is included both in top-level transient provenance and in the
+  Power Flow operating-point network_model Transformer records, so existing
+  Study Result archive provenance, comparison and export paths retain it.
+
+Model boundary / remaining scope:
+- The only current transient Transformer model is classical positive-sequence
+  two-terminal reduction. No phase-domain or zero-sequence transient mode is
+  advertised or inferred. A future mode requiring those physical behaviours
+  must define and consume its own complete matrix/terminal/grounding contract;
+  the current scalar branch is not a substitute.
+- General provenance ownership remains coordinated with #956 and numerical
+  execution provenance with #971.
+
+Verification boundary:
+- Static source inspection, fetch-back and branch comparison only.
+- No tests, imports, Transformer mutation/invalidation runtime checks,
+  archive round-trip/reopen, comparison/export runtime checks, or CI were run.
