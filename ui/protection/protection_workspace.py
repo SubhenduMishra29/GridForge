@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import math
+from threading import Lock
 from typing import Any
 
 from core.protection import get_protection_function
@@ -960,6 +961,14 @@ class ProtectionWorkspace(QWidget):
             raise ValueError("ProtectionWorkspace requires the canonical SelectionManager.")
         self._application = application
         self._selection_manager = selection_manager
+        self._disposed = False
+        self._study_event_lock = Lock()
+        self._study_event_sequences: dict[str, int] = {}
+        self._applied_study_event_sequences: dict[str, int] = {}
+        self._queued_study_event.connect(
+            self._apply_queued_study_event,
+            Qt.ConnectionType.QueuedConnection,
+        )
         self._state_machine = CanvasStateMachine(workspace_id=self.workspace_id)
         self._adapter = CanvasInteractionAdapter(workspace_id=self.workspace_id, discipline=self.workspace_id)
         self._interaction = ProtectionInteractionController(
@@ -1085,18 +1094,35 @@ class ProtectionWorkspace(QWidget):
         if self._disposed:
             return
         if isinstance(event, (StudyStarted, StudyCompleted, StudyFailed, StudyCancelled)):
+            # Assign a per-study sequence before queueing. This prevents an
+            # older start from being applied after a newer terminal event even
+            # if publishers race from different worker threads.
+            payload = getattr(event, "payload", {})
+            study_id = str(payload.get("study_id", "")).strip() if hasattr(payload, "get") else ""
+            if not study_id:
+                return
+            with self._study_event_lock:
+                sequence = self._study_event_sequences.get(study_id, 0) + 1
+                self._study_event_sequences[study_id] = sequence
             # Signal delivery is explicitly queued to this QWidget's owning
-            # thread. The active-project check is repeated after queue delivery.
-            self._queued_study_event.emit(event)
+            # thread. Project activation is rechecked after queue delivery.
+            self._queued_study_event.emit((event, study_id, sequence))
             return
         self._apply_application_event(event)
 
-    def _apply_queued_study_event(self, event: Any) -> None:
-        """Apply a queued study event on the workspace's Qt thread."""
-        if self._disposed:
+    def _apply_queued_study_event(self, queued: Any) -> None:
+        """Apply an ordered study event on the workspace's Qt thread."""
+        if self._disposed or not isinstance(queued, tuple) or len(queued) != 3:
             return
+        event, study_id, sequence = queued
         if not isinstance(event, (StudyStarted, StudyCompleted, StudyFailed, StudyCancelled)):
             return
+        if not isinstance(sequence, int) or isinstance(sequence, bool):
+            return
+        previous = self._applied_study_event_sequences.get(study_id, 0)
+        if sequence <= previous:
+            return
+        self._applied_study_event_sequences[study_id] = sequence
         self._apply_application_event(event)
 
     def _apply_application_event(self, event: Any) -> None:
