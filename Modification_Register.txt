@@ -9817,3 +9817,6 @@ Thermal-model scope clarification:
   current-sharing model; neutral/PE/screen/pilot currents are not inferred.
 - Transformer winding/oil/hotspot thermal channels remain explicitly
   unavailable pending a separate transformer thermal model.
+- Temperature is a lumped, uniform per-branch/conductor state. Axial
+  temperature gradients and spatially varying weather inputs are explicitly
+  unavailable; this scalar channel is not presented as a resolved line gradient.
