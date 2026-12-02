@@ -198,6 +198,13 @@ class MeasurementChannelService:
                 raise PermissionError("Published quality/availability must exactly match the signed measurement attestation.")
             if getattr(channel, "producer_id", None) != attestation.producer_id:
                 raise PermissionError("Measurement producer identity does not match the configured channel producer.")
+            # A PT/CVT may be withdrawn or its primary topology changed after
+            # channel activation. Re-resolve its live association before an
+            # available sample is allowed into the trusted measurement path.
+            # Authenticated unavailable transitions remain publishable so the
+            # acquisition layer can report loss of source availability.
+            if available and self._is_voltage_instrument_channel(channel):
+                self._validate_live_voltage_source(channel)
             if attestation.project_id != self._project_id or attestation.activation_generation != self._activation_generation:
                 raise PermissionError("Measurement attestation belongs to a different project activation.")
             if attestation.timestamp_domain != self._clock_domain or channel.timestamp_domain != self._clock_domain:
@@ -687,6 +694,57 @@ class MeasurementChannelService:
                     f"{reference.terminal_role}/{return_reference.terminal_role} "
                     f"already has channel {existing_id!r}."
                 )
+
+    @staticmethod
+    def _is_voltage_instrument_channel(channel: MeasurementChannel) -> bool:
+        source_type = str(
+            getattr(channel.source, "element_type", type(channel.source).__name__)
+        ).strip().upper()
+        return source_type in {"PT", "CVT"}
+
+    def _validate_live_voltage_source(self, channel: MeasurementChannel) -> None:
+        """Revalidate canonical PT/CVT identity, service state and phase at ingress.
+
+        This intentionally does not compare topology revision numbers: unrelated
+        network edits must not invalidate a channel. The resolver instead proves
+        that the current canonical instrument still has a valid primary
+        association and that the configured voltage phase still matches it.
+        """
+        network = self._network
+        if not isinstance(network, Network):
+            raise PermissionError("PT/CVT voltage sample has no active canonical Network.")
+        source = network.get_by_identity(channel.source_id)
+        if source is None or source is not channel.source:
+            raise PermissionError(
+                "PT/CVT voltage sample source is no longer the canonical instrument in the active Network."
+            )
+        source_type = str(
+            getattr(source, "element_type", type(source).__name__)
+        ).strip().upper()
+        if source_type not in {"PT", "CVT"}:
+            raise PermissionError("PT/CVT voltage sample source has changed equipment type.")
+        association = VoltageInstrumentMeasurementAssociationResolver(network).resolve(source)
+        if not association.in_service:
+            raise PermissionError(
+                f"{source_type} {channel.source_id!r} is out of service; available voltage samples are rejected."
+            )
+        _validate_voltage_phase_binding(association, channel.phase)
+        expected_roles = (
+            {"secondary_a", "secondary_b"} if source_type == "PT" else {"X1", "X2"}
+        )
+        primary_reference = channel.source_terminal
+        return_reference = channel.secondary_terminal
+        if (
+            not isinstance(primary_reference, EndpointReference)
+            or not isinstance(return_reference, EndpointReference)
+            or primary_reference.equipment_id != channel.source_id
+            or return_reference.equipment_id != channel.source_id
+            or primary_reference.equipment_type != return_reference.equipment_type
+            or {primary_reference.terminal_role, return_reference.terminal_role} != expected_roles
+        ):
+            raise PermissionError(
+                "PT/CVT voltage sample channel no longer identifies the canonical complementary secondary pair."
+            )
 
     def _build_ct_channel(self, definition: Mapping[str, Any]) -> MeasurementChannel:
         if not isinstance(definition, Mapping):
