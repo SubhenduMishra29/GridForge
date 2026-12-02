@@ -11462,3 +11462,30 @@ Verification boundary:
 - Source correction committed and fetched back from GitHub.
 - No tests, imports, live acquisition, GUI, or real project save/reopen
   execution performed. PR #1428 remains draft and issue #1384 remains open.
+
+GridForge V2 — measurement registry activation-generation contract
+Date: 2026-12-02
+Issue: #1384 — OPEN
+
+Correction:
+- MeasurementChannelService.activate now rejects booleans, non-integers and
+  negative activation generations.
+- An active project must use a strictly positive generation, matching the
+  MeasurementSampleAttestation and ProjectSnapshot contracts.
+- Project-less deactivation remains compatible with lifecycle generations
+  supplied by the project transition coordinator; the service continues to
+  expose generation zero when no project is active.
+- Candidate channel reconstruction remains completed before the live registry
+  is swapped, and the returned compensation callback restores the captured
+  project identity, Network identity, generation and exact channel registry.
+
+Regression coverage added:
+- Reject invalid active-project generations.
+- Failed candidate reconstruction leaves the current project registry intact.
+- Rollback after a successful candidate activation restores the prior context,
+  Network, generation and registry identity.
+
+Verification boundary:
+- Changes committed and fetched back from GitHub. Tests/imports and live
+  project-transition execution were not run. PR #1428 and issue #1384 remain
+  open; no merge or closure.
