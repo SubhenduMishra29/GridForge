@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import hashlib
 import json
 from types import MappingProxyType
@@ -108,6 +108,7 @@ class DetachedTransientNetworkState:
                 if prepared_manifest is None or (
                     prepared_manifest.source_configuration_fingerprint
                     != manifest.source_configuration_fingerprint
+                    or prepared_manifest.source_revision != manifest.source_revision
                 ):
                     raise ValueError(
                         f"Detached transient Transformer applicability for {manifest.equipment_id!r} "
@@ -579,10 +580,20 @@ class PreparedTransientStability:
                 "Transient preparation requires Transformer applicability evidence "
                 f"captured during Power Flow preparation; missing={missing!r}."
             )
+        bound_manifests_by_id = {
+            item.equipment_id: item for item in transformer_applicability
+        }
+        transient_transformers = tuple(
+            replace(
+                item,
+                applicability_manifest=bound_manifests_by_id[item.branch_id],
+            )
+            for item in prepared_power_flow.transformers
+        )
         network = DetachedTransientNetworkState(
             bus_ids=prepared_power_flow.bus_ids,
             branches=prepared_power_flow.branches,
-            transformers=prepared_power_flow.transformers,
+            transformers=transient_transformers,
             transformer_applicability=transformer_applicability,
             shunts=prepared_power_flow.shunts,
             breaker_states=switch_states,
