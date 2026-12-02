@@ -262,3 +262,27 @@ The amendment establishes:
 - the induction motor plugin as the first reference integration and closed-loop acceptance scenario.
 
 This is an architectural direction only. It does not assert that these contracts or end-to-end workflows are implemented or verified. Existing Core/Application/UI, SLD, Protection, Control, plugin and persistence boundaries remain frozen. Reconcile current source before introducing duplicate classes/services.
+
+## 15. 2026-12-02 — Critical-equipment thermal modelling architecture amendment
+
+The frozen thermal requirements are defined in [THERMAL_MODELLING_REQUIREMENTS_2026-12-02.md](THERMAL_MODELLING_REQUIREMENTS_2026-12-02.md). This amendment is authoritative for V2 thermal scope and is additive to the existing Core/Application/UI architecture.
+
+Frozen decisions:
+- Thermal modelling is enabled for **critical equipment only**, selected explicitly per project/equipment instance.
+- Initial equipment classes are **cable, overhead line, transformer, motor, busbar/bus duct and generator**.
+- **Transformer is the first implementation priority**, initially targeting oil-immersed power transformers. Dry-type transformer modelling is a separate model family.
+- Electrothermal coupling is **iterative and two-way where physically justified**; temperature-dependent electrical parameters and losses are recalculated where relevant. Non-convergence is explicit and cannot be presented as a valid converged result.
+- **Engineering estimates are permitted**, but every parameter carries source category, basis, confidence, assumptions and revision. Estimates are never represented as manufacturer-confirmed values.
+
+Architecture contracts:
+- One shared thermal framework manages model identity, equipment association, inputs/initial conditions, provenance, readiness, orchestration, typed sample-aligned results and persistence integration. Equipment-specific Core models own their physical equations and states.
+- Lumped and multi-node models are the practical initial fidelity. Distributed models are optional and require justified geometry, material properties, boundary conditions and validation; the existing distributed conductor model is not a universal architecture.
+- Core owns physical thermal models and immutable domain results; Application owns configuration commands, lifecycle, coupling/orchestration, persistence coordination, events and read models; UI/SLD owns configuration and projection only.
+- Lumped outputs are equipment-level; spatial overlays require distributed outputs and canonical physical-to-SLD mapping. No artificial gradients or inferred identities.
+- Thermal alarm/limit evaluation is distinct from protection operation. Any trip action must use the existing ProtectionDecision → Application command → equipment state/feedback boundary.
+- Readiness, validity, convergence, provenance and data confidence must be exposed. Unknown physically essential parameters fail closed; missing values are never silently defaulted.
+- Thermal configuration and sample-aligned results preserve equipment/node identity, model/parameter revision and project/study provenance through persistence.
+
+Implementation order: common contracts → transformer → cable/overhead → motor/busbar → generator → SLD/Engineering Station integration → advanced studies.
+
+This is a requirements/architecture freeze, not an implementation-completion claim. Existing #833 conductor work remains bounded foundation; it does not satisfy the transformer-first programme or complete the overall thermal scope. See the dedicated specification for study types, equipment inputs, model fidelity, acceptance and exclusions.
