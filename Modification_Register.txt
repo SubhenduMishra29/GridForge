@@ -9807,3 +9807,13 @@ Verification:
 - Source-level implementation review only. No tests, CI, numerical cases or
   GUI playback acceptance were run.
 ======================================================================
+
+Thermal-model scope clarification:
+- The first implementation is one-way electrical-to-thermal post-processing. It
+  uses temperature-adjusted resistance in the heat balance but does not feed
+  conductor temperature back into the electrical network impedance solve.
+- The positive-sequence model requires exactly one explicit A, B and C phase
+  conductor per thermally modelled branch. Parallel bundles need a dedicated
+  current-sharing model; neutral/PE/screen/pilot currents are not inferred.
+- Transformer winding/oil/hotspot thermal channels remain explicitly
+  unavailable pending a separate transformer thermal model.
