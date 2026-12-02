@@ -332,6 +332,92 @@ def _encode_value(value: Any) -> Any:
     )
 
 
+
+def _decode_ndarray(value: Mapping[str, Any], *, schema_version: int) -> np.ndarray:
+    """Rebuild an ndarray only when every decoded scalar is losslessly representable."""
+    try:
+        dtype = np.dtype(value["dtype"])
+        shape_data = value["shape"]
+        if dtype.kind not in "biufc" or dtype.hasobject:
+            raise ValueError("unsupported numeric dtype")
+        if not isinstance(shape_data, list) or any(
+            isinstance(item, bool) or not isinstance(item, int) or item < 0
+            for item in shape_data
+        ):
+            raise ValueError("invalid array shape")
+        shape = tuple(shape_data)
+        decoded_data = _decode_value(value["data"], schema_version=schema_version)
+
+        def nested_shape(item: Any) -> tuple[int, ...]:
+            if not isinstance(item, (tuple, list)):
+                return ()
+            if not item:
+                return (0,)
+            child_shapes = tuple(nested_shape(child) for child in item)
+            if any(child_shape != child_shapes[0] for child_shape in child_shapes[1:]):
+                raise ValueError("ragged ndarray data")
+            return (len(item),) + child_shapes[0]
+
+        def flatten(item: Any):
+            if isinstance(item, (tuple, list)):
+                for child in item:
+                    yield from flatten(child)
+            else:
+                yield item
+
+        expected_count = math.prod(shape)
+        if expected_count == 0:
+            first_zero = shape.index(0)
+            expected_prefix = shape[: first_zero + 1]
+            if nested_shape(decoded_data) != expected_prefix:
+                raise ValueError("empty ndarray data does not match its declared shape")
+            return np.empty(shape, dtype=dtype)
+
+        if nested_shape(decoded_data) != shape:
+            raise ValueError("ndarray data shape does not match its declared shape")
+        scalars = tuple(flatten(decoded_data))
+        if len(scalars) != expected_count:
+            raise ValueError("ndarray data element count does not match its declared shape")
+
+        if dtype.kind == "b":
+            if any(type(item) is not bool for item in scalars):
+                raise ValueError("boolean ndarray data must contain only boolean values")
+        elif dtype.kind in "iu":
+            limits = np.iinfo(dtype)
+            for item in scalars:
+                if isinstance(item, bool) or not isinstance(item, int):
+                    raise ValueError("integer ndarray data must contain integer values")
+                if item < limits.min or item > limits.max:
+                    raise ValueError("integer ndarray value is outside the declared dtype range")
+        elif dtype.kind == "f":
+            for item in scalars:
+                if isinstance(item, bool) or not isinstance(item, (int, float)):
+                    raise ValueError("floating ndarray data must contain real numeric values")
+                try:
+                    converted = float(np.asarray(item, dtype=dtype).item())
+                    original = float(item)
+                except (OverflowError, TypeError, ValueError) as exc:
+                    raise ValueError("floating ndarray value cannot be represented by its dtype") from exc
+                if math.isnan(original):
+                    if not math.isnan(converted):
+                        raise ValueError("floating ndarray NaN value changed during conversion")
+                elif converted != original:
+                    raise ValueError("floating ndarray value would change during dtype conversion")
+        elif dtype.kind == "c":
+            for item in scalars:
+                if not isinstance(item, complex):
+                    raise ValueError("complex ndarray data must contain complex values")
+                converted = complex(np.asarray(item, dtype=dtype).item())
+                if converted.real != item.real or converted.imag != item.imag:
+                    raise ValueError("complex ndarray value would change during dtype conversion")
+
+        return np.asarray(scalars, dtype=dtype).reshape(shape)
+    except StudyResultArchiveError:
+        raise
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise StudyResultArchiveError(f"Persisted NumPy ndarray payload is invalid: {exc}") from exc
+
+
 def _decode_value(value: Any, *, schema_version: int = 1) -> Any:
     if isinstance(value, list):
         return tuple(_decode_value(item, schema_version=schema_version) for item in value)
@@ -368,22 +454,7 @@ def _decode_value(value: Any, *, schema_version: int = 1) -> Any:
             raise StudyResultArchiveError("NumPy ndarray tags require Study Result archive schema v2.")
         if set(value) != {"$type", "dtype", "shape", "data"}:
             raise StudyResultArchiveError("Persisted NumPy ndarray tag contains missing or unknown fields.")
-        try:
-            dtype = np.dtype(value["dtype"])
-            shape_data = value["shape"]
-            if dtype.kind not in "biufc" or dtype.hasobject:
-                raise ValueError("unsupported numeric dtype")
-            if not isinstance(shape_data, list) or any(
-                isinstance(item, bool) or not isinstance(item, int) or item < 0
-                for item in shape_data
-            ):
-                raise ValueError("invalid array shape")
-            decoded_data = _decode_value(value["data"], schema_version=schema_version)
-            array = np.asarray(decoded_data, dtype=dtype)
-            array = array.reshape(tuple(shape_data))
-            return array
-        except (TypeError, ValueError, OverflowError) as exc:
-            raise StudyResultArchiveError(f"Persisted NumPy ndarray payload is invalid: {exc}") from exc
+        return _decode_ndarray(value, schema_version=schema_version)
     if kind == "float" and set(value) == {"$type", "value"}:
         special = value["value"]
         if special == "nan":
