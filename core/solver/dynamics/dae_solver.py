@@ -89,8 +89,8 @@ class AlgebraicNetworkSolution:
     branch_currents: Mapping[str, tuple[complex, complex]] = field(default_factory=dict)
     switch_states: Mapping[str, bool] = field(default_factory=dict)
     switch_availability_states: Mapping[str, bool] = field(default_factory=dict)
-    equipment_states: Mapping[str, bool] = field(default_factory=dict)
     diagnostics: tuple[str, ...] = ()
+    equipment_states: Mapping[str, bool] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if not isinstance(self.branch_currents, Mapping) or not isinstance(self.switch_states, Mapping) or not isinstance(self.switch_availability_states, Mapping) or not isinstance(self.equipment_states, Mapping):
