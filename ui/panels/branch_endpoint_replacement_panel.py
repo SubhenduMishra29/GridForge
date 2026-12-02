@@ -120,7 +120,7 @@ class BranchEndpointReplacementPanel(QWidget):
             self._to_combo.addItem(label, reference)
         enabled = len(self._candidates) >= 2 and not self._awaiting_projection_refresh
         self._apply.setEnabled(enabled)
-        if not enabled:
+        if len(self._candidates) < 2:
             self._status.setText("At least two distinct, connected Bus attachment references are required. No endpoint identity was inferred.")
         elif self._awaiting_projection_refresh:
             self._status.setText("Replacement was submitted. Refresh or reselect this branch to load the new current endpoints; another replacement is disabled until then.")
