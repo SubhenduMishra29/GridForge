@@ -230,9 +230,10 @@ class TransientStabilityResult:
         for index, sample in enumerate((*immutable_switches, *immutable_availability)):
             if any(type(value) is not bool for value in sample.values()):
                 raise TypeError(f"Transient switch sample {index} must contain explicit boolean values.")
-        if immutable_switches and immutable_availability:
-            if any(set(a) != set(b) for a, b in zip(immutable_switches, immutable_availability)):
-                raise ValueError("Transient switch conduction and availability identities must match at every sample.")
+        if bool(immutable_switches) != bool(immutable_availability):
+            raise ValueError("Transient switch conduction and availability trajectories must both be present or both be absent.")
+        if immutable_switches and any(set(a) != set(b) for a, b in zip(immutable_switches, immutable_availability)):
+            raise ValueError("Transient switch conduction and availability identities must match at every sample.")
         time.setflags(write=False)
         states.setflags(write=False)
         object.__setattr__(self, "time", time)
@@ -713,6 +714,14 @@ class TransientStabilitySolver:
     ) -> TransientStabilityResult:
         result_provenance = dict(self.provenance if provenance is None else provenance)
         result_provenance["execution_status"] = str(execution_status)
+        result_provenance["electrical_output_channels"] = {
+            "branch_current": {"unit": "p.u.", "components": ("from_end_complex", "to_end_complex")},
+            "switch_conduction_state": {"unit": "bool", "sampling": "exact_solver_sample"},
+            "switch_availability_state": {"unit": "bool", "sampling": "exact_solver_sample"},
+        }
+        result_provenance["unavailable_physical_channels"] = {
+            "conductor_temperature": "Unavailable: no conductor thermal model, thermal parameters, or initial thermal state are part of this solver contract."
+        }
         result_provenance["trajectory_status"] = (
             "interrupted" if execution_status == "cancelled"
             else ("incomplete" if execution_status in {"failed", "incomplete"} else "completed")
