@@ -621,6 +621,8 @@ class MeasurementChannelService:
         source_type = str(getattr(channel.source, "element_type", type(channel.source).__name__)).strip().upper()
         roles = {"PT": {"secondary_a", "secondary_b"}, "CVT": {"X1", "X2"}}
         reference = channel.source_terminal
+        if source_type not in roles or not isinstance(reference, EndpointReference):
+            raise ValueError("Voltage channel source must be an authoritative PT/CVT terminal.")
         return_reference = channel.secondary_terminal
         if not isinstance(return_reference, EndpointReference):
             raise ValueError("PT/CVT voltage channel must retain its complementary return terminal.")
@@ -628,8 +630,6 @@ class MeasurementChannelService:
             raise ValueError("PT/CVT voltage input pair must belong to one physical instrument.")
         if {reference.terminal_role, return_reference.terminal_role} != roles[source_type]:
             raise ValueError("PT/CVT voltage channel must retain both complementary secondary terminals.")
-        if source_type not in roles or not isinstance(reference, EndpointReference):
-            raise ValueError("Voltage channel source must be an authoritative PT/CVT terminal.")
         if reference.terminal_role not in roles[source_type] or reference.equipment_id != getattr(channel.source, "id", None):
             raise ValueError("PT/CVT voltage channel must identify its own physical secondary terminal.")
         if channel.signal_type is not MeasurementSignalType.VOLTAGE:
