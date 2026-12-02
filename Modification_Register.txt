@@ -9861,5 +9861,6 @@ Architecture:
 Verification boundary:
 - Source-level implementation and fetch-back review only. No tests, imports,
   startup, Qt event-loop execution, GUI retry simulation, or CI were run.
-- Issue #1326 remains open until the correction is reconciled and merged into
-  main. No runtime acceptance or issue closure is claimed.
+- PR #1357 was merged into main on 2026-12-02 (squash commit
+  8f758ebfd5bcd2580466d13a08eb985ce3969035). The correction is integrated;
+  runtime GUI acceptance remains outstanding.
