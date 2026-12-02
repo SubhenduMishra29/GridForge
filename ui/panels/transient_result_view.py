@@ -269,7 +269,12 @@ class TransientResultViewWidget(QWidget):
             self._cursor.setRange(0, max(0, model.sample_count - 1))
             self._set_playback_enabled(False)
             self._playback_time.setText(
-                "Playback unavailable — result must be completed, current and non-historical."
+                (
+                    "Playback unavailable — it requires a completed, current, non-historical "
+                    "full-source trajectory; this result is a bounded display projection."
+                    if model.sample_count and not model.is_full_source_trajectory
+                    else "Playback unavailable — result must be completed, current and non-historical."
+                )
             )
 
         blocked = self._signal_combo.blockSignals(True)
