@@ -1460,7 +1460,8 @@ class StudyReadService:
         algebraic_solution_name = (
             f"{AlgebraicNetworkSolution.__module__}.{AlgebraicNetworkSolution.__qualname__}"
         )
-        for sample_index, record in enumerate(quality_source):
+        for display_index, sample_index in enumerate(source_indices):
+            record = quality_source[sample_index]
             if isinstance(record, AlgebraicNetworkSolution):
                 quality_fields = record
                 def quality_value(name: str, default: Any = None) -> Any:
@@ -1475,14 +1476,14 @@ class StudyReadService:
                 raise ValueError("Transient algebraic quality contains an unknown record type.")
             solver_time = quality_value("simulation_time")
             if solver_time is not None and not math.isclose(
-                float(solver_time), time_s[sample_index], rel_tol=0.0, abs_tol=1e-12
+                float(solver_time), time_s[display_index], rel_tol=0.0, abs_tol=1e-12
             ):
                 raise ValueError(
-                    f"Transient algebraic-quality sample {sample_index} time does not match the recorded time vector."
+                    f"Transient algebraic-quality source sample {sample_index} time does not match the recorded time vector."
                 )
             quality_records.append(TransientAlgebraicQualityReadModel(
                 sample_index=sample_index,
-                time_s=time_s[sample_index],
+                time_s=time_s[display_index],
                 status=quality_value("status", "UNAVAILABLE"),
                 accepted=quality_value("accepted", False),
                 quality_verified=quality_value("quality_verified", False),
@@ -1545,6 +1546,23 @@ class StudyReadService:
         lifecycle_metadata = getattr(row, "metadata", {})
         if isinstance(lifecycle_metadata, Mapping):
             provenance["study_lifecycle"] = dict(lifecycle_metadata)
+        display_policy = (
+            "exact"
+            if source_indices == tuple(range(source_sample_count))
+            else (
+                "exact_window"
+                if len(source_indices) == sample_end - sample_start_index
+                else "deterministic_downsample"
+            )
+        )
+        provenance["presentation_window"] = {
+            "source_sample_count": source_sample_count,
+            "displayed_sample_count": display_sample_count,
+            "start_index": sample_start_index,
+            "end_index_exclusive": sample_end,
+            "source_indices": source_indices,
+            "display_policy": display_policy,
+        }
         provenance["application_status"] = str(getattr(row, "status", "unknown"))
         provenance["execution_identity"] = {
             "study_id": str(row.study_id),
@@ -1571,6 +1589,13 @@ class StudyReadService:
             time_s=time_s,
             signals=tuple(signals),
             events=events,
+            source_indices=source_indices,
+            source_sample_count=source_sample_count,
+            window_start_index=sample_start_index,
+            window_end_index=sample_end,
+            source_time_start_s=source_time_start,
+            source_time_end_s=source_time_end,
+            display_policy=display_policy,
             provenance=provenance,
             algebraic_quality=algebraic_quality,
             discontinuities=discontinuities,
