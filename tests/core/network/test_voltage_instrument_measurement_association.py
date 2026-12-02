@@ -1,4 +1,8 @@
 import pytest
+from types import SimpleNamespace
+
+from core.measurement.measurement_channel import MeasurementPhase
+from core.application.services.measurement_channel_service import _validate_voltage_phase_binding
 
 from core.model import EndpointReference, EquipmentType
 from core.network import TopologyEndpointReference, VoltageInstrumentMeasurementAssociation
@@ -186,3 +190,31 @@ def test_voltage_instrument_association_reconstructs_after_network_serialization
     assert association.primary_a_conductor_role == "A"
     assert association.primary_b_conductor_role == "B"
     assert association.primary_connection_arrangement == "PHASE_TO_PHASE"
+
+
+def test_voltage_channel_phase_must_match_resolved_phase_to_phase_primary_roles():
+    association = _association()
+    _validate_voltage_phase_binding(association, MeasurementPhase.AB)
+    with pytest.raises(ValueError, match="does not match resolved primary conductors"):
+        _validate_voltage_phase_binding(association, MeasurementPhase.BC)
+
+
+def test_voltage_channel_phase_must_match_resolved_phase_to_neutral_primary_role():
+    association = SimpleNamespace(
+        primary_connection_arrangement="PHASE_TO_NEUTRAL",
+        primary_a_conductor_role="N",
+        primary_b_conductor_role="C",
+    )
+    _validate_voltage_phase_binding(association, MeasurementPhase.C)
+    with pytest.raises(ValueError, match="does not match resolved primary conductors"):
+        _validate_voltage_phase_binding(association, MeasurementPhase.A)
+
+
+def test_voltage_channel_phase_rejects_unsupported_primary_phase_pair():
+    association = SimpleNamespace(
+        primary_connection_arrangement="PHASE_TO_PHASE",
+        primary_a_conductor_role="A",
+        primary_b_conductor_role="N",
+    )
+    with pytest.raises(ValueError, match="two distinct phase conductors"):
+        _validate_voltage_phase_binding(association, MeasurementPhase.AB)
