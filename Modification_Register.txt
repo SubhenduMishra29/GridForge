@@ -10638,3 +10638,23 @@ Endpoint panel status-flow correction — 2026-12-02
   ProjectionState" message is not overwritten by the insufficient-candidate
   warning when the Apply control is intentionally disabled.
 - Static fetch-back only; no runtime validation performed.
+
+
+Canonical Bus attachment inventory projection — 2026-12-02
+- Extended immutable NetworkReadModel with bus_attachment_candidates.
+- NetworkReadService now projects all nine canonical Bus attachment slots
+  (attachment-0 through attachment-8) for each registered Core Bus. This is
+  based on the existing Core topology identity contract and the canonical SLD
+  Bus presentation attachment count; no slot IDs are inferred from wires.
+- NetworkReadModel freezes the candidate mappings and validates canonical Bus
+  IDs, attachment IDs and uniqueness.
+- Properties endpoint replacement panel now loads candidate slots from this
+  authoritative Application read model instead of restricting choices to Bus
+  attachment points already used by Simple Wire connections. This makes
+  unconnected slots available for selecting replacement endpoints.
+- The Simple Wire topology remains the authority for validating the branch's
+  current FROM/TO endpoint pair before dispatch; target selection is a valid
+  canonical Bus attachment reference and command-side validation remains
+  authoritative for actual network membership and compatibility.
+- Static fetch-back only. No tests, imports, Qt runtime, command execution,
+  undo/redo, save/reopen or study execution performed.
