@@ -11294,3 +11294,35 @@ Verification boundary:
 - Changes committed and fetched back from GitHub.
 - Tests, imports, GUI/runtime and project save/reopen have not been executed.
 - PR #1428 remains draft and issue #1384 remains open.
+
+
+GridForge V2 — PT association persistence round-trip regression
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/1384-phase-aware-pt-cvt-shunt
+Issue: #1384 — OPEN
+
+Implementation:
+- Traced the canonical Network serializer/deserializer: SimpleWire endpoint
+  identities and phase-domain node/connection records are included in the
+  connectivity payload; deserialization restores SimpleWires and phase-domain
+  records before rebuilding topology and performing final Network validation.
+- Added a Core network regression that constructs a PT with two distinct Bus
+  attachment identities, explicit A/B phase-domain nodes and two primary
+  SimpleWire leads; it serializes and deserializes the Network, then resolves
+  the PT association from the restored Network.
+- The test asserts that both external primary endpoints, both conductor roles
+  and the phase-to-phase arrangement survive the round-trip.
+- This is regression coverage only; the test has not been executed and does
+  not constitute verified runtime/save-reopen acceptance for a real project
+  package or SLD presentation layer.
+
+Files:
+- tests/core/network/test_voltage_instrument_measurement_association.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source committed and fetched back from GitHub.
+- Test not executed. No actual project-package save/reopen, GUI, transaction
+  or solver validation performed.
+- PR #1428 remains draft; issue #1384 remains open.
