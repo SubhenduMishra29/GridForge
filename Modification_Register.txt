@@ -11419,3 +11419,21 @@ Lifecycle correction:
 Verification:
 - Static source fetch-back only. No activation, project-switch, test or
   save/reopen execution performed.
+
+GridForge V2 — PT/CVT channel operating-state and pair uniqueness
+Date: 2026-12-02
+Issue: #1384 — OPEN
+
+Correction:
+- Reject PT/CVT voltage-channel authoring and activation when the canonical
+  instrument is out of service; an isolated or withdrawn instrument cannot
+  publish an available measurement source.
+- Enforce uniqueness on the complete unordered physical secondary pair.
+  Reversing source_terminal and secondary_terminal no longer bypasses the
+  duplicate-channel check and create a second channel for the same winding.
+- The check is scoped to the same canonical PT/CVT identity and exact pair;
+  it does not prohibit separate channels on distinct instruments.
+
+Verification:
+- Static source committed and fetched back. No tests, imports, GUI or
+  project activation were executed.
