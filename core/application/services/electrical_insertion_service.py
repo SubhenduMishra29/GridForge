@@ -108,6 +108,26 @@ class ElectricalInsertionService:
                 message=f"Equipment type {equipment_type!r} is not insertion-capable.",
                 details={"equipment_type": equipment_type},
             )
+        if contract.insertion_mode == "SHUNT_PRIMARY":
+            raise ValidationError(
+                code="SHUNT_INSTRUMENT_REQUIRES_ATTACHMENT",
+                message=(
+                    f"{equipment_type!r} primary terminals are shunt-connected; "
+                    "they cannot be inserted in series into a Simple Wire. "
+                    "Use the explicit voltage-transformer primary attachment workflow."
+                ),
+                details={
+                    "equipment_type": equipment_type,
+                    "insertion_mode": contract.insertion_mode,
+                    "required_terminal_mapping": contract.terminal_mapping,
+                },
+            )
+        if contract.insertion_mode not in {"SERIES", "SERIES_PRIMARY"}:
+            raise ValidationError(
+                code="UNSUPPORTED_INSERTION_MODE",
+                message=f"Unsupported insertion mode {contract.insertion_mode!r}.",
+                details={"equipment_type": equipment_type, "insertion_mode": contract.insertion_mode},
+            )
 
         connection_id = str(payload["connection_id"]).strip()
         if not connection_id:
