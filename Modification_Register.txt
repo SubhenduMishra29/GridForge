@@ -9825,3 +9825,39 @@ Thermal-model scope clarification:
   Thermal current calculation uses this state to suppress current for equipment
   that is actually out of service, rather than inferring conduction from current
   magnitude alone.
+
+
+GridForge V2 — Distributed conductor thermal model foundation
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/833-distributed-conductor-thermal-model
+Issue: #833
+
+Correction:
+- Added immutable axial thermal segment records. Every segment requires an
+  explicit length, initial temperature and local ambient/convection/solar
+  environment; no spatial weather or initial temperature is interpolated.
+- Added a distributed conductor profile requiring explicit axial thermal
+  conductivity and metallic cross-sectional area.
+- Added a finite-volume heat-balance integrator with segment-local Joule
+  heating, solar gain, convection and radiation, plus Fourier axial conduction
+  between adjacent segments. End boundaries are explicitly insulated.
+- Added a conservative bounded explicit integration step based on local thermal
+  capacity and conductance. Invalid geometry, material data, states and
+  non-physical temperatures are rejected.
+- Exported the new contracts from core.model.
+
+Integration boundary:
+- This is the physical Core model foundation only. The existing transient
+  solver still publishes the prior lumped per-branch temperature channel.
+  Segment profiles are not yet configured on PhysicalConductor, persisted in
+  project/study snapshots, integrated sample-by-sample, archived, or projected
+  to the Application playback read model.
+- Do not enable spatial thermal gradients in SLD playback until that end-to-end
+  segment profile/result contract is implemented. No synthetic interpolation
+  is permitted.
+
+Verification:
+- Source-level implementation review only. No tests, imports, numerical
+  thermal cases, CI or GUI playback acceptance were run.
+- Issue #833 remains OPEN.
