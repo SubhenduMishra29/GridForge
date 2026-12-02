@@ -970,8 +970,10 @@ class TransientResultPresentationReadModel:
             raise ValueError("Transient presentation display_policy is unsupported.")
         if self.display_policy == "exact" and source_indices != tuple(range(source_sample_count)):
             raise ValueError("Exact transient presentation must retain every source sample.")
-        if self.display_policy == "deterministic_downsample" and count >= source_sample_count:
-            raise ValueError("Deterministic down-sampling requires fewer displayed than source samples.")
+        if self.display_policy == "exact_window" and source_indices != tuple(range(window_start, window_end)):
+            raise ValueError("Exact transient windows must retain every source sample inside their declared bounds.")
+        if self.display_policy == "deterministic_downsample" and count >= window_end - window_start:
+            raise ValueError("Deterministic down-sampling requires fewer displayed than window source samples.")
         source_start = self.source_time_start_s
         source_end = self.source_time_end_s
         if source_start is None and times:
@@ -985,6 +987,11 @@ class TransientResultPresentationReadModel:
             source_end = float(source_end)
             if not math.isfinite(source_start) or not math.isfinite(source_end) or source_end < source_start:
                 raise ValueError("Transient source time bounds must be finite and ordered.")
+            if times and (
+                times[0] < source_start - 1e-12
+                or times[-1] > source_end + 1e-12
+            ):
+                raise ValueError("Displayed transient times must remain within the authoritative source time bounds.")
         signals = tuple(self.signals)
         if not all(isinstance(signal, TransientSignalReadModel) for signal in signals):
             raise TypeError("Transient presentation signals must be TransientSignalReadModel values.")
