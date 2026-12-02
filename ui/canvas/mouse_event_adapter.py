@@ -130,7 +130,6 @@ class MouseEventAdapter:
             return mapper(to_point())
         return mapper(position)
 
-
     def _scene_radius_for_viewport_pixels(self, position: Any, pixels: float) -> float:
         """Convert a device-independent viewport-pixel radius to scene units."""
         radius = float(pixels)
@@ -223,7 +222,12 @@ class MouseEventAdapter:
         object_id = getattr(item, "object_id", None)
         terminal_kind = getattr(item, "terminal_selection_kind", None)
         if terminal_kind is not None:
-            return CanvasHitTarget.terminal(object_id, str(terminal_kind))
+            return CanvasHitTarget.terminal(
+                object_id, str(terminal_kind),
+                equipment_id=getattr(item, "equipment_id", None),
+                terminal_id=getattr(item, "terminal_id", None),
+                terminal_role=getattr(item, "terminal_role", None),
+            )
         connection_kind = str(getattr(item, "connection_kind", "") or "").upper()
         resolver = getattr(item, "insertion_target", None)
         if connection_kind == "SIMPLE_WIRE" and callable(resolver):
