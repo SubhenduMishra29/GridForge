@@ -9825,3 +9825,39 @@ Thermal-model scope clarification:
   Thermal current calculation uses this state to suppress current for equipment
   that is actually out of service, rather than inferring conduction from current
   magnitude alone.
+
+
+GridForge V2 — Study Result archive schema and timestamp integrity correction
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: fix/1353-1354-study-result-archive-contract
+Issues: #1353, #1354
+
+Corrections applied:
+- Aligned the archive reader's supported schema range with the current schema-v8
+  writer. Versions 1 through 8 are accepted; version 0, malformed versions and
+  future versions remain fail-closed.
+- Retained explicit version-gated decoding behavior: v2 transient/event tags,
+  v3 event transitions, v4 discontinuities, v5 study extensions, v6 sample-
+  aligned branch-current/switch-state channels, v7 conductor-temperature
+  channels and v8 equipment service-state channels. Historical defaults are
+  supplied only for fields introduced after the record's schema version.
+- Added persistence-boundary ISO-8601 timestamp validation. The original JSON
+  value must be a non-empty string containing a date and time and parse as an
+  ISO-8601 datetime; arbitrary values are no longer string-coerced.
+- Preserved historical naive ISO timestamps because the Application read
+  projection explicitly interprets them as UTC. Current writes remain aware UTC.
+- Load and verification share the same _read validation path. Verification
+  reports malformed timestamp records in invalid_records rather than counting
+  them as valid.
+
+Architecture:
+- Archive schema, checksum, timestamp and migration rules remain owned by Core
+  Persistence. Application continues to project validated detached records.
+- No thermal-model work is included; thermal implementation remains deferred.
+
+Verification boundary:
+- Source-level correction and fetch-back review only. No tests, imports, CI,
+  archive round-trip, malformed-record runtime case or GUI checks were run.
+- Issues #1353 and #1354 remain open until the reconciled correction is merged
+  into main. This register entry does not claim issue closure.
