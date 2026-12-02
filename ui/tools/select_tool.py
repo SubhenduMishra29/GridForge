@@ -18,6 +18,7 @@ from core.application.services.insertion_contract import INSERTION_CONTRACTS
 from .electrical_insertion_tool import ElectricalInsertionTool
 from ui.core.qt import QPointF, QRectF, QPainterPath
 from ui.canvas.canvas_hit import CanvasHitKind, CanvasHitTarget
+from ui.sld.items.sld_connection_item import SLDConnectionItem
 from .tool_base import ToolBase
 from .tool_settings import ToolSettings
 
@@ -566,12 +567,7 @@ class SelectTool(ToolBase):
             # many segment/label wrappers the renderer has realized.
             core_id = getattr(item, "core_connection_id", None)
             draft_id = getattr(item, "draft_connection_id", None)
-            is_connection = (
-                core_id is not None or draft_id is not None
-                or getattr(item, "connection_kind", None) is not None
-                or (getattr(item, "source_node_id", None) is not None
-                    and getattr(item, "target_node_id", None) is not None)
-            )
+            is_connection = isinstance(item, SLDConnectionItem)
             if is_connection:
                 if not include_connections:
                     continue
