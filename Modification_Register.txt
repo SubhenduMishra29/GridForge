@@ -10036,3 +10036,32 @@ Verification boundary:
 - Source-level implementation and fetch-back review only.
 - No tests, imports, CI, array round-trip, correctly re-checksummed malformed
   archive cases, or runtime load/verify/list/comparison/export checks ran.
+
+
+
+GridForge V2 — Strict archived Study Result identity decoding
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: fix/1360-strict-archived-study-type
+Issue: #1360
+
+Correction:
+- Persisted study_type must already be a non-empty string; no str() coercion.
+- Persisted status must be one of the supported string states; message must
+  already be a string.
+- Study identity must be a non-empty UUID string and is parsed without
+  coercing arbitrary JSON values.
+- Source revision must be an object with exactly the four canonical revision
+  counters; each counter must be a non-boolean, non-negative integer.
+- Existing project identity and activation-generation validation is retained.
+- All checks occur in the shared archive _read path used by verify/load/list
+  and downstream archive consumers.
+
+Architecture:
+- The persistence boundary validates original JSON types before constructing
+  the immutable Application StudyResult. No compatibility coercion is added.
+
+Verification boundary:
+- Source-level implementation and fetch-back review only.
+- No tests, imports, CI, correctly re-checksummed malformed-record cases,
+  archive round-trip, or runtime verify/load/list/comparison/export checks ran.
