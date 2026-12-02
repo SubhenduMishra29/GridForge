@@ -261,6 +261,8 @@ def _validate_transient_input_manifest(provenance: Any) -> None:
         transitions = operating_point["pv_to_pq_transitions"]
         if not isinstance(transitions, (tuple, list)) or any(not isinstance(item, Mapping) for item in transitions):
             raise StudyResultArchiveError("Transient PV-to-PQ transition evidence must be a sequence of objects.")
+        for item in transitions:
+            validate_evidence_mapping(item, field_name="PV-to-PQ transition evidence")
 
         require_number(operating_point["base_mva"], field_name="base MVA", positive=True)
         require_number(operating_point["nominal_frequency_hz"], field_name="nominal frequency", positive=True)
@@ -313,7 +315,9 @@ def _validate_transient_input_manifest(provenance: Any) -> None:
             event_time = require_number(event["time"], field_name="event time")
             if event_time < 0.0 or event_time < start or event_time > end:
                 raise StudyResultArchiveError("Transient event time lies outside the simulation window.")
-            priority = require_int(event["priority"], minimum=-(2**63), field_name="event priority")
+            priority = event["priority"]
+            if isinstance(priority, bool) or not isinstance(priority, int):
+                raise StudyResultArchiveError("Transient event priority must be an integer.")
             if type(event["enabled"]) is not bool:
                 raise StudyResultArchiveError("Transient event enabled state must be boolean.")
             if not isinstance(event["description"], str) or not isinstance(event["metadata"], Mapping):
