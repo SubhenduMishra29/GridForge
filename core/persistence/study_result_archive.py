@@ -47,7 +47,7 @@ from core.solver.short_circuit.result import (
 
 
 ARCHIVE_FORMAT = "GridForgeStudyResult"
-ARCHIVE_SCHEMA_VERSION = 7
+ARCHIVE_SCHEMA_VERSION = 8
 
 
 class StudyResultArchiveError(RuntimeError):
@@ -456,6 +456,8 @@ def _decode_value(value: Any, *, schema_version: int = 1) -> Any:
             if result_type is None:
                 raise StudyResultArchiveError("Persisted solver result type is not allowlisted.")
             allowed_fields = {item.name for item in fields(result_type)}
+            if result_type is AlgebraicNetworkSolution and schema_version < 8:
+                decoded_fields.setdefault("equipment_states", {})
             if result_type is TransientStabilityResult:
                 if schema_version < 4:
                     decoded_fields.setdefault("discontinuities", ())
