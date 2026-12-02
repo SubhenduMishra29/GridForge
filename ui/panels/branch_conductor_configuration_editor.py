@@ -14,7 +14,7 @@ from enum import Enum
 from typing import Any
 
 from ui.core.qt import (
-    QCheckBox, QFormLayout, QGroupBox, QLabel, QLineEdit, QMessageBox,
+    QCheckBox, QComboBox, QFormLayout, QGroupBox, QLabel, QLineEdit,
     QPushButton, QPlainTextEdit, QTableWidget, QTableWidgetItem,
     QVBoxLayout, QWidget,
 )
@@ -67,17 +67,33 @@ class BranchConductorConfigurationEditor(QWidget):
         self._controls["length_km"].setPlaceholderText("Positive physical route length")
         form.addRow("Physical route length (km)", self._controls["length_km"])
 
-        self._controls["conductors"] = QPlainTextEdit(self)
-        self._controls["conductors"].setObjectName("BranchConductor_conductors")
-        self._controls["conductors"].setToolTip(
-            "JSON array of physical conductor records: conductor_id, role, designation, material, cross_section_mm2, rated_current_a, optional thermal_parameters"
+        self._controls["conductors"] = QTableWidget(self)
+        self._controls["conductors"].setObjectName("BranchConductorInventoryGrid")
+        self._controls["conductors"].setColumnCount(6)
+        self._controls["conductors"].setHorizontalHeaderLabels(
+            ["Conductor ID", "Role", "Designation", "Material", "Cross-section (mm²)", "Rated current (A)"]
         )
-        self._controls["conductors"].setPlaceholderText(
-            '[{"conductor_id":"A","role":"A","designation":"Phase A","material":"copper","cross_section_mm2":...,"rated_current_a":...}]'
-        )
-        self._controls["conductors"].setMinimumHeight(90)
-        self._controls["conductors"].setMaximumHeight(150)
+        self._controls["conductors"].setMinimumHeight(150)
         form.addRow("Ordered physical conductor inventory", self._controls["conductors"])
+        inventory_actions = QWidget(self)
+        inventory_actions_layout = QVBoxLayout(inventory_actions)
+        inventory_actions_layout.setContentsMargins(0, 0, 0, 0)
+        self._add_conductor = QPushButton("Add Conductor", inventory_actions)
+        self._add_conductor.setObjectName("AddPhysicalConductorRow")
+        self._remove_conductor = QPushButton("Remove Selected Conductor", inventory_actions)
+        self._remove_conductor.setObjectName("RemovePhysicalConductorRow")
+        self._add_conductor.clicked.connect(self._add_conductor_row)
+        self._remove_conductor.clicked.connect(self._remove_conductor_row)
+        inventory_actions_layout.addWidget(self._add_conductor)
+        inventory_actions_layout.addWidget(self._remove_conductor)
+        form.addRow(inventory_actions)
+        self._controls["thermal_parameters"] = QPlainTextEdit(self)
+        self._controls["thermal_parameters"].setObjectName("BranchConductor_thermal_parameters")
+        self._controls["thermal_parameters"].setPlaceholderText(
+            "Optional JSON object keyed by conductor ID; each value must contain the complete Core thermal parameter set."
+        )
+        self._controls["thermal_parameters"].setMaximumHeight(90)
+        form.addRow("Optional explicit thermal parameters by conductor ID", self._controls["thermal_parameters"])
 
         self._controls["matrix_conductor_ids"] = QPlainTextEdit(self)
         self._controls["matrix_conductor_ids"].setObjectName("BranchConductor_matrix_conductor_ids")
@@ -126,6 +142,96 @@ class BranchConductorConfigurationEditor(QWidget):
 
     def bind_application(self, application: Any) -> None:
         self._editor = EngineeringParameterEditor(application)
+
+    def _add_conductor_row(self) -> None:
+        table = self._controls["conductors"]
+        row = table.rowCount()
+        table.insertRow(row)
+        for column in (0, 2, 4, 5):
+            table.setItem(row, column, QTableWidgetItem(""))
+        role = QComboBox(table)
+        role.addItems(["A", "B", "C", "N", "PE", "SHIELD", "PILOT", "OTHER"])
+        table.setCellWidget(row, 1, role)
+        material = QComboBox(table)
+        material.addItems(["", "COPPER", "ALUMINIUM", "ALUMINIUM_ALLOY", "STEEL", "OTHER"])
+        table.setCellWidget(row, 3, material)
+
+    def _remove_conductor_row(self) -> None:
+        table = self._controls["conductors"]
+        row = table.currentRow()
+        if row >= 0:
+            table.removeRow(row)
+
+    def _load_conductor_inventory(self, conductors: Any) -> None:
+        table = self._controls["conductors"]
+        table.setRowCount(0)
+        for conductor in conductors or ():
+            if not isinstance(conductor, Mapping):
+                raise ValueError("Physical conductor inventory contains a non-mapping record.")
+            self._add_conductor_row()
+            row = table.rowCount() - 1
+            values = (
+                conductor.get("conductor_id", ""),
+                conductor.get("role", "OTHER"),
+                conductor.get("designation", ""),
+                conductor.get("material") or "",
+                conductor.get("cross_section_mm2"),
+                conductor.get("rated_current_a"),
+            )
+            for column in (0, 2, 4, 5):
+                value = values[column]
+                table.setItem(row, column, QTableWidgetItem("" if value is None else str(value)))
+            table.cellWidget(row, 1).setCurrentText(str(values[1]))
+            table.cellWidget(row, 3).setCurrentText(str(values[3]))
+
+    def _read_conductor_inventory(self) -> list[dict[str, Any]]:
+        table = self._controls["conductors"]
+        if table.rowCount() == 0:
+            raise ValueError("At least one physical conductor row is required.")
+        try:
+            thermal_raw = self._controls["thermal_parameters"].toPlainText().strip()
+            thermal_by_id = json.loads(thermal_raw) if thermal_raw else {}
+        except json.JSONDecodeError as exc:
+            raise ValueError(
+                f"Thermal parameter JSON is invalid at line {exc.lineno}, column {exc.colno}."
+            ) from exc
+        if not isinstance(thermal_by_id, Mapping):
+            raise ValueError("Thermal parameters must be a JSON object keyed by conductor ID.")
+        conductors: list[dict[str, Any]] = []
+        identities: set[str] = set()
+        for row in range(table.rowCount()):
+            def cell(column: int) -> str:
+                item = table.item(row, column)
+                return item.text().strip() if item is not None else ""
+            conductor_id = cell(0)
+            if not conductor_id or conductor_id in identities:
+                raise ValueError("Every physical conductor requires a unique, non-empty ID.")
+            identities.add(conductor_id)
+            record: dict[str, Any] = {
+                "conductor_id": conductor_id,
+                "role": table.cellWidget(row, 1).currentText(),
+                "designation": cell(2),
+                "material": table.cellWidget(row, 3).currentText() or None,
+            }
+            for column, field in ((4, "cross_section_mm2"), (5, "rated_current_a")):
+                raw = cell(column)
+                if raw:
+                    try:
+                        value = float(raw)
+                    except ValueError as exc:
+                        raise ValueError(f"{field} for conductor {conductor_id} must be numeric.") from exc
+                    if not math.isfinite(value) or value <= 0:
+                        raise ValueError(f"{field} for conductor {conductor_id} must be finite and positive.")
+                    record[field] = value
+                else:
+                    record[field] = None
+            if conductor_id in thermal_by_id:
+                record["thermal_parameters"] = thermal_by_id[conductor_id]
+            conductors.append(record)
+        unknown = set(thermal_by_id) - identities
+        if unknown:
+            raise ValueError("Thermal parameters reference unknown conductor IDs: " + ", ".join(sorted(str(x) for x in unknown)))
+        return conductors
 
     def _set_shunt_enabled(self, enabled: bool) -> None:
         self._shunt_grid.setEnabled(bool(enabled))
@@ -177,26 +283,8 @@ class BranchConductorConfigurationEditor(QWidget):
             identities = self._read_matrix_ids(
                 self._controls["matrix_conductor_ids"].toPlainText().strip()
             )
-            conductors_raw = self._controls["conductors"].toPlainText().strip()
-            try:
-                conductors = json.loads(conductors_raw)
-            except json.JSONDecodeError as exc:
-                raise ValueError(
-                    f"Conductor inventory contains invalid JSON at line {exc.lineno}, column {exc.colno}."
-                ) from exc
-            if not isinstance(conductors, list) or not conductors:
-                raise ValueError("Enter the physical conductor inventory before building the matrix grids.")
-            conductor_ids = [
-                item.get("conductor_id")
-                for item in conductors
-                if isinstance(item, Mapping)
-            ]
-            if len(conductor_ids) != len(conductors) or any(
-                not isinstance(value, str) or not value.strip() for value in conductor_ids
-            ):
-                raise ValueError("Every physical conductor requires a non-empty conductor_id.")
-            if len(set(conductor_ids)) != len(conductor_ids):
-                raise ValueError("Physical conductor IDs must be unique.")
+            conductors = self._read_conductor_inventory()
+            conductor_ids = [item["conductor_id"] for item in conductors]
             missing = [identity for identity in identities if identity not in conductor_ids]
             if missing:
                 raise ValueError(
@@ -270,7 +358,8 @@ class BranchConductorConfigurationEditor(QWidget):
         configuration = attributes.get("conductor_system_configuration")
         if configuration is None:
             self._controls["length_km"].clear()
-            self._controls["conductors"].clear()
+            self._controls["conductors"].setRowCount(0)
+            self._controls["thermal_parameters"].clear()
             self._controls["matrix_conductor_ids"].clear()
             self._controls["source_reference"].clear()
             self._series_grid.clear()
@@ -289,8 +378,14 @@ class BranchConductorConfigurationEditor(QWidget):
         self._controls["length_km"].setText(
             "" if config.get("length_km") is None else str(config.get("length_km"))
         )
-        self._controls["conductors"].setPlainText(
-            json.dumps(config.get("conductors") or [], indent=2)
+        self._load_conductor_inventory(config.get("conductors") or [])
+        thermal_by_id = {
+            item["conductor_id"]: item["thermal_parameters"]
+            for item in (config.get("conductors") or [])
+            if isinstance(item, Mapping) and item.get("thermal_parameters") is not None
+        }
+        self._controls["thermal_parameters"].setPlainText(
+            json.dumps(thermal_by_id, indent=2) if thermal_by_id else ""
         )
         self._controls["matrix_conductor_ids"].setPlainText(
             json.dumps(config.get("matrix_conductor_ids") or [], indent=2)
@@ -318,15 +413,7 @@ class BranchConductorConfigurationEditor(QWidget):
             length_km = float(raw_length)
             if not math.isfinite(length_km) or length_km <= 0:
                 raise ValueError("Physical route length must be a finite positive number.")
-            raw_conductors = self._controls["conductors"].toPlainText().strip()
-            try:
-                conductors = json.loads(raw_conductors)
-            except json.JSONDecodeError as exc:
-                raise ValueError(
-                    f"Conductor inventory contains invalid JSON at line {exc.lineno}, column {exc.colno}."
-                ) from exc
-            if not isinstance(conductors, list) or not conductors:
-                raise ValueError("At least one explicit physical conductor record is required.")
+            conductors = self._read_conductor_inventory()
             matrix_ids = self._read_matrix_ids(
                 self._controls["matrix_conductor_ids"].toPlainText().strip()
             )
