@@ -10769,3 +10769,21 @@ PR #1398 reconciliation checkpoint — 2026-12-02
 - PR #1398 remains open and draft; GitHub reports mergeable. No merge or issue
   closure is authorized by this checkpoint because runtime, persistence and
   engineering study acceptance have not been performed.
+
+
+Network-wide Line/Cable study-data aggregation — 2026-12-02
+- Added the Core analysis aggregation entry point
+  assess_network_line_cable_study_applicability(network, study_id).
+- Aggregates deterministic equipment-local findings for all registered Lines
+  and Cables by study family, ordered by equipment type and ID.
+- Reports active/total branch counts, blocked/ready/not-applicable finding
+  counts, equipment-specific findings and an explicit equipment-data scope.
+- Whole-study readiness is always reported as NOT_ASSESSED; topology, Bus
+  voltage-base compatibility, study base, sources, fault connections,
+  non-Line/Cable equipment and solver support remain with the authoritative
+  study-preparation workflow.
+- Out-of-service branches remain NOT_APPLICABLE and are not converted into
+  missing physical-shunt blockers.
+- No model mutation, parameter inference, solver preparation or UI claim is
+  introduced. Static source reconciliation only; no imports, tests, runtime,
+  GUI, persistence or study execution performed.
