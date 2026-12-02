@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
+from bisect import bisect_left
 from collections.abc import Mapping
 from dataclasses import dataclass, fields, is_dataclass
 from enum import Enum
@@ -953,12 +954,76 @@ class StudyReadService:
         )
 
     @staticmethod
+    def _select_transient_sample_indices(
+        time_source: Any,
+        discontinuities: Any,
+        *,
+        start_index: int,
+        end_index: int,
+        max_display_samples: int | None,
+    ) -> tuple[int, ...]:
+        count = end_index - start_index
+        if max_display_samples is None:
+            return tuple(range(start_index, end_index))
+        if (
+            isinstance(max_display_samples, bool)
+            or not isinstance(max_display_samples, int)
+            or max_display_samples <= 0
+        ):
+            raise ValueError("max_display_samples must be a positive integer or None.")
+        if count <= max_display_samples:
+            return tuple(range(start_index, end_index))
+        pinned = {start_index, end_index - 1}
+        for record in discontinuities or ():
+            boundary_time = getattr(record, "time", None)
+            if boundary_time is None or not math.isfinite(float(boundary_time)):
+                continue
+            if count == 0:
+                continue
+            position = bisect_left(time_source, float(boundary_time), start_index, end_index)
+            candidates = [
+                candidate for candidate in (position - 1, position)
+                if start_index <= candidate < end_index
+            ]
+            if candidates:
+                nearest = min(
+                    candidates,
+                    key=lambda candidate: abs(float(time_source[candidate]) - float(boundary_time)),
+                )
+                pinned.add(nearest)
+        if len(pinned) > max_display_samples:
+            raise ValueError(
+                "The requested transient display bound is smaller than the number of "
+                "required trajectory endpoints and event-discontinuity anchors."
+            )
+        selected = set(pinned)
+        slots = max_display_samples - len(selected)
+        if slots:
+            span = max(0, count - 1)
+            for index in range(slots):
+                candidate = (
+                    start_index
+                    if slots == 1
+                    else start_index + round(index * span / (slots - 1))
+                )
+                selected.add(candidate)
+            if len(selected) < max_display_samples:
+                for candidate in range(start_index, end_index):
+                    selected.add(candidate)
+                    if len(selected) >= max_display_samples:
+                        break
+        return tuple(sorted(selected))
+
+    @staticmethod
     def _transient_presentation(
         row: Any,
         *,
         historical: bool,
         record_id: UUID | None = None,
         saved_at: str | None = None,
+        sample_start_index: int = 0,
+        sample_end_index: int | None = None,
+        max_display_samples: int | None = 2000,
     ) -> TransientResultPresentationReadModel | None:
         value = getattr(row, "value", None)
         transient_fields: Mapping[str, Any] | None = None
@@ -990,16 +1055,58 @@ class StudyReadService:
         else:
             return None
 
-        time_s = tuple(float(item) for item in transient_fields.get("time", ()))
+        time_source = transient_fields.get("time", ())
         raw_states = transient_fields.get("states", ())
-        voltage_samples = tuple(dict(sample) for sample in transient_fields.get("terminal_voltages", ()))
-        power_samples = tuple(dict(sample) for sample in transient_fields.get("electrical_powers", ()))
-        branch_current_samples = tuple(dict(sample) for sample in transient_fields.get("branch_currents", ()))
-        switch_state_samples = tuple(dict(sample) for sample in transient_fields.get("switch_states", ()))
-        switch_availability_samples = tuple(dict(sample) for sample in transient_fields.get("switch_availability_states", ()))
-        conductor_temperature_samples = tuple(dict(sample) for sample in transient_fields.get("conductor_temperatures", ()))
-        sample_count = len(time_s)
-        source_indices = tuple(range(sample_count))
+        voltage_source = transient_fields.get("terminal_voltages", ())
+        power_source = transient_fields.get("electrical_powers", ())
+        branch_current_source = transient_fields.get("branch_currents", ())
+        switch_state_source = transient_fields.get("switch_states", ())
+        switch_availability_source = transient_fields.get("switch_availability_states", ())
+        conductor_temperature_source = transient_fields.get("conductor_temperatures", ())
+        raw_discontinuities = transient_fields.get("discontinuities", ())
+        source_sample_count = len(time_source)
+        if (
+            isinstance(sample_start_index, bool)
+            or not isinstance(sample_start_index, int)
+            or sample_start_index < 0
+            or sample_start_index > source_sample_count
+        ):
+            raise ValueError("Transient sample_start_index is outside the authoritative trajectory.")
+        sample_end = source_sample_count if sample_end_index is None else sample_end_index
+        if (
+            isinstance(sample_end, bool)
+            or not isinstance(sample_end, int)
+            or sample_end < sample_start_index
+            or sample_end > source_sample_count
+        ):
+            raise ValueError("Transient sample_end_index is outside the authoritative trajectory.")
+        if sample_end - sample_start_index > 10000 and max_display_samples is None:
+            raise ValueError("Exact transient sample windows are limited to 10000 source samples per query.")
+        previous_time = None
+        for source_index in range(source_sample_count):
+            source_time = float(time_source[source_index])
+            if not math.isfinite(source_time) or (
+                previous_time is not None and source_time <= previous_time
+            ):
+                raise ValueError("Transient source time samples must be finite and strictly increasing.")
+            previous_time = source_time
+        source_time_start = None if source_sample_count == 0 else float(time_source[0])
+        source_time_end = None if source_sample_count == 0 else float(time_source[-1])
+        source_indices = ReadService._select_transient_sample_indices(
+            time_source,
+            raw_discontinuities,
+            start_index=sample_start_index,
+            end_index=sample_end,
+            max_display_samples=max_display_samples,
+        )
+        time_s = tuple(float(time_source[index]) for index in source_indices)
+        voltage_samples = tuple(dict(voltage_source[index]) for index in source_indices)
+        power_samples = tuple(dict(power_source[index]) for index in source_indices)
+        branch_current_samples = tuple(dict(branch_current_source[index]) for index in source_indices)
+        switch_state_samples = tuple(dict(switch_state_source[index]) for index in source_indices)
+        switch_availability_samples = tuple(dict(switch_availability_source[index]) for index in source_indices)
+        conductor_temperature_samples = tuple(dict(conductor_temperature_source[index]) for index in source_indices)
+        display_sample_count = len(source_indices)
         signals: list[TransientSignalReadModel] = []
 
         # State column labels are authored by the solver from its global
