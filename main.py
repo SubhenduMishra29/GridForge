@@ -83,6 +83,7 @@ from core.application.commands.sld_commands import (
     SetSLDNodeTransformsCommand,
 )
 from core.application.commands.model_commands import CREATE_BUS, CreateBusCommand, CreateTransformerCommand
+from core.application.commands.equipment_deletion import supports_equipment_delete
 from core.application.commands.breaker_commands import CreateBreakerCommand
 from core.application.commands.simple_wire_commands import CREATE_SIMPLE_WIRE
 from core.application.commands.draft_commands import PasteDraftSelectionCommand
@@ -802,7 +803,7 @@ def _build_application_impl(
             element = _find_network_element(selected_id)
             if element is not None:
                 element_type = str(element.element_type).strip().lower()
-                if element_type not in {"bus", "transformer", "breaker"}:
+                if not supports_equipment_delete(element_type):
                     return False
                 if operation == "copy" and _find_sld_node(selected_id) is None:
                     return False
@@ -855,7 +856,7 @@ def _build_application_impl(
             node = _find_sld_node(selected_id)
             if node is not None and getattr(node, "equipment_id", None) is not None:
                 element = _find_network_element(node.equipment_id)
-                if element is None or str(element.element_type).strip().lower() not in {"bus", "transformer", "breaker"}:
+                if element is None or not supports_equipment_delete(element.element_type):
                     return False
                 if operation == "copy" and str(element.element_type).strip().lower() == "transformer":
                     read_model = gridforge_application.read_element(
