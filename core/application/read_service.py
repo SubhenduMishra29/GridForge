@@ -1092,7 +1092,41 @@ class StudyReadService:
             previous_time = source_time
         source_time_start = None if source_sample_count == 0 else float(time_source[0])
         source_time_end = None if source_sample_count == 0 else float(time_source[-1])
-        source_indices = ReadService._select_transient_sample_indices(
+        sample_count = source_sample_count
+        if len(raw_states) != sample_count:
+            raise ValueError("Transient time and state sample counts must match exactly.")
+        if len(voltage_source) != sample_count or len(power_source) != sample_count:
+            raise ValueError("Transient time, voltage and electrical-power sample counts must match exactly.")
+        for channel_name, channel_source in (
+            ("branch-current", branch_current_source),
+            ("switch-state", switch_state_source),
+            ("switch-availability", switch_availability_source),
+            ("conductor-temperature", conductor_temperature_source),
+        ):
+            if channel_source and len(channel_source) != sample_count:
+                raise ValueError(f"Transient time and {channel_name} sample counts must match exactly.")
+
+        def validate_mapping_identity(channel_name: str, channel_source: Any) -> None:
+            if not channel_source or sample_count == 0:
+                return
+            expected_identity = set(channel_source[0])
+            for source_index in range(sample_count):
+                if set(channel_source[source_index]) != expected_identity:
+                    raise ValueError(
+                        f"Transient {channel_name} identities changed at source sample {source_index}."
+                    )
+
+        for channel_name, channel_source in (
+            ("terminal-voltage", voltage_source),
+            ("electrical-power", power_source),
+            ("branch-current", branch_current_source),
+            ("switch-state", switch_state_source),
+            ("switch-availability", switch_availability_source),
+            ("conductor-temperature", conductor_temperature_source),
+        ):
+            validate_mapping_identity(channel_name, channel_source)
+
+        source_indices = StudyReadService._select_transient_sample_indices(
             time_source,
             raw_discontinuities,
             start_index=sample_start_index,
