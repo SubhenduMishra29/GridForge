@@ -10422,3 +10422,43 @@ Verification boundary:
 - Static source inspection and fetch-back only.
 - No tests, imports, GUI/runtime, transaction rollback/undo/redo, save/reopen,
   or study execution were run. This phase is not issue closure.
+
+
+GridForge V2 — Explicit PT/CVT shunt-primary attachment command
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: feat/1384-pt-cvt-shunt-attachment-command
+Issue: #1384 — Application-side shunt attachment tranche; issue remains open
+Priority: CRITICAL — correct CT series / PT-CVT shunt topology
+
+Implementation:
+- Adds immutable AttachVoltageInstrumentShuntCommand with two canonical,
+  explicit EndpointReference values, symbol position, orientation, layer and
+  explicit instrument nameplate parameters.
+- Adds Application-side PT/CVT shunt attachment handler using existing
+  PT/CVT create commands and the SimpleWire connection command.
+- Resolves both endpoints and validates both prospective primary-terminal
+  compatibility pairs before creating the instrument or either lead.
+- Requires explicit PT primary/secondary voltage, and CVT primary/secondary
+  voltage, frequency and polarity. No silent nameplate defaults are accepted
+  by this dedicated insertion path.
+- Creates separate primary lead connections from PT primary_a/primary_b or
+  CVT H1/H2 to the selected endpoints.
+- Does not remove, split or replace any existing feeder SimpleWire.
+- Verifies terminal endpoint identity, both new connection identities and Core
+  network/connectivity validation before transaction commit.
+- Adds SLD pre-commit projection of the instrument node and its two primary
+  lead connections. Projection changes share the parent transaction for undo
+  and rollback.
+
+Remaining work before #1384 can close:
+- Add the engineer-facing two-endpoint shunt placement interaction and preview.
+- Add phase/neutral/earth/ground reference semantics and validate the selected
+  endpoint arrangement against the PT/CVT primary connection mode.
+- Verify SLD save/reopen, undo/redo, topology persistence and study results.
+- Add and run topology regression checks; no issue closure until the complete
+  workflow is integrated and reconciled in main.
+
+Verification boundary:
+- Static source inspection only. No tests, imports, Qt runtime, command
+  execution, transaction rollback, save/reopen or solver execution performed.
