@@ -236,16 +236,21 @@ class ConnectivityStore:
         ):
             raise ConnectivityError("Duplicate Simple Wire relationship.")
 
-        # Terminal and Bus-attachment endpoints each represent one connection
-        # slot; junctions intentionally permit multiple incident wires.
+        # Equipment terminals are single-connection endpoints. A Bus
+        # attachment, however, is a point on a continuous common conductor:
+        # multiple independent branches (including Bus-to-Bus ties) may meet
+        # at that same attachment. Treating it as a single-use terminal made
+        # the first Bus-to-Bus wire consume the only usable connection at that
+        # physical point and prevented additional Bus links.
+        #
+        # Keep terminal exclusivity unchanged; Bus attachment incidence is
+        # intentionally multi-valued in _endpoint_index, just like a junction.
         for endpoint in (endpoint_a, endpoint_b):
-            if (endpoint.is_terminal or endpoint.is_bus) and self.connections_for_endpoint(endpoint):
-                label = (
-                    f"Terminal {endpoint.terminal_reference}"
-                    if endpoint.is_terminal
-                    else f"Bus attachment {endpoint.bus_reference.object_id}:{endpoint.bus_reference.attachment_id}"
+            if endpoint.is_terminal and self.connections_for_endpoint(endpoint):
+                label = f"Terminal {endpoint.terminal_reference}"
+                raise ConnectivityError(
+                    f"{label} already participates in a Simple Wire relationship."
                 )
-                raise ConnectivityError(f"{label} already participates in a Simple Wire relationship.")
 
         # All validation/index preconditions have succeeded before mutation.
         self._connections[connection.connection_id] = connection
