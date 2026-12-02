@@ -6,7 +6,11 @@ activation provenance, without modifying the canonical .gridforge package.
 
 Schema v1 remains readable with its historical generic-dataclass mapping
 semantics. Schema v2 adds allowlisted transient result/event reconstruction;
-schema v3 adds typed detached event-transition reconstruction, schema v4 adds typed discontinuities, schema v5 adds typed study extensions, and schema v6 adds sample-aligned transient branch-current and switch-state channels.
+schema v3 adds typed detached event-transition reconstruction, schema v4 adds
+typed discontinuities, schema v5 adds typed study extensions, schema v6 adds
+sample-aligned transient branch-current and switch-state channels, schema v7
+adds conductor-temperature channels, and schema v8 adds per-sample equipment
+service states. Each schema version has an explicit decoder compatibility rule.
 """
 
 from __future__ import annotations
@@ -54,6 +58,24 @@ class StudyResultArchiveError(RuntimeError):
     """Raised when a Study Result archive cannot be written or restored."""
 
 
+def _validate_saved_at(value: Any) -> str:
+    """Validate the persisted ISO-8601 timestamp without coercing its JSON type.
+
+    Naive ISO timestamps remain accepted for historical compatibility; the
+    Application read projection interprets them as UTC. New writes are always
+    timezone-aware UTC timestamps.
+    """
+    if not isinstance(value, str) or not value.strip():
+        raise StudyResultArchiveError("Study Result saved_at must be a non-empty ISO-8601 timestamp string.")
+    if len(value) < 19 or value[10:11] not in {"T", "t", " "}:
+        raise StudyResultArchiveError("Study Result saved_at must include an ISO-8601 date and time.")
+    try:
+        datetime.fromisoformat(value.replace("Z", "+00:00").replace("z", "+00:00"))
+    except ValueError as exc:
+        raise StudyResultArchiveError("Study Result saved_at is not a valid ISO-8601 timestamp.") from exc
+    return value
+
+
 class StudyResultArchiveCommitUncertain(StudyResultArchiveError):
     """The record was atomically published, but directory durability is uncertain."""
 
@@ -80,8 +102,7 @@ class ArchivedStudyResult:
     def __post_init__(self) -> None:
         if not isinstance(self.record_id, UUID):
             raise TypeError("record_id must be a UUID.")
-        if not isinstance(self.saved_at, str) or not self.saved_at.strip():
-            raise ValueError("saved_at must be a non-empty ISO timestamp.")
+        _validate_saved_at(self.saved_at)
         if not isinstance(self.result, StudyResult):
             raise TypeError("result must be a StudyResult.")
 
@@ -647,10 +668,16 @@ class StudyResultArchive:
             if envelope.get("format") != ARCHIVE_FORMAT:
                 raise StudyResultArchiveError("Unsupported Study Result archive format.")
             schema_version = envelope.get("schema_version")
-            if isinstance(schema_version, bool) or not isinstance(schema_version, int) or schema_version not in {1, 2, 3, 4, 5}:
+            if (
+                isinstance(schema_version, bool)
+                or not isinstance(schema_version, int)
+                or schema_version < 1
+                or schema_version > ARCHIVE_SCHEMA_VERSION
+            ):
                 raise StudyResultArchiveError(
                     f"Unsupported Study Result archive schema: {schema_version!r}."
                 )
+            saved_at = _validate_saved_at(envelope.get("saved_at"))
             payload = envelope.get("payload")
             if not isinstance(payload, Mapping):
                 raise StudyResultArchiveError("Study Result archive payload must be an object.")
@@ -708,7 +735,7 @@ class StudyResultArchive:
                 raise StudyResultArchiveError("Study Result archive directory does not match activation provenance.")
             return ArchivedStudyResult(
                 record_id=record_id,
-                saved_at=str(envelope["saved_at"]),
+                saved_at=saved_at,
                 result=result,
             )
         except StudyResultArchiveError:
