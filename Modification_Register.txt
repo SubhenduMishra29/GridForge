@@ -9677,3 +9677,47 @@ Verification:
 
 Issue #1327 may be closed once this correction is merged to main.
 ======================================================================
+
+
+GridForge V2 — Selection registry teardown for deleted Qt wrappers
+Date: 2026-12-02
+Repository: SubhenduMishra29/GridForge
+Branch: fix/803-selection-wrapper-lifecycle
+Issue: #803 (related lifecycle scope: #767 and #895)
+
+Finding:
+- SelectionManager.unregister_item() read item.object_id during teardown.
+  If the underlying QGraphicsItem had already been deleted, that property
+  access could raise RuntimeError/ReferenceError. SLDCanvasRenderSystem
+  catches cleanup exceptions to continue removing other resources, but the
+  failed unregister could leave a stale wrapper retained in the selection
+  identity registry.
+- Stale-entry pruning existed on later lookup, but it was not a reliable
+  substitute for exact renderer-driven teardown and could retain references
+  until another lookup occurred.
+
+Correction:
+- Added a reverse Python-object-identity index populated while a graphics
+  wrapper is live.
+- unregister_item() now removes the exact wrapper by id(item), without
+  dereferencing Qt properties during teardown.
+- Stale-wrapper pruning removes entries from both indexes, keeping the
+  forward and reverse registries consistent.
+- Re-registering a wrapper under a changed object identity first removes its
+  prior index entry.
+- Scope is transient UI selection bookkeeping only. No Core identity,
+  electrical topology, snap geometry or persisted project data is changed.
+
+Architecture:
+- UI-only correction in ui/core/selection_manager.py.
+- No direct Qt imports; ui.core.qt remains the Qt boundary.
+- No Core/Application changes and no __init__.py export changes.
+
+Verification boundary:
+- Reviewed the focused source diff and renderer cleanup call path.
+- No tests, CI, imports, Qt runtime, GUI deletion/pan/hover reproduction or
+  undo/redo acceptance was performed.
+- This removes a confirmed unsafe teardown dependency; it does not prove
+  the full multi-terminal visual symptom in #803 is resolved. Keep #803,
+  #767 and #895 open pending the runtime evidence recorded on those issues.
+======================================================================
