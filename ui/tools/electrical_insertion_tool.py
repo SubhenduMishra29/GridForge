@@ -61,8 +61,14 @@ class ElectricalInsertionTool(ToolBase):
               creation_parameters: Mapping[str, Any] | None = None,
               orientation: float = 0.0) -> None:
         equipment_type = str(equipment_type).strip().lower()
-        if equipment_type not in INSERTION_CONTRACTS:
+        contract = INSERTION_CONTRACTS.get(equipment_type)
+        if contract is None:
             raise ValueError(f"Equipment type {equipment_type!r} is not insertion-capable.")
+        if contract.insertion_mode not in {"SERIES", "SERIES_PRIMARY"}:
+            raise ValueError(
+                f"Equipment type {equipment_type!r} requires a dedicated "
+                "shunt-primary attachment interaction and cannot use wire insertion."
+            )
         self._equipment_type = equipment_type
         self._equipment_id = equipment_id
         self._creation_parameters = dict(creation_parameters or {})
