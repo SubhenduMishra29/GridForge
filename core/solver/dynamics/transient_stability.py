@@ -823,8 +823,13 @@ class TransientStabilitySolver:
             if transformers:
                 reasons["transformers"] = "Transformer winding, oil and hotspot thermal models are not implemented by this conductor heat-balance model."
             return (), MappingProxyType(reasons)
-        if environment is None:
-            return (), MappingProxyType({"scope": "Thermal environment is not configured; ambient temperature, convection and solar boundary conditions are required."})
+        distributed_profiles_present = any(
+            conductor.distributed_thermal_profile is not None
+            for branch in branches
+            for conductor in getattr(getattr(branch, "conductor_system", None), "conductors", ())
+        )
+        if environment is None and not distributed_profiles_present:
+            return (), MappingProxyType({"scope": "Thermal environment is not configured; lumped conductors require ambient temperature, convection and solar boundary conditions."})
         base_mva = getattr(runtime, "base_mva", None)
         voltage_bases = getattr(runtime, "bus_voltage_bases_kv", {})
         if base_mva is None or not voltage_bases:
@@ -857,6 +862,8 @@ class TransientStabilitySolver:
                     unavailable[key] = "Positive-sequence solver does not calculate neutral, PE, screen or pilot currents."
                 elif conductor.thermal_parameters is None:
                     unavailable[key] = "Conductor thermal parameters and initial temperature are not configured."
+                elif conductor.distributed_thermal_profile is None and environment is None:
+                    unavailable[key] = "Lumped conductor thermal environment is not configured; distributed profiles require explicit segment-local environments."
                 else:
                     enabled[key] = (branch, current_base_a)
         if not enabled:
