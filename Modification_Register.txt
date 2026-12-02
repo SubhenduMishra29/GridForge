@@ -10642,3 +10642,43 @@ Verification:
 - Static GitHub source fetch-back only. No imports, tests, CI, Qt runtime,
   pointer interaction, visual preview, route refresh, undo/redo or persistence
   acceptance performed.
+
+
+======================================================================
+GridForge V2 — Identity-aware orthogonal route junction handling
+Date: 2026-12-02
+Issue: #1404
+Branch: fix/1404-fail-closed-route-junctions
+
+Correction:
+- Adds an immutable ExistingRoute descriptor carrying the realized route
+  geometry and its canonical source/target endpoint descriptors.
+- OrthogonalRoutingTool now supplies the canonical source and target endpoint
+  references for the candidate wire and extracts endpoint descriptors from
+  existing SLDConnectionItem projections.
+- ConnectionRouter permits a geometric endpoint touch only when the candidate
+  and existing route endpoint descriptors normalize to the same canonical
+  electrical endpoint. Bus identity includes bus ID and attachment ID;
+  equipment identity includes equipment ID and terminal role.
+- Coincident coordinates without matching endpoint identity, T-junctions
+  without a shared endpoint, perpendicular crossings, collinear overlaps and
+  unreadable existing routes remain blocked.
+- Route geometry remains presentation-only. No Core topology or Application
+  junction is inferred or mutated by the router.
+- Modification Register reconciled with current main before PR integration.
+
+Remaining:
+- Add and execute acceptance coverage for shared Bus attachments, shared
+  equipment terminals, coincident-but-distinct terminals, T-junctions,
+  perpendicular crossings, collinear overlap, reconnect, undo/redo and
+  save/reopen.
+- Verify renderer endpoint descriptors remain aligned with the authoritative
+  topology read model and that valid Bus branching is usable in the SLD GUI.
+- Explicit non-connecting crossover graphics remain unsupported and are not
+  implied by geometric crossing.
+
+Verification:
+- Static source inspection and GitHub fetch-back only.
+- No imports, tests, CI, Qt runtime, GUI, topology or persistence acceptance
+  performed. Issue #1404 remains OPEN pending acceptance.
+
