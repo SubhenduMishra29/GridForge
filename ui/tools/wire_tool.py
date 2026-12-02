@@ -12,6 +12,7 @@ from typing import Any, Optional, Tuple
 from core.application.commands.simple_wire_commands import CreateSimpleWireConnectionCommand
 from core.application.commands.draft_commands import CreateDraftConnectionCommand
 from core.application.draft.network import DraftEndpointReference
+from core.application.errors import ApplicationError
 
 from ui.connections.connection_preview import ConnectionPreview
 from ui.core.qt import QPointF
@@ -99,6 +100,18 @@ class WireTool(ToolBase):
             )
             self._show_preview()
             return False
+
+        if self._same_equipment_terminals(endpoint_pair[0], endpoint_pair[1]):
+            reason = "A Simple Wire cannot connect two terminals on the same equipment. Choose a terminal on another electrical object."
+            self._failure_reason = reason
+            self._preview.update_target(
+                endpoint_pair[1],
+                valid=False,
+                reason=reason,
+            )
+            self._report_feedback(reason)
+            self._show_preview()
+            return False
         presentation_route = self._route_payload(self._start_position, position)
         try:
             result = self._execute_connection(
@@ -108,18 +121,21 @@ class WireTool(ToolBase):
                 target_snap=snap_result,
                 presentation_route=presentation_route,
             )
-        except Exception as exc:
-            # Preserve the original failure for the interaction/error boundary,
-            # but also retain an actionable reason in the live wire preview.
+        except (ApplicationError, ValueError) as exc:
+            # Domain/Application validation failures are normal authoring
+            # outcomes. Keep the source endpoint active and report the reason
+            # in the canvas instead of re-raising through Qt's event handler.
             self._last_command_result = exc
-            self._failure_reason = f"Connection was not created: {type(exc).__name__}: {exc}"
+            detail = str(getattr(exc, "message", "") or exc).strip()
+            self._failure_reason = f"Connection was not created: {detail}"
             self._preview.update_target(
                 endpoint_pair[1],
                 valid=False,
                 reason=self._failure_reason,
             )
+            self._report_feedback(self._failure_reason)
             self._show_preview()
-            raise
+            return False
 
         self._last_command_result = result
         if not getattr(result, "success", False):
@@ -215,7 +231,10 @@ class WireTool(ToolBase):
         if not callable(snap):
             raise TypeError("SnapSystem must provide snap().")
         intent = SnapIntent.WIRE_TARGET if self._preview.source_endpoint is not None else SnapIntent.WIRE_START
-        result = snap(scene_position, allow_grid=False, allow_object=True, intent=intent)
+        result = snap(
+            scene_position, allow_grid=False, allow_object=True, intent=intent,
+            object_tolerance=getattr(event, "endpoint_snap_tolerance_scene", None),
+        )
         if getattr(result, "position", None) is None:
             return None
         return result
@@ -275,6 +294,32 @@ class WireTool(ToolBase):
                 presentation_layer_id=self._wire_layer_id or "default",
             )
         return self.execute_command(command)
+
+    @staticmethod
+    def _same_equipment_terminals(endpoint_from: Any, endpoint_to: Any) -> bool:
+        """Return True when both canonical terminal references share an owner.
+
+        Bus attachments and junction endpoints are intentionally excluded.
+        Equipment family is part of identity so equal local IDs in different
+        equipment namespaces are not treated as the same physical equipment.
+        """
+        def owner_identity(endpoint: Any) -> tuple[str, str] | None:
+            if isinstance(endpoint, DraftEndpointReference):
+                if not endpoint.is_terminal:
+                    return None
+                return (str(endpoint.equipment_type).strip().lower(), str(endpoint.object_id))
+            if bool(getattr(endpoint, "is_terminal", False)):
+                equipment_type = getattr(endpoint, "equipment_type", None)
+                equipment_type = getattr(equipment_type, "value", equipment_type)
+                object_id = getattr(endpoint, "object_id", None)
+                if equipment_type is None or object_id is None:
+                    return None
+                return (str(equipment_type).strip().lower(), str(object_id))
+            return None
+
+        source_owner = owner_identity(endpoint_from)
+        target_owner = owner_identity(endpoint_to)
+        return source_owner is not None and source_owner == target_owner
 
     def _capture_active_layer_id(self) -> str:
         """Capture the active document layer when the first wire endpoint is acquired."""
