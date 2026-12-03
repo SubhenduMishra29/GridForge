@@ -101,7 +101,7 @@ class CanvasHitTarget:
         ):
             return cls.none()
         identities = {
-            (candidate.equipment_id, candidate.terminal_role, candidate.terminal_id)
+            (candidate.equipment_id, candidate.terminal_role)
             for candidate in normalized
         }
         if len(identities) < 2:
