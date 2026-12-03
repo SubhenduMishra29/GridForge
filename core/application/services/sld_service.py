@@ -2675,10 +2675,17 @@ class SLDService:
             if endpoint is None:
                 return None
             if isinstance(endpoint, Mapping):
-                return dict(endpoint)
-            serializer = getattr(endpoint, "to_dict", None)
-            if callable(serializer):
-                return serializer()
+                signature = dict(endpoint)
+            else:
+                serializer = getattr(endpoint, "to_dict", None)
+                if not callable(serializer):
+                    raise TypeError("SLD connection endpoint must be canonical endpoint data.")
+                signature = serializer()
+            # terminal_point_id is a renderer-facing port binding that may be
+            # resolved after the electrical SLD endpoint is created. It does
+            # not change the semantic node/equipment/terminal or bus attachment.
+            signature.pop("terminal_point_id", None)
+            return signature
             raise TypeError("SLD connection endpoint must be canonical endpoint data.")
 
         if route is None:
