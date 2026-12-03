@@ -677,6 +677,64 @@ class SnapSystem:
             distance=distance,
         )
 
+    def snap_bus_attachment(
+        self,
+        scene_pos: Any,
+        *,
+        bus_id: str,
+        attachment_id: str | None = None,
+        object_tolerance: float | None = None,
+    ) -> SnapResult | None:
+        """Resolve an attachment on the explicitly hit Bus, never another nearby object.
+
+        When the hit target identifies only the Bus body, the nearest attachment
+        on that Bus is accepted only if it is uniquely nearest and inside the
+        endpoint acquisition tolerance. A tie fails closed.
+        """
+        self._ensure_active()
+        self._validate_point(scene_pos, "scene_pos")
+        if not isinstance(bus_id, str) or not bus_id.strip():
+            raise ValueError("bus_id must be a non-empty string.")
+        if attachment_id is not None and (
+            not isinstance(attachment_id, str) or not attachment_id.strip()
+        ):
+            raise ValueError("attachment_id must be a non-empty string when supplied.")
+        tolerance = self.tolerance if object_tolerance is None else float(object_tolerance)
+        self._validate_tolerance(tolerance)
+        matches: list[tuple[float, Any, Any, str]] = []
+        for item in tuple(self._registered_items.values()):
+            if not isinstance(item, BusItem):
+                continue
+            if str(getattr(item, "object_id", "")) != bus_id:
+                continue
+            if not self._is_attached_to_active_scene(item):
+                self.unregister_item(item)
+                continue
+            for candidate in self._get_item_snap_points(item):
+                position, object_id, _terminal_id, _terminal_role, candidate_bus_id, candidate_attachment_id, *_ = self._normalize_candidate(candidate, item)
+                if str(object_id) != bus_id or str(candidate_bus_id) != bus_id:
+                    continue
+                if attachment_id is not None and str(candidate_attachment_id) != attachment_id:
+                    continue
+                distance = self._distance(scene_pos, position)
+                if distance <= tolerance:
+                    matches.append((distance, item, position, str(candidate_attachment_id)))
+        if not matches:
+            return None
+        matches.sort(key=lambda item: item[0])
+        if attachment_id is None and len(matches) > 1 and abs(matches[0][0] - matches[1][0]) <= 1e-6:
+            return None
+        distance, item, position, resolved_attachment_id = matches[0]
+        return SnapResult(
+            position=QPointF(float(position.x()), float(position.y())),
+            snap_type=SnapType.OBJECT,
+            object_id=bus_id,
+            source=item,
+            bus_id=bus_id,
+            attachment_id=resolved_attachment_id,
+            distance=distance,
+        )
+
     # ========================================================
     # MAIN SNAP API
     # ========================================================
