@@ -11370,3 +11370,44 @@ Remaining:
   outstanding. No tests, imports, CI or GUI execution were run, as requested.
 - PR #1487 remains draft/open and unmerged. No issue closed.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — DraftNetwork-native PT/CVT primary shunt attachment
+Date: 2026-12-03
+Branch: sld/interactive-reconnect-foundation
+
+Implementation:
+- Added CreateDraftShuntInstrumentCommand, a document-scoped compound
+  authoring command carrying one canonical PT/CVT DraftEquipment plus exactly
+  two DraftConnections. Constructor rejects incomplete/ambiguous payload shape.
+- Added DraftCommandHandlers.create_shunt_instrument. It verifies supported
+  equipment family, complete canonical terminal inventory, required primary
+  roles, exactly one connection per primary role, distinct connection IDs,
+  and collision-free draft identities.
+- The handler clones the current DraftNetwork, adds the equipment and both
+  leads to the candidate, validates all endpoint identities/connectivity, then
+  applies all three objects to the live graph under one transaction inverse.
+  Failed preflight makes no live mutation and records no undo callback.
+- The PT/CVT SLD tool now accepts canonical draft snaps as well as Core snaps.
+  When either selected endpoint belongs to DraftNetwork, it emits the compound
+  draft command; mixed Core/draft endpoint pairs are preserved with explicit
+  endpoint scope. Core-only pairs continue to use AttachShuntInstrumentCommand.
+- PT primary roles are primary_a/primary_b; CVT primary roles are H1/H2.
+  Full terminal inventory is retained, including isolated secondary roles.
+  Only the primary roles are required by this attachment workflow.
+- The tool selects the returned draft identity after a draft commit. Application
+  publishes DraftChanged for the new command. Command is exported and picked
+  up by the existing DraftCommandHandlers composition registration.
+- Added handler regression coverage for PT and CVT atomic creation, rollback,
+  incomplete primary pair and duplicate primary terminal rejection.
+
+Limitations:
+- The current interaction's endpoint preview and commit are implemented, but
+  draft-to-Core reconciliation of mixed-scope PT/CVT leads still depends on
+  the existing CommitNetworkHandler and Core endpoint resolver. This workflow
+  must be checked against the full commit transaction before claiming complete.
+- Save/reopen and GUI acceptance remain outstanding.
+- Tests authored but not executed; no imports, CI or GUI execution, per user
+  direction. PR #1487 remains draft/open and unmerged; no issue closed.
+======================================================================
