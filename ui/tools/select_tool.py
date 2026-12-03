@@ -107,6 +107,8 @@ class SelectTool(ToolBase):
         if self._reconnect_end is not None:
             return self._commit_draft_wire_reconnect(event)
         self._pressed_hit = self._event_presentation_hit(event)
+        if self._pressed_hit.kind != CanvasHitKind.SIMPLE_WIRE_SEGMENT:
+            self._selected_draft_wire_hit = None
         self._pressed_object_id = self._selection_object_id(self._pressed_hit, event)
         self._pressed_scene_position = self._xy(self._event_scene_position(event))
         self._dragging = False
@@ -410,13 +412,16 @@ class SelectTool(ToolBase):
         if hit.kind == CanvasHitKind.TERMINAL and hit.terminal_kind == "equipment_terminal":
             exact = getattr(self.get_snap_system(), "snap_equipment_terminal", None)
             if callable(exact):
-                return exact(
+                exact_result = exact(
                     position,
                     equipment_id=hit.equipment_id,
                     terminal_role=hit.terminal_role,
                     terminal_id=hit.terminal_id,
                     object_tolerance=getattr(event, "endpoint_snap_tolerance_scene", None),
                 )
+                if getattr(exact_result, "snap_type", None) is SnapType.OBJECT:
+                    return exact_result
+                return None
         snap = getattr(self.get_snap_system(), "snap", None)
         if not callable(snap):
             return None
