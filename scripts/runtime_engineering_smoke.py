@@ -93,7 +93,9 @@ def main_smoke() -> None:
             CommitNetworkCommand(
                 project_id=draft.project_id,
                 activation_generation=draft.activation_generation,
-                draft_network=draft.to_dict(),
+                draft_network=application.capture_draft_network_snapshot(
+                    document_id
+                ).to_dict(),
                 document_id=document_id,
             )
         )
