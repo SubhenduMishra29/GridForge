@@ -11165,3 +11165,12 @@ Verification boundary:
 
 - Replaced serialized-payload equality as the commit freshness test with an explicit immutable DraftNetwork version fence. CommitNetworkCommand now requires the captured snapshot_id and revision; CommitNetworkHandler compares that token against the Application-owned active document graph and commits that authoritative graph only on an exact token match. This avoids rebuilding a second DraftNetwork from serialized command data while retaining rejection of stale commits. Synchronous/async Application commit paths, draft-study candidate preparation, runtime smoke, and focused tests now pass the token. The stale-snapshot regression asserts token mismatch rejection and preservation of newer draft edits.
 - CI workflow push filters now include `sld/**` so SLD remediation branches are eligible for the targeted verification workflow; latest-head workflow execution still needs confirmation.
+
+
+[2026-12-03] Draft endpoint fixture scope correction
+- Layered-wire round-trip test now explicitly declares both terminal endpoint
+  references as scope="draft", matching the DraftEquipment objects registered
+  in the test DraftNetwork. This avoids relying on the terminal factory's
+  default scope when the test is specifically exercising draft-owned endpoints.
+- Commit: 65be37488cd6ecc033fcaad92b8f5ea3dde88016.
+- CI for this updated head is pending; PR remains draft/unmerged.
