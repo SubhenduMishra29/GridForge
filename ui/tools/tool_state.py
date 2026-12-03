@@ -23,7 +23,8 @@ Frozen concrete tool set
 ------------------------
     SelectTool
     BusTool
-    LineTool
+    WireTool
+    ModelPlacementTool specializations (including LineTool and CableTool)
 
 No Qt dependency is permitted in this module.
 """
