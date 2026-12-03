@@ -10795,3 +10795,44 @@ Remaining:
   undo/redo, save/reopen and all symbol variants in the GUI.
 - Issue #1401 remains open pending full SLD acceptance. No tests, CI, Python
   compilation, imports or GUI execution were run.
+
+
+======================================================================
+GridForge V2 — WireTool terminal-marker interaction feedback
+Date: 2026-12-03
+Issue: #1401
+Branch: fix/1401-wire-terminal-interaction-feedback
+
+Audit:
+- Main already contains EquipmentTerminalMarkerItem interaction states and
+  canonical (equipment_id, terminal_role) identity, merged in PR #1449.
+- WireTool acquired canonical source/target endpoint references and rendered
+  the draft preview, but did not project source/target state onto terminal
+  marker graphics. The new marker states were therefore not reachable during
+  the normal wire-authoring gesture.
+- SnapSystem exposes the active scene; marker lookup can remain entirely in
+  the UI presentation layer and use the canonical equipment/role pair.
+
+Correction:
+- WireTool now marks the selected source terminal as source and the current
+  candidate target as valid_target or invalid_target when both are represented
+  by existing EquipmentTerminalMarkerItem graphics.
+- Same-equipment terminal rejection is reflected as invalid_target before
+  connection commit; the existing authoring validation and Application
+  command remain authoritative.
+- Leaving an endpoint candidate restores the source marker state and clears
+  the prior target state. Successful commit, cancel, reset and deactivation
+  clear transient marker feedback.
+- Marker lookup uses the existing scene presentation items and their canonical
+  equipment_id + terminal_role fields. It does not create marker items, infer
+  electrical connectivity from geometry, or alter Core/Application state.
+- Multiple matching markers fail closed into an ambiguous visual state.
+- Draft-only markers without the corresponding canonical equipment marker
+  are left untouched; no synthetic marker identity is introduced.
+
+Remaining:
+- User-facing marker visibility/decluttering and role/phase hover policy.
+- Verify draft and Core endpoint workflows, reconnect, undo/redo and save/reopen
+  in the active GUI, including bus endpoints and all symbol variants.
+- Issue #1401 remains open pending complete engineering acceptance. No tests,
+  CI, Python compilation, imports or GUI execution were run.
