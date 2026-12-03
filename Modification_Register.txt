@@ -11153,3 +11153,6 @@ Verification boundary:
 - Updated the runtime engineering smoke to capture the active SLD presentation document identity and pass it into the commit command; the smoke now fails early with a clear diagnostic if no active document identity exists.
 - Updated DraftNetwork commit-boundary test setup to attach a document-scoped SLDService, pass its document identity to commit commands, and pass the same identity to subsequent draft authoring commands in stale-snapshot coverage.
 - Verification status: source changes committed to the reconnect PR branch; automated workflow and focused regression execution pending. No PR merge or issue closure performed.
+
+- Follow-up fixture reconciliation after CI: test SLD documents are now explicitly activated in ProjectLifecycleService before draft commands execute; route/layer tests now include the actual referenced DraftEquipment terminals. This keeps test behavior aligned with the active-document and no-dangling-endpoint invariants.
+- CI run #5138 confirmed source integrity, application startup, runtime engineering smoke, and targeted startup regressions pass. Its broader relevant-regression stage still reports unrelated existing persistence/transient-study failures; the dedicated DraftNetwork commit-boundary job exposed the fixture activation/reference issues above and is being rerun after correction.
