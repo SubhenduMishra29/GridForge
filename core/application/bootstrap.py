@@ -735,10 +735,9 @@ def create_application(
         insertion_service = ElectricalInsertionService(
             command_executor=command_manager.execute_in_transaction,
         )
-        command_manager.register_handler(
-            "connectivity.insert_equipment_into_connection",
-            ElectricalInsertionCommandHandlers(insertion_service).execute,
-        )
+        insertion_handlers = ElectricalInsertionCommandHandlers(insertion_service)
+        for command_type, handler in insertion_handlers.handlers().items():
+            command_manager.register_handler(command_type, handler)
         def draft_provider(document_id=None):
             if application is None:
                 return None
