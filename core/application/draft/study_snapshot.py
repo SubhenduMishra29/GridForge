@@ -91,6 +91,8 @@ class DraftStudyNetworkBuilder:
                 activation_generation=activation_generation,
                 draft_network=draft_snapshot.to_dict(),
                 document_id=f"draft-study:{draft_snapshot.snapshot_id}",
+                draft_snapshot_id=draft_snapshot.snapshot_id,
+                draft_revision=draft_snapshot.revision,
             )
             transaction = Transaction()
             try:
