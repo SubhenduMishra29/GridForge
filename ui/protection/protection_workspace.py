@@ -12,6 +12,10 @@ from threading import Lock
 from typing import Any
 
 from core.protection import get_protection_function
+from core.application.commands.protection_configuration_commands import (
+    BindProtectionMeasurementCommand,
+    UnbindProtectionMeasurementCommand,
+)
 from core.application.events import (
     ElementCreated, ElementRemoved, ElementUpdated, NetworkChanged,
     ProtectionChanged, MeasurementChannelChanged, InstrumentationWiringChanged,
@@ -503,6 +507,10 @@ class ProtectionInspector(QGroupBox):
         self._active_relay_id: str | None = None
         self._active_setting_snapshot: tuple[Any, ...] = ()
         self._relay_setting_snapshot: dict[str, Any] = {}
+        self._binding_input_control: QComboBox | None = None
+        self._binding_channel_control: QComboBox | None = None
+        self._bind_measurement_button: QPushButton | None = None
+        self._unbind_measurement_button: QPushButton | None = None
         self._instrumentation_navigator: Any | None = None
         self._visible_element_ids: tuple[str, ...] = ()
         self._locate_wiring_button = QPushButton("Locate physical wiring in SLD", self)
@@ -578,6 +586,10 @@ class ProtectionInspector(QGroupBox):
         self._active_relay_id = None
         self._active_setting_snapshot = ()
         self._relay_setting_snapshot = {}
+        self._binding_input_control = None
+        self._binding_channel_control = None
+        self._bind_measurement_button = None
+        self._unbind_measurement_button = None
         self._apply_button.setEnabled(False)
         self._discard_button.setEnabled(False)
         self._editor_status.setText("")
@@ -589,14 +601,205 @@ class ProtectionInspector(QGroupBox):
 
     def _build_settings_editor(self, configuration: Any) -> None:
         self._clear_editor()
-        if not configuration.settings_editable or not configuration.settings:
+        self._active_element_id = str(configuration.element_id)
+        self._active_setting_snapshot = tuple(configuration.settings)
+        if configuration.settings_editable and configuration.settings:
+            for setting in configuration.settings:
+                label = f"{setting.label} ({setting.unit})" if setting.unit else setting.label
+                if setting.choices or setting.choices_by_value:
+                    control = QComboBox(self._editor_host)
+                    if setting.choices:
+                        control.addItems(list(setting.choices))
+                        if setting.value is not None and str(setting.value) in setting.choices:
+                            control.setCurrentText(str(setting.value))
+                    else:
+                        control.addItem("Select a curve…")
+                    self._setting_controls[setting.key] = control
+                else:
+                    control = QLineEdit(
+                        "" if setting.value is None else str(setting.value),
+                        self._editor_host,
+                    )
+                    if setting.datatype == "number":
+                        control.setValidator(QDoubleValidator(self._editor_host))
+                        control.setPlaceholderText("Enter a finite numeric value")
+                    else:
+                        control.setPlaceholderText("Enter text")
+                    self._setting_controls[setting.key] = control
+                self._editor_form.addRow(label, control)
+
+            # Curve options depend on the selected characteristic standard.
+            for setting in configuration.settings:
+                if not setting.choices_by or not setting.choices_by_value:
+                    continue
+                selector = self._setting_controls.get(setting.choices_by)
+                dependent = self._setting_controls.get(setting.key)
+                if not isinstance(selector, QComboBox) or not isinstance(dependent, QComboBox):
+                    continue
+                current_value = None if setting.value is None else str(setting.value)
+
+                def refresh_choices(
+                    selected_standard: str,
+                    *,
+                    target: Any = dependent,
+                    definition: Any = setting,
+                    selected_value: str | None = current_value,
+                ) -> None:
+                    options = tuple(definition.choices_by_value.get(selected_standard, ()))
+                    target.blockSignals(True)
+                    target.clear()
+                    target.addItem("Select a curve…")
+                    for option in options:
+                        target.addItem(option)
+                    if selected_value in options:
+                        target.setCurrentText(selected_value)
+                    target.blockSignals(False)
+
+                selector.currentTextChanged.connect(refresh_choices)
+                refresh_choices(selector.currentText())
+        else:
             self._editor_status.setText(
-                "No implemented typed settings contract is available for this function."
+                "No implemented typed settings contract is available for this function; "
+                "declared measurement inputs can still be configured below."
+            )
+
+        self._build_measurement_input_binding_editor(configuration)
+        self._apply_button.setText("Apply Function Settings")
+        self._apply_button.setEnabled(bool(self._setting_controls))
+        self._discard_button.setEnabled(bool(self._setting_controls))
+
+    def _build_measurement_input_binding_editor(self, configuration: Any) -> None:
+        """Expose canonical function inputs and compatible channels through Application commands."""
+        try:
+            specification = get_protection_function(str(configuration.function_code).strip().upper())
+            contract = specification.input_contract
+            channels = self._application.read_measurement_channel_configurations()
+        except Exception as exc:
+            self._editor_status.setText(f"Measurement input configuration unavailable: {exc}")
+            return
+        if contract is None or not contract.supported or not contract.inputs:
+            self._editor_status.setText(
+                "This Protection function has no supported canonical input contract; "
+                "channel binding remains disabled."
             )
             return
 
-        self._active_element_id = str(configuration.element_id)
-        self._active_setting_snapshot = tuple(configuration.settings)
+        input_control = QComboBox(self._editor_host)
+        input_control.addItem("Select declared RelayInput…", None)
+        for input_name, input_contract in sorted(contract.inputs.items()):
+            input_control.addItem(input_name, input_name)
+        channel_control = QComboBox(self._editor_host)
+        channel_control.addItem("Select compatible MeasurementChannel…", None)
+        current_bindings = dict(configuration.input_channel_ids)
+        current_channel = None
+        selected_input = next(
+            (name for name in contract.inputs if name in current_bindings),
+            None,
+        )
+        if selected_input is not None:
+            current_channel = current_bindings[selected_input]
+
+        def refresh_channel_choices(*_: Any) -> None:
+            channel_control.blockSignals(True)
+            channel_control.clear()
+            channel_control.addItem("Select compatible MeasurementChannel…", None)
+            input_name = input_control.currentData()
+            input_contract = contract.inputs.get(str(input_name)) if input_name else None
+            if input_contract is not None:
+                for channel in channels:
+                    if (
+                        str(channel.signal_type).strip().upper()
+                        not in {item.value for item in input_contract.signal_types}
+                        or str(channel.phase).strip().upper()
+                        not in {item.value for item in input_contract.phases}
+                        or (
+                            input_contract.require_unit
+                            and str(channel.unit).strip().upper()
+                            not in {item.strip().upper() for item in input_contract.compatible_units}
+                        )
+                    ):
+                        continue
+                    label = (
+                        f"{channel.channel_id} | {channel.name} | "
+                        f"{channel.signal_type}/{channel.phase} | {channel.unit}"
+                    )
+                    channel_control.addItem(label, str(channel.channel_id))
+            existing = current_bindings.get(str(input_name)) if input_name else None
+            if existing:
+                index = channel_control.findData(existing)
+                if index >= 0:
+                    channel_control.setCurrentIndex(index)
+            channel_control.blockSignals(False)
+            update_binding_buttons()
+
+        def update_binding_buttons(*_: Any) -> None:
+            input_name = input_control.currentData()
+            channel_id = channel_control.currentData()
+            bound_channel = current_bindings.get(str(input_name)) if input_name else None
+            if self._bind_measurement_button is not None:
+                self._bind_measurement_button.setEnabled(bool(input_name and channel_id))
+            if self._unbind_measurement_button is not None:
+                self._unbind_measurement_button.setEnabled(bool(input_name and bound_channel))
+
+        self._binding_input_control = input_control
+        self._binding_channel_control = channel_control
+        self._bind_measurement_button = QPushButton("Bind / Replace MeasurementChannel", self._editor_host)
+        self._unbind_measurement_button = QPushButton("Unbind RelayInput", self._editor_host)
+        self._bind_measurement_button.setEnabled(False)
+        self._unbind_measurement_button.setEnabled(False)
+        input_control.currentIndexChanged.connect(refresh_channel_choices)
+        channel_control.currentIndexChanged.connect(update_binding_buttons)
+        self._bind_measurement_button.clicked.connect(self._bind_selected_measurement_channel)
+        self._unbind_measurement_button.clicked.connect(self._unbind_selected_measurement_channel)
+        self._editor_form.addRow("Declared RelayInput", input_control)
+        self._editor_form.addRow("Compatible MeasurementChannel", channel_control)
+        self._editor_form.addRow(self._bind_measurement_button)
+        self._editor_form.addRow(self._unbind_measurement_button)
+        refresh_channel_choices()
+
+    def _bind_selected_measurement_channel(self) -> None:
+        if not self._active_element_id or self._binding_input_control is None or self._binding_channel_control is None:
+            return
+        input_name = self._binding_input_control.currentData()
+        channel_id = self._binding_channel_control.currentData()
+        if not input_name or not channel_id:
+            self._editor_status.setText("Select a declared RelayInput and compatible MeasurementChannel.")
+            return
+        try:
+            result = self._application.execute(BindProtectionMeasurementCommand(
+                element_id=self._active_element_id,
+                input_name=str(input_name),
+                channel_id=str(channel_id),
+            ))
+        except Exception as exc:
+            self._editor_status.setText(f"Measurement binding rejected: {exc}")
+            return
+        if not getattr(result, "success", False):
+            self._editor_status.setText(getattr(result, "message", "Measurement binding was rejected."))
+            return
+        self.refresh()
+        self._editor_status.setText(getattr(result, "message", "RelayInput MeasurementChannel binding updated."))
+
+    def _unbind_selected_measurement_channel(self) -> None:
+        if not self._active_element_id or self._binding_input_control is None:
+            return
+        input_name = self._binding_input_control.currentData()
+        if not input_name:
+            self._editor_status.setText("Select a declared RelayInput to unbind.")
+            return
+        try:
+            result = self._application.execute(UnbindProtectionMeasurementCommand(
+                element_id=self._active_element_id,
+                input_name=str(input_name),
+            ))
+        except Exception as exc:
+            self._editor_status.setText(f"Measurement unbinding rejected: {exc}")
+            return
+        if not getattr(result, "success", False):
+            self._editor_status.setText(getattr(result, "message", "Measurement unbinding was rejected."))
+            return
+        self.refresh()
+        self._editor_status.setText(getattr(result, "message", "RelayInput MeasurementChannel binding removed."))
         for setting in configuration.settings:
             label = f"{setting.label} ({setting.unit})" if setting.unit else setting.label
             if setting.choices or setting.choices_by_value:

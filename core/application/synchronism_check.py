@@ -629,7 +629,7 @@ def validate_synchronism_instrument_topology(
         source_reference = getattr(channel, "source_terminal", None)
         if not isinstance(source_reference, EndpointReference) or not source_reference.is_terminal:
             raise ValueError(f"ANSI 25 channel {channel_id!r} has no canonical secondary-terminal source reference.")
-        expected_equipment_type = EquipmentType.PT if source_type == "PT" else EquipmentType.CVT
+        expected_equipment_type = EquipmentType.PT if source_type == "PT" else EquipmentType("cvt")
         if (
             source_reference.equipment_id != getattr(source, "id", None)
             or source_reference.equipment_type is not expected_equipment_type
@@ -647,7 +647,7 @@ def validate_synchronism_instrument_topology(
                 raise ValueError(f"ANSI 25 instrument {source.id!r} has a foreign primary terminal.")
             role = getattr(terminal, "role", None)
             reference = EndpointReference.terminal(
-                equipment_type=EquipmentType.PT if source_type == "PT" else EquipmentType.CVT,
+                equipment_type=EquipmentType.PT if source_type == "PT" else EquipmentType("cvt"),
                 equipment_id=source.id,
                 terminal_role=role,
             )

@@ -894,6 +894,39 @@ class ProtectionConfigurationService:
                     "secondary_terminal": str(secondary_terminal) if secondary_terminal is not None else None,
                 },
             )
+        if instrument_type in {"PT", "CVT"}:
+            complementary_terminal = getattr(channel, "secondary_terminal", None)
+            expected_pair = secondary_roles
+            owned_roles = {
+                getattr(item, "role", None)
+                for item in getattr(instrument, "terminals", ())
+                if getattr(item, "owner", None) is instrument
+            }
+            if (
+                not isinstance(complementary_terminal, EndpointReference)
+                or not complementary_terminal.is_terminal
+                or complementary_terminal.equipment_id != binding.instrument_id
+                or complementary_terminal.equipment_type != secondary_terminal.equipment_type
+                or complementary_terminal.terminal_role == secondary_terminal.terminal_role
+                or {secondary_terminal.terminal_role, complementary_terminal.terminal_role} != expected_pair
+                or complementary_terminal.terminal_role not in owned_roles
+            ):
+                raise DomainError(
+                    code="PROTECTION_MEASUREMENT_SECONDARY_PAIR_MISMATCH",
+                    message=(
+                        "PT/CVT protection inputs require the complete complementary "
+                        "physical secondary terminal pair from the configured instrument."
+                    ),
+                    details={
+                        "channel_id": binding.channel_id,
+                        "instrument_id": binding.instrument_id,
+                        "source_terminal": str(secondary_terminal),
+                        "complementary_terminal": (
+                            str(complementary_terminal)
+                            if complementary_terminal is not None else None
+                        ),
+                    },
+                )
         channel_signal = str(getattr(getattr(channel, "signal_type", None), "value", "")).strip().lower()
         if channel_signal != measurement_type:
             raise DomainError(

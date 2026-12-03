@@ -1,3 +1,34 @@
+GridForge V2 — Engineer-facing Protection RelayInput channel binding
+Date: 2026-12-03
+Issue: #1384
+Branch: feat/1384-pt-cvt-shunt-mainline
+
+Correction:
+- Extended the Protection Inspector's function editor with explicit
+  MeasurementChannel binding/replacement and unbinding controls.
+- Derive available RelayInput names and accepted signal type, phase/sequence
+  and engineering-unit constraints from the canonical Protection function
+  input contract; do not duplicate input names or infer channel compatibility.
+- Read candidate channels from detached Application configuration models.
+- Dispatch BindProtectionMeasurementCommand and
+  UnbindProtectionMeasurementCommand through Application.execute(); no UI
+  mutation of Relay or project Protection configuration is performed.
+- Binding controls remain available even where a function has no editable
+  typed settings schema, provided its canonical input contract is supported.
+
+Remaining:
+- Verify PT/CVT physical secondary binding provenance through RelayInput and
+  protection evaluation, plus project activation/restore, undo/redo and GUI
+  interaction.
+- Complete end-to-end trip request, authorized Application dispatch,
+  breaker feedback and durable audit acceptance.
+- Issue #1384 remains OPEN.
+
+Verification: GitHub source fetch-back only. No tests, imports, CI, Qt GUI,
+runtime protection evaluation or project save/reopen was executed.
+
+======================================================================
+
 GridForge V2 — Control component lifecycle correction (partial)
 Date: 2026-12-01
 Issue: #1032
@@ -11128,3 +11159,87 @@ Verification boundary:
 - Static source reconciliation and GitHub fetch-back only.
 - No tests, imports, CI, Qt runtime, GUI, transaction, save/reopen, or study
   execution performed. Issue #1384 remains OPEN.
+
+
+======================================================================
+GridForge V2 — PT/CVT shunt-primary insertion workflow
+Date: 2026-12-03
+Issue: #1384
+Branch: feat/1384-pt-cvt-shunt-mainline
+
+Implemented in this branch:
+- Added immutable AttachVoltageInstrumentShuntCommand with canonical endpoint
+  references, explicit phase-to-phase / phase-to-neutral arrangement and
+  conductor-role metadata. Phase-to-earth remains deliberately unsupported.
+- Added Application service handling that validates both endpoints against
+  the active Core Network and phase-domain conductor graph, creates the PT/CVT,
+  and creates two independent primary Simple Wire leads in one transaction.
+  It does not remove or split the measured feeder.
+- Registered the command in the Application command registry and added
+  transactional SLD node/lead projection plus semantic topology/network events.
+- Added the engineer-facing two-endpoint shunt interaction, symbol preview,
+  rotation and cancellation, plus an explicit arrangement/conductor dialog.
+- Reused the existing canonical equipment-terminal resolver. Added a Bus-
+  constrained attachment resolver; shunt endpoint acquisition now requires
+  an explicit equipment-terminal hit or a hit on the intended Bus and never
+  falls back to a globally nearest electrical endpoint.
+- Corrected the draft's arrangement metadata serialization to accept the
+  normalized string representation rather than dereferencing .value.
+
+Implemented follow-up:
+- Added a canonical Core PT/CVT association resolver that reconstructs
+  both independent primary Simple Wire components, resolves their external
+  phase/neutral conductor roles, and rejects missing, duplicate, Junction,
+  ambiguous or inconsistent lead topology.
+- Added complementary PT/CVT secondary terminal references to MeasurementChannel
+  and MeasurementProvisioning. Voltage channels retain and validate the
+  complete physical secondary pair, including project serialization/restore,
+  activation against the candidate Network, duplicate-pair detection, and
+  authenticated live-source validation before available samples are accepted.
+- Corrected PT/CVT palette-drop initiation: dropping a shunt-primary instrument
+  now starts its placement/endpoint workflow without requiring Shift. Shift
+  remains the explicit modifier for series-wire insertion.
+- After PT/CVT creation and both Simple Wire leads are committed inside the
+  open transaction, reconstruct the canonical association from Core
+  connectivity and compare its phase arrangement and conductor roles to the
+  original explicit command values. A mismatch fails pre-commit and enters
+  the same rollback journal.
+
+Still outstanding:
+- Verify SLD projection rollback, command rollback, undo/redo, save/reopen,
+  study integration and actual Qt GUI endpoint selection/phase arrangement.
+- Add and execute targeted regression coverage only after source reconciliation.
+- Protection binding validation now requires both complementary PT/CVT
+  secondary terminal references to belong to the configured instrument;
+  CT current-channel validation remains on its existing single-secondary
+  terminal contract.
+- Bound MeasurementChannelService to the active project's canonical
+  InstrumentationWiringService inventory. PT/CVT voltage-channel authoring and
+  activation now require exactly one IN_SERVICE physical secondary circuit
+  for the same instrument, phase and complementary terminal pair. Available
+  sample ingress repeats that check. Inventory replacement rejects removing,
+  isolating or changing a physical secondary circuit while a dependent voltage
+  channel remains configured, preventing orphaned channel-to-circuit bindings.
+- Physical PT/CVT secondary circuit authoring is provided by the existing
+  VoltageTransformerSecondaryCircuit panel and canonical instrumentation-wiring
+  inventory. This tranche now enforces its binding to MeasurementChannels.
+  Automatic relay-input creation and end-to-end trip-chain commissioning remain
+  separate acceptance/workflow items.
+- Issue #1384 remains OPEN; this branch is not feature-complete or accepted.
+
+Verification:
+- Corrected CVT enum resolution in the shunt service, association resolver and
+  synchronism validation: CVT is a CapacitiveVoltageTransformer class alias,
+  so EquipmentType is resolved by its canonical value `cvt`, not a nonexistent
+  `EquipmentType.CVT` member. Regression tests now use the same public value.
+- Restored focused PT/CVT command, phase-mapping, association, measurement
+  channel lifecycle and complementary-secondary-pair regression tests from
+  the earlier #1428 implementation tranche.
+- Added a dedicated pre-smoke CI step for those tests.
+- CI run #5124 exposed a missing QDialog/QDialogButtonBox export from
+  ui.core.qt; corrected in commit 747a979a93e67cec0371dd523b7e5ba6cb91c16f.
+- CI run #5128 exposed the nonexistent `EquipmentType.CVT` member during test
+  collection; the production and test references were corrected in subsequent
+  commits. A fresh focused CI run is pending.
+- Full transactional rollback, SLD GUI acceptance, undo/redo, save/reopen
+  and study execution remain unverified. Issue #1384 remains OPEN.
