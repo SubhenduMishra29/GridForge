@@ -28,3 +28,73 @@ def test_series_insertion_service_rejects_voltage_transformer_before_topology_ac
         service.execute(command, context, Transaction())
 
     assert error.value.code == "SHUNT_INSTRUMENT_REQUIRES_ATTACHMENT"
+
+def test_route_endpoint_snapshot_matches_canonical_bus_attachment_identity():
+    from core.model import EndpointReference
+
+    endpoint = EndpointReference.bus("BUS-001", "attachment-2")
+    assert ElectricalInsertionService._route_endpoint_matches_core(
+        {
+            "kind": "bus",
+            "node_id": "sld-bus-node",
+            "bus_id": "BUS-001",
+            "attachment_id": "attachment-2",
+            "equipment_id": None,
+            "terminal_role": None,
+        },
+        endpoint,
+    )
+
+
+def test_route_endpoint_snapshot_rejects_different_bus_attachment():
+    from core.model import EndpointReference
+
+    endpoint = EndpointReference.bus("BUS-001", "attachment-2")
+    descriptor = {
+        "kind": "bus",
+        "node_id": "sld-bus-node",
+        "bus_id": "BUS-001",
+        "attachment_id": "attachment-3",
+        "equipment_id": None,
+        "terminal_role": None,
+    }
+    assert not ElectricalInsertionService._route_endpoint_matches_core(descriptor, endpoint)
+
+
+def test_route_endpoint_snapshot_matches_terminal_owner_and_role():
+    from core.model.endpoint_reference import EndpointReference, EquipmentType
+
+    endpoint = EndpointReference.terminal(
+        equipment_type=EquipmentType.BREAKER,
+        equipment_id="CB-101",
+        terminal_role="from",
+    )
+    descriptor = {
+        "kind": "equipment",
+        "node_id": "sld-breaker-node",
+        "equipment_id": "CB-101",
+        "terminal_role": "from",
+        "bus_id": None,
+        "attachment_id": None,
+    }
+    assert ElectricalInsertionService._route_endpoint_matches_core(descriptor, endpoint)
+
+
+def test_route_endpoint_snapshot_rejects_different_terminal_role():
+    from core.model.endpoint_reference import EndpointReference, EquipmentType
+
+    endpoint = EndpointReference.terminal(
+        equipment_type=EquipmentType.BREAKER,
+        equipment_id="CB-101",
+        terminal_role="from",
+    )
+    descriptor = {
+        "kind": "equipment",
+        "node_id": "sld-breaker-node",
+        "equipment_id": "CB-101",
+        "terminal_role": "to",
+        "bus_id": None,
+        "attachment_id": None,
+    }
+    assert not ElectricalInsertionService._route_endpoint_matches_core(descriptor, endpoint)
+
