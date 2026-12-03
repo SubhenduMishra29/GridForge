@@ -138,7 +138,13 @@ class ShuntInstrumentAttachmentTool(ToolBase):
             )
             return False
 
-        self.get_selection_manager().select_single(self._equipment_id)
+        result_value = getattr(result, "value", None)
+        selected_identity = (
+            result_value.get("draft_id")
+            if isinstance(result_value, Mapping) and result_value.get("draft_id")
+            else self._equipment_id
+        )
+        self.get_selection_manager().select_single(str(selected_identity))
         self._report(
             f"{self.equipment_type.replace('_', ' ').upper()} primary attached across the selected endpoints."
         )
