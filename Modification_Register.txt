@@ -1,3 +1,36 @@
+GridForge V2 — Atomic DraftNetwork wire endpoint reassignment
+Date: 2026-12-03
+Issue: #1485
+Branch: feat/1485-atomic-draft-wire-reconnect
+
+Implemented:
+- Added immutable ReassignDraftConnectionEndpointsCommand scoped to the active
+  SLD document, project and activation generation.
+- Added DraftNetwork endpoint reassignment that preserves the connection ID,
+  connection kind, layer and route geometry while replacing one or both
+  canonical endpoint references.
+- Reuses canonical endpoint scope, terminal-role, Bus attachment and
+  electrical-domain validation; rejects self-links and duplicate endpoint
+  pairs before mutation.
+- Preflights the complete replacement before registering transaction undo,
+  then performs one immutable-object replacement through the Application
+  transaction boundary.
+- Exposed the operation through SLDController and marks the active document
+  dirty only after Application acceptance.
+
+Remaining:
+- Add the selected-wire endpoint-side picker and interactive snap/preview/
+  cancel gesture.
+- Verify draft projection refresh, undo/redo, save/reopen and Draft-to-Core
+  commit with Bus, equipment-terminal and Junction endpoint combinations.
+- Issue #1485 remains OPEN; no merge or issue closure.
+
+Verification:
+- GitHub write responses and static fetch-back only. No tests, imports,
+  compilation, CI, Qt runtime or GUI interaction were executed.
+
+======================================================================
+
 GridForge V2 — Control component lifecycle correction (partial)
 Date: 2026-12-01
 Issue: #1032
