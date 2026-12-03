@@ -11128,3 +11128,44 @@ Verification boundary:
 - Static source reconciliation and GitHub fetch-back only.
 - No tests, imports, CI, Qt runtime, GUI, transaction, save/reopen, or study
   execution performed. Issue #1384 remains OPEN.
+
+
+======================================================================
+GridForge V2 — PT/CVT shunt-primary insertion workflow
+Date: 2026-12-03
+Issue: #1384
+Branch: feat/1384-pt-cvt-shunt-mainline
+
+Implemented in this branch:
+- Added immutable AttachVoltageInstrumentShuntCommand with canonical endpoint
+  references, explicit phase-to-phase / phase-to-neutral arrangement and
+  conductor-role metadata. Phase-to-earth remains deliberately unsupported.
+- Added Application service handling that validates both endpoints against
+  the active Core Network and phase-domain conductor graph, creates the PT/CVT,
+  and creates two independent primary Simple Wire leads in one transaction.
+  It does not remove or split the measured feeder.
+- Registered the command in the Application command registry and added
+  transactional SLD node/lead projection plus semantic topology/network events.
+- Added the engineer-facing two-endpoint shunt interaction, symbol preview,
+  rotation and cancellation, plus an explicit arrangement/conductor dialog.
+- Reused the existing canonical equipment-terminal resolver. Added a Bus-
+  constrained attachment resolver; shunt endpoint acquisition now requires
+  an explicit equipment-terminal hit or a hit on the intended Bus and never
+  falls back to a globally nearest electrical endpoint.
+- Corrected the draft's arrangement metadata serialization to accept the
+  normalized string representation rather than dereferencing .value.
+
+Still outstanding:
+- Reconcile the complete PT/CVT secondary-pair MeasurementChannel association,
+  provisioning, activation, serialization and authenticated acquisition path
+  against current main. Draft PR #1428 contains this work but remains divergent
+  and has not been transplanted or verified.
+- Verify SLD projection rollback, command rollback, undo/redo, save/reopen,
+  study integration and actual Qt GUI endpoint selection/phase arrangement.
+- Add and execute targeted regression coverage only after source reconciliation.
+- Issue #1384 remains OPEN; this branch is not feature-complete or accepted.
+
+Verification:
+- GitHub source fetch-back only. No tests, CI, Python imports/compilation,
+  Qt runtime, GUI, transaction rollback, undo/redo, project persistence or
+  study execution were performed.
