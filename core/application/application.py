@@ -4289,30 +4289,6 @@ class Application:
             topology_revision = None
             if self._revision_service.is_topology_command(command) and network is not None:
                 topology_revision = int(network.state.topology_revision)
-            if command.command_type == ATTACH_VOLTAGE_INSTRUMENT_SHUNT:
-            payload = dict(metadata)
-            equipment_id = str(payload["equipment_id"])
-            self._event_bus.publish(ElementCreated(
-                element_id=equipment_id,
-                element_type=str(payload["equipment_type"]),
-                correlation_id=command.correlation_id,
-                causation_id=command.causation_id,
-                metadata=payload,
-            ))
-            self._event_bus.publish(TopologyChanged(
-                operation=operation, metadata=payload,
-                correlation_id=command.correlation_id, causation_id=command.causation_id,
-            ))
-            self._event_bus.publish(NetworkChanged(
-                operation=operation, metadata=payload,
-                correlation_id=command.correlation_id, causation_id=command.causation_id,
-            ))
-            self._event_bus.publish(SLDPresentationChanged(
-                operation=operation,
-                metadata={**payload, "presentation_operation": "voltage_instrument_shunt"},
-                correlation_id=command.correlation_id, causation_id=command.causation_id,
-            ))
-            return
         if command.command_type == "network.commit_draft":
                 self._revision_service.record_draft_commit(
                     command,
@@ -6430,6 +6406,32 @@ class Application:
             self._event_bus.publish(TopologyChanged(operation=operation, metadata=payload, correlation_id=command.correlation_id, causation_id=command.causation_id))
             self._event_bus.publish(NetworkChanged(operation=operation, metadata=payload, correlation_id=command.correlation_id, causation_id=command.causation_id))
             self._event_bus.publish(SLDPresentationChanged(operation=operation, metadata={**payload, "presentation_operation": "electrical_insertion"}, correlation_id=command.correlation_id, causation_id=command.causation_id))
+            return
+        if command.command_type == ATTACH_VOLTAGE_INSTRUMENT_SHUNT:
+            payload = dict(metadata)
+            equipment_id = str(payload["equipment_id"])
+            effective_action = "remove" if operation == "undo" else "create"
+            event_type = ElementRemoved if effective_action == "remove" else ElementCreated
+            self._event_bus.publish(event_type(
+                element_id=equipment_id,
+                element_type=str(payload["equipment_type"]),
+                correlation_id=command.correlation_id,
+                causation_id=command.causation_id,
+                metadata=payload,
+            ))
+            self._event_bus.publish(TopologyChanged(
+                operation=operation, metadata=payload,
+                correlation_id=command.correlation_id, causation_id=command.causation_id,
+            ))
+            self._event_bus.publish(NetworkChanged(
+                operation=operation, metadata=payload,
+                correlation_id=command.correlation_id, causation_id=command.causation_id,
+            ))
+            self._event_bus.publish(SLDPresentationChanged(
+                operation=operation,
+                metadata={**payload, "presentation_operation": "voltage_instrument_shunt"},
+                correlation_id=command.correlation_id, causation_id=command.causation_id,
+            ))
             return
         if command.command_type == "network.commit_draft":
             if operation == "execute":
