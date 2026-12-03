@@ -416,7 +416,7 @@ class NetworkReadService(ReadService):
     @staticmethod
     def _to_read_model(element_type: str, model: Any) -> ElementReadModel:
         object_id = str(getattr(model, "id")); name = getattr(model, "name", None); labels = {"name": str(name)} if name is not None else {}
-        connectivity_refs, terminal_connectivity = NetworkReadService._connectivity(model); attributes = NetworkReadService._project_attributes(element_type, model)
+        connectivity_refs, terminal_connectivity, terminal_inventory = NetworkReadService._connectivity(model); attributes = NetworkReadService._project_attributes(element_type, model)
         engineering_parameters = NetworkReadService._engineering_parameters(
             element_type,
             attributes,
@@ -425,6 +425,7 @@ class NetworkReadService(ReadService):
         if endpoint_from_id is not None: attributes.update({"from_endpoint": endpoint_from_id, "endpoint_from_id": endpoint_from_id, "from_terminal": endpoint_from_id})
         if endpoint_to_id is not None: attributes.update({"to_endpoint": endpoint_to_id, "endpoint_to_id": endpoint_to_id, "to_terminal": endpoint_to_id})
         if terminal_connectivity: attributes["terminal_connectivity"] = terminal_connectivity
+        if terminal_inventory: attributes["terminal_inventory"] = terminal_inventory
         return ElementReadModel(object_id=object_id, element_type=element_type, labels=labels, connectivity_refs=connectivity_refs, attributes=attributes, engineering_parameters=engineering_parameters)
     @staticmethod
     def _engineering_parameters(
@@ -443,7 +444,7 @@ class NetworkReadService(ReadService):
                 attributes.setdefault(optional_field, None)
         basis = str(attributes.get("impedance_basis", "")).lower()
         for parameter_id, value in attributes.items():
-            if parameter_id in {"from_endpoint", "endpoint_from_id", "from_terminal", "to_endpoint", "endpoint_to_id", "to_terminal", "terminal_connectivity"}:
+            if parameter_id in {"from_endpoint", "endpoint_from_id", "from_terminal", "to_endpoint", "endpoint_to_id", "to_terminal", "terminal_connectivity", "terminal_inventory"}:
                 continue
             metadata = dict(_PARAMETER_METADATA.get(parameter_id, {}))
             if element_type == "grids" and parameter_id in {
@@ -505,46 +506,55 @@ class NetworkReadService(ReadService):
         return tuple(result)
 
     @staticmethod
-    def _connectivity(model: Any) -> tuple[tuple[str, ...], tuple[tuple[str, str | None], ...]]:
+    def _connectivity(model: Any) -> tuple[
+        tuple[str, ...],
+        tuple[tuple[str, str | None], ...],
+        tuple[Mapping[str, Any], ...],
+    ]:
         refs: list[str] = []
         terminal_connectivity: list[tuple[str, str | None]] = []
+        terminal_inventory: list[Mapping[str, Any]] = []
         terminals = getattr(model, "terminals", None)
         if terminals is not None:
             for terminal in terminals:
-                role = getattr(terminal, "role", None)
-                terminal_id = getattr(terminal, "id", None)
+                role_value = getattr(terminal, "role", None) or getattr(terminal, "terminal_name", None)
+                terminal_id_value = getattr(terminal, "id", None) or getattr(terminal, "terminal_id", None)
                 endpoint = getattr(terminal, "endpoint", None)
-                endpoint_id = getattr(endpoint, "id", None)
+                endpoint_id_value = getattr(endpoint, "id", None)
+                role = None if role_value is None else str(role_value)
+                terminal_id = None if terminal_id_value is None else str(terminal_id_value)
+                endpoint_id = None if endpoint_id_value is None else str(endpoint_id_value)
                 if terminal_id is not None:
-                    refs.append(str(terminal_id))
+                    refs.append(terminal_id)
                 if role is not None:
-                    terminal_connectivity.append(
-                        (str(role), None if endpoint_id is None else str(endpoint_id))
-                    )
-            # Collection order is not electrical identity. Canonicalize both
-            # projections so equivalent multi-terminal equipment yields the
-            # same read model and structural fingerprint regardless of the
-            # Core terminal container's iteration order. Keep duplicate
-            # role/endpoint records: multiplicity can itself be meaningful.
+                    terminal_connectivity.append((role, endpoint_id))
+                if terminal_id is not None and role is not None:
+                    record: dict[str, Any] = {
+                        "terminal_id": terminal_id,
+                        "terminal_role": role,
+                        "endpoint_id": endpoint_id,
+                    }
+                    for field in ("phase", "phase_id", "conductor", "conductor_id"):
+                        value = getattr(terminal, field, None)
+                        if value is not None:
+                            record[field] = value.value if hasattr(value, "value") else value
+                    terminal_inventory.append(record)
             canonical_refs = tuple(sorted(set(refs)))
-            canonical_terminal_connectivity = tuple(
-                sorted(
-                    terminal_connectivity,
-                    key=lambda item: (
-                        item[0],
-                        item[1] is not None,
-                        item[1] or "",
-                    ),
-                )
-            )
-            return canonical_refs, canonical_terminal_connectivity
+            canonical_terminal_connectivity = tuple(sorted(
+                terminal_connectivity,
+                key=lambda item: (item[0], item[1] is not None, item[1] or ""),
+            ))
+            canonical_terminal_inventory = tuple(sorted(
+                terminal_inventory,
+                key=lambda item: (str(item["terminal_role"]), str(item["terminal_id"])),
+            ))
+            return canonical_refs, canonical_terminal_connectivity, canonical_terminal_inventory
         for attribute in ("from_terminal", "to_terminal", "terminal"):
             value = getattr(model, attribute, None)
             value_id = getattr(value, "id", None) if value is not None else None
             if value_id is not None:
                 refs.append(str(value_id))
-        # Branch endpoint order is semantic (from -> to), so retain it.
-        return tuple(dict.fromkeys(refs)), ()
+        return tuple(dict.fromkeys(refs)), (), ()
     @staticmethod
     def _branch_endpoint_ids(model: Any) -> tuple[str | None, str | None]:
         def endpoint_id(terminal: Any) -> str | None:
