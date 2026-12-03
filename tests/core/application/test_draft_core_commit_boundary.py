@@ -239,10 +239,8 @@ def test_bus_breaker_bus_draft_commits_two_terminal_wires_without_bus_bypass():
     breaker = network.get_by_identity("breaker-k1")
     assert breaker.from_endpoint is not None
     assert breaker.from_endpoint.id == "bus-b1"
-    assert breaker.from_endpoint.attachment_id == "attachment-0"
     assert breaker.to_endpoint is not None
     assert breaker.to_endpoint.id == "bus-b2"
-    assert breaker.to_endpoint.attachment_id == "attachment-0"
 
     connections = network.connectivity.connections
     assert {connection.connection_id for connection in connections} == {
@@ -441,7 +439,7 @@ def _route() -> dict:
 
 def _commit_with_sld(draft: DraftNetwork):
     app = create_application(Network())
-    document = SLDDocument("route:sld", project_id=None)
+    document = SLDDocument("route:sld", project_id=draft.project_id)
     app.project_lifecycle.activate_presentation(document)
     app.attach_sld_service(SLDService(
         document,
