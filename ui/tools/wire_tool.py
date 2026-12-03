@@ -39,6 +39,7 @@ class WireTool(ToolBase):
         self._preview_layer = preview_layer or getattr(controller, "preview_layer", None)
         self._preview_owner = f"wire-tool:{id(self)}"
         self._wire_layer_id: str | None = None
+        self._wire_marker_states: dict[int, tuple[Any, str]] = {}
 
     @property
     def tool_id(self) -> str:
@@ -85,6 +86,7 @@ class WireTool(ToolBase):
             self._start_position = position
             self._current_position = position
             self._preview.update_cursor(position)
+            self._update_terminal_marker_feedback(snap_result)
             self._show_preview()
             return True
         self._current_position = position
@@ -92,6 +94,15 @@ class WireTool(ToolBase):
         self._preview.update_target(endpoint, valid=True)
         self._preview.update_cursor(position)
         endpoint_pair = self._preview.get_endpoint_pair()
+        same_equipment = (
+            endpoint_pair is not None
+            and self._same_equipment_terminals(endpoint_pair[0], endpoint_pair[1])
+        )
+        self._update_terminal_marker_feedback(
+            self._start_snap,
+            snap_result,
+            target_state="invalid_target" if same_equipment else "valid_target",
+        )
         if endpoint_pair is None:
             self._preview.update_target(
                 None,
@@ -170,6 +181,7 @@ class WireTool(ToolBase):
                 valid=False,
                 reason="Move the cursor onto a stable electrical object endpoint.",
             )
+            self._update_terminal_marker_feedback(self._start_snap)
             self._show_preview()
             return True
 
@@ -187,11 +199,21 @@ class WireTool(ToolBase):
                 valid=False,
                 reason="Move the cursor onto a stable electrical object endpoint.",
             )
+            self._update_terminal_marker_feedback(self._start_snap)
             self._show_preview()
             return True
 
         endpoint = self._authoring_endpoint(snap_result)
-        self._preview.update_target(endpoint, valid=True)
+        source_endpoint = self._preview.source_endpoint
+        same_equipment = self._same_equipment_terminals(
+            source_endpoint, endpoint
+        )
+        self._preview.update_target(endpoint, valid=not same_equipment)
+        self._update_terminal_marker_feedback(
+            self._start_snap,
+            snap_result,
+            target_state="invalid_target" if same_equipment else "valid_target",
+        )
         self._show_preview()
         return True
 
@@ -487,7 +509,96 @@ class WireTool(ToolBase):
             key = event.get("key", key)
         return key in ("Escape", "escape", 0x01000000)
 
+    @staticmethod
+    def _marker_identity(snap_result: Any) -> tuple[str, str] | None:
+        """Return the canonical equipment/terminal-role pair represented by a snap."""
+        if snap_result is None:
+            return None
+        object_id = getattr(snap_result, "object_id", None)
+        terminal_role = getattr(snap_result, "terminal_name", None)
+        if getattr(snap_result, "draft_id", None) is not None:
+            object_id = getattr(snap_result, "draft_id", None)
+            terminal_role = getattr(snap_result, "draft_terminal_role", None)
+        if object_id is None or terminal_role is None:
+            return None
+        equipment_id = str(object_id).strip()
+        role = str(terminal_role).strip()
+        if not equipment_id or not role:
+            return None
+        return equipment_id, role
+
+    def _find_terminal_markers(self, snap_result: Any) -> tuple[Any, ...]:
+        """Resolve only existing UI marker items; never synthesize endpoint geometry."""
+        identity = self._marker_identity(snap_result)
+        if identity is None:
+            return ()
+        scene_getter = getattr(self.get_snap_system(), "get_scene", None)
+        if not callable(scene_getter):
+            return ()
+        try:
+            scene = scene_getter()
+            items_getter = getattr(scene, "items", None)
+            if not callable(items_getter):
+                return ()
+            equipment_id, terminal_role = identity
+            return tuple(
+                item for item in items_getter()
+                if getattr(item, "terminal_selection_kind", None) == "equipment_terminal"
+                and str(getattr(item, "equipment_id", "")) == equipment_id
+                and str(getattr(item, "terminal_role", "")) == terminal_role
+            )
+        except (RuntimeError, TypeError, ValueError, AttributeError):
+            return ()
+
+    def _set_terminal_marker_state(self, marker: Any, state: str) -> None:
+        setter = getattr(marker, "set_interaction_state", None)
+        if not callable(setter):
+            return
+        try:
+            setter(state)
+            self._wire_marker_states[id(marker)] = (marker, state)
+        except (RuntimeError, TypeError, ValueError):
+            # A marker can be destroyed during a scene refresh. Feedback is
+            # transient and must never interrupt the authoritative wire command.
+            return
+
+    def _clear_terminal_marker_feedback(self) -> None:
+        previous = tuple(self._wire_marker_states.values())
+        self._wire_marker_states.clear()
+        for marker, _state in previous:
+            setter = getattr(marker, "set_interaction_state", None)
+            if not callable(setter):
+                continue
+            try:
+                setter("normal")
+            except (RuntimeError, TypeError, ValueError):
+                continue
+
+    def _update_terminal_marker_feedback(
+        self,
+        source_snap: Any,
+        target_snap: Any = None,
+        *,
+        target_state: str = "valid_target",
+    ) -> None:
+        """Project transient source/target states onto existing presentation markers."""
+        self._clear_terminal_marker_feedback()
+        source_markers = self._find_terminal_markers(source_snap)
+        target_markers = self._find_terminal_markers(target_snap)
+        if len(source_markers) > 1:
+            for marker in source_markers:
+                self._set_terminal_marker_state(marker, "ambiguous")
+        elif source_markers:
+            self._set_terminal_marker_state(source_markers[0], "source")
+
+        if len(target_markers) > 1:
+            for marker in target_markers:
+                self._set_terminal_marker_state(marker, "ambiguous")
+        elif target_markers:
+            self._set_terminal_marker_state(target_markers[0], target_state)
+
     def _clear_state(self) -> None:
+        self._clear_terminal_marker_feedback()
         if self._preview_layer is not None:
             clear_owner = getattr(self._preview_layer, "clear_owner", None)
             if callable(clear_owner):
