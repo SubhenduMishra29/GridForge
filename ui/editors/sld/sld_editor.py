@@ -710,6 +710,7 @@ class SLDEditor(QWidget):
             for button in self._canvas_controls.values():
                 button.setEnabled(False)
             self._snap_tolerance_combo.setEnabled(False)
+            self._endpoint_snap_radius_combo.setEnabled(False)
             return
         self._apply_saved_canvas_preferences(composition)
         values = {"grid_visible": bool(grid.visible), "grid_snap": bool(snap.grid_enabled), "object_snap": bool(snap.object_enabled)}
