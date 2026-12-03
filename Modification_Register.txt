@@ -11453,3 +11453,34 @@ Limitations:
   full interactive mixed-scope GUI acceptance remains outstanding.
 - PR #1487 remains draft/open and unmerged. No issue closed.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Current Transformer series-insertion endpoint identity
+Date: 2026-12-03
+Branch: sld/interactive-reconnect-foundation
+
+Audit finding:
+- Current Transformer is correctly declared as SERIES_PRIMARY with P1/P2
+  terminal mapping and S1/S2 measurement-secondary isolation.
+- Palette drag-to-wire uses ElectricalInsertionTool; the Application service
+  creates the CT, connects P1/P2 through ConnectTerminalCommand, replaces the
+  original Simple Wire with two independent replacement wires, validates the
+  Core topology, and reconciles the SLD insertion projection.
+- The service incorrectly attempted EquipmentType("current_transformer").
+  Core's canonical EquipmentType value is "ct", so new CT series insertion
+  could fail while constructing the P1/P2 endpoint references.
+
+Correction:
+- Added ElectricalInsertionService._core_equipment_type() to map catalogue
+  equipment families to canonical Core endpoint types:
+  current_transformer → ct, potential_transformer → pt, cvt → cvt.
+- Routed insertion endpoint construction through that single resolver.
+- Added regression coverage for CT/PT/CVT endpoint type normalization.
+- Existing CT secondary S1/S2 isolation and Protection runtime recomposition
+  boundaries are retained.
+
+Verification:
+- Source fetched back after edits; no tests/imports/CI/GUI executed.
+- PR #1487 remains draft/open/unmerged; no issue closed.
+======================================================================
