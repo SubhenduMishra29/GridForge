@@ -11,6 +11,7 @@ from typing import Any, Optional, Tuple
 from math import cos, isfinite, radians, sin
 
 from core.application.commands.sld_commands import SetSLDNodePositionsCommand, SetSLDNodeTransformsCommand
+from core.application.errors import ApplicationError
 from core.application.commands.draft_commands import UpdateDraftEquipmentCommand, ReconnectDraftConnectionCommand
 from core.application.draft.network import DraftEndpointReference
 from core.application.commands.selection_commands import MoveSelectionBatchCommand
@@ -519,7 +520,7 @@ class SelectTool(ToolBase):
             result = self.execute_command(command)
             if not getattr(result, "success", False):
                 raise RuntimeError(getattr(result, "message", "Application rejected draft wire reconnect."))
-        except (KeyError, RuntimeError, TypeError, ValueError) as exc:
+        except (ApplicationError, KeyError, RuntimeError, TypeError, ValueError) as exc:
             self._report_reconnect_status(f"Reconnect not committed: {exc}")
             return False
         self._clear_draft_wire_reconnect_preview()
