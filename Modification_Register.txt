@@ -11250,5 +11250,19 @@ Remaining before acceptance:
   abstraction use, and unintended changes before requesting review.
 - Issue #1491 remains OPEN; PR #1494 remains draft and unmerged.
 
-Verification: GitHub source edits and fetch-back only. No local test run,
-imports, CI, Qt GUI, project persistence or runtime engineering acceptance.
+Verification status (2026-12-03):
+- GitHub Actions run 47122546048: focused DraftNetwork-to-Core commit boundary
+  suite PASS, 24 tests. This included branch replacement Line/Cable handler
+  validation, Application executor undo/redo, stale graph rejection, nested
+  DraftEquipment serialization, and SLD route save/reload.
+- The same run passed source integrity/syntax, actual application startup, and
+  runtime engineering smoke. Its broader startup regression suite reported
+  25 passed and 12 failed; one failure was nullable SLD symbol-reference
+  migration validation and has since been corrected. The other 11 failures
+  are in transient-stability tests outside this SLD scope.
+- Follow-up run 47122973122 is testing the nullable symbol-reference correction;
+  startup job remains in progress at the time of this register update.
+- No local test run or actual Qt palette-drag → preview → branch commit/cancel
+  runtime acceptance has been performed. UI test source is present but remains
+  to be verified in CI.
+- PR #1494 remains draft and unmerged; issue #1491 remains OPEN.
