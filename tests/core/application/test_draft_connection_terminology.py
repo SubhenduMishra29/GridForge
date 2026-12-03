@@ -32,3 +32,16 @@ def test_draft_connection_rejects_asset_or_ambiguous_connection_kinds(connection
             connection_kind=connection_kind,
         )
 
+
+def test_draft_canvas_projection_rejects_line_and_cable_as_connection_kinds() -> None:
+    from ui.canvas.draft_sld_projection import DraftSLDCanvasConnection
+
+    with pytest.raises(ValueError, match="Simple Wire only"):
+        DraftSLDCanvasConnection(
+            connection_id="draft-invalid-asset-connection",
+            source=_junction("J1"),
+            target=_junction("J2"),
+            connection_kind="cable",
+            route=(),
+            validation_state={},
+        )
