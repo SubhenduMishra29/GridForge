@@ -11228,12 +11228,18 @@ Still outstanding:
 - Issue #1384 remains OPEN; this branch is not feature-complete or accepted.
 
 Verification:
+- Corrected CVT enum resolution in the shunt service, association resolver and
+  synchronism validation: CVT is a CapacitiveVoltageTransformer class alias,
+  so EquipmentType is resolved by its canonical value `cvt`, not a nonexistent
+  `EquipmentType.CVT` member. Regression tests now use the same public value.
 - Restored focused PT/CVT command, phase-mapping, association, measurement
   channel lifecycle and complementary-secondary-pair regression tests from
   the earlier #1428 implementation tranche.
 - Added a dedicated pre-smoke CI step for those tests.
 - CI run #5124 exposed a missing QDialog/QDialogButtonBox export from
   ui.core.qt; corrected in commit 747a979a93e67cec0371dd523b7e5ba6cb91c16f.
-- CI run #5128 is executing the corrected source and focused test suite.
+- CI run #5128 exposed the nonexistent `EquipmentType.CVT` member during test
+  collection; the production and test references were corrected in subsequent
+  commits. A fresh focused CI run is pending.
 - Full transactional rollback, SLD GUI acceptance, undo/redo, save/reopen
   and study execution remain unverified. Issue #1384 remains OPEN.
