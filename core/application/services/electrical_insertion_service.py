@@ -23,9 +23,7 @@ from ..commands.measurement_commands import (
 )
 from ..commands.pt_commands import CreatePTCommand
 from ..commands.model_commands import (
-    CreateCableCommand,
     CreateDisconnectorCommand,
-    CreateLineCommand,
     CreateTransformerCommand,
 )
 from ..commands.simple_wire_commands import CreateSimpleWireConnectionCommand, RemoveSimpleWireConnectionCommand
@@ -52,18 +50,6 @@ _CREATION_ALLOWED_FIELDS: dict[str, frozenset[str]] = {
         "impedance_base_voltage_kv", "tap", "shift", "name", "rate_mva",
         "presentation_x", "presentation_y",
     }),
-    "line": frozenset({
-        "name", "resistance_ohm", "reactance_ohm", "shunt_susceptance_siemens",
-        "zero_sequence_resistance_ohm", "zero_sequence_reactance_ohm",
-        "conductor_system", "rate_mva", "presentation_x", "presentation_y",
-    }),
-    "cable": frozenset({
-        "name", "length_km", "rated_voltage_kv", "rated_current_a",
-        "r1_ohm_per_km", "x1_ohm_per_km", "b1_us_per_km",
-        "r0_ohm_per_km", "x0_ohm_per_km", "b0_us_per_km",
-        "thermal_limit_mva", "conductor_count", "in_service",
-        "conductor_system", "presentation_x", "presentation_y",
-    }),
     "current_transformer": frozenset({
         "name", "primary_rated_current_a", "secondary_rated_current_a", "burden_va",
         "accuracy_class", "frequency_hz", "polarity", "in_service",
@@ -85,8 +71,6 @@ _CREATION_REQUIRED_FIELDS: dict[str, tuple[str, ...]] = {
     "breaker": (),
     "disconnector": ("voltage_kv", "rated_current_a"),
     "transformer": ("r", "x", "impedance_basis", "impedance_base_voltage_kv"),
-    "line": ("resistance_ohm", "reactance_ohm"),
-    "cable": ("length_km", "r1_ohm_per_km", "x1_ohm_per_km"),
     "current_transformer": (),
     "potential_transformer": (),
     "cvt": (),
@@ -297,8 +281,6 @@ class ElectricalInsertionService:
                 "breaker": "Breaker",
                 "disconnector": "Disconnector",
                 "transformer": "Transformer",
-                "line": "Line",
-                "cable": "Cable",
                 "current_transformer": "CurrentTransformer",
                 "potential_transformer": "PT",
                 "cvt": "CapacitiveVoltageTransformer",
@@ -961,7 +943,7 @@ class ElectricalInsertionService:
             "frequency_hz", "current_a", "interrupting_ka",
         }
         positive_fields = {
-            "voltage_kv", "rated_voltage_kv", "rated_current_a", "operating_time", "length_km",
+            "voltage_kv", "rated_voltage_kv", "rated_current_a", "operating_time",
             "impedance_base_mva",
             "impedance_base_voltage_kv", "tap", "rate_mva",
             "primary_rated_current_a", "secondary_rated_current_a", "burden_va",
@@ -980,19 +962,6 @@ class ElectricalInsertionService:
                 invalid_values[field] = "must be finite"
             elif field in positive_fields and numeric <= 0.0:
                 invalid_values[field] = "must be greater than zero"
-
-        if equipment_type == "cable" and "conductor_count" in parameters:
-            conductor_count = parameters["conductor_count"]
-            if (
-                isinstance(conductor_count, bool)
-                or not isinstance(conductor_count, int)
-                or conductor_count < 1
-            ):
-                invalid_values["conductor_count"] = "must be a positive integer"
-
-        if equipment_type == "cable" and "in_service" in parameters:
-            if not isinstance(parameters["in_service"], bool):
-                invalid_values["in_service"] = "must be boolean"
 
         if equipment_type == "transformer":
             basis = parameters.get("impedance_basis")
@@ -1048,10 +1017,6 @@ class ElectricalInsertionService:
                 disconnector_id=equipment_id,
                 **common,
             )
-        if equipment_type == "line":
-            return CreateLineCommand(line_id=equipment_id, **common)
-        if equipment_type == "cable":
-            return CreateCableCommand(cable_id=equipment_id, **common)
         if equipment_type == "transformer":
             return CreateTransformerCommand(
                 transformer_id=equipment_id,
