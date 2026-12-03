@@ -19,7 +19,10 @@ from core.network import (
     TopologyEndpointReferenceKind,
 )
 from ..command import Command
-from ..commands.simple_wire_commands import (\n    CREATE_SIMPLE_WIRE, REMOVE_SIMPLE_WIRE, RECONNECT_SIMPLE_WIRE,\n    CreateSimpleWireConnectionCommand, RemoveSimpleWireConnectionCommand,\n)
+from ..commands.simple_wire_commands import (
+    CREATE_SIMPLE_WIRE, REMOVE_SIMPLE_WIRE, RECONNECT_SIMPLE_WIRE,
+    CreateSimpleWireConnectionCommand, RemoveSimpleWireConnectionCommand,
+)
 from ..endpoint_resolver import resolve_terminal_reference
 from ..errors import ResourceError, ValidationError
 from ..results import ApplicationResult
