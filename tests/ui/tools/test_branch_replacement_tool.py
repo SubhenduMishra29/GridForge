@@ -86,3 +86,4 @@ def test_branch_replacement_captures_document_and_draft_version_before_preview()
     assert tool._captured_document_id == "sld-doc"
     assert tool._captured_snapshot_id == "snapshot-1"
     assert tool._captured_revision == 4
+    assert tool._captured_draft_snapshot == application.snapshot["draft_network"]
