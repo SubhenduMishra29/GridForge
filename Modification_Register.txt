@@ -11209,6 +11209,14 @@ Remaining before acceptance:
   caller-owned draft object after installation. The Core-identity-collision
   fixture now creates its collision after activating the target project so the
   test actually checks the same active Network that commit will mutate.
+- Extended the branch replacement command with the captured complete authored
+  DraftNetwork graph. The handler now permits a higher monotonic revision only
+  when the graph (equipment engineering data, terminal contracts, endpoint
+  identities, route and layer) exactly matches the captured state. This makes
+  command-history redo safe after undo while still rejecting intervening edits;
+  derived validation and canonical command-registry metadata are excluded.
+- Added Application-executor coverage for stale graph rejection after a real
+  DraftNetwork edit, alongside the undo/redo round-trip.
 - Added an Application-executor regression that executes Line replacement and
   exercises command-history undo/redo against the active document-scoped draft;
   it checks the original wire is restored and the branch is reapplied.
