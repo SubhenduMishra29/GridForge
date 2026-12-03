@@ -1962,7 +1962,7 @@ class PropertiesPanelWidget(QWidget):
         assert self._form_layout is not None
         self._form_layout.addRow(QLabel("Identity", self), QLabel(str(target.object_id), self))
         self._form_layout.addRow(QLabel("Type", self), QLabel(str(target.display_type), self))
-        if target.identity_kind in {"terminal_block", "terminal_point"}:
+        if target.identity_kind in {"terminal_block", "terminal_point", "equipment_terminal"}:
             status_text = "Read-only canonical inventory"
         else:
             status_text = "Draft" if target.identity_kind == "draft" else str(target.status or "Unknown")
@@ -1984,6 +1984,18 @@ class PropertiesPanelWidget(QWidget):
                 ("Function", target.attributes.get("function")),
                 ("Side", target.attributes.get("side")),
             )
+        elif target.identity_kind == "equipment_terminal":
+            terminal_details = (
+                ("Equipment", target.attributes.get("equipment_name")),
+                ("Equipment type", target.attributes.get("equipment_type")),
+                ("Terminal role", target.attributes.get("terminal_role")),
+                ("Canonical terminal ID", target.attributes.get("terminal_id")),
+                ("Phase", target.attributes.get("phase")),
+                ("Phase ID", target.attributes.get("phase_id")),
+                ("Conductor", target.attributes.get("conductor")),
+                ("Conductor ID", target.attributes.get("conductor_id")),
+                ("Attached endpoint", target.attributes.get("endpoint_id")),
+            )
         else:
             terminal_details = ()
         if terminal_details:
@@ -2004,7 +2016,7 @@ class PropertiesPanelWidget(QWidget):
                 )
         if target.connectivity_refs:
             self._form_layout.addRow(QLabel("Connections", self), QLabel(", ".join(map(str, target.connectivity_refs)), self))
-        if target.identity_kind not in {"terminal_block", "terminal_point"}:
+        if target.identity_kind not in {"terminal_block", "terminal_point", "equipment_terminal"}:
             unavailable_count = sum(not item.inspectable for item in target.engineering_parameters)
             self._form_layout.addRow(QLabel("Engineering Parameters", self), QLabel(
                 f"{len(target.engineering_parameters)} catalogue parameter(s); "
@@ -2017,7 +2029,7 @@ class PropertiesPanelWidget(QWidget):
                 assert self._form_layout is not None
                 self._form_layout.addRow(self._parameter_label(parameter), control)
         if self._validation_label is not None:
-            if target.identity_kind in {"terminal_block", "terminal_point"}:
+            if target.identity_kind in {"terminal_block", "terminal_point", "equipment_terminal"}:
                 self._validation_label.setText(
                     "Canonical terminal inventory · read-only projection. "
                     "Core remains authoritative for terminal identity and connectivity."
@@ -2039,7 +2051,7 @@ class PropertiesPanelWidget(QWidget):
             if not self._apply_changes_connected:
                 self._apply_button.clicked.connect(self._apply_changes)
                 self._apply_changes_connected = True
-            terminal_read_only = target.identity_kind in {"terminal_block", "terminal_point"}
+            terminal_read_only = target.identity_kind in {"terminal_block", "terminal_point", "equipment_terminal"}
             self._apply_button.setText(
                 "Read-only" if terminal_read_only
                 else "Apply Draft Changes" if target.identity_kind == "draft"
