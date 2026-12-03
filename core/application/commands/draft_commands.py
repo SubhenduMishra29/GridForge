@@ -19,6 +19,7 @@ REMOVE_DRAFT_CONNECTION = "draft.remove_connection"
 UPDATE_DRAFT_CONNECTION_ROUTE = "draft.update_connection_route"
 COMMIT_NETWORK = "network.commit_draft"
 PASTE_DRAFT_SELECTION = "draft.paste_selection"
+CREATE_DRAFT_SHUNT_INSTRUMENT = "draft.create_shunt_instrument"
 
 
 def _document_payload(document_id: str | None) -> dict[str, str]:
@@ -188,6 +189,32 @@ class PasteDraftSelectionCommand(_DraftCommand):
         )
 
 
+class CreateDraftShuntInstrumentCommand(_DraftCommand):
+    """Atomically author one PT/CVT draft symbol and its two primary leads."""
+
+    def __init__(
+        self, *, equipment: Mapping[str, Any],
+        connections: tuple[Mapping[str, Any], ...], document_id: str,
+        command_id=None, correlation_id=None, causation_id=None,
+    ):
+        if not isinstance(equipment, Mapping):
+            raise TypeError("Draft shunt equipment must be a mapping.")
+        if not isinstance(connections, (tuple, list)) or len(connections) != 2:
+            raise ValueError("PT/CVT draft authoring requires exactly two primary connections.")
+        if any(not isinstance(item, Mapping) for item in connections):
+            raise TypeError("Draft shunt connections must be mappings.")
+        if not isinstance(document_id, str) or not document_id.strip():
+            raise ValueError("PT/CVT draft authoring requires the captured SLD document identity.")
+        super().__init__(
+            CREATE_DRAFT_SHUNT_INSTRUMENT,
+            {"equipment": dict(equipment), "connections": tuple(dict(item) for item in connections)},
+            document_id=document_id,
+            command_id=command_id,
+            correlation_id=correlation_id,
+            causation_id=causation_id,
+        )
+
+
 class CommitNetworkCommand(_DraftCommand):
     """One immutable, version-fenced boundary crossing from an SLD document to Core."""
     def __init__(self, *, project_id: str, activation_generation: int, draft_network: Mapping[str, Any], document_id: str, draft_snapshot_id: str, draft_revision: int, command_id=None, correlation_id=None, causation_id=None):
@@ -218,7 +245,7 @@ class CommitNetworkCommand(_DraftCommand):
 __all__ = [
     "ADD_DRAFT_EQUIPMENT", "UPDATE_DRAFT_EQUIPMENT", "REMOVE_DRAFT_EQUIPMENT",
     "ADD_DRAFT_CONNECTION", "CREATE_DRAFT_CONNECTION", "REMOVE_DRAFT_CONNECTION",
-    "UPDATE_DRAFT_CONNECTION_ROUTE", "ReconnectDraftConnectionCommand", "COMMIT_NETWORK", "PASTE_DRAFT_SELECTION", "PasteDraftSelectionCommand", "AddDraftEquipmentCommand",
+    "UPDATE_DRAFT_CONNECTION_ROUTE", "ReconnectDraftConnectionCommand", "COMMIT_NETWORK", "PASTE_DRAFT_SELECTION", "PasteDraftSelectionCommand",\n    "CREATE_DRAFT_SHUNT_INSTRUMENT", "CreateDraftShuntInstrumentCommand", "AddDraftEquipmentCommand",
     "UpdateDraftEquipmentCommand", "RemoveDraftEquipmentCommand",
     "CreateDraftConnectionCommand", "AddDraftConnectionCommand",
     "RemoveDraftConnectionCommand", "UpdateDraftConnectionRouteCommand",
