@@ -127,15 +127,14 @@ def test_draft_shunt_rejects_missing_primary_lead_without_partial_mutation():
     before = draft.to_dict()
     handler = DraftCommandHandlers(lambda _document_id: draft)
     equipment, connections = _payload()
-    command = CreateDraftShuntInstrumentCommand(
-        equipment=equipment,
-        connections=connections[:1],
-        document_id="document-1",
-    )
     transaction = Transaction()
 
     with pytest.raises(ValueError, match="exactly two primary connections"):
-        handler.create_shunt_instrument(command, SimpleNamespace(network=None), transaction)
+        CreateDraftShuntInstrumentCommand(
+            equipment=equipment,
+            connections=connections[:1],
+            document_id="document-1",
+        )
 
     assert draft.to_dict() == before
     assert transaction.undo == []
