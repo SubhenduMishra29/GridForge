@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 from core.application.bootstrap import create_application
+from core.application.errors import ExecutionError
 from core.application.commands.draft_commands import (
     AddDraftEquipmentCommand,
     CommitNetworkCommand,
@@ -572,7 +573,7 @@ def test_commit_rejects_stale_snapshot_without_discarding_newer_draft_changes():
         document_id=document_id,
     ))
 
-    with pytest.raises(Exception, match="Command execution failed: network.commit_draft"):
+    with pytest.raises(ExecutionError, match="Command execution failed: network.commit_draft") as exc_info:
         app.execute(
             CommitNetworkCommand(
                 project_id=draft.project_id,
@@ -584,6 +585,8 @@ def test_commit_rejects_stale_snapshot_without_discarding_newer_draft_changes():
             )
         )
 
+    assert isinstance(exc_info.value.cause, ValueError)
+    assert "version token is stale" in str(exc_info.value.cause)
     assert app.read_network().elements == ()
     assert {item.draft_id for item in app.draft_network.equipment} == {"b1", "b2"}
 
