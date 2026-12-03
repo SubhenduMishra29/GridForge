@@ -74,3 +74,19 @@ def test_draft_reconnect_rejects_stale_endpoint_snapshot_without_mutation():
         raise AssertionError("stale reconnect selection should be rejected")
 
     assert draft.connections[0].target == target
+
+
+def test_draft_simple_wire_rejects_two_terminals_owned_by_same_equipment():
+    draft = DraftNetwork("project-1", 1)
+    first = DraftEndpointReference.terminal(
+        draft_id="breaker-1", equipment_type="breaker", terminal_role="from", scope="core"
+    )
+    second = DraftEndpointReference.terminal(
+        draft_id="breaker-1", equipment_type="breaker", terminal_role="to", scope="core"
+    )
+    try:
+        draft.add_connection(DraftConnection("draft-wire-self", first, second))
+    except ValueError as exc:
+        assert "same equipment" in str(exc)
+    else:
+        raise AssertionError("same-equipment Simple Wire endpoints should be rejected")
