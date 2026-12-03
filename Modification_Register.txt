@@ -11200,6 +11200,10 @@ Remaining before acceptance:
   Shift-gating regression source.
 - Added the explicit generic BR icon glyph for the internal branch-replacement
   interaction; it is not an equipment symbol or palette item.
+- Canonicalized nested DraftEquipment creation-contract, conditional-requirement,
+  engineering and presentation payloads recursively. This removes tuple/list
+  drift when immutable command payloads are thawed and reconstructed, preserving
+  exact active-graph comparisons and stable save/commit serialization.
 - Test commit helpers now submit the exact serialized graph returned by
   Application.read_draft_network_snapshot(document_id), rather than reusing a
   caller-owned draft object after installation. The Core-identity-collision
