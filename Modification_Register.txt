@@ -11147,3 +11147,19 @@ Verification boundary:
 - Source signature and call-site inspected; correction committed to main.
 - CI/runtime verification is pending. No persistence or SLD acceptance is
   claimed until the affected regression suites pass.
+
+[2026-12-03] SLD series CT and breaker insertion usability gate
+- Existing Application insertion service implements series topology replacement
+  for Breaker and CT primary P1/P2, with CT secondary S1/S2 kept outside the
+  primary power path. The UI insertion gesture uses explicit Shift intent,
+  exact route geometry, symbol terminal anchors, and the canonical Application
+  insertion command.
+- Improved completion feedback so CT insertion reports the P1-P2 series path
+  and separate S1/S2 measurement wiring; Breaker insertion reports that the
+  original connection was replaced by two independently addressable links.
+- Added a CT preview regression proving that only P1/P2 anchors are used for
+  series insertion, plus CT and Breaker completion-feedback regressions.
+- Added a dedicated CI gate for insertion contracts, exact SLD route geometry,
+  and insertion previews. PT/CVT shunt-primary attachment remains a separate
+  outstanding workflow; it is not routed through the series insertion path.
+- Runtime/CI verification pending.
