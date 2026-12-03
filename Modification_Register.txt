@@ -11203,3 +11203,18 @@ Verification boundary:
 - This isolates the SLD acceptance gate from unrelated transient-stability
   and study-controller regressions in the broad startup regression group.
 - CI verification pending on the updated workflow.
+
+
+[2026-12-03] Draft reconnect transaction rollback identity correction
+- CI run #47113558592 exposed that DraftNetwork.restore_state rejected the
+  immutable replacement object created by the reconnect operation, so the
+  transaction could not roll back its own endpoint replacement.
+- Added an explicit expected-replacement identity allowance to restore_state.
+  The reconnect handler captures the exact replacement object and registers
+  that object in its inverse. Rollback restores the captured graph only when
+  the current connection is either the original captured object or that exact
+  transaction-owned replacement; unrelated objects occupying the same ID
+  remain rejected.
+- Added regression coverage for successful reconnect rollback and for rejecting
+  an unrelated replacement identity.
+- Dedicated SLD gate and broad transient-stability regression rerun pending.
