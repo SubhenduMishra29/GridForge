@@ -34,6 +34,7 @@ Author:
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from typing import Any, Optional
 
 from ui.core.qt import QAction, QBrush, QGraphicsScene, QGraphicsView, QMenu, QPainter, QPointF, QRectF, Qt, Signal, QHBoxLayout, QToolButton, QWidget
@@ -41,7 +42,7 @@ from ui.styling.presentation_style import token_color
 from ui.canvas.interaction_manager import InteractionManager
 from ui.canvas.navigation_controller import NavigationController
 from ui.canvas.mouse_event_adapter import CanvasMouseEvent
-from ui.canvas.canvas_hit import CanvasHitTarget
+from ui.canvas.canvas_hit import CanvasHitKind, CanvasHitTarget
 
 
 class GraphicsView(QGraphicsView):
@@ -916,8 +917,47 @@ class GraphicsView(QGraphicsView):
             self.setCursor(Qt.CursorShape.ClosedHandCursor)
             event.accept()
             return
-        if self.interaction_manager is not None and self.interaction_manager.mouse_press(event):
-            return
+        if self.interaction_manager is not None:
+            semantic_event = event
+            adapter = getattr(self.interaction_manager, "input_adapter", None)
+            if adapter is not None and button == left_button:
+                semantic_event = adapter.adapt(event)
+                hit = semantic_event.presentation_hit
+                if hit.kind is CanvasHitKind.AMBIGUOUS_TERMINALS:
+                    menu = QMenu(self)
+                    menu.setTitle("Overlapping electrical terminals — choose endpoint")
+                    menu.setAccessibleName("Ambiguous electrical terminal chooser")
+                    menu.setToolTipsVisible(True)
+                    action_candidates = {}
+                    for candidate in hit.terminal_candidates:
+                        label = (
+                            f"{candidate.equipment_id} — {candidate.terminal_role}"
+                            f" [{candidate.terminal_id}]"
+                        )
+                        action = menu.addAction(label)
+                        action.setToolTip(
+                            "Select this canonical equipment terminal as the pointer target."
+                        )
+                        action_candidates[action] = candidate
+                    viewport_position = (
+                        event.position()
+                        if callable(getattr(event, "position", None))
+                        else QPointF(float(event.pos().x()), float(event.pos().y()))
+                    )
+                    selected_action = menu.exec(
+                        self.viewport().mapToGlobal(viewport_position.toPoint())
+                    )
+                    selected_candidate = action_candidates.get(selected_action)
+                    if selected_candidate is None:
+                        event.accept()
+                        return
+                    semantic_event = replace(
+                        semantic_event,
+                        object_id=selected_candidate.object_id,
+                        presentation_hit=selected_candidate,
+                    )
+            if self.interaction_manager.mouse_press(semantic_event):
+                return
         super().mousePressEvent(event)
 
     def mouseMoveEvent(self, event: Any) -> None:
