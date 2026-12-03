@@ -88,6 +88,17 @@ class ElectricalInsertionService:
         self._command_executor = command_executor
 
     @staticmethod
+    def _core_equipment_type(equipment_type: str) -> EquipmentType:
+        """Translate insertion catalogue families to canonical Core TYPE values."""
+        aliases = {
+            "current_transformer": "ct",
+            "potential_transformer": "pt",
+            "cvt": "cvt",
+        }
+        normalized = str(equipment_type).strip().lower()
+        return EquipmentType(aliases.get(normalized, normalized))
+
+    @staticmethod
     def _route_endpoint_matches_core(
         descriptor: Any,
         endpoint: EndpointReference,
@@ -479,12 +490,7 @@ class ElectricalInsertionService:
         # the second side. The explicit mapping is the engineering contract,
         # not a UI terminal-name guess.
         input_role, output_role = terminal_mapping
-        equipment_type_enum = {
-            "potential_transformer": EquipmentType.PT,
-            "cvt": EquipmentType.CVT,
-        }.get(equipment_type)
-        if equipment_type_enum is None:
-            equipment_type_enum = EquipmentType(equipment_type)
+        equipment_type_enum = self._core_equipment_type(equipment_type)
         input_ref = EndpointReference.terminal(
             equipment_type=equipment_type_enum,
             equipment_id=equipment_id,
