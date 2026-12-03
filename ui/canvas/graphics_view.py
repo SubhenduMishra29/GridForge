@@ -79,6 +79,7 @@ class GraphicsView(QGraphicsView):
         self.interaction_manager = interaction_manager
         self.navigation_controller = navigation_controller
         self._terminal_zoom_listener = None
+        self._terminal_ambiguity_tooltip = ""
         self._palette_drag_equipment_type: str | None = None
         self._palette_drag_previous_tool_id: str | None = None
         self._palette_drag_insertion_started = False
@@ -998,11 +999,45 @@ class GraphicsView(QGraphicsView):
             point = self.mapToScene(integer_position)
         self._last_cursor_scene_position = (float(point.x()), float(point.y()))
         self.cursor_scene_position.emit(self._last_cursor_scene_position)
-        if self.interaction_manager is not None and self.interaction_manager.mouse_move(event):
-            self._refresh_contextual_tool_strip()
-            return
+        semantic_event = event
+        if self.interaction_manager is not None:
+            adapter = getattr(self.interaction_manager, "input_adapter", None)
+            if adapter is not None:
+                semantic_event = adapter.adapt(event)
+                self._update_terminal_ambiguity_tooltip(
+                    semantic_event.presentation_hit
+                )
+            if self.interaction_manager.mouse_move(semantic_event):
+                self._refresh_contextual_tool_strip()
+                return
         super().mouseMoveEvent(event)
         self._refresh_contextual_tool_strip()
+
+    def _update_terminal_ambiguity_tooltip(self, hit: CanvasHitTarget) -> None:
+        """Expose overlapping canonical terminal choices during pointer hover."""
+        candidates = (
+            hit.terminal_candidates
+            if hit.kind is CanvasHitKind.AMBIGUOUS_TERMINALS
+            else ()
+        )
+        if candidates:
+            labels = [
+                f"{candidate.equipment_id} — {candidate.terminal_role}"
+                for candidate in candidates
+            ]
+            tooltip = (
+                "Overlapping electrical terminals; click to choose an endpoint:\n"
+                + "\n".join(labels)
+            )
+        else:
+            tooltip = ""
+
+        if tooltip == self._terminal_ambiguity_tooltip:
+            return
+        self._terminal_ambiguity_tooltip = tooltip
+        # The viewport owns pointer delivery; its standard Qt tooltip is
+        # non-modal and does not intercept the subsequent click/menu action.
+        self.viewport().setToolTip(tooltip)
 
     def mouseReleaseEvent(self, event: Any) -> None:
         navigation = self.navigation_controller
