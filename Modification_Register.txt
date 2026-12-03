@@ -11183,9 +11183,12 @@ Remaining before acceptance:
 - Confirm canonical parameter completeness through CreationCommandPreparer
   and Core command preparation, including line sequence/rating and cable
   length/conductor/sequence data; do not insert guessed engineering values.
-- Add focused tests for Line and Cable success, stale revision, ambiguous or
-  occupied endpoints, missing engineering parameters, failed second lead,
-  transaction rollback, undo/redo, persistence and SLD projection.
+- Added focused pytest regressions for Line and Cable replacement plus a
+  malformed second-lead rejection that proves the original wire remains
+  unchanged. These tests have not been executed.
+- Still add stale revision, ambiguous or occupied endpoints, missing
+  engineering parameters, transaction rollback through the Application
+  executor, undo/redo, persistence and SLD projection regressions.
 - Verify UI exports/imports, application startup, targeted Qt interaction,
   save/reopen and actual engineering topology.
 - Issue #1491 remains OPEN; this is a partial Application-boundary change,
