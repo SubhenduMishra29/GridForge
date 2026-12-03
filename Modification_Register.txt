@@ -10750,3 +10750,48 @@ Remaining before acceptance:
   tests or CI were run. Issue #1402 remains OPEN pending engineering
   acceptance of the full snapping workflow.
 
+
+======================================================================
+GridForge V2 — Canonical equipment-terminal selection and marker feedback
+Date: 2026-12-03
+Issue: #1401
+Branch: fix/1401-canonical-equipment-terminal-selection
+
+Audit:
+- Current main already creates child EquipmentTerminalMarkerItem graphics from
+  the exact SymbolDefinition anchors consumed by EquipmentItem.snap_points().
+  The markers are selectable, focusable and ignore view transformations.
+- MouseEventAdapter already classifies those child items as equipment_terminal
+  hits and carries equipment_id, terminal_id and terminal_role.
+- The defect is the selection identity: markers manufacture a synthetic
+  __gf_equipment_terminal__ string from equipment_id + terminal_id, and
+  CanvasHitTarget.terminal() only accepts string identities. SelectTool then
+  places that presentation-only string into SelectionManager's TERMINAL
+  domain instead of preserving the canonical equipment_id + terminal_role
+  endpoint identity.
+- Existing marker feedback is static: hover and selection do not change the
+  marker's appearance, and there is no state projection API for source/target
+  feedback.
+
+Correction:
+- Changed equipment terminal selection identity to the canonical immutable
+  pair (equipment_id, terminal_role). terminal_id remains metadata only.
+- CanvasHitTarget.terminal() now validates this pair for equipment_terminal
+  hits and keeps legacy string identities for terminal block/point graphics.
+- Added explicit presentation-only marker interaction states: normal, hover,
+  selected, source, valid_target, invalid_target and ambiguous. Hover and Qt
+  selection transitions update marker appearance; tools can project source
+  and target states without mutating endpoint identity or Core topology.
+- Retained the existing SymbolDefinition anchor and QGraphics parent transform,
+  including rotation, scale and mirroring. Marker screen size and pointer
+  target remain stable through ItemIgnoresTransformations.
+- No Core or Application changes; no new Qt imports or package exports.
+
+Remaining:
+- Integrate active wire-tool state with source/target marker feedback.
+- Provide a user-facing marker visibility/decluttering mode and hover labels
+  for role/phase in dense multi-terminal symbols.
+- Verify canonical endpoint identity through draft commit, reconnect,
+  undo/redo, save/reopen and all symbol variants in the GUI.
+- Issue #1401 remains open pending full SLD acceptance. No tests, CI, Python
+  compilation, imports or GUI execution were run.
