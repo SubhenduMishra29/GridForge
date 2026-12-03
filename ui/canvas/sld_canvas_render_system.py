@@ -1202,7 +1202,7 @@ class SLDCanvasRenderSystem:
                 item.setOpacity(float(layer.opacity))
                 item.setVisible(bool(layer.visible))
                 if callable(getattr(item, "set_visual_state", None)):
-                    # Draft wires are authoring previews, not committed Core
+                    # Uncommitted Simple Wires are authoring previews, not committed Core
                     # connectivity. Keep them visibly distinct until commit.
                     item.set_visual_state(VisualState.PREVIEW)
                 self._scene.addItem(item)
