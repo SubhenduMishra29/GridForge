@@ -11128,3 +11128,23 @@ Verification boundary:
 - Static source reconciliation and GitHub fetch-back only.
 - No tests, imports, CI, Qt runtime, GUI, transaction, save/reopen, or study
   execution performed. Issue #1384 remains OPEN.
+
+
+======================================================================
+GridForge V2 — Document-scoped DraftNetwork verification correction
+Date: 2026-12-03
+PR: #1493
+Branch: sld/draft-document-scope-regression
+
+Correction:
+- Draft commit regression helpers now pass the active SLD document_id to
+  CommitNetworkCommand and document-scoped AddDraftEquipmentCommand calls.
+- The runtime engineering smoke now captures the active SLD document identity
+  when committing the Bus placed through the UI.
+- The DraftConnection layer round-trip fixture now registers both referenced
+  breaker DraftEquipment objects before adding their terminal connection.
+
+Verification boundary:
+- Source changes fetched back from the PR branch.
+- GitHub Actions has not yet reported a run for the current head; targeted
+  tests and runtime smoke remain unverified. No SLD issue is closed.
