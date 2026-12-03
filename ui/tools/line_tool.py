@@ -15,5 +15,13 @@ class LineTool(ModelPlacementTool):
     MODEL_NAME = "Line"
     SYMBOL_ID = "line"
 
+    @property
+    def name(self) -> str:
+        return "Transmission Line (asset)"
+
+    @property
+    def description(self) -> str:
+        return "Place a modeled transmission-line branch with electrical parameters such as R, X, shunt susceptance, rating, and conductor data."
+
 
 __all__ = ["LineTool"]
