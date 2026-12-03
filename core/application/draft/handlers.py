@@ -574,10 +574,31 @@ class CommitNetworkHandler:
                 key for key in sorted(set(snapshot_payload) | set(active_payload))
                 if snapshot_payload.get(key) != active_payload.get(key)
             )
+            equipment_delta = ""
+            if "equipment" in differing_fields:
+                expected_equipment = {
+                    item.get("draft_id"): item
+                    for item in snapshot_payload.get("equipment", ())
+                }
+                current_equipment = {
+                    item.get("draft_id"): item
+                    for item in active_payload.get("equipment", ())
+                }
+                changed = []
+                for identity in sorted(set(expected_equipment) | set(current_equipment)):
+                    before = expected_equipment.get(identity)
+                    after = current_equipment.get(identity)
+                    if before != after:
+                        fields = tuple(
+                            key for key in sorted(set(before or {}) | set(after or {}))
+                            if (before or {}).get(key) != (after or {}).get(key)
+                        )
+                        changed.append(f"{identity}:{','.join(fields) or 'added/removed'}")
+                equipment_delta = "; equipment delta: " + "; ".join(changed)
             raise ValueError(
                 "CommitNetworkCommand draft_network does not match "
                 "the current active DraftNetwork snapshot; differing fields: "
-                + ", ".join(differing_fields)
+                + ", ".join(differing_fields) + equipment_delta
             )
         if not snapshot.equipment and not snapshot.connections:
             raise ValueError(
