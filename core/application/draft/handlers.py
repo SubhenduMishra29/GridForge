@@ -259,11 +259,42 @@ class DraftCommandHandlers:
 
         # One immutable snapshot is the only rollback/undo boundary for all three
         # topology edits. The live graph is changed only after full candidate validation.
-        _record_draft_undo(draft, transaction)
+        snapshot = draft.snapshot_state()
         draft.remove_connection(connection_id)
         draft.add_equipment(equipment)
         for lead in leads:
             draft.add_connection(lead, network=network)
+
+        def undo_branch_replacement(
+            snapshot=snapshot,
+            draft=draft,
+            equipment=equipment,
+            leads=leads,
+        ):
+            # Remove only the immutable objects introduced by this operation.
+            # restore_state intentionally refuses to discard untracked additions.
+            for lead in reversed(leads):
+                current = next(
+                    (item for item in draft.connections if item.connection_id == lead.connection_id),
+                    None,
+                )
+                if current != lead:
+                    raise ValueError(
+                        f"Cannot undo branch replacement: lead {lead.connection_id!r} changed."
+                    )
+                draft.remove_connection(lead.connection_id)
+            current_equipment = next(
+                (item for item in draft.equipment if item.draft_id == equipment.draft_id),
+                None,
+            )
+            if current_equipment != equipment:
+                raise ValueError(
+                    f"Cannot undo branch replacement: equipment {equipment.draft_id!r} changed."
+                )
+            draft.remove_equipment(equipment.draft_id)
+            draft.restore_state(snapshot)
+
+        transaction.record_undo(undo_branch_replacement)
         return ApplicationResult.success_result(
             value={
                 "replaced_connection_id": connection_id,
