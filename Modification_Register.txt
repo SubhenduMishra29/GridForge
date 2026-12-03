@@ -11155,20 +11155,27 @@ Implemented in this branch:
 - Corrected the draft's arrangement metadata serialization to accept the
   normalized string representation rather than dereferencing .value.
 
-Still outstanding:
+Implemented follow-up:
 - Added a canonical Core PT/CVT association resolver that reconstructs
   both independent primary Simple Wire components, resolves their external
   phase/neutral conductor roles, and rejects missing, duplicate, Junction,
   ambiguous or inconsistent lead topology.
 - Added complementary PT/CVT secondary terminal references to MeasurementChannel
-  and MeasurementProvisioning. Voltage channels now retain and validate the
+  and MeasurementProvisioning. Voltage channels retain and validate the
   complete physical secondary pair, including project serialization/restore,
   activation against the candidate Network, duplicate-pair detection, and
   authenticated live-source validation before available samples are accepted.
+- Corrected PT/CVT palette-drop initiation: dropping a shunt-primary instrument
+  now starts its placement/endpoint workflow without requiring Shift. Shift
+  remains the explicit modifier for series-wire insertion.
+
+Still outstanding:
 - Verify SLD projection rollback, command rollback, undo/redo, save/reopen,
   study integration and actual Qt GUI endpoint selection/phase arrangement.
 - Add and execute targeted regression coverage only after source reconciliation.
-- Physical secondary wiring, relay input binding and protection ownership are not implemented by this tranche; keep them in the separate instrumentation/protection lifecycle workstream.
+- Physical secondary wiring, relay input binding and protection ownership are
+  separate instrumentation/protection lifecycle work and are not implemented
+  by this tranche.
 - Issue #1384 remains OPEN; this branch is not feature-complete or accepted.
 
 Verification:
