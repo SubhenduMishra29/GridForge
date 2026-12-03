@@ -14,7 +14,7 @@ from core.network import TopologyEndpointReference
 from ..creation import CreationCommitIntent, CreationCommandPreparer, validate_creation_contract_metadata
 from ..results import ApplicationResult
 from ..services.simple_wire_service import SimpleWireConnectionService
-from .network import DraftConnection, DraftEquipment, DraftNetwork
+from .network import DraftConnection, DraftEndpointReference, DraftEquipment, DraftNetwork
 
 
 def _thaw_payload(value: Any) -> Any:
@@ -58,6 +58,7 @@ class DraftCommandHandlers:
             "draft.create_connection": self.add_connection,
             "draft.remove_connection": self.remove_connection,
             "draft.update_connection_route": self.update_connection_route,
+            "draft.reassign_connection_endpoints": self.reassign_connection_endpoints,
             "draft.paste_selection": self.paste_selection,
         }
 
@@ -136,6 +137,56 @@ class DraftCommandHandlers:
         )
         return ApplicationResult.success_result(
             value={"connection_id": updated.connection_id}
+        )
+
+    def reassign_connection_endpoints(self, command, context, transaction):
+        draft = self._draft(command)
+        payload = command.payload
+        if str(payload.get("project_id", "")) != draft.project_id:
+            raise ValueError("Draft reconnect project_id does not match the active project.")
+        if int(payload.get("activation_generation", -1)) != draft.activation_generation:
+            raise ValueError("Draft reconnect activation_generation does not match the active project.")
+        connection_id = str(payload.get("connection_id", ""))
+        current = next(
+            (item for item in draft.connections if item.connection_id == connection_id),
+            None,
+        )
+        if current is None:
+            raise KeyError(f"Unknown draft connection: {connection_id}")
+        source = (
+            DraftEndpointReference.from_value(_thaw_payload(payload["source"]))
+            if "source" in payload else None
+        )
+        target = (
+            DraftEndpointReference.from_value(_thaw_payload(payload["target"]))
+            if "target" in payload else None
+        )
+        # Preflight before registering transaction compensation: a rejected
+        # endpoint change must preserve the exact existing immutable object.
+        replacement = DraftConnection(
+            connection_id=current.connection_id,
+            source=current.source if source is None else source,
+            target=current.target if target is None else target,
+            connection_kind=current.connection_kind,
+            route=dict(current.route),
+            validation_state={},
+            layer_id=current.layer_id,
+        )
+        draft.validate_connection_candidate(
+            replacement,
+            replacing_connection_id=connection_id,
+            allow_endpoint_reassignment=True,
+            network=getattr(context, "network", None),
+        )
+        _record_draft_undo(draft, transaction)
+        updated = draft.reassign_connection_endpoints(
+            connection_id,
+            source=source,
+            target=target,
+            network=getattr(context, "network", None),
+        )
+        return ApplicationResult.success_result(
+            value={"connection_id": updated.connection_id, "source": updated.source.to_dict(), "target": updated.target.to_dict()}
         )
 
     def remove_connection(self, command, context, transaction):
