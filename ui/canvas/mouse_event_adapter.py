@@ -47,13 +47,47 @@ class CanvasMouseEvent:
 class MouseEventAdapter:
     """Convert a native QMouseEvent into a semantic CanvasMouseEvent."""
 
-    def __init__(self, *, view: Any, scene: Any) -> None:
+    DEFAULT_ENDPOINT_SNAP_RADIUS_DIP = 10.0
+    MAX_ENDPOINT_SNAP_RADIUS_DIP = 64.0
+
+    def __init__(
+        self,
+        *,
+        view: Any,
+        scene: Any,
+        endpoint_snap_radius_dip: float = DEFAULT_ENDPOINT_SNAP_RADIUS_DIP,
+    ) -> None:
         if view is None:
             raise ValueError("view must not be None.")
         if scene is None:
             raise ValueError("scene must not be None.")
         self._view = view
         self._scene = scene
+        self._endpoint_snap_radius_dip = self._validate_endpoint_snap_radius_dip(
+            endpoint_snap_radius_dip
+        )
+
+    @classmethod
+    def _validate_endpoint_snap_radius_dip(cls, value: float) -> float:
+        try:
+            radius = float(value)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise TypeError("endpoint snap radius must be a finite number of DIPs.") from exc
+        if not math.isfinite(radius) or not 0.0 < radius <= cls.MAX_ENDPOINT_SNAP_RADIUS_DIP:
+            raise ValueError(
+                f"endpoint snap radius must be greater than zero and no more than "
+                f"{cls.MAX_ENDPOINT_SNAP_RADIUS_DIP:g} DIPs."
+            )
+        return radius
+
+    @property
+    def endpoint_snap_radius_dip(self) -> float:
+        """Return the interactive electrical endpoint acquisition radius in DIPs."""
+        return self._endpoint_snap_radius_dip
+
+    def set_endpoint_snap_radius_dip(self, value: float) -> None:
+        """Set the viewport-space wire endpoint acquisition radius in DIPs."""
+        self._endpoint_snap_radius_dip = self._validate_endpoint_snap_radius_dip(value)
 
     @property
     def view(self) -> Any:
@@ -70,7 +104,9 @@ class MouseEventAdapter:
             return event
         viewport_position = self._event_position(event)
         scene_position = self._map_to_scene(viewport_position)
-        endpoint_snap_tolerance_scene = self._scene_radius_for_viewport_pixels(viewport_position, 10.0)
+        endpoint_snap_tolerance_scene = self._scene_radius_for_viewport_pixels(
+            viewport_position, self._endpoint_snap_radius_dip
+        )
         viewport_point = self._point(viewport_position)
         scene_point = self._point(scene_position)
         hit = self._hit_test(scene_point)

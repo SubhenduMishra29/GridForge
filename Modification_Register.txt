@@ -10715,3 +10715,38 @@ Remaining verification boundary:
 - Merge this focused correction into main before closing issue #1403; GUI
   acceptance remains explicitly deferred.
 
+
+======================================================================
+GridForge V2 — Configurable viewport-space electrical endpoint snapping
+Date: 2026-12-03
+Issue: #1402
+Branch: fix/1402-configurable-dip-endpoint-snap
+
+Correction:
+- Completed the zoom-aware endpoint acquisition path introduced by merged
+  PR #1414 by replacing the hard-coded 10-DIP value with a validated
+  MouseEventAdapter setting. The adapter still converts DIPs to scene units
+  at the viewport boundary; SnapSystem remains scene-space-only.
+- Added a discoverable SLD endpoint-radius selector with 5, 8, 10, 12 and
+  16 DIP choices. The default remains 10 DIP.
+- Persisted the selected endpoint radius as a user-level QSettings preference
+  under sld/canvas/endpoint_snap_radius_dip. It is not project data, Core
+  state, Application revision state or engineering undo history.
+- Kept the existing scene-space SnapSystem tolerance selector independent.
+  The status projection now reports both scene tolerance and endpoint DIP
+  radius, and the control reads back the active input adapter's live value.
+- Invalid stored values fail safely and leave the adapter's validated default
+  in place. The adapter rejects non-finite, non-positive and excessively large
+  values.
+- No Core/Application topology, endpoint identity, wire commit, grid or
+  insertion-corridor behavior is changed.
+
+Remaining before acceptance:
+- Confirm UI behavior with the active SLD canvas and document switching.
+- Verify high-DPI scaling, zoom factors, rotated/mirrored equipment,
+  overlapping endpoints, bus fallback, wire start/target and route-edit
+  tolerance isolation.
+- Static syntax/import/diff checks only are recorded; no GUI execution,
+  tests or CI were run. Issue #1402 remains OPEN pending engineering
+  acceptance of the full snapping workflow.
+
