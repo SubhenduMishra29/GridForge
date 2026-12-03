@@ -726,7 +726,7 @@ def validate_canonical_sld(data: Mapping[str, Any], *, project_id: str | None = 
             # schema-3 payloads. SymbolBase supplies stable legacy defaults.
             for field in ("symbol_family_id", "standard_id", "variant_id", "standard_reference_id"):
                 if field in presentation:
-                    _sld_string(presentation[field], field, context)
+                    _sld_string(presentation[field], field, context, nullable=True)
             _sld_string(presentation["representation_id"], "representation_id", context)
             _sld_number(presentation["scale"], "scale", context)
             if float(presentation["scale"]) <= 0:
