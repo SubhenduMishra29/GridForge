@@ -801,7 +801,7 @@ class SLDEditor(QWidget):
         terminal_mode = str(
             self._canvas_preferences.value("sld/canvas/terminal_visibility", "on_hover")
         ).strip().lower()
-        if terminal_mode not in {"always", "on_hover", "hidden"}:
+        if terminal_mode not in {"always", "on_hover", "hidden", "auto"}:
             terminal_mode = "on_hover"
         terminal_index = self._terminal_visibility_combo.findData(terminal_mode)
         terminal_blocked = self._terminal_visibility_combo.blockSignals(True)
