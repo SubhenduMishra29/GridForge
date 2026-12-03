@@ -386,8 +386,18 @@ class DraftConnectivityResolver:
                 endpoint.attachment_id or "",
             )
 
+        # Draft/catalogue names are not always Core EquipmentType values.
+        # PT and CT use their domain TYPE identities ("pt" and "ct") in Core.
+        equipment_type_aliases = {
+            "potential_transformer": "pt",
+            "current_transformer": "ct",
+        }
+        core_type = equipment_type_aliases.get(
+            str(endpoint.equipment_type or "").strip().lower(),
+            str(endpoint.equipment_type or "").strip().lower(),
+        )
         try:
-            equipment_type = EquipmentType(endpoint.equipment_type or "")
+            equipment_type = EquipmentType(core_type)
         except ValueError as exc:
             raise ValueError(
                 f"Unsupported draft endpoint equipment type: {endpoint.equipment_type!r}"
