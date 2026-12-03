@@ -157,6 +157,7 @@ def _attach_test_document(app, draft: DraftNetwork) -> str:
         symbol_presentation_factory=lambda element_type: {
             "symbol_id": f"test-symbol-{element_type}",
             "definition_id": f"test-definition-{element_type}",
+            "standard_reference_id": f"test-standard-{element_type}",
         },
     ))
     return document.document_id
