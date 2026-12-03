@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Any, Callable
 
 from core.application.results import ApplicationResult
@@ -138,18 +139,21 @@ class ModelService(ModelServiceSupport):
         replacement = str(replacement_type).strip().lower()
         if (expected, replacement) not in {("line", "cable"), ("cable", "line")}:
             raise ValueError("Only Line/Cable cross-model replacement is supported.")
-        if not isinstance(parameters, dict):
+        if not isinstance(parameters, Mapping):
             raise TypeError("Replacement engineering parameters must be a mapping.")
+        parameters = dict(parameters)
         old = self._network.get_by_identity(branch_id)
         old_class = Line if expected == "line" else Cable
         if not isinstance(old, old_class):
             raise ValueError(f"Stale branch selection: {branch_id!r} is not the expected {expected}.")
-        if old.endpoint_from is not endpoint_from or old.endpoint_to is not endpoint_to:
+        old_endpoint_from = old.from_terminal.endpoint
+        old_endpoint_to = old.to_terminal.endpoint
+        if old_endpoint_from is not endpoint_from or old_endpoint_to is not endpoint_to:
             raise ValueError("Stale branch endpoints: replacement must retain the exact canonical FROM/TO objects.")
         if endpoint_from is endpoint_to:
             raise ValueError("A branch cannot connect an endpoint to itself.")
-        common = {"id": branch_id, "endpoint_from": old.endpoint_from,
-                  "endpoint_to": old.endpoint_to, "name": old.name,
+        common = {"id": branch_id, "endpoint_from": old_endpoint_from,
+                  "endpoint_to": old_endpoint_to, "name": old.name,
                   "in_service": old.in_service}
         if replacement == "line":
             allowed = {"resistance_ohm", "reactance_ohm", "shunt_susceptance_siemens",
@@ -158,7 +162,8 @@ class ModelService(ModelServiceSupport):
             required = {"resistance_ohm", "reactance_ohm"}
             if set(parameters) - allowed or not required.issubset(parameters):
                 raise ValueError("Line replacement requires R/X and only supported Line parameters.")
-            candidate = Line(**common, **parameters)
+            line_parameters = {"rate_mva": old.rate_mva, **parameters}
+            candidate = Line(**common, **line_parameters)
         else:
             allowed = {"length_km", "rated_voltage_kv", "rated_current_a",
                        "r1_ohm_per_km", "x1_ohm_per_km", "b1_us_per_km",
