@@ -11522,3 +11522,37 @@ Outstanding acceptance:
 - This is a bounded static audit, not closure of CT insertion lifecycle.
 
 ======================================================================
+
+======================================================================
+GridForge V2 — Cable and Line series insertion implementation
+Date: 2026-12-03
+Branch: sld/interactive-reconnect-foundation
+
+Implemented:
+- Added explicit SERIES insertion contracts for Line and Cable using their
+  canonical FROM/TO terminal roles.
+- Extended ElectricalInsertionService to construct canonical CreateLineCommand
+  and CreateCableCommand instances, then connect their terminals through the
+  same ConnectTerminalCommand path used by existing series equipment.
+- Added strict engineering-data requirements: Line resistance/reactance;
+  Cable positive length and per-kilometre positive-sequence resistance/reactance.
+- Added finite numeric validation for line/cable impedance, sequence, rating
+  and length fields; cable conductor_count must be a positive integer and
+  in_service must be boolean.
+- Added existing-equipment type recognition for Line and Cable. The shared
+  SLD insertion gesture can resolve their registered FROM/TO symbol anchors
+  and reuse the established route-split/reconciliation path.
+- Added contract, required-data, canonical-command and invalid-cable-input
+  regression coverage.
+
+Boundaries and remaining:
+- This is series insertion into an existing Simple Wire, not a new parallel
+  feeder authoring mode. A direct palette placement away from a selected
+  Simple Wire remains the existing position-first draft lifecycle.
+- Replacement of an existing Cable/Line model by another branch model,
+  parameter migration, explicit replacement confirmation and equipment
+  property-editor completeness remain outstanding.
+- No tests, imports, CI, Qt GUI, runtime insertion, undo/redo or save/reopen
+  were run. PR #1487 remains draft/open/unmerged; no issue closed.
+
+======================================================================
