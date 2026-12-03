@@ -55,7 +55,9 @@ def test_pt_cvt_tool_selects_two_endpoints_and_dispatches_shunt_command(
 ):
     first = EndpointReference.bus("BUS-1", "attachment-1")
     second = EndpointReference.bus("BUS-2", "attachment-2")
-    endpoints = iter((first, second))
+    third = EndpointReference.bus("BUS-3", "attachment-3")
+    fourth = EndpointReference.bus("BUS-4", "attachment-4")
+    endpoints = iter((first, second, third, fourth))
     monkeypatch.setattr(
         EndpointIdentityAdapter,
         "from_snap_result",
@@ -68,7 +70,7 @@ def test_pt_cvt_tool_selects_two_endpoints_and_dispatches_shunt_command(
         SimpleNamespace(),
         application=app,
         selection_manager=selection,
-        snap_system=FakeSnapSystem((_snap(10, 20), _snap(110, 20))),
+        snap_system=FakeSnapSystem((_snap(10, 20), _snap(110, 20), _snap(210, 20), _snap(310, 20))),
     )
     tool.activate()
 
@@ -85,7 +87,13 @@ def test_pt_cvt_tool_selects_two_endpoints_and_dispatches_shunt_command(
     assert command.payload["endpoint_b"] == second
     assert "connection_id" not in command.payload
     assert selection.selected == command.payload["equipment_id"]
+    first_equipment_id = command.payload["equipment_id"]
     assert tool.has_source_endpoint is False
+
+    assert tool.mouse_press({"scene_position": (210, 20)}) is True
+    assert tool.mouse_press({"scene_position": (310, 20)}) is True
+    assert len(app.commands) == 2
+    assert app.commands[1].payload["equipment_id"] != first_equipment_id
 
 
 def test_pt_cvt_tool_rejects_draft_endpoint_before_dispatch(monkeypatch):
