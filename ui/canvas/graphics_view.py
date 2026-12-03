@@ -928,8 +928,9 @@ class GraphicsView(QGraphicsView):
                     menu.setTitle("Overlapping electrical terminals — choose endpoint")
                     menu.setAccessibleName("Ambiguous electrical terminal chooser")
                     menu.setToolTipsVisible(True)
+                    menu.addSection("Overlapping electrical terminals — choose endpoint")
                     action_candidates = []
-                    for candidate in hit.terminal_candidates:
+                    for candidate_index, candidate in enumerate(hit.terminal_candidates):
                         label = (
                             f"{candidate.equipment_id} — {candidate.terminal_role}"
                             f" [{candidate.terminal_id}]"
@@ -938,7 +939,8 @@ class GraphicsView(QGraphicsView):
                         action.setToolTip(
                             "Select this canonical equipment terminal as the pointer target."
                         )
-                        action_candidates.append((action, candidate))
+                        action.setData(candidate_index)
+                        action_candidates.append(candidate)
                     viewport_position = (
                         event.position()
                         if callable(getattr(event, "position", None))
@@ -947,9 +949,13 @@ class GraphicsView(QGraphicsView):
                     selected_action = menu.exec(
                         self.viewport().mapToGlobal(viewport_position.toPoint())
                     )
-                    selected_candidate = next(
-                        (candidate for action, candidate in action_candidates if action is selected_action),
-                        None,
+                    selected_index = selected_action.data() if selected_action is not None else None
+                    selected_candidate = (
+                        action_candidates[selected_index]
+                        if isinstance(selected_index, int)
+                        and not isinstance(selected_index, bool)
+                        and 0 <= selected_index < len(action_candidates)
+                        else None
                     )
                     if selected_candidate is None:
                         event.accept()
