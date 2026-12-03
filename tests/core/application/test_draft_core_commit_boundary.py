@@ -916,3 +916,55 @@ def test_application_branch_replacement_rejects_graph_changes_after_capture():
         app.execute(command)
     assert any(item.connection_id == original.connection_id for item in app.draft_network.connections)
     assert all(item.draft_id != "branch-stale" for item in app.draft_network.equipment)
+
+
+@pytest.mark.parametrize(
+    ("equipment_type", "required_parameter"),
+    (("line", "resistance_ohm"), ("cable", "length_km")),
+)
+def test_draft_branch_replacement_rejects_incomplete_engineering_data(
+    equipment_type, required_parameter
+):
+    draft = DraftNetwork("project-branch-engineering", 1)
+    draft.add_equipment(_bus("bus-source"))
+    draft.add_equipment(_bus("bus-target"))
+    original = DraftConnection(
+        connection_id="wire-engineering",
+        source=DraftEndpointReference.bus(bus_id="bus-source", attachment_id="attachment-0"),
+        target=DraftEndpointReference.bus(bus_id="bus-target", attachment_id="attachment-0"),
+    )
+    draft.add_connection(original)
+    valid = _branch_equipment("branch-engineering", equipment_type, {})
+    invalid_data = valid.to_dict()
+    invalid_data["engineering_data"].pop(required_parameter)
+    invalid = DraftEquipment.from_dict(invalid_data)
+    from_ref = DraftEndpointReference.terminal(
+        draft_id="branch-engineering", equipment_type=equipment_type, terminal_role="FROM"
+    )
+    to_ref = DraftEndpointReference.terminal(
+        draft_id="branch-engineering", equipment_type=equipment_type, terminal_role="TO"
+    )
+    leads = (
+        DraftConnection("wire-engineering-from", original.source, from_ref),
+        DraftConnection("wire-engineering-to", to_ref, original.target),
+    )
+    command = ReplaceDraftConnectionWithBranchCommand(
+        connection_id=original.connection_id,
+        equipment=invalid.to_dict(),
+        connections=tuple(item.to_dict() for item in leads),
+        expected_snapshot_id=draft.snapshot_id,
+        expected_revision=draft.revision,
+        expected_draft_snapshot=draft.to_dict(),
+        document_id="sld-document",
+    )
+    transaction = _DraftUndoRecorder()
+    handlers = DraftCommandHandlers(lambda document_id: draft)
+
+    with pytest.raises(ValueError, match="engineering configuration is incomplete"):
+        handlers.replace_connection_with_branch(
+            command, type("Context", (), {"network": None})(), transaction
+        )
+
+    assert transaction.callbacks == []
+    assert draft.connections == (original,)
+    assert all(item.draft_id != "branch-engineering" for item in draft.equipment)
