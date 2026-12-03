@@ -17,6 +17,7 @@ ADD_DRAFT_CONNECTION = "draft.add_connection"
 CREATE_DRAFT_CONNECTION = "draft.create_connection"
 REMOVE_DRAFT_CONNECTION = "draft.remove_connection"
 UPDATE_DRAFT_CONNECTION_ROUTE = "draft.update_connection_route"
+REASSIGN_DRAFT_CONNECTION_ENDPOINTS = "draft.reassign_connection_endpoints"
 COMMIT_NETWORK = "network.commit_draft"
 PASTE_DRAFT_SELECTION = "draft.paste_selection"
 
@@ -119,6 +120,53 @@ class UpdateDraftConnectionRouteCommand(_DraftCommand):
         )
 
 
+class ReassignDraftConnectionEndpointsCommand(_DraftCommand):
+    """Atomically replace one or both canonical endpoints of a draft wire."""
+
+    def __init__(
+        self,
+        *,
+        project_id: str,
+        activation_generation: int,
+        connection_id: str,
+        source: Mapping[str, Any] | None = None,
+        target: Mapping[str, Any] | None = None,
+        document_id: str | None = None,
+        command_id=None,
+        correlation_id=None,
+        causation_id=None,
+    ):
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ValueError("Draft reconnect requires a project_id.")
+        if isinstance(activation_generation, bool) or not isinstance(activation_generation, int) or activation_generation < 1:
+            raise ValueError("Draft reconnect requires a positive integer activation_generation.")
+        if not isinstance(connection_id, str) or not connection_id.strip():
+            raise ValueError("Draft reconnect requires a connection_id.")
+        if source is None and target is None:
+            raise ValueError("Draft reconnect must replace at least one endpoint.")
+        if source is not None and not isinstance(source, Mapping):
+            raise TypeError("Draft reconnect source must be a canonical endpoint mapping.")
+        if target is not None and not isinstance(target, Mapping):
+            raise TypeError("Draft reconnect target must be a canonical endpoint mapping.")
+        payload = {
+            "project_id": project_id.strip(),
+            "activation_generation": int(activation_generation),
+            "connection_id": connection_id.strip(),
+        }
+        if source is not None:
+            payload["source"] = dict(source)
+        if target is not None:
+            payload["target"] = dict(target)
+        super().__init__(
+            REASSIGN_DRAFT_CONNECTION_ENDPOINTS,
+            payload,
+            document_id=document_id,
+            command_id=command_id,
+            correlation_id=correlation_id,
+            causation_id=causation_id,
+        )
+
+
 class PasteDraftSelectionCommand(_DraftCommand):
     """Atomically add a semantic clipboard selection to one document's DraftNetwork."""
 
@@ -169,9 +217,9 @@ class CommitNetworkCommand(_DraftCommand):
 __all__ = [
     "ADD_DRAFT_EQUIPMENT", "UPDATE_DRAFT_EQUIPMENT", "REMOVE_DRAFT_EQUIPMENT",
     "ADD_DRAFT_CONNECTION", "CREATE_DRAFT_CONNECTION", "REMOVE_DRAFT_CONNECTION",
-    "UPDATE_DRAFT_CONNECTION_ROUTE", "COMMIT_NETWORK", "PASTE_DRAFT_SELECTION", "PasteDraftSelectionCommand", "AddDraftEquipmentCommand",
+    "UPDATE_DRAFT_CONNECTION_ROUTE", "REASSIGN_DRAFT_CONNECTION_ENDPOINTS", "COMMIT_NETWORK", "PASTE_DRAFT_SELECTION", "PasteDraftSelectionCommand", "AddDraftEquipmentCommand",
     "UpdateDraftEquipmentCommand", "RemoveDraftEquipmentCommand",
     "CreateDraftConnectionCommand", "AddDraftConnectionCommand",
-    "RemoveDraftConnectionCommand", "UpdateDraftConnectionRouteCommand",
+    "RemoveDraftConnectionCommand", "UpdateDraftConnectionRouteCommand", "ReassignDraftConnectionEndpointsCommand",
     "CommitNetworkCommand",
 ]
