@@ -271,7 +271,7 @@ def test_creation_intent_matches_canonical_preparer_for_bus_transformer_breaker(
 
 def test_commit_prepares_multiple_equipment_deterministically_and_clears_draft():
     app = _application_for_project("project-1")
-    draft = DraftNetwork("project-1", 1)
+    draft = DraftNetwork("project-1", app.project_lifecycle.activation_generation)
     draft.add_equipment(_transformer("t2"))
     draft.add_equipment(_bus("b1"))
     draft.add_equipment(_bus("b2"))
@@ -294,7 +294,7 @@ def test_commit_prepares_multiple_equipment_deterministically_and_clears_draft()
 
 def test_commit_rejects_missing_required_engineering_data_before_core_mutation():
     app = _application_for_project("project-2")
-    draft = DraftNetwork("project-2", 1)
+    draft = DraftNetwork("project-2", app.project_lifecycle.activation_generation)
     invalid = _transformer("t-invalid")
     invalid = DraftEquipment(
         **{
@@ -317,7 +317,7 @@ def test_commit_rejects_missing_required_engineering_data_before_core_mutation()
 
 def test_commit_rejects_core_identity_collision_before_mutation():
     app = _application_for_project("project-3")
-    draft = DraftNetwork("project-3", 1)
+    draft = DraftNetwork("project-3", app.project_lifecycle.activation_generation)
     draft.add_equipment(_bus("b1"))
 
     # Establish the exact deterministic Core identity expected from the
@@ -366,7 +366,7 @@ def test_draft_endpoint_translation_maps_draft_bus_and_terminal_to_core_identity
 
 def test_commit_undo_restores_draft_and_redo_recommits():
     app = _application_for_project("project-undo")
-    draft = DraftNetwork("project-undo", 1)
+    draft = DraftNetwork("project-undo", app.project_lifecycle.activation_generation)
     draft.add_equipment(_bus("b1"))
 
     assert _commit(app, draft).success
@@ -403,6 +403,12 @@ def _commit_with_sld(draft: DraftNetwork):
         },
     )
     document = app.presentation
+    if draft.activation_generation != app.project_lifecycle.activation_generation:
+        draft = DraftNetwork.from_dict(
+            draft.to_dict(),
+            project_id=draft.project_id,
+            activation_generation=app.project_lifecycle.activation_generation,
+        )
     app.set_draft_network(draft)
     result = app.execute(CommitNetworkCommand(
         project_id=draft.project_id,
@@ -414,7 +420,7 @@ def _commit_with_sld(draft: DraftNetwork):
 
 def test_valid_draft_connection_commits_as_core_simple_wire():
     app = _application_for_project("project-4")
-    draft = DraftNetwork("project-4", 1)
+    draft = DraftNetwork("project-4", app.project_lifecycle.activation_generation)
     bus = _bus("b1")
     transformer = _transformer("t1")
     draft.add_equipment(bus)
@@ -509,7 +515,7 @@ def test_commit_route_save_reload_preserves_persistent_sld_route(tmp_path):
 
 def test_commit_rejects_stale_snapshot_without_discarding_newer_draft_changes():
     app = _application_for_project("project-stale-snapshot")
-    draft = DraftNetwork("project-stale-snapshot", 1)
+    draft = DraftNetwork("project-stale-snapshot", app.project_lifecycle.activation_generation)
     draft.add_equipment(_bus("b1"))
     app.set_draft_network(draft)
     stale_payload = draft.to_dict()
@@ -561,7 +567,7 @@ def test_application_draft_network_exposes_only_detached_snapshots():
 
 def test_empty_draft_commit_is_rejected_and_retained():
     app = _application_for_project("project-5")
-    draft = DraftNetwork("project-5", 1)
+    draft = DraftNetwork("project-5", app.project_lifecycle.activation_generation)
 
     with pytest.raises(Exception):
         _commit(app, draft)
