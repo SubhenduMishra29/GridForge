@@ -11273,3 +11273,41 @@ Verification boundary:
   execution performed, as requested.
 - PR #1487 remains draft/open and unmerged. No issue closed.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Dedicated PT/CVT primary shunt attachment Application path
+Date: 2026-12-03
+Branch: sld/interactive-reconnect-foundation
+
+Correction:
+- Added AttachShuntInstrumentCommand as a separate immutable Application
+  intent. It accepts PT/CVT type, equipment identity, two explicit canonical
+  EndpointReference values, engineering creation parameters and presentation
+  position. It intentionally has no Simple Wire or connection_id field.
+- Added an Application handler to ElectricalInsertionCommandHandlers and a
+  transactional ElectricalInsertionService.attach_shunt_instrument path.
+- Resolves both selected Core endpoints before mutation, rejects duplicate
+  endpoints and existing equipment identity, validates engineering fields,
+  creates the instrument with disconnected terminals, then binds only the PT
+  primary_a/primary_b or CVT H1/H2 terminals through canonical
+  ConnectTerminalCommand execution.
+- Verifies the resulting primary terminal-to-Core endpoint identity and
+  requires PT secondary_a/secondary_b or CVT X1/X2 to remain disconnected.
+- Validates the resulting Core network/connectivity aggregate before success.
+- Returns explicit shunt attachment provenance and
+  feeder_connections_modified=False. The original Simple Wire is neither
+  named nor removed nor split by this operation.
+- Exported the new command contract and added focused command validation tests
+  for distinct endpoint identity, unsupported series equipment, and absence
+  of a connection_id dependency.
+
+Limitations / remaining:
+- The Application command path is implemented; a dedicated SLD interaction
+  tool still needs to select two endpoints, preview the primary winding and
+  dispatch this command. SLD node/symbol projection and save/reopen/undo
+  acceptance remain outstanding.
+- No tests, imports, CI, GUI, runtime transaction, or save/reopen execution
+  performed, as requested.
+- PR #1487 remains draft/open and unmerged. No issue closed.
+======================================================================
