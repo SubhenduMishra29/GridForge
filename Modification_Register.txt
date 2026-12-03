@@ -11019,3 +11019,44 @@ Remaining:
 Verification:
 - Static source transformation and GitHub fetch-back/diff review required.
 - No runtime or engineering acceptance is claimed.
+
+
+
+======================================================================
+GridForge V2 — Non-modal hover cue for overlapping SLD terminals
+Date: 2026-12-03
+Issue: #1401
+Branch: fix/1401-terminal-ambiguity-hover-cue
+
+Audit:
+- The explicit click-time terminal chooser from PR #1461 made ambiguous
+  endpoints selectable, but the engineer received no indication while
+  hovering that the pointer covered multiple distinct electrical terminals.
+- GraphicsView already maps pointer movement through the injected
+  MouseEventAdapter and dispatches the same semantic event to the active tool.
+  The viewport receives the pointer events and owns its tooltip presentation.
+
+Correction:
+- GraphicsView now adapts each pointer-move event once, inspects the immutable
+  presentation hit and updates a viewport-owned Qt tooltip only when the hit
+  is AMBIGUOUS_TERMINALS.
+- The non-modal hover cue names each candidate by canonical equipment ID and
+  terminal role and tells the engineer that a click opens the endpoint chooser.
+- The already-adapted CanvasMouseEvent is passed to InteractionManager, so
+  active Select/Wire tool movement does not perform a second hit test.
+- The tooltip clears as soon as the pointer moves away from the ambiguous hit.
+- No marker position, terminal identity, SnapSystem eligibility, Core topology,
+  Application command, persistence or wire endpoint behavior is changed.
+
+Remaining:
+- Live Qt review of tooltip timing/placement, keyboard and screen-reader
+  announcement; ensure hover transitions are usable at high DPI and dense
+  terminal layouts.
+- GUI acceptance of chooser placement/cancellation/selection and end-to-end
+  wire create/reconnect, undo/redo and save/reopen endpoint identity.
+- Issue #1401 remains OPEN. No tests, CI, Python compilation/imports or GUI
+  execution were run.
+
+Verification:
+- Static source review and GitHub fetch-back/diff review only.
+- No runtime or engineering acceptance is claimed.
