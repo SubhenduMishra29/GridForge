@@ -60,7 +60,7 @@ class VoltageInstrumentMeasurementAssociation:
             ("secondary_a_terminal_reference", "secondary_a" if normalized_type == "PT" else "X1"),
             ("secondary_b_terminal_reference", "secondary_b" if normalized_type == "PT" else "X2"),
         )
-        expected_type = EquipmentType.PT if normalized_type == "PT" else EquipmentType.CVT
+        expected_type = EquipmentType.PT if normalized_type == "PT" else EquipmentType("cvt")
         for field, role in roles:
             reference = getattr(self, field)
             if (not isinstance(reference, EndpointReference) or not reference.is_terminal
