@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Callable
+from typing import Any, Callable
 
 from core.application.results import ApplicationResult
 from core.application.services._model_service_support import ModelServiceSupport
@@ -24,6 +24,8 @@ from core.application.services.switching_model_service import SwitchingModelServ
 from core.application.services.transformer_model_service import TransformerModelService
 from core.application.transaction import Transaction
 from core.model.breaker import Breaker
+from core.model.line import Line
+from core.model.cable import Cable
 from core.model.breaker import Breaker
 from core.model.bus import Bus
 from core.model.terminal import Terminal
@@ -126,6 +128,75 @@ class ModelService(ModelServiceSupport):
     def delete_capacitor(self, **kwargs): return self._shunt_service.delete_capacitor(**kwargs)
     def put_capacitor_in_service(self, **kwargs): return self._shunt_service.put_capacitor_in_service(**kwargs)
     def take_capacitor_out_of_service(self, **kwargs): return self._shunt_service.take_capacitor_out_of_service(**kwargs)
+    def replace_branch_model(self, *, branch_id: str, expected_type: str, replacement_type: str,
+                             endpoint_from: Any, endpoint_to: Any, parameters: dict,
+                             transaction: Transaction) -> ApplicationResult:
+        """Atomically swap a Line/Cable Core model without changing its ID or endpoints."""
+        self._require_transaction(transaction)
+        self._require_id(branch_id, "branch_id")
+        expected = str(expected_type).strip().lower()
+        replacement = str(replacement_type).strip().lower()
+        if (expected, replacement) not in {("line", "cable"), ("cable", "line")}:
+            raise ValueError("Only Line/Cable cross-model replacement is supported.")
+        if not isinstance(parameters, dict):
+            raise TypeError("Replacement engineering parameters must be a mapping.")
+        old = self._network.get_by_identity(branch_id)
+        old_class = Line if expected == "line" else Cable
+        if not isinstance(old, old_class):
+            raise ValueError(f"Stale branch selection: {branch_id!r} is not the expected {expected}.")
+        if old.endpoint_from is not endpoint_from or old.endpoint_to is not endpoint_to:
+            raise ValueError("Stale branch endpoints: replacement must retain the exact canonical FROM/TO objects.")
+        if endpoint_from is endpoint_to:
+            raise ValueError("A branch cannot connect an endpoint to itself.")
+        common = {"id": branch_id, "endpoint_from": old.endpoint_from,
+                  "endpoint_to": old.endpoint_to, "name": old.name,
+                  "in_service": old.in_service}
+        if replacement == "line":
+            allowed = {"resistance_ohm", "reactance_ohm", "shunt_susceptance_siemens",
+                       "zero_sequence_resistance_ohm", "zero_sequence_reactance_ohm",
+                       "rate_mva", "conductor_system"}
+            required = {"resistance_ohm", "reactance_ohm"}
+            if set(parameters) - allowed or not required.issubset(parameters):
+                raise ValueError("Line replacement requires R/X and only supported Line parameters.")
+            candidate = Line(**common, **parameters)
+        else:
+            allowed = {"length_km", "rated_voltage_kv", "rated_current_a",
+                       "r1_ohm_per_km", "x1_ohm_per_km", "b1_us_per_km",
+                       "r0_ohm_per_km", "x0_ohm_per_km", "b0_us_per_km",
+                       "thermal_limit_mva", "conductor_count", "conductor_system"}
+            required = {"length_km", "r1_ohm_per_km", "x1_ohm_per_km"}
+            if set(parameters) - allowed or not required.issubset(parameters):
+                raise ValueError("Cable replacement requires length/R1/X1 and only supported Cable parameters.")
+            candidate = Cable(**common, **parameters)
+        candidate.validate()
+
+        def swap(remove_object, add_object):
+            if isinstance(remove_object, Line):
+                self._network.remove_line(remove_object)
+            else:
+                self._network.remove_cable(remove_object)
+            try:
+                if isinstance(add_object, Line):
+                    self._network.add_line(add_object)
+                else:
+                    self._network.add_cable(add_object)
+            except BaseException:
+                if isinstance(remove_object, Line):
+                    self._network.add_line(remove_object)
+                else:
+                    self._network.add_cable(remove_object)
+                raise
+
+        swap(old, candidate)
+        transaction.record_undo(lambda previous=old, current=candidate: swap(current, previous))
+        return ApplicationResult.success_result(
+            value=candidate,
+            message=f"{expected.title()} replaced by {replacement.title()}: {branch_id}",
+            metadata={"branch_id": branch_id, "previous_type": expected,
+                      "replacement_type": replacement, "endpoint_from": endpoint_from,
+                      "endpoint_to": endpoint_to},
+        )
+
     def create_line(self, **kwargs): return self._line_service.create_line(**kwargs)
     def update_line(self, **kwargs): return self._line_service.update_line(**kwargs)
     def delete_line(self, **kwargs): return self._line_service.delete_line(**kwargs)
