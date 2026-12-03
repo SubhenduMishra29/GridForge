@@ -463,12 +463,25 @@ class CommitNetworkHandler:
                 str(item.get("connection_id", "")) for item in (captured_graph or {}).get("connections", ())
             )
             active_connection_ids = tuple(item.connection_id for item in active_draft.connections)
+            active_equipment_payload = {
+                item.draft_id: item.to_dict() for item in active_draft.equipment
+            }
+            equipment_differences = {
+                str(item.get("draft_id", "")): tuple(
+                    key for key in sorted(set(item) | set(active_equipment_payload.get(str(item.get("draft_id", "")), {})))
+                    if item.get(key) != active_equipment_payload.get(str(item.get("draft_id", "")), {}).get(key)
+                )
+                for item in (captured_graph or {}).get("equipment", ())
+                if item.get("draft_id") in active_equipment_payload
+            }
             raise ValueError(
                 "CommitNetworkCommand DraftNetwork version token is stale and "
                 "its captured graph differs from the active document; fields: "
                 + ", ".join(differing_fields)
                 + f"; equipment IDs captured/active={captured_equipment_ids!r}/{active_equipment_ids!r}"
                 + f"; connection IDs captured/active={captured_connection_ids!r}/{active_connection_ids!r}"
+                + f"; equipment field differences={equipment_differences!r}"
+                + f"; validation captured/active={(captured_graph or {}).get('validation_state')!r}/{active_payload.get('validation_state')!r}"
             )
 
         # The Application-owned graph is authoritative. The command carries
