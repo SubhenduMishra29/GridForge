@@ -352,15 +352,22 @@ class ModelPlacementTool(ToolBase):
             tool_manager = manager_getter()
         else:
             tool_manager = getattr(self.controller, "_tool_manager", None)
+        is_branch_replacement = draft.equipment_type.strip().lower() in {"line", "cable"}
         if tool_manager is None:
+            if is_branch_replacement:
+                self._report_feedback("BRANCH_REPLACEMENT_UNAVAILABLE: ToolManager is not configured.")
+                return True
             return False
         begin = getattr(tool_manager, "begin_equipment_insertion", None)
         if not callable(begin):
+            if is_branch_replacement:
+                self._report_feedback("BRANCH_REPLACEMENT_UNAVAILABLE: insertion interaction is not registered.")
+                return True
             return False
         try:
             parameters = dict(draft.snapshot_values())
             orientation = float(draft.preview_state.get("rotation", 0.0))
-            return bool(
+            accepted = bool(
                 begin(
                     draft.equipment_type,
                     creation_parameters=parameters,
@@ -369,7 +376,16 @@ class ModelPlacementTool(ToolBase):
                     initial_event=event,
                 )
             )
-        except (KeyError, TypeError, ValueError, RuntimeError):
+            if is_branch_replacement and not accepted:
+                self._report_feedback(
+                    "BRANCH_REPLACEMENT_REJECTED: select one unambiguous Draft Simple Wire and retry."
+                )
+                return True
+            return accepted
+        except (KeyError, TypeError, ValueError, RuntimeError) as exc:
+            if is_branch_replacement:
+                self._report_feedback(f"BRANCH_REPLACEMENT_REJECTED: {exc}")
+                return True
             return False
 
     @staticmethod
