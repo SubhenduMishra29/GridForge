@@ -144,8 +144,17 @@ def create_application(
     control_service = ControlApplicationService(ControlConfiguration.empty(initial_context.project_id))
     instrumentation_wiring_service = InstrumentationWiringService()
     temperature_instrument_service = TemperatureInstrumentService(instrumentation_wiring_service)
+    measurement_channel_service.bind_instrumentation_wiring_provider(
+        lambda: instrumentation_wiring_service.inventory
+    )
+
+    def validate_instrumentation_inventory(candidate_inventory: Any) -> None:
+        """Keep temperature and PT/CVT MeasurementChannels attached to physical wiring."""
+        temperature_instrument_service.validate_wiring_inventory(candidate_inventory)
+        measurement_channel_service.validate_instrumentation_wiring_inventory(candidate_inventory)
+
     instrumentation_wiring_service.bind_inventory_validator(
-        temperature_instrument_service.validate_wiring_inventory
+        validate_instrumentation_inventory
     )
     temperature_instrument_service.bind_measurement_channels_provider(
         lambda: measurement_channel_service.channels
