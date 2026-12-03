@@ -56,6 +56,7 @@ class BranchReplacementTool(ElectricalInsertionTool):
             raise RuntimeError("Branch replacement requires an active DraftNetwork.")
         self._captured_snapshot_id = snapshot["snapshot_id"]
         self._captured_revision = snapshot["revision"]
+        self._captured_draft_snapshot = snapshot["draft_network"]
 
     def _target_for_item(
         self,
@@ -277,6 +278,7 @@ class BranchReplacementTool(ElectricalInsertionTool):
                 connections=tuple(item.to_dict() for item in leads),
                 expected_snapshot_id=self._captured_snapshot_id,
                 expected_revision=self._captured_revision,
+                expected_draft_snapshot=self._captured_draft_snapshot,
                 document_id=self._captured_document_id,
             )
             result = self.execute_command(command)
