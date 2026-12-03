@@ -805,19 +805,13 @@ class ElectricalInsertionService:
         if equipment_type == "potential_transformer":
             primary_roles = ("primary_a", "primary_b")
             terminal_type = EquipmentType.PT
-            creation_parameters = dict(
-                parameters,
-                primary_a=endpoint_a,
-                primary_b=endpoint_b,
-            )
         else:
             primary_roles = ("H1", "H2")
             terminal_type = EquipmentType.CVT
-            creation_parameters = dict(
-                parameters,
-                h1_endpoint=endpoint_a,
-                h2_endpoint=endpoint_b,
-            )
+        # Create the instrument with disconnected terminals. The following
+        # canonical ConnectTerminalCommand calls are the sole topology mutation
+        # path for this operation, avoiding double-binding in model creation.
+        creation_parameters = parameters
 
         create_command = self._creation_command(
             equipment_type=equipment_type,
