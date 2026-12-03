@@ -203,6 +203,55 @@ def _connect_terminal(
     draft.add_connection(DraftConnection(**connection_fields))
 
 
+def test_bus_breaker_bus_draft_commits_two_terminal_wires_without_bus_bypass():
+    app = create_application(Network())
+    draft = DraftNetwork("project-bus-breaker-bus", 1)
+    draft.add_equipment(_bus("b1"))
+    draft.add_equipment(_bus("b2"))
+    draft.add_equipment(_breaker("k1"))
+
+    _connect_terminal(
+        draft,
+        connection_id="wire-b1-k1-from",
+        bus_id="b1",
+        attachment_id="attachment-0",
+        equipment_id="k1",
+        equipment_type="breaker",
+        terminal_role="from",
+    )
+    _connect_terminal(
+        draft,
+        connection_id="wire-k1-to-b2",
+        bus_id="b2",
+        attachment_id="attachment-0",
+        equipment_id="k1",
+        equipment_type="breaker",
+        terminal_role="to",
+    )
+
+    result = _commit(app, draft)
+
+    assert result.success
+    network = app.project_lifecycle.network
+    breaker = network.get_by_identity("breaker-k1")
+    assert breaker.from_endpoint is not None
+    assert breaker.from_endpoint.is_bus
+    assert breaker.from_endpoint.object_id == "bus-b1"
+    assert breaker.from_endpoint.attachment_id == "attachment-0"
+    assert breaker.to_endpoint is not None
+    assert breaker.to_endpoint.is_bus
+    assert breaker.to_endpoint.object_id == "bus-b2"
+    assert breaker.to_endpoint.attachment_id == "attachment-0"
+
+    connections = network.connectivity.connections
+    assert {connection.connection_id for connection in connections} == {
+        "wire-b1-k1-from",
+        "wire-k1-to-b2",
+    }
+    assert len(connections) == 2
+    assert len(network.connectivity.connections_for_equipment("breaker-k1")) == 2
+
+
 def test_creation_intent_matches_canonical_preparer_for_bus_transformer_breaker():
     preparer = CreationCommandPreparer()
     canonical_contracts = creation_contracts_from_definitions()
