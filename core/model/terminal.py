@@ -149,6 +149,10 @@ class Terminal:
         "battery": (SINGLE_ROLE,),
         "grid": (SINGLE_ROLE,),
         "current_transformer": (CT_PRIMARY_1_ROLE, CT_PRIMARY_2_ROLE, CT_SECONDARY_1_ROLE, CT_SECONDARY_2_ROLE),
+        # EndpointReference's public EquipmentType.PT value is "pt" while the
+        # concrete model class is named PotentialTransformer/PT. Keep both
+        # canonical type discriminators mapped to the same Core terminal roles.
+        "pt": (PT_PRIMARY_A_ROLE, PT_PRIMARY_B_ROLE, PT_SECONDARY_A_ROLE, PT_SECONDARY_B_ROLE),
         "potential_transformer": (PT_PRIMARY_A_ROLE, PT_PRIMARY_B_ROLE, PT_SECONDARY_A_ROLE, PT_SECONDARY_B_ROLE),
         "cvt": (CVT_PRIMARY_1_ROLE, CVT_PRIMARY_2_ROLE, CVT_SECONDARY_1_ROLE, CVT_SECONDARY_2_ROLE),
         "rtd": ("A", "B", "B1", "B2", "A1", "A2"),
