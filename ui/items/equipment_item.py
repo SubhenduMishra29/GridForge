@@ -95,6 +95,8 @@ class EquipmentTerminalMarkerItem(QGraphicsEllipseItem):
         super().__init__(-3.0, -3.0, 6.0, 6.0, parent)
         self.terminal_selection_kind = "equipment_terminal"
         self._interaction_state = "normal"
+        self._visibility_mode = "always"
+        self._parent_active = False
         self.setPos(float(anchor[0]), float(anchor[1]))
         self.setZValue(5.0)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, True)
@@ -105,6 +107,31 @@ class EquipmentTerminalMarkerItem(QGraphicsEllipseItem):
         self.setAcceptedMouseButtons(Qt.MouseButton.LeftButton)
         self.setToolTip(f"{self.equipment_id} — terminal {self.terminal_role} [{self.terminal_id}]")
         self._refresh_appearance()
+
+    def set_visibility_mode(self, mode: str, *, parent_active: bool = False) -> None:
+        """Set the presentation visibility policy without changing snap eligibility."""
+        if mode not in {"always", "on_hover", "hidden"}:
+            raise ValueError(f"Unsupported terminal visibility mode: {mode!r}.")
+        self._visibility_mode = mode
+        self._parent_active = bool(parent_active)
+        self._refresh_visibility()
+
+    def set_parent_active(self, active: bool) -> None:
+        self._parent_active = bool(active)
+        self._refresh_visibility()
+
+    def _refresh_visibility(self) -> None:
+        transient = self._interaction_state in {
+            "hover", "selected", "source", "valid_target",
+            "invalid_target", "ambiguous",
+        }
+        visible = (
+            self._visibility_mode == "always"
+            or self._parent_active
+            or self.isSelected()
+            or transient
+        )
+        self.setVisible(visible)
 
     def set_interaction_state(self, state: str) -> None:
         """Project transient wire/selection feedback without changing endpoint identity."""
@@ -128,6 +155,7 @@ class EquipmentTerminalMarkerItem(QGraphicsEllipseItem):
         fill, outline, width = styles[state]
         self.setBrush(QBrush(fill))
         self.setPen(QPen(outline, width))
+        self._refresh_visibility()
 
     def itemChange(self, change: Any, value: Any) -> Any:
         result = super().itemChange(change, value)
@@ -205,6 +233,8 @@ class EquipmentItem(BaseItem):
             )
         self._symbol_instance = SymbolBase.from_dict(symbol_instance.to_dict())
         self._visual_state = VisualState.NORMAL
+        self._terminal_visibility_mode = "always"
+        self._terminal_parent_active = False
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges, True)
         self.set_presentation_state(PresentationState(visual_state=VisualState.NORMAL, readout=f"{self._element_type}: {self.object_id}"))
         self.setAcceptHoverEvents(True)
@@ -232,6 +262,14 @@ class EquipmentItem(BaseItem):
             self.position_changed.emit(QPointF(float(value.x()), float(value.y())))
         elif change == QGraphicsItem.GraphicsItemChange.ItemTransformHasChanged:
             self.geometry_changed.emit()
+        elif change == QGraphicsItem.GraphicsItemChange.ItemSelectedHasChanged:
+            self._terminal_parent_active = bool(self.isSelected())
+            self._refresh_terminal_marker_visibility()
+        elif change == QGraphicsItem.GraphicsItemChange.ItemSceneHasChanged:
+            scene = self.scene()
+            mode = scene.property("gridforge_terminal_visibility_mode") if scene is not None else None
+            if mode in {"always", "on_hover", "hidden"}:
+                self.set_terminal_visibility_mode(mode)
         return result
 
     @property
@@ -273,6 +311,30 @@ class EquipmentItem(BaseItem):
                 self.object_id, terminal, (float(anchor[0]), float(anchor[1])), self
             ))
         return tuple(markers)
+
+    def set_terminal_visibility_mode(self, mode: str) -> None:
+        """Apply a user-level marker policy to this presentation item only."""
+        if mode not in {"always", "on_hover", "hidden"}:
+            raise ValueError(f"Unsupported terminal visibility mode: {mode!r}.")
+        self._terminal_visibility_mode = mode
+        self._refresh_terminal_marker_visibility()
+
+    def _refresh_terminal_marker_visibility(self) -> None:
+        for marker in getattr(self, "_terminal_markers", ()):
+            marker.set_visibility_mode(
+                self._terminal_visibility_mode,
+                parent_active=self._terminal_parent_active,
+            )
+
+    def hoverEnterEvent(self, event: Any) -> None:
+        self._terminal_parent_active = True
+        self._refresh_terminal_marker_visibility()
+        super().hoverEnterEvent(event)
+
+    def hoverLeaveEvent(self, event: Any) -> None:
+        self._terminal_parent_active = bool(self.isSelected())
+        self._refresh_terminal_marker_visibility()
+        super().hoverLeaveEvent(event)
 
     @property
     def terminal_markers(self) -> tuple[EquipmentTerminalMarkerItem, ...]:

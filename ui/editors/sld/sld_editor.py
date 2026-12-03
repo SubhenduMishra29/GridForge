@@ -83,6 +83,24 @@ class SLDEditor(QWidget):
             self._set_endpoint_snap_radius
         )
         header_layout.addWidget(self._endpoint_snap_radius_combo)
+
+        self._terminal_visibility_combo = QComboBox(header)
+        self._terminal_visibility_combo.setObjectName("SLDTerminalVisibility")
+        self._terminal_visibility_combo.setAccessibleName("Terminal marker visibility")
+        self._terminal_visibility_combo.setToolTip(
+            "Show electrical terminal markers always, on equipment hover, or hide idle markers. "
+            "Wire source/target feedback and selected terminals remain visible."
+        )
+        for label, value in (
+            ("Terminals: Always", "always"),
+            ("Terminals: On Hover", "on_hover"),
+            ("Terminals: Hidden", "hidden"),
+        ):
+            self._terminal_visibility_combo.addItem(label, value)
+        self._terminal_visibility_combo.currentIndexChanged.connect(
+            self._set_terminal_visibility_mode
+        )
+        header_layout.addWidget(self._terminal_visibility_combo)
         for key, label, tooltip, shortcut in (
             ("grid_visible", "Grid", "Show/hide the background grid; grid snapping is independent.", "G"),
             ("grid_snap", "Grid Snap", "Enable/disable snapping to grid coordinates.", "Ctrl+G"),
@@ -697,7 +715,37 @@ class SLDEditor(QWidget):
             except (TypeError, ValueError, OverflowError):
                 # Ignore invalid local preferences and retain the adapter default.
                 pass
+        terminal_mode = str(
+            self._canvas_preferences.value("sld/canvas/terminal_visibility", "on_hover")
+        ).strip().lower()
+        if terminal_mode not in {"always", "on_hover", "hidden"}:
+            terminal_mode = "on_hover"
+        self._apply_terminal_visibility_to_scene(composition, terminal_mode)
         composition.scene.update()
+
+    def _apply_terminal_visibility_to_scene(self, composition, mode: str) -> None:
+        """Apply a user-level presentation preference to current and future SLD symbols."""
+        scene = composition.scene
+        scene.setProperty("gridforge_terminal_visibility_mode", mode)
+        for item in scene.items():
+            setter = getattr(item, "set_terminal_visibility_mode", None)
+            if callable(setter):
+                setter(mode)
+
+    def _set_terminal_visibility_mode(self, index: int) -> None:
+        if index < 0:
+            return
+        mode = str(self._terminal_visibility_combo.itemData(index))
+        if mode not in {"always", "on_hover", "hidden"}:
+            return
+        composition = self._canvas_composition()
+        if composition is None:
+            self._refresh_canvas_controls()
+            return
+        self._apply_terminal_visibility_to_scene(composition, mode)
+        self._persist_canvas_preference("terminal_visibility", mode)
+        composition.scene.update()
+        self._refresh_canvas_status()
 
     def _persist_canvas_preference(self, key: str, value: object) -> None:
         self._canvas_preferences.setValue(f"sld/canvas/{key}", value)
@@ -711,6 +759,7 @@ class SLDEditor(QWidget):
                 button.setEnabled(False)
             self._snap_tolerance_combo.setEnabled(False)
             self._endpoint_snap_radius_combo.setEnabled(False)
+            self._terminal_visibility_combo.setEnabled(False)
             return
         self._apply_saved_canvas_preferences(composition)
         values = {"grid_visible": bool(grid.visible), "grid_snap": bool(snap.grid_enabled), "object_snap": bool(snap.object_enabled)}
@@ -744,6 +793,17 @@ class SLDEditor(QWidget):
                 radius_index = self._endpoint_snap_radius_combo.findData(radius)
             self._endpoint_snap_radius_combo.setCurrentIndex(radius_index)
             self._endpoint_snap_radius_combo.blockSignals(radius_blocked)
+
+        terminal_mode = str(
+            self._canvas_preferences.value("sld/canvas/terminal_visibility", "on_hover")
+        ).strip().lower()
+        if terminal_mode not in {"always", "on_hover", "hidden"}:
+            terminal_mode = "on_hover"
+        terminal_index = self._terminal_visibility_combo.findData(terminal_mode)
+        terminal_blocked = self._terminal_visibility_combo.blockSignals(True)
+        self._terminal_visibility_combo.setCurrentIndex(terminal_index)
+        self._terminal_visibility_combo.blockSignals(terminal_blocked)
+        self._terminal_visibility_combo.setEnabled(True)
 
     def _toggle_canvas_control(self, control: str) -> None:
         button = self._canvas_controls[control]
@@ -825,6 +885,7 @@ class SLDEditor(QWidget):
             f"Object Snap {'ON' if snap.object_enabled else 'OFF'} | "
             f"Grid {'ON' if grid.visible else 'OFF'} | "
             f"Scene Tolerance {snap.tolerance:g}{endpoint_status} | "
+            f"Terminals: {self._terminal_visibility_combo.currentData() or 'on_hover'} | "
             f"Selected: {len(selected)}"
         )
 
