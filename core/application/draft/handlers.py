@@ -28,6 +28,31 @@ def _thaw_payload(value: Any) -> Any:
     return value
 
 
+def _draft_commit_replay_signature(value: Any) -> dict[str, Any] | None:
+    """Return electrical/authoring graph content, excluding derived validation and registry echoes."""
+    payload = _thaw_payload(value)
+    if not isinstance(payload, Mapping):
+        return None
+    signature = dict(payload)
+    signature.pop("validation_state", None)
+    equipment = []
+    for item in signature.get("equipment", ()):
+        normalized = dict(item)
+        # These fields are canonical registry metadata and validation output;
+        # commit validation re-resolves them against the active registry.
+        normalized.pop("parameter_contract", None)
+        normalized.pop("validation_state", None)
+        equipment.append(normalized)
+    signature["equipment"] = equipment
+    connections = []
+    for item in signature.get("connections", ()):
+        normalized = dict(item)
+        normalized.pop("validation_state", None)
+        connections.append(normalized)
+    signature["connections"] = connections
+    return signature
+
+
 def _record_draft_undo(draft: DraftNetwork, transaction: Any) -> None:
     """Register exact immutable DraftNetwork objects as the transaction inverse."""
     snapshot = draft.snapshot_state()
@@ -445,9 +470,11 @@ class CommitNetworkHandler:
         # byte-for-byte equivalent in value to the current authoritative graph;
         # any intervening authoring edit remains a hard stale-command rejection.
         captured_graph = _thaw_payload(payload.get("draft_network"))
+        captured_signature = _draft_commit_replay_signature(captured_graph)
+        active_signature = _draft_commit_replay_signature(active_draft.to_dict())
         graph_matches = (
-            isinstance(captured_graph, Mapping)
-            and dict(captured_graph) == active_draft.to_dict()
+            captured_signature is not None
+            and captured_signature == active_signature
         )
         if not token_matches and not graph_matches:
             active_payload = active_draft.to_dict()
