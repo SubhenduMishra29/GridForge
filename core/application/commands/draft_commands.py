@@ -165,6 +165,7 @@ class ReplaceDraftConnectionWithBranchCommand(_DraftCommand):
         connections: tuple[Mapping[str, Any], Mapping[str, Any]],
         expected_snapshot_id: str,
         expected_revision: int,
+        expected_draft_snapshot: Mapping[str, Any],
         document_id: str,
         command_id=None,
         correlation_id=None,
@@ -182,6 +183,8 @@ class ReplaceDraftConnectionWithBranchCommand(_DraftCommand):
             raise ValueError("Branch replacement requires the captured DraftNetwork snapshot identity.")
         if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
             raise ValueError("Branch replacement requires a non-negative captured DraftNetwork revision.")
+        if not isinstance(expected_draft_snapshot, Mapping):
+            raise TypeError("Branch replacement requires the captured authoring graph snapshot.")
         if not isinstance(document_id, str) or not document_id.strip():
             raise ValueError("Branch replacement requires the active SLD document identity.")
         super().__init__(
@@ -192,6 +195,7 @@ class ReplaceDraftConnectionWithBranchCommand(_DraftCommand):
                 "connections": tuple(dict(item) for item in connections),
                 "expected_snapshot_id": expected_snapshot_id.strip(),
                 "expected_revision": expected_revision,
+                "expected_draft_snapshot": dict(expected_draft_snapshot),
             },
             document_id=document_id,
             command_id=command_id,
