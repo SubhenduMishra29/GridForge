@@ -145,12 +145,32 @@ def _breaker(draft_id: str) -> DraftEquipment:
 
 
 def _commit(app, draft: DraftNetwork):
+    # CommitNetworkCommand is document-scoped. Give headless tests the same
+    # authoritative SLD presentation identity used by the production path.
+    if app.presentation is None:
+        document = SLDDocument(
+            f"test:draft-commit:{draft.project_id}",
+            project_id=draft.project_id,
+        )
+        app.attach_sld_service(
+            SLDService(
+                document,
+                symbol_presentation_factory=lambda element_type: {
+                    "symbol_id": f"test-symbol-{element_type}",
+                    "definition_id": f"test-definition-{element_type}",
+                },
+            )
+        )
+    document_id = getattr(app.presentation, "document_id", None)
+    if not isinstance(document_id, str) or not document_id.strip():
+        raise AssertionError("Draft commit fixture requires an active SLD document identity.")
     app.set_draft_network(draft)
     return app.execute(
         CommitNetworkCommand(
             project_id=draft.project_id,
             activation_generation=draft.activation_generation,
             draft_network=draft.to_dict(),
+            document_id=document_id,
         )
     )
 
