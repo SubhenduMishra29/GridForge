@@ -381,6 +381,30 @@ def test_commit_rejects_core_identity_collision_before_mutation():
     assert len(app.read_network().elements) == 1
 
 
+@pytest.mark.parametrize(
+    ("draft_type", "core_type"),
+    (("potential_transformer", "pt"), ("cvt", "cvt"), ("current_transformer", "ct")),
+)
+def test_instrument_draft_terminal_translation_uses_core_equipment_type_identity(
+    draft_type, core_type
+):
+    from core.application.draft.handlers import DraftConnectivityResolver
+    from core.model import EquipmentType
+
+    endpoint = DraftEndpointReference.terminal(
+        draft_id="instrument-1",
+        equipment_type=draft_type,
+        terminal_role="primary_a" if draft_type == "potential_transformer" else (
+            "H1" if draft_type == "cvt" else "P1"
+        ),
+    )
+    resolved = DraftConnectivityResolver()._to_core_endpoint(
+        endpoint, {"instrument-1": "core-instrument-1"}
+    )
+    assert resolved.equipment_type is EquipmentType(core_type)
+    assert resolved.object_id == "core-instrument-1"
+
+
 def test_draft_endpoint_translation_maps_draft_bus_and_terminal_to_core_identity():
     resolver = __import__(
         "core.application.draft.handlers",
@@ -772,6 +796,7 @@ def test_pt_cvt_primary_draft_leads_commit_to_core_and_persistent_sld(
         node for node in document.model.nodes
         if node.equipment_id == instrument_id
     )
-    assert node.x == pytest.approx(125.0)
-    assert node.y == pytest.approx(225.0)
-    assert node.projection_source == "network.commit_draft"
+    node = document.model.get_node(f"sld-core-{instrument_id}")
+    assert node.equipment_id == instrument_id
+    assert node.position == pytest.approx((125.0, 225.0))
+    assert node.properties["projection_source"] == "network.commit_draft"
