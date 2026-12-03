@@ -11197,10 +11197,13 @@ Implemented follow-up:
   activation against the candidate Network, duplicate-pair detection, and
   authenticated live-source validation before available samples are accepted.
 - Corrected PT/CVT palette-drop initiation: dropping a shunt-primary instrument
-
-- After PT/CVT creation and both Simple Wire leads are committed inside the open transaction, reconstruct the canonical association from Core connectivity and compare its phase arrangement and conductor roles to the original explicit command values. A mismatch now fails pre-commit and enters the same rollback journal.
   now starts its placement/endpoint workflow without requiring Shift. Shift
   remains the explicit modifier for series-wire insertion.
+- After PT/CVT creation and both Simple Wire leads are committed inside the
+  open transaction, reconstruct the canonical association from Core
+  connectivity and compare its phase arrangement and conductor roles to the
+  original explicit command values. A mismatch fails pre-commit and enters
+  the same rollback journal.
 
 Still outstanding:
 - Verify SLD projection rollback, command rollback, undo/redo, save/reopen,
@@ -11225,6 +11228,12 @@ Still outstanding:
 - Issue #1384 remains OPEN; this branch is not feature-complete or accepted.
 
 Verification:
-- GitHub source fetch-back only. No tests, CI, Python imports/compilation,
-  Qt runtime, GUI, transaction rollback, undo/redo, project persistence or
-  study execution were performed.
+- Restored focused PT/CVT command, phase-mapping, association, measurement
+  channel lifecycle and complementary-secondary-pair regression tests from
+  the earlier #1428 implementation tranche.
+- Added a dedicated pre-smoke CI step for those tests.
+- CI run #5124 exposed a missing QDialog/QDialogButtonBox export from
+  ui.core.qt; corrected in commit 747a979a93e67cec0371dd523b7e5ba6cb91c16f.
+- CI run #5128 is executing the corrected source and focused test suite.
+- Full transactional rollback, SLD GUI acceptance, undo/redo, save/reopen
+  and study execution remain unverified. Issue #1384 remains OPEN.
