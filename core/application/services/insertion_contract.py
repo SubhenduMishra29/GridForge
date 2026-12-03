@@ -32,16 +32,6 @@ INSERTION_CONTRACTS = {
         insertion_mode="SERIES",
         terminal_mapping=("FROM", "TO"),
     ),
-    "line": InsertionContract(
-        equipment_type="line",
-        insertion_mode="SERIES",
-        terminal_mapping=("FROM", "TO"),
-    ),
-    "cable": InsertionContract(
-        equipment_type="cable",
-        insertion_mode="SERIES",
-        terminal_mapping=("FROM", "TO"),
-    ),
     "current_transformer": InsertionContract(
         equipment_type="current_transformer",
         insertion_mode="SERIES_PRIMARY",
