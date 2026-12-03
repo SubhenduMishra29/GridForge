@@ -1,3 +1,43 @@
+GridForge V2 — Dedicated Line/Cable Branch Model Replacement
+Date: 2026-12-03
+Branch: sld/interactive-reconnect-foundation
+PR: #1487
+
+Implemented:
+- Added immutable ReplaceBranchModelCommand for explicit Line-to-Cable and
+  Cable-to-Line replacement only. The command carries the expected source
+  model type, replacement type, canonical FROM/TO EndpointReferences and a
+  complete target-model engineering parameter mapping.
+- Added Application handler and ModelService operation. Replacement validates
+  the currently selected branch type and exact endpoint object identities,
+  rejects incomplete/unknown target engineering fields, constructs and
+  validates the candidate before mutating Network, and preserves the branch
+  identity, endpoint objects, name, in-service state and MVA rating.
+- Core replacement is one transaction mutation with a reversible inverse:
+  undo removes the replacement object and restores the original model object.
+- Added Application pre-commit SLD reconciliation that changes only the
+  semantic LINE/CABLE kind on the existing SLD connection. Endpoint identity,
+  route geometry, route ownership, layer and connection identity are retained.
+  A missing/stale SLD connection fails closed and rolls back the Core change.
+- Added contract tests for both conversion directions, endpoint identity,
+  stale endpoint rejection, incomplete target engineering data and Core undo.
+- Added the operation to topology revision tracking.
+
+Explicit limitations:
+- No Line/Cable selection/inspector UI action or replacement parameter editor
+  is connected yet; this is the Core/Application/SLD transaction foundation.
+- Conversion parameters must be explicitly supplied in the target model's
+  native units. No automatic R/X, per-km, length, zero-sequence or conductor
+  conversion is inferred.
+- Runtime undo/redo, project save/reopen and GUI route preservation have not
+  been exercised.
+
+Verification: source fetch-back only. As requested, no tests, imports, CI,
+Qt GUI or runtime verification were run. PR #1487 remains draft/open/unmerged;
+no issue was closed.
+
+======================================================================
+
 GridForge V2 — Control component lifecycle correction (partial)
 Date: 2026-12-01
 Issue: #1032
