@@ -202,8 +202,18 @@ class DraftCommandHandlers:
             network=getattr(context, "network", None),
             allow_endpoint_replacement=True,
         )
-        _record_draft_undo(draft, transaction)
+        # Replacement is atomic. Register the inverse with the exact new
+        # immutable object as the only permitted occupant of this identity;
+        # rollback must still reject unrelated concurrent identity changes.
+        snapshot = draft.snapshot_state()
         updated = draft.replace_connection(candidate)
+        transaction.record_undo(
+            lambda snapshot=snapshot, updated=updated, draft=draft:
+                draft.restore_state(
+                    snapshot,
+                    expected_replacements={updated.connection_id: updated},
+                )
+        )
         return ApplicationResult.success_result(
             value={"connection_id": updated.connection_id},
             message=f"Draft wire {connection_id} reconnected at its {end} end.",
