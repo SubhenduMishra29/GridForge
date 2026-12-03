@@ -438,10 +438,21 @@ class CommitNetworkHandler:
             or expected_revision < 0
         ):
             raise ValueError("CommitNetworkCommand requires a valid captured DraftNetwork version token.")
-        if active_draft.version_token != (expected_snapshot_id, expected_revision):
+        token_matches = active_draft.version_token == (expected_snapshot_id, expected_revision)
+        # Undo restores the exact graph captured by the original commit, while
+        # correctly advancing its monotonic revision. Redo replays that original
+        # command. Permit replay only when the entire captured graph payload is
+        # byte-for-byte equivalent in value to the current authoritative graph;
+        # any intervening authoring edit remains a hard stale-command rejection.
+        captured_graph = payload.get("draft_network")
+        graph_matches = (
+            isinstance(captured_graph, Mapping)
+            and dict(captured_graph) == active_draft.to_dict()
+        )
+        if not token_matches and not graph_matches:
             raise ValueError(
-                "CommitNetworkCommand DraftNetwork version token is stale; "
-                "the active document has changed since the commit was requested."
+                "CommitNetworkCommand DraftNetwork version token is stale and "
+                "its captured graph differs from the active document."
             )
 
         # The Application-owned graph is authoritative. The command carries
