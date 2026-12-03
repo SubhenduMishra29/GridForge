@@ -144,6 +144,9 @@ class WireTool(ToolBase):
                 valid=False,
                 reason=self._failure_reason,
             )
+            self._update_terminal_marker_feedback(
+                self._start_snap, snap_result, target_state="invalid_target"
+            )
             self._report_feedback(self._failure_reason)
             self._show_preview()
             return False
@@ -160,6 +163,9 @@ class WireTool(ToolBase):
                 endpoint_pair[1],
                 valid=False,
                 reason=self._failure_reason,
+            )
+            self._update_terminal_marker_feedback(
+                self._start_snap, snap_result, target_state="invalid_target"
             )
             self._show_preview()
             return False
