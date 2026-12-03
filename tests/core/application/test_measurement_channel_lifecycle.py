@@ -92,7 +92,7 @@ def test_live_pt_source_withdrawal_is_rejected_before_sample_publication():
     channel = SimpleNamespace(
         source=instrument,
         source_id=instrument.id,
-        phase=MeasurementPhase.AN,
+        phase=MeasurementPhase.A,
         source_terminal=EndpointReference.terminal(
             equipment_type=EquipmentType.PT,
             equipment_id=instrument.id,
