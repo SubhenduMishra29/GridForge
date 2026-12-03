@@ -529,7 +529,10 @@ def test_application_draft_network_exposes_only_detached_snapshots():
     assert {item.draft_id for item in app.draft_network.equipment} == {"b1"}
 
     # Active authoring changes remain available through Application commands.
-    app.execute(AddDraftEquipmentCommand(equipment=_bus("b2").to_dict()))
+    app.execute(AddDraftEquipmentCommand(
+        equipment=_bus("b2").to_dict(),
+        document_id=app.presentation.document_id,
+    ))
     assert {item.draft_id for item in app.draft_network.equipment} == {"b1", "b2"}
 
 
