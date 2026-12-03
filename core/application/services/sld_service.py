@@ -2172,6 +2172,38 @@ class SLDService:
         self.document.mark_modified()
         return True
 
+    def reconcile_branch_model_replacement(
+        self, *, connection_id: str, expected_kind: str, replacement_kind: str,
+        transaction: Transaction,
+    ) -> None:
+        """Change only the Line/Cable semantic kind; retain route and endpoint presentation."""
+        connection = self.document.model.get_connection_optional(str(connection_id))
+        if connection is None:
+            raise ValueError(f"SLD branch presentation {connection_id!r} is missing.")
+        properties = connection.properties
+        current_kind = str(properties.get("connection_kind", "")).strip().upper()
+        expected = str(expected_kind).strip().upper()
+        replacement = str(replacement_kind).strip().upper()
+        if (expected, replacement) not in {("LINE", "CABLE"), ("CABLE", "LINE")}:
+            raise ValueError("SLD branch replacement supports only LINE/CABLE conversion.")
+        if current_kind != expected:
+            raise ValueError(
+                f"Stale SLD branch kind: expected {expected}, found {current_kind or 'UNSPECIFIED'}."
+            )
+        snapshot = dict(properties)
+
+        def restore_kind(connection=connection, snapshot=snapshot, identity=str(connection_id)):
+            current = self.document.model.get_connection_optional(identity)
+            if current is not connection:
+                raise ValueError("Cannot undo branch replacement: SLD connection identity changed.")
+            connection.properties.clear()
+            connection.properties.update(snapshot)
+            self.document.mark_modified()
+
+        transaction.record_undo(restore_kind)
+        properties["connection_kind"] = replacement
+        self.document.mark_modified()
+
     def reconcile_connection_delete(
         self,
         *,
