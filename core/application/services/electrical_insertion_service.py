@@ -426,7 +426,7 @@ class ElectricalInsertionService:
         input_role, output_role = terminal_mapping
         equipment_type_enum = {
             "potential_transformer": EquipmentType.PT,
-            "cvt": EquipmentType.CVT,
+            "cvt": EquipmentType("cvt"),
         }.get(equipment_type)
         if equipment_type_enum is None:
             equipment_type_enum = EquipmentType(equipment_type)
@@ -821,7 +821,7 @@ class ElectricalInsertionService:
         try:
             EndpointResolver.resolve(context, endpoint_a)
             EndpointResolver.resolve(context, endpoint_b)
-            equipment_type_enum = EquipmentType.PT if equipment_type == "potential_transformer" else EquipmentType.CVT
+            equipment_type_enum = EquipmentType.PT if equipment_type == "potential_transformer" else EquipmentType("cvt")
             role_a, role_b = contract.terminal_mapping
             instrument_endpoint_a = EndpointReference.terminal(equipment_type=equipment_type_enum, equipment_id=equipment_id, terminal_role=role_a)
             instrument_endpoint_b = EndpointReference.terminal(equipment_type=equipment_type_enum, equipment_id=equipment_id, terminal_role=role_b)
