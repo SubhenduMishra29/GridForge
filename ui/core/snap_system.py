@@ -655,8 +655,6 @@ class SnapSystem:
                 ) = self._normalize_candidate(candidate, item)
                 if str(object_id) != equipment_id or str(candidate_role) != terminal_role:
                     continue
-                if terminal_id is not None and str(candidate_terminal_id) != terminal_id:
-                    continue
                 matches.append((item, position, candidate_terminal_id, candidate_role))
 
         # Missing or duplicate canonical terminal declarations are not
@@ -664,6 +662,8 @@ class SnapSystem:
         if len(matches) != 1:
             return None
         item, position, candidate_terminal_id, candidate_role = matches[0]
+        if terminal_id is not None and str(candidate_terminal_id) != terminal_id:
+            return None
         distance = self._distance(scene_pos, position)
         if distance > tolerance:
             return None
