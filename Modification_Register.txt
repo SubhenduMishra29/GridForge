@@ -11166,6 +11166,8 @@ Implemented follow-up:
   activation against the candidate Network, duplicate-pair detection, and
   authenticated live-source validation before available samples are accepted.
 - Corrected PT/CVT palette-drop initiation: dropping a shunt-primary instrument
+
+- After PT/CVT creation and both Simple Wire leads are committed inside the open transaction, reconstruct the canonical association from Core connectivity and compare its phase arrangement and conductor roles to the original explicit command values. A mismatch now fails pre-commit and enters the same rollback journal.
   now starts its placement/endpoint workflow without requiring Shift. Shift
   remains the explicit modifier for series-wire insertion.
 
