@@ -786,3 +786,64 @@ def test_draft_branch_replacement_rejects_invalid_second_lead_without_mutation()
     assert transaction.callbacks == []
     assert draft.connections == (original,)
     assert all(item.draft_id != "branch-1" for item in draft.equipment)
+
+
+def test_application_executor_branch_replacement_undo_redo_preserves_original_wire():
+    app = create_application(Network())
+    draft = DraftNetwork("project-branch-executor", 1)
+    draft.add_equipment(_bus("bus-source"))
+    draft.add_equipment(_bus("bus-target"))
+    original = DraftConnection(
+        connection_id="wire-original",
+        source=DraftEndpointReference.bus(bus_id="bus-source", attachment_id="attachment-0"),
+        target=DraftEndpointReference.bus(bus_id="bus-target", attachment_id="attachment-0"),
+        route={"points": ((10.0, 10.0), (20.0, 10.0))},
+        layer_id="default",
+    )
+    draft.add_connection(original)
+    document = _activate_test_document(app, draft)
+    app.set_draft_network(draft)
+    snapshot = app.read_draft_network_snapshot(document.document_id)
+    equipment = _branch_equipment("branch-executor", "line", dict(original.route))
+    from_ref = DraftEndpointReference.terminal(
+        draft_id="branch-executor", equipment_type="line", terminal_role="FROM"
+    )
+    to_ref = DraftEndpointReference.terminal(
+        draft_id="branch-executor", equipment_type="line", terminal_role="TO"
+    )
+    leads = (
+        DraftConnection(
+            connection_id="wire-executor-from",
+            source=original.source,
+            target=from_ref,
+            layer_id=original.layer_id,
+        ),
+        DraftConnection(
+            connection_id="wire-executor-to",
+            source=to_ref,
+            target=original.target,
+            layer_id=original.layer_id,
+        ),
+    )
+    command = ReplaceDraftConnectionWithBranchCommand(
+        connection_id=original.connection_id,
+        equipment=equipment.to_dict(),
+        connections=tuple(item.to_dict() for item in leads),
+        expected_snapshot_id=snapshot["snapshot_id"],
+        expected_revision=snapshot["revision"],
+        document_id=document.document_id,
+    )
+
+    assert app.execute(command).success
+    assert {item.connection_id for item in app.draft_network.connections} == {
+        "wire-executor-from", "wire-executor-to"
+    }
+    assert app.undo().success
+    assert app.draft_network.connections == (original,)
+    assert all(item.draft_id != "branch-executor" for item in app.draft_network.equipment)
+
+    assert app.redo().success
+    assert {item.connection_id for item in app.draft_network.connections} == {
+        "wire-executor-from", "wire-executor-to"
+    }
+    assert app.draft_network.require_equipment("branch-executor").equipment_type == "line"
