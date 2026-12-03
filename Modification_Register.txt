@@ -11156,3 +11156,13 @@ Follow-up correction:
   SLDService document alone does not establish Application.presentation.
 - The route persistence fixture reuses that active project document, ensuring
   commit, undo/redo and save/reload exercise the actual document boundary.
+
+
+Follow-up correction — DraftNetwork representation normalization:
+- CommitNetworkHandler now normalizes the Application-owned snapshot through
+  the same recursive immutable-container thawing used for the command payload
+  before comparing canonical DraftNetwork dictionaries.
+- This preserves the stale-snapshot rejection while preventing tuple/list
+  representation differences in nested route or engineering metadata from
+  rejecting an otherwise identical snapshot.
+- Verification pending on the updated PR head; no merge or issue closure.
