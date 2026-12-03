@@ -11556,3 +11556,35 @@ Boundaries and remaining:
   were run. PR #1487 remains draft/open/unmerged; no issue closed.
 
 ======================================================================
+
+======================================================================
+GridForge V2 — Correction: Line/Cable insertion contract boundary
+Date: 2026-12-03
+Branch: sld/interactive-reconnect-foundation
+
+Correction to the preceding Line/Cable implementation entry:
+- Static source tracing showed Line and Cable are Core Branch models whose
+  authoritative connectivity is endpoint_from/endpoint_to. They do not expose
+  the ordinary equipment Terminal inventory consumed by
+  ElectricalInsertionService.
+- The generic series insertion path constructs EndpointReference.terminal,
+  invokes ConnectTerminalCommand and expects two Terminal objects. Registering
+  Line/Cable in that contract would therefore be architecturally incorrect
+  and fail the actual terminal-connection lifecycle.
+- Removed Line/Cable from INSERTION_CONTRACTS, removed their generic insertion
+  command construction/parameter whitelists, and removed tests that asserted
+  the invalid terminal-insertion workflow.
+- Line/Cable creation and replacement must instead use branch-native
+  endpoint_from/endpoint_to references and the canonical CreateLineCommand /
+  CreateCableCommand handlers. A dedicated Application branch-replacement
+  transaction must preserve both endpoint object identities, model identity/
+  SLD projection semantics, and undo ordering. Do not route branch models
+  through ConnectTerminalCommand or Simple Wire terminal roles.
+- No tests, imports, CI, GUI or runtime operations were run.
+
+Status:
+- Earlier statement that Line/Cable series insertion was implemented is
+  superseded by this correction. No Line/Cable insertion capability is claimed.
+- Dedicated branch-native replacement workflow remains outstanding.
+
+======================================================================
