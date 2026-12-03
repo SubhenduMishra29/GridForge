@@ -34,7 +34,7 @@ from .commands.selection_commands import EngineeringUpdateBatchCommand
 from .draft.network import DraftNetwork
 from .draft.collection import DraftNetworkCollection
 from .draft.study_snapshot import DraftStudyNetworkBuilder
-from .commands.insertion_commands import INSERT_EQUIPMENT_INTO_CONNECTION
+from .commands.insertion_commands import INSERT_EQUIPMENT_INTO_CONNECTION, ATTACH_SHUNT_INSTRUMENT
 from .commands.instrumentation_wiring_commands import SET_INSTRUMENTATION_WIRING_INVENTORY
 from .commands.control_commands import (
     ADD_CONTROL_COMPONENT, REMOVE_CONTROL_COMPONENT,
@@ -4445,6 +4445,11 @@ class Application:
             and str(result.metadata.get("equipment_type", "")).strip().lower()
             == "current_transformer"
         )
+        shunt_attachment_protection_equipment_changed = bool(
+            command_type == ATTACH_SHUNT_INSTRUMENT
+            and str(result.metadata.get("equipment_type", "")).strip().lower()
+            in {"potential_transformer", "cvt"}
+        )
         in_place_protection_equipment_commands = {
             "model.update_current_transformer",
             "model.put_current_transformer_in_service",
@@ -4512,6 +4517,7 @@ class Application:
             command_type in protection_runtime_recomposition_commands
             or (command_type == "network.commit_draft" and draft_protection_equipment_changed)
             or insertion_protection_equipment_changed
+            or shunt_attachment_protection_equipment_changed
         ):
             configuration_service = getattr(self, "protection_configuration_service", None)
             channel_service = self._measurement_channel_service
@@ -4545,6 +4551,61 @@ class Application:
                     terminal_anchors=metadata.get("terminal_anchors"),
                     transaction=transaction,
                 )
+            return
+        if command_type == ATTACH_SHUNT_INSTRUMENT:
+            if self._sld_service is not None:
+                metadata = result.metadata
+                equipment_id = str(metadata.get("equipment_id", "")).strip()
+                equipment_type = str(metadata.get("equipment_type", "")).strip().lower()
+                position = metadata.get("presentation_position")
+                if not equipment_id or equipment_type not in {"potential_transformer", "cvt"}:
+                    raise ValueError("PT/CVT shunt attachment metadata has invalid equipment identity or type.")
+                if (
+                    not isinstance(position, (tuple, list))
+                    or len(position) != 2
+                    or any(
+                        isinstance(value, bool)
+                        or not isinstance(value, (int, float))
+                        or not isfinite(float(value))
+                        for value in position
+                    )
+                ):
+                    raise ValueError("PT/CVT shunt attachment requires a finite SLD presentation position.")
+                created_object = result.value
+                created_object_id = getattr(created_object, "id", None)
+                if created_object_id is None or str(created_object_id) != equipment_id:
+                    raise ValueError(
+                        f"PT/CVT shunt attachment Core identity mismatch: expected {equipment_id!r}, "
+                        f"got {created_object_id!r}."
+                    )
+                existing = self._sld_service.document.model.get_node_by_equipment_id_optional(equipment_id)
+                if existing is not None:
+                    if (
+                        existing.properties.get("presentation_owner") == "engineer"
+                        and existing.properties.get("projection_source") is None
+                    ):
+                        return
+                    raise ValueError(
+                        f"PT/CVT SLD projection identity already exists for equipment {equipment_id!r}."
+                    )
+                projection_result = self._sld_service.execute(
+                    AddSLDNodeCommand(
+                        node_id=f"sld-core-{equipment_id}",
+                        equipment_id=equipment_id,
+                        x=float(position[0]),
+                        y=float(position[1]),
+                        presentation_owner="projection",
+                        projection_source="core_transaction",
+                        element_type=equipment_type,
+                        presentation_properties={"position_owner": "engineer"},
+                        correlation_id=command.correlation_id,
+                        causation_id=command.command_id,
+                    ),
+                    transaction,
+                    authoritative_value=created_object,
+                )
+                if not projection_result.success:
+                    raise RuntimeError(projection_result.message or "PT/CVT SLD projection creation failed.")
             return
         if command_type == "network.commit_draft":
             if self._sld_service is not None:
