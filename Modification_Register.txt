@@ -10836,3 +10836,46 @@ Remaining:
   in the active GUI, including bus endpoints and all symbol variants.
 - Issue #1401 remains open pending complete engineering acceptance. No tests,
   CI, Python compilation, imports or GUI execution were run.
+
+======================================================================
+GridForge V2 — SLD terminal-marker visibility and decluttering modes
+Date: 2026-12-03
+Issue: #1401
+Branch: fix/1401-terminal-visibility-modes
+
+Audit:
+- Main contains selectable terminal marker child graphics with a fixed 6-unit
+  visual diameter and a device-independent pointer target. Every terminal is
+  currently visible continuously; there is no user-level decluttering policy.
+- SLDEditor already owns persisted, user-level canvas presentation preferences
+  through QSettings and applies them to the active CanvasComposition.
+- EquipmentItem owns the marker children and receives ItemSceneHasChanged,
+  providing a presentation-only path to inherit the active scene preference
+  when new symbols are realized.
+
+Correction:
+- Added persisted "Always", "On Hover" and "Hidden" terminal marker modes to
+  the SLD editor header.
+- Default is "On Hover": markers appear while the equipment is hovered or
+  selected. Always and Hidden are explicit user choices.
+- Selected terminals and active wire source/valid target/invalid target/
+  ambiguous feedback remain visible even when idle markers are hidden.
+- Scene stores the active user preference as a presentation property. Existing
+  equipment items are updated immediately; newly added equipment reads the
+  property on ItemSceneHasChanged and inherits the current mode.
+- SnapSystem snap_points(), endpoint identities, equipment transforms and Core
+  topology are unchanged. Hiding a marker does not disable endpoint snapping;
+  marker visibility is not an electrical connectivity authority.
+- Preference is stored in QSettings, not project data or engineering state.
+- No new Qt imports or ui/core/qt.py exports are required; existing QComboBox
+  and QSettings exports are used.
+
+Remaining:
+- Zoom-level visibility/size thresholds and collision-aware multi-terminal
+  decluttering remain outstanding; fixed DIP pointer target remains unchanged.
+- Verify hover handoff between equipment body and child markers, source/target
+  feedback, selection, new equipment realization, and multiple SLD documents
+  in the live GUI.
+- Verify wire create/reconnect, undo/redo and save/reopen endpoint identity.
+- Issue #1401 remains open pending GUI and engineering acceptance. No tests,
+  CI, imports, compilation or GUI execution were run.
