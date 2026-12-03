@@ -36,7 +36,7 @@ class SelectTool(ToolBase):
     ALT_MODIFIER = 0x08000000
     DRAG_TOLERANCE = 3.0
 
-    def __init__(self, controller: Any, application: Any, selection_manager: Any, snap_system: Any) -> None:
+    def __init__(self, controller: Any, application: Any, selection_manager: Any, snap_system: Any, preview_layer: Any = None) -> None:
         super().__init__(controller=controller, application=application,
                          selection_manager=selection_manager, snap_system=snap_system)
         self._drag_tolerance = self.DRAG_TOLERANCE
@@ -61,7 +61,7 @@ class SelectTool(ToolBase):
         self._reconnect_armed = False
         self._reconnect_end: str | None = None
         self._reconnect_preview_owner = f"draft-wire-reconnect:{id(self)}"
-        self._reconnect_preview_layer = getattr(controller, "preview_layer", None)
+        self._reconnect_preview_layer = preview_layer or getattr(controller, "preview_layer", None)
 
     @property
     def tool_id(self) -> str:
@@ -80,6 +80,10 @@ class SelectTool(ToolBase):
         self._drag_tolerance = float(settings.get("drag_tolerance", self.DRAG_TOLERANCE))
 
     def on_activate(self) -> None:
+        self._reconnect_armed = False
+        self._reconnect_end = None
+        self._selected_draft_wire_hit = None
+        self._clear_draft_wire_reconnect_preview()
         self._clear_pointer_state()
         self._grab_mode = False
         self._grab_axis = None
@@ -88,6 +92,10 @@ class SelectTool(ToolBase):
 
     def on_deactivate(self) -> None:
         self._cancel_transient_insertion()
+        self._clear_draft_wire_reconnect_preview()
+        self._reconnect_armed = False
+        self._reconnect_end = None
+        self._selected_draft_wire_hit = None
         self._clear_pointer_state()
         self._grab_mode = False
         self._grab_axis = None
@@ -392,6 +400,8 @@ class SelectTool(ToolBase):
 
     def _reconnect_snap(self, event: Any) -> Any | None:
         position = self._event_scene_position(event)
+        if position is None:
+            return None
         if isinstance(position, (tuple, list)):
             position = QPointF(float(position[0]), float(position[1]))
         hit = self._event_presentation_hit(event)
