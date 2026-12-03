@@ -147,9 +147,33 @@ class ElectricalInsertionTool(ToolBase):
             return False
         equipment_id = str(result.metadata.get("equipment_id"))
         self.get_selection_manager().select_single(equipment_id)
-        self._report_feedback(f"{self._equipment_type} inserted into existing wire.")
+        self._report_feedback(self._success_feedback(equipment_id))
         self._clear_target()
         return True
+
+    def _success_feedback(self, equipment_id: str) -> str:
+        """Report the electrical meaning of a completed insertion, not just placement."""
+        if self._equipment_type == "current_transformer":
+            return (
+                f"Current Transformer {equipment_id} inserted in series (P1-P2). "
+                "Secondary terminals S1/S2 remain separate for measurement wiring."
+            )
+        if self._equipment_type == "breaker":
+            return (
+                f"Breaker {equipment_id} inserted in series; the original connection "
+                "has been replaced by two independently addressable connections."
+            )
+        if self._equipment_type == "disconnector":
+            return (
+                f"Disconnector {equipment_id} inserted in series; the original "
+                "connection has been split into two connections."
+            )
+        if self._equipment_type == "transformer":
+            return (
+                f"Transformer {equipment_id} inserted in series; verify winding "
+                "voltage bases and parameters before running a study."
+            )
+        return f"{self._equipment_type} {equipment_id} inserted into the existing connection."
 
     def on_key_press(self, event: Any) -> bool:
         if self._is_escape_event(event):
