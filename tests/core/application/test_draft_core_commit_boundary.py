@@ -845,6 +845,7 @@ def test_application_executor_branch_replacement_undo_redo_preserves_original_wi
     )
 
     assert app.read_draft_network_snapshot(document.document_id)["revision"] == snapshot["revision"]
+    assert app._draft_network_for_command(document.document_id).revision == snapshot["revision"]
     assert app.execute(command).success
     assert {item.connection_id for item in app.draft_network.connections} == {
         "wire-executor-from", "wire-executor-to"
