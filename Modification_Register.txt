@@ -11197,6 +11197,11 @@ Remaining before acceptance:
   Shift-gating regression source.
 - Added the explicit generic BR icon glyph for the internal branch-replacement
   interaction; it is not an equipment symbol or palette item.
+- Test commit helpers now submit the exact serialized graph returned by
+  Application.read_draft_network_snapshot(document_id), rather than reusing a
+  caller-owned draft object after installation. The Core-identity-collision
+  fixture now creates its collision after activating the target project so the
+  test actually checks the same active Network that commit will mutate.
 - Added an Application-executor regression that executes Line replacement and
   exercises command-history undo/redo against the active document-scoped draft;
   it checks the original wire is restored and the branch is reapplied.
