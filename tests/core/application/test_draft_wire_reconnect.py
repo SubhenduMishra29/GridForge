@@ -90,3 +90,26 @@ def test_draft_simple_wire_rejects_two_terminals_owned_by_same_equipment():
         assert "same equipment" in str(exc)
     else:
         raise AssertionError("same-equipment Simple Wire endpoints should be rejected")
+
+
+
+def test_draft_restore_rejects_unexpected_replacement_identity():
+    draft = DraftNetwork("project-1", 1)
+    source, target, replacement = map(_junction, ("J10", "J11", "J12"))
+    original = DraftConnection("draft-wire-guard", source, target)
+    draft.add_connection(original)
+    snapshot = draft.snapshot_state()
+    expected = DraftConnection("draft-wire-guard", source, replacement)
+    draft.replace_connection(expected)
+    unexpected = DraftConnection("draft-wire-guard", source, _junction("J13"))
+    draft.replace_connection(unexpected)
+
+    try:
+        draft.restore_state(
+            snapshot,
+            expected_replacements={"draft-wire-guard": expected},
+        )
+    except ValueError as exc:
+        assert "unexpected object" in str(exc)
+    else:
+        raise AssertionError("rollback must reject an unrelated replacement object")
