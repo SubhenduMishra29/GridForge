@@ -304,8 +304,17 @@ class ElectricalInsertionTool(ToolBase):
             return True
         if self._pending_shunt_endpoint is None:
             return False
-        endpoint, position = self._pending_shunt_endpoint
+        pressed_endpoint, _pressed_position = self._pending_shunt_endpoint
         self._pending_shunt_endpoint = None
+        # The release point must still identify the same explicit canonical
+        # endpoint selected on press. A drag-away, stale marker, or changed
+        # hit target cannot authorize a shunt attachment.
+        released = self._snap_shunt_endpoint(event)
+        if released is None or released[0] != pressed_endpoint:
+            self._report_feedback("PT/CVT endpoint selection changed before release; select the endpoint again.")
+            self._show_shunt_preview()
+            return False
+        endpoint, position = released
         if self._shunt_endpoint_a is None:
             self._shunt_endpoint_a = endpoint
             self._shunt_endpoint_a_position = position
