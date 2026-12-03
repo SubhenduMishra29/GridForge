@@ -11314,6 +11314,27 @@ Limitations / remaining:
 
 
 ======================================================================
+Application transaction reconciliation follow-up (2026-12-03):
+- Confirmed the outer connectivity.attach_shunt_instrument command bypassed
+  the generic model.create_* SLD-node reconciliation branch. Core PT/CVT
+  equipment therefore had no persistent SLD node despite successful primary
+  topology creation.
+- Added an explicit Application pre-commit reconciliation path. It validates
+  the returned transaction-visible Core object identity and presentation
+  coordinates, then creates the deterministic sld-core-{equipment_id} node
+  through SLDService using the SAME transaction and the canonical registered
+  symbol-presentation factory.
+- The node is projection-owned with engineer-owned position. Existing
+  engineer-authored SLD nodes are preserved; conflicting projection ownership
+  fails closed. Core equipment and SLD symbol creation now share rollback and
+  undo/redo history.
+- PT/CVT attachment also triggers the existing Protection runtime
+  recomposition boundary, matching direct PT/CVT create/delete lifecycle
+  handling.
+- Added focused Application reconciliation tests for node identity, symbol
+  semantic type, position, transaction reuse and stale Core identity rejection.
+- Tests remain authored but unexecuted; no imports, CI or GUI execution.
+
 GridForge V2 — Dedicated PT/CVT primary shunt SLD interaction
 Date: 2026-12-03
 Branch: sld/interactive-reconnect-foundation
