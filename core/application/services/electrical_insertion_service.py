@@ -712,6 +712,202 @@ class ElectricalInsertionService:
             },
         )
 
+    def attach_shunt_instrument(
+        self,
+        command: Command,
+        context: Any,
+        transaction: Transaction,
+    ) -> ApplicationResult[Any]:
+        """Create a PT/CVT and connect its primary winding across two endpoints.
+
+        This path intentionally does not accept a Simple Wire ID and cannot
+        remove, split, or replace an existing feeder relationship.
+        """
+        from ..commands.insertion_commands import ATTACH_SHUNT_INSTRUMENT
+        if command.command_type != ATTACH_SHUNT_INSTRUMENT:
+            raise TypeError("command must be an AttachShuntInstrumentCommand.")
+        payload = command.payload
+        equipment_type = str(payload["equipment_type"]).strip().lower()
+        if equipment_type not in {"potential_transformer", "cvt"}:
+            raise ValidationError(
+                code="UNSUPPORTED_SHUNT_INSTRUMENT",
+                message="Only PT and CVT primary shunt attachment is supported.",
+                details={"equipment_type": equipment_type},
+            )
+        endpoint_a = payload.get("endpoint_a")
+        endpoint_b = payload.get("endpoint_b")
+        if not isinstance(endpoint_a, EndpointReference) or not isinstance(endpoint_b, EndpointReference):
+            raise ValidationError(
+                code="INVALID_SHUNT_PRIMARY_ENDPOINTS",
+                message="Both primary endpoints must be canonical EndpointReference values.",
+                details={},
+            )
+        if endpoint_a == endpoint_b:
+            raise ValidationError(
+                code="DUPLICATE_SHUNT_PRIMARY_ENDPOINT",
+                message="PT/CVT primary terminals must connect to two distinct endpoints.",
+                details={},
+            )
+
+        network = getattr(context, "network", None)
+        if network is None:
+            raise RuntimeError("Shunt attachment requires the canonical Network.")
+        equipment_id = str(payload["equipment_id"]).strip()
+        try:
+            existing = network.get_by_identity(equipment_id)
+        except KeyError:
+            existing = None
+        if existing is not None:
+            raise ValidationError(
+                code="SHUNT_INSTRUMENT_ALREADY_EXISTS",
+                message=f"Equipment identity {equipment_id!r} is already in use.",
+                details={"equipment_id": equipment_id},
+            )
+
+        # Resolve both endpoints before creating equipment so stale or foreign
+        # references fail before the transaction performs any mutation.
+        EndpointResolver.resolve(context, endpoint_a)
+        EndpointResolver.resolve(context, endpoint_b)
+
+        parameters = dict(payload.get("creation_parameters") or {})
+        forbidden = {
+            "primary_a", "primary_b", "h1_endpoint", "h2_endpoint",
+            "secondary_a", "secondary_b", "x1_endpoint", "x2_endpoint",
+            "command_id", "correlation_id", "causation_id",
+        }
+        overridden = sorted(forbidden.intersection(parameters))
+        if overridden:
+            raise ValidationError(
+                code="SHUNT_ENDPOINT_OVERRIDE",
+                message="Creation parameters cannot override canonical shunt endpoints.",
+                details={"fields": tuple(overridden)},
+            )
+        self._validate_creation_parameters(
+            equipment_type=equipment_type,
+            equipment_id=equipment_id,
+            parameters=parameters,
+        )
+
+        position = payload.get("presentation_position")
+        if (
+            not isinstance(position, (tuple, list))
+            or len(position) != 2
+            or any(isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) for value in position)
+        ):
+            raise ValidationError(
+                code="INVALID_SHUNT_PRESENTATION_POSITION",
+                message="Presentation position must contain two finite numeric coordinates.",
+                details={},
+            )
+        parameters["presentation_x"] = float(position[0])
+        parameters["presentation_y"] = float(position[1])
+
+        if equipment_type == "potential_transformer":
+            primary_roles = ("primary_a", "primary_b")
+            terminal_type = EquipmentType.PT
+            creation_parameters = dict(
+                parameters,
+                primary_a=endpoint_a,
+                primary_b=endpoint_b,
+            )
+        else:
+            primary_roles = ("H1", "H2")
+            terminal_type = EquipmentType.CVT
+            creation_parameters = dict(
+                parameters,
+                h1_endpoint=endpoint_a,
+                h2_endpoint=endpoint_b,
+            )
+
+        create_command = self._creation_command(
+            equipment_type=equipment_type,
+            equipment_id=equipment_id,
+            parameters=creation_parameters,
+            command=command,
+        )
+        create_result = self._command_executor(create_command, transaction)
+        if not create_result.success:
+            raise ValidationError(
+                code="SHUNT_INSTRUMENT_CREATION_FAILED",
+                message=create_result.message or "PT/CVT creation failed.",
+                details=dict(create_result.metadata),
+            )
+
+        for role, target in zip(primary_roles, (endpoint_a, endpoint_b)):
+            terminal_ref = EndpointReference.terminal(
+                equipment_type=terminal_type,
+                equipment_id=equipment_id,
+                terminal_role=role,
+            )
+            result = self._command_executor(
+                ConnectTerminalCommand(
+                    terminal=terminal_ref,
+                    target=target,
+                    correlation_id=command.correlation_id,
+                    causation_id=command.command_id,
+                ),
+                transaction,
+            )
+            if not result.success:
+                raise ValidationError(
+                    code="SHUNT_PRIMARY_CONNECTION_FAILED",
+                    message=result.message or f"Primary terminal {role!r} could not be connected.",
+                    details={
+                        "equipment_id": equipment_id,
+                        "terminal_role": role,
+                        "target": dict(target.to_mapping()),
+                        "metadata": dict(result.metadata),
+                    },
+                )
+
+        instrument = network.get_by_identity(equipment_id)
+        terminals = {str(getattr(item, "role", "")): item for item in getattr(instrument, "terminals", ())}
+        for role, target in zip(primary_roles, (endpoint_a, endpoint_b)):
+            terminal = terminals.get(role)
+            if terminal is None or getattr(terminal, "endpoint", None) is not EndpointResolver.resolve(context, target):
+                raise ValidationError(
+                    code="SHUNT_PRIMARY_STATE_MISMATCH",
+                    message=f"PT/CVT primary terminal {role!r} does not match its selected Core endpoint.",
+                    details={"equipment_id": equipment_id, "terminal_role": role},
+                )
+
+        secondary_roles = ("secondary_a", "secondary_b") if equipment_type == "potential_transformer" else ("X1", "X2")
+        for role in secondary_roles:
+            terminal = terminals.get(role)
+            if terminal is None or getattr(terminal, "endpoint", None) is not None:
+                raise ValidationError(
+                    code="SHUNT_SECONDARY_MUST_REMAIN_ISOLATED",
+                    message=f"Secondary terminal {role!r} must remain unconnected during primary attachment.",
+                    details={"equipment_id": equipment_id, "terminal_role": role},
+                )
+
+        try:
+            network.connectivity.validate(network)
+            network.validate()
+        except Exception as exc:
+            raise ValidationError(
+                code="SHUNT_ATTACHMENT_TOPOLOGY_INVALID",
+                message=f"PT/CVT shunt attachment failed Core topology validation: {exc}",
+                details={"equipment_id": equipment_id},
+            ) from exc
+
+        return ApplicationResult.success_result(
+            value=create_result.value,
+            message=f"{equipment_type.upper()} {equipment_id} attached across the selected primary endpoints.",
+            metadata={
+                "shunt_attachment": True,
+                "equipment_type": equipment_type,
+                "equipment_id": equipment_id,
+                "primary_terminal_roles": primary_roles,
+                "primary_endpoint_a": dict(endpoint_a.to_mapping()),
+                "primary_endpoint_b": dict(endpoint_b.to_mapping()),
+                "secondary_terminal_roles": secondary_roles,
+                "secondary_terminals_connected": False,
+                "presentation_position": (float(position[0]), float(position[1])),
+                "feeder_connections_modified": False,
+            },
+        )
+
     @staticmethod
     def _validate_creation_parameters(
         *,
@@ -844,11 +1040,20 @@ class ElectricalInsertionCommandHandlers:
         self._service = service
 
     def handlers(self) -> dict[str, Any]:
-        from ..commands.insertion_commands import INSERT_EQUIPMENT_INTO_CONNECTION
-        return {INSERT_EQUIPMENT_INTO_CONNECTION: self.execute}
+        from ..commands.insertion_commands import (
+            INSERT_EQUIPMENT_INTO_CONNECTION,
+            ATTACH_SHUNT_INSTRUMENT,
+        )
+        return {
+            INSERT_EQUIPMENT_INTO_CONNECTION: self.execute,
+            ATTACH_SHUNT_INSTRUMENT: self.attach_shunt_instrument,
+        }
 
     def execute(self, command: Command, context: Any, transaction: Transaction) -> ApplicationResult:
         return self._service.execute(command, context, transaction)
+
+    def attach_shunt_instrument(self, command: Command, context: Any, transaction: Transaction) -> ApplicationResult:
+        return self._service.attach_shunt_instrument(command, context, transaction)
 
 
 __all__ = [
