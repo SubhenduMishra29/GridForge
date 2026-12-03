@@ -189,9 +189,14 @@ class BranchReplacementTool(ElectricalInsertionTool):
             network_data = snapshot["draft_network"]
             original_id = str(target["draft_connection_id"])
             original = next(
-                item for item in network_data.get("connections", ())
-                if str(item.get("connection_id")) == original_id
+                (
+                    item for item in network_data.get("connections", ())
+                    if str(item.get("connection_id")) == original_id
+                ),
+                None,
             )
+            if original is None:
+                raise ValueError("Selected Draft Simple Wire no longer exists; select it again.")
             if str(original.get("connection_kind", "")).lower() != "simple_wire":
                 raise ValueError("Only a Simple Wire can be replaced by a Line or Cable.")
             geometry = target["route_geometry"]
