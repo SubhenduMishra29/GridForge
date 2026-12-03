@@ -22,7 +22,7 @@ class SimpleWireInspector:
         endpoint_a = dict(read_model.endpoint_a)
         endpoint_b = dict(read_model.endpoint_b)
         return {
-            "type": "Simple Wired Connection",
+            "type": "Simple Wire (direct connectivity)",
             "id": str(read_model.connection_id),
             "endpoint_a": {
                 "equipment_id": endpoint_a.get("object_id"),
