@@ -151,6 +151,7 @@ def _commit(app, draft: DraftNetwork):
             project_id=draft.project_id,
             activation_generation=draft.activation_generation,
             draft_network=draft.to_dict(),
+            document_id=app.presentation.document_id,
         )
     )
 
@@ -384,6 +385,7 @@ def _commit_with_sld(draft: DraftNetwork):
         project_id=draft.project_id,
         activation_generation=draft.activation_generation,
         draft_network=draft.to_dict(),
+        document_id=document.document_id,
     ))
     return app, result, document
 
@@ -491,7 +493,10 @@ def test_commit_rejects_stale_snapshot_without_discarding_newer_draft_changes():
 
     # Model a later, valid Application-owned authoring command after the
     # original commit snapshot was captured.
-    app.execute(AddDraftEquipmentCommand(equipment=_bus("b2").to_dict()))
+    app.execute(AddDraftEquipmentCommand(
+        equipment=_bus("b2").to_dict(),
+        document_id=app.presentation.document_id,
+    ))
 
     with pytest.raises(ValueError, match="current active DraftNetwork snapshot"):
         app.execute(
@@ -499,6 +504,7 @@ def test_commit_rejects_stale_snapshot_without_discarding_newer_draft_changes():
                 project_id=draft.project_id,
                 activation_generation=draft.activation_generation,
                 draft_network=stale_payload,
+                document_id=app.presentation.document_id,
             )
         )
 
@@ -583,6 +589,8 @@ def test_draft_connection_presentation_layer_round_trips_and_survives_route_upda
     }).layer_id == "default"
 
     draft = DraftNetwork("project-layer-wire", 1)
+    draft.add_equipment(_breaker("layered-source"))
+    draft.add_equipment(_breaker("layered-target"))
     draft.add_connection(restored)
     updated = draft.update_connection_route(
         "layered-wire",
