@@ -492,13 +492,19 @@ class ValidationService:
                                         connection.get("source_endpoint"),
                                         connection.get("target_endpoint"),
                                     )
-                                    actual_node_ids = (
-                                        connection.get("source_node_id"),
-                                        connection.get("target_node_id"),
+                                    actual_endpoint_identities = tuple(
+                                        None if endpoint is None else {
+                                            field: endpoint.get(field)
+                                            for field in (
+                                                "kind", "node_id", "equipment_id",
+                                                "terminal_role", "bus_id", "attachment_id",
+                                            )
+                                        }
+                                        for endpoint in actual_endpoints
                                     )
                                     expected_node_ids = tuple(item["node_id"] for item in expected_endpoints)
                                     if (
-                                        tuple(actual_endpoints) != tuple(expected_endpoints)
+                                        actual_endpoint_identities != tuple(expected_endpoints)
                                         or tuple(actual_node_ids) != expected_node_ids
                                     ):
                                         issues.append(ValidationIssue(
