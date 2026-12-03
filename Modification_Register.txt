@@ -11197,6 +11197,9 @@ Remaining before acceptance:
   Shift-gating regression source.
 - Added the explicit generic BR icon glyph for the internal branch-replacement
   interaction; it is not an equipment symbol or palette item.
+- Added an Application-executor regression that executes Line replacement and
+  exercises command-history undo/redo against the active document-scoped draft;
+  it checks the original wire is restored and the branch is reapplied.
 - Execute the new core/application and UI pytest regressions on this exact head;
   source presence is not evidence of passing tests.
 - Exercise both Line and Cable with full canonical creation preparation,
