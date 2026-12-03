@@ -14,7 +14,7 @@ from core.network import TopologyEndpointReference
 from ..creation import CreationCommitIntent, CreationCommandPreparer, validate_creation_contract_metadata
 from ..results import ApplicationResult
 from ..services.simple_wire_service import SimpleWireConnectionService
-from .network import DraftConnection, DraftEquipment, DraftNetwork
+from .network import DraftConnection, DraftEndpointReference, DraftEquipment, DraftNetwork
 
 
 def _thaw_payload(value: Any) -> Any:
