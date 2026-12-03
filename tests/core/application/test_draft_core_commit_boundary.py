@@ -164,11 +164,12 @@ def _attach_test_document(app, draft: DraftNetwork) -> str:
 def _commit(app, draft: DraftNetwork):
     document_id = _attach_test_document(app, draft)
     app.set_draft_network(draft)
+    active_snapshot = app.capture_draft_network_snapshot(document_id)
     return app.execute(
         CommitNetworkCommand(
-            project_id=draft.project_id,
-            activation_generation=draft.activation_generation,
-            draft_network=draft.to_dict(),
+            project_id=active_snapshot.project_id,
+            activation_generation=active_snapshot.activation_generation,
+            draft_network=active_snapshot.to_dict(),
             document_id=document_id,
         )
     )
@@ -400,10 +401,11 @@ def _commit_with_sld(draft: DraftNetwork):
         },
     ))
     app.set_draft_network(draft)
+    active_snapshot = app.capture_draft_network_snapshot(document.document_id)
     result = app.execute(CommitNetworkCommand(
-        project_id=draft.project_id,
-        activation_generation=draft.activation_generation,
-        draft_network=draft.to_dict(),
+        project_id=active_snapshot.project_id,
+        activation_generation=active_snapshot.activation_generation,
+        draft_network=active_snapshot.to_dict(),
         document_id=document.document_id,
     ))
     return app, result, document
@@ -509,7 +511,7 @@ def test_commit_rejects_stale_snapshot_without_discarding_newer_draft_changes():
     draft.add_equipment(_bus("b1"))
     document_id = _attach_test_document(app, draft)
     app.set_draft_network(draft)
-    stale_payload = draft.to_dict()
+    stale_payload = app.capture_draft_network_snapshot(document_id).to_dict()
 
     # Model a later, valid Application-owned authoring command after the
     # original commit snapshot was captured.
