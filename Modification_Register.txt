@@ -11311,3 +11311,39 @@ Limitations / remaining:
   performed, as requested.
 - PR #1487 remains draft/open and unmerged. No issue closed.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Dedicated PT/CVT primary shunt SLD interaction
+Date: 2026-12-03
+Branch: sld/interactive-reconnect-foundation
+
+Implementation:
+- Added a dedicated ShuntInstrumentAttachmentTool and routed the existing
+  Potential Transformer and CVT palette tools through it.
+- The engineer selects the first electrical endpoint, previews the second
+  primary lead while moving the pointer, and selects a distinct second
+  endpoint to dispatch AttachShuntInstrumentCommand through Application.
+- Explicit equipment-terminal chooser hits are resolved by canonical
+  equipment_id + terminal_role. Ambiguous terminal hits and non-electrical
+  snaps fail closed.
+- PT uses primary_a/primary_b; CVT uses H1/H2. The tool creates a transient
+  symbol/lead preview and clears it on cancel, deactivation or successful
+  commit. The existing Simple Wire is never selected, named, split or replaced.
+- Draft-only endpoints are rejected explicitly because the current shunt
+  Application service resolves committed Core endpoints only.
+- Added UI interaction regression coverage for PT and CVT command dispatch,
+  endpoint identity, absence of a connection_id, selection feedback and
+  fail-closed draft endpoint handling.
+
+Remaining:
+- Confirm the existing Application read-model/SLD synchronizer projects the
+  newly created PT/CVT equipment into the active SLDDocument with persistent
+  symbol geometry; this interaction currently supplies the midpoint as
+  presentation_position but does not author an independent SLD node.
+- DraftNetwork-native PT/CVT authoring and draft-to-Core commit reconciliation
+  remain outstanding.
+- Runtime/GUI preview, commit, undo/redo and save/reopen acceptance remain
+  outstanding. No tests, imports, CI or GUI execution were run, as requested.
+- PR #1487 remains draft/open and unmerged. No issue closed.
+======================================================================
