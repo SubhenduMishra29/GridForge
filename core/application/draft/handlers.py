@@ -85,7 +85,7 @@ class DraftCommandHandlers:
             "draft.remove_connection": self.remove_connection,
             "draft.update_connection_route": self.update_connection_route,
             "draft.reconnect_connection": self.reconnect_connection,
-            "draft.paste_selection": self.paste_selection,
+            "draft.paste_selection": self.paste_selection,\n            "draft.create_shunt_instrument": self.create_shunt_instrument,
         }
 
     def add_equipment(self, command, context, transaction):
@@ -230,6 +230,90 @@ class DraftCommandHandlers:
         _record_draft_undo(draft, transaction)
         connection = draft.remove_connection(str(command.payload["connection_id"]))
         return ApplicationResult.success_result(value={"connection_id": connection.connection_id})
+
+    def create_shunt_instrument(self, command, context, transaction):
+        """Preflight and atomically add a PT/CVT draft plus its primary leads."""
+        draft = self._draft(command)
+        payload = _thaw_payload(command.payload)
+        equipment = DraftEquipment.from_dict(payload["equipment"])
+        connections = tuple(
+            DraftConnection.from_dict(item) for item in payload["connections"]
+        )
+        equipment_type = str(equipment.equipment_type).strip().lower()
+        expected_roles = (
+            ("primary_a", "primary_b")
+            if equipment_type == "potential_transformer"
+            else ("H1", "H2") if equipment_type == "cvt" else ()
+        )
+        if not expected_roles:
+            raise ValueError("Draft shunt authoring supports potential_transformer or cvt only.")
+        if tuple(equipment.terminal_contract) != tuple(expected_roles):
+            raise ValueError(
+                f"{equipment_type}: draft terminal contract must be exactly {expected_roles!r}."
+            )
+        if tuple(equipment.required_connection_terminals) != tuple(expected_roles):
+            raise ValueError(
+                f"{equipment_type}: both primary terminals must be required draft connections."
+            )
+        if len(connections) != 2:
+            raise ValueError("PT/CVT draft authoring requires exactly two primary connections.")
+        connection_ids = tuple(item.connection_id for item in connections)
+        if len(set(connection_ids)) != 2:
+            raise ValueError("PT/CVT primary connections require distinct connection identities.")
+        connected_roles = []
+        for connection in connections:
+            matches = [
+                endpoint.terminal_role
+                for endpoint in (connection.source, connection.target)
+                if endpoint.is_terminal
+                and endpoint.scope == "draft"
+                and endpoint.object_id == equipment.draft_id
+                and endpoint.equipment_type == equipment_type
+            ]
+            if len(matches) != 1 or matches[0] not in expected_roles:
+                raise ValueError(
+                    f"{connection.connection_id}: each primary lead must terminate at exactly one "
+                    f"{equipment_type} primary terminal."
+                )
+            connected_roles.append(matches[0])
+        if set(connected_roles) != set(expected_roles):
+            raise ValueError(
+                f"{equipment_type}: primary leads must connect each of {expected_roles!r} exactly once."
+            )
+        if equipment.draft_id in {item.draft_id for item in draft.equipment}:
+            raise ValueError(f"Draft equipment already exists: {equipment.draft_id}")
+        if set(connection_ids) & {item.connection_id for item in draft.connections}:
+            raise ValueError("PT/CVT primary connection identity collides with an existing draft wire.")
+
+        # Clone-and-preflight ensures both lead connections and the symbol enter
+        # the live DraftNetwork as one undoable mutation or not at all.
+        candidate = DraftNetwork.from_dict(
+            draft.to_dict(),
+            project_id=draft.project_id,
+            activation_generation=draft.activation_generation,
+        )
+        candidate.add_equipment(equipment)
+        network = getattr(context, "network", None)
+        for connection in connections:
+            candidate.add_connection(connection, network=network)
+        errors = candidate.validate(network=network)
+        if errors:
+            raise ValueError("PT/CVT draft attachment is invalid: " + "; ".join(errors))
+
+        _record_draft_undo(draft, transaction)
+        draft.add_equipment(equipment)
+        for connection in connections:
+            draft.add_connection(connection, network=network)
+        return ApplicationResult.success_result(
+            value={"draft_id": equipment.draft_id, "connection_ids": connection_ids},
+            metadata={
+                "equipment_type": equipment_type,
+                "draft_id": equipment.draft_id,
+                "connection_ids": connection_ids,
+                "primary_terminals": expected_roles,
+                "atomic": True,
+            },
+        )
 
     def paste_selection(self, command, context, transaction):
         """Preflight and add a complete clipboard graph under one transaction."""
