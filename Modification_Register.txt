@@ -11181,6 +11181,10 @@ Remaining before acceptance:
   replacement inverse now removes only its own newly-created leads/equipment
   before restoring the original immutable DraftNetwork snapshot. The inverse
   is registered before mutation so partial transaction failure is reversible.
+- A subsequent exact-head run exposed a second fixture-only boundary issue:
+  activating a new test project advances its lifecycle generation. The test
+  helper now aligns its detached DraftNetwork fixture to that active generation
+  before installing it; production generation fencing remains unchanged.
 - Corrected the DraftNetwork commit regression fixtures and runtime engineering
   smoke to capture/pass the active SLD document ID, rather than weakening the
   Application document-scope contract. Added the two missing breaker fixtures
