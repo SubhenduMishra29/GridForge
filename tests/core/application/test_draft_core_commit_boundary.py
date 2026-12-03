@@ -148,8 +148,9 @@ def _attach_test_document(app, draft: DraftNetwork) -> str:
     """Give headless commit tests the same explicit document scope as the SLD UI."""
     document = SLDDocument(
         f"test-sld:{draft.project_id}",
-        project_id=draft.project_id,
+        project_id=None,
     )
+    app.project_lifecycle.activate_presentation(document)
     app.attach_sld_service(SLDService(
         document,
         symbol_presentation_factory=lambda element_type: {
@@ -389,7 +390,8 @@ def _route() -> dict:
 
 def _commit_with_sld(draft: DraftNetwork):
     app = create_application(Network())
-    document = SLDDocument("route:sld", project_id=draft.project_id)
+    document = SLDDocument("route:sld", project_id=None)
+    app.project_lifecycle.activate_presentation(document)
     app.attach_sld_service(SLDService(
         document,
         symbol_presentation_factory=lambda element_type: {
@@ -534,6 +536,7 @@ def test_application_draft_network_exposes_only_detached_snapshots():
     app = create_application(Network())
     supplied = DraftNetwork("project-detached-draft", 1)
     supplied.add_equipment(_bus("b1"))
+    document_id = _attach_test_document(app, supplied)
     app.set_draft_network(supplied)
 
     # Mutating the caller-owned object after installation must not mutate the
@@ -547,7 +550,10 @@ def test_application_draft_network_exposes_only_detached_snapshots():
     assert {item.draft_id for item in app.draft_network.equipment} == {"b1"}
 
     # Active authoring changes remain available through Application commands.
-    app.execute(AddDraftEquipmentCommand(equipment=_bus("b2").to_dict()))
+    app.execute(AddDraftEquipmentCommand(
+        equipment=_bus("b2").to_dict(),
+        document_id=document_id,
+    ))
     assert {item.draft_id for item in app.draft_network.equipment} == {"b1", "b2"}
 
 
