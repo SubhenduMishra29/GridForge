@@ -5,6 +5,8 @@ from types import SimpleNamespace
 import pytest
 
 from core.model import EndpointReference
+from core.application.creation_schema import creation_contracts_from_definitions
+from core.application.draft.network import DraftEndpointReference
 from ui.core.qt import QPointF
 from ui.core.snap_system import SnapType
 from ui.tools.endpoint_identity_adapter import EndpointIdentityAdapter
@@ -108,3 +110,46 @@ def test_pt_cvt_tool_rejects_draft_endpoint_before_dispatch(monkeypatch):
     with pytest.raises(ValueError, match="committed Core endpoints"):
         tool._canonical_core_endpoint(draft_snap)
     assert tool.application.commands == []
+
+
+@pytest.mark.parametrize(
+    ("tool_class", "equipment_type", "primary_roles"),
+    (
+        (PotentialTransformerTool, "potential_transformer", ("primary_a", "primary_b")),
+        (CVTTool, "cvt", ("H1", "H2")),
+    ),
+)
+def test_pt_cvt_tool_builds_atomic_draft_command_for_core_endpoints(
+    tool_class, equipment_type, primary_roles
+):
+    contracts = creation_contracts_from_definitions()
+    application = SimpleNamespace(
+        presentation=SimpleNamespace(document_id="document-active"),
+        creation_contract_registry=SimpleNamespace(resolve=lambda key: contracts[key]),
+    )
+    tool = tool_class(
+        SimpleNamespace(active_layer_id="layer-main"),
+        application=application,
+        selection_manager=FakeSelection(),
+        snap_system=FakeSnapSystem(()),
+    )
+    first = EndpointReference.bus("BUS-1", "attachment-1")
+    second = EndpointReference.bus("BUS-2", "attachment-2")
+
+    command = tool._build_draft_shunt_command(first, second, (50.0, 60.0))
+
+    assert command.command_type == "draft.create_shunt_instrument"
+    assert command.payload["document_id"] == "document-active"
+    equipment = command.payload["equipment"]
+    assert equipment["equipment_type"] == equipment_type
+    assert equipment["terminal_contract"] == tuple(contracts[equipment_type]["terminal_contract"])
+    assert equipment["required_connection_terminals"] == primary_roles
+    assert equipment["placement"] == (50.0, 60.0)
+    assert equipment["layer_id"] == "layer-main"
+    connections = command.payload["connections"]
+    assert len(connections) == 2
+    assert {
+        connection["target"]["terminal_role"] for connection in connections
+    } == set(primary_roles)
+    assert all(connection["source"]["scope"] == "core" for connection in connections)
+    assert all(connection["target"]["scope"] == "draft" for connection in connections)
