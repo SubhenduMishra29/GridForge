@@ -893,8 +893,31 @@ class ElectricalInsertionService:
         try:
             network.connectivity.validate(network)
             network.validate()
+            # Reconstruct the committed shunt association from canonical Core
+            # topology rather than trusting only the command's input payload.
+            # This proves that both leads remain independent and that their
+            # actual external conductors retain the explicitly selected roles.
+            from core.network import VoltageInstrumentMeasurementAssociationResolver
+
+            association = VoltageInstrumentMeasurementAssociationResolver(network).resolve(
+                created_equipment
+            )
+            expected_arrangement = str(
+                getattr(arrangement, "value", arrangement)
+            ).strip().upper()
+            expected_role_a = str(conductor_role_a).strip().upper()
+            expected_role_b = str(conductor_role_b).strip().upper()
+            if (
+                association.primary_connection_arrangement != expected_arrangement
+                or association.primary_a_conductor_role != expected_role_a
+                or association.primary_b_conductor_role != expected_role_b
+            ):
+                raise ValueError(
+                    "Committed PT/CVT primary association does not match the "
+                    "explicit endpoint conductor mapping."
+                )
         except Exception as exc:
-            raise ValidationError(code="SHUNT_PRIMARY_TOPOLOGY_INVALID", message=f"PT/CVT shunt topology failed Core validation: {exc}", details={"equipment_id": equipment_id}) from exc
+            raise ValidationError(code="SHUNT_PRIMARY_TOPOLOGY_INVALID", message=f"PT/CVT shunt topology failed canonical Core validation: {exc}", details={"equipment_id": equipment_id}) from exc
 
         return ApplicationResult.success_result(
             value=created.value,
