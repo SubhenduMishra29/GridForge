@@ -70,6 +70,19 @@ class SLDEditor(QWidget):
             self._snap_tolerance_combo.addItem(f"Snap {value:g}", value)
         self._snap_tolerance_combo.currentIndexChanged.connect(self._set_snap_tolerance)
         header_layout.addWidget(self._snap_tolerance_combo)
+
+        self._endpoint_snap_radius_combo = QComboBox(header)
+        self._endpoint_snap_radius_combo.setObjectName("SLDEndpointSnapRadius")
+        self._endpoint_snap_radius_combo.setAccessibleName("Electrical endpoint snap radius")
+        self._endpoint_snap_radius_combo.setToolTip(
+            "Wire terminal and bus attachment acquisition radius in device-independent pixels (DIP)."
+        )
+        for value in (5.0, 8.0, 10.0, 12.0, 16.0):
+            self._endpoint_snap_radius_combo.addItem(f"Endpoint {value:g} DIP", value)
+        self._endpoint_snap_radius_combo.currentIndexChanged.connect(
+            self._set_endpoint_snap_radius
+        )
+        header_layout.addWidget(self._endpoint_snap_radius_combo)
         for key, label, tooltip, shortcut in (
             ("grid_visible", "Grid", "Show/hide the background grid; grid snapping is independent.", "G"),
             ("grid_snap", "Grid Snap", "Enable/disable snapping to grid coordinates.", "Ctrl+G"),
@@ -673,6 +686,17 @@ class SLDEditor(QWidget):
             # Invalid/obsolete local preference data must not prevent the SLD
             # editor from opening; retain the composition's validated default.
             pass
+        input_adapter = getattr(composition.interaction_manager, "input_adapter", None)
+        set_endpoint_radius = getattr(input_adapter, "set_endpoint_snap_radius_dip", None)
+        if callable(set_endpoint_radius):
+            endpoint_radius = self._read_canvas_float_preference(
+                "endpoint_snap_radius_dip", 10.0
+            )
+            try:
+                set_endpoint_radius(endpoint_radius)
+            except (TypeError, ValueError, OverflowError):
+                # Ignore invalid local preferences and retain the adapter default.
+                pass
         composition.scene.update()
 
     def _persist_canvas_preference(self, key: str, value: object) -> None:
@@ -704,6 +728,21 @@ class SLDEditor(QWidget):
             index = self._snap_tolerance_combo.findData(tolerance)
         self._snap_tolerance_combo.setCurrentIndex(index)
         self._snap_tolerance_combo.blockSignals(previous_blocked)
+
+        input_adapter = getattr(composition.interaction_manager, "input_adapter", None)
+        radius = getattr(input_adapter, "endpoint_snap_radius_dip", None)
+        self._endpoint_snap_radius_combo.setEnabled(radius is not None)
+        if radius is not None:
+            radius = float(radius)
+            radius_index = self._endpoint_snap_radius_combo.findData(radius)
+            radius_blocked = self._endpoint_snap_radius_combo.blockSignals(True)
+            if radius_index < 0:
+                self._endpoint_snap_radius_combo.addItem(
+                    f"Endpoint {radius:g} DIP", radius
+                )
+                radius_index = self._endpoint_snap_radius_combo.findData(radius)
+            self._endpoint_snap_radius_combo.setCurrentIndex(radius_index)
+            self._endpoint_snap_radius_combo.blockSignals(radius_blocked)
 
     def _toggle_canvas_control(self, control: str) -> None:
         button = self._canvas_controls[control]
@@ -747,6 +786,25 @@ class SLDEditor(QWidget):
         self._refresh_canvas_controls()
         self._refresh_canvas_status()
 
+    def _set_endpoint_snap_radius(self, index: int) -> None:
+        if index < 0:
+            return
+        composition = self._canvas_composition()
+        input_adapter = getattr(
+            getattr(composition, "interaction_manager", None),
+            "input_adapter",
+            None,
+        )
+        setter = getattr(input_adapter, "set_endpoint_snap_radius_dip", None)
+        if not callable(setter):
+            self._refresh_canvas_controls()
+            return
+        radius = float(self._endpoint_snap_radius_combo.itemData(index))
+        setter(radius)
+        self._persist_canvas_preference("endpoint_snap_radius_dip", radius)
+        self._refresh_canvas_controls()
+        self._refresh_canvas_status()
+
     def _refresh_canvas_status(self) -> None:
         composition = self._canvas_composition()
         snap = getattr(composition, "snap_system", None)
@@ -755,11 +813,18 @@ class SLDEditor(QWidget):
         if snap is None or grid is None:
             self._status_label.setText("SLD | Canvas settings unavailable")
             return
+        input_adapter = getattr(composition.interaction_manager, "input_adapter", None)
+        endpoint_radius = getattr(input_adapter, "endpoint_snap_radius_dip", None)
+        endpoint_status = (
+            f" | Endpoint Snap {float(endpoint_radius):g} DIP"
+            if endpoint_radius is not None else ""
+        )
         self._status_label.setText(
             f"SLD | Grid Snap {'ON' if snap.grid_enabled else 'OFF'} | "
             f"Object Snap {'ON' if snap.object_enabled else 'OFF'} | "
             f"Grid {'ON' if grid.visible else 'OFF'} | "
-            f"Tolerance {snap.tolerance:g} | Selected: {len(selected)}"
+            f"Scene Tolerance {snap.tolerance:g}{endpoint_status} | "
+            f"Selected: {len(selected)}"
         )
 
     def set_editor_context(self, context: object | None) -> None:
