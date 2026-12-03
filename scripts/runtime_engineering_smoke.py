@@ -97,6 +97,8 @@ def main_smoke() -> None:
                     document_id
                 ).to_dict(),
                 document_id=document_id,
+                draft_snapshot_id=draft.snapshot_id,
+                draft_revision=draft.revision,
             )
         )
         if not commit_result.success:
