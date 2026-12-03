@@ -869,3 +869,48 @@ def test_draft_equipment_nested_creation_contract_round_trips_canonically():
         payload = equipment.to_dict()
         restored = DraftEquipment.from_dict(payload)
         assert restored.to_dict() == payload
+
+
+def test_application_branch_replacement_rejects_graph_changes_after_capture():
+    app = create_application(Network())
+    draft = DraftNetwork("project-branch-stale", 1)
+    draft.add_equipment(_bus("bus-source"))
+    draft.add_equipment(_bus("bus-target"))
+    original = DraftConnection(
+        connection_id="wire-stale-original",
+        source=DraftEndpointReference.bus(bus_id="bus-source", attachment_id="attachment-0"),
+        target=DraftEndpointReference.bus(bus_id="bus-target", attachment_id="attachment-0"),
+    )
+    draft.add_connection(original)
+    document = _activate_test_document(app, draft)
+    app.set_draft_network(draft)
+    snapshot = app.read_draft_network_snapshot(document.document_id)
+    equipment = _branch_equipment("branch-stale", "line", {})
+    from_ref = DraftEndpointReference.terminal(
+        draft_id="branch-stale", equipment_type="line", terminal_role="FROM"
+    )
+    to_ref = DraftEndpointReference.terminal(
+        draft_id="branch-stale", equipment_type="line", terminal_role="TO"
+    )
+    leads = (
+        DraftConnection("wire-stale-from", original.source, from_ref),
+        DraftConnection("wire-stale-to", to_ref, original.target),
+    )
+    command = ReplaceDraftConnectionWithBranchCommand(
+        connection_id=original.connection_id,
+        equipment=equipment.to_dict(),
+        connections=tuple(item.to_dict() for item in leads),
+        expected_snapshot_id=snapshot["snapshot_id"],
+        expected_revision=snapshot["revision"],
+        expected_draft_snapshot=snapshot["draft_network"],
+        document_id=document.document_id,
+    )
+    app.execute(AddDraftEquipmentCommand(
+        equipment=_bus("bus-added-after-capture").to_dict(),
+        document_id=document.document_id,
+    ))
+
+    with pytest.raises(ExecutionError, match="authoring graph differs"):
+        app.execute(command)
+    assert any(item.connection_id == original.connection_id for item in app.draft_network.connections)
+    assert all(item.draft_id != "branch-stale" for item in app.draft_network.equipment)
