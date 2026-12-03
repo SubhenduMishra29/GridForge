@@ -152,7 +152,11 @@ class DraftCommandHandlers:
         expected_snapshot_id = payload.get("expected_snapshot_id")
         expected_revision = payload.get("expected_revision")
         if (
-            expected_snapshot_id != draft.snapshot_id
+            not isinstance(expected_snapshot_id, str)
+            or not expected_snapshot_id.strip()
+            or isinstance(expected_revision, bool)
+            or not isinstance(expected_revision, int)
+            or expected_snapshot_id != draft.snapshot_id
             or expected_revision != draft.revision
         ):
             raise ValueError(
@@ -192,7 +196,7 @@ class DraftCommandHandlers:
             raise ValueError("Branch equipment must retain the replaced wire presentation snapshot.")
         if (
             branch_metadata.get("connection_id") != original.connection_id
-            or dict(branch_metadata.get("route", {})) != dict(original.route)
+            or _thaw_payload(branch_metadata.get("route", {})) != _thaw_payload(original.route)
             or branch_metadata.get("layer_id") != original.layer_id
         ):
             raise ValueError(
