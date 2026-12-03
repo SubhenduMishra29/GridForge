@@ -444,7 +444,7 @@ class CommitNetworkHandler:
         # command. Permit replay only when the entire captured graph payload is
         # byte-for-byte equivalent in value to the current authoritative graph;
         # any intervening authoring edit remains a hard stale-command rejection.
-        captured_graph = payload.get("draft_network")
+        captured_graph = _thaw_payload(payload.get("draft_network"))
         graph_matches = (
             isinstance(captured_graph, Mapping)
             and dict(captured_graph) == active_draft.to_dict()
