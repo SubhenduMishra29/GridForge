@@ -41,6 +41,7 @@ def _draft_commit_replay_signature(value: Any) -> dict[str, Any] | None:
         # These fields are canonical registry metadata and validation output;
         # commit validation re-resolves them against the active registry.
         normalized.pop("parameter_contract", None)
+        normalized.pop("conditional_requirements", None)
         normalized.pop("validation_state", None)
         equipment.append(normalized)
     signature["equipment"] = equipment
