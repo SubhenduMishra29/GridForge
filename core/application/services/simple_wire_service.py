@@ -19,7 +19,10 @@ from core.network import (
     TopologyEndpointReferenceKind,
 )
 from ..command import Command
-from ..commands.simple_wire_commands import CREATE_SIMPLE_WIRE, REMOVE_SIMPLE_WIRE, CreateSimpleWireConnectionCommand
+from ..commands.simple_wire_commands import (
+    CREATE_SIMPLE_WIRE, REMOVE_SIMPLE_WIRE, RECONNECT_SIMPLE_WIRE,
+    CreateSimpleWireConnectionCommand, RemoveSimpleWireConnectionCommand,
+)
 from ..endpoint_resolver import resolve_terminal_reference
 from ..errors import ResourceError, ValidationError
 from ..results import ApplicationResult
@@ -40,7 +43,7 @@ def _normalize_topology_endpoint(value: EndpointReference | TopologyEndpointRefe
 class SimpleWireConnectionService:
     """Own Simple Wire command orchestration without owning presentation state."""
 
-    COMMAND_TYPES = frozenset({CREATE_SIMPLE_WIRE, REMOVE_SIMPLE_WIRE})
+    COMMAND_TYPES = frozenset({CREATE_SIMPLE_WIRE, REMOVE_SIMPLE_WIRE, RECONNECT_SIMPLE_WIRE})
 
     def supports(self, command: Command) -> bool:
         return command.command_type in self.COMMAND_TYPES
@@ -97,6 +100,8 @@ class SimpleWireConnectionService:
             raise ValueError(f"Unsupported Simple Wire command: {command.command_type}")
         if command.command_type == CREATE_SIMPLE_WIRE:
             return self._create(command, context, transaction)
+        if command.command_type == RECONNECT_SIMPLE_WIRE:
+            return self._reconnect(command, context, transaction)
         return self._remove(command, context, transaction)
 
     def _network(self, context: Any) -> Any:
@@ -223,6 +228,62 @@ class SimpleWireConnectionService:
             },
         )
 
+
+    def _reconnect(self, command: Command, context: Any, transaction: Transaction) -> ApplicationResult:
+        """Atomically replace one endpoint while retaining the wire identity."""
+        network = self._network(context)
+        payload = command.payload
+        connection_id = str(payload["connection_id"])
+        current = network.get_simple_wire_connection(connection_id)
+        expected_source = _normalize_topology_endpoint(payload["source_endpoint"])
+        expected_target = _normalize_topology_endpoint(payload["target_endpoint"])
+        replacement = _normalize_topology_endpoint(payload["replacement_endpoint"])
+        if current.endpoint_a != expected_source or current.endpoint_b != expected_target:
+            raise ValidationError(
+                code="SIMPLE_WIRE_RECONNECT_STALE_SELECTION",
+                message="The selected wire endpoints changed before reconnect could be committed.",
+                details={"connection_id": connection_id},
+            )
+        end = payload["end"]
+        new_source = replacement if end == "source" else expected_source
+        new_target = replacement if end == "target" else expected_target
+        if new_source == new_target:
+            raise ValidationError(
+                code="INVALID_SIMPLE_WIRE_ENDPOINTS",
+                message="A wire cannot connect an endpoint to itself.",
+                details={"connection_id": connection_id},
+            )
+        self._remove(
+            RemoveSimpleWireConnectionCommand(
+                connection_id=connection_id,
+                endpoint_a=expected_source,
+                endpoint_b=expected_target,
+                presentation_layer_id=payload["presentation_layer_id"],
+            ),
+            context, transaction,
+        )
+        created = self._create(
+            CreateSimpleWireConnectionCommand(
+                connection_id=connection_id,
+                endpoint_a=new_source,
+                endpoint_b=new_target,
+                presentation_layer_id=payload["presentation_layer_id"],
+            ),
+            context, transaction,
+        )
+        return ApplicationResult.success_result(
+            value=created.value,
+            message=f"Simple Wire {connection_id} reconnected at its {end} end.",
+            metadata={
+                **dict(created.metadata),
+                "connection_id": connection_id,
+                "reconnected_end": end,
+                "previous_source_endpoint": dict(expected_source.to_mapping()),
+                "previous_target_endpoint": dict(expected_target.to_mapping()),
+                "replacement_endpoint": dict(replacement.to_mapping()),
+            },
+        )
+
     def _remove(self, command: Command, context: Any, transaction: Transaction) -> ApplicationResult:
         network = self._network(context)
         connection_id = str(command.payload["connection_id"])
@@ -273,12 +334,16 @@ class SimpleWireConnectionCommandHandlers:
         return {
             CREATE_SIMPLE_WIRE: self.create,
             REMOVE_SIMPLE_WIRE: self.remove,
+            RECONNECT_SIMPLE_WIRE: self.reconnect,
         }
 
     def create(self, command: Command, context: Any, transaction: Transaction) -> ApplicationResult:
         return self._service.execute(command, context, transaction)
 
     def remove(self, command: Command, context: Any, transaction: Transaction) -> ApplicationResult:
+        return self._service.execute(command, context, transaction)
+
+    def reconnect(self, command: Command, context: Any, transaction: Transaction) -> ApplicationResult:
         return self._service.execute(command, context, transaction)
 
 

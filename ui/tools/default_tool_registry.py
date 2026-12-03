@@ -76,6 +76,14 @@ def create_default_tool_factories(
                 preview_layer=preview_layer,
                 symbol_registry=symbol_registry,
             )
+        if tool_class is SelectTool:
+            return lambda **_ignored: tool_class(
+                controller=controller,
+                application=application,
+                selection_manager=selection_manager,
+                snap_system=snap_system,
+                preview_layer=preview_layer,
+            )
         return lambda **_ignored: tool_class(
             controller=controller,
             application=application,

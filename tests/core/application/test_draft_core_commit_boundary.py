@@ -144,13 +144,33 @@ def _breaker(draft_id: str) -> DraftEquipment:
     )
 
 
+def _attach_test_document(app, draft: DraftNetwork) -> str:
+    """Give headless commit tests the same explicit document scope as the SLD UI."""
+    document = SLDDocument(
+        f"test-sld:{draft.project_id}",
+        project_id=None,
+    )
+    app.project_lifecycle.activate_presentation(document)
+    app.attach_sld_service(SLDService(
+        document,
+        symbol_presentation_factory=lambda element_type: {
+            "symbol_id": f"test-symbol-{element_type}",
+            "definition_id": f"test-definition-{element_type}",
+        },
+    ))
+    return document.document_id
+
+
 def _commit(app, draft: DraftNetwork):
+    document_id = _attach_test_document(app, draft)
     app.set_draft_network(draft)
+    active_snapshot = app.capture_draft_network_snapshot(document_id)
     return app.execute(
         CommitNetworkCommand(
-            project_id=draft.project_id,
-            activation_generation=draft.activation_generation,
-            draft_network=draft.to_dict(),
+            project_id=active_snapshot.project_id,
+            activation_generation=active_snapshot.activation_generation,
+            draft_network=active_snapshot.to_dict(),
+            document_id=document_id,
         )
     )
 
@@ -181,6 +201,55 @@ def _connect_terminal(
     if route is not None:
         connection_fields["route"] = route
     draft.add_connection(DraftConnection(**connection_fields))
+
+
+def test_bus_breaker_bus_draft_commits_two_terminal_wires_without_bus_bypass():
+    app = create_application(Network())
+    draft = DraftNetwork("project-bus-breaker-bus", 1)
+    draft.add_equipment(_bus("b1"))
+    draft.add_equipment(_bus("b2"))
+    draft.add_equipment(_breaker("k1"))
+
+    _connect_terminal(
+        draft,
+        connection_id="wire-b1-k1-from",
+        bus_id="b1",
+        attachment_id="attachment-0",
+        equipment_id="k1",
+        equipment_type="breaker",
+        terminal_role="from",
+    )
+    _connect_terminal(
+        draft,
+        connection_id="wire-k1-to-b2",
+        bus_id="b2",
+        attachment_id="attachment-0",
+        equipment_id="k1",
+        equipment_type="breaker",
+        terminal_role="to",
+    )
+
+    result = _commit(app, draft)
+
+    assert result.success
+    network = app.project_lifecycle.network
+    breaker = network.get_by_identity("breaker-k1")
+    assert breaker.from_endpoint is not None
+    assert breaker.from_endpoint.is_bus
+    assert breaker.from_endpoint.object_id == "bus-b1"
+    assert breaker.from_endpoint.attachment_id == "attachment-0"
+    assert breaker.to_endpoint is not None
+    assert breaker.to_endpoint.is_bus
+    assert breaker.to_endpoint.object_id == "bus-b2"
+    assert breaker.to_endpoint.attachment_id == "attachment-0"
+
+    connections = network.connectivity.connections
+    assert {connection.connection_id for connection in connections} == {
+        "wire-b1-k1-from",
+        "wire-k1-to-b2",
+    }
+    assert len(connections) == 2
+    assert len(network.connectivity.connections_for_equipment("breaker-k1")) == 2
 
 
 def test_creation_intent_matches_canonical_preparer_for_bus_transformer_breaker():
@@ -371,7 +440,8 @@ def _route() -> dict:
 
 def _commit_with_sld(draft: DraftNetwork):
     app = create_application(Network())
-    document = SLDDocument("route:sld", project_id=draft.project_id)
+    document = SLDDocument("route:sld", project_id=None)
+    app.project_lifecycle.activate_presentation(document)
     app.attach_sld_service(SLDService(
         document,
         symbol_presentation_factory=lambda element_type: {
@@ -380,10 +450,12 @@ def _commit_with_sld(draft: DraftNetwork):
         },
     ))
     app.set_draft_network(draft)
+    active_snapshot = app.capture_draft_network_snapshot(document.document_id)
     result = app.execute(CommitNetworkCommand(
-        project_id=draft.project_id,
-        activation_generation=draft.activation_generation,
-        draft_network=draft.to_dict(),
+        project_id=active_snapshot.project_id,
+        activation_generation=active_snapshot.activation_generation,
+        draft_network=active_snapshot.to_dict(),
+        document_id=document.document_id,
     ))
     return app, result, document
 
@@ -486,12 +558,16 @@ def test_commit_rejects_stale_snapshot_without_discarding_newer_draft_changes():
     app = create_application(Network())
     draft = DraftNetwork("project-stale-snapshot", 1)
     draft.add_equipment(_bus("b1"))
+    document_id = _attach_test_document(app, draft)
     app.set_draft_network(draft)
-    stale_payload = draft.to_dict()
+    stale_payload = app.capture_draft_network_snapshot(document_id).to_dict()
 
     # Model a later, valid Application-owned authoring command after the
     # original commit snapshot was captured.
-    app.execute(AddDraftEquipmentCommand(equipment=_bus("b2").to_dict()))
+    app.execute(AddDraftEquipmentCommand(
+        equipment=_bus("b2").to_dict(),
+        document_id=document_id,
+    ))
 
     with pytest.raises(ValueError, match="current active DraftNetwork snapshot"):
         app.execute(
@@ -499,6 +575,7 @@ def test_commit_rejects_stale_snapshot_without_discarding_newer_draft_changes():
                 project_id=draft.project_id,
                 activation_generation=draft.activation_generation,
                 draft_network=stale_payload,
+                document_id=document_id,
             )
         )
 
@@ -510,6 +587,7 @@ def test_application_draft_network_exposes_only_detached_snapshots():
     app = create_application(Network())
     supplied = DraftNetwork("project-detached-draft", 1)
     supplied.add_equipment(_bus("b1"))
+    document_id = _attach_test_document(app, supplied)
     app.set_draft_network(supplied)
 
     # Mutating the caller-owned object after installation must not mutate the
@@ -523,7 +601,10 @@ def test_application_draft_network_exposes_only_detached_snapshots():
     assert {item.draft_id for item in app.draft_network.equipment} == {"b1"}
 
     # Active authoring changes remain available through Application commands.
-    app.execute(AddDraftEquipmentCommand(equipment=_bus("b2").to_dict()))
+    app.execute(AddDraftEquipmentCommand(
+        equipment=_bus("b2").to_dict(),
+        document_id=document_id,
+    ))
     assert {item.draft_id for item in app.draft_network.equipment} == {"b1", "b2"}
 
 
@@ -583,6 +664,10 @@ def test_draft_connection_presentation_layer_round_trips_and_survives_route_upda
     }).layer_id == "default"
 
     draft = DraftNetwork("project-layer-wire", 1)
+    # Draft-scoped terminal references must resolve to real draft equipment;
+    # route/layer coverage must not rely on dangling endpoint identities.
+    draft.add_equipment(_breaker("layered-source"))
+    draft.add_equipment(_breaker("layered-target"))
     draft.add_connection(restored)
     updated = draft.update_connection_route(
         "layered-wire",

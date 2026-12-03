@@ -1,0 +1,92 @@
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+from core.application.commands.draft_commands import ReconnectDraftConnectionCommand
+from core.application.draft.handlers import DraftCommandHandlers
+from core.application.draft.network import DraftConnection, DraftEndpointReference, DraftNetwork
+from core.application.transaction import Transaction
+
+
+def _junction(name: str) -> DraftEndpointReference:
+    return DraftEndpointReference("junction", name, scope="core")
+
+
+def test_draft_reconnect_preserves_identity_route_layer_and_rolls_back():
+    draft = DraftNetwork("project-1", 1)
+    source, target, replacement = map(_junction, ("J1", "J2", "J3"))
+    original = DraftConnection(
+        connection_id="draft-wire-1",
+        source=source,
+        target=target,
+        route={"routing_mode": "orthogonal", "ownership": "engineer", "points": ((10.0, 20.0),)},
+        layer_id="protection",
+    )
+    draft.add_connection(original)
+    command = ReconnectDraftConnectionCommand(
+        connection_id=original.connection_id,
+        expected_source=source.to_dict(),
+        expected_target=target.to_dict(),
+        end="target",
+        replacement_endpoint=replacement.to_dict(),
+        document_id="document-1",
+    )
+    transaction = Transaction()
+    handler = DraftCommandHandlers(lambda document_id: draft).handlers()["draft.reconnect_connection"]
+    result = handler(command, SimpleNamespace(network=None), transaction)
+
+    assert result.success
+    updated = draft.connections[0]
+    assert updated.connection_id == "draft-wire-1"
+    assert updated.source == source
+    assert updated.target == replacement
+    assert dict(updated.route) == dict(original.route)
+    assert updated.layer_id == "protection"
+
+    transaction.rollback()
+    restored = draft.connections[0]
+    assert restored.source == source
+    assert restored.target == target
+    assert dict(restored.route) == dict(original.route)
+    assert restored.layer_id == "protection"
+
+
+def test_draft_reconnect_rejects_stale_endpoint_snapshot_without_mutation():
+    draft = DraftNetwork("project-1", 1)
+    source, target, replacement = map(_junction, ("J1", "J2", "J3"))
+    draft.add_connection(DraftConnection("draft-wire-2", source, target))
+    command = ReconnectDraftConnectionCommand(
+        connection_id="draft-wire-2",
+        expected_source=source.to_dict(),
+        expected_target=replacement.to_dict(),
+        end="target",
+        replacement_endpoint=_junction("J4").to_dict(),
+        document_id="document-1",
+    )
+    transaction = Transaction()
+    handler = DraftCommandHandlers(lambda document_id: draft).handlers()["draft.reconnect_connection"]
+
+    try:
+        handler(command, SimpleNamespace(network=None), transaction)
+    except ValueError as exc:
+        assert "endpoints changed" in str(exc)
+    else:
+        raise AssertionError("stale reconnect selection should be rejected")
+
+    assert draft.connections[0].target == target
+
+
+def test_draft_simple_wire_rejects_two_terminals_owned_by_same_equipment():
+    draft = DraftNetwork("project-1", 1)
+    first = DraftEndpointReference.terminal(
+        draft_id="breaker-1", equipment_type="breaker", terminal_role="from", scope="core"
+    )
+    second = DraftEndpointReference.terminal(
+        draft_id="breaker-1", equipment_type="breaker", terminal_role="to", scope="core"
+    )
+    try:
+        draft.add_connection(DraftConnection("draft-wire-self", first, second))
+    except ValueError as exc:
+        assert "same equipment" in str(exc)
+    else:
+        raise AssertionError("same-equipment Simple Wire endpoints should be rejected")
