@@ -11411,3 +11411,45 @@ Limitations:
 - Tests authored but not executed; no imports, CI or GUI execution, per user
   direction. PR #1487 remains draft/open and unmerged; no issue closed.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — PT/CVT DraftNetwork → Core commit boundary reconciliation
+Date: 2026-12-03
+Branch: sld/interactive-reconnect-foundation
+
+Implementation:
+- Traced CommitNetworkHandler end-to-end: captured document/project/revision
+  fence; canonical creation-contract validation; terminal compatibility;
+  required-connection validation; deterministic Core identity allocation;
+  equipment command preparation; DraftConnection-to-Core Simple Wire
+  preparation; transaction mutation; draft clear/undo snapshot; and
+  Application pre-commit SLD node/connection projection reconciliation.
+- Confirmed the handler translates each connection endpoint by explicit scope:
+  draft equipment IDs map to deterministic Core IDs, while scope=core IDs
+  remain unchanged. Both primary PT/CVT leads are committed as independent
+  Simple Wire connections; their endpoint identities are also passed into
+  the PT/CVT creation command through the canonical endpoint mapping.
+- Found and corrected a real identity mismatch: the creation catalogue names
+  PT as potential_transformer and CT as current_transformer, while Core
+  EquipmentType values are pt and ct. DraftConnectivityResolver and
+  DraftEndpointReference.to_core_reference now normalize those aliases.
+- Corrected Core terminal compatibility lookup to resolve existing Core PT/CT
+  endpoint families through the canonical creation catalogue rather than
+  attempting registry lookup with Core TYPE aliases.
+- Added PT/CVT commit-boundary regression cases covering two primary leads,
+  Core equipment creation, Simple Wire connectivity, deterministic persistent
+  SLD node identity, and preservation of the engineer-authored placement.
+- Added direct PT/CVT/CT Core endpoint-type translation regression coverage.
+- Corrected newline formatting in the compound draft command and handler
+  registration after source fetch-back detected literal escaped newlines.
+
+Limitations:
+- Tests authored but not executed. No imports, CI, or GUI execution, per user
+  direction.
+- Runtime undo/redo and save/reopen for the full PT/CVT compound authoring and
+  commit lifecycle remain unverified.
+- Mixed-scope Core endpoint handling is implemented in the commit resolver;
+  full interactive mixed-scope GUI acceptance remains outstanding.
+- PR #1487 remains draft/open and unmerged. No issue closed.
+======================================================================
