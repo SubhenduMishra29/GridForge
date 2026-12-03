@@ -279,7 +279,13 @@ def test_selection_projection_reads_selected_terminal_point_from_application():
                           "manufacturer_designation": "S1", "function": "CT_SECONDARY",
                           "side": "FIELD"},),
     )
-    app = SimpleNamespace(read_instrumentation_wiring=lambda: inventory)
+    app = SimpleNamespace(
+        read_instrumentation_wiring=lambda: inventory,
+        read_element=lambda element_type, object_id: None,
+        read_network=lambda: NetworkReadModel(elements=()),
+        read_simple_wire=lambda connection_id: (_ for _ in ()).throw(KeyError(connection_id)),
+        read_draft_network=lambda: {"equipment": (), "connections": ()},
+    )
     panel = _FakePanel()
     coordinator = SelectionProjectionCoordinator(
         selection_manager=manager,
