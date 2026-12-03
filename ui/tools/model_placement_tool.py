@@ -366,7 +366,7 @@ class ModelPlacementTool(ToolBase):
             return False
         try:
             parameters = dict(draft.snapshot_values())
-            orientation = float(draft.preview_state.get("rotation", 0.0))
+            orientation = float(draft.orientation)
             accepted = bool(
                 begin(
                     draft.equipment_type,
