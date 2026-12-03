@@ -5320,6 +5320,8 @@ class Application:
                 activation_generation=lifecycle.activation_generation,
                 draft_network=draft.to_dict(),
                 document_id=document_id,
+                draft_snapshot_id=draft.snapshot_id,
+                draft_revision=draft.revision,
             )
             return self.execute(command)
 
@@ -5358,6 +5360,8 @@ class Application:
                 activation_generation=activation_generation,
                 draft_network=draft_payload,
                 document_id=document_id,
+                draft_snapshot_id=draft.snapshot_id,
+                draft_revision=draft.revision,
             )
             # Keep lock ordering consistent with execute/undo/redo and project
             # save: execution lock first, then commit-state lock.
