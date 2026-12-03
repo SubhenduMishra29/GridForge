@@ -11128,3 +11128,43 @@ Verification boundary:
 - Static source reconciliation and GitHub fetch-back only.
 - No tests, imports, CI, Qt runtime, GUI, transaction, save/reopen, or study
   execution performed. Issue #1384 remains OPEN.
+
+
+======================================================================
+GridForge V2 — Document-scoped DraftNetwork commit caller correction
+Date: 2026-12-03
+Branch: fix/sld-draft-commit-document-scope
+
+Audit:
+- CommitNetworkHandler rejects a commit without a captured document_id and
+  resolves the mutable DraftNetwork only for the active SLD document.
+- The runtime engineering smoke invoked CommitNetworkCommand without the
+  active presentation document_id, so it could not exercise the production
+  commit boundary.
+- The shared draft/Core commit test helper likewise installed a draft and
+  issued a document-less command, bypassing the required document-scoped
+  contract and causing tests to fail before their intended assertions.
+
+Correction:
+- Runtime smoke now obtains document_id from the authoritative
+  Application.presentation and fails explicitly if the identity is absent.
+- The commit-boundary test helper now creates and attaches an SLDDocument /
+  SLDService when a headless fixture has no active presentation, then passes
+  that exact document_id to CommitNetworkCommand.
+- No fallback document identity was added to production command handling.
+  Missing, stale or cross-document identities remain rejected by the
+  Application boundary.
+
+Remaining:
+- Execute the focused commit-boundary test module and runtime smoke in the
+  supported Python/Qt environment.
+- Verify undo/redo, failed-commit draft preservation, SLD projection and
+  save/reopen with document-scoped drafts.
+- Reconnect, Bus–Breaker–Bus, Bus–Transformer–Bus and insertion workflows
+  remain separate outstanding SLD engineering work.
+- No issue is closed by this bounded correction.
+
+Verification:
+- GitHub source edits and fetch-back review only. No local tests, imports,
+  Python compilation, Qt runtime, CI or engineering acceptance performed.
+======================================================================
