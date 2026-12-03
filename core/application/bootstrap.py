@@ -433,7 +433,7 @@ def create_application(
 
             # Dependency closure is checked against the complete immutable snapshots
             # before the first child mutation. Core Simple Wires are explicit batch
-            # children; DraftNetwork removal otherwise cascades attached draft wires.
+            # children; DraftNetwork removal otherwise cascades attached draft Simple Wires.
             selected_core_equipment_ids = {
                 str(child.payload.get(identity_fields[child.command_type], "")).strip()
                 for child in children
