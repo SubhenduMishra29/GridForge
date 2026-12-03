@@ -453,8 +453,16 @@ class SelectTool(ToolBase):
             return True
         cursor = WireTool._position_tuple(snap_result.position)
         fixed_xy = WireTool._position_tuple(fixed)
-        bends = [] if fixed_xy[0] == cursor[0] or fixed_xy[1] == cursor[1] else [(cursor[0], fixed_xy[1])]
-        points = (fixed_xy, *bends, cursor)
+        route_points = tuple(hit.route_points)
+        if route_points:
+            points = (
+                (cursor, *route_points, fixed_xy)
+                if self._reconnect_end == "source"
+                else (fixed_xy, *route_points, cursor)
+            )
+        else:
+            bends = [] if fixed_xy[0] == cursor[0] or fixed_xy[1] == cursor[1] else [(cursor[0], fixed_xy[1])]
+            points = (fixed_xy, *bends, cursor)
         layer = self._reconnect_preview_layer
         show = getattr(layer, "show_polyline", None) if layer is not None else None
         if callable(show):
