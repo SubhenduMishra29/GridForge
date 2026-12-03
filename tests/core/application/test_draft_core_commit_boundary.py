@@ -792,10 +792,6 @@ def test_pt_cvt_primary_draft_leads_commit_to_core_and_persistent_sld(
     assert not app.draft_network.connections
 
     document = app.sld_service.document
-    node = next(
-        node for node in document.model.nodes
-        if node.equipment_id == instrument_id
-    )
     node = document.model.get_node(f"sld-core-{instrument_id}")
     assert node.equipment_id == instrument_id
     assert node.position == pytest.approx((125.0, 225.0))
