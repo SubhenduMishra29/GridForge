@@ -42,6 +42,17 @@ jobs:
           fi
           echo "RUNTIME VERIFIED: main.py remained alive through the Qt event loop for 12 seconds."
 
+      - name: Run PT/CVT shunt and voltage-channel regressions
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: >-
+          python -m pytest -q
+          tests/application/test_electrical_insertion_contract.py
+          tests/application/test_voltage_instrument_measurement_association_service.py
+          tests/core/application/test_measurement_channel_lifecycle.py
+          tests/core/measurement/test_voltage_secondary_pair_provisioning.py
+          tests/core/network/test_voltage_instrument_measurement_association.py
+
       - name: Run runtime engineering workflow smoke
         env:
           QT_QPA_PLATFORM: offscreen
