@@ -167,7 +167,7 @@ def _activate_test_document(app, draft: DraftNetwork):
     app.project_lifecycle.new_project("Draft boundary test", project_id=draft.project_id)
     # New-project activation advances the lifecycle generation. Align the
     # detached fixture with that active generation before installing it.
-    draft._activation_generation = app.project_lifecycle.activation_generation
+    draft.activation_generation = app.project_lifecycle.activation_generation
     active = app.presentation
     if active is None or not getattr(active, "document_id", None):
         raise RuntimeError("Test setup failed to activate an SLD document.")
