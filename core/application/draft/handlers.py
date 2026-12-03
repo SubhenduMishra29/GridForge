@@ -29,6 +29,40 @@ def _thaw_payload(value: Any) -> Any:
     return value
 
 
+def _draft_authoring_graph_signature(data: Mapping[str, Any]) -> tuple[Any, ...]:
+    """Compare authored graph state while excluding derived validation and registry metadata."""
+    payload = _thaw_payload(data)
+    equipment_fields = (
+        "draft_id", "equipment_type", "display_name", "terminal_contract",
+        "engineering_data", "endpoints", "placement", "presentation", "layer_id",
+    )
+    connection_fields = (
+        "connection_id", "source", "target", "connection_kind", "route", "layer_id",
+    )
+    equipment = tuple(sorted(
+        (
+            str(item.get("draft_id", "")),
+            {key: item.get(key) for key in equipment_fields},
+        )
+        for item in payload.get("equipment", ())
+        if isinstance(item, Mapping)
+    ))
+    connections = tuple(sorted(
+        (
+            str(item.get("connection_id", "")),
+            {key: item.get(key) for key in connection_fields},
+        )
+        for item in payload.get("connections", ())
+        if isinstance(item, Mapping)
+    ))
+    return (
+        payload.get("project_id"),
+        payload.get("activation_generation"),
+        equipment,
+        connections,
+    )
+
+
 def _record_draft_undo(draft: DraftNetwork, transaction: Any) -> None:
     """Register exact immutable DraftNetwork objects as the transaction inverse."""
     snapshot = draft.snapshot_state()
@@ -152,19 +186,32 @@ class DraftCommandHandlers:
         payload = _thaw_payload(command.payload)
         expected_snapshot_id = payload.get("expected_snapshot_id")
         expected_revision = payload.get("expected_revision")
+        expected_draft_snapshot = payload.get("expected_draft_snapshot")
         if (
             not isinstance(expected_snapshot_id, str)
             or not expected_snapshot_id.strip()
             or isinstance(expected_revision, bool)
             or not isinstance(expected_revision, int)
+            or expected_revision < 0
+            or not isinstance(expected_draft_snapshot, Mapping)
             or expected_snapshot_id != draft.snapshot_id
-            or expected_revision != draft.revision
+            or draft.revision < expected_revision
         ):
             raise ValueError(
-                "Branch replacement is stale: expected "
-                f"{expected_snapshot_id!r}@{expected_revision!r}, current "
-                f"{draft.snapshot_id!r}@{draft.revision!r}; refresh the selected wire and retry."
+                "Branch replacement has an invalid or stale snapshot fence: "
+                f"expected {expected_snapshot_id!r}@{expected_revision!r}, current "
+                f"{draft.snapshot_id!r}@{draft.revision!r}."
             )
+        if _draft_authoring_graph_signature(expected_draft_snapshot) != (
+            _draft_authoring_graph_signature(draft.to_dict())
+        ):
+            raise ValueError(
+                "Branch replacement is stale: the active authoring graph differs "
+                "from the captured DraftNetwork snapshot; refresh the selected wire and retry."
+            )
+        # A monotonic revision increase is accepted only when the complete
+        # authored graph has been restored exactly (the command-history redo
+        # case). Any real equipment, endpoint, route or topology edit is rejected.
 
         connection_id = str(payload["connection_id"])
         original = next(
