@@ -476,12 +476,13 @@ class DraftNetwork:
         *,
         replacing_connection_id: str | None = None,
         network: Any | None = None,
+        allow_endpoint_replacement: bool = False,
     ) -> None:
         """Validate a candidate without changing draft state or transaction history.
 
-        ``replacing_connection_id`` permits an immutable route replacement while
-        retaining the existing connection identity and endpoint pair. All other
-        connections remain subject to duplicate-ID and duplicate-pair checks.
+        ``replacing_connection_id`` permits an immutable replacement retaining
+        the connection identity. Endpoint replacement is opt-in; route-only edits
+        retain the original endpoint pair by default.
         """
         existing = self._connections.get(connection.connection_id)
         if existing is not None and connection.connection_id != replacing_connection_id:
@@ -489,14 +490,12 @@ class DraftNetwork:
         if replacing_connection_id is not None:
             if replacing_connection_id != connection.connection_id or existing is None:
                 raise ValueError("Draft route replacement must target its existing connection identity.")
-            if (
-                existing.source != connection.source
-                or existing.target != connection.target
-                or existing.connection_kind != connection.connection_kind
+            if existing.connection_kind != connection.connection_kind:
+                raise ValueError("Draft connection replacement cannot change connection kind.")
+            if not allow_endpoint_replacement and (
+                existing.source != connection.source or existing.target != connection.target
             ):
-                raise ValueError(
-                    "Draft route replacement cannot change connection endpoints or kind."
-                )
+                raise ValueError("Draft route replacement cannot change connection endpoints.")
         if connection.connection_kind != "simple_wire":
             raise ValueError("Only simple_wire DraftConnection is supported by the canonical authoring contract.")
         self._validate_endpoint(connection.source, connection_id=connection.connection_id, network=network)
@@ -537,6 +536,22 @@ class DraftNetwork:
         self._connections[connection.connection_id] = connection
         self.validation_state = {}
         self._mark_changed()
+
+
+    def replace_connection(self, connection: DraftConnection, *, network: Any | None = None) -> DraftConnection:
+        """Atomically replace an immutable draft connection after complete preflight."""
+        if not isinstance(connection, DraftConnection):
+            raise TypeError("connection must be a DraftConnection.")
+        self.validate_connection_candidate(
+            connection,
+            replacing_connection_id=connection.connection_id,
+            network=network,
+            allow_endpoint_replacement=True,
+        )
+        self._connections[connection.connection_id] = connection
+        self.validation_state = {}
+        self._mark_changed()
+        return connection
 
     def update_connection_route(
         self,
