@@ -96,6 +96,7 @@ class EquipmentTerminalMarkerItem(QGraphicsEllipseItem):
         self.terminal_selection_kind = "equipment_terminal"
         self._interaction_state = "normal"
         self._visibility_mode = "always"
+        self._zoom_level = 1.0
         self._parent_active = False
         self.setPos(float(anchor[0]), float(anchor[1]))
         self.setZValue(5.0)
@@ -110,10 +111,18 @@ class EquipmentTerminalMarkerItem(QGraphicsEllipseItem):
 
     def set_visibility_mode(self, mode: str, *, parent_active: bool = False) -> None:
         """Set the presentation visibility policy without changing snap eligibility."""
-        if mode not in {"always", "on_hover", "hidden"}:
+        if mode not in {"always", "on_hover", "hidden", "auto"}:
             raise ValueError(f"Unsupported terminal visibility mode: {mode!r}.")
         self._visibility_mode = mode
         self._parent_active = bool(parent_active)
+        self._refresh_visibility()
+
+    def set_zoom_level(self, level: float) -> None:
+        """Apply viewport scale to the automatic visibility policy."""
+        value = float(level)
+        if not isfinite(value) or value <= 0.0:
+            raise ValueError("Terminal marker zoom level must be finite and positive.")
+        self._zoom_level = value
         self._refresh_visibility()
 
     def set_parent_active(self, active: bool) -> None:
@@ -125,8 +134,11 @@ class EquipmentTerminalMarkerItem(QGraphicsEllipseItem):
             "hover", "selected", "source", "valid_target",
             "invalid_target", "ambiguous",
         }
+        effective_mode = self._visibility_mode
+        if effective_mode == "auto":
+            effective_mode = ("hidden" if self._zoom_level < 0.60 else "on_hover" if self._zoom_level < 1.35 else "always")
         visible = (
-            self._visibility_mode == "always"
+            effective_mode == "always"
             or self._parent_active
             or self.isSelected()
             or transient
@@ -234,6 +246,7 @@ class EquipmentItem(BaseItem):
         self._symbol_instance = SymbolBase.from_dict(symbol_instance.to_dict())
         self._visual_state = VisualState.NORMAL
         self._terminal_visibility_mode = "always"
+        self._terminal_zoom_level = 1.0
         self._terminal_parent_active = False
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemSendsGeometryChanges, True)
         self.set_presentation_state(PresentationState(visual_state=VisualState.NORMAL, readout=f"{self._element_type}: {self.object_id}"))
@@ -268,8 +281,11 @@ class EquipmentItem(BaseItem):
         elif change == QGraphicsItem.GraphicsItemChange.ItemSceneHasChanged:
             scene = self.scene()
             mode = scene.property("gridforge_terminal_visibility_mode") if scene is not None else None
-            if mode in {"always", "on_hover", "hidden"}:
+            if mode in {"always", "on_hover", "hidden", "auto"}:
                 self.set_terminal_visibility_mode(mode)
+            zoom_level = scene.property("gridforge_terminal_zoom_level") if scene is not None else None
+            if isinstance(zoom_level, (int, float)) and not isinstance(zoom_level, bool):
+                self.set_terminal_zoom_level(float(zoom_level))
         return result
 
     @property
@@ -314,10 +330,19 @@ class EquipmentItem(BaseItem):
 
     def set_terminal_visibility_mode(self, mode: str) -> None:
         """Apply a user-level marker policy to this presentation item only."""
-        if mode not in {"always", "on_hover", "hidden"}:
+        if mode not in {"always", "on_hover", "hidden", "auto"}:
             raise ValueError(f"Unsupported terminal visibility mode: {mode!r}.")
         self._terminal_visibility_mode = mode
         self._refresh_terminal_marker_visibility()
+
+    def set_terminal_zoom_level(self, level: float) -> None:
+        """Update zoom-aware marker visibility without moving electrical anchors."""
+        value = float(level)
+        if not isfinite(value) or value <= 0.0:
+            raise ValueError("Terminal marker zoom level must be finite and positive.")
+        self._terminal_zoom_level = value
+        for marker in getattr(self, "_terminal_markers", ()):
+            marker.set_zoom_level(value)
 
     def _refresh_terminal_marker_visibility(self) -> None:
         for marker in getattr(self, "_terminal_markers", ()):
@@ -325,6 +350,7 @@ class EquipmentItem(BaseItem):
                 self._terminal_visibility_mode,
                 parent_active=self._terminal_parent_active,
             )
+            marker.set_zoom_level(getattr(self, "_terminal_zoom_level", 1.0))
 
     def hoverEnterEvent(self, event: Any) -> None:
         self._terminal_parent_active = True
