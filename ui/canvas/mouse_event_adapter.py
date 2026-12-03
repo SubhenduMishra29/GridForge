@@ -228,6 +228,7 @@ class MouseEventAdapter:
                 return CanvasHitTarget.none()
 
         wire_hits = []
+        terminal_hits = []
         for item in tuple(candidates):
             current = item
             while current is not None and not self._is_selectable(current):
@@ -236,12 +237,39 @@ class MouseEventAdapter:
             if current is None:
                 continue
             hit = self._presentation_hit_for_item(current, (x, y))
+            if hit.kind == CanvasHitKind.TERMINAL and hit.terminal_kind == "equipment_terminal":
+                terminal_hits.append(hit)
+                continue
             if hit.kind == CanvasHitKind.SIMPLE_WIRE_SEGMENT:
                 wire_hits.append(hit)
+                continue
+            # A terminal marker is above its owning equipment body in the
+            # scene's z-order. Once one is found, lower-z symbol bodies must
+            # not mask it; distinct overlapping terminal markers are resolved
+            # together below instead of accepting the first stacked marker.
+            if terminal_hits:
+                # Continue collecting terminal markers even when an
+                # overlapping equipment body appears between them in Qt's
+                # stacking order. This deliberately fails closed for
+                # coincident endpoints hidden beneath another symbol.
                 continue
             # A selectable node or non-wire connection remains higher
             # priority than wires beneath its visual footprint.
             return hit
+
+        if terminal_hits:
+            # Qt returns overlapping marker shapes in stacking order. Never
+            # turn that order into electrical endpoint identity: a pointer
+            # hit is usable only when exactly one distinct canonical terminal
+            # occupies the hit area. Duplicate projections of the same
+            # endpoint are collapsed; different endpoints fail closed.
+            unique_terminals = {}
+            for hit in terminal_hits:
+                identity = (hit.equipment_id, hit.terminal_role, hit.terminal_id)
+                unique_terminals.setdefault(identity, hit)
+            if len(unique_terminals) != 1:
+                return CanvasHitTarget.none()
+            return next(iter(unique_terminals.values()))
 
         if not wire_hits:
             return CanvasHitTarget.none()

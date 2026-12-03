@@ -10926,3 +10926,45 @@ Remaining:
 Verification:
 - Static source transformation only; GitHub fetch-back and diff review
   remain pending. No runtime or engineering acceptance is claimed.
+
+
+======================================================================
+GridForge V2 — Fail-closed overlapping terminal marker hit resolution
+Date: 2026-12-03
+Issue: #1401
+Branch: fix/1401-ambiguous-overlapping-terminal-hits
+
+Audit:
+- SnapSystem already rejects exact-distance ties between distinct electrical
+  endpoints, but MouseEventAdapter returned the first selectable graphics
+  item from Qt's descending stacking order.
+- Coincident/overlapping equipment terminal markers could therefore resolve
+  to an arbitrary terminal during pointer selection even where snap resolution
+  would reject the same ambiguity.
+
+Correction:
+- MouseEventAdapter now collects all overlapping equipment-terminal marker
+  hits at the top terminal-marker z-order before resolving the pointer hit.
+- Duplicate marker projections of the same canonical endpoint are collapsed.
+- Two or more distinct (equipment_id, terminal_role, terminal_id) identities
+  return CanvasHitTarget.none(); Qt stacking order is never promoted into
+  electrical endpoint selection.
+- A unique terminal marker remains selectable and retains its canonical
+  equipment_id + terminal_role object identity.
+- Lower-z owning equipment body items do not mask a terminal marker.
+- No marker position, SymbolDefinition anchor, SnapSystem candidate,
+  terminal identity, Core topology or Application behavior is changed.
+
+Remaining:
+- This is fail-closed hit disambiguation, not visual decluttering. Coincident
+  markers can still visually overlap; a separate visual-to-canonical proxy
+  and leader-line interaction design is required before moving their glyphs.
+- Add an explicit user-facing ambiguous-overlap cue/terminal chooser only
+  after its pointer and keyboard interaction contract is defined.
+- GUI acceptance is required for overlapping marker z-order, mixed terminal
+  and connection hits, selection, wire authoring and reconnect workflows.
+- Issue #1401 remains OPEN. No tests, CI, Python compilation, imports or GUI
+  execution were run.
+
+Verification:
+- Static source update only; PR diff and main integration review pending.
