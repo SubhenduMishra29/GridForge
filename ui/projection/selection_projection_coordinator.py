@@ -449,10 +449,6 @@ class SelectionProjectionCoordinator:
         if self.application is None or len(selected_ids) != 1:
             self.clear_projection()
             return
-        reader = getattr(self.application, "read_instrumentation_wiring", None)
-        if not callable(reader):
-            self.clear_projection()
-            return
         selected_identity = selected_ids[0]
         if (
             isinstance(selected_identity, tuple)
@@ -460,6 +456,10 @@ class SelectionProjectionCoordinator:
             and all(isinstance(value, str) and value.strip() for value in selected_identity)
         ):
             self._project_equipment_terminal(selected_identity)
+            return
+        reader = getattr(self.application, "read_instrumentation_wiring", None)
+        if not callable(reader):
+            self.clear_projection()
             return
         selected_id = str(selected_identity)
         try:
