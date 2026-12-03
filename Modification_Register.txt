@@ -11186,9 +11186,11 @@ Still outstanding:
   sample ingress repeats that check. Inventory replacement rejects removing,
   isolating or changing a physical secondary circuit while a dependent voltage
   channel remains configured, preventing orphaned channel-to-circuit bindings.
-- Physical secondary wiring, relay input binding and protection ownership are
-  separate instrumentation/protection lifecycle work and are not implemented
-  by this tranche.
+- Physical PT/CVT secondary circuit authoring is provided by the existing
+  VoltageTransformerSecondaryCircuit panel and canonical instrumentation-wiring
+  inventory. This tranche now enforces its binding to MeasurementChannels.
+  Automatic relay-input creation and end-to-end trip-chain commissioning remain
+  separate acceptance/workflow items.
 - Issue #1384 remains OPEN; this branch is not feature-complete or accepted.
 
 Verification:
