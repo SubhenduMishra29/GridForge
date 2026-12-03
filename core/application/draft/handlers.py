@@ -450,9 +450,15 @@ class CommitNetworkHandler:
             and dict(captured_graph) == active_draft.to_dict()
         )
         if not token_matches and not graph_matches:
+            active_payload = active_draft.to_dict()
+            differing_fields = tuple(
+                key for key in sorted(set(captured_graph or {}) | set(active_payload))
+                if (captured_graph or {}).get(key) != active_payload.get(key)
+            )
             raise ValueError(
                 "CommitNetworkCommand DraftNetwork version token is stale and "
-                "its captured graph differs from the active document."
+                "its captured graph differs from the active document; fields: "
+                + ", ".join(differing_fields)
             )
 
         # The Application-owned graph is authoritative. The command carries
