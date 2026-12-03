@@ -171,6 +171,8 @@ def _commit(app, draft: DraftNetwork):
             activation_generation=active_snapshot.activation_generation,
             draft_network=active_snapshot.to_dict(),
             document_id=document_id,
+            draft_snapshot_id=active_snapshot.snapshot_id,
+            draft_revision=active_snapshot.revision,
         )
     )
 
@@ -456,6 +458,8 @@ def _commit_with_sld(draft: DraftNetwork):
         activation_generation=active_snapshot.activation_generation,
         draft_network=active_snapshot.to_dict(),
         document_id=document.document_id,
+        draft_snapshot_id=active_snapshot.snapshot_id,
+        draft_revision=active_snapshot.revision,
     ))
     return app, result, document
 
@@ -560,7 +564,8 @@ def test_commit_rejects_stale_snapshot_without_discarding_newer_draft_changes():
     draft.add_equipment(_bus("b1"))
     document_id = _attach_test_document(app, draft)
     app.set_draft_network(draft)
-    stale_payload = app.capture_draft_network_snapshot(document_id).to_dict()
+    stale_snapshot = app.capture_draft_network_snapshot(document_id)
+    stale_payload = stale_snapshot.to_dict()
 
     # Model a later, valid Application-owned authoring command after the
     # original commit snapshot was captured.
@@ -569,13 +574,15 @@ def test_commit_rejects_stale_snapshot_without_discarding_newer_draft_changes():
         document_id=document_id,
     ))
 
-    with pytest.raises(ValueError, match="current active DraftNetwork snapshot"):
+    with pytest.raises(ValueError, match="version token is stale"):
         app.execute(
             CommitNetworkCommand(
                 project_id=draft.project_id,
                 activation_generation=draft.activation_generation,
                 draft_network=stale_payload,
                 document_id=document_id,
+                draft_snapshot_id=stale_snapshot.snapshot_id,
+                draft_revision=stale_snapshot.revision,
             )
         )
 
