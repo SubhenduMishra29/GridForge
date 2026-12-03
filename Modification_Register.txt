@@ -11189,6 +11189,9 @@ Remaining before acceptance:
   smoke to capture/pass the active SLD document ID, rather than weakening the
   Application document-scope contract. Added the two missing breaker fixtures
   referenced by the layered-wire endpoint test.
+- Preserved the CreationDraft's configured orientation when handing a Line or
+  Cable replacement gesture to the interaction tool; the preview and branch
+  terminal anchors now use the same user-selected rotation.
 - Corrected the canvas palette-drag integration: Line/Cable Shift insertion
   preflight and release now use BranchReplacementTool and fence against the
   exact draft_connection_id; breaker/CT insertion remains Core-ID based.
