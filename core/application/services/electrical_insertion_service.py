@@ -87,6 +87,33 @@ class ElectricalInsertionService:
             raise TypeError("command_executor must be callable.")
         self._command_executor = command_executor
 
+    @staticmethod
+    def _route_endpoint_matches_core(
+        descriptor: Any,
+        endpoint: EndpointReference,
+    ) -> bool:
+        """Compare an SLD endpoint descriptor with canonical Core identity.
+
+        SLD node IDs and renderer-resolved terminal-point IDs are deliberately
+        excluded: neither is electrical endpoint identity.
+        """
+        if not isinstance(descriptor, Mapping):
+            return False
+        kind = str(descriptor.get("kind", "")).strip().lower()
+        if endpoint.is_bus:
+            return (
+                kind == "bus"
+                and descriptor.get("bus_id") == endpoint.object_id
+                and descriptor.get("attachment_id") == endpoint.attachment_id
+            )
+        if endpoint.is_terminal:
+            return (
+                kind == "equipment"
+                and descriptor.get("equipment_id") == endpoint.object_id
+                and descriptor.get("terminal_role") == endpoint.terminal_role
+            )
+        return False
+
     def execute(
         self,
         command: Command,
@@ -157,6 +184,36 @@ class ElectricalInsertionService:
         connection = network.get_simple_wire_connection(connection_id)
         endpoint_a = connection.endpoint_a
         endpoint_b = connection.endpoint_b
+
+        # The SLD route snapshot is presentation state, but its endpoint
+        # descriptors must still identify the exact Core endpoints being
+        # split. A connection ID alone is not a freshness fence: a stale SLD
+        # projection could otherwise split a newer relationship with the same
+        # ID and leave the two layers disagreeing about endpoint ownership.
+        source_descriptor = route_geometry.get("source_endpoint")
+        target_descriptor = route_geometry.get("target_endpoint")
+        if not (
+            self._route_endpoint_matches_core(source_descriptor, endpoint_a)
+            and self._route_endpoint_matches_core(target_descriptor, endpoint_b)
+        ):
+            raise ValidationError(
+                code="INSERTION_ROUTE_ENDPOINT_STALE",
+                message=(
+                    "The selected SLD route endpoints no longer match the "
+                    "canonical Simple Wire endpoints. Refresh the SLD and retry."
+                ),
+                details={
+                    "connection_id": connection_id,
+                    "source_endpoint": (
+                        dict(source_descriptor) if isinstance(source_descriptor, Mapping) else None
+                    ),
+                    "target_endpoint": (
+                        dict(target_descriptor) if isinstance(target_descriptor, Mapping) else None
+                    ),
+                    "core_endpoint_a": dict(endpoint_a.to_mapping()),
+                    "core_endpoint_b": dict(endpoint_b.to_mapping()),
+                },
+            )
 
         # Reserve deterministic replacement identities before any equipment,
         # terminal, or topology mutation. A collision discovered after removing
