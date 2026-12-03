@@ -37,7 +37,7 @@ def _equipment(equipment_type: str, draft_id: str):
         "id_field": contract["id_field"],
         "parameter_mapping": dict(contract["parameter_mapping"]),
         "endpoint_mapping": dict(contract["endpoint_mapping"]),
-        "required_connection_terminals": tuple(contract["terminal_contract"]),
+        "required_connection_terminals": (("primary_a", "primary_b") if equipment_type == "potential_transformer" else ("H1", "H2")),
         "parameter_contract": tuple(contract["parameter_contract"]),
         "conditional_requirements": tuple(contract["conditional_requirements"]),
         "command_field_dispositions": {
