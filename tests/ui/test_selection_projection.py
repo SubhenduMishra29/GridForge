@@ -297,3 +297,83 @@ def test_selection_projection_reads_selected_terminal_point_from_application():
     assert "Manufacturer: S1" in panel.target.labels
     assert panel.target.attributes["function"] == "CT_SECONDARY"
     coordinator.dispose()
+
+def test_selection_projection_inspects_canonical_equipment_terminal_identity():
+    manager = SelectionManager()
+    bus = ElementReadModel(
+        object_id="bus-1",
+        element_type="BUS",
+        labels={"name": "Bus 1"},
+        connectivity_refs=("terminal-a-id",),
+        attributes={
+            "nominal_voltage_kv": 11.0,
+            "in_service": True,
+            "terminal_inventory": ({
+                "terminal_id": "terminal-a-id",
+                "terminal_role": "A",
+                "endpoint_id": "junction-1",
+                "phase": "A",
+            },),
+        },
+    )
+    network = NetworkReadModel(elements=(bus,))
+    app = SimpleNamespace(
+        read_network=lambda: network,
+        read_element=lambda element_type, object_id: bus
+        if (element_type, object_id) == ("BUS", "bus-1") else None,
+        read_simple_wire=lambda connection_id: (_ for _ in ()).throw(KeyError(connection_id)),
+        read_draft_network=lambda: {"equipment": (), "connections": ()},
+    )
+    panel = _FakePanel()
+    coordinator = SelectionProjectionCoordinator(
+        selection_manager=manager,
+        application=app,
+        properties_panel=panel,
+    )
+
+    manager.select_single(("bus-1", "A"), domain=manager.TERMINAL)
+
+    assert panel.target is not None
+    assert panel.target.identity_kind == "equipment_terminal"
+    assert panel.target.object_id == "bus-1"
+    assert panel.target.display_type == "EQUIPMENT_TERMINAL"
+    assert panel.target.attributes["terminal_id"] == "terminal-a-id"
+    assert panel.target.attributes["terminal_role"] == "A"
+    assert panel.target.attributes["endpoint_id"] == "junction-1"
+    assert "Phase: A" in panel.target.labels
+    coordinator.dispose()
+
+
+def test_selection_projection_fails_closed_for_ambiguous_equipment_terminal_role():
+    manager = SelectionManager()
+    bus = ElementReadModel(
+        object_id="bus-1",
+        element_type="BUS",
+        labels={"name": "Bus 1"},
+        connectivity_refs=("terminal-a-1", "terminal-a-2"),
+        attributes={
+            "terminal_inventory": (
+                {"terminal_id": "terminal-a-1", "terminal_role": "A", "endpoint_id": None},
+                {"terminal_id": "terminal-a-2", "terminal_role": "A", "endpoint_id": None},
+            ),
+        },
+    )
+    network = NetworkReadModel(elements=(bus,))
+    app = SimpleNamespace(
+        read_network=lambda: network,
+        read_element=lambda element_type, object_id: bus,
+        read_simple_wire=lambda connection_id: (_ for _ in ()).throw(KeyError(connection_id)),
+        read_draft_network=lambda: {"equipment": (), "connections": ()},
+    )
+    panel = _FakePanel()
+    coordinator = SelectionProjectionCoordinator(
+        selection_manager=manager,
+        application=app,
+        properties_panel=panel,
+    )
+
+    manager.select_single(("bus-1", "A"), domain=manager.TERMINAL)
+
+    assert panel.target is None
+    coordinator.dispose()
+
