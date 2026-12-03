@@ -63,11 +63,29 @@ class CanvasHitTarget:
     @classmethod
     def terminal(cls, object_id: Any, terminal_kind: str, *, equipment_id: str | None = None, terminal_id: str | None = None, terminal_role: str | None = None) -> "CanvasHitTarget":
         """Create a selectable terminal identity without treating it as equipment."""
-        if not isinstance(object_id, str) or not object_id:
-            return cls.none()
         if terminal_kind not in {"terminal_block", "terminal_point", "equipment_terminal"}:
             return cls.none()
-        return cls(kind=CanvasHitKind.TERMINAL, object_id=object_id, presentation_id=object_id, terminal_kind=terminal_kind, equipment_id=equipment_id, terminal_id=terminal_id, terminal_role=terminal_role)
+        if terminal_kind == "equipment_terminal":
+            if (
+                not isinstance(equipment_id, str) or not equipment_id
+                or not isinstance(terminal_role, str) or not terminal_role
+                or object_id != (equipment_id, terminal_role)
+            ):
+                return cls.none()
+            presentation_id = None
+        else:
+            if not isinstance(object_id, str) or not object_id:
+                return cls.none()
+            presentation_id = object_id
+        return cls(
+            kind=CanvasHitKind.TERMINAL,
+            object_id=object_id,
+            presentation_id=presentation_id,
+            terminal_kind=terminal_kind,
+            equipment_id=equipment_id,
+            terminal_id=terminal_id,
+            terminal_role=terminal_role,
+        )
 
     @classmethod
     def connection(cls, *, object_id: Any, presentation_id: str | None, core_connection_id: str | None) -> "CanvasHitTarget":
