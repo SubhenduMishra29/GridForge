@@ -164,3 +164,66 @@ __all__ = [
     "INSERT_EQUIPMENT_INTO_CONNECTION",
     "InsertEquipmentIntoConnectionCommand",
 ]
+
+ATTACH_SHUNT_INSTRUMENT = "connectivity.attach_shunt_instrument"
+
+
+class AttachShuntInstrumentCommand(Command):
+    """Attach a PT/CVT primary winding across two explicit Core endpoints.
+
+    Unlike series insertion, this command never names or replaces a Simple
+    Wire. The two primary terminals are independently connected to the
+    engineer-selected endpoints through canonical terminal commands.
+    """
+
+    def __init__(
+        self,
+        *,
+        equipment_type: str,
+        equipment_id: str,
+        endpoint_a: Any,
+        endpoint_b: Any,
+        creation_parameters: Mapping[str, Any] | None = None,
+        presentation_position: tuple[float, float] = (0.0, 0.0),
+        command_id: UUID | None = None,
+        correlation_id: UUID | None = None,
+        causation_id: UUID | None = None,
+    ) -> None:
+        from core.model import EndpointReference
+
+        normalized_type = str(equipment_type).strip().lower()
+        if normalized_type not in {"potential_transformer", "cvt"}:
+            raise ValueError("Shunt primary attachment supports PT or CVT only.")
+        if not isinstance(equipment_id, str) or not equipment_id.strip():
+            raise ValueError("equipment_id must be a non-empty string.")
+        if not isinstance(endpoint_a, EndpointReference) or not isinstance(endpoint_b, EndpointReference):
+            raise TypeError("endpoint_a and endpoint_b must be canonical EndpointReference values.")
+        if endpoint_a == endpoint_b:
+            raise ValueError("A shunt instrument requires two distinct primary endpoints.")
+        if creation_parameters is not None and not isinstance(creation_parameters, Mapping):
+            raise TypeError("creation_parameters must be a mapping or None.")
+        if not isinstance(presentation_position, (tuple, list)) or len(presentation_position) != 2:
+            raise TypeError("presentation_position must contain exactly two coordinates.")
+        position = []
+        for coordinate in presentation_position:
+            if isinstance(coordinate, bool) or not isinstance(coordinate, (int, float)):
+                raise TypeError("presentation_position coordinates must be numeric.")
+            numeric = float(coordinate)
+            if not math.isfinite(numeric):
+                raise ValueError("presentation_position coordinates must be finite.")
+            position.append(numeric)
+        super().__init__(
+            command_type=ATTACH_SHUNT_INSTRUMENT,
+            payload={
+                "equipment_type": normalized_type,
+                "equipment_id": equipment_id.strip(),
+                "endpoint_a": endpoint_a,
+                "endpoint_b": endpoint_b,
+                "creation_parameters": {} if creation_parameters is None else dict(creation_parameters),
+                "presentation_position": tuple(position),
+            },
+            command_id=command_id or uuid4(),
+            correlation_id=correlation_id,
+            causation_id=causation_id,
+        )
+
