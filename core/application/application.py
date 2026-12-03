@@ -4289,7 +4289,7 @@ class Application:
             topology_revision = None
             if self._revision_service.is_topology_command(command) and network is not None:
                 topology_revision = int(network.state.topology_revision)
-        if command.command_type == "network.commit_draft":
+            if command.command_type == "network.commit_draft":
                 self._revision_service.record_draft_commit(
                     command,
                     tuple(result.metadata.get("created_elements", ())),
