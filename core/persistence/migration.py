@@ -607,7 +607,7 @@ SLD_MODEL_FIELDS = frozenset({"nodes", "connections"})
 SLD_LAYER_FIELDS = frozenset({"layer_id", "name", "visible", "locked", "opacity", "order"})
 SLD_NODE_FIELDS = frozenset({"node_id", "equipment_id", "x", "y", "presentation", "properties", "layer_id"})
 SLD_CONNECTION_FIELDS = frozenset({"connection_id", "source_node_id", "target_node_id", "source_endpoint", "target_endpoint", "route", "properties", "layer_id"})
-SLD_ENDPOINT_FIELDS = frozenset({"kind", "node_id", "equipment_id", "terminal_role", "bus_id", "attachment_id"})
+SLD_ENDPOINT_FIELDS = frozenset({"kind", "node_id", "equipment_id", "terminal_role", "bus_id", "attachment_id", "terminal_point_id"})
 SLD_ROUTE_FIELDS = frozenset({"routing_mode", "ownership", "points"})
 SLD_SYMBOL_FIELDS = frozenset({"symbol_id", "definition_id", "symbol_family_id", "standard_id", "variant_id", "standard_reference_id", "representation_id", "scale", "rotation", "visible", "properties"})
 SLD_ENDPOINT_KINDS = frozenset({"equipment", "bus"})
@@ -828,12 +828,14 @@ def validate_canonical_sld(data: Mapping[str, Any], *, project_id: str | None = 
             if endpoint["kind"] == "equipment":
                 _sld_string(endpoint["equipment_id"], "endpoint.equipment_id", context)
                 _sld_string(endpoint["terminal_role"], "endpoint.terminal_role", context)
+                if "terminal_point_id" in endpoint:
+                    _sld_string(endpoint["terminal_point_id"], "endpoint.terminal_point_id", context, nullable=True)
                 if endpoint["bus_id"] is not None or endpoint["attachment_id"] is not None:
                     raise SLDMigrationError("Equipment endpoint contains bus identity in " + context + ".")
             else:
                 _sld_string(endpoint["bus_id"], "endpoint.bus_id", context)
                 _sld_string(endpoint["attachment_id"], "endpoint.attachment_id", context)
-                if endpoint["equipment_id"] is not None or endpoint["terminal_role"] is not None:
+                if endpoint["equipment_id"] is not None or endpoint["terminal_role"] is not None or endpoint.get("terminal_point_id") is not None:
                     raise SLDMigrationError("Bus endpoint contains equipment identity in " + context + ".")
         route = connection["route"]
         if not isinstance(route, Mapping):
