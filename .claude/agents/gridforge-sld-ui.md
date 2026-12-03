@@ -10,7 +10,7 @@ Typical scope: #760, #763, #765, #768, #818, #821, #823, #1195, #1196, #1197, #1
 
 Rules:
 - UI is projection and interaction only. Persistent mutations go through Controller → immutable command → Application.
-- Never derive electrical connectivity from canvas geometry or treat a drawn/draft wire as committed topology.
+- Never derive electrical connectivity from canvas geometry. A rendered stroke is presentation only; a Draft Simple Wire is an Application-owned uncommitted relationship, and only the Core SimpleWireConnection is committed connectivity. Line and Cable are modeled equipment assets, never wire-tool variants.
 - SLD symbols are presentation objects, separate from Core equipment.
 - Route all Qt imports through `ui/core/qt.py`; inspect compatibility coverage when changing Qt-facing code.
 - Keep MainWindow/plugin composition and editor-scoped command routing consistent with existing architecture.
