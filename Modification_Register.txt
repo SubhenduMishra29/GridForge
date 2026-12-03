@@ -11143,3 +11143,6 @@ Verification boundary:
 - Wired the shared PreviewLayer into SelectTool and added regression coverage confirming CanvasHitTarget.from_connection_item() carries draft_connection_id for draft Simple Wire segment hits.
 - Added draft handler rollback/stale-selection tests and draft canvas-hit identity regression test.
 - Verification remains pending: repository runtime/tests were not executable in this remote editing session; PR #1487 remains draft and unmerged.
+
+- Added draft-domain rejection when both Simple Wire terminals belong to the same equipment.
+- CI run #5099: source-integrity/syntax verification and actual application startup passed. Runtime engineering smoke and the existing DraftNetwork→Core commit-boundary job failed on the same missing document_id / unresolved-draft-endpoint failures reproduced on the base main commit (run #5070); these are pre-existing baseline failures, not yet resolved here. The newly added focused reconnect tests were not reached by that workflow run.
