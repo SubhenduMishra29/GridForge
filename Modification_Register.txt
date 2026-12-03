@@ -11106,3 +11106,25 @@ Remaining:
 Verification:
 - Static source review and GitHub fetch-back/diff review only.
 - No runtime or engineering acceptance is claimed.
+
+======================================================================
+GridForge V2 — PT/CVT shunt compatibility with Line/Cable terminals
+Date: 2026-12-03
+Issue: #1384
+Branch: fix/1384-primary-domain-line-cable-endpoints
+
+Correction:
+- EndpointCompatibility now classifies canonical Line FROM/TO and Cable
+  FROM/TO terminals as primary power-conductor endpoints.
+- This aligns those physical branch endpoints with PT/CVT primary terminals
+  for Simple Wire compatibility; the previous generic classification caused
+  primary-vs-generic rejection of explicit PT/CVT shunt leads to Line/Cable
+  terminals.
+- Measurement-secondary terminal restrictions remain unchanged.
+- Bus endpoint handling, canonical terminal identities, branch topology,
+  and CT series insertion behavior remain unchanged.
+
+Verification boundary:
+- Static source reconciliation and GitHub fetch-back only.
+- No tests, imports, CI, Qt runtime, GUI, transaction, save/reopen, or study
+  execution performed. Issue #1384 remains OPEN.
