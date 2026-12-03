@@ -114,6 +114,8 @@ from .draft_commands import (
     UPDATE_DRAFT_CONNECTION_ROUTE,
     PASTE_DRAFT_SELECTION,
     PasteDraftSelectionCommand,
+    CREATE_DRAFT_SHUNT_INSTRUMENT,
+    CreateDraftShuntInstrumentCommand,
     UpdateDraftConnectionRouteCommand,
 )
 
