@@ -10,6 +10,7 @@ from typing import Any, Mapping
 from uuid import uuid4
 
 from core.application.commands.draft_commands import ReplaceDraftConnectionWithBranchCommand
+from core.application.creation_schema import creation_definition_for
 from core.application.draft.network import DraftEndpointReference
 from ui.canvas.symbol_preview_item import SymbolPreviewItem
 from ui.core.qt import QGraphicsLineItem, QLineF, QPointF, Qt
@@ -36,6 +37,13 @@ class BranchReplacementTool(ElectricalInsertionTool):
         self._equipment_type = kind
         self._equipment_id = equipment_id or f"{kind}-draft-{uuid4().hex}"
         self._creation_parameters = dict(creation_parameters or {})
+        definition = creation_definition_for(kind)
+        errors = definition.validate_values(self._creation_parameters)
+        if errors:
+            raise ValueError(
+                f"{kind.title()} engineering configuration is incomplete: "
+                + "; ".join(errors)
+            )
         self._orientation = float(orientation)
         self._clear_target()
         self._captured_document_id = getattr(
