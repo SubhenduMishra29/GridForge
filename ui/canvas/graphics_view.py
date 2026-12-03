@@ -701,9 +701,35 @@ class GraphicsView(QGraphicsView):
         except (AttributeError, TypeError, ValueError, RuntimeError):
             return None
 
+    def _palette_insertion_tool_id(self) -> str:
+        """Select the insertion interaction from the palette equipment intent."""
+        equipment_type = str(self._palette_drag_equipment_type or "").strip().lower()
+        return (
+            "branch-replacement"
+            if equipment_type in {"line", "cable"}
+            else "electrical-insertion"
+        )
+
+    def _palette_insertion_hit_matches(
+        self,
+        hit: Any,
+        candidate: Any,
+    ) -> bool:
+        """Fence the release candidate to the exact Core or Draft wire hit."""
+        if getattr(getattr(hit, "kind", None), "value", None) != "simple_wire_segment":
+            return True
+        tool_id = self._palette_insertion_tool_id()
+        if tool_id == "branch-replacement":
+            expected = getattr(hit, "draft_connection_id", None)
+            actual = candidate.get("draft_connection_id") if isinstance(candidate, dict) else None
+        else:
+            expected = getattr(hit, "core_connection_id", None)
+            actual = candidate.get("connection_id") if isinstance(candidate, dict) else None
+        return bool(expected and actual and str(actual) == str(expected))
+
     def _begin_palette_insertion(self, event: Any) -> bool:
         semantic = self._adapt_palette_event(event)
-        if semantic is None:
+        if semantic is None or not bool(getattr(semantic, "insertion_intent", False)):
             return False
         hit = semantic.hit_target
         # Resolve against the full 15-pixel viewport corridor. The semantic
@@ -713,7 +739,7 @@ class GraphicsView(QGraphicsView):
         if not creation_context.active:
             return False
         draft = creation_context.require_draft()
-        insertion_tool = self.tool_manager.get_tool("electrical-insertion")
+        insertion_tool = self.tool_manager.get_tool(self._palette_insertion_tool_id())
         parameters = dict(draft.snapshot_values())
         orientation = float(draft.orientation)
         try:
@@ -725,12 +751,7 @@ class GraphicsView(QGraphicsView):
             candidate = insertion_tool.insertion_target(semantic)
             if candidate is None:
                 return False
-            hit_connection_id = getattr(hit, "core_connection_id", None)
-            if (
-                getattr(getattr(hit, "kind", None), "value", None) == "simple_wire_segment"
-                and hit_connection_id
-                and str(candidate.get("connection_id", "")) != str(hit_connection_id)
-            ):
+            if not self._palette_insertion_hit_matches(hit, candidate):
                 return False
             return bool(
                 self.tool_manager.begin_equipment_insertion(
@@ -783,7 +804,7 @@ class GraphicsView(QGraphicsView):
             self._palette_drag_preview_started = True
         if not self._palette_drag_insertion_started:
             insertion_started = self._begin_palette_insertion(event)
-            insertion_tool = self.tool_manager.get_tool("electrical-insertion")
+            insertion_tool = self.tool_manager.get_tool(self._palette_insertion_tool_id())
             self._palette_drag_insertion_ambiguous = bool(
                 not insertion_started
                 and getattr(insertion_tool, "last_resolution_ambiguous", False)
@@ -823,7 +844,7 @@ class GraphicsView(QGraphicsView):
         if not insertion_requested:
             insertion_requested = self._begin_palette_insertion(event)
             self._palette_drag_insertion_started = insertion_requested
-            insertion_tool = self.tool_manager.get_tool("electrical-insertion")
+            insertion_tool = self.tool_manager.get_tool(self._palette_insertion_tool_id())
             self._palette_drag_insertion_ambiguous = bool(
                 not insertion_requested
                 and getattr(insertion_tool, "last_resolution_ambiguous", False)
@@ -849,16 +870,11 @@ class GraphicsView(QGraphicsView):
                 return
             hit = semantic.hit_target
             try:
-                insertion_tool = self.tool_manager.get_tool("electrical-insertion")
+                insertion_tool = self.tool_manager.get_tool(self._palette_insertion_tool_id())
                 candidate = insertion_tool.insertion_target(semantic)
             except (KeyError, TypeError, ValueError, RuntimeError):
                 candidate = None
-            hit_connection_id = getattr(hit, "core_connection_id", None)
-            if candidate is None or (
-                getattr(getattr(hit, "kind", None), "value", None) == "simple_wire_segment"
-                and hit_connection_id
-                and str(candidate.get("connection_id", "")) != str(hit_connection_id)
-            ):
+            if candidate is None or not self._palette_insertion_hit_matches(hit, candidate):
                 self._finish_palette_drag(restore_previous_tool=True)
                 event.ignore()
                 return
