@@ -12,6 +12,7 @@ from typing import Any, Mapping
 from core.model import EndpointReference, EquipmentType
 from core.network import TopologyEndpointReference
 from ..creation import CreationCommitIntent, CreationCommandPreparer, validate_creation_contract_metadata
+from ..creation_schema import creation_definition_for
 from ..results import ApplicationResult
 from ..services.simple_wire_service import SimpleWireConnectionService
 from .network import DraftConnection, DraftEndpointReference, DraftEquipment, DraftNetwork
@@ -178,6 +179,14 @@ class DraftCommandHandlers:
         equipment_type = equipment.equipment_type.strip().lower()
         if equipment_type not in {"line", "cable"}:
             raise ValueError("Branch replacement supports only modeled Line or Cable equipment.")
+        parameter_errors = creation_definition_for(equipment_type).validate_values(
+            equipment.engineering_data
+        )
+        if parameter_errors:
+            raise ValueError(
+                f"{equipment_type.title()} engineering configuration is incomplete: "
+                + "; ".join(parameter_errors)
+            )
         if not {"FROM", "TO"}.issubset(set(equipment.terminal_contract)):
             raise ValueError(
                 f"{equipment_type}: canonical terminal contract must include FROM and TO."
