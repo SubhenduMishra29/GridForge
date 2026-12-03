@@ -150,15 +150,25 @@ def _activate_test_document(app, draft: DraftNetwork):
     active = app.presentation
     if active is not None and getattr(active, "document_id", None):
         return active
-    document = SLDDocument(f"test:{draft.project_id}", project_id=draft.project_id)
     app.attach_sld_service(SLDService(
-        document,
+        SLDDocument(f"{draft.project_id}:sld", project_id=draft.project_id),
         symbol_presentation_factory=lambda element_type: {
             "symbol_id": f"test-symbol-{element_type}",
             "definition_id": f"test-definition-{element_type}",
         },
     ))
-    return document
+    app.configure_project_presentation_contract(
+        factory=lambda context: SLDDocument(
+            f"{context.project_id}:sld", project_id=context.project_id
+        ),
+        serializer=lambda value: value.to_dict(),
+        deserializer=lambda data: SLDDocument.from_dict(data),
+    )
+    app.project_lifecycle.new_project("Draft boundary test", project_id=draft.project_id)
+    active = app.presentation
+    if active is None or not getattr(active, "document_id", None):
+        raise RuntimeError("Test setup failed to activate an SLD document.")
+    return active
 
 
 def _commit(app, draft: DraftNetwork):
@@ -390,14 +400,7 @@ def _route() -> dict:
 
 def _commit_with_sld(draft: DraftNetwork):
     app = create_application(Network())
-    document = SLDDocument("route:sld", project_id=draft.project_id)
-    app.attach_sld_service(SLDService(
-        document,
-        symbol_presentation_factory=lambda element_type: {
-            "symbol_id": f"test-symbol-{element_type}",
-            "definition_id": f"test-definition-{element_type}",
-        },
-    ))
+    document = _activate_test_document(app, draft)
     app.set_draft_network(draft)
     result = app.execute(CommitNetworkCommand(
         project_id=draft.project_id,
