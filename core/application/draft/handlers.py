@@ -389,7 +389,12 @@ class CommitNetworkHandler:
         # Project/generation equality alone does not prove that the payload still
         # represents the active authoring state. Refuse stale commits before any
         # Core mutation or draft clearing can discard newer engineer edits.
-        if snapshot.to_dict() != active_draft.to_dict():
+        # Command payloads are recursively thawed from immutable containers
+        # (tuples become lists). Normalize the Application-owned snapshot through
+        # the same boundary before comparing; otherwise semantically identical
+        # nested route/engineering metadata can differ only by tuple/list shape.
+        active_payload = _thaw_payload(active_draft.to_dict())
+        if snapshot.to_dict() != active_payload:
             raise ValueError(
                 "CommitNetworkCommand draft_network does not match "
                 "the current active DraftNetwork snapshot."
