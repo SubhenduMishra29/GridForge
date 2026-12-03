@@ -949,10 +949,11 @@ class ElectricalInsertionService:
         numeric_fields = {
             "voltage_kv", "rated_current_a", "operating_time", "presentation_x",
             "presentation_y", "r", "x", "b", "resistance_ohm", "reactance_ohm",
-            "shunt_susceptance_siemens", "zero_sequence_resistance_ohm",
+            "shunt_susceptance_siemens", "rated_voltage_kv", "rated_current_a",
+            "zero_sequence_resistance_ohm",
             "zero_sequence_reactance_ohm", "length_km", "r1_ohm_per_km",
             "x1_ohm_per_km", "b1_us_per_km", "r0_ohm_per_km",
-            "x0_ohm_per_km", "b0_us_per_km", "thermal_limit_mva", "impedance_base_mva",
+            "x0_ohm_per_km", "b0_us_per_km", "thermal_limit_mva", "rated_voltage_kv", "rated_current_a", "impedance_base_mva",
             "impedance_base_voltage_kv", "tap", "shift", "rate_mva",
             "primary_rated_current_a", "secondary_rated_current_a", "burden_va",
             "primary_voltage_kv", "secondary_voltage_v", "rated_primary_voltage_kv",
@@ -979,6 +980,19 @@ class ElectricalInsertionService:
                 invalid_values[field] = "must be finite"
             elif field in positive_fields and numeric <= 0.0:
                 invalid_values[field] = "must be greater than zero"
+
+        if equipment_type == "cable" and "conductor_count" in parameters:
+            conductor_count = parameters["conductor_count"]
+            if (
+                isinstance(conductor_count, bool)
+                or not isinstance(conductor_count, int)
+                or conductor_count < 1
+            ):
+                invalid_values["conductor_count"] = "must be a positive integer"
+
+        if equipment_type == "cable" and "in_service" in parameters:
+            if not isinstance(parameters["in_service"], bool):
+                invalid_values["in_service"] = "must be boolean"
 
         if equipment_type == "transformer":
             basis = parameters.get("impedance_basis")
