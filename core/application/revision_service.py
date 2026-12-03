@@ -35,6 +35,7 @@ class RevisionService:
         "network.commit_draft", "model.create_bus", "model.delete_bus", "model.create_line", "model.delete_line",
         "model.create_transformer", "model.delete_transformer",
         "model.create_cable", "model.delete_cable",
+        "model.replace_branch_model",
         "model.create_switch", "model.delete_switch",
         "model.open_switch", "model.close_switch",
         "model.put_switch_in_service", "model.take_switch_out_of_service",
