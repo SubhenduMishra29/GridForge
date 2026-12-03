@@ -265,10 +265,12 @@ class MouseEventAdapter:
             # endpoint are collapsed; different endpoints fail closed.
             unique_terminals = {}
             for hit in terminal_hits:
-                identity = (hit.equipment_id, hit.terminal_role, hit.terminal_id)
+                identity = (hit.equipment_id, hit.terminal_role)
                 unique_terminals.setdefault(identity, hit)
             if len(unique_terminals) != 1:
-                return CanvasHitTarget.none()
+                return CanvasHitTarget.ambiguous_terminals(
+                    tuple(unique_terminals.values())
+                )
             return next(iter(unique_terminals.values()))
 
         if not wire_hits:

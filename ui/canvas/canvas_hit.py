@@ -26,6 +26,7 @@ class CanvasHitKind(str, Enum):
     CONNECTION = "connection"
     SIMPLE_WIRE_SEGMENT = "simple_wire_segment"
     TERMINAL = "terminal"
+    AMBIGUOUS_TERMINALS = "ambiguous_terminals"
 
 @dataclass(frozen=True, slots=True)
 class CanvasHitTarget:
@@ -47,6 +48,7 @@ class CanvasHitTarget:
     equipment_id: str | None = None
     terminal_id: str | None = None
     terminal_role: str | None = None
+    terminal_candidates: tuple["CanvasHitTarget", ...] = ()
 
     @classmethod
     def none(cls) -> "CanvasHitTarget":
@@ -85,6 +87,29 @@ class CanvasHitTarget:
             equipment_id=equipment_id,
             terminal_id=terminal_id,
             terminal_role=terminal_role,
+        )
+
+    @classmethod
+    def ambiguous_terminals(cls, candidates: tuple["CanvasHitTarget", ...]) -> "CanvasHitTarget":
+        """Represent overlapping canonical terminals without choosing by z-order."""
+        normalized = tuple(candidates)
+        if len(normalized) < 2 or any(
+            not isinstance(candidate, cls)
+            or candidate.kind is not CanvasHitKind.TERMINAL
+            or candidate.terminal_kind != "equipment_terminal"
+            for candidate in normalized
+        ):
+            return cls.none()
+        identities = {
+            (candidate.equipment_id, candidate.terminal_role)
+            for candidate in normalized
+        }
+        if len(identities) < 2:
+            return normalized[0] if normalized else cls.none()
+        return cls(
+            kind=CanvasHitKind.AMBIGUOUS_TERMINALS,
+            terminal_kind="equipment_terminal",
+            terminal_candidates=normalized,
         )
 
     @classmethod
