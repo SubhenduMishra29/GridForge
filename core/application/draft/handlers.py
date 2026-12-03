@@ -428,30 +428,28 @@ class CommitNetworkHandler:
                 "CommitNetworkCommand activation_generation does not match the active project."
             )
 
-        draft_payload = _thaw_payload(payload["draft_network"])
-        snapshot = DraftNetwork.from_dict(
-            draft_payload,
-            project_id=project_id,
-            activation_generation=activation_generation,
-        )
-        if snapshot.to_dict() != draft_payload:
-            raise ValueError("CommitNetworkCommand draft_network payload is not canonical.")
-        # The command payload may have been captured before a later draft edit.
-        # Project/generation equality alone does not prove that the payload still
-        # represents the active authoring state. Refuse stale commits before any
-        # Core mutation or draft clearing can discard newer engineer edits.
-        active_payload = active_draft.to_dict()
-        snapshot_payload = snapshot.to_dict()
-        if snapshot_payload != active_payload:
-            differing_fields = tuple(
-                key for key in sorted(set(snapshot_payload) | set(active_payload))
-                if snapshot_payload.get(key) != active_payload.get(key)
-            )
+        expected_snapshot_id = payload.get("draft_snapshot_id")
+        expected_revision = payload.get("draft_revision")
+        if (
+            not isinstance(expected_snapshot_id, str)
+            or not expected_snapshot_id.strip()
+            or isinstance(expected_revision, bool)
+            or not isinstance(expected_revision, int)
+            or expected_revision < 0
+        ):
+            raise ValueError("CommitNetworkCommand requires a valid captured DraftNetwork version token.")
+        if active_draft.version_token != (expected_snapshot_id, expected_revision):
             raise ValueError(
-                "CommitNetworkCommand draft_network does not match "
-                "the current active DraftNetwork snapshot; differing fields: "
-                + ", ".join(differing_fields)
+                "CommitNetworkCommand DraftNetwork version token is stale; "
+                "the active document has changed since the commit was requested."
             )
+
+        # The Application-owned graph is authoritative. The command carries
+        # its immutable version token; commit the exact active object only when
+        # that token still matches. Do not rebuild a second graph from a
+        # serialized command payload, which can normalize presentation data
+        # differently and create a false stale-content mismatch.
+        snapshot = active_draft
         if not snapshot.equipment and not snapshot.connections:
             raise ValueError(
                 "DraftNetwork commit is empty; add equipment or connections before committing."
