@@ -170,12 +170,16 @@ def _application_for_project(project_id: str, *, symbol_factory=None):
 
 def _commit(app, draft: DraftNetwork):
     app.set_draft_network(draft)
+    document_id = app.presentation.document_id
+    # set_draft_network installs an Application-owned copy and invalidates
+    # caller-held snapshot tokens. Commit only the authoritative captured copy.
+    active_draft = app.capture_draft_network_snapshot(document_id)
     return app.execute(
         CommitNetworkCommand(
-            project_id=draft.project_id,
-            activation_generation=draft.activation_generation,
-            draft_network=draft.to_dict(),
-            document_id=app.presentation.document_id,
+            project_id=active_draft.project_id,
+            activation_generation=active_draft.activation_generation,
+            draft_network=active_draft.to_dict(),
+            document_id=document_id,
         )
     )
 
@@ -410,10 +414,11 @@ def _commit_with_sld(draft: DraftNetwork):
             activation_generation=app.project_lifecycle.activation_generation,
         )
     app.set_draft_network(draft)
+    active_draft = app.capture_draft_network_snapshot(document.document_id)
     result = app.execute(CommitNetworkCommand(
-        project_id=draft.project_id,
-        activation_generation=draft.activation_generation,
-        draft_network=draft.to_dict(),
+        project_id=active_draft.project_id,
+        activation_generation=active_draft.activation_generation,
+        draft_network=active_draft.to_dict(),
         document_id=document.document_id,
     ))
     return app, result, document
@@ -543,7 +548,10 @@ def test_commit_rejects_stale_snapshot_without_discarding_newer_draft_changes():
 
 def test_application_draft_network_exposes_only_detached_snapshots():
     app = _application_for_project("project-detached-draft")
-    supplied = DraftNetwork("project-detached-draft", 1)
+    supplied = DraftNetwork(
+        "project-detached-draft",
+        app.project_lifecycle.activation_generation,
+    )
     supplied.add_equipment(_bus("b1"))
     app.set_draft_network(supplied)
 
