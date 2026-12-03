@@ -11168,6 +11168,7 @@ Still outstanding:
 - Verify SLD projection rollback, command rollback, undo/redo, save/reopen,
   study integration and actual Qt GUI endpoint selection/phase arrangement.
 - Add and execute targeted regression coverage only after source reconciliation.
+- Physical secondary wiring, relay input binding and protection ownership are not implemented by this tranche; keep them in the separate instrumentation/protection lifecycle workstream.
 - Issue #1384 remains OPEN; this branch is not feature-complete or accepted.
 
 Verification:
