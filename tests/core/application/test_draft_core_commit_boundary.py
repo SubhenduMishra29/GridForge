@@ -177,11 +177,12 @@ def _activate_test_document(app, draft: DraftNetwork):
 def _commit(app, draft: DraftNetwork):
     document = _activate_test_document(app, draft)
     app.set_draft_network(draft)
+    active_snapshot = app.read_draft_network_snapshot(document.document_id)
     return app.execute(
         CommitNetworkCommand(
             project_id=draft.project_id,
             activation_generation=draft.activation_generation,
-            draft_network=draft.to_dict(),
+            draft_network=active_snapshot["draft_network"],
             document_id=document.document_id,
         )
     )
@@ -329,6 +330,7 @@ def test_commit_rejects_core_identity_collision_before_mutation():
 
     # Establish the exact deterministic Core identity expected from the
     # Application commit mapping without using a UI-created Core object.
+    document = _activate_test_document(app, draft)
     app.execute(
         __import__("core.application.commands.model_commands", fromlist=["CreateBusCommand"]).CreateBusCommand(
             bus_id="bus-b1",
@@ -336,9 +338,16 @@ def test_commit_rejects_core_identity_collision_before_mutation():
             frequency_hz=50.0,
         )
     )
+    app.set_draft_network(draft)
+    active_snapshot = app.read_draft_network_snapshot(document.document_id)
 
     with pytest.raises(Exception):
-        _commit(app, draft)
+        app.execute(CommitNetworkCommand(
+            project_id=draft.project_id,
+            activation_generation=draft.activation_generation,
+            draft_network=active_snapshot["draft_network"],
+            document_id=document.document_id,
+        ))
 
     assert len(app.draft_network.equipment) == 1
     assert len(app.read_network().elements) == 1
@@ -405,10 +414,11 @@ def _commit_with_sld(draft: DraftNetwork):
     app = create_application(Network())
     document = _activate_test_document(app, draft)
     app.set_draft_network(draft)
+    active_snapshot = app.read_draft_network_snapshot(document.document_id)
     result = app.execute(CommitNetworkCommand(
         project_id=draft.project_id,
         activation_generation=draft.activation_generation,
-        draft_network=draft.to_dict(),
+        draft_network=active_snapshot["draft_network"],
         document_id=document.document_id,
     ))
     return app, result, document
@@ -514,7 +524,7 @@ def test_commit_rejects_stale_snapshot_without_discarding_newer_draft_changes():
     draft.add_equipment(_bus("b1"))
     document = _activate_test_document(app, draft)
     app.set_draft_network(draft)
-    stale_payload = draft.to_dict()
+    stale_payload = app.read_draft_network_snapshot(document.document_id)["draft_network"]
 
     # Model a later, valid Application-owned authoring command after the
     # original commit snapshot was captured.
