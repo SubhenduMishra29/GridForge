@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 from core.application.bootstrap import create_application
+from core.application.errors import ExecutionError
 from core.application.commands.draft_commands import (
     AddDraftEquipmentCommand,
     CommitNetworkCommand,
@@ -155,6 +156,7 @@ def _activate_test_document(app, draft: DraftNetwork):
         symbol_presentation_factory=lambda element_type: {
             "symbol_id": f"test-symbol-{element_type}",
             "definition_id": f"test-definition-{element_type}",
+            "standard_reference_id": f"test-standard-{element_type}",
         },
     ))
     app.configure_project_presentation_contract(
