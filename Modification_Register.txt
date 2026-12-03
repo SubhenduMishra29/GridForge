@@ -11236,3 +11236,40 @@ Verification boundary:
 - Source signature and call-site inspected; correction committed to main.
 - CI/runtime verification is pending. No persistence or SLD acceptance is
   claimed until the affected regression suites pass.
+
+
+======================================================================
+GridForge V2 — Reject stale SLD endpoint snapshots during electrical insertion
+Date: 2026-12-03
+Branch: sld/interactive-reconnect-foundation
+
+Finding:
+- ElectricalInsertionTool captures the selected SLD connection's canonical
+  source/target endpoint descriptors and forwards them with the exact route
+  snapshot.
+- ElectricalInsertionService previously checked the Core connection ID and
+  SLD presentation ID but did not compare the captured endpoint descriptors
+  with the current Core Simple Wire endpoints. A stale projection could
+  therefore target a relationship whose endpoints had changed while retaining
+  the same connection identity.
+
+Correction:
+- Added a headless Application-side identity comparison for Bus attachment
+  endpoints and equipment-terminal endpoints.
+- Before any equipment creation, terminal connection, or topology mutation,
+  insertion now requires the SLD source descriptor to match Core endpoint_a
+  and the SLD target descriptor to match Core endpoint_b.
+- Renderer-only SLD node IDs and terminal_point_id remain excluded from
+  electrical identity. Bus attachment IDs and equipment terminal roles remain
+  mandatory.
+- A mismatch fails closed with INSERTION_ROUTE_ENDPOINT_STALE and asks the
+  engineer to refresh the SLD before retrying.
+- Added focused source-level regression cases for matching/mismatching Bus
+  attachment identities and equipment terminal roles.
+
+Verification boundary:
+- Source changes and GitHub fetch-back only.
+- No tests, imports, CI, Qt runtime, GUI, transaction, undo/redo, or save/reopen
+  execution performed, as requested.
+- PR #1487 remains draft/open and unmerged. No issue closed.
+======================================================================
