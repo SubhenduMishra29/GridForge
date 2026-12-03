@@ -110,9 +110,11 @@ from .selection_commands import (
 
 from .draft_commands import (
     UPDATE_DRAFT_CONNECTION_ROUTE,
+    REASSIGN_DRAFT_CONNECTION_ENDPOINTS,
     PASTE_DRAFT_SELECTION,
     PasteDraftSelectionCommand,
     UpdateDraftConnectionRouteCommand,
+    ReassignDraftConnectionEndpointsCommand,
 )
 
 __all__ = [name for name in globals() if not name.startswith("_")]
