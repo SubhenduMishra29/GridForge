@@ -98,3 +98,49 @@ def test_route_endpoint_snapshot_rejects_different_terminal_role():
     }
     assert not ElectricalInsertionService._route_endpoint_matches_core(descriptor, endpoint)
 
+def test_shunt_attachment_command_requires_two_distinct_canonical_endpoints():
+    from core.application.commands.insertion_commands import AttachShuntInstrumentCommand
+    from core.model import EndpointReference
+
+    endpoint_a = EndpointReference.bus("BUS-001", "attachment-1")
+    endpoint_b = EndpointReference.bus("BUS-002", "attachment-1")
+    command = AttachShuntInstrumentCommand(
+        equipment_type="potential_transformer",
+        equipment_id="PT-101",
+        endpoint_a=endpoint_a,
+        endpoint_b=endpoint_b,
+        creation_parameters={"primary_voltage_kv": 11.0},
+        presentation_position=(120.0, 80.0),
+    )
+    assert command.payload["endpoint_a"] is endpoint_a
+    assert command.payload["endpoint_b"] is endpoint_b
+    assert "connection_id" not in command.payload
+    assert command.payload["presentation_position"] == (120.0, 80.0)
+
+
+def test_shunt_attachment_command_rejects_same_endpoint():
+    from core.application.commands.insertion_commands import AttachShuntInstrumentCommand
+    from core.model import EndpointReference
+
+    endpoint = EndpointReference.bus("BUS-001", "attachment-1")
+    with pytest.raises(ValueError, match="two distinct"):
+        AttachShuntInstrumentCommand(
+            equipment_type="cvt",
+            equipment_id="CVT-101",
+            endpoint_a=endpoint,
+            endpoint_b=endpoint,
+        )
+
+
+def test_shunt_attachment_command_rejects_series_equipment():
+    from core.application.commands.insertion_commands import AttachShuntInstrumentCommand
+    from core.model import EndpointReference
+
+    with pytest.raises(ValueError, match="PT or CVT"):
+        AttachShuntInstrumentCommand(
+            equipment_type="breaker",
+            equipment_id="CB-101",
+            endpoint_a=EndpointReference.bus("BUS-001", "attachment-1"),
+            endpoint_b=EndpointReference.bus("BUS-002", "attachment-1"),
+        )
+
