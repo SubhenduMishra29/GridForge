@@ -502,6 +502,16 @@ class DraftNetwork:
         self._validate_endpoint(connection.target, connection_id=connection.connection_id, network=network)
         if connection.source == connection.target:
             raise ValueError(f"{connection.connection_id}: self-connection is invalid.")
+        if (
+            connection.source.is_terminal
+            and connection.target.is_terminal
+            and connection.source.scope == connection.target.scope
+            and connection.source.object_id == connection.target.object_id
+            and connection.source.equipment_type == connection.target.equipment_type
+        ):
+            raise ValueError(
+                f"{connection.connection_id}: a Simple Wire cannot connect two terminals on the same equipment."
+            )
 
         # Reuse the canonical Core electrical-domain policy during draft
         # preflight; never wait until commit to reject measurement-secondary
