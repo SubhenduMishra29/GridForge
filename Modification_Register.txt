@@ -11200,6 +11200,9 @@ Remaining before acceptance:
   Shift-gating regression source.
 - Added the explicit generic BR icon glyph for the internal branch-replacement
   interaction; it is not an equipment symbol or palette item.
+- Kept Core/SLD association validation focused on electrical endpoint identity:
+  optional terminal_point_id anchors are presentation references and no longer
+  cause a false Core Simple-Wire mismatch during save/reopen validation.
 - Corrected the SLD endpoint persistence contract to accept the optional
   canonical terminal_point_id already defined by SLDEndpoint. SLD connection
   undo now permits a previously unresolved presentation anchor to be enriched
