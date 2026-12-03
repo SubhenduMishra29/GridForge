@@ -22,7 +22,12 @@ from ..commands.measurement_commands import (
     CreateCurrentTransformerCommand,
 )
 from ..commands.pt_commands import CreatePTCommand
-from ..commands.model_commands import CreateDisconnectorCommand, CreateTransformerCommand
+from ..commands.model_commands import (
+    CreateCableCommand,
+    CreateDisconnectorCommand,
+    CreateLineCommand,
+    CreateTransformerCommand,
+)
 from ..commands.simple_wire_commands import CreateSimpleWireConnectionCommand, RemoveSimpleWireConnectionCommand
 from ..errors import ValidationError
 from ..endpoint_resolver import EndpointResolver
@@ -47,6 +52,18 @@ _CREATION_ALLOWED_FIELDS: dict[str, frozenset[str]] = {
         "impedance_base_voltage_kv", "tap", "shift", "name", "rate_mva",
         "presentation_x", "presentation_y",
     }),
+    "line": frozenset({
+        "name", "resistance_ohm", "reactance_ohm", "shunt_susceptance_siemens",
+        "zero_sequence_resistance_ohm", "zero_sequence_reactance_ohm",
+        "conductor_system", "rate_mva", "presentation_x", "presentation_y",
+    }),
+    "cable": frozenset({
+        "name", "length_km", "rated_voltage_kv", "rated_current_a",
+        "r1_ohm_per_km", "x1_ohm_per_km", "b1_us_per_km",
+        "r0_ohm_per_km", "x0_ohm_per_km", "b0_us_per_km",
+        "thermal_limit_mva", "conductor_count", "in_service",
+        "conductor_system", "presentation_x", "presentation_y",
+    }),
     "current_transformer": frozenset({
         "name", "primary_rated_current_a", "secondary_rated_current_a", "burden_va",
         "accuracy_class", "frequency_hz", "polarity", "in_service",
@@ -68,6 +85,8 @@ _CREATION_REQUIRED_FIELDS: dict[str, tuple[str, ...]] = {
     "breaker": (),
     "disconnector": ("voltage_kv", "rated_current_a"),
     "transformer": ("r", "x", "impedance_basis", "impedance_base_voltage_kv"),
+    "line": ("resistance_ohm", "reactance_ohm"),
+    "cable": ("length_km", "r1_ohm_per_km", "x1_ohm_per_km"),
     "current_transformer": (),
     "potential_transformer": (),
     "cvt": (),
@@ -278,6 +297,8 @@ class ElectricalInsertionService:
                 "breaker": "Breaker",
                 "disconnector": "Disconnector",
                 "transformer": "Transformer",
+                "line": "Line",
+                "cable": "Cable",
                 "current_transformer": "CurrentTransformer",
                 "potential_transformer": "PT",
                 "cvt": "CapacitiveVoltageTransformer",
@@ -927,7 +948,11 @@ class ElectricalInsertionService:
 
         numeric_fields = {
             "voltage_kv", "rated_current_a", "operating_time", "presentation_x",
-            "presentation_y", "r", "x", "b", "impedance_base_mva",
+            "presentation_y", "r", "x", "b", "resistance_ohm", "reactance_ohm",
+            "shunt_susceptance_siemens", "zero_sequence_resistance_ohm",
+            "zero_sequence_reactance_ohm", "length_km", "r1_ohm_per_km",
+            "x1_ohm_per_km", "b1_us_per_km", "r0_ohm_per_km",
+            "x0_ohm_per_km", "b0_us_per_km", "thermal_limit_mva", "impedance_base_mva",
             "impedance_base_voltage_kv", "tap", "shift", "rate_mva",
             "primary_rated_current_a", "secondary_rated_current_a", "burden_va",
             "primary_voltage_kv", "secondary_voltage_v", "rated_primary_voltage_kv",
@@ -935,7 +960,8 @@ class ElectricalInsertionService:
             "frequency_hz", "current_a", "interrupting_ka",
         }
         positive_fields = {
-            "voltage_kv", "rated_current_a", "operating_time", "impedance_base_mva",
+            "voltage_kv", "rated_current_a", "operating_time", "length_km",
+            "impedance_base_mva",
             "impedance_base_voltage_kv", "tap", "rate_mva",
             "primary_rated_current_a", "secondary_rated_current_a", "burden_va",
             "primary_voltage_kv", "secondary_voltage_v", "rated_primary_voltage_kv",
@@ -1008,6 +1034,10 @@ class ElectricalInsertionService:
                 disconnector_id=equipment_id,
                 **common,
             )
+        if equipment_type == "line":
+            return CreateLineCommand(line_id=equipment_id, **common)
+        if equipment_type == "cable":
+            return CreateCableCommand(cable_id=equipment_id, **common)
         if equipment_type == "transformer":
             return CreateTransformerCommand(
                 transformer_id=equipment_id,
