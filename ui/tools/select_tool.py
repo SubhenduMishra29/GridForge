@@ -180,7 +180,7 @@ class SelectTool(ToolBase):
         return True
 
     def on_mouse_double_click(self, event: Any) -> bool:
-        """Insert a route bend on a draft wire without committing Core topology."""
+        """Insert a route bend on a draft Simple Wire without committing Core topology."""
         self._ensure_active()
         hit = self._event_presentation_hit(event)
         if hit.kind != CanvasHitKind.SIMPLE_WIRE_SEGMENT or hit.closest_point is None:
@@ -501,7 +501,7 @@ class SelectTool(ToolBase):
                 None,
             )
             if not isinstance(current, dict):
-                raise KeyError(f"Draft wire {connection_id!r} no longer exists.")
+                raise KeyError(f"Draft Simple Wire {connection_id!r} no longer exists.")
             source = DraftEndpointReference.from_value(current["source"])
             target = DraftEndpointReference.from_value(current["target"])
             old_endpoint = source if self._reconnect_end == "source" else target
@@ -519,12 +519,12 @@ class SelectTool(ToolBase):
             )
             result = self.execute_command(command)
             if not getattr(result, "success", False):
-                raise RuntimeError(getattr(result, "message", "Application rejected draft wire reconnect."))
+                raise RuntimeError(getattr(result, "message", "Application rejected draft Simple Wire reconnect."))
         except (ApplicationError, KeyError, RuntimeError, TypeError, ValueError) as exc:
             self._report_reconnect_status(f"Reconnect not committed: {exc}")
             return False
         self._clear_draft_wire_reconnect_preview()
-        self._report_reconnect_status(f"Draft wire {connection_id} reconnected; the opposite endpoint and route were preserved.")
+        self._report_reconnect_status(f"Draft Simple Wire {connection_id} reconnected; the opposite endpoint and route were preserved.")
         self._reconnect_armed = False
         self._reconnect_end = None
         self._selected_draft_wire_hit = None
