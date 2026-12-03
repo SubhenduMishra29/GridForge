@@ -84,25 +84,68 @@ class EquipmentTerminalMarkerItem(QGraphicsEllipseItem):
     """Selectable presentation marker for one canonical equipment terminal."""
 
     def __init__(self, equipment_id: Any, terminal: Any, anchor: tuple[float, float], parent: QGraphicsItem) -> None:
-        terminal_id = str(terminal.terminal_id)
-        terminal_role = str(terminal.terminal_name)
-        identity = f"__gf_equipment_terminal__:{equipment_id}:{terminal_id}"
-        super().__init__(-3.0, -3.0, 6.0, 6.0, parent)
-        self.object_id = identity
-        self.terminal_selection_kind = "equipment_terminal"
         self.equipment_id = str(equipment_id)
-        self.terminal_id = terminal_id
-        self.terminal_role = terminal_role
+        self.terminal_id = str(terminal.terminal_id)
+        self.terminal_role = str(terminal.terminal_name)
+        if not self.equipment_id or not self.terminal_role:
+            raise ValueError("Equipment terminal marker requires canonical equipment and terminal-role identity.")
+        # Selection identity is the canonical endpoint pair. Never select a
+        # geometry-derived or marker-generated terminal identifier.
+        self.object_id = (self.equipment_id, self.terminal_role)
+        super().__init__(-3.0, -3.0, 6.0, 6.0, parent)
+        self.terminal_selection_kind = "equipment_terminal"
+        self._interaction_state = "normal"
         self.setPos(float(anchor[0]), float(anchor[1]))
-        self.setBrush(QBrush(Qt.GlobalColor.white))
-        self.setPen(QPen(Qt.GlobalColor.darkBlue, 1.4))
         self.setZValue(5.0)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, True)
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsFocusable, True)
         # Keep the marker's pointer target legible at every canvas zoom level.
         self.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresTransformations, True)
+        self.setAcceptHoverEvents(True)
         self.setAcceptedMouseButtons(Qt.MouseButton.LeftButton)
         self.setToolTip(f"{self.equipment_id} — terminal {self.terminal_role} [{self.terminal_id}]")
+        self._refresh_appearance()
+
+    def set_interaction_state(self, state: str) -> None:
+        """Project transient wire/selection feedback without changing endpoint identity."""
+        allowed = {"normal", "hover", "selected", "source", "valid_target", "invalid_target", "ambiguous"}
+        if state not in allowed:
+            raise ValueError(f"Unsupported terminal marker state: {state!r}.")
+        self._interaction_state = state
+        self._refresh_appearance()
+
+    def _refresh_appearance(self) -> None:
+        state = "selected" if self.isSelected() and self._interaction_state in {"normal", "hover"} else self._interaction_state
+        styles = {
+            "normal": (Qt.GlobalColor.white, Qt.GlobalColor.darkBlue, 1.4),
+            "hover": (Qt.GlobalColor.cyan, Qt.GlobalColor.darkBlue, 1.8),
+            "selected": (Qt.GlobalColor.yellow, Qt.GlobalColor.darkBlue, 2.0),
+            "source": (Qt.GlobalColor.blue, Qt.GlobalColor.darkBlue, 2.0),
+            "valid_target": (Qt.GlobalColor.green, Qt.GlobalColor.darkGreen, 2.0),
+            "invalid_target": (Qt.GlobalColor.red, Qt.GlobalColor.darkRed, 2.0),
+            "ambiguous": (Qt.GlobalColor.yellow, Qt.GlobalColor.darkRed, 2.0),
+        }
+        fill, outline, width = styles[state]
+        self.setBrush(QBrush(fill))
+        self.setPen(QPen(outline, width))
+
+    def itemChange(self, change: Any, value: Any) -> Any:
+        result = super().itemChange(change, value)
+        if change == QGraphicsItem.GraphicsItemChange.ItemSelectedHasChanged:
+            self._refresh_appearance()
+        return result
+
+    def hoverEnterEvent(self, event: Any) -> None:
+        if self._interaction_state == "normal":
+            self._interaction_state = "hover"
+            self._refresh_appearance()
+        super().hoverEnterEvent(event)
+
+    def hoverLeaveEvent(self, event: Any) -> None:
+        if self._interaction_state == "hover":
+            self._interaction_state = "normal"
+            self._refresh_appearance()
+        super().hoverLeaveEvent(event)
 
 class EquipmentItem(BaseItem):
     """Presentation-only graphics projection for one canonical SLD symbol."""
