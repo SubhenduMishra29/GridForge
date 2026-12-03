@@ -256,7 +256,19 @@ class ShuntInstrumentAttachmentTool(ToolBase):
             except (TypeError, ValueError, KeyError):
                 pass
         pen = visual_pen("connection", VisualState.PREVIEW, width=2.2)
-        for start, end in ((first, center), (center, second)):
+        if definition is not None:
+            try:
+                anchor_a = definition.get_terminal_anchor(roles[0])
+                anchor_b = definition.get_terminal_anchor(roles[1])
+                lead_ends = (
+                    (first, (center[0] + float(anchor_a[0]), center[1] + float(anchor_a[1]))),
+                    (second, (center[0] + float(anchor_b[0]), center[1] + float(anchor_b[1]))),
+                )
+            except (KeyError, TypeError, ValueError):
+                lead_ends = ((first, center), (second, center))
+        else:
+            lead_ends = ((first, center), (second, center))
+        for start, end in lead_ends:
             line = QGraphicsLineItem(QLineF(QPointF(*start), QPointF(*end)))
             line.setPen(pen)
             line.setOpacity(0.65)
