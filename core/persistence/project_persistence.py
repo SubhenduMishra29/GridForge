@@ -921,6 +921,7 @@ class ProjectPersistenceService:
                     f"MeasurementChannel '{channel_id}'."
                 )
 
+    @staticmethod
     def _validate_temperature_instrument_channels(
         inventory: TemperatureInstrumentInventory,
         measurement_definitions: Sequence[Mapping[str, Any]],
