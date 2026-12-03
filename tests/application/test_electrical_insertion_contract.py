@@ -8,6 +8,15 @@ from core.application.services.insertion_contract import INSERTION_CONTRACTS
 from core.application.transaction import Transaction
 from core.application.commands.insertion_commands import AttachVoltageInstrumentShuntCommand, PrimaryConnectionArrangement
 from core.model.endpoint_reference import EndpointReference
+from core.application.bootstrap import create_application
+from core.model import Bus
+from core.network import (
+    Network,
+    PhaseDomainConductorNode,
+    PhaseDomainNodeKind,
+    SimpleWireConnection,
+    TopologyEndpointReference,
+)
 
 
 @pytest.mark.parametrize("equipment_type", ("potential_transformer", "cvt"))
@@ -248,3 +257,95 @@ def test_pt_cvt_primary_mapping_rejects_wrong_bus_attachment_even_when_bus_has_p
             conductor_role_b="B",
         )
     assert error.value.code == "SHUNT_PRIMARY_PHASE_MAPPING_INVALID"
+
+def _network_with_phase_endpoints():
+    network = Network()
+    for bus_id in ("BUS-1", "BUS-2", "BUS-3", "BUS-4"):
+        network.add_bus(Bus(bus_id, nominal_voltage_kv=11.0))
+    endpoint_a = EndpointReference.bus("BUS-1", "attachment-A")
+    endpoint_b = EndpointReference.bus("BUS-2", "attachment-B")
+    network.add_phase_domain_node(PhaseDomainConductorNode(
+        node_id="BUS-1-A",
+        kind=PhaseDomainNodeKind.BUS_CONDUCTOR,
+        conductor_role="A",
+        conductor_id="BUS-1:A",
+        bus_id="BUS-1",
+        topology_reference=TopologyEndpointReference.from_bus(endpoint_a),
+    ))
+    network.add_phase_domain_node(PhaseDomainConductorNode(
+        node_id="BUS-2-B",
+        kind=PhaseDomainNodeKind.BUS_CONDUCTOR,
+        conductor_role="B",
+        conductor_id="BUS-2:B",
+        bus_id="BUS-2",
+        topology_reference=TopologyEndpointReference.from_bus(endpoint_b),
+    ))
+    feeder_a = TopologyEndpointReference.from_bus(
+        EndpointReference.bus("BUS-3", "feeder-A")
+    )
+    feeder_b = TopologyEndpointReference.from_bus(
+        EndpointReference.bus("BUS-4", "feeder-B")
+    )
+    network.add_simple_wire_connection(SimpleWireConnection(
+        "EXISTING-FEEDER",
+        feeder_a,
+        feeder_b,
+    ))
+    return network, endpoint_a, endpoint_b
+
+
+@pytest.mark.parametrize(
+    ("equipment_type", "equipment_id", "creation_parameters"),
+    (
+        (
+            "potential_transformer",
+            "PT-SHUNT-INTEGRATION",
+            {"primary_voltage_kv": 11.0, "secondary_voltage_v": 110.0},
+        ),
+        (
+            "cvt",
+            "CVT-SHUNT-INTEGRATION",
+            {
+                "rated_primary_voltage_kv": 11.0,
+                "rated_secondary_voltage_v": 110.0,
+                "frequency_hz": 50.0,
+                "polarity": "NORMAL",
+            },
+        ),
+    ),
+)
+def test_pt_cvt_shunt_attachment_commits_two_independent_leads_without_splitting_feeder(
+    equipment_type, equipment_id, creation_parameters
+):
+    network, endpoint_a, endpoint_b = _network_with_phase_endpoints()
+    app = create_application(network)
+    command = AttachVoltageInstrumentShuntCommand(
+        equipment_type=equipment_type,
+        equipment_id=equipment_id,
+        primary_endpoint_a=endpoint_a,
+        primary_endpoint_b=endpoint_b,
+        insertion_position=(100.0, 120.0),
+        creation_parameters=creation_parameters,
+        primary_connection_arrangement=PrimaryConnectionArrangement.PHASE_TO_PHASE,
+        primary_conductor_role_a="A",
+        primary_conductor_role_b="B",
+    )
+
+    result = app.execute(command)
+
+    assert result.success, result.message
+    assert network.get_by_identity(equipment_id) is result.value
+    assert network.connectivity.contains("EXISTING-FEEDER")
+    assert network.connectivity.contains(f"SHUNT-{command.command_id.hex}-A")
+    assert network.connectivity.contains(f"SHUNT-{command.command_id.hex}-B")
+    assert len(network.connectivity.connections_for_endpoint(
+        TopologyEndpointReference.from_bus(endpoint_a)
+    )) == 1
+    assert len(network.connectivity.connections_for_endpoint(
+        TopologyEndpointReference.from_bus(endpoint_b)
+    )) == 1
+    association = VoltageInstrumentMeasurementAssociationResolver(network).resolve(equipment_id)
+    assert association.primary_a_conductor_role == "A"
+    assert association.primary_b_conductor_role == "B"
+    assert association.primary_connection_arrangement == "PHASE_TO_PHASE"
+
