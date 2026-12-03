@@ -973,6 +973,7 @@ class GraphicsView(QGraphicsView):
     def mouseMoveEvent(self, event: Any) -> None:
         navigation = self.navigation_controller
         if navigation is not None and navigation.is_panning:
+            self._update_terminal_ambiguity_tooltip(CanvasHitTarget.none())
             navigation.update_pan(self._event_viewport_position(event))
             event.accept()
             self._refresh_contextual_tool_strip()
@@ -1007,9 +1008,13 @@ class GraphicsView(QGraphicsView):
                 self._update_terminal_ambiguity_tooltip(
                     semantic_event.presentation_hit
                 )
+            else:
+                self._update_terminal_ambiguity_tooltip(CanvasHitTarget.none())
             if self.interaction_manager.mouse_move(semantic_event):
                 self._refresh_contextual_tool_strip()
                 return
+        else:
+            self._update_terminal_ambiguity_tooltip(CanvasHitTarget.none())
         super().mouseMoveEvent(event)
         self._refresh_contextual_tool_strip()
 
