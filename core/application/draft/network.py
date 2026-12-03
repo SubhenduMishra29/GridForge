@@ -475,13 +475,16 @@ class DraftNetwork:
         connection: DraftConnection,
         *,
         replacing_connection_id: str | None = None,
+        allow_endpoint_reassignment: bool = False,
         network: Any | None = None,
     ) -> None:
         """Validate a candidate without changing draft state or transaction history.
 
-        ``replacing_connection_id`` permits an immutable route replacement while
-        retaining the existing connection identity and endpoint pair. All other
-        connections remain subject to duplicate-ID and duplicate-pair checks.
+        ``replacing_connection_id`` permits an immutable replacement of an
+        existing connection. Route edits retain the endpoint pair; the explicit
+        ``allow_endpoint_reassignment`` path may change endpoints but must retain
+        the connection identity, kind, layer and route. All other connections
+        remain subject to duplicate-ID and duplicate-pair checks.
         """
         existing = self._connections.get(connection.connection_id)
         if existing is not None and connection.connection_id != replacing_connection_id:
@@ -489,13 +492,16 @@ class DraftNetwork:
         if replacing_connection_id is not None:
             if replacing_connection_id != connection.connection_id or existing is None:
                 raise ValueError("Draft route replacement must target its existing connection identity.")
-            if (
-                existing.source != connection.source
-                or existing.target != connection.target
-                or existing.connection_kind != connection.connection_kind
-            ):
+            if existing.connection_kind != connection.connection_kind:
+                raise ValueError("Draft connection replacement cannot change connection kind.")
+            if allow_endpoint_reassignment:
+                if existing.layer_id != connection.layer_id or dict(existing.route) != dict(connection.route):
+                    raise ValueError(
+                        "Draft endpoint reassignment must preserve the existing layer and route geometry."
+                    )
+            elif existing.source != connection.source or existing.target != connection.target:
                 raise ValueError(
-                    "Draft route replacement cannot change connection endpoints or kind."
+                    "Draft route replacement cannot change connection endpoints."
                 )
         if connection.connection_kind != "simple_wire":
             raise ValueError("Only simple_wire DraftConnection is supported by the canonical authoring contract.")
@@ -562,6 +568,42 @@ class DraftNetwork:
         self.validation_state = {}
         self._mark_changed()
         return updated
+
+    def reassign_connection_endpoints(
+        self,
+        connection_id: str,
+        *,
+        source: DraftEndpointReference | Mapping[str, Any] | None = None,
+        target: DraftEndpointReference | Mapping[str, Any] | None = None,
+        network: Any | None = None,
+    ) -> DraftConnection:
+        """Replace selected endpoint identities while preserving route and connection identity."""
+        current = self._connections.get(connection_id)
+        if current is None:
+            raise KeyError(f"Unknown draft connection: {connection_id}")
+        if source is None and target is None:
+            raise ValueError("At least one replacement endpoint is required.")
+        replacement = DraftConnection(
+            connection_id=current.connection_id,
+            source=current.source if source is None else DraftEndpointReference.from_value(source),
+            target=current.target if target is None else DraftEndpointReference.from_value(target),
+            connection_kind=current.connection_kind,
+            route=dict(current.route),
+            validation_state={},
+            layer_id=current.layer_id,
+        )
+        self.validate_connection_candidate(
+            replacement,
+            replacing_connection_id=connection_id,
+            allow_endpoint_reassignment=True,
+            network=network,
+        )
+        # The original immutable object remains untouched until every endpoint,
+        # compatibility and duplicate-pair check has succeeded.
+        self._connections[connection_id] = replacement
+        self.validation_state = {}
+        self._mark_changed()
+        return replacement
 
     def remove_connection(self, connection_id: str) -> DraftConnection:
         connection = self._connections.pop(connection_id)
