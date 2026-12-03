@@ -439,7 +439,11 @@ def _route() -> dict:
 
 def _commit_with_sld(draft: DraftNetwork):
     app = create_application(Network())
-    document = SLDDocument("route:sld", project_id=draft.project_id)
+    # create_application owns a fresh project identity; scope the draft and
+    # its presentation to that same active project before authoring/commit.
+    project_id = app.project_lifecycle.context.project_id
+    draft.project_id = project_id
+    document = SLDDocument("route:sld", project_id=project_id)
     app.project_lifecycle.activate_presentation(document)
     app.attach_sld_service(SLDService(
         document,
