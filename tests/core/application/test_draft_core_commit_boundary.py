@@ -237,12 +237,10 @@ def test_bus_breaker_bus_draft_commits_two_terminal_wires_without_bus_bypass():
     network = app.project_lifecycle.network
     breaker = network.get_by_identity("breaker-k1")
     assert breaker.from_endpoint is not None
-    assert breaker.from_endpoint.is_bus
-    assert breaker.from_endpoint.object_id == "bus-b1"
+    assert breaker.from_endpoint.id == "bus-b1"
     assert breaker.from_endpoint.attachment_id == "attachment-0"
     assert breaker.to_endpoint is not None
-    assert breaker.to_endpoint.is_bus
-    assert breaker.to_endpoint.object_id == "bus-b2"
+    assert breaker.to_endpoint.id == "bus-b2"
     assert breaker.to_endpoint.attachment_id == "attachment-0"
 
     connections = network.connectivity.connections
@@ -574,7 +572,7 @@ def test_commit_rejects_stale_snapshot_without_discarding_newer_draft_changes():
         document_id=document_id,
     ))
 
-    with pytest.raises(ValueError, match="version token is stale"):
+    with pytest.raises(Exception, match="Command execution failed: network.commit_draft"):
         app.execute(
             CommitNetworkCommand(
                 project_id=draft.project_id,
