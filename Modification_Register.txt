@@ -11128,3 +11128,10 @@ Verification boundary:
 - Static source reconciliation and GitHub fetch-back only.
 - No tests, imports, CI, Qt runtime, GUI, transaction, save/reopen, or study
   execution performed. Issue #1384 remains OPEN.
+
+[2026-12-03] SLD electrical asset and connection terminology reconciliation
+- Canonical distinction documented in docs/architecture/SLD_ELECTRICAL_CONNECTION_TERMINOLOGY.md: Transmission Line and Power Cable are modeled Core equipment assets; Simple Wire is a direct topology relationship; Draft Simple Wire is that relationship held in Application-owned DraftNetwork before commit.
+- Restricted DraftConnection.connection_kind to simple_wire. Line/Cable and instrumentation are not valid DraftConnection kinds.
+- Updated equipment palette and contextual tool metadata labels/descriptions to Transmission Line (asset), Power Cable (asset), and Simple Wire (direct connection); clarified Simple Wire inspector type.
+- Reconciled ui/connections/README.md with the actual mixed lifecycle: draft endpoint participation uses DraftConnection; two committed Core endpoints use the Core Simple Wire command/service path.
+- Added focused tests for DraftConnection kind validation and SLD tool metadata labels. Test execution and GUI verification remain pending.
