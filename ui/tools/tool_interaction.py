@@ -16,7 +16,7 @@ between ToolManager and ToolBase.\n\nToolInteraction represents one continuous i
         pointer press -> preview -> commit/cancel
 
     WireTool
-        first electrical endpoint -> preview -> second endpoint -> Simple Wire command
+        first electrical endpoint -> preview -> second endpoint -> Application command (Core or Draft according to endpoint ownership)
 
     LineTool / CableTool
         equipment placement -> engineering configuration -> endpoint acquisition -> draft commit
