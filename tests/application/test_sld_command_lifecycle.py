@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import pytest
+from types import SimpleNamespace
 
 from core.application.bootstrap import create_application
+from core.application.application import Application
 from core.application.command import Command
 from core.network.network import Network
 from core.network import Junction, SimpleWireConnection, TopologyEndpointReference
@@ -482,3 +484,88 @@ def test_atomic_selection_batch_rolls_back_sld_removal_when_later_core_wire_chil
     assert network.get_simple_wire_connection("batch-core-wire").endpoint_b == endpoint_b
     assert application.undo_count() == 0
     assert application.redo_count() == 0
+
+
+def test_pt_cvt_shunt_precommit_creates_persistent_projection_node_atomically():
+    class FakeModel:
+        def get_node_by_equipment_id_optional(self, equipment_id):
+            assert equipment_id == "pt-transaction-1"
+            return None
+
+    class FakeSLDService:
+        def __init__(self):
+            self.document = SimpleNamespace(model=FakeModel())
+            self.calls = []
+
+        def execute(self, command, transaction, *, authoritative_value=None):
+            self.calls.append((command, transaction, authoritative_value))
+            return SimpleNamespace(success=True, message="SLD node added.")
+
+    service = FakeSLDService()
+    application = Application.__new__(Application)
+    application._sld_service = service
+    command = Command(
+        command_type="connectivity.attach_shunt_instrument",
+        payload={"equipment_id": "pt-transaction-1"},
+    )
+    created = SimpleNamespace(id="pt-transaction-1")
+    result = SimpleNamespace(
+        value=created,
+        metadata={
+            "equipment_id": "pt-transaction-1",
+            "equipment_type": "potential_transformer",
+            "presentation_position": (125.0, 240.0),
+        },
+    )
+    transaction = object()
+
+    application._reconcile_shunt_attachment_sld(command, result, transaction)
+
+    assert len(service.calls) == 1
+    node_command, used_transaction, authoritative_value = service.calls[0]
+    assert node_command.command_type == "sld.add_node"
+    assert node_command.payload["node_id"] == "sld-core-pt-transaction-1"
+    assert node_command.payload["equipment_id"] == "pt-transaction-1"
+    assert node_command.payload["element_type"] == "potential_transformer"
+    assert (node_command.payload["x"], node_command.payload["y"]) == (125.0, 240.0)
+    assert node_command.payload["presentation_owner"] == "projection"
+    assert node_command.payload["projection_source"] == "core_transaction"
+    assert used_transaction is transaction
+    assert authoritative_value is created
+
+
+def test_pt_cvt_shunt_precommit_rejects_core_identity_mismatch_before_projection():
+    class FakeModel:
+        def get_node_by_equipment_id_optional(self, _equipment_id):
+            return None
+
+    class FakeSLDService:
+        document = SimpleNamespace(model=FakeModel())
+
+        def __init__(self):
+            self.calls = []
+
+        def execute(self, *args, **kwargs):
+            self.calls.append((args, kwargs))
+            return SimpleNamespace(success=True)
+
+    service = FakeSLDService()
+    application = Application.__new__(Application)
+    application._sld_service = service
+    command = Command(
+        command_type="connectivity.attach_shunt_instrument",
+        payload={},
+    )
+    result = SimpleNamespace(
+        value=SimpleNamespace(id="different-equipment"),
+        metadata={
+            "equipment_id": "pt-transaction-2",
+            "equipment_type": "cvt",
+            "presentation_position": (10.0, 20.0),
+        },
+    )
+
+    with pytest.raises(ValueError, match="Core identity mismatch"):
+        application._reconcile_shunt_attachment_sld(command, result, object())
+
+    assert service.calls == []
