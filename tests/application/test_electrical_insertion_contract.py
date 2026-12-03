@@ -55,6 +55,25 @@ def test_line_and_cable_insertion_creation_contract_requires_engineering_data(eq
     )
 
 
+
+@pytest.mark.parametrize(
+    ("parameters", "message"),
+    (
+        ({"length_km": 0.0, "r1_ohm_per_km": 0.08, "x1_ohm_per_km": 0.09}, "length_km"),
+        ({"length_km": 0.25, "r1_ohm_per_km": 0.08, "x1_ohm_per_km": 0.09, "conductor_count": 0}, "conductor_count"),
+    ),
+)
+def test_cable_insertion_rejects_nonphysical_length_or_conductor_count(parameters, message):
+    with pytest.raises(ValidationError) as error:
+        ElectricalInsertionService._validate_creation_parameters(
+            equipment_type="cable",
+            equipment_id="CABLE-001",
+            parameters=parameters,
+        )
+    assert message in str(error.value.details)
+
+
+
 @pytest.mark.parametrize(
     ("equipment_type", "parameters", "expected_command"),
     (
