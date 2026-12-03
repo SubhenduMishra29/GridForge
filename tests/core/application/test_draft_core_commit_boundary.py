@@ -144,13 +144,31 @@ def _breaker(draft_id: str) -> DraftEquipment:
     )
 
 
+def _attach_test_document(app, draft: DraftNetwork) -> str:
+    """Give headless commit tests the same explicit document scope as the SLD UI."""
+    document = SLDDocument(
+        f"test-sld:{draft.project_id}",
+        project_id=draft.project_id,
+    )
+    app.attach_sld_service(SLDService(
+        document,
+        symbol_presentation_factory=lambda element_type: {
+            "symbol_id": f"test-symbol-{element_type}",
+            "definition_id": f"test-definition-{element_type}",
+        },
+    ))
+    return document.document_id
+
+
 def _commit(app, draft: DraftNetwork):
+    document_id = _attach_test_document(app, draft)
     app.set_draft_network(draft)
     return app.execute(
         CommitNetworkCommand(
             project_id=draft.project_id,
             activation_generation=draft.activation_generation,
             draft_network=draft.to_dict(),
+            document_id=document_id,
         )
     )
 
@@ -384,6 +402,7 @@ def _commit_with_sld(draft: DraftNetwork):
         project_id=draft.project_id,
         activation_generation=draft.activation_generation,
         draft_network=draft.to_dict(),
+        document_id=document.document_id,
     ))
     return app, result, document
 
@@ -486,12 +505,16 @@ def test_commit_rejects_stale_snapshot_without_discarding_newer_draft_changes():
     app = create_application(Network())
     draft = DraftNetwork("project-stale-snapshot", 1)
     draft.add_equipment(_bus("b1"))
+    document_id = _attach_test_document(app, draft)
     app.set_draft_network(draft)
     stale_payload = draft.to_dict()
 
     # Model a later, valid Application-owned authoring command after the
     # original commit snapshot was captured.
-    app.execute(AddDraftEquipmentCommand(equipment=_bus("b2").to_dict()))
+    app.execute(AddDraftEquipmentCommand(
+        equipment=_bus("b2").to_dict(),
+        document_id=document_id,
+    ))
 
     with pytest.raises(ValueError, match="current active DraftNetwork snapshot"):
         app.execute(
@@ -499,6 +522,7 @@ def test_commit_rejects_stale_snapshot_without_discarding_newer_draft_changes():
                 project_id=draft.project_id,
                 activation_generation=draft.activation_generation,
                 draft_network=stale_payload,
+                document_id=document_id,
             )
         )
 
