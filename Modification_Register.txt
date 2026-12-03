@@ -11175,6 +11175,10 @@ Still outstanding:
 - Verify SLD projection rollback, command rollback, undo/redo, save/reopen,
   study integration and actual Qt GUI endpoint selection/phase arrangement.
 - Add and execute targeted regression coverage only after source reconciliation.
+- Protection binding validation now requires both complementary PT/CVT
+  secondary terminal references to belong to the configured instrument;
+  CT current-channel validation remains on its existing single-secondary
+  terminal contract.
 - Physical secondary wiring, relay input binding and protection ownership are
   separate instrumentation/protection lifecycle work and are not implemented
   by this tranche.
