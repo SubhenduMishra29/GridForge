@@ -122,7 +122,8 @@ class EquipmentTerminalMarkerItem(QGraphicsEllipseItem):
 
     def _refresh_visibility(self) -> None:
         transient = self._interaction_state in {
-            "source", "valid_target", "invalid_target", "ambiguous"
+            "hover", "selected", "source", "valid_target",
+            "invalid_target", "ambiguous",
         }
         visible = (
             self._visibility_mode == "always"
