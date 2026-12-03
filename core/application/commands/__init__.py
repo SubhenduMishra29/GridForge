@@ -62,6 +62,8 @@ from .phase_domain_conductor_commands import (
 from .insertion_commands import (
     INSERT_EQUIPMENT_INTO_CONNECTION,
     InsertEquipmentIntoConnectionCommand,
+    ATTACH_SHUNT_INSTRUMENT,
+    AttachShuntInstrumentCommand,
 )
 from .connection_commands import (
     CONNECT_TERMINAL, DISCONNECT_TERMINAL, RECONNECT_TERMINAL,
