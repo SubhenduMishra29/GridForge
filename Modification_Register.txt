@@ -11146,3 +11146,10 @@ Verification boundary:
 
 - Added draft-domain rejection when both Simple Wire terminals belong to the same equipment.
 - CI runs #5099 and #5100: source-integrity/syntax verification and actual application startup passed. Runtime engineering smoke and the existing DraftNetwork→Core commit-boundary job failed on the same missing document_id / unresolved-draft-endpoint failures reproduced on the base main commit (run #5070); these are pre-existing baseline failures, not yet resolved here. The newly added focused reconnect tests were not reached by those workflow runs.
+
+
+[2026-12-03] DraftNetwork commit identity contract correction
+- Made CommitNetworkCommand require an explicit non-empty captured SLD document_id, project_id, positive activation_generation, and mapping payload at construction time. This prevents invalid document-less commit commands from being created and keeps the Application handler's document-isolation boundary intact.
+- Updated the runtime engineering smoke to capture the active SLD presentation document identity and pass it into the commit command; the smoke now fails early with a clear diagnostic if no active document identity exists.
+- Updated DraftNetwork commit-boundary test setup to attach a document-scoped SLDService, pass its document identity to commit commands, and pass the same identity to subsequent draft authoring commands in stale-snapshot coverage.
+- Verification status: source changes committed to the reconnect PR branch; automated workflow and focused regression execution pending. No PR merge or issue closure performed.
