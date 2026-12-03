@@ -10879,3 +10879,50 @@ Remaining:
 - Verify wire create/reconnect, undo/redo and save/reopen endpoint identity.
 - Issue #1401 remains open pending GUI and engineering acceptance. No tests,
   CI, imports, compilation or GUI execution were run.
+
+
+======================================================================
+GridForge V2 — Zoom-aware SLD terminal-marker visibility
+Date: 2026-12-03
+Issue: #1401
+Branch: fix/1401-zoom-aware-terminal-visibility
+
+Audit:
+- Existing marker graphics use ItemIgnoresTransformations, keeping their
+  6-DIP visual and pointer target stable. Shrinking marker geometry with zoom
+  would reduce discoverability and risk hit-target usability.
+- NavigationController already publishes authoritative zoom changes to
+  presentation listeners. Terminal anchors and SnapSystem candidates share
+  SymbolDefinition coordinates; collision offsets require a separate
+  visual-to-canonical hit mapping and leader-line policy.
+
+Correction:
+- Added an opt-in Auto (Zoom) visibility preference alongside Always,
+  On Hover and Hidden.
+- Auto hides idle markers below 0.60x zoom, reveals them on equipment hover
+  from 0.60x to below 1.35x, and shows them continuously at 1.35x and above.
+- Active source/target, hover, selection and ambiguity states remain visible
+  regardless of the automatic zoom band.
+- GraphicsView subscribes to NavigationController's existing zoom observer
+  API and projects scale into scene/equipment marker presentation. The
+  listener is removed when the view is disposed.
+- New equipment inherits saved visibility and current zoom presentation
+  properties when added to the scene.
+- Marker size, pointer target, anchor coordinates, canonical identity,
+  SnapSystem eligibility and Core/Application connectivity are unchanged.
+- Preference remains user-level QSettings, not project or engineering state.
+  No Qt imports or package exports were added.
+
+Remaining:
+- Collision-aware decluttering for coincident/nearby anchors, including a
+  stable visual-to-canonical hit mapping and leader-line policy.
+- Review phase metadata before adding phase-aware hover labels.
+- GUI acceptance of zoom thresholds, listener disposal, hover handoff and
+  marker visibility across document switches.
+- Verify wire creation/reconnect, undo/redo and save/reopen endpoint identity.
+- Issue #1401 remains OPEN. No tests, CI, Python compilation, imports or GUI
+  execution were run.
+
+Verification:
+- Static source transformation only; GitHub fetch-back and diff review
+  remain pending. No runtime or engineering acceptance is claimed.
