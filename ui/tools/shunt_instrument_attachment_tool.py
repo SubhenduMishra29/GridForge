@@ -134,6 +134,9 @@ class ShuntInstrumentAttachmentTool(ToolBase):
         self._report(
             f"{self.equipment_type.replace('_', ' ').upper()} primary attached across the selected endpoints."
         )
+        # The tool remains active for repeated instrument placement; each
+        # committed PT/CVT must receive a fresh Core equipment identity.
+        self._equipment_id = f"{self.equipment_type}-{uuid4().hex}"
         self._clear_interaction()
         return True
 
