@@ -10968,3 +10968,54 @@ Remaining:
 
 Verification:
 - Static source update only; PR diff and main integration review pending.
+
+
+
+======================================================================
+GridForge V2 — Explicit chooser for overlapping SLD electrical terminals
+Date: 2026-12-03
+Issue: #1401
+Branch: fix/1401-ambiguous-terminal-chooser
+
+Audit:
+- The fail-closed terminal hit resolver correctly rejects coincident distinct
+  endpoints, but CanvasHitTarget.none() discarded the candidate identities.
+  The input path therefore provided neither a visible ambiguity explanation
+  nor a way for the engineer to choose the intended endpoint.
+- GraphicsView already owns the Qt viewport and QMenu interaction boundary;
+  InteractionManager adapts semantic events before dispatching them to the
+  active tool. The existing adapter passes CanvasMouseEvent values through,
+  allowing a chosen canonical hit to be dispatched without re-hit-testing.
+
+Correction:
+- Added an explicit AMBIGUOUS_TERMINALS hit result carrying only the distinct
+  canonical equipment-terminal hit descriptors discovered at the pointer.
+- MouseEventAdapter continues to collapse duplicate projections of the same
+  endpoint and now returns the candidate set when multiple distinct terminal
+  identities overlap. It never resolves by Qt stacking order.
+- GraphicsView presents an accessible QMenu identifying each candidate by
+  equipment ID, terminal role and terminal ID. The engineer must explicitly
+  choose one candidate; dismissing the chooser consumes the pointer press and
+  performs no selection or wire action.
+- A chosen candidate is passed as the original canonical CanvasHitTarget to
+  InteractionManager and then to the active tool. The adapter recognizes the
+  already-adapted CanvasMouseEvent, so the selected identity is not replaced
+  by a second geometric hit test.
+- The chooser is a viewport interaction only. No marker coordinates,
+  SymbolDefinition anchors, SnapSystem candidates, Core topology,
+  Application commands or persistence data are changed.
+
+Remaining:
+- Add a non-modal hover/status ambiguity cue before the chooser opens.
+- Review keyboard-only traversal and screen-reader announcement in the live
+  Qt runtime.
+- GUI acceptance of chooser placement, cancellation, selection and wire-tool
+  endpoint acquisition; verify coincident markers from multiple symbols and
+  duplicate projections.
+- Verify wire create/reconnect, undo/redo and save/reopen endpoint identity.
+- Issue #1401 remains OPEN. No tests, CI, Python compilation, imports or GUI
+  execution were run.
+
+Verification:
+- Static source transformation and GitHub fetch-back/diff review required.
+- No runtime or engineering acceptance is claimed.
