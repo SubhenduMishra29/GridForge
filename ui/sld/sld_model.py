@@ -354,7 +354,6 @@ class SLDEndpoint:
             "terminal_role": self.terminal_role,
             "bus_id": self.bus_id,
             "attachment_id": self.attachment_id,
-            "terminal_point_id": self.terminal_point_id,
         }
 
     @classmethod
