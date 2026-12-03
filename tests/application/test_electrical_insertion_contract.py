@@ -29,6 +29,54 @@ def test_series_insertion_service_rejects_voltage_transformer_before_topology_ac
 
     assert error.value.code == "SHUNT_INSTRUMENT_REQUIRES_ATTACHMENT"
 
+
+@pytest.mark.parametrize(
+    ("equipment_type", "required_roles"),
+    (("line", ("FROM", "TO")), ("cable", ("FROM", "TO"))),
+)
+def test_line_and_cable_are_explicit_series_insertion_models(equipment_type, required_roles):
+    contract = INSERTION_CONTRACTS[equipment_type]
+    assert contract.insertion_mode == "SERIES"
+    assert contract.terminal_mapping == required_roles
+
+
+@pytest.mark.parametrize(
+    ("equipment_type", "parameters"),
+    (
+        ("line", {"resistance_ohm": 0.12, "reactance_ohm": 0.38}),
+        ("cable", {"length_km": 0.25, "r1_ohm_per_km": 0.08, "x1_ohm_per_km": 0.09}),
+    ),
+)
+def test_line_and_cable_insertion_creation_contract_requires_engineering_data(equipment_type, parameters):
+    ElectricalInsertionService._validate_creation_parameters(
+        equipment_type=equipment_type,
+        equipment_id=f"{equipment_type}-001",
+        parameters=parameters,
+    )
+
+
+@pytest.mark.parametrize(
+    ("equipment_type", "parameters", "expected_command"),
+    (
+        ("line", {"resistance_ohm": 0.12, "reactance_ohm": 0.38}, "model.create_line"),
+        ("cable", {"length_km": 0.25, "r1_ohm_per_km": 0.08, "x1_ohm_per_km": 0.09}, "model.create_cable"),
+    ),
+)
+def test_line_and_cable_insertion_use_canonical_creation_commands(
+    equipment_type, parameters, expected_command
+):
+    from types import SimpleNamespace
+
+    command = SimpleNamespace(correlation_id=None, command_id=None)
+    created = ElectricalInsertionService._creation_command(
+        equipment_type=equipment_type,
+        equipment_id=f"{equipment_type}-001",
+        parameters=parameters,
+        command=command,
+    )
+    assert created.command_type == expected_command
+
+
 def test_route_endpoint_snapshot_matches_canonical_bus_attachment_identity():
     from core.model import EndpointReference
 
