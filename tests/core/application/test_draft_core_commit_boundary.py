@@ -146,13 +146,30 @@ def _breaker(draft_id: str) -> DraftEquipment:
     )
 
 
+def _activate_test_document(app, draft: DraftNetwork):
+    active = app.presentation
+    if active is not None and getattr(active, "document_id", None):
+        return active
+    document = SLDDocument(f"test:{draft.project_id}", project_id=draft.project_id)
+    app.attach_sld_service(SLDService(
+        document,
+        symbol_presentation_factory=lambda element_type: {
+            "symbol_id": f"test-symbol-{element_type}",
+            "definition_id": f"test-definition-{element_type}",
+        },
+    ))
+    return document
+
+
 def _commit(app, draft: DraftNetwork):
+    document = _activate_test_document(app, draft)
     app.set_draft_network(draft)
     return app.execute(
         CommitNetworkCommand(
             project_id=draft.project_id,
             activation_generation=draft.activation_generation,
             draft_network=draft.to_dict(),
+            document_id=document.document_id,
         )
     )
 
@@ -386,6 +403,7 @@ def _commit_with_sld(draft: DraftNetwork):
         project_id=draft.project_id,
         activation_generation=draft.activation_generation,
         draft_network=draft.to_dict(),
+        document_id=document.document_id,
     ))
     return app, result, document
 
@@ -488,12 +506,13 @@ def test_commit_rejects_stale_snapshot_without_discarding_newer_draft_changes():
     app = create_application(Network())
     draft = DraftNetwork("project-stale-snapshot", 1)
     draft.add_equipment(_bus("b1"))
+    document = _activate_test_document(app, draft)
     app.set_draft_network(draft)
     stale_payload = draft.to_dict()
 
     # Model a later, valid Application-owned authoring command after the
     # original commit snapshot was captured.
-    app.execute(AddDraftEquipmentCommand(equipment=_bus("b2").to_dict()))
+    app.execute(AddDraftEquipmentCommand(equipment=_bus("b2").to_dict(), document_id=document.document_id))
 
     with pytest.raises(ValueError, match="current active DraftNetwork snapshot"):
         app.execute(
@@ -501,6 +520,7 @@ def test_commit_rejects_stale_snapshot_without_discarding_newer_draft_changes():
                 project_id=draft.project_id,
                 activation_generation=draft.activation_generation,
                 draft_network=stale_payload,
+                document_id=document.document_id,
             )
         )
 
@@ -512,6 +532,7 @@ def test_application_draft_network_exposes_only_detached_snapshots():
     app = create_application(Network())
     supplied = DraftNetwork("project-detached-draft", 1)
     supplied.add_equipment(_bus("b1"))
+    document = _activate_test_document(app, supplied)
     app.set_draft_network(supplied)
 
     # Mutating the caller-owned object after installation must not mutate the
@@ -525,7 +546,7 @@ def test_application_draft_network_exposes_only_detached_snapshots():
     assert {item.draft_id for item in app.draft_network.equipment} == {"b1"}
 
     # Active authoring changes remain available through Application commands.
-    app.execute(AddDraftEquipmentCommand(equipment=_bus("b2").to_dict()))
+    app.execute(AddDraftEquipmentCommand(equipment=_bus("b2").to_dict(), document_id=document.document_id))
     assert {item.draft_id for item in app.draft_network.equipment} == {"b1", "b2"}
 
 
@@ -585,6 +606,8 @@ def test_draft_connection_presentation_layer_round_trips_and_survives_route_upda
     }).layer_id == "default"
 
     draft = DraftNetwork("project-layer-wire", 1)
+    draft.add_equipment(_breaker("layered-source"))
+    draft.add_equipment(_breaker("layered-target"))
     draft.add_connection(restored)
     updated = draft.update_connection_route(
         "layered-wire",
