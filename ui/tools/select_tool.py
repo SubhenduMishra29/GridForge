@@ -157,7 +157,7 @@ class SelectTool(ToolBase):
         return True
 
     def on_mouse_double_click(self, event: Any) -> bool:
-        """Insert a route bend on a draft wire without committing Core topology."""
+        """Insert a route bend on an uncommitted Simple Wire without creating Core topology."""
         self._ensure_active()
         hit = self._event_presentation_hit(event)
         if hit.kind != CanvasHitKind.SIMPLE_WIRE_SEGMENT or hit.closest_point is None:
