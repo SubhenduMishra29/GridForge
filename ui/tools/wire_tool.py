@@ -19,6 +19,7 @@ from ui.core.qt import QPointF
 
 from .endpoint_identity_adapter import EndpointIdentityAdapter
 from ui.core.snap_system import SnapIntent, SnapType
+from ui.canvas.canvas_hit import CanvasHitKind
 from .tool_base import ToolBase
 
 
@@ -255,7 +256,36 @@ class WireTool(ToolBase):
         scene_position = self.event_position(event)
         if isinstance(scene_position, (tuple, list)) and len(scene_position) >= 2:
             scene_position = QPointF(float(scene_position[0]), float(scene_position[1]))
-        snap = getattr(self.get_snap_system(), "snap", None)
+        snap_system = self.get_snap_system()
+        presentation_hit = getattr(event, "presentation_hit", None)
+        if presentation_hit is not None:
+            if presentation_hit.kind is CanvasHitKind.AMBIGUOUS_TERMINALS:
+                # Never let nearest-point ordering silently resolve a pointer
+                # hit that the canvas has already identified as ambiguous.
+                return None
+            if (
+                presentation_hit.kind is CanvasHitKind.TERMINAL
+                and presentation_hit.terminal_kind == "equipment_terminal"
+            ):
+                exact_snap = getattr(snap_system, "snap_equipment_terminal", None)
+                if not callable(exact_snap):
+                    raise TypeError(
+                        "SnapSystem must resolve an explicitly selected equipment terminal."
+                    )
+                # Honor the exact canonical terminal chosen by the user.
+                # terminal_id is only a consistency check at the presentation
+                # boundary; EndpointIdentityAdapter still emits equipment_id
+                # + terminal_role as the electrical identity.
+                return exact_snap(
+                    scene_position,
+                    equipment_id=presentation_hit.equipment_id,
+                    terminal_role=presentation_hit.terminal_role,
+                    terminal_id=presentation_hit.terminal_id,
+                    object_tolerance=getattr(
+                        event, "endpoint_snap_tolerance_scene", None
+                    ),
+                )
+        snap = getattr(snap_system, "snap", None)
         if not callable(snap):
             raise TypeError("SnapSystem must provide snap().")
         intent = SnapIntent.WIRE_TARGET if self._preview.source_endpoint is not None else SnapIntent.WIRE_START
