@@ -693,3 +693,85 @@ def test_draft_connection_presentation_layer_round_trips_and_survives_route_upda
         project_id="project-layer-wire",
         activation_generation=1,
     ).connections[0].layer_id == "protection"
+
+
+@pytest.mark.parametrize(
+    ("equipment_type", "values", "roles", "expected_model_type"),
+    (
+        (
+            "potential_transformer",
+            {"primary_voltage_kv": 132.0, "secondary_voltage_v": 110.0},
+            ("primary_a", "primary_b"),
+            "potential_transformer",
+        ),
+        (
+            "cvt",
+            {
+                "rated_primary_voltage_kv": 132.0,
+                "rated_secondary_voltage_v": 110.0,
+                "frequency_hz": 50.0,
+                "polarity": "NORMAL",
+            },
+            ("H1", "H2"),
+            "cvt",
+        ),
+    ),
+)
+def test_pt_cvt_primary_draft_leads_commit_to_core_and_persistent_sld(
+    equipment_type, values, roles, expected_model_type
+):
+    app = create_application(Network())
+    draft = DraftNetwork(f"project-{equipment_type}", 1)
+    draft.add_equipment(_bus("source-a"))
+    draft.add_equipment(_bus("source-b"))
+    contract = _CANONICAL_CREATION_CONTRACTS[equipment_type]
+    item = _equipment(
+        draft_id="instrument-1",
+        equipment_type=equipment_type,
+        command_type=contract["command_type"],
+        id_field=contract["id_field"],
+        terminal_contract=tuple(contract["terminal_contract"]),
+        values=values,
+        parameter_mapping=dict(contract["parameter_mapping"]),
+        endpoint_mapping=dict(contract["endpoint_mapping"]),
+        placement=(125.0, 225.0),
+    )
+    draft.add_equipment(item)
+    _connect_terminal(
+        draft, connection_id=f"{equipment_type}-primary-a",
+        bus_id="source-a", attachment_id="attachment-0",
+        equipment_id="instrument-1", equipment_type=equipment_type,
+        terminal_role=roles[0],
+    )
+    _connect_terminal(
+        draft, connection_id=f"{equipment_type}-primary-b",
+        bus_id="source-b", attachment_id="attachment-0",
+        equipment_id="instrument-1", equipment_type=equipment_type,
+        terminal_role=roles[1],
+    )
+
+    result = _commit(app, draft)
+
+    assert result.success
+    network = app.project_lifecycle.network
+    instrument_id = f"{equipment_type}-instrument-1"
+    instrument = network.get_by_identity(instrument_id)
+    assert instrument is not None
+    assert len(network.connectivity.connections_for_equipment(instrument_id)) == 2
+    assert {
+        connection.connection_id for connection in network.connectivity.connections
+    } == {
+        f"{equipment_type}-primary-a",
+        f"{equipment_type}-primary-b",
+    }
+    assert not app.draft_network.equipment
+    assert not app.draft_network.connections
+
+    document = app.sld_service.document
+    node = next(
+        node for node in document.model.nodes
+        if node.equipment_id == instrument_id
+    )
+    assert node.x == pytest.approx(125.0)
+    assert node.y == pytest.approx(225.0)
+    assert node.projection_source == "network.commit_draft"
