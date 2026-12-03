@@ -11177,6 +11177,16 @@ Correction implemented (Application/DraftNetwork boundary):
   mismatched endpoints, duplicate lead IDs and invalid candidate topology.
 
 Remaining before acceptance:
+- Latest exact-head CI run 47116680746 exposed a real undo defect: the
+  replacement inverse now removes only its own newly-created leads/equipment
+  before restoring the original immutable DraftNetwork snapshot. The inverse
+  is registered before mutation so partial transaction failure is reversible.
+- Corrected the DraftNetwork commit regression fixtures and runtime engineering
+  smoke to capture/pass the active SLD document ID, rather than weakening the
+  Application document-scope contract. Added the two missing breaker fixtures
+  referenced by the layered-wire endpoint test.
+- Added the explicit generic BR icon glyph for the internal branch-replacement
+  interaction; it is not an equipment symbol or palette item.
 - Execute the new core/application and UI pytest regressions on this exact head;
   source presence is not evidence of passing tests.
 - Exercise both Line and Cable with full canonical creation preparation,
