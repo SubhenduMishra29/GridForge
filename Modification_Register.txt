@@ -11327,9 +11327,11 @@ Implementation:
 - Explicit equipment-terminal chooser hits are resolved by canonical
   equipment_id + terminal_role. Ambiguous terminal hits and non-electrical
   snaps fail closed.
-- PT uses primary_a/primary_b; CVT uses H1/H2. The tool creates a transient
-  symbol/lead preview and clears it on cancel, deactivation or successful
-  commit. The existing Simple Wire is never selected, named, split or replaced.
+- PT uses primary_a/primary_b; CVT uses H1/H2. The transient preview routes
+  both leads to the registered primary terminal anchors. It clears on cancel,
+  deactivation or successful commit; repeated placements receive fresh Core
+  equipment IDs. The existing Simple Wire is never selected, named, split or
+  replaced.
 - Draft-only endpoints are rejected explicitly because the current shunt
   Application service resolves committed Core endpoints only.
 - Added UI interaction regression coverage for PT and CVT command dispatch,
