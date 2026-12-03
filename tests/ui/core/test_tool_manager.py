@@ -181,9 +181,11 @@ def test_line_and_cable_explicit_wire_gesture_uses_branch_replacement_tool(depen
     assert manager.begin_equipment_insertion(
         "line",
         creation_parameters={"resistance_ohm": 0.1},
+        orientation=90.0,
         initial_event={"position": (10.0, 5.0)},
     )
     assert branch_tool.started[0] == "line"
+    assert branch_tool.started[1]["orientation"] == 90.0
     assert branch_tool.pressed == {"position": (10.0, 5.0)}
     assert insertion_tool.started is None
     manager.cancel()
