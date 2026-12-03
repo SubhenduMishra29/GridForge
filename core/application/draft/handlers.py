@@ -161,8 +161,9 @@ class DraftCommandHandlers:
             or expected_revision != draft.revision
         ):
             raise ValueError(
-                "Branch replacement is stale: the active DraftNetwork snapshot changed; "
-                "refresh the selected wire and retry."
+                "Branch replacement is stale: expected "
+                f"{expected_snapshot_id!r}@{expected_revision!r}, current "
+                f"{draft.snapshot_id!r}@{draft.revision!r}; refresh the selected wire and retry."
             )
 
         connection_id = str(payload["connection_id"])
@@ -566,10 +567,17 @@ class CommitNetworkHandler:
         # Project/generation equality alone does not prove that the payload still
         # represents the active authoring state. Refuse stale commits before any
         # Core mutation or draft clearing can discard newer engineer edits.
-        if snapshot.to_dict() != active_draft.to_dict():
+        active_payload = active_draft.to_dict()
+        snapshot_payload = snapshot.to_dict()
+        if snapshot_payload != active_payload:
+            differing_fields = tuple(
+                key for key in sorted(set(snapshot_payload) | set(active_payload))
+                if snapshot_payload.get(key) != active_payload.get(key)
+            )
             raise ValueError(
                 "CommitNetworkCommand draft_network does not match "
-                "the current active DraftNetwork snapshot."
+                "the current active DraftNetwork snapshot; differing fields: "
+                + ", ".join(differing_fields)
             )
         if not snapshot.equipment and not snapshot.connections:
             raise ValueError(
