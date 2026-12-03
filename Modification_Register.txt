@@ -11200,6 +11200,11 @@ Remaining before acceptance:
   Shift-gating regression source.
 - Added the explicit generic BR icon glyph for the internal branch-replacement
   interaction; it is not an equipment symbol or palette item.
+- Corrected the SLD endpoint persistence contract to accept the optional
+  canonical terminal_point_id already defined by SLDEndpoint. SLD connection
+  undo now permits a previously unresolved presentation anchor to be enriched
+  after creation, while retaining exact node, endpoint identity, route, layer
+  and explicitly captured terminal-point checks.
 - Canonicalized nested DraftEquipment creation-contract, conditional-requirement,
   engineering and presentation payloads recursively. This removes tuple/list
   drift when immutable command payloads are thawed and reconstructed, preserving
