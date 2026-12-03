@@ -11193,3 +11193,13 @@ Verification boundary:
 - Corrected the two busbar SymbolBase fixtures in the SLD persistence round-trip
   regression to provide the required canonical standard_reference_id.
 - Verification pending on the next focused and startup/regression CI run.
+
+
+[2026-12-03] Dedicated SLD reconnect and persistence CI gate
+- Expanded the focused SLD job to execute the DraftNetwork-to-Core commit
+  boundary suite, draft reconnect handler tests, reversible Simple Wire
+  reconnect command tests, draft-wire canvas hit identity tests, and canonical
+  SLD project persistence round-trip/migration tests.
+- This isolates the SLD acceptance gate from unrelated transient-stability
+  and study-controller regressions in the broad startup regression group.
+- CI verification pending on the updated workflow.
