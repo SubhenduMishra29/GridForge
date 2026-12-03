@@ -156,3 +156,64 @@ def test_manager_owns_tool_lifecycle(dependencies):
     manager.dispose()
 
     assert tool.disposed is True
+
+
+def test_line_and_cable_explicit_wire_gesture_uses_branch_replacement_tool(dependencies):
+    class Interaction(Tool):
+        def __init__(self, **kwargs):
+            super().__init__(**kwargs)
+            self.started = None
+            self.pressed = None
+
+        def begin(self, equipment_type, **kwargs):
+            self.started = (equipment_type, kwargs)
+
+        def mouse_press(self, event):
+            self.pressed = event
+            return True
+
+    branch_tool = Interaction()
+    insertion_tool = Interaction()
+    manager = ToolManager(**dependencies)
+    manager.register_tool("branch-replacement", lambda **_: branch_tool)
+    manager.register_tool("electrical-insertion", lambda **_: insertion_tool)
+
+    assert manager.begin_equipment_insertion(
+        "line",
+        creation_parameters={"resistance_ohm": 0.1},
+        initial_event={"position": (10.0, 5.0)},
+    )
+    assert branch_tool.started[0] == "line"
+    assert branch_tool.pressed == {"position": (10.0, 5.0)}
+    assert insertion_tool.started is None
+    manager.cancel()
+
+    assert manager.begin_equipment_insertion(
+        "cable",
+        creation_parameters={"length_km": 0.2},
+    )
+    assert branch_tool.started[0] == "cable"
+    manager.cancel()
+
+
+def test_breaker_insertion_keeps_series_insertion_tool(dependencies):
+    class Interaction(Tool):
+        def __init__(self, **kwargs):
+            super().__init__(**kwargs)
+            self.started = None
+
+        def begin(self, equipment_type, **kwargs):
+            self.started = equipment_type
+
+    branch_tool = Interaction()
+    insertion_tool = Interaction()
+    manager = ToolManager(**dependencies)
+    manager.register_tool("branch-replacement", lambda **_: branch_tool)
+    manager.register_tool("electrical-insertion", lambda **_: insertion_tool)
+
+    assert manager.begin_equipment_insertion(
+        "breaker",
+        creation_parameters={},
+    )
+    assert insertion_tool.started == "breaker"
+    assert branch_tool.started is None
