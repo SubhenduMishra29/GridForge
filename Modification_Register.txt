@@ -11217,6 +11217,9 @@ Remaining before acceptance:
   caller-owned draft object after installation. The Core-identity-collision
   fixture now creates its collision after activating the target project so the
   test actually checks the same active Network that commit will mutate.
+- Added Application-handler regressions proving both Line and Cable replacements
+  reject missing required engineering values before registering an undo action
+  or mutating the original Simple Wire.
 - Extended the branch replacement command with the captured complete authored
   DraftNetwork graph. The handler now permits a higher monotonic revision only
   when the graph (equipment engineering data, terminal contracts, endpoint
