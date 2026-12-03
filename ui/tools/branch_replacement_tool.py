@@ -187,8 +187,11 @@ class BranchReplacementTool(ElectricalInsertionTool):
             if str(original.get("connection_kind", "")).lower() != "simple_wire":
                 raise ValueError("Only a Simple Wire can be replaced by a Line or Cable.")
             geometry = target["route_geometry"]
-            source = DraftEndpointReference.from_value(geometry["source_endpoint"])
-            destination = DraftEndpointReference.from_value(geometry["target_endpoint"])
+            # The Application snapshot owns canonical electrical endpoint
+            # identities. SLDEndpoint descriptors are presentation projections
+            # and must never be promoted directly into DraftEndpointReference.
+            source = DraftEndpointReference.from_value(original["source"])
+            destination = DraftEndpointReference.from_value(original["target"])
             route_points = tuple(tuple(point) for point in original.get("route", {}).get("points", ()))
             polyline = [tuple(geometry["source"]), *route_points, tuple(geometry["target"])]
             segment = int(target["segment_index"])
