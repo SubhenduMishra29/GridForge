@@ -11182,3 +11182,14 @@ Verification boundary:
 - Commit redo investigation identified the only post-undo differences as canonical registry echo `parameter_contract` and derived validation-state fields; equipment and connection identities remained identical. Exact-graph replay now compares the complete electrical/authoring graph while excluding only those derived fields. Engineering values, endpoint identities, route geometry, equipment/connection IDs, placement and other authoring content remain part of the replay signature. SLD test fixtures now supply a project-scoped document and canonical symbol standard reference metadata. Latest verification pending.
 
 - Final redo-signature normalization: CI confirmed that undo/redo restores the same equipment and connection identities but registry canonicalization refreshes both `parameter_contract` and `conditional_requirements`, while validation recomputes `validation_state`. All three are now excluded from the replay signature; engineering data, topology, endpoints, route, placement, IDs and remaining authoring fields are still compared. Added canonical `standard_reference_id` to both SLD test symbol factories.
+
+
+[2026-12-03] SLD canonical endpoint persistence boundary
+- CI run #47081283151 showed that SLDEndpoint.to_dict() persisted
+  terminal_point_id, a renderer-resolved presentation point that is not part
+  of the canonical SLD endpoint schema. The serializer now omits that
+  projection-only field; canonical electrical identity remains represented
+  by kind/node/equipment/terminal role or bus/attachment identity.
+- Corrected the two busbar SymbolBase fixtures in the SLD persistence round-trip
+  regression to provide the required canonical standard_reference_id.
+- Verification pending on the next focused and startup/regression CI run.
