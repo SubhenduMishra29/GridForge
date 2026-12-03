@@ -517,7 +517,17 @@ class CommitNetworkHandler:
                         )
                     contract = canonical_contracts[item.draft_id]
                 else:
-                    contract = registry.resolve(endpoint.equipment_type or "")
+                    # Core endpoint identities use domain TYPE values ("pt",
+                    # "ct"), while the neutral creation catalogue uses
+                    # descriptive authoring family names.
+                    canonical_type = {
+                        "pt": "potential_transformer",
+                        "ct": "current_transformer",
+                    }.get(
+                        str(endpoint.equipment_type or "").strip().lower(),
+                        str(endpoint.equipment_type or "").strip().lower(),
+                    )
+                    contract = registry.resolve(canonical_type)
 
                 requirements = contract.get("terminal_requirements", ())
                 requirement = next(
