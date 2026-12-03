@@ -11177,9 +11177,21 @@ Correction implemented (Application/DraftNetwork boundary):
   mismatched endpoints, duplicate lead IDs and invalid candidate topology.
 
 Remaining before acceptance:
-- SLD interaction/tool wiring for selecting a Simple Wire, configuring a
-  Line/Cable from the canonical creation editor, showing a preview, and
-  committing/cancelling the replacement.
+- Added Application.read_draft_network_snapshot(document_id), exposing a
+  lock-consistent serialized graph together with its runtime snapshot ID and
+  revision for document-scoped UI mutations.
+- Added BranchReplacementTool for Line/Cable: explicit insertion-intent gesture
+  on a Draft Simple Wire, unambiguous draft-connection hit identity, canonical
+  engineering configuration validation, FROM/TO symbol-anchor preview, route
+  split preview, captured snapshot/revision fencing, and one atomic command on
+  release. Escape/cancel remains transient and does not mutate the graph.
+- Registered the dedicated tool and routed Line/Cable insertion-intent gestures
+  to it; breaker/CT and other series insertion continue through the existing
+  ElectricalInsertionTool. Failed Line/Cable gestures fail closed rather than
+  silently falling back to ordinary equipment placement.
+- Added UI regression source for draft wire identity, configuration rejection,
+  snapshot capture, and ToolManager Line/Cable-vs-series routing. Tests remain
+  unexecuted.
 - Confirm canonical parameter completeness through CreationCommandPreparer
   and Core command preparation, including line sequence/rating and cable
   length/conductor/sequence data; do not insert guessed engineering values.
