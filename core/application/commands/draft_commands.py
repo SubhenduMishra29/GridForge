@@ -94,6 +94,8 @@ class ReconnectDraftConnectionCommand(_DraftCommand):
     ):
         if not isinstance(connection_id, str) or not connection_id.strip():
             raise ValueError("Draft reconnect requires a connection_id.")
+        if not isinstance(document_id, str) or not document_id.strip():
+            raise ValueError("Draft reconnect requires a document_id.")
         if end not in {"source", "target"}:
             raise ValueError("Draft reconnect end must be 'source' or 'target'.")
         for name, endpoint in (("expected_source", expected_source), ("expected_target", expected_target), ("replacement_endpoint", replacement_endpoint)):
