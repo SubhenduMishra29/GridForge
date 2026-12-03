@@ -107,6 +107,108 @@ class MeasurementChannelService:
         self._network: Network | None = None
         self._channels: dict[str, MeasurementChannel] = {}
         self._sample_published_handler: Callable[[str, float, float, str], Any] | None = None
+        self._instrumentation_wiring_provider: Callable[[], Any] | None = None
+
+    def bind_instrumentation_wiring_provider(self, provider: Callable[[], Any] | None) -> None:
+        """Bind the active project's canonical physical instrumentation inventory."""
+        if provider is not None and not callable(provider):
+            raise TypeError("instrumentation wiring provider must be callable or None.")
+        self._instrumentation_wiring_provider = provider
+
+    def _require_voltage_secondary_circuit(
+        self, channel: MeasurementChannel, *, error_type: type[Exception] = ValueError
+    ) -> Any:
+        """Require an in-service, physically routed secondary circuit for this channel."""
+        provider = getattr(self, "_instrumentation_wiring_provider", None)
+        if provider is None:
+            raise error_type(
+                "PT/CVT voltage channel has no canonical instrumentation-wiring inventory provider."
+            )
+        try:
+            inventory = provider()
+        except Exception as exc:
+            raise error_type("PT/CVT physical secondary wiring inventory is unavailable.") from exc
+        circuits = tuple(
+            item for item in getattr(inventory, "voltage_transformer_secondary_circuits", ())
+            if getattr(item, "transformer_id", None) == channel.source_id
+            and str(getattr(getattr(item, "transformer_kind", None), "value", "")).upper()
+            == str(getattr(channel.source, "element_type", "")).upper()
+            and str(getattr(item, "phase", "")).strip().upper()
+            == str(getattr(channel.phase, "value", channel.phase)).strip().upper()
+        )
+        if len(circuits) != 1:
+            raise error_type(
+                f"PT/CVT voltage channel {channel.id!r} requires exactly one physical secondary circuit "
+                f"for {channel.source_id!r}, phase {getattr(channel.phase, 'value', channel.phase)!s}; "
+                f"found {len(circuits)}."
+            )
+        circuit = circuits[0]
+        state = str(getattr(getattr(circuit, "state", None), "value", "")).strip().upper()
+        if state != "IN_SERVICE":
+            raise error_type(
+                f"PT/CVT secondary circuit {circuit.id!r} is {state or 'UNSPECIFIED'}; "
+                "available voltage samples require an IN_SERVICE physical circuit."
+            )
+        source_reference = channel.source_terminal
+        return_reference = channel.secondary_terminal
+        expected_roles = (
+            {"secondary_a", "secondary_b"}
+            if str(getattr(channel.source, "element_type", "")).upper() == "PT"
+            else {"X1", "X2"}
+        )
+        circuit_pair = {
+            (circuit.secondary_a_terminal.equipment_id, circuit.secondary_a_terminal.terminal_role),
+            (circuit.secondary_b_terminal.equipment_id, circuit.secondary_b_terminal.terminal_role),
+        }
+        channel_pair = {
+            (source_reference.equipment_id, source_reference.terminal_role),
+            (return_reference.equipment_id, return_reference.terminal_role),
+        }
+        if (
+            circuit_pair != channel_pair
+            or {source_reference.terminal_role, return_reference.terminal_role} != expected_roles
+        ):
+            raise error_type(
+                f"PT/CVT channel {channel.id!r} terminal pair does not match the physical secondary circuit."
+            )
+        return circuit
+
+    def validate_instrumentation_wiring_inventory(self, inventory: Any) -> None:
+        """Reject wiring edits that orphan an active PT/CVT voltage channel."""
+        if not hasattr(inventory, "voltage_transformer_secondary_circuits"):
+            raise TypeError("inventory must expose PT/CVT secondary circuits.")
+        circuit_keys = {
+            (
+                item.transformer_id,
+                str(item.transformer_kind.value).upper(),
+                str(item.phase).strip().upper(),
+                frozenset({
+                    (item.secondary_a_terminal.equipment_id, item.secondary_a_terminal.terminal_role),
+                    (item.secondary_b_terminal.equipment_id, item.secondary_b_terminal.terminal_role),
+                }),
+                str(item.state.value).upper(),
+            )
+            for item in inventory.voltage_transformer_secondary_circuits
+        }
+        for channel in self._channels.values():
+            if not self._is_voltage_instrument_channel(channel):
+                continue
+            source_type = str(getattr(channel.source, "element_type", "")).upper()
+            key = (
+                channel.source_id,
+                source_type,
+                str(getattr(channel.phase, "value", channel.phase)).strip().upper(),
+                frozenset({
+                    (channel.source_terminal.equipment_id, channel.source_terminal.terminal_role),
+                    (channel.secondary_terminal.equipment_id, channel.secondary_terminal.terminal_role),
+                }),
+                "IN_SERVICE",
+            )
+            if key not in circuit_keys:
+                raise ValueError(
+                    f"Cannot remove, isolate or change PT/CVT secondary wiring while voltage channel "
+                    f"{channel.id!r} still depends on its in-service physical circuit."
+                )
 
     def bind_sample_published_handler(
         self,
@@ -652,12 +754,14 @@ class MeasurementChannelService:
         active_network = network if network is not None else self._network
         if not isinstance(active_network, Network):
             raise RuntimeError("PT/CVT voltage channel validation requires the candidate or active canonical Network.")
+        self._require_voltage_secondary_circuit(channel, error_type=ValueError)
         # PT/CVT secondary terminals are measurement interfaces, not SimpleWire
         # endpoints. Require committed, distinct primary phase-domain conductors.
         association = VoltageInstrumentMeasurementAssociationResolver(active_network).resolve(channel.source)
         if not association.in_service:
             raise ValueError(f"{source_type} {channel.source.id!r} is out of service; it cannot publish an active voltage measurement channel.")
         _validate_voltage_phase_binding(association, channel.phase)
+        self._require_voltage_secondary_circuit(channel, error_type=PermissionError)
         if not isinstance(channel.unit, str) or channel.unit.strip().upper() not in {"V", "KV"}:
             raise ValueError("PT/CVT voltage channel unit must be V or kV.")
         if "phase" not in definition:
