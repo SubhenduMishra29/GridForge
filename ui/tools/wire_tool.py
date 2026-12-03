@@ -53,11 +53,11 @@ class WireTool(ToolBase):
 
     @property
     def name(self) -> str:
-        return "Simple Wired Connection"
+        return "Simple Wire (direct connection)"
 
     @property
     def description(self) -> str:
-        return "Connect two SLD endpoints without creating a Line or Cable object."
+        return "Create direct electrical connectivity between two terminals or Bus attachments. No conductor impedance, cable length, or line model is created."
 
     def on_activate(self) -> None:
         self._last_snap_result = None
