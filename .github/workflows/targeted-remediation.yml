@@ -86,7 +86,13 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libegl1
       - name: Install canonical runtime and development dependencies
         run: python -m pip install --upgrade pip && python -m pip install -e '.[dev]'
-      - name: Run DraftNetwork to Core commit regression tests
+      - name: Run SLD reconnect, commit, and persistence regression tests
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python -m pytest -q tests/core/application/test_draft_core_commit_boundary.py
+        run: >-
+          python -m pytest -q
+          tests/core/application/test_draft_core_commit_boundary.py
+          tests/core/application/test_draft_wire_reconnect.py
+          tests/application/test_simple_wire_reconnect_command.py
+          tests/ui/test_canvas_hit_draft_wire_identity.py
+          tests/core/persistence/test_project_persistence_sld.py
