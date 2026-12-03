@@ -11128,3 +11128,9 @@ Verification boundary:
 - Static source reconciliation and GitHub fetch-back only.
 - No tests, imports, CI, Qt runtime, GUI, transaction, save/reopen, or study
   execution performed. Issue #1384 remains OPEN.
+
+
+[2026-12-03] SLD interactive reconnect foundation
+- Added immutable, reversible Simple Wire reconnect command with explicit source/target selection and expected-endpoint snapshot validation.
+- Added Application service orchestration that replaces one endpoint through the canonical remove/create validation paths while retaining connection identity and transaction rollback ordering.
+- Added command inverse and invalid-selection regression tests. Interactive canvas selection/preview integration and full runtime verification remain outstanding.
