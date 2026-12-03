@@ -16,6 +16,7 @@ from core.network import (
     PhaseDomainNodeKind,
     SimpleWireConnection,
     TopologyEndpointReference,
+    VoltageInstrumentMeasurementAssociationResolver,
 )
 
 
