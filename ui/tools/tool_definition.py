@@ -195,10 +195,21 @@ def contextual_tool_definitions(tool_ids: tuple[str, ...] | list[str], *, editor
             "snap": "N", "delete": "Delete", "zoom_in": "Ctrl+=", "zoom_out": "Ctrl+-", "fit": "F",
         }
         generic_tool_ids = GENERIC_TOOL_GLYPHS.keys()
+        display_names = {
+            "wire": "Simple Wire (direct connection)",
+            "line": "Transmission Line (asset)",
+            "cable": "Power Cable (asset)",
+        }
+        descriptions = {
+            "wire": "Direct endpoint connectivity only; no conductor impedance or physical cable/line model.",
+            "line": "Modeled transmission-line branch asset with electrical parameters and terminals.",
+            "cable": "Modeled power-cable branch asset with length, ratings, sequence parameters and terminals.",
+        }
         definitions.append(
             ToolDefinition(
                 tool_id=tool_id,
-                display_name=tool_id.replace("_", " ").replace(".", " ").title(),
+                display_name=display_names.get(lookup_id, tool_id.replace("_", " ").replace(".", " ").title()),
+                description=descriptions.get(lookup_id, ""),
                 icon_id=None if lookup_id in generic_tool_ids else tool_id,
                 editor_types=(editor_type,),
                 shortcuts=((shortcut_map[lookup_id],) if lookup_id in shortcut_map else ()),
