@@ -175,8 +175,8 @@ def test_pt_cvt_primary_mapping_uses_exact_core_bus_attachment_and_phase_role():
     )
     from core.network.topology_endpoint_reference import TopologyEndpointReference
 
-    endpoint_a = EndpointReference.bus("BUS-1", "slot-A")
-    endpoint_b = EndpointReference.bus("BUS-2", "slot-B")
+    endpoint_a = EndpointReference.bus("BUS-1", "attachment-0")
+    endpoint_b = EndpointReference.bus("BUS-2", "attachment-1")
     graph = PhaseDomainConductorNetwork(
         project_id="PROJECT-1",
         activation_generation=1,
@@ -220,9 +220,9 @@ def test_pt_cvt_primary_mapping_rejects_wrong_bus_attachment_even_when_bus_has_p
     )
     from core.network.topology_endpoint_reference import TopologyEndpointReference
 
-    endpoint_a = EndpointReference.bus("BUS-1", "slot-A")
-    endpoint_b = EndpointReference.bus("BUS-2", "slot-B")
-    wrong_endpoint_b = EndpointReference.bus("BUS-2", "different-slot")
+    endpoint_a = EndpointReference.bus("BUS-1", "attachment-0")
+    endpoint_b = EndpointReference.bus("BUS-2", "attachment-1")
+    wrong_endpoint_b = EndpointReference.bus("BUS-2", "attachment-2")
     graph = PhaseDomainConductorNetwork(
         project_id="PROJECT-1",
         activation_generation=1,
@@ -263,8 +263,8 @@ def _network_with_phase_endpoints():
     network = Network()
     for bus_id in ("BUS-1", "BUS-2", "BUS-3", "BUS-4"):
         network.add_bus(Bus(bus_id, nominal_voltage_kv=11.0))
-    endpoint_a = EndpointReference.bus("BUS-1", "attachment-A")
-    endpoint_b = EndpointReference.bus("BUS-2", "attachment-B")
+    endpoint_a = EndpointReference.bus("BUS-1", "attachment-0")
+    endpoint_b = EndpointReference.bus("BUS-2", "attachment-1")
     network.add_phase_domain_node(PhaseDomainConductorNode(
         node_id="BUS-1-A",
         kind=PhaseDomainNodeKind.BUS_CONDUCTOR,
@@ -282,10 +282,10 @@ def _network_with_phase_endpoints():
         topology_reference=TopologyEndpointReference.from_bus(endpoint_b),
     ))
     feeder_a = TopologyEndpointReference.from_bus(
-        EndpointReference.bus("BUS-3", "feeder-A")
+        EndpointReference.bus("BUS-3", "attachment-0")
     )
     feeder_b = TopologyEndpointReference.from_bus(
-        EndpointReference.bus("BUS-4", "feeder-B")
+        EndpointReference.bus("BUS-4", "attachment-1")
     )
     network.add_simple_wire_connection(SimpleWireConnection(
         "EXISTING-FEEDER",
