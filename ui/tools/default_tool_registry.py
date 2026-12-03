@@ -120,6 +120,18 @@ def create_default_tool_factories(
     def orthogonal_routing_factory(**_ignored: Any) -> OrthogonalRoutingTool:
         return OrthogonalRoutingTool(controller=controller, application=application, selection_manager=selection_manager, snap_system=snap_system, preview_layer=preview_layer)
 
+    def shunt_instrument_factory(tool_class: type[Any]) -> ToolFactory:
+        if symbol_registry is None:
+            raise ValueError("symbol_registry is required for PT/CVT shunt attachment tools.")
+        return lambda **_ignored: tool_class(
+            controller=controller,
+            application=application,
+            selection_manager=selection_manager,
+            snap_system=snap_system,
+            preview_layer=preview_layer,
+            symbol_registry=symbol_registry,
+        )
+
     return {
         "electrical-insertion": insertion_factory,
         "orthogonal-routing": orthogonal_routing_factory,
@@ -144,8 +156,8 @@ def create_default_tool_factories(
         "battery": factory(BatteryTool),
         "grid": factory(GridTool),
         "current_transformer": factory(CurrentTransformerTool),
-        "potential_transformer": factory(PotentialTransformerTool),
-        "cvt": factory(CVTTool),
+        "potential_transformer": shunt_instrument_factory(PotentialTransformerTool),
+        "cvt": shunt_instrument_factory(CVTTool),
         "relay": factory(RelayTool),
     }
 
