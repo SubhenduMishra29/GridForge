@@ -11,7 +11,7 @@ from core.network import TopologyEndpointReference, VoltageInstrumentMeasurement
 def _association(*, instrument_type="PT", instrument_id="VT-1"):
     roles = (("primary_a", "primary_b", "secondary_a", "secondary_b")
              if instrument_type == "PT" else ("H1", "H2", "X1", "X2"))
-    equipment_type = EquipmentType.PT if instrument_type == "PT" else EquipmentType.CVT
+    equipment_type = EquipmentType.PT if instrument_type == "PT" else EquipmentType("cvt")
     refs = tuple(EndpointReference.terminal(
         equipment_type=equipment_type, equipment_id=instrument_id, terminal_role=role
     ) for role in roles)
