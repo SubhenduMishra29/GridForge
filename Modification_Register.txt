@@ -11147,3 +11147,49 @@ Verification boundary:
 - Source signature and call-site inspected; correction committed to main.
 - CI/runtime verification is pending. No persistence or SLD acceptance is
   claimed until the affected regression suites pass.
+
+
+======================================================================
+GridForge V2 — Atomic Line/Cable Simple Wire branch replacement (partial)
+Date: 2026-12-03
+Issue: #1491
+Branch: sld/atomic-line-cable-branch-replacement
+
+Correction implemented (Application/DraftNetwork boundary):
+- Added ReplaceDraftConnectionWithBranchCommand with captured document ID,
+  DraftNetwork snapshot identity and revision, selected connection identity,
+  canonical DraftEquipment payload and exactly two replacement leads.
+- Registered a dedicated DraftCommandHandlers operation. It accepts only a
+  selected Simple Wire and modeled Line/Cable equipment with canonical FROM/TO
+  terminal contract and endpoint mapping.
+- Requires explicit FROM/TO required-connection cardinality and verifies
+  source→FROM and TO→target direction without deriving electrical endpoints
+  from route coordinates.
+- Requires the replacement equipment presentation payload to retain the
+  selected connection ID, original route and presentation layer; both new
+  leads retain the original layer.
+- Builds a candidate DraftNetwork, removes the original wire, adds the branch
+  equipment and both leads, and validates the full candidate graph before
+  mutating the live draft. A single immutable transaction snapshot is used
+  for rollback/undo.
+- Rejects stale snapshot/revision, wrong connection kind, non-Line/Cable
+  equipment, invalid terminal mappings, missing presentation snapshot,
+  mismatched endpoints, duplicate lead IDs and invalid candidate topology.
+
+Remaining before acceptance:
+- SLD interaction/tool wiring for selecting a Simple Wire, configuring a
+  Line/Cable from the canonical creation editor, showing a preview, and
+  committing/cancelling the replacement.
+- Confirm canonical parameter completeness through CreationCommandPreparer
+  and Core command preparation, including line sequence/rating and cable
+  length/conductor/sequence data; do not insert guessed engineering values.
+- Add focused tests for Line and Cable success, stale revision, ambiguous or
+  occupied endpoints, missing engineering parameters, failed second lead,
+  transaction rollback, undo/redo, persistence and SLD projection.
+- Verify UI exports/imports, application startup, targeted Qt interaction,
+  save/reopen and actual engineering topology.
+- Issue #1491 remains OPEN; this is a partial Application-boundary change,
+  not a completed user-facing workflow.
+
+Verification: GitHub source edits and fetch-back only. No local test run,
+imports, CI, Qt GUI, project persistence or runtime engineering acceptance.
