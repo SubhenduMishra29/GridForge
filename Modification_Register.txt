@@ -11189,6 +11189,12 @@ Remaining before acceptance:
   smoke to capture/pass the active SLD document ID, rather than weakening the
   Application document-scope contract. Added the two missing breaker fixtures
   referenced by the layered-wire endpoint test.
+- Corrected the canvas palette-drag integration: Line/Cable Shift insertion
+  preflight and release now use BranchReplacementTool and fence against the
+  exact draft_connection_id; breaker/CT insertion remains Core-ID based.
+  The palette handler requires the explicit Shift insertion-intent flag before
+  starting an insertion interaction. Added canvas routing, identity-fence and
+  Shift-gating regression source.
 - Added the explicit generic BR icon glyph for the internal branch-replacement
   interaction; it is not an equipment symbol or palette item.
 - Execute the new core/application and UI pytest regressions on this exact head;
