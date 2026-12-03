@@ -4245,6 +4245,68 @@ class Application:
         self._extension_handler_command_types = next_extension_types
         self._extension_handler_handlers = next_extension_handlers
 
+    def _reconcile_shunt_attachment_sld(
+        self,
+        command: Command,
+        result: ApplicationResult,
+        transaction: Any,
+    ) -> None:
+        """Create the persistent SLD symbol in the originating Core transaction."""
+        if self._sld_service is None:
+            return
+        metadata = result.metadata
+        equipment_id = str(metadata.get("equipment_id", "")).strip()
+        equipment_type = str(metadata.get("equipment_type", "")).strip().lower()
+        position = metadata.get("presentation_position")
+        if not equipment_id or equipment_type not in {"potential_transformer", "cvt"}:
+            raise ValueError("PT/CVT shunt attachment metadata has invalid equipment identity or type.")
+        if (
+            not isinstance(position, (tuple, list))
+            or len(position) != 2
+            or any(
+                isinstance(value, bool)
+                or not isinstance(value, (int, float))
+                or not isfinite(float(value))
+                for value in position
+            )
+        ):
+            raise ValueError("PT/CVT shunt attachment requires a finite SLD presentation position.")
+        created_object = result.value
+        created_object_id = getattr(created_object, "id", None)
+        if created_object_id is None or str(created_object_id) != equipment_id:
+            raise ValueError(
+                f"PT/CVT shunt attachment Core identity mismatch: expected {equipment_id!r}, "
+                f"got {created_object_id!r}."
+            )
+        existing = self._sld_service.document.model.get_node_by_equipment_id_optional(equipment_id)
+        if existing is not None:
+            if (
+                existing.properties.get("presentation_owner") == "engineer"
+                and existing.properties.get("projection_source") is None
+            ):
+                return
+            raise ValueError(
+                f"PT/CVT SLD projection identity already exists for equipment {equipment_id!r}."
+            )
+        projection_result = self._sld_service.execute(
+            AddSLDNodeCommand(
+                node_id=f"sld-core-{equipment_id}",
+                equipment_id=equipment_id,
+                x=float(position[0]),
+                y=float(position[1]),
+                presentation_owner="projection",
+                projection_source="core_transaction",
+                element_type=equipment_type,
+                presentation_properties={"position_owner": "engineer"},
+                correlation_id=command.correlation_id,
+                causation_id=command.command_id,
+            ),
+            transaction,
+            authoritative_value=created_object,
+        )
+        if not projection_result.success:
+            raise RuntimeError(projection_result.message or "PT/CVT SLD projection creation failed.")
+
     def _coordinate_pre_commit(self, command: Command, result: ApplicationResult, transaction: Any) -> None:
         """Coordinate Core and persistent SLD semantic reconciliation in one transaction.
 
@@ -4553,59 +4615,7 @@ class Application:
                 )
             return
         if command_type == ATTACH_SHUNT_INSTRUMENT:
-            if self._sld_service is not None:
-                metadata = result.metadata
-                equipment_id = str(metadata.get("equipment_id", "")).strip()
-                equipment_type = str(metadata.get("equipment_type", "")).strip().lower()
-                position = metadata.get("presentation_position")
-                if not equipment_id or equipment_type not in {"potential_transformer", "cvt"}:
-                    raise ValueError("PT/CVT shunt attachment metadata has invalid equipment identity or type.")
-                if (
-                    not isinstance(position, (tuple, list))
-                    or len(position) != 2
-                    or any(
-                        isinstance(value, bool)
-                        or not isinstance(value, (int, float))
-                        or not isfinite(float(value))
-                        for value in position
-                    )
-                ):
-                    raise ValueError("PT/CVT shunt attachment requires a finite SLD presentation position.")
-                created_object = result.value
-                created_object_id = getattr(created_object, "id", None)
-                if created_object_id is None or str(created_object_id) != equipment_id:
-                    raise ValueError(
-                        f"PT/CVT shunt attachment Core identity mismatch: expected {equipment_id!r}, "
-                        f"got {created_object_id!r}."
-                    )
-                existing = self._sld_service.document.model.get_node_by_equipment_id_optional(equipment_id)
-                if existing is not None:
-                    if (
-                        existing.properties.get("presentation_owner") == "engineer"
-                        and existing.properties.get("projection_source") is None
-                    ):
-                        return
-                    raise ValueError(
-                        f"PT/CVT SLD projection identity already exists for equipment {equipment_id!r}."
-                    )
-                projection_result = self._sld_service.execute(
-                    AddSLDNodeCommand(
-                        node_id=f"sld-core-{equipment_id}",
-                        equipment_id=equipment_id,
-                        x=float(position[0]),
-                        y=float(position[1]),
-                        presentation_owner="projection",
-                        projection_source="core_transaction",
-                        element_type=equipment_type,
-                        presentation_properties={"position_owner": "engineer"},
-                        correlation_id=command.correlation_id,
-                        causation_id=command.command_id,
-                    ),
-                    transaction,
-                    authoritative_value=created_object,
-                )
-                if not projection_result.success:
-                    raise RuntimeError(projection_result.message or "PT/CVT SLD projection creation failed.")
+            self._reconcile_shunt_attachment_sld(command, result, transaction)
             return
         if command_type == "network.commit_draft":
             if self._sld_service is not None:
