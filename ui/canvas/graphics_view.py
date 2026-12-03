@@ -768,8 +768,9 @@ class GraphicsView(QGraphicsView):
         draft = creation_context.require_draft()
         contract = INSERTION_CONTRACTS.get(self._palette_drag_equipment_type)
         shunt_primary = contract is not None and contract.insertion_mode == "SHUNT_PRIMARY"
-        if shunt_primary and not bool(getattr(semantic, "insertion_intent", False)):
-            return False
+        # A palette drop is itself the placement intent for a shunt-primary
+        # instrument. Unlike CT series insertion, PT/CVT does not require an
+        # existing wire corridor or the Shift insertion modifier.
         insertion_tool = self.tool_manager.get_tool("electrical-insertion")
         parameters = dict(draft.snapshot_values())
         orientation = float(draft.orientation)
