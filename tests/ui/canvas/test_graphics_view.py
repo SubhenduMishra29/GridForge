@@ -92,3 +92,59 @@ def test_dispose_releases_ui_service_references(canvas):
     assert canvas.navigation_controller is None
     assert canvas.controller is None
     assert canvas.tool_manager is None
+
+
+def test_line_and_cable_palette_gestures_select_draft_branch_replacement_tool(canvas):
+    canvas._palette_drag_equipment_type = "line"
+    assert canvas._palette_insertion_tool_id() == "branch-replacement"
+    canvas._palette_drag_equipment_type = "cable"
+    assert canvas._palette_insertion_tool_id() == "branch-replacement"
+    canvas._palette_drag_equipment_type = "breaker"
+    assert canvas._palette_insertion_tool_id() == "electrical-insertion"
+
+
+def test_palette_insertion_hit_fences_draft_and_core_wire_identities(canvas):
+    from types import SimpleNamespace
+
+    hit = SimpleNamespace(
+        kind=SimpleNamespace(value="simple_wire_segment"),
+        draft_connection_id="draft-wire-1",
+        core_connection_id=None,
+    )
+    canvas._palette_drag_equipment_type = "line"
+    assert canvas._palette_insertion_hit_matches(
+        hit,
+        {"draft_connection_id": "draft-wire-1", "connection_id": "draft-wire-1"},
+    )
+    assert not canvas._palette_insertion_hit_matches(
+        hit,
+        {"draft_connection_id": "draft-wire-2", "connection_id": "draft-wire-2"},
+    )
+
+    hit = SimpleNamespace(
+        kind=SimpleNamespace(value="simple_wire_segment"),
+        draft_connection_id=None,
+        core_connection_id="core-wire-1",
+    )
+    canvas._palette_drag_equipment_type = "breaker"
+    assert canvas._palette_insertion_hit_matches(
+        hit,
+        {"connection_id": "core-wire-1"},
+    )
+    assert not canvas._palette_insertion_hit_matches(
+        hit,
+        {"connection_id": "core-wire-2"},
+    )
+
+
+def test_palette_branch_replacement_requires_explicit_shift_intent(canvas, monkeypatch):
+    from types import SimpleNamespace
+
+    canvas._palette_drag_equipment_type = "line"
+    monkeypatch.setattr(
+        canvas,
+        "_adapt_palette_event",
+        lambda _event: SimpleNamespace(insertion_intent=False),
+    )
+
+    assert canvas._begin_palette_insertion(object()) is False
