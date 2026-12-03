@@ -30,6 +30,14 @@ jobs:
           QT_QPA_PLATFORM: offscreen
         run: python scripts/verify_startup.py
 
+      - name: Run SLD electrical terminology regression tests
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: >-
+          python -m pytest -q
+          tests/core/application/test_draft_connection_terminology.py
+          tests/ui/test_sld_tool_terminology.py
+
       - name: Run actual application startup
         env:
           QT_QPA_PLATFORM: offscreen
