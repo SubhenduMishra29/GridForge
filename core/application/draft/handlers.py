@@ -85,7 +85,8 @@ class DraftCommandHandlers:
             "draft.remove_connection": self.remove_connection,
             "draft.update_connection_route": self.update_connection_route,
             "draft.reconnect_connection": self.reconnect_connection,
-            "draft.paste_selection": self.paste_selection,\n            "draft.create_shunt_instrument": self.create_shunt_instrument,
+            "draft.paste_selection": self.paste_selection,
+            "draft.create_shunt_instrument": self.create_shunt_instrument,
         }
 
     def add_equipment(self, command, context, transaction):
