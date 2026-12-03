@@ -23,6 +23,9 @@ class SimpleWireInspector:
         endpoint_b = dict(read_model.endpoint_b)
         return {
             "type": "Simple Wire (direct connectivity)",
+            "classification": "direct_connectivity",
+            "engineering_model": "none",
+            "description": "Connects two electrical endpoints; it does not represent a modeled Line or Cable conductor.",
             "id": str(read_model.connection_id),
             "endpoint_a": {
                 "equipment_id": endpoint_a.get("object_id"),
