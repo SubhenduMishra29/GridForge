@@ -82,6 +82,39 @@ class RemoveDraftConnectionCommand(_DraftCommand):
         super().__init__(REMOVE_DRAFT_CONNECTION, {"connection_id": connection_id}, document_id=document_id, command_id=command_id, correlation_id=correlation_id, causation_id=causation_id)
 
 
+
+class ReconnectDraftConnectionCommand(_DraftCommand):
+    """Replace exactly one endpoint of an existing draft wire, preserving its route."""
+
+    def __init__(
+        self, *, connection_id: str, expected_source: Mapping[str, Any],
+        expected_target: Mapping[str, Any], end: str,
+        replacement_endpoint: Mapping[str, Any], document_id: str,
+        command_id=None, correlation_id=None, causation_id=None,
+    ):
+        if not isinstance(connection_id, str) or not connection_id.strip():
+            raise ValueError("Draft reconnect requires a connection_id.")
+        if end not in {"source", "target"}:
+            raise ValueError("Draft reconnect end must be 'source' or 'target'.")
+        for name, endpoint in (("expected_source", expected_source), ("expected_target", expected_target), ("replacement_endpoint", replacement_endpoint)):
+            if not isinstance(endpoint, Mapping):
+                raise TypeError(f"{name} must be an endpoint mapping.")
+        super().__init__(
+            "draft.reconnect_connection",
+            {
+                "connection_id": connection_id.strip(),
+                "expected_source": dict(expected_source),
+                "expected_target": dict(expected_target),
+                "end": end,
+                "replacement_endpoint": dict(replacement_endpoint),
+            },
+            document_id=document_id,
+            command_id=command_id,
+            correlation_id=correlation_id,
+            causation_id=causation_id,
+        )
+
+
 class UpdateDraftConnectionRouteCommand(_DraftCommand):
     """Replace route geometry on an existing DraftConnection."""
     def __init__(
@@ -169,7 +202,7 @@ class CommitNetworkCommand(_DraftCommand):
 __all__ = [
     "ADD_DRAFT_EQUIPMENT", "UPDATE_DRAFT_EQUIPMENT", "REMOVE_DRAFT_EQUIPMENT",
     "ADD_DRAFT_CONNECTION", "CREATE_DRAFT_CONNECTION", "REMOVE_DRAFT_CONNECTION",
-    "UPDATE_DRAFT_CONNECTION_ROUTE", "COMMIT_NETWORK", "PASTE_DRAFT_SELECTION", "PasteDraftSelectionCommand", "AddDraftEquipmentCommand",
+    "UPDATE_DRAFT_CONNECTION_ROUTE", "ReconnectDraftConnectionCommand", "COMMIT_NETWORK", "PASTE_DRAFT_SELECTION", "PasteDraftSelectionCommand", "AddDraftEquipmentCommand",
     "UpdateDraftEquipmentCommand", "RemoveDraftEquipmentCommand",
     "CreateDraftConnectionCommand", "AddDraftConnectionCommand",
     "RemoveDraftConnectionCommand", "UpdateDraftConnectionRouteCommand",
