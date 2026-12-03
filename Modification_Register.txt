@@ -11128,3 +11128,22 @@ Verification boundary:
 - Static source reconciliation and GitHub fetch-back only.
 - No tests, imports, CI, Qt runtime, GUI, transaction, save/reopen, or study
   execution performed. Issue #1384 remains OPEN.
+
+
+======================================================================
+GridForge V2 — Persistence temperature-channel validator binding
+Date: 2026-12-03
+Branch: main
+
+Correction:
+- Restored the missing @staticmethod decorator on
+  ProjectPersistenceService._validate_temperature_instrument_channels.
+- The loader invokes this validator through the service instance while the
+  function intentionally accepts only inventory and measurement definitions.
+  Without the decorator, Python injected self and broke project load/save
+  regression paths with a three-positional-argument TypeError.
+
+Verification boundary:
+- Source signature and call-site inspected; correction committed to main.
+- CI/runtime verification is pending. No persistence or SLD acceptance is
+  claimed until the affected regression suites pass.
