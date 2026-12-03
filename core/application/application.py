@@ -5451,6 +5451,39 @@ class Application:
                 return None
             return deepcopy(draft.to_dict())
 
+    def read_draft_network_snapshot(self, document_id: str) -> Mapping[str, Any] | None:
+        """Return a lock-consistent draft graph plus its runtime snapshot fence.
+
+        UI authoring interactions that prepare multi-object mutations must
+        capture both the serialized graph and its in-memory identity/revision.
+        The ordinary read_draft_network() remains a detached graph-only view
+        for projections that do not perform version-fenced mutations.
+        """
+        if not isinstance(document_id, str) or not document_id.strip():
+            raise ValueError("Versioned DraftNetwork reads require a captured document_id.")
+        with self._execution_lock:
+            active = self.presentation
+            active_id = getattr(active, "document_id", None) if active is not None else None
+            if active_id != document_id:
+                raise RuntimeError(
+                    f"Draft snapshot read targets SLD document {document_id!r}, "
+                    f"but active document is {active_id!r}."
+                )
+            draft = (
+                self._draft_network_collection.get(document_id)
+                if self._draft_network_collection is not None
+                else self._draft_network
+            )
+            if draft is None:
+                return None
+            from copy import deepcopy
+            return {
+                "document_id": document_id,
+                "snapshot_id": draft.snapshot_id,
+                "revision": draft.revision,
+                "draft_network": deepcopy(draft.to_dict()),
+            }
+
     def execute(self, command: Command) -> ApplicationResult:
         if not isinstance(command, Command):
             raise TypeError("Application.execute requires a Command.")
