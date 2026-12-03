@@ -11177,34 +11177,21 @@ Correction implemented (Application/DraftNetwork boundary):
   mismatched endpoints, duplicate lead IDs and invalid candidate topology.
 
 Remaining before acceptance:
-- Added Application.read_draft_network_snapshot(document_id), exposing a
-  lock-consistent serialized graph together with its runtime snapshot ID and
-  revision for document-scoped UI mutations.
-- Added BranchReplacementTool for Line/Cable: explicit insertion-intent gesture
-  on a Draft Simple Wire, unambiguous draft-connection hit identity, canonical
-  engineering configuration validation, FROM/TO symbol-anchor preview, route
-  split preview, captured snapshot/revision fencing, and one atomic command on
-  release. Escape/cancel remains transient and does not mutate the graph.
-- Registered the dedicated tool and routed Line/Cable insertion-intent gestures
-  to it; breaker/CT and other series insertion continue through the existing
-  ElectricalInsertionTool. Failed Line/Cable gestures fail closed rather than
-  silently falling back to ordinary equipment placement.
-- Added UI regression source for draft wire identity, configuration rejection,
-  snapshot capture, and ToolManager Line/Cable-vs-series routing. Tests remain
-  unexecuted.
-- Confirm canonical parameter completeness through CreationCommandPreparer
-  and Core command preparation, including line sequence/rating and cable
-  length/conductor/sequence data; do not insert guessed engineering values.
-- Added focused pytest regressions for Line and Cable replacement plus a
-  malformed second-lead rejection that proves the original wire remains
-  unchanged. These tests have not been executed.
-- Still add stale revision, ambiguous or occupied endpoints, missing
-  engineering parameters, transaction rollback through the Application
-  executor, undo/redo, persistence and SLD projection regressions.
-- Verify UI exports/imports, application startup, targeted Qt interaction,
-  save/reopen and actual engineering topology.
-- Issue #1491 remains OPEN; this is a partial Application-boundary change,
-  not a completed user-facing workflow.
+- Execute the new core/application and UI pytest regressions on this exact head;
+  source presence is not evidence of passing tests.
+- Exercise both Line and Cable with full canonical creation preparation,
+  including line sequence/rating and cable length/conductor/sequence fields;
+  no guessed engineering values are permitted.
+- Add stale-revision, crossing ambiguity, occupied endpoint, second-lead
+  transaction failure, and Application executor rollback regressions.
+- Verify undo/redo, draft projection, commit to Core, and save/reopen preserve
+  both branch terminal connections and the original endpoint identities.
+- Run application startup, UI package import, Qt event-loop interaction and
+  an actual SLD authoring smoke for the Shift/insertion-intent gesture,
+  preview, successful commit and Escape cancellation.
+- Review the full diff for architecture compliance, imports/exports, Qt
+  abstraction use, and unintended changes before requesting review.
+- Issue #1491 remains OPEN; PR #1494 remains draft and unmerged.
 
 Verification: GitHub source edits and fetch-back only. No local test run,
 imports, CI, Qt GUI, project persistence or runtime engineering acceptance.
