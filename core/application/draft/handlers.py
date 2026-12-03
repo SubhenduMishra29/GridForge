@@ -58,6 +58,7 @@ class DraftCommandHandlers:
             "draft.create_connection": self.add_connection,
             "draft.remove_connection": self.remove_connection,
             "draft.update_connection_route": self.update_connection_route,
+            "draft.reconnect_connection": self.reconnect_connection,
             "draft.paste_selection": self.paste_selection,
         }
 
@@ -136,6 +137,56 @@ class DraftCommandHandlers:
         )
         return ApplicationResult.success_result(
             value={"connection_id": updated.connection_id}
+        )
+
+
+    def reconnect_connection(self, command, context, transaction):
+        """Preflight and replace one endpoint while retaining route/layer/identity."""
+        draft = self._draft(command)
+        payload = command.payload
+        connection_id = str(payload["connection_id"])
+        current = next(
+            (item for item in draft.connections if item.connection_id == connection_id),
+            None,
+        )
+        if current is None:
+            raise KeyError(f"Unknown draft connection: {connection_id}")
+        expected_source = DraftEndpointReference.from_value(_thaw_payload(payload["expected_source"]))
+        expected_target = DraftEndpointReference.from_value(_thaw_payload(payload["expected_target"]))
+        replacement_endpoint = DraftEndpointReference.from_value(_thaw_payload(payload["replacement_endpoint"]))
+        if current.source != expected_source or current.target != expected_target:
+            raise ValueError(
+                f"{connection_id}: reconnect rejected because the selected wire endpoints changed."
+            )
+        end = str(payload["end"])
+        source = replacement_endpoint if end == "source" else current.source
+        target = replacement_endpoint if end == "target" else current.target
+        candidate = DraftConnection(
+            connection_id=current.connection_id,
+            source=source,
+            target=target,
+            connection_kind=current.connection_kind,
+            route=dict(current.route),
+            validation_state=dict(current.validation_state),
+            layer_id=current.layer_id,
+        )
+        draft.validate_connection_candidate(
+            candidate,
+            replacing_connection_id=connection_id,
+            network=getattr(context, "network", None),
+            allow_endpoint_replacement=True,
+        )
+        _record_draft_undo(draft, transaction)
+        updated = draft.replace_connection(candidate)
+        return ApplicationResult.success_result(
+            value={"connection_id": updated.connection_id},
+            message=f"Draft wire {connection_id} reconnected at its {end} end.",
+            metadata={
+                "connection_id": connection_id,
+                "reconnected_end": end,
+                "route_preserved": True,
+                "layer_id": updated.layer_id,
+            },
         )
 
     def remove_connection(self, command, context, transaction):
