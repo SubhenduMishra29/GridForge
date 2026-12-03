@@ -144,3 +144,19 @@ def test_shunt_attachment_command_rejects_series_equipment():
             endpoint_b=EndpointReference.bus("BUS-002", "attachment-1"),
         )
 
+
+
+@pytest.mark.parametrize(
+    ("catalogue_type", "core_type"),
+    (
+        ("current_transformer", "ct"),
+        ("potential_transformer", "pt"),
+        ("cvt", "cvt"),
+    ),
+)
+def test_insertion_terminal_type_uses_canonical_core_equipment_type(
+    catalogue_type, core_type
+):
+    from core.model import EquipmentType
+
+    assert ElectricalInsertionService._core_equipment_type(catalogue_type) is EquipmentType(core_type)
