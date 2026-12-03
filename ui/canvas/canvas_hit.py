@@ -160,7 +160,7 @@ class CanvasHitTarget:
             return cls.none()
         connection_kind = str(getattr(item, "connection_kind", "") or "").upper()
         if connection_kind == "SIMPLE_WIRE":
-            return cls.simple_wire_segment(object_id=object_id, presentation_id=presentation_id, core_connection_id=core_connection_id, draft_connection_id=draft_connection_id, segment_index=hit.get("segment_index"), closest_point=hit.get("closest_point"), distance=hit.get("distance"), source_point=hit.get("source"), target_point=hit.get("target"), route_points=hit.get("route", ()), route_ownership=hit.get("route_ownership"))
+            return cls.simple_wire_segment(object_id=object_id, presentation_id=presentation_id, core_connection_id=core_connection_id, draft_connection_id=draft_connection_id, segment_index=hit.get("segment_index"), closest_point=hit.get("closest_point"), distance=hit.get("distance"), source_point=hit.get("source"), target_point=hit.get("target"), route_points=hit.get("route", ()), route_ownership=hit.get("route_ownership"), draft_connection_id=draft_connection_id)
         return cls.connection(object_id=object_id, presentation_id=presentation_id, core_connection_id=core_connection_id)
 
 __all__ = ["CanvasHitKind", "CanvasHitTarget"]
