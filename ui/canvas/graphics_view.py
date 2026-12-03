@@ -77,6 +77,7 @@ class GraphicsView(QGraphicsView):
         self._last_cursor_scene_position: tuple[float, float] | None = None
         self.interaction_manager = interaction_manager
         self.navigation_controller = navigation_controller
+        self._terminal_zoom_listener = None
         self._palette_drag_equipment_type: str | None = None
         self._palette_drag_previous_tool_id: str | None = None
         self._palette_drag_insertion_started = False
@@ -88,6 +89,10 @@ class GraphicsView(QGraphicsView):
         if self._scene.parent() is None:
             self._scene.setParent(self)
         self.setScene(self._scene)
+        if self.navigation_controller is not None:
+            self._terminal_zoom_listener = self._apply_terminal_zoom_level
+            self.navigation_controller.add_zoom_changed_listener(self._terminal_zoom_listener)
+            self._apply_terminal_zoom_level(self.navigation_controller.get_zoom_level())
         self.setAcceptDrops(True)
         self.viewport().setAcceptDrops(True)
         self.setObjectName("SLDCanvasView")
@@ -1047,7 +1052,20 @@ class GraphicsView(QGraphicsView):
         super().resizeEvent(event)
         self._refresh_contextual_tool_strip()
 
+    def _apply_terminal_zoom_level(self, level: float) -> None:
+        """Project navigation scale into SLD terminal-marker presentation only."""
+        value = float(level)
+        self._scene.setProperty("gridforge_terminal_zoom_level", value)
+        for item in self._scene.items():
+            setter = getattr(item, "set_terminal_zoom_level", None)
+            if callable(setter):
+                setter(value)
+        self._scene.update()
+
     def dispose(self) -> None:
+        if self.navigation_controller is not None and self._terminal_zoom_listener is not None:
+            self.navigation_controller.remove_zoom_changed_listener(self._terminal_zoom_listener)
+            self._terminal_zoom_listener = None
         for action in tuple(self._routed_shortcut_actions):
             self.removeAction(action)
             action.deleteLater()

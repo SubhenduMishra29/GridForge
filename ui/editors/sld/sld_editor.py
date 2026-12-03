@@ -95,6 +95,7 @@ class SLDEditor(QWidget):
             ("Terminals: Always", "always"),
             ("Terminals: On Hover", "on_hover"),
             ("Terminals: Hidden", "hidden"),
+            ("Terminals: Auto (Zoom)", "auto"),
         ):
             self._terminal_visibility_combo.addItem(label, value)
         self._terminal_visibility_combo.currentIndexChanged.connect(
@@ -718,7 +719,7 @@ class SLDEditor(QWidget):
         terminal_mode = str(
             self._canvas_preferences.value("sld/canvas/terminal_visibility", "on_hover")
         ).strip().lower()
-        if terminal_mode not in {"always", "on_hover", "hidden"}:
+        if terminal_mode not in {"always", "on_hover", "hidden", "auto"}:
             terminal_mode = "on_hover"
         self._apply_terminal_visibility_to_scene(composition, terminal_mode)
         composition.scene.update()
@@ -727,6 +728,9 @@ class SLDEditor(QWidget):
         """Apply a user-level presentation preference to current and future SLD symbols."""
         scene = composition.scene
         scene.setProperty("gridforge_terminal_visibility_mode", mode)
+        navigation = getattr(self._canvas_surface, "navigation_controller", None)
+        zoom_level = navigation.get_zoom_level() if navigation is not None else 1.0
+        scene.setProperty("gridforge_terminal_zoom_level", float(zoom_level))
         for item in scene.items():
             setter = getattr(item, "set_terminal_visibility_mode", None)
             if callable(setter):
@@ -736,7 +740,7 @@ class SLDEditor(QWidget):
         if index < 0:
             return
         mode = str(self._terminal_visibility_combo.itemData(index))
-        if mode not in {"always", "on_hover", "hidden"}:
+        if mode not in {"always", "on_hover", "hidden", "auto"}:
             return
         composition = self._canvas_composition()
         if composition is None:
@@ -797,7 +801,7 @@ class SLDEditor(QWidget):
         terminal_mode = str(
             self._canvas_preferences.value("sld/canvas/terminal_visibility", "on_hover")
         ).strip().lower()
-        if terminal_mode not in {"always", "on_hover", "hidden"}:
+        if terminal_mode not in {"always", "on_hover", "hidden", "auto"}:
             terminal_mode = "on_hover"
         terminal_index = self._terminal_visibility_combo.findData(terminal_mode)
         terminal_blocked = self._terminal_visibility_combo.blockSignals(True)
