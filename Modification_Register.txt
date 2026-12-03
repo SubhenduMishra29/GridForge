@@ -11174,3 +11174,5 @@ Verification boundary:
   default scope when the test is specifically exercising draft-owned endpoints.
 - Commit: 65be37488cd6ecc033fcaad92b8f5ea3dde88016.
 - CI for this updated head is pending; PR remains draft/unmerged.
+
+- CI reconciliation on 2026-12-03: latest focused DraftNetwork/Core run exposed five failures. Corrected Bus endpoint assertions to inspect the actual Bus object identity; retained typed stale-commit rejection assertions; allowed history redo only when the original captured graph exactly equals the active graph (revision-token mismatch with changed graph remains rejected); restored the missing staticmethod decorator on temperature-instrument persistence validation; and added changed-field diagnostics to SLD connection undo guards to isolate the route-history mismatch. The SLD undo diagnostic and full regression rerun remain pending.
