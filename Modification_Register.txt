@@ -11243,3 +11243,19 @@ Verification:
   commits. A fresh focused CI run is pending.
 - Full transactional rollback, SLD GUI acceptance, undo/redo, save/reopen
   and study execution remain unverified. Issue #1384 remains OPEN.
+
+
+[2026-12-03] PT/CVT canonical endpoint contract corrections
+- Core Terminal.ROLE_CONTRACT_BY_TYPE now recognizes the public EquipmentType.PT
+  discriminator ("pt") alongside the concrete model alias
+  ("potential_transformer"). Both resolve to the same four canonical PT
+  terminal roles; no role vocabulary or persisted equipment identity changed.
+- Corrected PT/CVT phase-mapping test fixtures to use canonical Bus attachment-N
+  identities (0..8), preserving the test's exact-attachment and wrong-attachment
+  assertions. Noncanonical labels such as slot-A and feeder-A are not valid Core
+  Bus topology identities.
+- Corrected a lifecycle test to use MeasurementPhase.A, the existing canonical
+  phase enum member; MeasurementPhase.AN does not exist in the Core contract.
+- CI run #5134 evidence: focused PT/CVT regressions had 17 failures / 24 passes.
+  This patch addresses the distinct root causes shown by that run. A fresh
+  focused run is required; no merge or issue closure is authorized yet.
