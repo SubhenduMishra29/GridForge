@@ -247,9 +247,9 @@ class DraftCommandHandlers:
         )
         if not expected_roles:
             raise ValueError("Draft shunt authoring supports potential_transformer or cvt only.")
-        if tuple(equipment.terminal_contract) != tuple(expected_roles):
+        if not set(expected_roles).issubset(set(equipment.terminal_contract)):
             raise ValueError(
-                f"{equipment_type}: draft terminal contract must be exactly {expected_roles!r}."
+                f"{equipment_type}: draft terminal contract must include primary roles {expected_roles!r}."
             )
         if tuple(equipment.required_connection_terminals) != tuple(expected_roles):
             raise ValueError(
