@@ -1,3 +1,34 @@
+GridForge V2 — Engineer-facing Protection RelayInput channel binding
+Date: 2026-12-03
+Issue: #1384
+Branch: feat/1384-pt-cvt-shunt-mainline
+
+Correction:
+- Extended the Protection Inspector's function editor with explicit
+  MeasurementChannel binding/replacement and unbinding controls.
+- Derive available RelayInput names and accepted signal type, phase/sequence
+  and engineering-unit constraints from the canonical Protection function
+  input contract; do not duplicate input names or infer channel compatibility.
+- Read candidate channels from detached Application configuration models.
+- Dispatch BindProtectionMeasurementCommand and
+  UnbindProtectionMeasurementCommand through Application.execute(); no UI
+  mutation of Relay or project Protection configuration is performed.
+- Binding controls remain available even where a function has no editable
+  typed settings schema, provided its canonical input contract is supported.
+
+Remaining:
+- Verify PT/CVT physical secondary binding provenance through RelayInput and
+  protection evaluation, plus project activation/restore, undo/redo and GUI
+  interaction.
+- Complete end-to-end trip request, authorized Application dispatch,
+  breaker feedback and durable audit acceptance.
+- Issue #1384 remains OPEN.
+
+Verification: GitHub source fetch-back only. No tests, imports, CI, Qt GUI,
+runtime protection evaluation or project save/reopen was executed.
+
+======================================================================
+
 GridForge V2 — Control component lifecycle correction (partial)
 Date: 2026-12-01
 Issue: #1032
