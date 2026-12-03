@@ -1,9 +1,9 @@
 # ============================================================
 # File: ui/tools/wire_tool.py
-# GridForge V2 — Simple Wired Connection Tool
+# GridForge V2 — Simple Wire Direct Connectivity Tool
 # Author: Subhendu Mishra
 # ============================================================
-"""Create a logical endpoint-to-endpoint connection without Line/Cable semantics."""
+"""Create a direct Simple Wire relationship without Line/Cable asset semantics."""
 
 from __future__ import annotations
 
