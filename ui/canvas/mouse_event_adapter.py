@@ -248,7 +248,11 @@ class MouseEventAdapter:
             # not mask it; distinct overlapping terminal markers are resolved
             # together below instead of accepting the first stacked marker.
             if terminal_hits:
-                break
+                # Continue collecting terminal markers even when an
+                # overlapping equipment body appears between them in Qt's
+                # stacking order. This deliberately fails closed for
+                # coincident endpoints hidden beneath another symbol.
+                continue
             # A selectable node or non-wire connection remains higher
             # priority than wires beneath its visual footprint.
             return hit
