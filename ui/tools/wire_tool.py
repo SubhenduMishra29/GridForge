@@ -441,7 +441,7 @@ class WireTool(ToolBase):
         source: DraftEndpointReference,
         target: DraftEndpointReference,
     ) -> str | None:
-        """Avoid dispatching a duplicate draft wire for an existing endpoint pair."""
+        """Avoid dispatching a duplicate uncommitted Simple Wire for an existing endpoint pair."""
         reader = getattr(self.application, "read_draft_network", None)
         if not callable(reader):
             return None
