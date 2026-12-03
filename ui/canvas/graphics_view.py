@@ -928,7 +928,7 @@ class GraphicsView(QGraphicsView):
                     menu.setTitle("Overlapping electrical terminals — choose endpoint")
                     menu.setAccessibleName("Ambiguous electrical terminal chooser")
                     menu.setToolTipsVisible(True)
-                    action_candidates = {}
+                    action_candidates = []
                     for candidate in hit.terminal_candidates:
                         label = (
                             f"{candidate.equipment_id} — {candidate.terminal_role}"
@@ -938,7 +938,7 @@ class GraphicsView(QGraphicsView):
                         action.setToolTip(
                             "Select this canonical equipment terminal as the pointer target."
                         )
-                        action_candidates[action] = candidate
+                        action_candidates.append((action, candidate))
                     viewport_position = (
                         event.position()
                         if callable(getattr(event, "position", None))
@@ -947,7 +947,10 @@ class GraphicsView(QGraphicsView):
                     selected_action = menu.exec(
                         self.viewport().mapToGlobal(viewport_position.toPoint())
                     )
-                    selected_candidate = action_candidates.get(selected_action)
+                    selected_candidate = next(
+                        (candidate for action, candidate in action_candidates if action is selected_action),
+                        None,
+                    )
                     if selected_candidate is None:
                         event.accept()
                         return
