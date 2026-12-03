@@ -1,9 +1,9 @@
 # ============================================================
 # File: ui/tools/wire_tool.py
-# GridForge V2 — Simple Wired Connection Tool
+# GridForge V2 — Simple Wire Direct Connectivity Tool
 # Author: Subhendu Mishra
 # ============================================================
-"""Create a logical endpoint-to-endpoint connection without Line/Cable semantics."""
+"""Create a direct Simple Wire relationship without Line/Cable asset semantics."""
 
 from __future__ import annotations
 
@@ -53,11 +53,11 @@ class WireTool(ToolBase):
 
     @property
     def name(self) -> str:
-        return "Simple Wired Connection"
+        return "Simple Wire (direct connection)"
 
     @property
     def description(self) -> str:
-        return "Connect two SLD endpoints without creating a Line or Cable object."
+        return "Create direct electrical connectivity between two terminals or Bus attachments. No conductor impedance, cable length, or line model is created."
 
     def on_activate(self) -> None:
         self._last_snap_result = None
@@ -441,7 +441,7 @@ class WireTool(ToolBase):
         source: DraftEndpointReference,
         target: DraftEndpointReference,
     ) -> str | None:
-        """Avoid dispatching a duplicate draft wire for an existing endpoint pair."""
+        """Avoid dispatching a duplicate uncommitted Simple Wire for an existing endpoint pair."""
         reader = getattr(self.application, "read_draft_network", None)
         if not callable(reader):
             return None

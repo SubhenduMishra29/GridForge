@@ -228,8 +228,8 @@ class EquipmentRegistry:
         registry = cls()
         definitions = (
             ("bus", "Bus", ("bus",), "network"),
-            ("line", "Line", ("FROM", "TO"), "branch"),
-            ("cable", "Cable", ("FROM", "TO"), "branch"),
+            ("line", "Transmission Line", ("FROM", "TO"), "branch"),
+            ("cable", "Power Cable", ("FROM", "TO"), "branch"),
             ("transformer", "Transformer", ("FROM", "TO"), "branch"),
             ("switch", "Switch", ("from", "to"), "switching"),
             ("breaker", "Breaker", ("from", "to"), "switching"),

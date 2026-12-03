@@ -15,5 +15,13 @@ class CableTool(ModelPlacementTool):
     MODEL_NAME = "Cable"
     SYMBOL_ID = "cable"
 
+    @property
+    def name(self) -> str:
+        return "Power Cable (asset)"
+
+    @property
+    def description(self) -> str:
+        return "Place a modeled power-cable branch with length, voltage/current ratings, sequence parameters, and conductor data."
+
 
 __all__ = ["CableTool"]

@@ -11128,3 +11128,12 @@ Verification boundary:
 - Static source reconciliation and GitHub fetch-back only.
 - No tests, imports, CI, Qt runtime, GUI, transaction, save/reopen, or study
   execution performed. Issue #1384 remains OPEN.
+
+[2026-12-03] SLD electrical asset and connection terminology reconciliation
+- Canonical distinction documented in docs/architecture/SLD_ELECTRICAL_CONNECTION_TERMINOLOGY.md: Transmission Line and Power Cable are modeled Core equipment assets; Simple Wire is a direct topology relationship; Draft Simple Wire is that relationship held in Application-owned DraftNetwork before commit.
+- Restricted DraftConnection.connection_kind to simple_wire. Line/Cable and instrumentation are not valid DraftConnection kinds.
+- Updated equipment palette and contextual tool metadata labels/descriptions to Transmission Line (asset), Power Cable (asset), and Simple Wire (direct connection); inspector now explicitly identifies direct-connectivity classification and no engineering model.
+- Reconciled ui/connections/README.md with the actual mixed lifecycle: draft endpoint participation uses DraftConnection; two committed Core endpoints use the Core Simple Wire command/service path.
+- Enforced Simple Wire-only kind semantics in both DraftConnection and DraftSLDCanvasConnection. Added focused tests for domain/projection validation, tool metadata labels, and equipment palette labels. Corrected stale tool interaction/preview comments and SLD agent guidance. Test execution and GUI verification remain pending.
+- CI run #5109: source integrity/syntax and actual application startup passed. Runtime engineering smoke failed on the pre-existing CommitNetworkCommand missing captured document_id defect; DraftNetwork→Core commit-boundary tests failed on existing unresolved draft-equipment references (e.g. unknown draft equipment 'layered-source'). The workflow stopped before the newly added focused terminology tests, so those remain unexecuted; GUI verification remains pending.
+- Updated .github/workflows/targeted-remediation.yml to run the two focused terminology regression modules before the existing smoke gate, so baseline smoke failures cannot skip these new tests on subsequent PR workflow runs.

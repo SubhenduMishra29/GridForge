@@ -117,40 +117,22 @@ structural checks. It is not the authoritative Core terminal identity system.
 
 The router returns presentation geometry only. It never owns Core topology, commands, persistence, endpoint identity, or Qt scene objects. The tool commits only through the existing `WireTool` Application command path after a stable electrical target has been acquired; preview geometry itself is never saved.
 
-## Tool integration
+## Electrical asset versus connectivity terminology
 
-`WireTool`, `LineTool`, and `CableTool` all follow the canonical endpoint
-boundary:
+These names describe two different concepts and must not be used interchangeably:
 
-```text
-SnapSystem
-    ↓
-SnapResult
-    ↓
-EndpointIdentityAdapter
-    ↓
-EndpointReference
-    ↓
-immutable command
-    ↓
-Application.execute()
-```
+- **Transmission Line (asset)** — a Core `Line` branch with its own terminals and engineering model (R/X, shunt susceptance, rating, conductor data). Its uncommitted authoring representation is `DraftEquipment(equipment_type="line")`.
+- **Power Cable (asset)** — a Core `Cable` branch with its own terminals and cable engineering model (length, ratings, sequence parameters, conductor data). Its uncommitted authoring representation is `DraftEquipment(equipment_type="cable")`.
+- **Simple Wire (direct connection)** — a topology relationship between two valid endpoints. It has no line/cable impedance or conductor model. A committed relationship is a Core `SimpleWireConnection`.
+- **Draft Simple Wire** — the same Simple Wire relationship while held in Application-owned `DraftNetwork` as `DraftConnection(connection_kind="simple_wire")`. Draft is lifecycle/ownership state, not a separate electrical type.
 
-The tools use `ConnectionPreview` for common transient logical state.
-Presentation positions remain tool-owned only where required for visual
-preview/rendering.
+`WireTool` creates a Simple Wire relationship. When an endpoint belongs to draft equipment, it writes a `DraftConnection`; when both endpoints are already committed Core endpoints, it uses the Core Simple Wire command/service path. The aggregate DraftNetwork commit converts accepted draft relationships into Core connectivity.
 
-The simple Wire / engineering Line / engineering Cable distinction remains:
+LineTool and CableTool are equipment placement tools, not alternative graphical wire tools. They create modeled assets whose own terminals participate in the electrical network.
 
-- **Wire** — simple wired connectivity without Line/Cable engineering
-  semantics.
-- **Line** — engineering parameters such as resistance, reactance, rate, and
-  shunt susceptance.
-- **Cable** — cable parameters such as length, rated values, and positive/zero
-  sequence parameters.
+Route bends, preview paths, layers and rendered strokes are presentation metadata only. A drawn stroke is not electrical topology until its Application command succeeds.
 
-These are not collapsed into a generic electrical connection command.
-
+See `docs/architecture/SLD_ELECTRICAL_CONNECTION_TERMINOLOGY.md` for the canonical glossary, lifecycle and invariants.
 ## Identity boundary
 
 Presentation `EquipmentTerminal.terminal_id` is not promoted to Core

@@ -11,10 +11,10 @@ is in progress.
 
 Typical uses include:
 
-    - LineTool connection preview;
+    - Simple Wire connection preview;
     - cursor-to-bus preview;
     - placement preview;
-    - temporary connection path;
+    - temporary connection path for Simple Wire or equipment placement;
     - tool-specific transient geometry.
 
 Architecture
