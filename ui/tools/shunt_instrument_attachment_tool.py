@@ -6,6 +6,8 @@ from typing import Any, Mapping
 from uuid import uuid4
 
 from core.application.commands.insertion_commands import AttachShuntInstrumentCommand
+from core.application.commands.draft_commands import CreateDraftShuntInstrumentCommand
+from core.application.draft.network import DraftEndpointReference
 from ui.canvas.canvas_hit import CanvasHitKind
 from ui.canvas.symbol_preview_item import SymbolPreviewItem
 from ui.core.qt import QGraphicsLineItem, QLineF, QPointF
@@ -109,16 +111,22 @@ class ShuntInstrumentAttachmentTool(ToolBase):
         self._target_endpoint = endpoint
         self._target_snap = snap
         self._show_preview()
-        command = AttachShuntInstrumentCommand(
-            equipment_type=self.equipment_type,
-            equipment_id=self._equipment_id,
-            endpoint_a=self._source_endpoint,
-            endpoint_b=endpoint,
-            creation_parameters=self.creation_parameters,
-            presentation_position=self._midpoint(
-                self._source_snap.position, snap.position
-            ),
+        presentation_position = self._midpoint(
+            self._source_snap.position, snap.position
         )
+        if isinstance(self._source_endpoint, DraftEndpointReference) or isinstance(endpoint, DraftEndpointReference):
+            command = self._build_draft_shunt_command(
+                self._source_endpoint, endpoint, presentation_position
+            )
+        else:
+            command = AttachShuntInstrumentCommand(
+                equipment_type=self.equipment_type,
+                equipment_id=self._equipment_id,
+                endpoint_a=self._source_endpoint,
+                endpoint_b=endpoint,
+                creation_parameters=self.creation_parameters,
+                presentation_position=presentation_position,
+            )
         try:
             result = self.execute_command(command)
         except Exception as exc:
@@ -216,15 +224,137 @@ class ShuntInstrumentAttachmentTool(ToolBase):
 
     @staticmethod
     def _canonical_core_endpoint(snap: Any) -> Any:
-        if getattr(snap, "draft_id", None) is not None:
-            raise ValueError(
-                "PT/CVT shunt attachment currently requires committed Core endpoints; "
-                "commit the draft network before attaching the instrument."
-            )
         endpoint = EndpointIdentityAdapter.from_snap_result(snap)
+        draft_id = getattr(snap, "draft_id", None)
+        if draft_id is not None:
+            if str(draft_id).strip() != str(endpoint.object_id):
+                raise ValueError("Draft snap identity does not match its canonical endpoint.")
+            if getattr(endpoint, "is_bus", False):
+                return DraftEndpointReference.bus(
+                    bus_id=str(endpoint.object_id),
+                    attachment_id=str(endpoint.attachment_id),
+                    scope="draft",
+                )
+            if getattr(endpoint, "is_terminal", False):
+                return DraftEndpointReference.terminal(
+                    draft_id=str(endpoint.object_id),
+                    equipment_type=str(endpoint.equipment_type.value),
+                    terminal_role=str(endpoint.terminal_role),
+                    scope="draft",
+                )
+            raise ValueError("The selected draft snap is not a supported electrical endpoint.")
         if not getattr(endpoint, "is_bus", False) and not getattr(endpoint, "is_terminal", False):
             raise ValueError("The selected snap is not a supported electrical endpoint.")
         return endpoint
+
+    @staticmethod
+    def _as_draft_endpoint(endpoint: Any) -> DraftEndpointReference:
+        if isinstance(endpoint, DraftEndpointReference):
+            return endpoint
+        if getattr(endpoint, "is_bus", False):
+            return DraftEndpointReference.bus(
+                bus_id=str(endpoint.object_id),
+                attachment_id=str(endpoint.attachment_id),
+                scope="core",
+            )
+        if getattr(endpoint, "is_terminal", False):
+            equipment_type = getattr(endpoint.equipment_type, "value", endpoint.equipment_type)
+            return DraftEndpointReference.terminal(
+                draft_id=str(endpoint.object_id),
+                equipment_type=str(equipment_type),
+                terminal_role=str(endpoint.terminal_role),
+                scope="core",
+            )
+        raise ValueError("PT/CVT draft attachment requires Bus or equipment-terminal endpoints.")
+
+    def _build_draft_shunt_command(
+        self, endpoint_a: Any, endpoint_b: Any, position: tuple[float, float]
+    ) -> CreateDraftShuntInstrumentCommand:
+        presentation = getattr(self.application, "presentation", None)
+        document_id = getattr(presentation, "document_id", None)
+        if not isinstance(document_id, str) or not document_id.strip():
+            raise ValueError("PT/CVT draft authoring requires the active SLD document identity.")
+        registry = getattr(self.application, "creation_contract_registry", None)
+        resolve = getattr(registry, "resolve", None)
+        if not callable(resolve):
+            raise RuntimeError("Application creation contract registry is unavailable for PT/CVT draft authoring.")
+        contract = resolve(self.equipment_type)
+        parameter_mapping = dict(contract["parameter_mapping"])
+        reverse_mapping = {str(field): str(parameter_id) for parameter_id, field in parameter_mapping.items()}
+        engineering_data = {
+            str(item["parameter_id"]): item.get("default_value")
+            for item in contract.get("parameter_contract", ())
+            if item.get("default_value") is not None
+        }
+        for field_name, value in self.creation_parameters.items():
+            parameter_id = reverse_mapping.get(str(field_name))
+            if parameter_id is None:
+                raise ValueError(
+                    f"PT/CVT draft parameter {field_name!r} is not part of the canonical creation contract."
+                )
+            engineering_data[parameter_id] = value
+        roles = (
+            ("primary_a", "primary_b")
+            if self.equipment_type == "potential_transformer" else ("H1", "H2")
+        )
+        draft_id = f"{self.equipment_type}-draft-{uuid4().hex}"
+        equipment = {
+            "draft_id": draft_id,
+            "equipment_type": self.equipment_type,
+            "display_name": self.equipment_type.replace("_", " ").title(),
+            "terminal_contract": tuple(contract["terminal_contract"]),
+            "engineering_data": engineering_data,
+            "endpoints": {},
+            "placement": tuple(position),
+            "presentation": {},
+            "validation_state": {},
+            "command_type": str(contract["command_type"]),
+            "id_field": str(contract["id_field"]),
+            "parameter_mapping": parameter_mapping,
+            "endpoint_mapping": dict(contract["endpoint_mapping"]),
+            "required_connection_terminals": roles,
+            "parameter_contract": tuple(dict(item) for item in contract.get("parameter_contract", ())),
+            "conditional_requirements": tuple(dict(item) for item in contract.get("conditional_requirements", ())),
+            "command_field_dispositions": {
+                str(name): dict(value)
+                for name, value in contract.get("command_field_dispositions", {}).items()
+            },
+            "layer_id": self._active_sld_layer_id(),
+        }
+        first = self._as_draft_endpoint(endpoint_a)
+        second = self._as_draft_endpoint(endpoint_b)
+        connections = []
+        for index, (external, role) in enumerate(((first, roles[0]), (second, roles[1])), start=1):
+            instrument_terminal = DraftEndpointReference.terminal(
+                draft_id=draft_id,
+                equipment_type=self.equipment_type,
+                terminal_role=role,
+            )
+            connections.append({
+                "connection_id": f"draft-{self.equipment_type}-primary-{uuid4().hex}-{index}",
+                "source": external.to_dict(),
+                "target": instrument_terminal.to_dict(),
+                "connection_kind": "simple_wire",
+                "route": {},
+                "validation_state": {},
+                "layer_id": self._active_sld_layer_id(),
+            })
+        return CreateDraftShuntInstrumentCommand(
+            equipment=equipment,
+            connections=tuple(connections),
+            document_id=document_id.strip(),
+        )
+
+    def _active_sld_layer_id(self) -> str:
+        controller = self.controller
+        getter = getattr(controller, "get_sld_controller", None)
+        layer_controller = getter() if callable(getter) else controller
+        layer_id = getattr(layer_controller, "active_layer_id", "default")
+        if callable(layer_id):
+            layer_id = layer_id()
+        if not isinstance(layer_id, str) or not layer_id.strip():
+            raise ValueError("PT/CVT draft authoring requires a valid active SLD layer.")
+        return layer_id.strip()
 
     @staticmethod
     def _midpoint(first: Any, second: Any) -> tuple[float, float]:
