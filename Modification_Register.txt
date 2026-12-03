@@ -11060,3 +11060,49 @@ Remaining:
 Verification:
 - Static source review and GitHub fetch-back/diff review only.
 - No runtime or engineering acceptance is claimed.
+
+
+
+======================================================================
+GridForge V2 — Honor explicitly selected SLD terminal in WireTool
+Date: 2026-12-03
+Issue: #1401
+Branch: fix/1401-wire-honor-selected-terminal
+
+Audit:
+- The terminal chooser and GraphicsView preserve the selected canonical
+  CanvasHitTarget, but WireTool._snap() previously ignored presentation_hit
+  and independently called nearest-point SnapSystem.snap(scene_position).
+- Thus an explicit chooser selection could be replaced by a different nearby
+  terminal before EndpointIdentityAdapter created the endpoint reference.
+- A pointer move over an ambiguous terminal group could also continue to
+  advertise a nearest SnapSystem candidate despite the input adapter having
+  classified the hit as ambiguous.
+
+Correction:
+- Added SnapSystem.snap_equipment_terminal(), which resolves exactly one
+  registered EquipmentItem snap candidate by canonical equipment_id +
+  terminal_role. Optional terminal_id is used only as a presentation
+  consistency check. Missing, duplicate or out-of-tolerance candidates fail
+  closed; registration order and nearest-point ranking cannot override choice.
+- WireTool now consumes an equipment-terminal CanvasHitTarget directly through
+  that exact resolver. Ambiguous hit groups return no endpoint candidate and
+  never fall through to nearest-point snapping.
+- The resulting ordinary SnapResult retains the registered EquipmentItem
+  source and its terminal metadata, so the existing EndpointIdentityAdapter
+  still validates the source terminal record and emits canonical Core
+  EndpointReference identity. Draft/Core command selection remains unchanged.
+- Unmarked/other supported object snaps continue through the existing
+  SnapSystem.snap() behavior. No Core or Application mutation path changed.
+
+Remaining:
+- GUI acceptance: click each chooser option with multiple nearby terminals;
+  verify the preview and committed endpoint use exactly the chosen role.
+- Verify source and target endpoint acquisition, ambiguous hover, same-
+  equipment rejection, reconnect, undo/redo, draft commit and save/reopen.
+- Issue #1401 remains OPEN. No tests, CI, Python compilation/imports or GUI
+  execution were run.
+
+Verification:
+- Static source review and GitHub fetch-back/diff review only.
+- No runtime or engineering acceptance is claimed.
