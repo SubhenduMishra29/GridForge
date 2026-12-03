@@ -492,6 +492,10 @@ class ValidationService:
                                         connection.get("source_endpoint"),
                                         connection.get("target_endpoint"),
                                     )
+                                    actual_node_ids = (
+                                        connection.get("source_node_id"),
+                                        connection.get("target_node_id"),
+                                    )
                                     actual_endpoint_identities = tuple(
                                         None if endpoint is None else {
                                             field: endpoint.get(field)
