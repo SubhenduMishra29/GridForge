@@ -607,11 +607,13 @@ def test_draft_connection_presentation_layer_round_trips_and_survives_route_upda
         draft_id="layered-source",
         equipment_type="breaker",
         terminal_role="from",
+        scope="draft",
     )
     target = DraftEndpointReference.terminal(
         draft_id="layered-target",
         equipment_type="breaker",
         terminal_role="to",
+        scope="draft",
     )
     connection = DraftConnection(
         connection_id="layered-wire",
