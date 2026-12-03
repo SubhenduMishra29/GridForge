@@ -268,7 +268,9 @@ class MouseEventAdapter:
                 identity = (hit.equipment_id, hit.terminal_role, hit.terminal_id)
                 unique_terminals.setdefault(identity, hit)
             if len(unique_terminals) != 1:
-                return CanvasHitTarget.none()
+                return CanvasHitTarget.ambiguous_terminals(
+                    tuple(unique_terminals.values())
+                )
             return next(iter(unique_terminals.values()))
 
         if not wire_hits:
