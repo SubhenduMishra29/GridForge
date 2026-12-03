@@ -27,7 +27,6 @@ from core.application.transaction import Transaction
 from core.model.breaker import Breaker
 from core.model.line import Line
 from core.model.cable import Cable
-from core.model.breaker import Breaker
 from core.model.bus import Bus
 from core.model.terminal import Terminal
 from core.network.network import Network
@@ -172,7 +171,8 @@ class ModelService(ModelServiceSupport):
             required = {"length_km", "r1_ohm_per_km", "x1_ohm_per_km"}
             if set(parameters) - allowed or not required.issubset(parameters):
                 raise ValueError("Cable replacement requires length/R1/X1 and only supported Cable parameters.")
-            candidate = Cable(**common, **parameters)
+            cable_parameters = {"thermal_limit_mva": old.rate_mva, **parameters}
+            candidate = Cable(**common, **cable_parameters)
         candidate.validate()
 
         def swap(remove_object, add_object):
