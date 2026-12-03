@@ -42,6 +42,14 @@ jobs:
           fi
           echo "RUNTIME VERIFIED: main.py remained alive through the Qt event loop for 12 seconds."
 
+      - name: Run electrical equipment terminal inspector regressions
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: >-
+          python -m pytest -q
+          tests/ui/test_selection_projection.py
+          tests/application/test_c9_application_read_contract.py
+
       - name: Run runtime engineering workflow smoke
         env:
           QT_QPA_PLATFORM: offscreen
