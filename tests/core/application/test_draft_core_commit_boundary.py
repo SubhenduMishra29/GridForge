@@ -859,3 +859,10 @@ def test_application_executor_branch_replacement_undo_redo_preserves_original_wi
         "wire-executor-from", "wire-executor-to"
     }
     assert app.draft_network.require_equipment("branch-executor").equipment_type == "line"
+
+
+def test_draft_equipment_nested_creation_contract_round_trips_canonically():
+    for equipment in (_bus("roundtrip-bus"), _breaker("roundtrip-breaker"), _transformer("roundtrip-transformer")):
+        payload = equipment.to_dict()
+        restored = DraftEquipment.from_dict(payload)
+        assert restored.to_dict() == payload
