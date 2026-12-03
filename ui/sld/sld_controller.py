@@ -22,7 +22,7 @@ from core.application import Application
 from core.application.commands.selection_commands import DeleteSelectionBatchCommand
 from core.application.commands.equipment_deletion import create_equipment_delete_command
 from core.application.commands.simple_wire_commands import RemoveSimpleWireConnectionCommand
-from core.application.commands.draft_commands import RemoveDraftEquipmentCommand, RemoveDraftConnectionCommand
+from core.application.commands.draft_commands import RemoveDraftEquipmentCommand, RemoveDraftConnectionCommand, ReassignDraftConnectionEndpointsCommand
 from core.application.events import ProjectClosed, ProjectLoaded
 from core.application.commands.sld_commands import (
     AddSLDConnectionCommand,
@@ -738,6 +738,46 @@ class SLDController:
         ):
             raise ValueError("Physical wiring route target is not present in the active Application projection.")
         document.clear_instrumentation_wiring_route(carrier_kind, carrier_id, segment_index)
+        self._state.mark_dirty()
+
+    def reassign_draft_connection_endpoints(
+        self,
+        connection_id: str,
+        *,
+        source: Mapping[str, Any] | None = None,
+        target: Mapping[str, Any] | None = None,
+    ) -> None:
+        """Replace one or both endpoints of a selected DraftNetwork wire atomically."""
+        document = self._require_active_document()
+        application = self._require_application()
+        if not isinstance(connection_id, str) or not connection_id.strip():
+            raise ValueError("Draft reconnect requires a connection_id.")
+        if source is None and target is None:
+            raise ValueError("Draft reconnect requires a replacement source or target endpoint.")
+        snapshot = application.read_draft_network(document.document_id)
+        if not isinstance(snapshot, Mapping):
+            raise RuntimeError("No active DraftNetwork is available for wire reconnection.")
+        connections = snapshot.get("connections", ())
+        current = next(
+            (
+                item for item in connections
+                if isinstance(item, Mapping)
+                and str(item.get("connection_id", "")) == connection_id
+            ),
+            None,
+        )
+        if current is None:
+            raise KeyError(f"Draft connection {connection_id!r} is not in the active SLD document.")
+        result = application.execute(ReassignDraftConnectionEndpointsCommand(
+            project_id=str(snapshot.get("project_id", "")),
+            activation_generation=snapshot.get("activation_generation"),
+            connection_id=connection_id,
+            source=source,
+            target=target,
+            document_id=document.document_id,
+        ))
+        if not result.success:
+            raise RuntimeError(result.message)
         self._state.mark_dirty()
 
     def set_connection_route(
