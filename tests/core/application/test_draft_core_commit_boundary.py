@@ -786,6 +786,7 @@ def test_draft_branch_replacement_rejects_invalid_second_lead_without_mutation()
         connections=tuple(item.to_dict() for item in leads),
         expected_snapshot_id=draft.snapshot_id,
         expected_revision=draft.revision,
+        expected_draft_snapshot=draft.to_dict(),
         document_id="sld-document",
     )
     transaction = _DraftUndoRecorder()
