@@ -11,7 +11,7 @@ from .commands.model_commands import (
     CREATE_BUS, UPDATE_BUS, DELETE_BUS, CREATE_GRID, UPDATE_GRID, DELETE_GRID,
     CREATE_GENERATOR, UPDATE_GENERATOR, DELETE_GENERATOR, CREATE_LOAD, UPDATE_LOAD, DELETE_LOAD,
     CREATE_SHUNT, UPDATE_SHUNT, DELETE_SHUNT, CREATE_LINE, UPDATE_LINE, DELETE_LINE,
-    CREATE_TRANSFORMER, UPDATE_TRANSFORMER, DELETE_TRANSFORMER, CREATE_CABLE, UPDATE_CABLE, DELETE_CABLE,
+    CREATE_TRANSFORMER, UPDATE_TRANSFORMER, DELETE_TRANSFORMER, CREATE_CABLE, UPDATE_CABLE, DELETE_CABLE, REPLACE_BRANCH_MODEL,
     CREATE_SWITCH, UPDATE_SWITCH, DELETE_SWITCH, OPEN_SWITCH, CLOSE_SWITCH,
     PUT_SWITCH_IN_SERVICE, TAKE_SWITCH_OUT_OF_SERVICE, CREATE_DISCONNECTOR, UPDATE_DISCONNECTOR,
     DELETE_DISCONNECTOR, OPEN_DISCONNECTOR, CLOSE_DISCONNECTOR, PUT_DISCONNECTOR_IN_SERVICE,
@@ -70,7 +70,7 @@ class ModelCommandHandlers:
             CREATE_SOLAR: self.create_solar, UPDATE_SOLAR: self.update_solar, DELETE_SOLAR: self.delete_solar,
             CREATE_LINE: self.create_line, UPDATE_LINE: self.update_line, DELETE_LINE: self.delete_line,
             CREATE_TRANSFORMER: self.create_transformer, UPDATE_TRANSFORMER: self.update_transformer, DELETE_TRANSFORMER: self.delete_transformer,
-            CREATE_CABLE: self.create_cable, UPDATE_CABLE: self.update_cable, DELETE_CABLE: self.delete_cable,
+            CREATE_CABLE: self.create_cable, UPDATE_CABLE: self.update_cable, DELETE_CABLE: self.delete_cable, REPLACE_BRANCH_MODEL: self.replace_branch_model,
             CREATE_SWITCH: self.create_switch, UPDATE_SWITCH: self.update_switch, DELETE_SWITCH: self.delete_switch,
             OPEN_SWITCH: self.open_switch, CLOSE_SWITCH: self.close_switch, PUT_SWITCH_IN_SERVICE: self.put_switch_in_service, TAKE_SWITCH_OUT_OF_SERVICE: self.take_switch_out_of_service,
             CREATE_BREAKER: self.create_breaker, UPDATE_BREAKER: self.update_breaker, DELETE_BREAKER: self.delete_breaker,
@@ -170,6 +170,9 @@ class ModelCommandHandlers:
     def create_solar(self, command, context, transaction): return self._model_service.create_solar(transaction=transaction, **self._resolve(dict(command.payload), context, "endpoint"))
     def update_solar(self, command, context, transaction): return self._model_service.update_solar(transaction=transaction, **command.payload)
     def delete_solar(self, command, context, transaction): return self._model_service.delete_solar(transaction=transaction, **command.payload)
+    def replace_branch_model(self, command, context, transaction):
+        payload = self._resolve(dict(command.payload), context, "endpoint_from", "endpoint_to")
+        return self._model_service.replace_branch_model(transaction=transaction, **payload)
     def create_line(self, command, context, transaction): return self._model_service.create_line(transaction=transaction, **self._resolve(dict(command.payload), context, "endpoint_from", "endpoint_to"))
     def update_line(self, command, context, transaction): return self._model_service.update_line(transaction=transaction, **command.payload)
     def delete_line(self, command, context, transaction): return self._model_service.delete_line(transaction=transaction, **command.payload)
