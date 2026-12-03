@@ -2714,18 +2714,26 @@ class SLDService:
             # Object identity alone is insufficient: the same live object may
             # have been rebound or had its route/ownership changed after add.
             # Only remove it when its complete creation signature still matches.
-            if (
-                current.source_node_id != p["source_node_id"]
-                or current.target_node_id != p["target_node_id"]
-                or endpoint_signature(current.source_endpoint) != endpoint_signature(source_endpoint)
-                or endpoint_signature(current.target_endpoint) != endpoint_signature(target_endpoint)
-                or current.route.to_dict() != expected_route
-                or dict(current.properties) != properties
-                or current.layer_id != layer_id
-            ):
+            changed_fields = []
+            if current.source_node_id != p["source_node_id"]:
+                changed_fields.append("source_node_id")
+            if current.target_node_id != p["target_node_id"]:
+                changed_fields.append("target_node_id")
+            if endpoint_signature(current.source_endpoint) != endpoint_signature(source_endpoint):
+                changed_fields.append("source_endpoint")
+            if endpoint_signature(current.target_endpoint) != endpoint_signature(target_endpoint):
+                changed_fields.append("target_endpoint")
+            if current.route.to_dict() != expected_route:
+                changed_fields.append("route")
+            if dict(current.properties) != properties:
+                changed_fields.append("properties")
+            if current.layer_id != layer_id:
+                changed_fields.append("layer_id")
+            if changed_fields:
                 raise ValueError(
                     "Cannot undo added SLD connection; its structure or ownership "
-                    f"changed after creation: {connection_id!r}."
+                    f"changed after creation: {connection_id!r}; fields: "
+                    + ", ".join(changed_fields)
                 )
             self.document.model.remove_connection(connection_id)
             self.document.mark_modified()
