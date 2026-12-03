@@ -843,6 +843,7 @@ def test_application_executor_branch_replacement_undo_redo_preserves_original_wi
         connections=tuple(item.to_dict() for item in leads),
         expected_snapshot_id=snapshot["snapshot_id"],
         expected_revision=snapshot["revision"],
+        expected_draft_snapshot=snapshot["draft_network"],
         document_id=document.document_id,
     )
 
