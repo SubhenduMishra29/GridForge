@@ -49,6 +49,35 @@ class BranchReplacementTool(ElectricalInsertionTool):
         self._captured_snapshot_id = snapshot["snapshot_id"]
         self._captured_revision = snapshot["revision"]
 
+    def _target_for_item(
+        self,
+        item: Any,
+        position: tuple[float, float],
+        *,
+        set_target_item: bool = True,
+    ) -> dict[str, Any] | None:
+        if item is None:
+            return None
+        resolver = getattr(item, "insertion_target", None)
+        if not callable(resolver):
+            return None
+        try:
+            target = resolver(position)
+        except (TypeError, ValueError, RuntimeError):
+            return None
+        if not isinstance(target, dict):
+            return None
+        draft_id = target.get("draft_connection_id")
+        if not isinstance(draft_id, str) or not draft_id.strip():
+            return None
+        resolved = dict(target)
+        # ElectricalInsertionTool's geometric ambiguity resolver uses this
+        # semantic key; for this dedicated draft-only tool it is the Draft ID,
+        # never a synthesized Core connection identity.
+        resolved["connection_id"] = draft_id
+        resolved["_graphics_item"] = item
+        return resolved
+
     def _show_preview(self, target: dict[str, Any]) -> None:
         if self._preview_layer is None or self._equipment_type is None:
             return
@@ -128,10 +157,6 @@ class BranchReplacementTool(ElectricalInsertionTool):
             self._report_feedback(
                 "Branch replacement requires one unambiguous DraftNetwork Simple Wire."
             )
-            self._clear_target()
-            return False
-        if target.get("connection_id") is not None:
-            self._report_feedback("Committed Core connections cannot be replaced in the DraftNetwork editor.")
             self._clear_target()
             return False
         anchors = self._branch_terminal_anchors(tuple(target["closest_point"]))
