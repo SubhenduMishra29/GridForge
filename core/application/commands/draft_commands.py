@@ -189,8 +189,8 @@ class PasteDraftSelectionCommand(_DraftCommand):
 
 
 class CommitNetworkCommand(_DraftCommand):
-    """One immutable boundary crossing from one explicitly captured SLD document to Core."""
-    def __init__(self, *, project_id: str, activation_generation: int, draft_network: Mapping[str, Any], document_id: str, command_id=None, correlation_id=None, causation_id=None):
+    """One immutable, version-fenced boundary crossing from an SLD document to Core."""
+    def __init__(self, *, project_id: str, activation_generation: int, draft_network: Mapping[str, Any], document_id: str, draft_snapshot_id: str, draft_revision: int, command_id=None, correlation_id=None, causation_id=None):
         if not isinstance(document_id, str) or not document_id.strip():
             raise ValueError("CommitNetworkCommand requires a non-empty captured document_id.")
         if not isinstance(project_id, str) or not project_id.strip():
@@ -199,9 +199,15 @@ class CommitNetworkCommand(_DraftCommand):
             raise ValueError("CommitNetworkCommand requires a positive activation_generation.")
         if not isinstance(draft_network, Mapping):
             raise TypeError("CommitNetworkCommand draft_network must be a mapping.")
+        if not isinstance(draft_snapshot_id, str) or not draft_snapshot_id.strip():
+            raise ValueError("CommitNetworkCommand requires a captured draft_snapshot_id.")
+        if isinstance(draft_revision, bool) or not isinstance(draft_revision, int) or draft_revision < 0:
+            raise ValueError("CommitNetworkCommand requires a non-negative captured draft_revision.")
         super().__init__(
             COMMIT_NETWORK,
-            {"project_id": project_id.strip(), "activation_generation": activation_generation, "draft_network": dict(draft_network)},
+            {"project_id": project_id.strip(), "activation_generation": activation_generation,
+             "draft_network": dict(draft_network), "draft_snapshot_id": draft_snapshot_id.strip(),
+             "draft_revision": draft_revision},
             document_id=document_id,
             command_id=command_id,
             correlation_id=correlation_id,
