@@ -11134,3 +11134,12 @@ Verification boundary:
 - Added immutable, reversible Simple Wire reconnect command with explicit source/target selection and expected-endpoint snapshot validation.
 - Added Application service orchestration that replaces one endpoint through the canonical remove/create validation paths while retaining connection identity and transaction rollback ordering.
 - Added command inverse and invalid-selection regression tests. Interactive canvas selection/preview integration and full runtime verification remain outstanding.
+
+
+[2026-12-03] SLD draft-wire reconnect interaction
+- Added draft.reconnect_connection command and DraftCommandHandlers preflight using an expected endpoint snapshot; replacement preserves connection_id, route geometry, connection kind, and layer.
+- Added DraftNetwork immutable replacement support with explicit endpoint-replacement validation; existing route-only updates remain endpoint-locked.
+- Added SelectTool workflow: select a draft Simple Wire, press R, choose S (source) or T (target), snap to a valid electrical endpoint, preview the replacement, click to commit, or Escape to cancel.
+- Wired the shared PreviewLayer into SelectTool and fixed CanvasHitTarget.from_connection_item() to retain draft_connection_id for draft Simple Wire segment hits.
+- Added draft handler rollback/stale-selection tests and draft canvas-hit identity regression test.
+- Verification remains pending: repository runtime/tests were not executable in this remote editing session; PR #1487 remains draft and unmerged.
