@@ -89,16 +89,17 @@ def main_smoke() -> None:
         if not isinstance(document_id, str) or not document_id.strip():
             raise SystemExit("Runtime smoke: active SLD document identity is missing.")
 
+        active_draft_snapshot = application.capture_draft_network_snapshot(
+            document_id
+        )
         commit_result = application.execute(
             CommitNetworkCommand(
-                project_id=draft.project_id,
-                activation_generation=draft.activation_generation,
-                draft_network=application.capture_draft_network_snapshot(
-                    document_id
-                ).to_dict(),
+                project_id=active_draft_snapshot.project_id,
+                activation_generation=active_draft_snapshot.activation_generation,
+                draft_network=active_draft_snapshot.to_dict(),
                 document_id=document_id,
-                draft_snapshot_id=draft.snapshot_id,
-                draft_revision=draft.revision,
+                draft_snapshot_id=active_draft_snapshot.snapshot_id,
+                draft_revision=active_draft_snapshot.revision,
             )
         )
         if not commit_result.success:
