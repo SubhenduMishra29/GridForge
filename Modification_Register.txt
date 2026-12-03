@@ -11166,3 +11166,12 @@ Follow-up correction — DraftNetwork representation normalization:
   representation differences in nested route or engineering metadata from
   rejecting an otherwise identical snapshot.
 - Verification pending on the updated PR head; no merge or issue closure.
+
+
+Additional fixture correction:
+- Layered-wire round-trip test endpoints explicitly declare scope="draft" so
+  their object IDs resolve against the two DraftEquipment records installed in
+  the test DraftNetwork. The fixture no longer relies on the terminal factory's
+  Core-scope default for draft-owned equipment.
+- Updated PR head: 65bb4bbd08c2c40d06844e65dd5e3fec8d4c637c.
+- CI for this head is not yet available; merge remains blocked.
