@@ -17,7 +17,7 @@ def _reference(equipment_type, equipment_id, role):
     ("source", "equipment_type", "positive_role", "return_role"),
     [
         (PT("PT-1"), EquipmentType.PT, "secondary_a", "secondary_b"),
-        (CVT("CVT-1"), EquipmentType.CVT, "X1", "X2"),
+        (CVT("CVT-1"), EquipmentType("cvt"), "X1", "X2"),
     ],
 )
 def test_voltage_provisioning_retains_complete_complementary_secondary_pair(
