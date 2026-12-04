@@ -444,6 +444,11 @@ class SelectTool(ToolBase):
                 if getattr(exact_result, "snap_type", None) is SnapType.OBJECT:
                     return exact_result
                 return None
+            # A terminal hit is an explicit semantic selection. If its typed
+            # identity is unsupported or its exact resolver is unavailable,
+            # never fall back to nearest-object snapping: that could silently
+            # reconnect to a neighboring terminal.
+            return None
         snap = getattr(self.get_snap_system(), "snap", None)
         if not callable(snap):
             return None
