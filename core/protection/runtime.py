@@ -124,17 +124,31 @@ class ProtectionRuntime:
             phase = str(getattr(getattr(channel, "phase", None), "value", getattr(channel, "phase", ""))).strip().upper()
             unit = str(getattr(channel, "unit", "")).strip()
             channel_id = str(getattr(channel, "id", "")).strip()
-            scale = float(getattr(channel, "scale"))
-            channel_polarity = float(getattr(channel, "polarity"))
+            scale_value = getattr(channel, "scale", None)
+            channel_polarity_value = getattr(channel, "polarity", None)
             source = getattr(channel, "source", None)
             source_polarity = getattr(getattr(source, "polarity", None), "value", getattr(source, "polarity", None))
-            source_ratio = getattr(source, "ratio", getattr(source, "voltage_ratio", None))
-            source_phase_displacement = getattr(source, "phase_displacement_deg", None)
+            source_ratio_value = getattr(source, "ratio", getattr(source, "voltage_ratio", None))
+            source_phase_displacement_value = getattr(source, "phase_displacement_deg", None)
+            for field_name, field_value in (
+                ("channel scale", scale_value),
+                ("channel polarity", channel_polarity_value),
+            ):
+                if isinstance(field_value, bool) or not isinstance(field_value, (int, float)):
+                    raise TypeError(f"Directional {field_name} must be an explicit real numeric value; bool/coercible values are rejected.")
+            scale = float(scale_value)
+            channel_polarity = float(channel_polarity_value)
+            source_ratio = source_ratio_value
             if source_ratio is not None:
+                if isinstance(source_ratio, bool) or not isinstance(source_ratio, (int, float)):
+                    raise TypeError("Directional source instrument ratio must be an explicit real numeric value.")
                 source_ratio = float(source_ratio)
                 if not math.isfinite(source_ratio) or source_ratio <= 0.0:
                     raise ValueError("Directional source instrument ratio must be finite and positive.")
+            source_phase_displacement = source_phase_displacement_value
             if source_phase_displacement is not None:
+                if isinstance(source_phase_displacement, bool) or not isinstance(source_phase_displacement, (int, float)):
+                    raise TypeError("Directional source phase displacement must be an explicit real numeric value.")
                 source_phase_displacement = float(source_phase_displacement)
                 if not math.isfinite(source_phase_displacement):
                     raise ValueError("Directional source phase displacement must be finite.")
