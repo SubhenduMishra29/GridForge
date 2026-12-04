@@ -14,12 +14,16 @@ Correction:
   service state, secondary terminal, voltage ratio, phase, result member,
   canonical V unit, explicit association and topology provenance before a
   RelayInput snapshot is created.
-- CT and PT/CVT snapshots retain acquisition-frame identity. ANSI 67 is
-  refused unless both samples share the same frame and the voltage sample
-  carries an explicit PT/CVT reference basis.
+- CT and PT/CVT snapshots retain acquisition-frame identity. ANSI 67 first
+  checks equal frame identity and explicit CT/PT-CVT reference bases, then
+  remains fail-closed because the persisted configuration does not yet declare
+  the current-phase to polarizing-voltage phase-pair convention.
 - Existing CT current conversion and CBCT/Neutral CT branches are preserved.
 
 Remaining:
+- Add a persisted directional phase-pair/polarization convention (for example,
+  an explicitly selected cross-polarized Vbc/Vca/Vab scheme) and use it to
+  issue the sealed ANSI 67 scenario snapshot; do not infer it from channel IDs.
 - Verify configured directional relays expose exactly the expected current
   and voltage inputs; reject unsupported alternate input topologies.
 - Complete PT displacement, phase-to-neutral neutral-potential, CVT
