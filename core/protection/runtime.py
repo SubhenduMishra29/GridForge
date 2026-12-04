@@ -118,11 +118,16 @@ class ProtectionRuntime:
             return_role = getattr(secondary_terminal, "terminal_role", None)
             phase = str(getattr(getattr(channel, "phase", None), "value", getattr(channel, "phase", ""))).strip().upper()
             unit = str(getattr(channel, "unit", "")).strip()
-            if not all(isinstance(item, str) and item.strip() for item in (source_id, source_role, phase, unit)):
-                raise ValueError("Directional channel lacks explicit source, terminal, phase or unit reference-basis identity.")
+            channel_id = str(getattr(channel, "id", "")).strip()
+            scale = float(getattr(channel, "scale"))
+            polarity = float(getattr(channel, "polarity"))
+            if not all(isinstance(item, str) and item.strip() for item in (source_id, source_role, phase, unit, channel_id)):
+                raise ValueError("Directional channel lacks explicit source, channel, terminal, phase or unit reference-basis identity.")
+            if not math.isfinite(scale) or not math.isfinite(polarity):
+                raise ValueError("Directional channel reference-basis scale/polarity must be finite.")
             if secondary_terminal is not None and (not isinstance(return_role, str) or not return_role.strip()):
                 raise ValueError("Directional voltage channel has an incomplete secondary-terminal reference basis.")
-            return "|".join((str(source_id), str(source_role), str(return_role or ""), phase, unit))
+            return "|".join((str(source_id), channel_id, str(source_role), str(return_role or ""), phase, unit, format(scale, ".17g"), format(polarity, ".17g")))
         voltage_basis = reference_basis(voltage_channel)
         current_basis = reference_basis(current_channel)
         acquisition_frame_id = "|".join((
