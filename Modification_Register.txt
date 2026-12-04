@@ -1,3 +1,38 @@
+GridForge V2 — Persist ANSI 67 current-phase / polarizing-voltage phase-pair contract
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- ANSI 67 ProtectionFunctionConfiguration.settings may now persist a typed,
+  schema-1 directional_polarization mapping with exactly current_phase and
+  voltage_phase_pair (plus schema), constrained to A/B/C and AB/BC/CA.
+- The configuration aggregate validates the mapping and requires exactly the
+  current and voltage physical input channel keys when the mapping is present.
+- Scenario snapshots retain each sample's phase_or_sequence. Application
+  evaluation compares the CT current phase and PT/CVT phase-pair sample to the
+  persisted convention, in addition to matching acquisition-frame identity and
+  explicit CT/PT-CVT reference bases.
+- No phase-pair mapping is inferred from channel names, bus topology or relay
+  function defaults. Missing or mismatched declarations remain fail-closed.
+- Canonical configuration persistence already serializes the settings mapping;
+  no new external schema field or UI control has yet been added.
+
+Remaining:
+- Add a Protection workspace editor for the explicit ANSI 67 phase-pair field
+  and round-trip it through Application commands/read models.
+- Confirm the directional runtime evaluator consumes the same declared phase
+  pair and uses a documented directional characteristic / torque convention.
+- Validate polarity, CVT compensation, PT phase displacement, and numerical
+  forward/reverse directional scenarios before merge.
+- Issue #839 remains open.
+
+Verification:
+- GitHub fetch-back and static structural review only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+======================================================================
+
 GridForge V2 — PT/CVT Application scenario integration and ANSI 67 frame coherence
 Date: 2026-12-04
 Issue: #839
