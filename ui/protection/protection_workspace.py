@@ -634,10 +634,21 @@ class ProtectionInspector(QGroupBox):
                 current_phase.setCurrentText(configured_current)
             voltage_pair = QComboBox(self._editor_host)
             voltage_pair.addItem("Select voltage pair")
-            voltage_pair.addItems(["AB", "BC", "CA"])
             configured_pair = str(polarization.get("voltage_phase_pair", "")).upper()
-            if configured_pair in {"AB", "BC", "CA"}:
-                voltage_pair.setCurrentText(configured_pair)
+
+            def update_directional_voltage_pair(phase):
+                expected_pair = {"A": "BC", "B": "CA", "C": "AB"}.get(str(phase).strip().upper())
+                voltage_pair.blockSignals(True)
+                voltage_pair.clear()
+                voltage_pair.addItem("Select voltage pair")
+                if expected_pair:
+                    voltage_pair.addItem(expected_pair)
+                    if configured_pair == expected_pair:
+                        voltage_pair.setCurrentText(expected_pair)
+                voltage_pair.blockSignals(False)
+
+            current_phase.currentTextChanged.connect(update_directional_voltage_pair)
+            update_directional_voltage_pair(current_phase.currentText())
             characteristic = QComboBox(self._editor_host)
             characteristic.addItem("PHASE_ANGLE_COMPARATOR")
             characteristic.setCurrentText(str(polarization.get("characteristic", "PHASE_ANGLE_COMPARATOR")))
@@ -653,7 +664,7 @@ class ProtectionInspector(QGroupBox):
             self._setting_controls["__directional_forward_angle"] = forward_angle
             self._setting_controls["__directional_tolerance"] = tolerance
             self._editor_form.addRow("ANSI 67 current phase", current_phase)
-            self._editor_form.addRow("ANSI 67 polarizing voltage pair", voltage_pair)
+            self._editor_form.addRow("ANSI 67 90-degree polarizing pair", voltage_pair)
             self._editor_form.addRow("ANSI 67 characteristic", characteristic)
             self._editor_form.addRow("Forward reference angle (deg)", forward_angle)
             self._editor_form.addRow("Operating tolerance (deg)", tolerance)
@@ -790,8 +801,9 @@ class ProtectionInspector(QGroupBox):
         forward_angle_control = self._setting_controls.get("__directional_forward_angle")
         tolerance_control = self._setting_controls.get("__directional_tolerance")
         if all(isinstance(control, QComboBox) for control in (current_phase_control, voltage_pair_control, characteristic_control)):
-            if current_phase_control.currentText() not in {"A", "B", "C"} or voltage_pair_control.currentText() not in {"AB", "BC", "CA"}:
-                self._editor_status.setText("Select the CT current phase and PT/CVT polarizing voltage pair explicitly.")
+            expected_pair = {"A": "BC", "B": "CA", "C": "AB"}.get(current_phase_control.currentText())
+            if current_phase_control.currentText() not in {"A", "B", "C"} or voltage_pair_control.currentText() != expected_pair:
+                self._editor_status.setText("ANSI 67 uses 90-degree cross-phase polarization: A-BC, B-CA, C-AB.")
                 return
             try:
                 forward_angle_value = float(forward_angle_control.text().strip())
