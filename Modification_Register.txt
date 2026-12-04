@@ -12723,3 +12723,9 @@ Measurement boundary:
 - Hardened live directional snapshot issuance in core/protection/runtime.py: channel scale/polarity, source instrument ratio and PT phase displacement must be explicit real numeric values; booleans and coercible/non-numeric values are rejected before float conversion.
 - Existing finite/range validation remains in force. This prevents Python bool-as-int and permissive coercion from creating apparently valid reference-basis identities.
 - Static source update only; no tests, imports, CI, GUI, numerical simulation or hardware validation performed.
+
+[2026-12-04] Issue #839 — fail-closed live PT/CVT reference-basis contract
+- Live ANSI 67 voltage-channel snapshot issuance now requires the source to be a canonical PT or CVT, an explicit finite positive instrument ratio, secondary-voltage units in volts, and the ordered secondary terminal pair (PT secondary_a-to-secondary_b or CVT X1-to-X2).
+- PT inputs must expose an explicit finite signed phase-displacement setting; CVT inputs must expose explicit NORMAL or REVERSED polarity. Missing instrument metadata can no longer produce a superficially complete live voltage reference-basis identity.
+- This is a model/channel contract guard. It does not prove field terminal wiring, nameplate calibration, physical phasor acquisition, CVT transient compensation, or ANSI 67 torque-characteristic correctness.
+- Static source update and fetch-back only; no tests, imports, CI, GUI, numerical simulation or hardware validation were run.
