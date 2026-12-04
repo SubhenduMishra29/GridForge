@@ -145,6 +145,9 @@ class ProtectionFunctionConfiguration:
                 tolerance = polarization.get("operating_tolerance_deg")
                 if current_phase not in {"A", "B", "C"} or voltage_pair not in {"AB", "BC", "CA"}:
                     raise ValueError("ANSI 67 polarization must declare current phase A/B/C and voltage pair AB/BC/CA.")
+                expected_voltage_pair = {"A": "BC", "B": "CA", "C": "AB"}.get(current_phase)
+                if voltage_pair != expected_voltage_pair:
+                    raise ValueError("ANSI 67 supports only 90-degree cross-phase polarization: A-BC, B-CA, C-AB.")
                 if characteristic != "PHASE_ANGLE_COMPARATOR":
                     raise ValueError("Unsupported ANSI 67 characteristic; only explicit PHASE_ANGLE_COMPARATOR is currently defined.")
                 for name, value in (("forward_angle_deg", forward_angle), ("operating_tolerance_deg", tolerance)):
