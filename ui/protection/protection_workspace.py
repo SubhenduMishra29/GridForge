@@ -627,13 +627,15 @@ class ProtectionInspector(QGroupBox):
             if not isinstance(polarization, dict):
                 polarization = dict(polarization) if hasattr(polarization, "items") else {}
             current_phase = QComboBox(self._editor_host)
+            current_phase.addItem("Select current phase")
             current_phase.addItems(["A", "B", "C"])
-            configured_current = str(polarization.get("current_phase", "A")).upper()
+            configured_current = str(polarization.get("current_phase", "")).upper()
             if configured_current in {"A", "B", "C"}:
                 current_phase.setCurrentText(configured_current)
             voltage_pair = QComboBox(self._editor_host)
+            voltage_pair.addItem("Select voltage pair")
             voltage_pair.addItems(["AB", "BC", "CA"])
-            configured_pair = str(polarization.get("voltage_phase_pair", "BC")).upper()
+            configured_pair = str(polarization.get("voltage_phase_pair", "")).upper()
             if configured_pair in {"AB", "BC", "CA"}:
                 voltage_pair.setCurrentText(configured_pair)
             self._setting_controls["__directional_current_phase"] = current_phase
@@ -770,6 +772,9 @@ class ProtectionInspector(QGroupBox):
         current_phase_control = self._setting_controls.get("__directional_current_phase")
         voltage_pair_control = self._setting_controls.get("__directional_voltage_phase_pair")
         if isinstance(current_phase_control, QComboBox) and isinstance(voltage_pair_control, QComboBox):
+            if current_phase_control.currentText() not in {"A", "B", "C"} or voltage_pair_control.currentText() not in {"AB", "BC", "CA"}:
+                self._editor_status.setText("Select the CT current phase and PT/CVT polarizing voltage pair explicitly.")
+                return
             updates["directional_polarization"] = {
                 "schema": 1,
                 "current_phase": current_phase_control.currentText(),
