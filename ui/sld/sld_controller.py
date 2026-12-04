@@ -482,6 +482,38 @@ class SLDController:
         self._state.mark_dirty()
         return node
 
+    def replace_selected_branch_model(
+        self, *, connection_id: str, replacement_type: str, parameters: Mapping[str, Any],
+    ) -> Any:
+        """Replace a selected SLD Line/Cable using explicit target-model parameters."""
+        document = self._require_active_document()
+        identity = str(connection_id).strip()
+        if not identity:
+            raise ValueError("connection_id is required.")
+        connection = document.model.get_connection_optional(identity)
+        if connection is None:
+            raise KeyError(f"SLD branch connection {identity!r} is not present in the active document.")
+        properties = connection.properties
+        current = str(properties.get("connection_kind", "")).strip().upper()
+        replacement = str(replacement_type).strip().lower()
+        if current not in {"LINE", "CABLE"}:
+            raise ValueError("Only a selected Line or Cable branch can be replaced.")
+        if replacement not in {"line", "cable"} or replacement.upper() == current:
+            raise ValueError("Choose the opposite branch model type: Line or Cable.")
+        source = _core_endpoint(connection.source_endpoint)
+        target = _core_endpoint(connection.target_endpoint)
+        result = self._require_application().execute(ReplaceBranchModelCommand(
+            branch_id=identity, expected_type=current.lower(), replacement_type=replacement,
+            endpoint_from=source, endpoint_to=target, parameters=dict(parameters),
+        ))
+        if not result.success:
+            raise RuntimeError(result.message)
+        self._state.mark_dirty()
+        refresh = self._presentation_refresh_handler
+        if callable(refresh):
+            refresh()
+        return result
+
     def delete_selection(self) -> bool:
         """Delete a mixed semantic SLD selection through one document-scoped Application transaction."""
         document = self._require_active_document()
