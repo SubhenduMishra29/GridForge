@@ -1,3 +1,41 @@
+GridForge V2 — ANSI 67 phase-pair enforcement at live runtime boundary
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- The live Application path no longer requires CT current phase identity to
+  equal the PT/CVT voltage phase identity. It validates current A/B/C and
+  voltage AB/BC/CA against the persisted directional_polarization mapping.
+- The sealed directional snapshot now retains both current phase and voltage
+  phase-pair identity in addition to complex phasors and channel provenance.
+- ProtectionRuntime independently checks the actual bound channel phase
+  identities against the persisted ANSI 67 phase-pair convention before
+  issuing a sealed directional snapshot.
+- DirectionalRelay verifies the sealed phase identities against its bound
+  MeasurementChannels and rejects unsupported phase/pair combinations.
+- This establishes phase-identity consistency only. It does not yet implement
+  PT/CVT displacement compensation, memory/sequence polarization, CVT
+  transient compensation, CT polarity correction, or a validated directional
+  torque/characteristic convention. The existing forward_angle/tolerance
+  remains a baseline angular discriminator, not an IEC/IEEE claim.
+
+Remaining:
+- Inspect and confirm RelayInput channel access and all runtime composition
+  paths with source-level checks.
+- Define explicit CT polarity and PT/CVT vector/compensation conventions.
+- Verify acquisition-frame/reference-basis provenance end-to-end in the
+  sealed live snapshot, not only in scenario-level snapshots.
+- Perform numerical forward/reverse, boundary-angle, polarity-reversal and
+  phase-pair acceptance scenarios before merge.
+- Issue #839 remains open.
+
+Verification:
+- GitHub fetch-back and static structural review only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+======================================================================
+
 GridForge V2 — Persist ANSI 67 current-phase / polarizing-voltage phase-pair contract
 Date: 2026-12-04
 Issue: #839
