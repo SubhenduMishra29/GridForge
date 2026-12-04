@@ -2827,6 +2827,50 @@ class Application:
                     ):
                         diagnostics.append(f"{prefix}: active canonical PT/CVT ratio does not match the persisted measurement binding.")
                         continue
+
+                    active_phase_displacement = 0.0
+                    active_polarity_sign = 1.0
+                    if instrument_type == "PT":
+                        try:
+                            active_phase_displacement = float(getattr(active_instrument, "phase_displacement_deg"))
+                        except (AttributeError, TypeError, ValueError, OverflowError):
+                            active_phase_displacement = float("nan")
+                        if not isfinite(active_phase_displacement):
+                            diagnostics.append(f"{prefix}: active PT phase-displacement setting is missing or non-finite.")
+                            continue
+                    else:
+                        active_cvt_polarity = getattr(
+                            getattr(active_instrument, "polarity", None),
+                            "value",
+                            getattr(active_instrument, "polarity", None),
+                        )
+                        active_polarity_sign = {"NORMAL": 1.0, "REVERSED": -1.0}.get(active_cvt_polarity, float("nan"))
+                        if not isfinite(active_polarity_sign):
+                            diagnostics.append(f"{prefix}: active CVT polarity is unsupported.")
+                            continue
+                    provenance = sample.provenance
+                    try:
+                        sample_phase_displacement = float(provenance.get("phase_displacement_deg"))
+                        sample_polarity_sign = float(provenance.get("polarity_sign"))
+                    except (TypeError, ValueError, OverflowError):
+                        sample_phase_displacement = sample_polarity_sign = float("nan")
+                    if (
+                        provenance.get("phase_displacement_convention") != "SIGNED_SECONDARY_RELATIVE_TO_IDEAL_PRIMARY"
+                        or not isfinite(sample_phase_displacement)
+                        or not isfinite(sample_polarity_sign)
+                        or abs(sample_phase_displacement - active_phase_displacement) > 1e-9
+                        or abs(sample_polarity_sign - active_polarity_sign) > 1e-9
+                    ):
+                        diagnostics.append(f"{prefix}: detached PT/CVT polarity or phase-displacement provenance does not match the active canonical instrument.")
+                        continue
+                    expected_ptcvt_basis = (
+                        f"PTCVT_SECONDARY_V:v1:{binding.instrument_id}:{sample.phase_or_sequence}:"
+                        f"{active_ratio:.12g}:{active_polarity_sign:+.0f}:"
+                        f"{active_phase_displacement:.12g}:{sample.acquisition_frame_id}"
+                    )
+                    if sample.reference_basis_id != expected_ptcvt_basis:
+                        diagnostics.append(f"{prefix}: PT/CVT reference-basis identity does not match active polarity, ratio, phase displacement and acquisition frame.")
+                        continue
                     channel_phase = getattr(getattr(channel, "phase", None), "value", None)
                     if (
                         sample.phase_or_sequence != binding.phase_or_sequence
