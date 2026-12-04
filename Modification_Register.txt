@@ -1,3 +1,30 @@
+GridForge V2 — ANSI 67 decision metadata consistency
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- Directional relay decision metadata now reports the characteristic,
+  forward angle and operating tolerance from the sealed per-element
+  measurement snapshot rather than the relay instance's constructor defaults.
+- Metadata now reports the actual reverse-window angular error and a
+  directional_region classification: FORWARD_WINDOW, REVERSE_WINDOW or
+  INDETERMINATE_DEADBAND.
+- This prevents diagnostics and exported protection results from presenting
+  default relay settings when the active protection element was evaluated
+  using different persisted settings.
+
+Limitations:
+- The comparator remains a configured phase-angle window, not a validated
+  IEC/IEEE directional torque characteristic. Engineering/numerical
+  acceptance remains outstanding.
+
+Verification:
+- GitHub fetch-back and static structural review only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+======================================================================
+
 GridForge V2 — ANSI 67 directional dead-band fail-closed classification
 Date: 2026-12-04
 Issue: #839
