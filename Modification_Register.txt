@@ -12164,3 +12164,38 @@ Verification boundary:
   preview restoration were not executed. No CI workflow changes or runs.
 - This is in-memory per-document UI creation-intent preservation; it does not
   persist an unplaced CreationDraft across application restart.
+
+
+======================================================================
+
+GridForge V2 — SLD Qt viewport profiling instrumentation
+Date: 2026-12-04
+Issue: #760
+Branch: perf/issue-760-qt-viewport-metrics
+
+Correction:
+- GraphicsView now records bounded UI-thread paintEvent duration samples.
+- GraphicsView records bounded dispatch duration for mouse press/release/move,
+  double-click, wheel, and key press/release events while preserving the
+  existing Qt event-routing path.
+- Added defensive last_view_metrics summaries with sample count, latest,
+  p50, p95 and maximum durations in milliseconds.
+- CanvasPlugin.sld_performance_metrics now exposes the viewport metrics beside
+  the already-merged projection and renderer metrics.
+- Added regression source for empty/defensive metrics, percentile summaries,
+  and bounded input sample retention.
+- No additional paint scheduling, Qt event replay, snapshot cache, asynchronous
+  QGraphicsItem construction, or off-thread scene mutation was introduced.
+
+Measurement boundary:
+- Paint duration is time spent in GraphicsView.paintEvent on the UI thread.
+- Input dispatch duration is time spent handling the selected Qt input event
+  through the existing GraphicsView event route.
+- These values do not measure input-to-visible latency, compositor/display
+  presentation, full frame pacing, or real-world user-perceived responsiveness.
+- A representative local multi-SLD GUI capture is still required to correlate
+  node/connection/annotation counts, event refresh, projection, renderer,
+  paint, and input dispatch timings.
+- Source and regression-test changes only; tests, imports, Qt startup, GUI,
+  runtime profiling and CI were not run.
+======================================================================
