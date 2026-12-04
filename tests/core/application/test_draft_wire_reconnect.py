@@ -65,6 +65,8 @@ def test_draft_reconnect_rejects_stale_endpoint_snapshot_without_mutation():
         expected_target=replacement.to_dict(),
         end="target",
         replacement_endpoint=_junction("J4").to_dict(),
+        project_id="project-1",
+        activation_generation=1,
         document_id="document-1",
     )
     transaction = Transaction()
