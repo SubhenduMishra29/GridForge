@@ -888,6 +888,11 @@ class MeasurementChannelService:
                 "PT": {"secondary_a": "secondary_b", "secondary_b": "secondary_a"},
                 "CVT": {"X1": "X2", "X2": "X1"},
             }
+            expected_equipment_type = EquipmentType.PT if source_type == "PT" else EquipmentType.CVT
+            if reference.equipment_type is not expected_equipment_type:
+                raise ValueError(
+                    f"Legacy {source_type} voltage channel source_terminal has the wrong equipment type."
+                )
             complementary_role = complementary_roles[source_type].get(reference.terminal_role)
             if complementary_role is None:
                 raise ValueError(
@@ -895,7 +900,7 @@ class MeasurementChannelService:
                     f"{reference.terminal_role!r}."
                 )
             secondary_reference = EndpointReference.terminal(
-                equipment_type=reference.equipment_type,
+                equipment_type=expected_equipment_type,
                 equipment_id=source_id,
                 terminal_role=complementary_role,
             )
