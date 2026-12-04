@@ -590,7 +590,7 @@ class ProtectionInspector(QGroupBox):
     def _build_settings_editor(self, configuration: Any) -> None:
         self._clear_editor()
         is_ansi67 = str(configuration.function_code).strip().upper() == "67"
-        if not configuration.settings_editable or (not configuration.settings and not is_ansi67):
+        if (not configuration.settings_editable and not is_ansi67) or (not configuration.settings and not is_ansi67):
             self._editor_status.setText(
                 "No implemented typed settings contract is available for this function."
             )
