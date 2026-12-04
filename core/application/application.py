@@ -2621,7 +2621,10 @@ class Application:
         solver/result provenance and binding correlation; sensor quality and
         acquisition timestamps are deliberately not fabricated.
         """
-        from core.measurement.protection_scenario_measurement import ProtectionScenarioMeasurementSample
+        from core.measurement.protection_scenario_measurement import (
+            ProtectionScenarioMeasurementSample,
+            ProtectionScenarioVoltagePhasorSample,
+        )
         from core.protection.residual_current import (
             normalize_residual_current_source,
             resolve_residual_current,
@@ -2631,8 +2634,8 @@ class Application:
             raise ValueError("scenario_id must be a non-empty string.")
         if not isinstance(samples, (tuple, list)):
             raise TypeError("samples must be a tuple or list of detached scenario measurement samples.")
-        if any(not isinstance(item, ProtectionScenarioMeasurementSample) for item in samples):
-            raise TypeError("samples must contain only ProtectionScenarioMeasurementSample values.")
+        if any(not isinstance(item, (ProtectionScenarioMeasurementSample, ProtectionScenarioVoltagePhasorSample)) for item in samples):
+            raise TypeError("samples must contain typed detached CT-current or PT/CVT-voltage scenario samples.")
         if len({item.binding_id for item in samples}) != len(samples):
             raise ValueError("A scenario may contain only one sample per measurement binding.")
         if isinstance(evaluation_time, bool):
@@ -2740,6 +2743,131 @@ class Application:
                 if source_diagnostic is not None:
                     diagnostics.append(source_diagnostic)
                     continue
+                measurement_type = binding.measurement_type.strip().lower()
+                if measurement_type == "voltage":
+                    if not isinstance(sample, ProtectionScenarioVoltagePhasorSample):
+                        diagnostics.append(f"{prefix}: voltage binding requires a detached complex PT/CVT voltage-phasor sample.")
+                        continue
+                    if (
+                        sample.scenario_id != scenario_id
+                        or sample.protection_element_id != element_configuration.element_id
+                        or sample.relay_input_id != input_name
+                        or sample.binding_id != binding.binding_id
+                        or sample.channel_id != channel_id
+                        or binding.channel_id != channel_id
+                        or sample.instrument_id != binding.instrument_id
+                        or getattr(getattr(channel, "signal_type", None), "value", None) != "VOLTAGE"
+                        or getattr(channel, "source_id", None) != binding.instrument_id
+                    ):
+                        diagnostics.append(f"{prefix}: voltage sample, binding, channel or PT/CVT identity does not agree.")
+                        continue
+                    source_terminal = getattr(channel, "source_terminal", None)
+                    if (
+                        source_terminal is None
+                        or getattr(source_terminal, "equipment_id", None) != binding.instrument_id
+                        or getattr(source_terminal, "terminal_role", None) not in {"secondary_a", "secondary_b", "X1", "X2"}
+                    ):
+                        diagnostics.append(f"{prefix}: voltage channel does not originate from the configured PT/CVT secondary.")
+                        continue
+                    try:
+                        active_instrument = lifecycle.network.get_by_identity(binding.instrument_id)
+                    except (KeyError, TypeError, ValueError):
+                        diagnostics.append(f"{prefix}: configured PT/CVT is absent from the active canonical Network.")
+                        continue
+                    instrument_type = str(getattr(active_instrument, "element_type", type(active_instrument).__name__)).strip().upper()
+                    if (
+                        instrument_type not in {"PT", "CVT"}
+                        or getattr(channel, "source", None) is not active_instrument
+                        or getattr(active_instrument, "in_service", False) is not True
+                    ):
+                        diagnostics.append(f"{prefix}: active source is not an in-service canonical PT/CVT referenced by the channel.")
+                        continue
+                    try:
+                        active_ratio = float(getattr(active_instrument, "voltage_ratio"))
+                    except (AttributeError, TypeError, ValueError, OverflowError):
+                        active_ratio = float("nan")
+                    if (
+                        not isfinite(active_ratio) or active_ratio <= 0.0
+                        or abs(active_ratio - binding.instrument_ratio) > max(1e-9, active_ratio * 1e-9)
+                    ):
+                        diagnostics.append(f"{prefix}: active canonical PT/CVT ratio does not match the persisted measurement binding.")
+                        continue
+                    channel_phase = getattr(getattr(channel, "phase", None), "value", None)
+                    if (
+                        sample.phase_or_sequence != binding.phase_or_sequence
+                        or sample.phase_or_sequence != channel_phase
+                        or sample.quantity_key != binding.result_quantity
+                        or sample.unit != "V"
+                        or getattr(channel, "unit", None) != "V"
+                        or not sample.reference_basis_id.startswith("PTCVT_SECONDARY_V:v1:")
+                    ):
+                        diagnostics.append(f"{prefix}: voltage phase, result member, canonical volt unit or reference basis is inconsistent.")
+                        continue
+                    provenance = sample.provenance
+                    expected_voltage_provenance = {
+                        "project_id": project.project_id,
+                        "activation_generation": lifecycle.activation_generation,
+                        "topology_revision": network_state.topology_revision,
+                        "association_topology_revision": network_state.topology_revision,
+                        "instrument_ratio": binding.instrument_ratio,
+                        "voltage_units": "V",
+                        "voltage_basis": "RMS_PHASE_TO_PHASE",
+                    }
+                    if any(provenance.get(name) != value for name, value in expected_voltage_provenance.items()):
+                        diagnostics.append(f"{prefix}: PT/CVT voltage provenance does not match the captured project/topology/binding.")
+                        continue
+                    expected_frame = (
+                        f"SC-FRAME:v1:{project.project_id}:{lifecycle.activation_generation}:"
+                        f"{network_state.topology_revision}:{scenario_id}:{provenance.get('fault_bus_id')}"
+                    )
+                    if (
+                        not isinstance(provenance.get("fault_bus_id"), str)
+                        or not provenance.get("fault_bus_id")
+                        or sample.acquisition_frame_id != expected_frame
+                    ):
+                        diagnostics.append(f"{prefix}: PT/CVT sample acquisition-frame identity is missing or stale.")
+                        continue
+                    requirement = input_contract_for(configuration, element_configuration, input_name)
+                    if requirement is None:
+                        diagnostics.append(f"{prefix}: no supported canonical protection input contract is available.")
+                        continue
+                    try:
+                        channel_scale = float(getattr(channel, "scale"))
+                        channel_polarity = float(getattr(channel, "polarity"))
+                        if not isfinite(channel_scale) or not isfinite(channel_polarity):
+                            raise ValueError("channel scale/polarity must be finite.")
+                        engineering_value = sample.value * channel_scale * channel_polarity
+                    except (AttributeError, TypeError, ValueError, OverflowError) as exc:
+                        diagnostics.append(f"{prefix}: voltage channel engineering scale/polarity is invalid: {exc}")
+                        continue
+                    rejected = validate_sample_representation(engineering_value, requirement)
+                    if rejected is not None:
+                        diagnostics.append(f"{prefix}: voltage phasor violates the protection input contract: {rejected}")
+                        continue
+                    element_snapshots[input_name] = MappingProxyType({
+                        "channel_id": channel_id,
+                        "channel_identity": id(channel),
+                        "value": engineering_value,
+                        "source_value": sample.value,
+                        "channel_scale": channel_scale,
+                        "channel_polarity": channel_polarity,
+                        "timestamp": None,
+                        "quality": MeasurementQuality.UNKNOWN,
+                        "available": True,
+                        "usable": True,
+                        "validity": MeasurementValidity.VALID,
+                        "sample_sequence": None,
+                        "sample_origin": "PROTECTION_STUDY_SCENARIO",
+                        "scenario_id": scenario_id,
+                        "binding_id": binding.binding_id,
+                        "reference_basis_id": sample.reference_basis_id,
+                        "acquisition_frame_id": sample.acquisition_frame_id,
+                        "provenance": provenance,
+                    })
+                    continue
+                if measurement_type != "current" or not isinstance(sample, ProtectionScenarioMeasurementSample):
+                    diagnostics.append(f"{prefix}: unsupported measurement type or sample class for the configured protection input.")
+                    continue
                 if (
                     sample.scenario_id != scenario_id
                     or sample.protection_element_id != element_configuration.element_id
@@ -2748,7 +2876,6 @@ class Application:
                     or sample.channel_id != channel_id
                     or binding.channel_id != channel_id
                     or sample.instrument_id != binding.instrument_id
-                    or binding.measurement_type.strip().lower() != "current"
                     or getattr(getattr(channel, "signal_type", None), "value", None) != "CURRENT"
                     or getattr(channel, "source_id", None) != binding.instrument_id
                 ):
@@ -2805,6 +2932,17 @@ class Application:
                     )
                     continue
                 provenance = sample.provenance
+                expected_frame = (
+                    f"SC-FRAME:v1:{project.project_id}:{lifecycle.activation_generation}:"
+                    f"{network_state.topology_revision}:{scenario_id}:{provenance.get('fault_bus_id')}"
+                )
+                if (
+                    not isinstance(provenance.get("fault_bus_id"), str)
+                    or not provenance.get("fault_bus_id")
+                    or sample.acquisition_frame_id != expected_frame
+                ):
+                    diagnostics.append(f"{prefix}: CT sample acquisition-frame identity is missing or stale.")
+                    continue
                 expected_provenance = {
                     "project_id": project.project_id,
                     "activation_generation": lifecycle.activation_generation,
@@ -2866,6 +3004,7 @@ class Application:
                     "scenario_id": scenario_id,
                     "binding_id": binding.binding_id,
                     "reference_basis_id": sample.reference_basis_id,
+                    "acquisition_frame_id": sample.acquisition_frame_id,
                     "provenance": provenance,
                 })
             if element_configuration.function_code in {"50N", "51N"}:
@@ -3083,6 +3222,22 @@ class Application:
                             diagnostics.append(
                                 f"scenario={scenario_id!r}, element={element_configuration.element_id!r}: residual-current composition failed closed: {exc}"
                             )
+            if element_configuration.function_code == "67":
+                current_snapshot = element_snapshots.get("current")
+                voltage_snapshot = element_snapshots.get("voltage")
+                if current_snapshot is None or voltage_snapshot is None:
+                    diagnostics.append(
+                        f"scenario={scenario_id!r}, element={element_configuration.element_id!r}: ANSI 67 requires coherent current and voltage phasor snapshots."
+                    )
+                elif (
+                    not current_snapshot.get("acquisition_frame_id")
+                    or current_snapshot.get("acquisition_frame_id") != voltage_snapshot.get("acquisition_frame_id")
+                    or not voltage_snapshot.get("reference_basis_id")
+                    or not str(voltage_snapshot.get("reference_basis_id")).startswith("PTCVT_SECONDARY_V:v1:")
+                ):
+                    diagnostics.append(
+                        f"scenario={scenario_id!r}, element={element_configuration.element_id!r}: ANSI 67 current/voltage samples do not share one acquisition frame or the voltage reference basis is missing."
+                    )
             snapshots_by_element[element_configuration.element_id] = MappingProxyType(element_snapshots)
 
         unexpected = set(samples_by_binding) - expected_samples
