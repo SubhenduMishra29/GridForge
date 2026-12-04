@@ -106,11 +106,11 @@ class MeasurementChannelService:
         self._channel_usage_validator: Callable[[str], bool] | None = None
         self._network: Network | None = None
         self._channels: dict[str, MeasurementChannel] = {}
-        self._sample_published_handler: Callable[[str, float, float, str], Any] | None = None
+        self._sample_published_handler: Callable[[str, float, float], Any] | None = None
 
     def bind_sample_published_handler(
         self,
-        handler: Callable[[str, float, float, str], Any] | None,
+        handler: Callable[[str, float, float], Any] | None,
     ) -> None:
         """Bind the Application-owned protection trigger to trusted sample ingress."""
         if handler is not None and not callable(handler):
