@@ -12736,3 +12736,8 @@ Measurement boundary:
 - Instrument ratio/polarity/phase displacement are applied once in MeasurementGeneration; MeasurementChannel scale/polarity remain deferred to engineering_value. Scalar Power Flow generate_voltage remains a magnitude-only metering path and is not promoted to directional input.
 - The supplied primary phasor's physical phase reference and terminal orientation remain the acquisition adapter's responsibility. This does not implement a hardware/SCADA acquisition driver, validate PT nameplate convention, or establish IEC/IEEE directional torque performance.
 - Static source update and fetch-back only; no tests, imports, CI, GUI, numerical simulation or hardware validation were run.
+
+[2026-12-04] Issue #839 — canonical CVT type resolution in measurement generation
+- MeasurementGeneration now resolves physical instrument type from the model's canonical TYPE before falling back to element_type or class name.
+- Applied consistently at primary-source validation, secondary-channel validation and the live PT/CVT phasor producer. This is required because the CVT model is implemented as CapacitiveVoltageTransformer while declaring TYPE="CVT"; relying on its Python class name would reject valid CVT measurement paths.
+- Static source update and fetch-back only; no tests, imports, CI, GUI, numerical simulation or hardware validation were run.
