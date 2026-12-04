@@ -373,6 +373,9 @@ class ProtectionScenarioMeasurementAdapter:
         ratio = float(getattr(instrument, "ratio"))
         if not isfinite(ratio) or ratio <= 0.0 or abs(ratio - binding.instrument_ratio) > max(1e-9, ratio * 1e-9):
             raise ValueError("Configured binding ratio does not match the authoritative CT ratio.")
+        ct_polarity = getattr(getattr(instrument, "polarity", None), "value", getattr(instrument, "polarity", None))
+        if ct_polarity not in {"P1_P2", "P2_P1"}:
+            raise ValueError(f"Unsupported authoritative CT polarity {ct_polarity!r}.")
         provenance = {
             "project_id": result.provenance.get("project_id"),
             "activation_generation": result.provenance.get("activation_generation"),
@@ -394,6 +397,7 @@ class ProtectionScenarioMeasurementAdapter:
             "ct_primary_side": ct_side,
             "ct_topology_revision": ct_association.topology_revision,
             "instrument_ratio": ratio,
+            "ct_physical_polarity": ct_polarity,
             "ct_positive_current_direction": ct_association.positive_current_direction,
             "positive_current_direction": positive_current_direction,
         }
@@ -403,7 +407,7 @@ class ProtectionScenarioMeasurementAdapter:
             provenance["measurement_point_id"] = measurement_point_id
         if residual_source_mode is not None:
             provenance["residual_source_mode"] = residual_source_mode
-        basis_id = f"CT_SECONDARY_A:{ct_association.ct_id}:{channel.id}:{ratio:.12g}"
+        basis_id = f"CT_SECONDARY_A:v2:{ct_association.ct_id}:{channel.id}:{ratio:.12g}:{ct_polarity}:{ct_side}:{ct_association.positive_current_direction}"
         return ProtectionScenarioMeasurementSample(
             scenario_id=scenario_id,
             binding_id=binding.binding_id,
