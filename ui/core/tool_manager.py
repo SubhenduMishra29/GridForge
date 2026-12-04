@@ -406,16 +406,34 @@ class ToolManager:
             self._suspended_creation_by_document[document_id] = (tool_id, draft, tool_state)
 
         try:
-            # Clear temporary interactions even when Select is already the
-            # active parent tool; ToolManager.activate() is intentionally a
-            # no-op for same-tool activation.
-            if self._interaction_tool is not None or self.creation_context.active:
-                self.cancel()
-            if self._active_tool_id != "select":
-                self.activate("select", cancel_active_creation=False)
+            # Let activate() own cancellation and rollback when changing from
+            # an equipment tool. If Select is already active, cancel only its
+            # temporary interaction; a CreationDraft cannot be owned by Select.
+            if self._active_tool_id == "select":
+                if self.creation_context.active:
+                    raise RuntimeError(
+                        "Select cannot own an active equipment CreationDraft during document switching."
+                    )
+                if self._interaction_tool is not None:
+                    self.cancel()
+            else:
+                self.activate("select", cancel_active_creation=True)
         except BaseException:
-            if isinstance(document_id, str):
-                self._suspended_creation_by_document.pop(document_id, None)
+            saved = (
+                self._suspended_creation_by_document.get(document_id)
+                if isinstance(document_id, str) else None
+            )
+            if saved is not None and self._active_tool_id == saved[0] and self.creation_context.active:
+                _tool_id, _draft, tool_state = saved
+                restore_state = getattr(self._active_tool, "restore_transient_creation_state", None)
+                if callable(restore_state):
+                    try:
+                        restore_state(tool_state)
+                        del self._suspended_creation_by_document[document_id]
+                    except BaseException:
+                        _LOGGER.exception(
+                            "Failed to restore placement preview after document-switch guard rollback"
+                        )
             raise
 
     def restore_suspended_creation_for_document(self, document_id: str) -> bool:
