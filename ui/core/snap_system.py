@@ -1104,7 +1104,7 @@ class SnapSystem:
                 eligible = [min(nearest, key=lambda entry: entry[1])]
             valid_candidates.extend(eligible)
 
-            if not allow_item_hit or item_candidates:
+            if allow_item_hit and item_candidates:
                 contains = getattr(item, "contains", None)
                 map_from_scene = getattr(item, "mapFromScene", None)
                 if callable(contains) and callable(map_from_scene):
