@@ -643,8 +643,7 @@ class ProtectionInspector(QGroupBox):
                 voltage_pair.addItem("Select voltage pair")
                 if expected_pair:
                     voltage_pair.addItem(expected_pair)
-                    if configured_pair == expected_pair:
-                        voltage_pair.setCurrentText(expected_pair)
+                    voltage_pair.setCurrentText(expected_pair)
                 voltage_pair.blockSignals(False)
 
             current_phase.currentTextChanged.connect(update_directional_voltage_pair)
