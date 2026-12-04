@@ -993,6 +993,7 @@ class DirectionalRelay(RelayBase):
             "reference_difference": (
                 self._last_reference_difference
             ),
+            "reverse_reference_difference": reverse_reference_difference,
             "characteristic": snapshot.characteristic,
             "forward_angle": snapshot.forward_angle_deg,
             "tolerance": snapshot.operating_tolerance_deg,
