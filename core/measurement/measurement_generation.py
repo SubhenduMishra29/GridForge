@@ -17,7 +17,7 @@ re-interpret instrument ratios.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import sqrt
+from math import cos, isfinite, radians, sqrt
 from typing import Any, Mapping, TypeAlias
 
 from core.analysis.line_flow import LineFlowResult
@@ -110,6 +110,94 @@ class MeasurementGeneration:
         value = self._apply_ct_polarity(value, source)
         channel.update(value, available=bool(getattr(source, "in_service", True)))
         return value
+
+    def generate_voltage_phasor(
+        self,
+        context: PreparedMeasurementContext,
+        source: Any,
+        channel: MeasurementChannel,
+        primary_voltage_phasor: complex,
+    ) -> complex:
+        """Convert an explicitly oriented primary PT/CVT phasor to secondary volts.
+
+        The supplied phasor is RMS phase-to-phase voltage, oriented from
+        PT primary_a to primary_b or CVT H1 to H2. The returned complex
+        sample includes instrument ratio, supported instrument polarity and
+        PT phase displacement. MeasurementChannel scale/polarity remain
+        deferred to the consumer's engineering_value boundary.
+        """
+        self._validate_source(context, source, expected_types=frozenset({"PT", "CVT"}))
+        self._validate_channel(channel, MeasurementSignalType.VOLTAGE, source)
+        if not isinstance(primary_voltage_phasor, complex):
+            raise TypeError("Primary voltage input must be a complex phasor; scalar magnitude is not directional voltage.")
+        if (
+            not isfinite(primary_voltage_phasor.real)
+            or not isfinite(primary_voltage_phasor.imag)
+            or abs(primary_voltage_phasor) == 0.0
+        ):
+            raise ValueError("Primary voltage phasor must be finite and nonzero.")
+
+        source_type = str(getattr(source, "element_type", type(source).__name__)).strip().upper()
+        primary_role, secondary_role, return_role = (
+            ("primary_a", "secondary_a", "secondary_b")
+            if source_type == "PT"
+            else ("H1", "X1", "X2")
+        )
+        if context.source_terminal.terminal_role != primary_role:
+            raise ValueError(
+                f"Primary voltage phasor orientation must start at {primary_role!r} and end at its complementary primary terminal."
+            )
+        secondary_reference = channel.secondary_terminal
+        if (
+            not isinstance(secondary_reference, EndpointReference)
+            or not secondary_reference.is_terminal
+            or channel.source_terminal.terminal_role != secondary_role
+            or secondary_reference.terminal_role != return_role
+        ):
+            raise ValueError(
+                f"{source_type} voltage phasor channel must bind the ordered secondary pair {secondary_role!r}-to-{return_role!r}."
+            )
+        if str(channel.unit).strip().upper() != "V":
+            raise ValueError("PT/CVT secondary phasor channel unit must be volts.")
+        phase = str(getattr(channel.phase, "value", channel.phase)).strip().upper()
+        if phase not in {"AB", "BC", "CA"}:
+            raise ValueError("PT/CVT directional voltage phasor must identify phase pair AB, BC or CA.")
+
+        ratio_value = getattr(source, "voltage_ratio", None)
+        if isinstance(ratio_value, bool) or not isinstance(ratio_value, (int, float)):
+            raise TypeError("PT/CVT voltage ratio must be an explicit real numeric value.")
+        ratio = float(ratio_value)
+        if not isfinite(ratio) or ratio <= 0.0:
+            raise ValueError("PT/CVT voltage ratio must be finite and positive.")
+
+        polarity_factor = 1.0
+        phase_displacement_deg = 0.0
+        if source_type == "PT":
+            displacement_value = getattr(source, "phase_displacement_deg", None)
+            if isinstance(displacement_value, bool) or not isinstance(displacement_value, (int, float)):
+                raise TypeError("PT phase displacement must be an explicit real numeric value.")
+            phase_displacement_deg = float(displacement_value)
+            if not isfinite(phase_displacement_deg):
+                raise ValueError("PT phase displacement must be finite.")
+        else:
+            polarity = getattr(getattr(source, "polarity", None), "value", getattr(source, "polarity", None))
+            if polarity not in {"NORMAL", "REVERSED"}:
+                raise ValueError("CVT polarity must be explicitly NORMAL or REVERSED.")
+            polarity_factor = 1.0 if polarity == "NORMAL" else -1.0
+
+        phase_factor = complex(
+            cos(radians(phase_displacement_deg)),
+            sin(radians(phase_displacement_deg)),
+        )
+        secondary_phasor = primary_voltage_phasor / ratio * polarity_factor * phase_factor
+        if (
+            not isfinite(secondary_phasor.real)
+            or not isfinite(secondary_phasor.imag)
+            or abs(secondary_phasor) == 0.0
+        ):
+            raise ValueError("Converted PT/CVT secondary voltage phasor is invalid.")
+        channel.update(secondary_phasor, available=bool(getattr(source, "in_service", True)))
+        return secondary_phasor
 
     def generate_voltage(
         self,
