@@ -1060,9 +1060,8 @@ class SnapSystem:
         best: Optional[tuple[float, int, SnapResult]] = None
         ambiguous_best = False
         candidate_order = 0
-        shape_candidates: list[tuple[float, int, SnapResult]] = []
-        ordinary_candidates: list[tuple[float, int, SnapResult]] = []
-        bus_shape_candidates: list[tuple[float, int, SnapResult]] = []
+        valid_candidates: list[tuple[float, int, SnapResult]] = []
+        hit_fallback_candidates: list[tuple[float, int, SnapResult]] = []
 
         for item in self._candidate_items_for_snap(scene_pos, allow_item_hit=allow_item_hit, tolerance=effective_tolerance):
             if not self._is_attached_to_active_scene(item):
@@ -1094,13 +1093,17 @@ class SnapSystem:
 
             eligible = [entry for entry in item_candidates if entry[0] <= effective_tolerance]
             if isinstance(item, BusItem) and eligible:
+                # A Bus can expose several attachment slots along one bar.
+                # Preserve deterministic nearest-slot resolution within that
+                # Bus, then compare it against all other valid endpoint types.
                 nearest_distance = min(entry[0] for entry in eligible)
                 nearest = [
                     entry for entry in eligible
                     if abs(entry[0] - nearest_distance) <= 1e-9
                 ]
                 eligible = [min(nearest, key=lambda entry: entry[1])]
-            hit_shape = False
+            valid_candidates.extend(eligible)
+
             if allow_item_hit and item_candidates:
                 contains = getattr(item, "contains", None)
                 map_from_scene = getattr(item, "mapFromScene", None)
@@ -1110,63 +1113,47 @@ class SnapSystem:
                         hit_shape = bool(contains(local_position))
                     except (TypeError, ValueError, RuntimeError):
                         hit_shape = False
-            if hit_shape:
-                if not eligible:
-                    nearest_distance = min(entry[0] for entry in item_candidates)
-                    nearest = [
-                        entry for entry in item_candidates
-                        if abs(entry[0] - nearest_distance) <= 1e-9
-                    ]
-                    # A Bus bar is a multi-attachment conductor. Its broad
-                    # graphics hit area may be used as a fallback when no
-                    # endpoint lies within snap tolerance, but it must not
-                    # mask a nearby equipment terminal.
-                    if isinstance(item, BusItem) and nearest:
-                        eligible = [min(nearest, key=lambda entry: entry[1])]
-                    else:
-                        eligible = nearest
-                if isinstance(item, BusItem):
-                    # BusItem's bounding rectangle spans the complete busbar.
-                    # Treating that rectangle as exclusive hit ownership
-                    # causes clicks near breaker terminals to resolve to a
-                    # Bus attachment instead of the closer equipment terminal.
-                    # Keep Bus hit candidates as fallback only.
-                    bus_shape_candidates.extend(eligible)
                 else:
-                    shape_candidates.extend(eligible)
+                    hit_shape = False
             else:
-                ordinary_candidates.extend(eligible)
+                hit_shape = False
 
-        # Equipment symbol hits retain ownership so clicks inside a symbol
-        # can select its declared terminals. Busbar hit geometry is deliberately
-        # non-exclusive: eligible endpoints on nearby equipment take priority,
-        # and a Bus attachment is used only when no stronger endpoint candidate
-        # is available. This prevents Bus boundingRect() from stealing a
-        # Bus-to-Breaker-to-Bus connection gesture.
-        selected_candidates = (
-            shape_candidates
-            if shape_candidates
-            else ordinary_candidates
-            if ordinary_candidates
-            else bus_shape_candidates
-        )
+            # Clicking a symbol body remains a fallback authoring gesture,
+            # not a priority override. A real Bus attachment or equipment
+            # terminal inside tolerance must win when it is closer.
+            if hit_shape and not eligible:
+                nearest_distance = min(entry[0] for entry in item_candidates)
+                nearest = [
+                    entry for entry in item_candidates
+                    if abs(entry[0] - nearest_distance) <= 1e-9
+                ]
+                if isinstance(item, BusItem) and nearest:
+                    hit_fallback_candidates.append(min(nearest, key=lambda entry: entry[1]))
+                else:
+                    hit_fallback_candidates.extend(nearest)
+
+        # Compare all in-tolerance canonical endpoints by distance. Use a
+        # symbol-body nearest-terminal fallback only when no endpoint anywhere
+        # is within tolerance; this prevents overlapping breaker geometry from
+        # masking a closer Bus attachment during Bus–Breaker–Bus authoring.
+        selected_candidates = valid_candidates or hit_fallback_candidates
         for distance, order, result in selected_candidates:
-                if best is None or distance < best[0] - 1e-9:
-                    best = (distance, order, result)
-                    ambiguous_best = False
-                elif abs(distance - best[0]) <= 1e-9:
-                    previous = best[2]
-                    same_endpoint = (
-                        str(previous.object_id) == str(result.object_id)
-                        and str(previous.terminal_id) == str(result.terminal_id)
-                        and str(previous.terminal_name) == str(result.terminal_name)
-                        and str(previous.bus_id) == str(result.bus_id)
-                        and str(previous.attachment_id) == str(result.attachment_id)
-                        and str(previous.draft_id) == str(result.draft_id)
-                        and str(previous.draft_terminal_role) == str(result.draft_terminal_role)
-                    )
-                    if not same_endpoint:
-                        ambiguous_best = True
+            if best is None or distance < best[0] - 1e-9:
+                best = (distance, order, result)
+                ambiguous_best = False
+            elif abs(distance - best[0]) <= 1e-9:
+                previous = best[2]
+                same_endpoint = (
+                    str(previous.object_id) == str(result.object_id)
+                    and str(previous.terminal_id) == str(result.terminal_id)
+                    and str(previous.terminal_name) == str(result.terminal_name)
+                    and str(previous.bus_id) == str(result.bus_id)
+                    and str(previous.attachment_id) == str(result.attachment_id)
+                    and str(previous.draft_id) == str(result.draft_id)
+                    and str(previous.draft_terminal_role) == str(result.draft_terminal_role)
+                )
+                if not same_endpoint:
+                    ambiguous_best = True
 
         if best is None or ambiguous_best:
             return None
