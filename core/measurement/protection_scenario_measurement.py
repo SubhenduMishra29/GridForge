@@ -227,10 +227,21 @@ class ProtectionScenarioMeasurementAdapter:
                 )
             if isinstance(base, bool) or not isinstance(base, (int,float)) or not isfinite(float(base)) or float(base) <= 0:
                 raise ValueError(f"Bus {bus!r} has no valid voltage base.")
+            raw_sequence_values = (
+                record["positive"], record["negative"], record["zero"]
+            )
+            if any(
+                isinstance(value, bool)
+                or not isinstance(value, (int, float, complex))
+                for value in raw_sequence_values
+            ):
+                raise ValueError(
+                    f"Bus {bus!r} sequence-voltage members must be numeric phasors."
+                )
             try:
-                v1 = complex(record["positive"])
-                v2 = complex(record["negative"])
-                v0 = complex(record["zero"])
+                v1, v2, v0 = (
+                    complex(value) for value in raw_sequence_values
+                )
             except (TypeError, ValueError, OverflowError) as exc:
                 raise ValueError(
                     f"Bus {bus!r} has an invalid sequence-voltage phasor."
