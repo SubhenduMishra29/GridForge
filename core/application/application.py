@@ -1960,10 +1960,20 @@ class Application:
             if voltage_channel is current_channel or voltage_id == current_id:
                 diagnostics.append(f"{prefix}: voltage and current must be distinct configured channel identities.")
                 continue
-            if voltage_channel.phase is not current_channel.phase:
+            polarization = element.settings.get("directional_polarization")
+            voltage_phase_pair = str(getattr(voltage_channel.phase, "value", voltage_channel.phase)).strip().upper()
+            current_phase = str(getattr(current_channel.phase, "value", current_channel.phase)).strip().upper()
+            if not isinstance(polarization, Mapping) or polarization.get("schema") != 1:
+                diagnostics.append(f"{prefix}: explicit ANSI 67 current-phase / voltage-pair convention is missing.")
+                continue
+            if (
+                current_phase != str(polarization.get("current_phase", "")).strip().upper()
+                or voltage_phase_pair != str(polarization.get("voltage_phase_pair", "")).strip().upper()
+                or current_phase not in {"A", "B", "C"}
+                or voltage_phase_pair not in {"AB", "BC", "CA"}
+            ):
                 diagnostics.append(
-                    f"{prefix}: voltage phase {getattr(voltage_channel.phase, 'value', voltage_channel.phase)!r} "
-                    f"does not match current phase {getattr(current_channel.phase, 'value', current_channel.phase)!r}."
+                    f"{prefix}: CT phase {current_phase!r} and PT/CVT voltage pair {voltage_phase_pair!r} do not match the persisted ANSI 67 polarization convention."
                 )
                 continue
             if voltage_timestamp != current_timestamp:
