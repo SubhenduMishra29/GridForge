@@ -1,3 +1,477 @@
+GridForge V2 — CT/PT/CVT instrument and channel conversion-stage ownership
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- Documented the conversion boundary for detached CT and PT/CVT protection
+  scenario samples: instrument ratio and supported physical instrument
+  polarity/displacement are applied by the instrument producer; channel scale
+  and channel polarity remain unapplied in the detached sample.
+- Documented that the Application applies MeasurementChannel.scale and
+  MeasurementChannel.polarity once when building the protection input snapshot.
+- Clarified MeasurementChannel.engineering_value as the channel-factor stage,
+  not a second CT/PT/CVT ratio conversion.
+- Clarified the terminal, branch and physical-conductor CT conversion contracts.
+
+Audit finding:
+- Source review found CT ratio/physical polarity in MeasurementGeneration,
+  PT/CVT ratio and supported instrument polarity/displacement in the scenario
+  producer, and channel scale/polarity once at the Application/live channel
+  consumer boundary. No duplicate application was identified in the reviewed
+  paths. This is a source audit, not numerical acceptance.
+
+Limitations:
+- Actual CT/PT polarity, wiring, nameplate displacement convention, calibration,
+  vector-group compensation and field phasor behavior remain unverified.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+======================================================================
+
+GridForge V2 — ANSI 67 directional relay contract documentation alignment
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- Updated the DirectionalRelay module contract to describe the implemented
+  three-region FORWARD/REVERSE/INDETERMINATE comparator, schema-2 settings,
+  sealed acquisition snapshot and supported A-BC/B-CA/C-AB cross-phase map.
+- Removed obsolete documentation that described all non-forward angles as
+  REVERSE and suggested caller-supplied ProtectionContext angle metadata.
+- Explicitly documented that only FORWARD can operate and that the comparator
+  is not a validated IEC/IEEE torque characteristic.
+
+Limitations:
+- Documentation alignment does not constitute numerical, GUI, field or
+  standardized protection-characteristic acceptance.
+
+Verification:
+- Source and register edits are being committed to the existing draft PR.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+======================================================================
+
+GridForge V2 — ANSI 67 decision metadata consistency
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- Directional relay decision metadata now reports the characteristic,
+  forward angle and operating tolerance from the sealed per-element
+  measurement snapshot rather than the relay instance's constructor defaults.
+- Metadata now reports the actual reverse-window angular error and a
+  directional_region classification: FORWARD_WINDOW, REVERSE_WINDOW or
+  INDETERMINATE_DEADBAND.
+- This prevents diagnostics and exported protection results from presenting
+  default relay settings when the active protection element was evaluated
+  using different persisted settings.
+
+Limitations:
+- The comparator remains a configured phase-angle window, not a validated
+  IEC/IEEE directional torque characteristic. Engineering/numerical
+  acceptance remains outstanding.
+
+Verification:
+- GitHub fetch-back and static structural review only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+======================================================================
+
+GridForge V2 — ANSI 67 directional dead-band fail-closed classification
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- Directional phase-angle classification now distinguishes three regions:
+  FORWARD when the normalized reference-angle error is within the configured
+  forward tolerance; REVERSE when it is within the corresponding 180-degree
+  reverse window; and INDETERMINATE everywhere else.
+- The previous comparator classified every angle outside the forward window
+  as REVERSE. This incorrectly labelled quadrature and dead-band conditions
+  as a proven reverse direction.
+- The authoritative directional evaluation now returns no operation with an
+  explicit INDETERMINATE diagnostic outside both windows. The public
+  angle-only discriminator uses the same three-region classification.
+- Trip remains possible only in the configured forward window.
+
+Limitations:
+- The configured forward angle/tolerance remains a phase-angle-window
+  comparator, not a validated IEC/IEEE directional torque characteristic.
+- Voltage-loss supervision, memory polarization, CT/PT vector compensation,
+  instrument calibration and field acceptance remain outstanding.
+
+Verification:
+- GitHub fetch-back and static structural review only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+======================================================================
+
+GridForge V2 — Calculated-study PT/CVT active reference validation
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- Application scenario acquisition now reads the active canonical PT phase
+  displacement or CVT NORMAL/REVERSED polarity and rejects unsupported or
+  non-finite instrument settings.
+- Detached voltage sample provenance must carry the declared signed secondary
+  displacement convention and match the active PT/CVT polarity and phase
+  displacement.
+- Application reconstructs the exact PTCVT_SECONDARY_V:v1 basis ID from the
+  active instrument identity, selected voltage phase pair, ratio, polarity
+  sign, displacement and acquisition-frame ID; stale or altered samples are
+  rejected before protection evaluation.
+
+Limitations:
+- The signed PT displacement convention remains subject to nameplate and
+  calibration confirmation. This validation establishes consistency with
+  the configured model, not field polarity or vector-group correctness.
+- CVT transient/ferroresonance compensation and standardized ANSI 67
+  characteristic acceptance remain outside this correction.
+
+Verification:
+- GitHub fetch-back and static structural review only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+======================================================================
+
+GridForge V2 — CT/PT physical reference-basis consistency hardening
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- Updated calculated-study CT terminal-current and branch-current sample
+  adapters to include physical CT polarity and primary-side identity in
+  provenance and in the versioned CT_SECONDARY_A:v2 reference-basis ID.
+- The physical-conductor adapter already used the same v2 basis format.
+  All three calculated-study CT conversion paths now identify CT ID, channel,
+  ratio, physical polarity, measured primary side and positive-current
+  direction consistently.
+- Application scenario acquisition now rejects missing/mismatched physical
+  CT polarity or primary-side provenance and reconstructs the exact expected
+  reference-basis ID from the active canonical CT, channel, ratio and side.
+  Directional scenario inputs require the v2 CT basis.
+- Live directional snapshot issuance now incorporates source instrument
+  polarity, ratio and PT phase displacement into the reference-basis identity.
+  DirectionalRelay recomputes those identities at its boundary and rejects a
+  source-instrument or channel-reference change after snapshot issuance.
+
+Limitations:
+- This establishes reference identity and stale-state rejection; it does not
+  prove field CT/PT wiring, polarity marks, vector-group compensation, or
+  standardized ANSI 67 torque-characteristic correctness.
+- Calculated scenario and live acquisition paths still require focused
+  numerical and GUI acceptance.
+
+Verification:
+- GitHub fetch-back and static structural review only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+======================================================================
+
+GridForge V2 — ANSI 67 90-degree cross-phase polarization mapping
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- Restricted the currently implemented ANSI 67 connection to the explicit
+  90-degree cross-phase scheme: phase-A current uses VBC, phase-B current uses
+  VCA, and phase-C current uses VAB.
+- ProtectionFunctionConfiguration rejects a current/voltage pair combination
+  outside that mapping. Application live and calculated-scenario paths,
+  ProtectionRuntime snapshot issuance, and DirectionalRelay snapshot
+  validation independently enforce the same mapping.
+- Protection Inspector now offers only the corresponding line-voltage pair
+  for the selected current phase and rejects mismatched settings before save.
+- The PT/CVT producer already supplies the actual oriented line-to-line
+  secondary phasor. No extra 30/60/90-degree rotation is applied in the relay;
+  the persisted forward reference angle and tolerance remain the explicit
+  comparator settings.
+
+Engineering limitation:
+- This implements one declared 90-degree cross-phase connection only. It does
+  not implement alternative 30-degree/phase-to-neutral schemes, sequence
+  polarization, memory polarization, CVT transient compensation, or a
+  standardized IEC/IEEE torque characteristic. The comparator still requires
+  engineering-approved forward/reverse numerical acceptance and commissioning
+  evidence. No universal relay setting is assumed.
+
+Verification:
+- GitHub source fetch-back and static structural review only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+======================================================================
+
+GridForge V2 — Explicit persisted ANSI 67 directional characteristic contract
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- Upgraded directional_polarization to schema 2. A live ANSI 67 evaluation now
+  requires an explicit PHASE_ANGLE_COMPARATOR characteristic, selected CT
+  current phase, PT/CVT voltage pair, signed forward reference angle and
+  operating tolerance.
+- Configuration, Application live/scenario evaluation and ProtectionRuntime
+  require schema to be an actual integer (not bool or float). The reference
+  angle is constrained to [-180, 180) degrees and tolerance to (0, 90) degrees;
+  unsupported characteristics, missing fields, booleans and non-finite values
+  are rejected.
+- Application and ProtectionRuntime both fail closed on legacy schema-1
+  phase-pair-only settings. The runtime seals the characteristic and numeric
+  settings into the immutable directional measurement snapshot.
+- DirectionalRelay revalidates the sealed characteristic/settings and uses
+  that exact per-element forward angle and tolerance for the direction
+  decision; its constructor defaults are no longer the active ANSI 67
+  evaluation settings.
+- ProtectionInspector now exposes the characteristic, forward reference
+  angle and operating tolerance alongside current phase and voltage pair.
+  Applying settings persists the complete schema-2 contract through the
+  Application command boundary.
+
+Engineering limitation:
+- PHASE_ANGLE_COMPARATOR is an explicitly parameterized phasor-angle window,
+  not a claim of a validated IEC/IEEE directional torque characteristic.
+  The fixed 90-degree cross-phase map is enforced, and the selected PT/CVT
+  channel carries the oriented line-to-line secondary phasor. Alternative
+  phase/sequence polarization schemes, CT/PT instrument-specific vector and
+  polarity commissioning, CVT transient behavior, memory polarization,
+  numerical forward/reverse and boundary acceptance, and Qt round-trip
+  acceptance remain outstanding. No field commissioning claim is made.
+
+Verification:
+- Source fetch-back and static structural review only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+======================================================================
+
+GridForge V2 — CT polarity provenance and signed PT phase-displacement phasors
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- Confirmed the existing CT conversion path already applies physical CT polarity
+  in MeasurementGeneration and rejects a polarity/association direction mismatch.
+- Scenario CT sample provenance and reference-basis identity now explicitly retain
+  the CT physical polarity, P1/P2 side, ratio and positive-current direction.
+- PT phase displacement is now modelled as a physical secondary phasor offset
+  rather than silently rejected when non-zero. The declared canonical convention
+  is signed secondary angle relative to the ideal ratio-scaled primary phasor;
+  the producer applies exp(j*delta), preserving the physical displacement.
+- PT provenance and reference-basis identity retain the signed displacement and
+  convention. CVT NORMAL/REVERSED polarity continues to apply its explicit sign.
+- No CVT transient/ferroresonance compensation is claimed; no unsupported vector
+  group or phase-to-neutral neutral-potential inference is introduced.
+
+Remaining:
+- Confirm the PT displacement sign convention against the engineering/nameplate
+  definition and instrument calibration evidence before enabling field acceptance.
+- Define CVT frequency/transient compensation and directional torque/characteristic
+  conventions; validate forward/reverse and polarity-reversal numerical cases.
+- Qt and numerical runtime acceptance remain outstanding; issue #839 remains open.
+
+Verification:
+- GitHub fetch-back and static structural review only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+======================================================================
+
+GridForge V2 — Live ANSI 67 acquisition-frame and reference-basis provenance
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- The Application requires both live ANSI 67 channels to provide stable sample
+  sequence identities and uses their already validated common timestamp and
+  timestamp domain to establish one coherent acquisition frame.
+- ProtectionRuntime rechecks both channel timestamps and timestamp domains
+  after Application validation and derives a sealed live frame identity from
+  project, activation generation, topology revision, clock domain, timestamp
+  and both channel sample sequences.
+- The sealed directional snapshot now carries acquisition_frame_id,
+  sample_timestamp_domain, voltage_reference_basis_id and
+  current_reference_basis_id.
+- Reference-basis identities are derived from canonical source equipment,
+  terminal role(s), channel identity, phase designation, engineering unit, and
+  channel scale/polarity. They are
+  provenance identifiers only; they do not perform CT polarity, PT/CVT vector
+  group, displacement or compensation corrections.
+- DirectionalRelay rejects missing/identical reference-basis identities and
+  rechecks timestamp/domain against the exact bound channels.
+
+Remaining:
+- Verify end-to-end live channel production of stable sample sequences and
+  timestamp domains under the actual measurement producer.
+- Define and implement CT polarity and PT/CVT phase displacement/vector
+  compensation conventions before allowing directional decisions.
+- Confirm directional torque/characteristic semantics and numerical forward/
+  reverse, boundary-angle, polarity-reversal acceptance.
+- Qt and runtime acceptance remain outstanding; issue #839 remains open.
+
+Verification:
+- GitHub fetch-back and static structural review only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+======================================================================
+
+GridForge V2 — ANSI 67 phase-pair enforcement at live runtime boundary
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- The live Application path no longer requires CT current phase identity to
+  equal the PT/CVT voltage phase identity. It validates current A/B/C and
+  voltage AB/BC/CA against the persisted directional_polarization mapping.
+- The sealed directional snapshot now retains both current phase and voltage
+  phase-pair identity in addition to complex phasors and channel provenance.
+- ProtectionRuntime independently checks the actual bound channel phase
+  identities against the persisted ANSI 67 phase-pair convention before
+  issuing a sealed directional snapshot.
+- DirectionalRelay verifies the sealed phase identities against its bound
+  MeasurementChannels and rejects unsupported phase/pair combinations.
+- This establishes phase-identity consistency only. It does not yet implement
+  PT/CVT displacement compensation, memory/sequence polarization, CVT
+  transient compensation, CT polarity correction, or a validated directional
+  torque/characteristic convention. The existing forward_angle/tolerance
+  remains a baseline angular discriminator, not an IEC/IEEE claim.
+
+Remaining:
+- Inspect and confirm RelayInput channel access and all runtime composition
+  paths with source-level checks.
+- Define explicit CT polarity and PT/CVT vector/compensation conventions.
+- Verify acquisition-frame/reference-basis provenance end-to-end in the
+  sealed live snapshot, not only in scenario-level snapshots.
+- Perform numerical forward/reverse, boundary-angle, polarity-reversal and
+  phase-pair acceptance scenarios before merge.
+- Issue #839 remains open.
+
+Verification:
+- GitHub fetch-back and static structural review only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+======================================================================
+
+GridForge V2 — Persist ANSI 67 current-phase / polarizing-voltage phase-pair contract
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- ANSI 67 ProtectionFunctionConfiguration.settings may now persist a typed,
+  schema-1 directional_polarization mapping with exactly current_phase and
+  voltage_phase_pair (plus schema), constrained to A/B/C and AB/BC/CA.
+- The configuration aggregate validates the mapping and requires exactly the
+  current and voltage physical input channel keys when the mapping is present.
+- Scenario snapshots retain each sample's phase_or_sequence. Application
+  evaluation compares the CT current phase and PT/CVT phase-pair sample to the
+  persisted convention, in addition to matching acquisition-frame identity and
+  explicit CT/PT-CVT reference bases.
+- No phase-pair mapping is inferred from channel names, bus topology or relay
+  function defaults. Missing or mismatched declarations remain fail-closed.
+- Canonical configuration persistence already serializes the settings mapping.
+- ProtectionInspector now exposes explicit current-phase and voltage-pair
+  selectors for ANSI 67 and saves the declaration through the existing
+  Application update_protection_function_settings command. Both selectors
+  start unselected when no declaration exists; Apply refuses incomplete input.
+
+Remaining:
+- Confirm the Protection workspace editor and Application/read-model round
+  trip in a running Qt session; static source review is not GUI acceptance.
+- Confirm the directional runtime evaluator consumes the same declared phase
+  pair and uses a documented directional characteristic / torque convention.
+- Validate polarity, CVT compensation, PT phase displacement, and numerical
+  forward/reverse directional scenarios before merge.
+- Issue #839 remains open.
+
+Verification:
+- GitHub fetch-back and static structural review only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+======================================================================
+
+GridForge V2 — PT/CVT Application scenario integration and ANSI 67 frame coherence
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- ProtectionStudyHandler routes current bindings through the existing CT
+  association/conversion path and voltage bindings through the PT/CVT physical
+  association resolver and detached complex voltage-phasor producer.
+- Application scenario evaluation accepts only the distinct typed CT-current
+  and PT/CVT-voltage sample contracts; it does not infer a physical instrument
+  from channel metadata.
+- PT/CVT samples are checked against active canonical instrument identity,
+  service state, secondary terminal, voltage ratio, phase, result member,
+  canonical V unit, explicit association and topology provenance before a
+  RelayInput snapshot is created.
+- CT and PT/CVT snapshots retain acquisition-frame identity. ANSI 67 first
+  checks equal frame identity and explicit CT/PT-CVT reference bases, then
+  remains fail-closed because the persisted configuration does not yet declare
+  the current-phase to polarizing-voltage phase-pair convention.
+- Existing CT current conversion and CBCT/Neutral CT branches are preserved.
+
+Remaining:
+- Add a persisted directional phase-pair/polarization convention (for example,
+  an explicitly selected cross-polarized Vbc/Vca/Vab scheme) and use it to
+  issue the sealed ANSI 67 scenario snapshot; do not infer it from channel IDs.
+- Verify configured directional relays expose exactly the expected current
+  and voltage inputs; reject unsupported alternate input topologies.
+- Complete PT displacement, phase-to-neutral neutral-potential, CVT
+  compensation/vector-group conventions and numerical directional tests.
+- Issue #839 remains open pending end-to-end acceptance.
+
+Verification:
+- GitHub fetch-back and static source/invariant review only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+======================================================================
+
+GridForge V2 — Detached PT/CVT voltage-phasor producer (initial slice)
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- Add an immutable complex PT/CVT secondary voltage phasor sample in volts,
+  with RelayInput/channel/instrument identity, reference basis, shared
+  acquisition-frame identity and frozen provenance.
+- Add explicit PT/CVT conversion from complete detached sequence Bus-voltage
+  phasors, using the authoritative primary/secondary terminal association,
+  primary conductor roles, voltage ratio and CVT polarity.
+- Derive a shared scenario frame identity from project, activation generation,
+  topology revision, scenario and fault Bus; existing CT samples derive the
+  same identity from their detached provenance.
+- Do not substitute scalar voltage magnitudes for complex phasors.
+- Fail closed for phase-to-neutral measurement until neutral conductor
+  potential is solved, non-zero PT phase displacement until its correction
+  convention is defined, and phase-domain results without sequence phasors.
+
+Remaining:
+- ProtectionStudyHandler still rejects voltage bindings; wire the producer
+  into scenario conversion and RelayInput snapshots.
+- ANSI 67 pairing must require matching acquisition-frame identity and
+  explicit voltage reference basis.
+- Add PT phase-displacement convention, neutral-voltage solution, CVT
+  frequency/compensation and vector-group handling where applicable.
+- End-to-end numerical scenario acceptance remains outstanding.
+- Issue #839 remains open.
+
+Verification:
+- Static source edit; fetch-back and syntax checks not run.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+======================================================================
+
 GridForge V2 — CT phase/channel isolation with internal CBCT exception
 Date: 2026-12-04
 Issue: #839
@@ -12231,3 +12705,189 @@ Measurement boundary:
 - Source and regression-test changes only; tests, imports, Qt startup, GUI,
   runtime profiling and CI were not run.
 ======================================================================
+
+[2026-12-04] Issue #839 — PT/CVT sequence-voltage completeness
+- Hardened the PT/CVT scenario voltage producer: every primary Bus must provide positive-, negative- and zero-sequence phasors explicitly.
+- Removed implicit zero defaults for missing negative/zero sequence members; malformed and non-finite sequence phasors now fail closed before phase reconstruction.
+- This prevents incomplete solver output from being silently interpreted as a valid directional polarizing voltage. It does not establish solver numerical correctness, physical instrument wiring, calibration or ANSI 67 acceptance.
+- Static source correction and fetch-back only; no tests, imports, CI, GUI, numerical simulation or hardware checks were run.
+
+[2026-12-04] Issue #839 — PT/CVT sequence phasor type validation
+- Tightened the sequence-voltage guard to reject booleans and string-coercible values; all three sequence members must be numeric values before conversion to complex phasors.
+- Non-finite real/imaginary components remain rejected after conversion.
+- This avoids Python's permissive complex coercion accepting malformed solver payloads such as booleans or numeric-looking strings.
+- Static source correction and fetch-back only; no tests, imports, CI, GUI, numerical simulation or hardware checks were run.
+
+
+[2026-12-04] ANSI 67 directional reference-basis strict numeric metadata
+- Hardened live directional snapshot issuance in core/protection/runtime.py: channel scale/polarity, source instrument ratio and PT phase displacement must be explicit real numeric values; booleans and coercible/non-numeric values are rejected before float conversion.
+- Existing finite/range validation remains in force. This prevents Python bool-as-int and permissive coercion from creating apparently valid reference-basis identities.
+- Static source update only; no tests, imports, CI, GUI, numerical simulation or hardware validation performed.
+
+[2026-12-04] Issue #839 — fail-closed live PT/CVT reference-basis contract
+- Live ANSI 67 voltage-channel snapshot issuance now requires the source to be a canonical PT or CVT, an explicit finite positive instrument ratio, secondary-voltage units in volts, and the ordered secondary terminal pair (PT secondary_a-to-secondary_b or CVT X1-to-X2).
+- PT inputs must expose an explicit finite signed phase-displacement setting; CVT inputs must expose explicit NORMAL or REVERSED polarity. Missing instrument metadata can no longer produce a superficially complete live voltage reference-basis identity.
+- This is a model/channel contract guard. It does not prove field terminal wiring, nameplate calibration, physical phasor acquisition, CVT transient compensation, or ANSI 67 torque-characteristic correctness.
+- Static source update and fetch-back only; no tests, imports, CI, GUI, numerical simulation or hardware validation were run.
+
+[2026-12-04] Issue #839 — explicit live PT/CVT complex-voltage producer
+- Added MeasurementGeneration.generate_voltage_phasor for live PT/CVT acquisition adapters that supply an RMS complex primary phase-to-phase phasor.
+- The producer enforces ordered primary orientation (PT primary_a-to-primary_b or CVT H1-to-H2), ordered secondary channel terminals (PT secondary_a-to-secondary_b or CVT X1-to-X2), canonical phase-pair identity, volts, explicit finite positive ratio, and PT signed phase displacement or CVT NORMAL/REVERSED polarity.
+- Instrument ratio/polarity/phase displacement are applied once in MeasurementGeneration; MeasurementChannel scale/polarity remain deferred to engineering_value. Scalar Power Flow generate_voltage remains a magnitude-only metering path and is not promoted to directional input.
+- The supplied primary phasor's physical phase reference and terminal orientation remain the acquisition adapter's responsibility. This does not implement a hardware/SCADA acquisition driver, validate PT nameplate convention, or establish IEC/IEEE directional torque performance.
+- Static source update and fetch-back only; no tests, imports, CI, GUI, numerical simulation or hardware validation were run.
+
+[2026-12-04] Issue #839 — canonical CVT type resolution in measurement generation
+- MeasurementGeneration now resolves physical instrument type from the model's canonical TYPE before falling back to element_type or class name.
+- Applied consistently at primary-source validation, secondary-channel validation and the live PT/CVT phasor producer. This is required because the CVT model is implemented as CapacitiveVoltageTransformer while declaring TYPE="CVT"; relying on its Python class name would reject valid CVT measurement paths.
+- Static source update and fetch-back only; no tests, imports, CI, GUI, numerical simulation or hardware validation were run.
+
+
+======================================================================
+
+GridForge V2 — PT/CVT live phasor conversion ownership
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- Removed direct MeasurementChannel mutation from generate_voltage_phasor().
+- The method now returns a detached complex secondary phasor only; it does
+  not bypass the project-managed MeasurementChannelService capability,
+  producer attestation, trusted clock, sample sequence or quality checks.
+- Documented that the authenticated acquisition service must publish the
+  converted phasor with its attested timestamp, clock domain, quality and
+  sample sequence. Channel scale/polarity remain a separate consumer stage.
+
+Engineering boundary:
+- This corrects producer ownership; it does not implement a hardware/SCADA
+  acquisition driver or authenticate a physical instrument. Live ANSI 67
+  operation remains blocked until a trusted acquisition adapter supplies the
+  oriented primary complex phasor and publishes the resulting PT/CVT sample
+  through the canonical MeasurementChannelService contract.
+
+Verification:
+- GitHub source fetch-back and structural checks only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+
+======================================================================
+
+GridForge V2 — Live PT/CVT source context separated from study context
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- Added immutable LiveMeasurementSourceContext carrying only canonical
+  instrument identity and the oriented primary terminal reference.
+- Changed generate_voltage_phasor() to require this live acquisition context.
+- Removed the inappropriate dependency on PreparedMeasurementContext, which
+  requires a solver-result quantity and Bus identity and is intended for
+  prepared analysis/study conversions.
+- Live producer validates canonical source identity, PT/CVT equipment type,
+  primary terminal role and membership in the instrument terminal set before
+  applying ratio, PT phase displacement or CVT polarity.
+
+Engineering boundary:
+- This separates study-derived measurement conversion from live instrument
+  acquisition semantics; it does not create a hardware/SCADA driver, trust
+  source timestamps, authenticate device signatures or publish samples.
+- Authenticated MeasurementChannelService ingress remains mandatory.
+
+Verification:
+- GitHub source fetch-back and structural checks only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+
+======================================================================
+
+GridForge V2 — Measurement sample callback signature alignment
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- Corrected MeasurementChannelService sample-published handler annotations
+  from four positional arguments to the actual three-argument contract:
+  channel_id, source sample timestamp and trusted evaluation time.
+- The Application callback accepts exactly these three values, and the
+  service invocation already supplied exactly these three values. The stale
+  fourth-argument annotation was misleading to adapter implementers and
+  static tooling; no runtime argument or protection behaviour was changed.
+
+Verification:
+- Repository source inspection and fetch-back structural check only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+
+======================================================================
+
+GridForge V2 — Authenticated acquisition-frame identity for ANSI 67
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- Added optional acquisition_frame_id to MeasurementSampleAttestation. When
+  supplied, it must be a canonical non-empty string and is part of the
+  attestation object presented to the configured cryptographic verifier.
+- MeasurementChannel now stores acquisition_frame_id as protected sample
+  state, clears it on reset, and includes it in diagnostics.
+- MeasurementChannelService publishes the attested frame identity with the
+  sample; it does not synthesize or infer the identity.
+- ANSI 67 directional snapshot issuance now requires the voltage and current
+  channels to carry the same non-empty acquisition_frame_id. The sealed
+  snapshot records that authenticated frame ID instead of deriving a
+  pseudo-frame from equal timestamps and unrelated per-channel sequences.
+
+Engineering boundary:
+- This makes the acquisition adapter responsible for assigning a common
+  frame identity to CT and PT/CVT samples captured as one synchronized frame.
+  The configured source verifier must authenticate that identity as part of
+  the signed attestation. Missing/mismatched frame IDs fail closed for ANSI 67.
+- No hardware synchronization, device signature, timestamp or sequence is
+  fabricated by GridForge. Legacy live sources must be upgraded to publish
+  signed frame IDs before directional protection can execute.
+
+Verification:
+- GitHub source fetch-back and structural checks only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+
+======================================================================
+
+GridForge V2 — Live acquisition integration audit for PT/CVT
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Audit finding:
+- The repository already has a shared Application acquisition pipeline:
+  AcquisitionAdapter -> AcquisitionReading -> AcquisitionRuntimeService ->
+  typed Analog/RTD/Thermocouple preparation -> MeasurementChannelService.
+- AcquisitionReading currently constrains raw_values to finite real scalars and
+  acquisition_payload_digest hashes scalar mappings. AcquisitionProfileRegistry
+  currently registers ANALOG, RTD and THERMOCOUPLE profiles only.
+- AcquisitionRuntimeService currently has no PT/CVT profile branch, no complex
+  phasor payload representation, no canonical source-terminal resolver for
+  voltage instruments, and no MeasurementGeneration conversion handoff.
+- Therefore a standalone PT/CVT adapter would duplicate the existing framework
+  and bypass its project profile lifecycle. A duplicate prototype was removed.
+
+Next implementation must extend the shared acquisition pipeline coherently:
+1. Add a canonical complex-phasor payload/digest contract without weakening
+   existing scalar profile validation.
+2. Add a PT/CVT profile configuration validated against physical instrument,
+   ordered primary/secondary terminals, ratio, polarity and phase displacement.
+3. Resolve the canonical source and oriented terminal in Application runtime.
+4. Convert with MeasurementGeneration.generate_voltage_phasor without channel
+   mutation, then publish through MeasurementChannelService.
+5. Require raw device authentication and a final attestation that binds the
+   converted secondary value and the authenticated common acquisition_frame_id.
+6. Preserve fail-closed behaviour when deployment trust adapters or physical
+   synchronized CT/PT/CVT frame identity are absent.
+
+No device driver, cryptographic signer, trusted clock or synchronization
+hardware has been fabricated. No tests/imports/CI/GUI/numerical/hardware checks
+were run.

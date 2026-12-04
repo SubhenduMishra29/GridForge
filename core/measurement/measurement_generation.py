@@ -17,7 +17,7 @@ re-interpret instrument ratios.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import sqrt
+from math import cos, isfinite, radians, sqrt
 from typing import Any, Mapping, TypeAlias
 
 from core.analysis.line_flow import LineFlowResult
@@ -32,6 +32,27 @@ from core.solver.short_circuit.result import ContributionStatus, ShortCircuitRes
 MeasurementQuantity: TypeAlias = (
     LineFlowResult | TransformerFlowResult | PowerFlowResult | ShortCircuitResult
 )
+
+
+@dataclass(frozen=True, slots=True)
+class LiveMeasurementSourceContext:
+    """Physical source/terminal identity for live instrument conversion.
+
+    Unlike PreparedMeasurementContext, this contract carries no solver result,
+    Bus identifier or analysis quantity. It identifies only the canonical
+    physical instrument and the oriented primary terminal used by acquisition.
+    """
+
+    source_id: str
+    source_terminal: EndpointReference
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.source_id, str) or not self.source_id.strip() or self.source_id != self.source_id.strip():
+            raise ValueError("source_id must be a canonical non-empty string.")
+        if not isinstance(self.source_terminal, EndpointReference) or not self.source_terminal.is_terminal:
+            raise TypeError("source_terminal must be a physical terminal EndpointReference.")
+        if self.source_terminal.equipment_id != self.source_id:
+            raise ValueError("source_terminal equipment identity must match source_id.")
 
 
 @dataclass(frozen=True, slots=True)
@@ -110,6 +131,123 @@ class MeasurementGeneration:
         value = self._apply_ct_polarity(value, source)
         channel.update(value, available=bool(getattr(source, "in_service", True)))
         return value
+
+    def generate_voltage_phasor(
+        self,
+        context: LiveMeasurementSourceContext,
+        source: Any,
+        channel: MeasurementChannel,
+        primary_voltage_phasor: complex,
+    ) -> complex:
+        """Convert an explicitly oriented primary PT/CVT phasor to secondary volts.
+
+        The supplied phasor is RMS phase-to-phase voltage, oriented from
+        PT primary_a to primary_b or CVT H1 to H2. The returned complex
+        sample includes instrument ratio, supported instrument polarity and
+        PT phase displacement. This method is a pure conversion producer: it
+        returns the detached phasor and never mutates/publishes a channel.
+        The authenticated acquisition service must publish the returned value
+        with its attested timestamp, clock domain, quality and sample sequence.
+        MeasurementChannel scale/polarity remain deferred to the consumer's
+        engineering_value boundary.
+        """
+        if not isinstance(context, LiveMeasurementSourceContext):
+            raise TypeError("Live PT/CVT conversion requires LiveMeasurementSourceContext.")
+        if source is None or getattr(source, "id", None) != context.source_id:
+            raise ValueError("Live PT/CVT source identity does not match its acquisition context.")
+        source_type = str(
+            getattr(source, "TYPE", getattr(source, "element_type", type(source).__name__))
+        ).strip().upper()
+        if source_type not in {"PT", "CVT"}:
+            raise UnsupportedMeasurementQuantity(
+                f"Live voltage phasor conversion does not support source type {source_type!r}."
+            )
+        primary_roles = {
+            "PT": frozenset({"primary_a", "primary_b"}),
+            "CVT": frozenset({"H1", "H2"}),
+        }[source_type]
+        terminal_role = context.source_terminal.terminal_role
+        if terminal_role not in primary_roles:
+            raise ValueError(
+                f"Live {source_type} acquisition context must identify a primary terminal; got {terminal_role!r}."
+            )
+        terminals = getattr(source, "terminals", None)
+        if terminals is not None and terminal_role not in {
+            getattr(terminal, "role", None) for terminal in terminals
+        }:
+            raise ValueError("Live acquisition primary terminal is not part of the canonical instrument.")
+        self._validate_channel(channel, MeasurementSignalType.VOLTAGE, source)
+        if not isinstance(primary_voltage_phasor, complex):
+            raise TypeError("Primary voltage input must be a complex phasor; scalar magnitude is not directional voltage.")
+        if (
+            not isfinite(primary_voltage_phasor.real)
+            or not isfinite(primary_voltage_phasor.imag)
+            or abs(primary_voltage_phasor) == 0.0
+        ):
+            raise ValueError("Primary voltage phasor must be finite and nonzero.")
+
+        source_type = str(
+            getattr(source, "TYPE", getattr(source, "element_type", type(source).__name__))
+        ).strip().upper()
+        primary_role, secondary_role, return_role = (
+            ("primary_a", "secondary_a", "secondary_b")
+            if source_type == "PT"
+            else ("H1", "X1", "X2")
+        )
+        if context.source_terminal.terminal_role != primary_role:
+            raise ValueError(
+                f"Primary voltage phasor orientation must start at {primary_role!r} and end at its complementary primary terminal."
+            )
+        secondary_reference = channel.secondary_terminal
+        if (
+            not isinstance(secondary_reference, EndpointReference)
+            or not secondary_reference.is_terminal
+            or channel.source_terminal.terminal_role != secondary_role
+            or secondary_reference.terminal_role != return_role
+        ):
+            raise ValueError(
+                f"{source_type} voltage phasor channel must bind the ordered secondary pair {secondary_role!r}-to-{return_role!r}."
+            )
+        if str(channel.unit).strip().upper() != "V":
+            raise ValueError("PT/CVT secondary phasor channel unit must be volts.")
+        phase = str(getattr(channel.phase, "value", channel.phase)).strip().upper()
+        if phase not in {"AB", "BC", "CA"}:
+            raise ValueError("PT/CVT directional voltage phasor must identify phase pair AB, BC or CA.")
+
+        ratio_value = getattr(source, "voltage_ratio", None)
+        if isinstance(ratio_value, bool) or not isinstance(ratio_value, (int, float)):
+            raise TypeError("PT/CVT voltage ratio must be an explicit real numeric value.")
+        ratio = float(ratio_value)
+        if not isfinite(ratio) or ratio <= 0.0:
+            raise ValueError("PT/CVT voltage ratio must be finite and positive.")
+
+        polarity_factor = 1.0
+        phase_displacement_deg = 0.0
+        if source_type == "PT":
+            displacement_value = getattr(source, "phase_displacement_deg", None)
+            if isinstance(displacement_value, bool) or not isinstance(displacement_value, (int, float)):
+                raise TypeError("PT phase displacement must be an explicit real numeric value.")
+            phase_displacement_deg = float(displacement_value)
+            if not isfinite(phase_displacement_deg):
+                raise ValueError("PT phase displacement must be finite.")
+        else:
+            polarity = getattr(getattr(source, "polarity", None), "value", getattr(source, "polarity", None))
+            if polarity not in {"NORMAL", "REVERSED"}:
+                raise ValueError("CVT polarity must be explicitly NORMAL or REVERSED.")
+            polarity_factor = 1.0 if polarity == "NORMAL" else -1.0
+
+        phase_factor = complex(
+            cos(radians(phase_displacement_deg)),
+            sin(radians(phase_displacement_deg)),
+        )
+        secondary_phasor = primary_voltage_phasor / ratio * polarity_factor * phase_factor
+        if (
+            not isfinite(secondary_phasor.real)
+            or not isfinite(secondary_phasor.imag)
+            or abs(secondary_phasor) == 0.0
+        ):
+            raise ValueError("Converted PT/CVT secondary voltage phasor is invalid.")
+        return secondary_phasor
 
     def generate_voltage(
         self,
@@ -229,10 +367,13 @@ class MeasurementGeneration:
     ) -> float | complex:
         '''Convert one explicitly oriented branch-current result to CT secondary A.
 
-        This is a pure conversion: it never updates the supplied
-        MeasurementChannel. The configured Branch terminal and FROM/TO side
-        are matched against the CT's separate P1/P2 SimpleWire components.
-        No feeder, zone, or CT association is inferred from graphical layout.
+        This is a pure instrument conversion: it never updates the supplied
+        MeasurementChannel. It applies branch/primary orientation, physical
+        CT polarity and CT ratio once. MeasurementChannel scale/polarity are
+        intentionally deferred to the Application consumer boundary. The
+        configured Branch terminal and FROM/TO side are matched against the
+        CT's separate P1/P2 SimpleWire components. No feeder, zone, or CT
+        association is inferred from graphical layout.
         '''
         self._validate_source(context, source, expected_types=frozenset({"CT"}))
         self._validate_channel(channel, MeasurementSignalType.CURRENT, source)
@@ -357,7 +498,12 @@ class MeasurementGeneration:
         positive_current_direction: str,
         ct_association: CTMeasurementAssociation,
     ) -> float | complex:
-        """Convert one physical conductor-current record to CT secondary amperes."""
+        """Convert one physical conductor-current record to CT secondary amperes.
+
+        This stage applies primary-side orientation, physical CT polarity and
+        CT ratio. MeasurementChannel scale/polarity are intentionally deferred
+        to the Application consumer boundary.
+        """
         self._validate_source(context, source, expected_types=frozenset({"CT"}))
         self._validate_channel(channel, MeasurementSignalType.CURRENT, source)
         result = context.quantity
@@ -447,6 +593,8 @@ class MeasurementGeneration:
         Terminal current is positive into equipment. The configured endpoint
         must lie on exactly one CT primary SimpleWire component. P1-side
         endpoints retain the terminal sign; P2-side endpoints reverse it.
+        This stage applies physical CT polarity and CT ratio exactly once;
+        MeasurementChannel scale/polarity remain an Application concern.
         """
         self._validate_source(context, source, expected_types=frozenset({"CT"}))
         self._validate_channel(channel, MeasurementSignalType.CURRENT, source)
@@ -619,7 +767,7 @@ class MeasurementGeneration:
             )
 
         source_type = str(
-            getattr(source, "element_type", type(source).__name__)
+            getattr(source, "TYPE", getattr(source, "element_type", type(source).__name__))
         ).strip().upper()
         if source_type not in expected_types:
             raise UnsupportedMeasurementQuantity(
@@ -666,7 +814,9 @@ class MeasurementGeneration:
             )
         if channel.source_id != getattr(source, "id", None):
             raise ValueError("MeasurementChannel source must be the same physical instrument used for generation.")
-        source_type = str(getattr(source, "element_type", type(source).__name__)).strip().upper()
+        source_type = str(
+            getattr(source, "TYPE", getattr(source, "element_type", type(source).__name__))
+        ).strip().upper()
         secondary_roles = {
             "CT": frozenset({"S1", "S2"}),
             "PT": frozenset({"secondary_a", "secondary_b"}),
@@ -697,6 +847,7 @@ class MeasurementGeneration:
 
 
 __all__ = [
+    "LiveMeasurementSourceContext",
     "MeasurementGeneration",
     "MeasurementQuantity",
     "PreparedMeasurementContext",

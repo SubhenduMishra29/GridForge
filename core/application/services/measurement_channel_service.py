@@ -47,6 +47,7 @@ class MeasurementSampleAttestation:
     quality: MeasurementQuality
     available: bool
     payload_digest: str | None = None
+    acquisition_frame_id: str | None = None
 
     def __post_init__(self) -> None:
         for name in ("producer_id", "project_id", "timestamp_domain", "signature", "channel_id"):
@@ -63,6 +64,12 @@ class MeasurementSampleAttestation:
             raise TypeError("quality must be a MeasurementQuality.")
         if not isinstance(self.available, bool):
             raise TypeError("available must be bool.")
+        if self.acquisition_frame_id is not None and (
+            not isinstance(self.acquisition_frame_id, str)
+            or not self.acquisition_frame_id.strip()
+            or self.acquisition_frame_id != self.acquisition_frame_id.strip()
+        ):
+            raise ValueError("acquisition_frame_id must be None or a canonical non-empty string.")
         if self.payload_digest is not None:
             if (not isinstance(self.payload_digest, str) or len(self.payload_digest) != 64
                     or any(character not in "0123456789abcdef" for character in self.payload_digest)):
@@ -106,11 +113,11 @@ class MeasurementChannelService:
         self._channel_usage_validator: Callable[[str], bool] | None = None
         self._network: Network | None = None
         self._channels: dict[str, MeasurementChannel] = {}
-        self._sample_published_handler: Callable[[str, float, float, str], Any] | None = None
+        self._sample_published_handler: Callable[[str, float, float], Any] | None = None
 
     def bind_sample_published_handler(
         self,
-        handler: Callable[[str, float, float, str], Any] | None,
+        handler: Callable[[str, float, float], Any] | None,
     ) -> None:
         """Bind the Application-owned protection trigger to trusted sample ingress."""
         if handler is not None and not callable(handler):
@@ -236,6 +243,7 @@ class MeasurementChannelService:
                 quality=quality,
                 available=available,
                 sample_sequence=attestation.sample_sequence,
+                acquisition_frame_id=attestation.acquisition_frame_id,
             )
             handler = self._sample_published_handler
             if handler is not None:

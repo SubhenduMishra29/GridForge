@@ -589,7 +589,8 @@ class ProtectionInspector(QGroupBox):
 
     def _build_settings_editor(self, configuration: Any) -> None:
         self._clear_editor()
-        if not configuration.settings_editable or not configuration.settings:
+        is_ansi67 = str(configuration.function_code).strip().upper() == "67"
+        if (not configuration.settings_editable and not is_ansi67) or (not configuration.settings and not is_ansi67):
             self._editor_status.setText(
                 "No implemented typed settings contract is available for this function."
             )
@@ -620,6 +621,52 @@ class ProtectionInspector(QGroupBox):
                     control.setPlaceholderText("Enter text")
                 self._setting_controls[setting.key] = control
             self._editor_form.addRow(label, control)
+
+        if is_ansi67:
+            polarization = configuration.unmodeled_settings.get("directional_polarization", {})
+            if not isinstance(polarization, dict):
+                polarization = dict(polarization) if hasattr(polarization, "items") else {}
+            current_phase = QComboBox(self._editor_host)
+            current_phase.addItem("Select current phase")
+            current_phase.addItems(["A", "B", "C"])
+            configured_current = str(polarization.get("current_phase", "")).upper()
+            if configured_current in {"A", "B", "C"}:
+                current_phase.setCurrentText(configured_current)
+            voltage_pair = QComboBox(self._editor_host)
+            voltage_pair.addItem("Select voltage pair")
+            configured_pair = str(polarization.get("voltage_phase_pair", "")).upper()
+
+            def update_directional_voltage_pair(phase):
+                expected_pair = {"A": "BC", "B": "CA", "C": "AB"}.get(str(phase).strip().upper())
+                voltage_pair.blockSignals(True)
+                voltage_pair.clear()
+                voltage_pair.addItem("Select voltage pair")
+                if expected_pair:
+                    voltage_pair.addItem(expected_pair)
+                    voltage_pair.setCurrentText(expected_pair)
+                voltage_pair.blockSignals(False)
+
+            current_phase.currentTextChanged.connect(update_directional_voltage_pair)
+            update_directional_voltage_pair(current_phase.currentText())
+            characteristic = QComboBox(self._editor_host)
+            characteristic.addItem("PHASE_ANGLE_COMPARATOR")
+            characteristic.setCurrentText(str(polarization.get("characteristic", "PHASE_ANGLE_COMPARATOR")))
+            forward_angle = QLineEdit(str(polarization.get("forward_angle_deg", "")), self._editor_host)
+            forward_angle.setValidator(QDoubleValidator(-180.0, 179.999999, 6, self._editor_host))
+            forward_angle.setPlaceholderText("Required signed reference angle (-180 to <180)")
+            tolerance = QLineEdit(str(polarization.get("operating_tolerance_deg", "")), self._editor_host)
+            tolerance.setValidator(QDoubleValidator(0.000001, 89.999999, 6, self._editor_host))
+            tolerance.setPlaceholderText("Required angular operating tolerance (0 to <90)")
+            self._setting_controls["__directional_current_phase"] = current_phase
+            self._setting_controls["__directional_voltage_phase_pair"] = voltage_pair
+            self._setting_controls["__directional_characteristic"] = characteristic
+            self._setting_controls["__directional_forward_angle"] = forward_angle
+            self._setting_controls["__directional_tolerance"] = tolerance
+            self._editor_form.addRow("ANSI 67 current phase", current_phase)
+            self._editor_form.addRow("ANSI 67 90-degree polarizing pair", voltage_pair)
+            self._editor_form.addRow("ANSI 67 characteristic", characteristic)
+            self._editor_form.addRow("Forward reference angle (deg)", forward_angle)
+            self._editor_form.addRow("Operating tolerance (deg)", tolerance)
 
         # Curve options depend on the selected characteristic standard.
         for setting in configuration.settings:
@@ -746,6 +793,37 @@ class ProtectionInspector(QGroupBox):
                 updates[setting.key] = numeric_value
             else:
                 updates[setting.key] = value
+
+        current_phase_control = self._setting_controls.get("__directional_current_phase")
+        voltage_pair_control = self._setting_controls.get("__directional_voltage_phase_pair")
+        characteristic_control = self._setting_controls.get("__directional_characteristic")
+        forward_angle_control = self._setting_controls.get("__directional_forward_angle")
+        tolerance_control = self._setting_controls.get("__directional_tolerance")
+        if all(isinstance(control, QComboBox) for control in (current_phase_control, voltage_pair_control, characteristic_control)):
+            expected_pair = {"A": "BC", "B": "CA", "C": "AB"}.get(current_phase_control.currentText())
+            if current_phase_control.currentText() not in {"A", "B", "C"} or voltage_pair_control.currentText() != expected_pair:
+                self._editor_status.setText("ANSI 67 uses 90-degree cross-phase polarization: A-BC, B-CA, C-AB.")
+                return
+            try:
+                forward_angle_value = float(forward_angle_control.text().strip())
+                tolerance_value = float(tolerance_control.text().strip())
+            except (TypeError, ValueError):
+                self._editor_status.setText("Enter a forward reference angle and operating tolerance.")
+                return
+            if not math.isfinite(forward_angle_value) or not -180.0 <= forward_angle_value < 180.0:
+                self._editor_status.setText("Forward reference angle must be finite and in [-180, 180).")
+                return
+            if not math.isfinite(tolerance_value) or not 0.0 < tolerance_value < 90.0:
+                self._editor_status.setText("Operating tolerance must be greater than 0 and less than 90 degrees.")
+                return
+            updates["directional_polarization"] = {
+                "schema": 2,
+                "current_phase": current_phase_control.currentText(),
+                "voltage_phase_pair": voltage_pair_control.currentText(),
+                "characteristic": characteristic_control.currentText(),
+                "forward_angle_deg": forward_angle_value,
+                "operating_tolerance_deg": tolerance_value,
+            }
 
         try:
             result = self._application.update_protection_function_settings(

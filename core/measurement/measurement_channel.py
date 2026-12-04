@@ -377,6 +377,7 @@ class MeasurementChannel:
         timestamp: Optional[float] = None,
         timestamp_domain: Optional[str] = None,
         sample_sequence: Optional[int] = None,
+        acquisition_frame_id: Optional[str] = None,
         stale_after: Optional[float] = None,
     ) -> None:
 
@@ -480,6 +481,7 @@ class MeasurementChannel:
                 sample_sequence
             )
         )
+        self.acquisition_frame_id = self._validate_acquisition_frame_id(acquisition_frame_id)
 
         self.stale_after = self._validate_stale_after(
             stale_after
@@ -487,7 +489,7 @@ class MeasurementChannel:
 
     _SAMPLE_STATE_FIELDS = frozenset({
         "raw_value", "timestamp", "timestamp_domain",
-        "sample_sequence", "quality", "available",
+        "sample_sequence", "acquisition_frame_id", "quality", "available",
     })
     # A project-managed channel's physical source and engineering contract
     # must not be mutable through the channel object exposed to consumers.
@@ -520,6 +522,14 @@ class MeasurementChannel:
     # =================================================================
     # VALIDATION
     # =================================================================
+
+    @staticmethod
+    def _validate_acquisition_frame_id(value: Optional[str]) -> Optional[str]:
+        if value is None:
+            return None
+        if not isinstance(value, str) or not value.strip() or value != value.strip():
+            raise ValueError("acquisition_frame_id must be None or a canonical non-empty string.")
+        return value
 
     @staticmethod
     def _validate_id(
@@ -842,6 +852,11 @@ class MeasurementChannel:
 
             engineering_value =
                 raw_value * scale * polarity
+
+        For instrument-backed protection inputs, raw_value is already the
+        instrument-secondary quantity. CT/PT/CVT ratio and physical instrument
+        polarity belong to the producer; this property applies channel-level
+        calibration scale/polarity only.
         """
 
         return (
@@ -879,6 +894,7 @@ class MeasurementChannel:
         quality: Optional[MeasurementQuality] = None,
         available: Optional[bool] = None,
         sample_sequence: Optional[int] = None,
+        acquisition_frame_id: Optional[str] = None,
     ) -> None:
         """Update one sample; project-managed channels require their service capability."""
         authority = self._sample_update_authority
@@ -898,6 +914,7 @@ class MeasurementChannel:
         if quality is not None and not isinstance(quality, MeasurementQuality):
             raise TypeError("quality must be a MeasurementQuality.")
         validated_sequence = self._validate_sample_sequence(sample_sequence) if sample_sequence is not None else None
+        validated_frame_id = self._validate_acquisition_frame_id(acquisition_frame_id)
         self._sample_write_authority = authority
         try:
             self.raw_value = validated_value
@@ -910,6 +927,7 @@ class MeasurementChannel:
                 self.available = bool(available)
             if sample_sequence is not None:
                 self.sample_sequence = validated_sequence
+            self.acquisition_frame_id = validated_frame_id
         finally:
             self._sample_write_authority = None
 
@@ -1144,6 +1162,7 @@ class MeasurementChannel:
                 sample_sequence
             )
         )
+        self.acquisition_frame_id = None
 
     # =================================================================
     # DIAGNOSTICS
@@ -1182,6 +1201,7 @@ class MeasurementChannel:
             ),
             "timestamp": self.timestamp,
             "sample_sequence": self.sample_sequence,
+            "acquisition_frame_id": self.acquisition_frame_id,
             "stale_after": self.stale_after,
             "source": self.source_id,
             "source_terminal": self.source_terminal_id,

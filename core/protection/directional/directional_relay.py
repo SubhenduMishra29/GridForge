@@ -91,54 +91,58 @@ It does NOT:
 
 Directional Evaluation
 ----------------------
-The baseline directional criterion uses:
+The currently implemented directional criterion is an explicitly
+configured phase-angle comparator, not a standardized IEC/IEEE torque
+characteristic.
 
-    angle_difference = V_angle - I_angle
+For one sealed, coherent voltage/current acquisition frame:
 
-The result is compared against the configured forward reference
-angle:
+    angle_difference = normalize(V_angle - I_angle)
 
     reference_difference =
         normalize(angle_difference - forward_angle)
 
-Forward operation occurs when:
+The comparator classifies three regions:
 
-    abs(reference_difference) <= tolerance
+    FORWARD:
+        abs(reference_difference) <= operating_tolerance
 
-Otherwise the element is classified as REVERSE.
+    REVERSE:
+        abs(normalize(reference_difference - 180 degrees))
+            <= operating_tolerance
 
-This is intentionally a baseline directional characteristic.
+    INDETERMINATE:
+        neither forward nor reverse condition is satisfied
 
-Future extensions may introduce:
+Only FORWARD is eligible for directional operation. REVERSE and
+INDETERMINATE both block a trip, but remain distinct diagnostic states.
+The persisted schema-2 characteristic, forward angle and operating
+tolerance are carried in the Application-sealed per-element snapshot.
 
-    - memory polarization;
-    - positive-sequence polarization;
-    - negative-sequence directional elements;
-    - zero-sequence directional elements;
-    - voltage-polarized directional overcurrent;
-    - current-polarized directional logic;
-    - IEC directional overcurrent coordination;
-    - configurable maximum-torque-angle characteristics.
+The currently supported cross-phase connection is limited to:
+
+    phase-A current -> VBC
+    phase-B current -> VCA
+    phase-C current -> VAB
+
+This fixed mapping is not a universal PT/CT vector-group compensation
+model. Alternative polarization schemes, memory polarization, voltage-loss
+supervision and validated IEC/IEEE directional torque characteristics
+remain future work.
 
 Phase-Angle Boundary
 --------------------
-The authoritative MeasurementChannel remains responsible for
-measurement magnitude/scaling.
+The Application validates the exact live MeasurementChannels, coherent
+sample timestamp/domain and sequence identities, and issues an immutable
+per-element snapshot through the active ProtectionRuntime capability.
+DirectionalRelay rechecks the snapshot seal, channel binding, acquisition
+frame, instrument/channel reference-basis identity and configured phase
+mapping before using the complex phasor angles.
 
-The locked Relay model does not own voltage/current phase angles.
-
-Therefore the baseline directional phase angles are supplied through
-ProtectionContext metadata.
-
-Expected context metadata:
-
-    {
-        "voltage_angle": <degrees>,
-        "current_angle": <degrees>,
-    }
-
-This keeps phase-angle evaluation inputs explicit and avoids adding
-duplicated phasor-angle state to the Relay model.
+Caller-supplied ProtectionContext angle metadata is not an accepted
+source of ANSI 67 directional angles. The snapshot retains the complex
+voltage/current phasors and their derived angles; the physical Relay model
+does not own duplicated phasor state.
 
 Timing Boundary
 ---------------
@@ -587,10 +591,15 @@ class DirectionalRelay(RelayBase):
             reference_difference
         )
 
+        reverse_reference_difference = self.normalize_angle(
+            reference_difference - 180.0
+        )
         if abs(reference_difference) <= self.tolerance:
             direction = "FORWARD"
-        else:
+        elif abs(reverse_reference_difference) <= self.tolerance:
             direction = "REVERSE"
+        else:
+            direction = "INDETERMINATE"
 
         self._direction = direction
 
@@ -645,18 +654,92 @@ class DirectionalRelay(RelayBase):
             raise ValueError("Directional measurement snapshot element identity mismatch.")
         if not snapshot.project_id or not snapshot.voltage_channel_id or not snapshot.current_channel_id:
             raise ValueError("Directional measurement snapshot is missing project/channel provenance.")
+        if not snapshot.sample_timestamp_domain or not snapshot.acquisition_frame_id or not snapshot.voltage_reference_basis_id or not snapshot.current_reference_basis_id:
+            raise ValueError("Directional measurement snapshot is missing acquisition-frame or reference-basis provenance.")
+        if snapshot.voltage_reference_basis_id == snapshot.current_reference_basis_id:
+            raise ValueError("Directional voltage and current reference bases must be distinct.")
         if snapshot.voltage_channel_id == snapshot.current_channel_id:
             raise ValueError("Directional voltage and current channel identities must be distinct.")
         if snapshot.voltage_channel_identity == snapshot.current_channel_identity:
             raise ValueError("Directional voltage and current channel objects must be distinct.")
         voltage_input = self.get_input(self.VOLTAGE_INPUT)
         current_input = self.get_input(self.CURRENT_INPUT)
+        voltage_channel = getattr(voltage_input, "channel", None)
+        current_channel = getattr(current_input, "channel", None)
+        if voltage_channel is None or current_channel is None:
+            raise ValueError("Directional relay inputs do not expose their authoritative MeasurementChannels.")
+
+        def current_reference_basis(channel):
+            source = getattr(channel, "source", None)
+            source_id = getattr(source, "id", None)
+            source_terminal = getattr(channel, "source_terminal", None)
+            secondary_terminal = getattr(channel, "secondary_terminal", None)
+            source_role = getattr(source_terminal, "terminal_role", None)
+            return_role = getattr(secondary_terminal, "terminal_role", None)
+            phase = str(getattr(getattr(channel, "phase", None), "value", getattr(channel, "phase", ""))).strip().upper()
+            unit = str(getattr(channel, "unit", "")).strip()
+            channel_id = str(getattr(channel, "id", "")).strip()
+            scale = float(getattr(channel, "scale"))
+            channel_polarity = float(getattr(channel, "polarity"))
+            source_polarity = getattr(getattr(source, "polarity", None), "value", getattr(source, "polarity", None))
+            source_ratio = getattr(source, "ratio", getattr(source, "voltage_ratio", None))
+            source_phase_displacement = getattr(source, "phase_displacement_deg", None)
+            if source_ratio is not None:
+                source_ratio = float(source_ratio)
+                if not math.isfinite(source_ratio) or source_ratio <= 0.0:
+                    raise ValueError("Directional source instrument ratio is invalid.")
+            if source_phase_displacement is not None:
+                source_phase_displacement = float(source_phase_displacement)
+                if not math.isfinite(source_phase_displacement):
+                    raise ValueError("Directional source phase displacement is invalid.")
+            if not all(isinstance(item, str) and item.strip() for item in (source_id, source_role, phase, unit, channel_id)):
+                raise ValueError("Directional bound channel has an incomplete reference basis.")
+            if not math.isfinite(scale) or not math.isfinite(channel_polarity):
+                raise ValueError("Directional bound channel scale/polarity is invalid.")
+            if secondary_terminal is not None and (not isinstance(return_role, str) or not return_role.strip()):
+                raise ValueError("Directional voltage channel has an incomplete return-terminal reference.")
+            return "|".join((
+                str(source_id), channel_id, str(source_role), str(return_role or ""),
+                phase, unit, format(scale, ".17g"), format(channel_polarity, ".17g"),
+                str(source_polarity or ""), "" if source_ratio is None else format(source_ratio, ".17g"),
+                "" if source_phase_displacement is None else format(source_phase_displacement, ".17g"),
+            ))
+
+        if (
+            current_reference_basis(voltage_channel) != snapshot.voltage_reference_basis_id
+            or current_reference_basis(current_channel) != snapshot.current_reference_basis_id
+        ):
+            raise ValueError("Directional instrument polarity, ratio, channel scaling or terminal reference changed after snapshot issuance.")
+        if getattr(voltage_input, "channel_id", None) != snapshot.voltage_channel_id or getattr(current_input, "channel_id", None) != snapshot.current_channel_id:
+            raise ValueError("Directional snapshot channel bindings do not match this relay element.")
+        actual_voltage_pair = str(getattr(getattr(voltage_channel, "phase", None), "value", getattr(voltage_channel, "phase", ""))).strip().upper()
+        actual_current_phase = str(getattr(getattr(current_channel, "phase", None), "value", getattr(current_channel, "phase", ""))).strip().upper()
+        if snapshot.voltage_phase_pair != actual_voltage_pair or snapshot.current_phase != actual_current_phase:
+            raise ValueError("Sealed directional snapshot phase identities no longer match the relay bound channels.")
+        if snapshot.characteristic != "PHASE_ANGLE_COMPARATOR":
+            raise ValueError("Sealed ANSI 67 directional characteristic is unsupported.")
+        if not (
+            math.isfinite(snapshot.forward_angle_deg)
+            and math.isfinite(snapshot.operating_tolerance_deg)
+            and -180.0 <= snapshot.forward_angle_deg < 180.0
+            and 0.0 < snapshot.operating_tolerance_deg < 90.0
+        ):
+            raise ValueError("Sealed ANSI 67 directional characteristic settings are invalid.")
+        if (
+            snapshot.current_phase not in {"A", "B", "C"}
+            or snapshot.voltage_phase_pair != {"A": "BC", "B": "CA", "C": "AB"}.get(snapshot.current_phase)
+        ):
+            raise ValueError("ANSI 67 snapshot violates the supported 90-degree cross-phase mapping A-BC, B-CA, C-AB.")
         if getattr(voltage_input, "channel_id", None) != snapshot.voltage_channel_id or getattr(current_input, "channel_id", None) != snapshot.current_channel_id:
             raise ValueError("Directional snapshot channel bindings do not match this relay element.")
         if getattr(voltage_input, "sample_sequence", None) != snapshot.voltage_sample_sequence or getattr(current_input, "sample_sequence", None) != snapshot.current_sample_sequence:
             raise ValueError("Directional snapshot sample sequence is stale or belongs to a different sample.")
         if not math.isfinite(snapshot.sample_timestamp):
             raise ValueError("Directional measurement snapshot timestamp is non-finite.")
+        if getattr(voltage_channel, "timestamp_domain", None) != snapshot.sample_timestamp_domain or getattr(current_channel, "timestamp_domain", None) != snapshot.sample_timestamp_domain:
+            raise ValueError("Directional snapshot timestamp domain no longer matches its bound channels.")
+        if getattr(voltage_channel, "timestamp", None) != snapshot.sample_timestamp or getattr(current_channel, "timestamp", None) != snapshot.sample_timestamp:
+            raise ValueError("Directional snapshot timestamp no longer matches its bound channels.")
         for name, value in (
             ("voltage", snapshot.voltage_value),
             ("current", snapshot.current_value),
@@ -856,10 +939,26 @@ class DirectionalRelay(RelayBase):
             voltage_angle = snapshot.voltage_angle
             current_angle = snapshot.current_angle
 
-            direction = self.direction_from_angles(
-                voltage_angle=voltage_angle,
-                current_angle=current_angle,
+            if snapshot.characteristic != "PHASE_ANGLE_COMPARATOR":
+                raise ValueError("Unsupported sealed ANSI 67 directional characteristic.")
+            angle_difference = self.normalize_angle(voltage_angle - current_angle)
+            reference_difference = self.normalize_angle(
+                angle_difference - snapshot.forward_angle_deg
             )
+            self._last_voltage_angle = voltage_angle
+            self._last_current_angle = current_angle
+            self._last_angle_difference = angle_difference
+            self._last_reference_difference = reference_difference
+            reverse_reference_difference = self.normalize_angle(
+                reference_difference - 180.0
+            )
+            if abs(reference_difference) <= snapshot.operating_tolerance_deg:
+                direction = "FORWARD"
+            elif abs(reverse_reference_difference) <= snapshot.operating_tolerance_deg:
+                direction = "REVERSE"
+            else:
+                direction = "INDETERMINATE"
+            self._direction = direction
 
         except (TypeError, ValueError) as exc:
 
@@ -898,25 +997,38 @@ class DirectionalRelay(RelayBase):
             "reference_difference": (
                 self._last_reference_difference
             ),
-            "forward_angle": self.forward_angle,
-            "tolerance": self.tolerance,
+            "reverse_reference_difference": reverse_reference_difference,
+            "characteristic": snapshot.characteristic,
+            "forward_angle": snapshot.forward_angle_deg,
+            "tolerance": snapshot.operating_tolerance_deg,
             "direction": direction,
+            "directional_region": (
+                "FORWARD_WINDOW" if direction == "FORWARD"
+                else "REVERSE_WINDOW" if direction == "REVERSE"
+                else "INDETERMINATE_DEADBAND"
+            ),
         }
 
         # --------------------------------------------------------------
-        # Reverse direction
+        # Reverse / indeterminate directional region
         # --------------------------------------------------------------
 
         if direction != "FORWARD":
 
+            direction_reason = (
+                "Current pickup is present but the measured direction is REVERSE."
+                if direction == "REVERSE"
+                else (
+                    "Current pickup is present, but the phasor angle lies "
+                    "outside both configured forward and reverse operating "
+                    "windows; directional decision is INDETERMINATE."
+                )
+            )
             decision = ProtectionDecision.no_operation(
                 relay_id=self.relay_id,
                 function_code=self.FUNCTION_CODE,
                 function_id=self.element_id,
-                reason=(
-                    "Current pickup is present but the measured "
-                    "direction is REVERSE."
-                ),
+                reason=direction_reason,
                 timestamp=timestamp,
                 metadata=metadata,
             )

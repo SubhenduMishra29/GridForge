@@ -56,6 +56,7 @@ class ProtectionRuntime:
         voltage_value: complex,
         current_value: complex,
         sample_timestamp: float,
+        sample_timestamp_domain: str,
         voltage_sample_sequence: Any,
         current_sample_sequence: Any,
     ) -> _AuthoritativeDirectionalSnapshot:
@@ -77,6 +78,20 @@ class ProtectionRuntime:
             raise ValueError("Directional snapshot element is not an enabled ANSI 67 element in this runtime.")
         if element.input_channel_ids.get("voltage") != voltage_channel_id or element.input_channel_ids.get("current") != current_channel_id:
             raise ValueError("Directional snapshot channel IDs do not match configured element bindings.")
+        polarization = element.settings.get("directional_polarization")
+        if not isinstance(polarization, Mapping) or (not isinstance(polarization.get("schema"), int) or isinstance(polarization.get("schema"), bool) or polarization.get("schema") != 2):
+            raise ValueError("ANSI 67 runtime requires a schema-2 directional characteristic contract; legacy phase-pair-only settings are not executable.")
+        configured_current_phase = str(polarization.get("current_phase", "")).strip().upper()
+        configured_voltage_pair = str(polarization.get("voltage_phase_pair", "")).strip().upper()
+        actual_current_phase = str(getattr(current_channel.phase, "value", current_channel.phase)).strip().upper()
+        actual_voltage_pair = str(getattr(voltage_channel.phase, "value", voltage_channel.phase)).strip().upper()
+        expected_voltage_pair = {"A": "BC", "B": "CA", "C": "AB"}.get(configured_current_phase)
+        if (
+            actual_current_phase != configured_current_phase
+            or actual_voltage_pair != configured_voltage_pair
+            or configured_voltage_pair != expected_voltage_pair
+        ):
+            raise ValueError("ANSI 67 requires the supported 90-degree cross-phase mapping A-BC, B-CA, C-AB.")
         if self._channels.get(voltage_channel_id) is not voltage_channel or self._channels.get(current_channel_id) is not current_channel:
             raise ValueError("Directional snapshot channel objects do not belong to this composed runtime.")
         if voltage_channel is current_channel or voltage_channel_id == current_channel_id:
@@ -91,12 +106,102 @@ class ProtectionRuntime:
         timestamp = float(sample_timestamp)
         if not math.isfinite(timestamp):
             raise ValueError("Directional sample timestamp must be finite.")
+        if not isinstance(sample_timestamp_domain, str) or not sample_timestamp_domain.strip():
+            raise ValueError("Directional sample timestamp domain must be explicit.")
+        if getattr(voltage_channel, "timestamp_domain", None) != sample_timestamp_domain or getattr(current_channel, "timestamp_domain", None) != sample_timestamp_domain:
+            raise ValueError("Directional channel timestamp domains do not match the validated acquisition frame.")
+        if getattr(voltage_channel, "timestamp", None) != timestamp or getattr(current_channel, "timestamp", None) != timestamp:
+            raise RuntimeError("Directional channel timestamps changed after Application validation.")
+        voltage_frame_id = getattr(voltage_channel, "acquisition_frame_id", None)
+        current_frame_id = getattr(current_channel, "acquisition_frame_id", None)
+        if (
+            not isinstance(voltage_frame_id, str) or not voltage_frame_id.strip()
+            or voltage_frame_id != current_frame_id
+        ):
+            raise ValueError("ANSI 67 voltage and current samples must carry the same authenticated acquisition_frame_id.")
+        topology_revision = getattr(getattr(self._network, "state", None), "topology_revision", None)
+        if isinstance(topology_revision, bool) or not isinstance(topology_revision, int):
+            raise ValueError("Directional acquisition frame requires an authoritative topology revision.")
+        def reference_basis(channel: Any) -> str:
+            source_id = getattr(getattr(channel, "source", None), "id", None)
+            source_terminal = getattr(channel, "source_terminal", None)
+            secondary_terminal = getattr(channel, "secondary_terminal", None)
+            source_role = getattr(source_terminal, "terminal_role", None)
+            return_role = getattr(secondary_terminal, "terminal_role", None)
+            phase = str(getattr(getattr(channel, "phase", None), "value", getattr(channel, "phase", ""))).strip().upper()
+            unit = str(getattr(channel, "unit", "")).strip()
+            channel_id = str(getattr(channel, "id", "")).strip()
+            scale_value = getattr(channel, "scale", None)
+            channel_polarity_value = getattr(channel, "polarity", None)
+            source = getattr(channel, "source", None)
+            source_polarity = getattr(getattr(source, "polarity", None), "value", getattr(source, "polarity", None))
+            source_ratio_value = getattr(source, "ratio", getattr(source, "voltage_ratio", None))
+            source_phase_displacement_value = getattr(source, "phase_displacement_deg", None)
+            signal_type = str(getattr(getattr(channel, "signal_type", None), "value", getattr(channel, "signal_type", ""))).strip().upper()
+            source_type = str(getattr(source, "TYPE", getattr(source, "element_type", ""))).strip().upper()
+            for field_name, field_value in (
+                ("channel scale", scale_value),
+                ("channel polarity", channel_polarity_value),
+            ):
+                if isinstance(field_value, bool) or not isinstance(field_value, (int, float)):
+                    raise TypeError(f"Directional {field_name} must be an explicit real numeric value; bool/coercible values are rejected.")
+            scale = float(scale_value)
+            channel_polarity = float(channel_polarity_value)
+            source_ratio = source_ratio_value
+            if source_ratio is not None:
+                if isinstance(source_ratio, bool) or not isinstance(source_ratio, (int, float)):
+                    raise TypeError("Directional source instrument ratio must be an explicit real numeric value.")
+                source_ratio = float(source_ratio)
+                if not math.isfinite(source_ratio) or source_ratio <= 0.0:
+                    raise ValueError("Directional source instrument ratio must be finite and positive.")
+            source_phase_displacement = source_phase_displacement_value
+            if source_phase_displacement is not None:
+                if isinstance(source_phase_displacement, bool) or not isinstance(source_phase_displacement, (int, float)):
+                    raise TypeError("Directional source phase displacement must be an explicit real numeric value.")
+                source_phase_displacement = float(source_phase_displacement)
+                if not math.isfinite(source_phase_displacement):
+                    raise ValueError("Directional source phase displacement must be finite.")
+            if signal_type == "VOLTAGE":
+                if source_type not in {"PT", "CVT"}:
+                    raise ValueError("ANSI 67 voltage input must originate from a canonical PT or CVT instrument.")
+                if source_ratio is None:
+                    raise ValueError("ANSI 67 PT/CVT voltage input requires an explicit instrument ratio.")
+                if unit.strip().upper() != "V":
+                    raise ValueError("ANSI 67 PT/CVT secondary voltage input must use volts.")
+                expected_roles = ("secondary_a", "secondary_b") if source_type == "PT" else ("X1", "X2")
+                if (source_role, return_role) != expected_roles:
+                    raise ValueError("ANSI 67 PT/CVT input requires the ordered secondary reference pair secondary_a-to-secondary_b or X1-to-X2.")
+                if source_type == "PT":
+                    if source_phase_displacement is None:
+                        raise ValueError("ANSI 67 PT input requires an explicit signed phase-displacement setting.")
+                elif str(source_polarity or "").strip().upper() not in {"NORMAL", "REVERSED"}:
+                    raise ValueError("ANSI 67 CVT input requires an explicit NORMAL or REVERSED secondary polarity.")
+            if not all(isinstance(item, str) and item.strip() for item in (source_id, source_role, phase, unit, channel_id)):
+                raise ValueError("Directional channel lacks explicit source, channel, terminal, phase or unit reference-basis identity.")
+            if not math.isfinite(scale) or not math.isfinite(channel_polarity):
+                raise ValueError("Directional channel reference-basis scale/polarity must be finite.")
+            if signal_type == "VOLTAGE" and (not isinstance(return_role, str) or not return_role.strip()):
+                raise ValueError("Directional voltage channel has an incomplete secondary-terminal reference basis.")
+            return "|".join((
+                str(source_id), channel_id, str(source_role), str(return_role or ""),
+                phase, unit, format(scale, ".17g"), format(channel_polarity, ".17g"),
+                str(source_polarity or ""), "" if source_ratio is None else format(source_ratio, ".17g"),
+                "" if source_phase_displacement is None else format(source_phase_displacement, ".17g"),
+            ))
+        voltage_basis = reference_basis(voltage_channel)
+        current_basis = reference_basis(current_channel)
+        acquisition_frame_id = voltage_frame_id
         return _AuthoritativeDirectionalSnapshot(
             _seal=_DIRECTIONAL_SNAPSHOT_SEAL,
             _issuer=self._snapshot_issuer,
             element_id=element_id,
             voltage_value=voltage_value,
             current_value=current_value,
+            voltage_phase_pair=str(getattr(voltage_channel.phase, "value", voltage_channel.phase)).strip().upper(),
+            current_phase=str(getattr(current_channel.phase, "value", current_channel.phase)).strip().upper(),
+            characteristic=str(polarization["characteristic"]),
+            forward_angle_deg=float(polarization["forward_angle_deg"]),
+            operating_tolerance_deg=float(polarization["operating_tolerance_deg"]),
             voltage_angle=math.degrees(math.atan2(voltage_value.imag, voltage_value.real)),
             current_angle=math.degrees(math.atan2(current_value.imag, current_value.real)),
             voltage_channel_id=voltage_channel_id,
@@ -104,6 +209,10 @@ class ProtectionRuntime:
             voltage_channel_identity=id(voltage_channel),
             current_channel_identity=id(current_channel),
             sample_timestamp=timestamp,
+            sample_timestamp_domain=sample_timestamp_domain.strip(),
+            acquisition_frame_id=acquisition_frame_id,
+            voltage_reference_basis_id=voltage_basis,
+            current_reference_basis_id=current_basis,
             voltage_sample_sequence=voltage_sample_sequence,
             current_sample_sequence=current_sample_sequence,
             project_id=self._project_id,
