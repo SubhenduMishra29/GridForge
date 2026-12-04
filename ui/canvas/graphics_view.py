@@ -550,7 +550,7 @@ class GraphicsView(QGraphicsView):
 
     def can_rotate_single_selection(self) -> bool:
         """Whether Q/E may rotate exactly one active SLD symbol."""
-        return self._rotation_selection_mode() == "single"
+        return self._rotation_selection_mode() in {"single", "draft_single"}
 
     def apply_selection_rotation(
         self,
