@@ -389,7 +389,12 @@ class ModelPlacementTool(ToolBase):
             return False
         try:
             parameters = dict(draft.snapshot_values())
-            orientation = float(draft.preview_state.get("rotation", 0.0))
+            # CreationDraft.orientation is the canonical live placement value.
+            # preview_state is presentation metadata and does not define a
+            # "rotation" field; reading it silently reset rotated drafts to 0°.
+            orientation = float(draft.orientation)
+            if not math.isfinite(orientation):
+                return False
             return bool(
                 begin(
                     draft.equipment_type,
