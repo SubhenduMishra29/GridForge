@@ -1,3 +1,41 @@
+GridForge V2 — Live ANSI 67 acquisition-frame and reference-basis provenance
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- The Application requires both live ANSI 67 channels to provide stable sample
+  sequence identities and uses their already validated common timestamp and
+  timestamp domain to establish one coherent acquisition frame.
+- ProtectionRuntime rechecks both channel timestamps and timestamp domains
+  after Application validation and derives a sealed live frame identity from
+  project, activation generation, topology revision, clock domain, timestamp
+  and both channel sample sequences.
+- The sealed directional snapshot now carries acquisition_frame_id,
+  sample_timestamp_domain, voltage_reference_basis_id and
+  current_reference_basis_id.
+- Reference-basis identities are derived from canonical source equipment,
+  terminal role(s), channel phase designation and engineering unit. They are
+  provenance identifiers only; they do not perform CT polarity, PT/CVT vector
+  group, displacement or compensation corrections.
+- DirectionalRelay rejects missing/identical reference-basis identities and
+  rechecks timestamp/domain against the exact bound channels.
+
+Remaining:
+- Verify end-to-end live channel production of stable sample sequences and
+  timestamp domains under the actual measurement producer.
+- Define and implement CT polarity and PT/CVT phase displacement/vector
+  compensation conventions before allowing directional decisions.
+- Confirm directional torque/characteristic semantics and numerical forward/
+  reverse, boundary-angle, polarity-reversal acceptance.
+- Qt and runtime acceptance remain outstanding; issue #839 remains open.
+
+Verification:
+- GitHub fetch-back and static structural review only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+======================================================================
+
 GridForge V2 — ANSI 67 phase-pair enforcement at live runtime boundary
 Date: 2026-12-04
 Issue: #839
