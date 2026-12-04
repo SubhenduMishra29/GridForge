@@ -173,3 +173,51 @@ def test_draft_reconnect_rejects_duplicate_endpoint_pair_without_mutation():
 
     assert draft.connections[0] is original
     assert draft.connections[0].target == target
+
+
+def test_reconnect_command_carries_project_generation_fence():
+    source, target, replacement = map(_junction, ("J40", "J41", "J42"))
+    command = ReconnectDraftConnectionCommand(
+        connection_id="draft-wire-fenced",
+        expected_source=source.to_dict(),
+        expected_target=target.to_dict(),
+        end="source",
+        replacement_endpoint=replacement.to_dict(),
+        project_id="project-1",
+        activation_generation=7,
+        document_id="document-1",
+    )
+    assert command.payload["project_id"] == "project-1"
+    assert command.payload["activation_generation"] == 7
+
+
+def test_reconnect_command_publishes_draft_changed_for_canvas_refresh():
+    from core.application.application import Application
+    from core.application.events import DraftChanged
+    from core.application.results import ApplicationResult
+
+    source, target, replacement = map(_junction, ("J50", "J51", "J52"))
+    command = ReconnectDraftConnectionCommand(
+        connection_id="draft-wire-event",
+        expected_source=source.to_dict(),
+        expected_target=target.to_dict(),
+        end="target",
+        replacement_endpoint=replacement.to_dict(),
+        project_id="project-1",
+        activation_generation=1,
+        document_id="document-1",
+    )
+    events = []
+    app = Application.__new__(Application)
+    app._event_bus = SimpleNamespace(publish=events.append)
+    app._project_scope_metadata = lambda: {}
+    result = ApplicationResult.success_result(
+        value={"connection_id": "draft-wire-event"},
+        message="reconnected",
+        metadata={"connection_id": "draft-wire-event"},
+    )
+
+    app._publish_semantic_events(command, result, operation="execute")
+
+    assert len(events) == 1
+    assert isinstance(events[0], DraftChanged)
