@@ -1,10 +1,18 @@
-"""Detached Protection Study measurement samples from explicit fault contributions.
+"""Detached Protection Study samples from explicit fault contributions.
+
+Instrument conversion and channel engineering conversion are separate stages.
+CT adapters return canonical CT-secondary amperes after applying the physical
+CT ratio/polarity once; the PT/CVT adapter returns secondary volts after its
+instrument ratio and supported instrument polarity/displacement model. These
+detached values do not include MeasurementChannel.scale or
+MeasurementChannel.polarity. The Application applies those channel factors
+exactly once when it builds the protection input snapshot. No adapter mutates
+live MeasurementChannel state.
 
 The terminal-current adapter consumes the exact equipment endpoint persisted
 in the protection binding. The legacy Branch FROM/TO conversion remains
-available for compatibility. Neither path updates live MeasurementChannel
-state. Values use canonical CT-secondary amperes and retain instrument/channel
-basis identity.
+available for compatibility. Samples retain instrument and channel basis
+identity so stale or mismatched measurement references fail closed.
 """
 from __future__ import annotations
 
@@ -29,7 +37,14 @@ _CBCT_MEMBER_CONVERSION_TOKEN = object()
 
 @dataclass(frozen=True, slots=True)
 class ProtectionScenarioMeasurementSample:
-    """Immutable secondary-side measurement produced for one study scenario."""
+    """Immutable CT-secondary sample before channel engineering factors.
+
+    The value is in canonical secondary amperes after the CT ratio and
+    physical CT polarity have been applied by MeasurementGeneration. It is
+    deliberately not multiplied by MeasurementChannel.scale or
+    MeasurementChannel.polarity; the Application applies those once when
+    constructing the protection input snapshot.
+    """
 
     scenario_id: str
     binding_id: str
@@ -78,7 +93,13 @@ class ProtectionScenarioMeasurementSample:
 
 @dataclass(frozen=True, slots=True)
 class ProtectionScenarioVoltagePhasorSample:
-    """Detached complex PT/CVT secondary voltage phasor for one fault-study frame."""
+    """Detached PT/CVT secondary-voltage phasor before channel factors.
+
+    The value includes the instrument ratio and the supported instrument
+    polarity/phase-displacement model. It excludes MeasurementChannel.scale
+    and MeasurementChannel.polarity, which the Application applies once when
+    constructing the protection input snapshot.
+    """
     scenario_id: str
     binding_id: str
     protection_element_id: str
