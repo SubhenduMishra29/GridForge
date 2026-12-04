@@ -1981,6 +1981,11 @@ class Application:
                     f"{prefix}: voltage/current sample timestamps differ; a coherent phasor evaluation cycle is required."
                 )
                 continue
+            voltage_sequence = validated_measurement_snapshots[(element.element_id, "voltage")]["sample_sequence"]
+            current_sequence = validated_measurement_snapshots[(element.element_id, "current")]["sample_sequence"]
+            if voltage_sequence is None or current_sequence is None:
+                diagnostics.append(f"{prefix}: both directional channels must provide sample-sequence identities for an auditable acquisition frame.")
+                continue
             if not isinstance(voltage_value, complex) or not isinstance(current_value, complex):
                 diagnostics.append(
                     f"{prefix}: voltage and current must both be complex phasor samples; scalar magnitudes cannot establish phase angle."
