@@ -27,6 +27,7 @@ from core.analysis.short_circuit_preparation import ShortCircuitPreparation
 from core.solver.short_circuit.result import ContributionStatus, ShortCircuitResult, ShortCircuitStatus
 from core.application.services.ct_measurement_association_service import CTMeasurementAssociationService
 from core.measurement.protection_scenario_measurement import ProtectionScenarioMeasurementAdapter
+from core.network.voltage_instrument_measurement_association import VoltageInstrumentMeasurementAssociationResolver
 
 from core.application.protection_execution import ProtectionExecutionResult
 from core.application.revision import ProjectRevision
@@ -637,7 +638,9 @@ class ProtectionStudyHandler:
 
             sample_adapter = ProtectionScenarioMeasurementAdapter()
             ct_associations: dict[str, Any] = {}
+            voltage_associations: dict[str, Any] = {}
             association_service = CTMeasurementAssociationService()
+            voltage_association_resolver = VoltageInstrumentMeasurementAssociationResolver(detached_network)
             scenario_samples = []
             conversion_diagnostics: list[str] = []
             measurement_service = application.measurement_channel_service
@@ -654,39 +657,48 @@ class ProtectionStudyHandler:
                     f"input={binding.relay_input_id!r}, binding={binding.binding_id!r}"
                 )
                 try:
-                    if binding.measurement_type.strip().lower() != "current":
-                        raise ValueError(
-                            "Scenario voltage conversion is not implemented; PT/CVT samples are not inferred."
-                        )
+                    measurement_type = binding.measurement_type.strip().lower()
+                    if measurement_type not in {"current", "voltage"}:
+                        raise ValueError(f"Unsupported scenario measurement type {binding.measurement_type!r}.")
                     channel = measurement_service.require(binding.channel_id)
                     instrument = detached_network.get_by_identity(binding.instrument_id)
-                    if binding.instrument_id not in ct_associations:
-                        ct_associations[binding.instrument_id] = association_service.resolve(
-                            execution_context.project_snapshot,
-                            binding.instrument_id,
-                        )
-                    element_configuration = configured_elements[binding.protection_element_id]
-                    residual_configuration = element_configuration.residual_current_input
-                    if residual_configuration is not None and residual_configuration.mode == "NEUTRAL_CT":
-                        scenario_sample = sample_adapter.convert_neutral_ct_sample(
+                    if measurement_type == "voltage":
+                        if binding.instrument_id not in voltage_associations:
+                            voltage_associations[binding.instrument_id] = voltage_association_resolver.resolve(instrument)
+                        scenario_sample = sample_adapter.convert_pt_cvt_voltage_phasor_sample(
                             scenario_id=scenario.scenario_id, binding=binding, result=short_circuit_result,
                             instrument=instrument, channel=channel,
-                            ct_association=ct_associations[binding.instrument_id],
-                            construction=residual_configuration.construction,
-                        )
-                    elif residual_configuration is not None and residual_configuration.mode == "CBCT":
-                        scenario_sample = sample_adapter.convert_cbct_window_sample(
-                            scenario_id=scenario.scenario_id, binding=binding, result=short_circuit_result,
-                            instrument=instrument, channel=channel,
-                            ct_association=ct_associations[binding.instrument_id],
-                            construction=residual_configuration.construction,
+                            association=voltage_associations[binding.instrument_id],
+                            network=detached_network,
                         )
                     else:
-                        scenario_sample = sample_adapter.convert_terminal_ct_sample(
-                            scenario_id=scenario.scenario_id, binding=binding, result=short_circuit_result,
-                            instrument=instrument, channel=channel,
-                            ct_association=ct_associations[binding.instrument_id],
-                        )
+                        if binding.instrument_id not in ct_associations:
+                            ct_associations[binding.instrument_id] = association_service.resolve(
+                                execution_context.project_snapshot,
+                                binding.instrument_id,
+                            )
+                        element_configuration = configured_elements[binding.protection_element_id]
+                        residual_configuration = element_configuration.residual_current_input
+                        if residual_configuration is not None and residual_configuration.mode == "NEUTRAL_CT":
+                            scenario_sample = sample_adapter.convert_neutral_ct_sample(
+                                scenario_id=scenario.scenario_id, binding=binding, result=short_circuit_result,
+                                instrument=instrument, channel=channel,
+                                ct_association=ct_associations[binding.instrument_id],
+                                construction=residual_configuration.construction,
+                            )
+                        elif residual_configuration is not None and residual_configuration.mode == "CBCT":
+                            scenario_sample = sample_adapter.convert_cbct_window_sample(
+                                scenario_id=scenario.scenario_id, binding=binding, result=short_circuit_result,
+                                instrument=instrument, channel=channel,
+                                ct_association=ct_associations[binding.instrument_id],
+                                construction=residual_configuration.construction,
+                            )
+                        else:
+                            scenario_sample = sample_adapter.convert_terminal_ct_sample(
+                                scenario_id=scenario.scenario_id, binding=binding, result=short_circuit_result,
+                                instrument=instrument, channel=channel,
+                                ct_association=ct_associations[binding.instrument_id],
+                            )
                     scenario_samples.append(scenario_sample)
                 except Exception as exc:
                     conversion_diagnostics.append(
