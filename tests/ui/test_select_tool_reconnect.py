@@ -142,12 +142,13 @@ def test_reconnect_snap_honors_exact_draft_bus_attachment_hit():
 def test_reconnect_snap_fails_closed_for_unrecognized_terminal_hit():
     from types import SimpleNamespace
 
-    from ui.canvas.canvas_hit import CanvasHitTarget
+    from ui.canvas.canvas_hit import CanvasHitKind, CanvasHitTarget
     from ui.core.qt import QPointF
 
-    hit = CanvasHitTarget.terminal(
-        ("equipment-1", "UNKNOWN_TERMINAL", "A"),
-        "unsupported_terminal_kind",
+    # Simulate a malformed hit supplied across the canvas adapter boundary.
+    hit = CanvasHitTarget(
+        kind=CanvasHitKind.TERMINAL,
+        terminal_kind="unsupported_terminal_kind",
         equipment_id="equipment-1",
         terminal_id="equipment-1:A",
         terminal_role="A",
