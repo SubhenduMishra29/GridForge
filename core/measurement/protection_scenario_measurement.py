@@ -134,7 +134,6 @@ class ProtectionScenarioMeasurementAdapter:
         ct_association: CTMeasurementAssociation,
         conductor_id: str,
         positive_current_direction: str,
-        *,
         _cbct_member: bool = False,
     ) -> ProtectionScenarioMeasurementSample:
         """Internal converter; CBCT bypass is reserved for validated aggregation."""
