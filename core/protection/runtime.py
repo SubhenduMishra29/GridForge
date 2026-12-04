@@ -125,14 +125,31 @@ class ProtectionRuntime:
             unit = str(getattr(channel, "unit", "")).strip()
             channel_id = str(getattr(channel, "id", "")).strip()
             scale = float(getattr(channel, "scale"))
-            polarity = float(getattr(channel, "polarity"))
+            channel_polarity = float(getattr(channel, "polarity"))
+            source = getattr(channel, "source", None)
+            source_polarity = getattr(getattr(source, "polarity", None), "value", getattr(source, "polarity", None))
+            source_ratio = getattr(source, "ratio", None)
+            source_phase_displacement = getattr(source, "phase_displacement_deg", None)
+            if source_ratio is not None:
+                source_ratio = float(source_ratio)
+                if not math.isfinite(source_ratio) or source_ratio <= 0.0:
+                    raise ValueError("Directional source instrument ratio must be finite and positive.")
+            if source_phase_displacement is not None:
+                source_phase_displacement = float(source_phase_displacement)
+                if not math.isfinite(source_phase_displacement):
+                    raise ValueError("Directional source phase displacement must be finite.")
             if not all(isinstance(item, str) and item.strip() for item in (source_id, source_role, phase, unit, channel_id)):
                 raise ValueError("Directional channel lacks explicit source, channel, terminal, phase or unit reference-basis identity.")
-            if not math.isfinite(scale) or not math.isfinite(polarity):
+            if not math.isfinite(scale) or not math.isfinite(channel_polarity):
                 raise ValueError("Directional channel reference-basis scale/polarity must be finite.")
             if secondary_terminal is not None and (not isinstance(return_role, str) or not return_role.strip()):
                 raise ValueError("Directional voltage channel has an incomplete secondary-terminal reference basis.")
-            return "|".join((str(source_id), channel_id, str(source_role), str(return_role or ""), phase, unit, format(scale, ".17g"), format(polarity, ".17g")))
+            return "|".join((
+                str(source_id), channel_id, str(source_role), str(return_role or ""),
+                phase, unit, format(scale, ".17g"), format(channel_polarity, ".17g"),
+                str(source_polarity or ""), "" if source_ratio is None else format(source_ratio, ".17g"),
+                "" if source_phase_displacement is None else format(source_phase_displacement, ".17g"),
+            ))
         voltage_basis = reference_basis(voltage_channel)
         current_basis = reference_basis(current_channel)
         acquisition_frame_id = "|".join((
