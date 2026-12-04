@@ -9,7 +9,7 @@ basis identity.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from math import isfinite
+from math import isfinite, sqrt
 from types import MappingProxyType
 from typing import Any, Mapping
 
@@ -43,6 +43,7 @@ class ProtectionScenarioMeasurementSample:
     unit: str
     reference_basis_id: str
     provenance: Mapping[str, Any]
+    acquisition_frame_id: str | None = None
 
     def __post_init__(self) -> None:
         for name in (
@@ -62,11 +63,149 @@ class ProtectionScenarioMeasurementSample:
             raise ValueError("CT scenario current samples must use the canonical ampere unit A.")
         if not isinstance(self.provenance, Mapping):
             raise TypeError("provenance must be a mapping.")
+        provenance = dict(self.provenance)
+        frame = self.acquisition_frame_id
+        if frame is None:
+            project_id, generation, revision = provenance.get("project_id"), provenance.get("activation_generation"), provenance.get("topology_revision")
+            if isinstance(project_id, str) and project_id.strip() and isinstance(generation, int) and not isinstance(generation, bool) and isinstance(revision, int) and not isinstance(revision, bool):
+                frame = f"SC-FRAME:v1:{project_id.strip()}:{generation}:{revision}:{self.scenario_id}:{provenance.get('fault_bus_id')}"
+        if frame is not None:
+            if not isinstance(frame, str) or not frame.strip():
+                raise ValueError("acquisition_frame_id must be a non-empty string or None.")
+            object.__setattr__(self, "acquisition_frame_id", frame.strip())
+        object.__setattr__(self, "provenance", MappingProxyType(provenance))
+
+
+@dataclass(frozen=True, slots=True)
+class ProtectionScenarioVoltagePhasorSample:
+    """Detached complex PT/CVT secondary voltage phasor for one fault-study frame."""
+    scenario_id: str
+    binding_id: str
+    protection_element_id: str
+    relay_input_id: str
+    channel_id: str
+    instrument_id: str
+    quantity_key: str
+    phase_or_sequence: str
+    value: complex
+    unit: str
+    reference_basis_id: str
+    acquisition_frame_id: str
+    provenance: Mapping[str, Any]
+
+    def __post_init__(self) -> None:
+        for name in ("scenario_id", "binding_id", "protection_element_id", "relay_input_id", "channel_id", "instrument_id", "quantity_key", "phase_or_sequence", "unit", "reference_basis_id", "acquisition_frame_id"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} must be a non-empty string.")
+            object.__setattr__(self, name, value.strip())
+        phasor = complex(self.value)
+        if not isfinite(phasor.real) or not isfinite(phasor.imag):
+            raise ValueError("Scenario voltage phasor must be finite.")
+        object.__setattr__(self, "value", phasor)
+        if self.unit != "V" or abs(phasor) <= 0.0:
+            raise ValueError("PT/CVT voltage phasor must be non-zero and use canonical V units.")
+        if not isinstance(self.provenance, Mapping):
+            raise TypeError("provenance must be a mapping.")
         object.__setattr__(self, "provenance", MappingProxyType(dict(self.provenance)))
 
 
 class ProtectionScenarioMeasurementAdapter:
     """Convert explicitly bound terminal/Branch contributions into detached CT samples."""
+
+    @staticmethod
+    def _scenario_acquisition_frame_id(scenario_id: str, result: ShortCircuitResult) -> str:
+        p = result.provenance
+        project_id, generation, revision = p.get("project_id"), p.get("activation_generation"), p.get("topology_revision")
+        if not isinstance(project_id, str) or not project_id.strip() or isinstance(generation, bool) or not isinstance(generation, int) or isinstance(revision, bool) or not isinstance(revision, int):
+            raise ValueError("Result lacks project, activation-generation, or topology provenance.")
+        return f"SC-FRAME:v1:{project_id.strip()}:{generation}:{revision}:{scenario_id}:{result.fault_bus_id}"
+
+    def convert_pt_cvt_voltage_phasor_sample(
+        self, *, scenario_id: str, binding: ProtectionMeasurementBinding,
+        result: ShortCircuitResult, instrument: Any, channel: MeasurementChannel,
+        association: Any, network: Any,
+    ) -> ProtectionScenarioVoltagePhasorSample:
+        """Convert solved sequence Bus phasors through an explicit PT/CVT association."""
+        from core.network.connectivity import ConnectivityResolver
+        if not isinstance(binding, ProtectionMeasurementBinding) or not isinstance(result, ShortCircuitResult):
+            raise TypeError("A typed protection binding and ShortCircuitResult are required.")
+        if not isinstance(channel, MeasurementChannel):
+            raise TypeError("channel must be a MeasurementChannel.")
+        if binding.measurement_type.strip().lower() != "voltage":
+            raise ValueError("PT/CVT conversion requires a voltage measurement binding.")
+        instrument_id = getattr(instrument, "id", None)
+        if instrument_id != binding.instrument_id or instrument_id != binding.source_equipment_id or network.get_by_identity(instrument_id) is not instrument:
+            raise ValueError("Voltage binding and canonical PT/CVT identity do not match.")
+        instrument_type = str(getattr(instrument, "element_type", type(instrument).__name__)).strip().upper()
+        if instrument_type not in {"PT", "CVT"} or association.instrument_type != instrument_type or association.instrument_id != instrument_id:
+            raise ValueError("PT/CVT instrument and association identity/type do not match.")
+        if association.topology_revision != result.provenance.get("topology_revision") or not association.in_service or not bool(getattr(instrument, "in_service", False)):
+            raise ValueError("PT/CVT association is stale or the instrument is out of service.")
+        if binding.source_endpoint_reference not in {association.primary_a_terminal_reference, association.primary_b_terminal_reference}:
+            raise ValueError("Binding source endpoint is not an associated PT/CVT primary terminal.")
+        if getattr(channel.signal_type, "value", channel.signal_type) != "VOLTAGE" or channel.source_id != instrument_id or channel.id != binding.channel_id:
+            raise ValueError("Voltage channel type/identity does not match the PT/CVT binding.")
+        if channel.source_terminal != association.secondary_a_terminal_reference or channel.secondary_terminal != association.secondary_b_terminal_reference:
+            raise ValueError("Voltage channel must bind the complete ordered PT/CVT secondary terminal pair.")
+        ratio = float(getattr(instrument, "voltage_ratio"))
+        if not isfinite(ratio) or ratio <= 0.0 or abs(ratio - binding.instrument_ratio) > max(1e-9, ratio * 1e-9):
+            raise ValueError("Binding ratio does not match the authoritative PT/CVT voltage ratio.")
+
+        role_a, role_b = association.primary_a_conductor_role, association.primary_b_conductor_role
+        if association.primary_connection_arrangement != "PHASE_TO_PHASE":
+            raise ValueError("Phase-to-neutral phasors are refused until a solved neutral conductor potential is available.")
+        pairs = {frozenset(("A","B")):("AB",("A","B")),frozenset(("B","C")):("BC",("B","C")),frozenset(("C","A")):("CA",("C","A"))}
+        if frozenset((role_a, role_b)) not in pairs:
+            raise ValueError("PT/CVT primary roles do not form a supported phase pair.")
+        phase_name, canonical_roles = pairs[frozenset((role_a, role_b))]
+        if binding.phase_or_sequence.strip().upper() != phase_name or getattr(channel.phase, "value", channel.phase) != phase_name:
+            raise ValueError("Binding and channel phase must match the PT/CVT primary conductor pair.")
+        if instrument_type == "PT":
+            displacement = float(getattr(instrument, "phase_displacement_deg", 0.0))
+            if not isfinite(displacement) or abs(displacement) > 1e-9:
+                raise ValueError("Non-zero PT phase displacement is refused until its correction sign convention is defined.")
+            polarity_sign = 1.0
+        else:
+            polarity = getattr(getattr(instrument, "polarity", None), "value", getattr(instrument, "polarity", None))
+            if polarity not in {"NORMAL", "REVERSED"}:
+                raise ValueError(f"Unsupported CVT polarity {polarity!r}.")
+            polarity_sign = 1.0 if polarity == "NORMAL" else -1.0
+
+        status = getattr(result.values.get("sequence_bus_voltage_status"), "value", result.values.get("sequence_bus_voltage_status"))
+        records, bases = result.values.get("sequence_bus_voltages_pu"), result.provenance.get("bus_voltage_bases_kv")
+        if status != "COMPLETE" or not isinstance(records, Mapping) or not isinstance(bases, Mapping) or result.provenance.get("calculation_domain") == "PHASE_DOMAIN":
+            raise ValueError("Complete sequence-domain Bus voltage phasors and voltage bases are required.")
+        resolver = ConnectivityResolver(network)
+        def bus_id(endpoint: Any) -> str:
+            if endpoint.is_bus: return str(endpoint.bus_reference.object_id)
+            if endpoint.is_terminal:
+                resolved = resolver.bus_for_terminal(endpoint.terminal_reference)
+                if resolved is not None: return str(resolved)
+            raise ValueError(f"PT/CVT primary endpoint {endpoint!s} does not resolve to one Bus.")
+        bus_a, bus_b = bus_id(association.primary_a_network_endpoint), bus_id(association.primary_b_network_endpoint)
+        frame_id = self._scenario_acquisition_frame_id(scenario_id, result)
+
+        def phase_v(bus: str, role: str) -> complex:
+            record, base = records.get(bus), bases.get(bus)
+            if not isinstance(record, Mapping) or "positive" not in record:
+                raise ValueError(f"Sequence voltage is unavailable for Bus {bus!r}.")
+            if isinstance(base, bool) or not isinstance(base, (int,float)) or not isfinite(float(base)) or float(base) <= 0:
+                raise ValueError(f"Bus {bus!r} has no valid voltage base.")
+            v1,v2,v0 = complex(record.get("positive",0j)),complex(record.get("negative",0j)),complex(record.get("zero",0j))
+            alpha=complex(-0.5,sqrt(3.0)/2.0)
+            if role=="A": pu=v0+v1+v2
+            elif role=="B": pu=v0+(alpha**2)*v1+alpha*v2
+            elif role=="C": pu=v0+alpha*v1+(alpha**2)*v2
+            else: raise ValueError(f"Unsupported primary phase role {role!r}.")
+            return pu*(float(base)*1000.0/sqrt(3.0))
+        primary=phase_v(bus_a,role_a)-phase_v(bus_b,role_b)
+        if (role_a,role_b)!=canonical_roles: primary=-primary
+        secondary=primary/ratio*polarity_sign
+        if abs(secondary)<=0: raise ValueError("Zero PT/CVT phasor cannot provide directional polarization.")
+        basis=f"PTCVT_SECONDARY_V:v1:{instrument_id}:{phase_name}:{ratio:.12g}:{polarity_sign:+.0f}:{frame_id}"
+        provenance={"project_id":result.provenance.get("project_id"),"activation_generation":result.provenance.get("activation_generation"),"topology_revision":result.provenance.get("topology_revision"),"fault_bus_id":result.fault_bus_id,"fault_type":getattr(result.fault_type,"value",result.fault_type),"sequence_bus_voltage_status":status,"primary_a_bus_id":bus_a,"primary_b_bus_id":bus_b,"primary_a_conductor_role":role_a,"primary_b_conductor_role":role_b,"primary_connection_arrangement":association.primary_connection_arrangement,"voltage_base_a_kv":bases.get(bus_a),"voltage_base_b_kv":bases.get(bus_b),"instrument_ratio":ratio,"polarity_sign":polarity_sign,"phase_displacement_deg":getattr(instrument,"phase_displacement_deg",None),"association_topology_revision":association.topology_revision,"primary_phasor_v":primary,"voltage_units":"V","voltage_basis":"RMS_PHASE_TO_PHASE"}
+        return ProtectionScenarioVoltagePhasorSample(scenario_id=scenario_id,binding_id=binding.binding_id,protection_element_id=binding.protection_element_id,relay_input_id=binding.relay_input_id,channel_id=channel.id,instrument_id=instrument_id,quantity_key="sequence_bus_voltages_pu",phase_or_sequence=phase_name,value=secondary,unit="V",reference_basis_id=basis,acquisition_frame_id=frame_id,provenance=provenance)
 
     def __init__(self, generation: MeasurementGeneration | None = None) -> None:
         self._generation = generation or MeasurementGeneration()
@@ -584,5 +723,6 @@ class ProtectionScenarioMeasurementAdapter:
 
 __all__ = [
     "ProtectionScenarioMeasurementSample",
+    "ProtectionScenarioVoltagePhasorSample",
     "ProtectionScenarioMeasurementAdapter",
 ]
