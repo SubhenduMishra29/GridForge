@@ -246,21 +246,34 @@ class GraphicsView(QGraphicsView):
         finally:
             self._paint_samples.append(max(0.0, perf_counter() - started))
 
-    def event(self, event: Any) -> bool:
-        """Measure Qt input dispatch without changing event routing or scheduling."""
-        event_type = event.type()
+    def viewportEvent(self, event: Any) -> bool:
+        """Measure viewport-delivered mouse/wheel dispatch at the Qt viewport boundary."""
         event_names = (
             (QEvent.Type.MouseButtonPress, "mouse_press"),
             (QEvent.Type.MouseButtonRelease, "mouse_release"),
             (QEvent.Type.MouseMove, "mouse_move"),
             (QEvent.Type.MouseButtonDblClick, "mouse_double_click"),
             (QEvent.Type.Wheel, "wheel"),
-            (QEvent.Type.KeyPress, "key_press"),
-            (QEvent.Type.KeyRelease, "key_release"),
         )
-        event_name = next((name for kind, name in event_names if event_type == kind), None)
+        event_name = next(
+            (name for kind, name in event_names if event.type() == kind), None
+        )
         if event_name is None:
+            return super().viewportEvent(event)
+        started = perf_counter()
+        try:
+            return super().viewportEvent(event)
+        finally:
+            self._record_input_dispatch(event_name, started)
+
+    def event(self, event: Any) -> bool:
+        """Measure key dispatch without changing Qt event routing."""
+        event_type = event.type()
+        if event_type not in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
             return super().event(event)
+        event_name = (
+            "key_press" if event_type == QEvent.Type.KeyPress else "key_release"
+        )
         started = perf_counter()
         try:
             return super().event(event)
