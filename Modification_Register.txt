@@ -12853,3 +12853,41 @@ Engineering boundary:
 Verification:
 - GitHub source fetch-back and structural checks only.
 - No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+
+======================================================================
+
+GridForge V2 — Live acquisition integration audit for PT/CVT
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Audit finding:
+- The repository already has a shared Application acquisition pipeline:
+  AcquisitionAdapter -> AcquisitionReading -> AcquisitionRuntimeService ->
+  typed Analog/RTD/Thermocouple preparation -> MeasurementChannelService.
+- AcquisitionReading currently constrains raw_values to finite real scalars and
+  acquisition_payload_digest hashes scalar mappings. AcquisitionProfileRegistry
+  currently registers ANALOG, RTD and THERMOCOUPLE profiles only.
+- AcquisitionRuntimeService currently has no PT/CVT profile branch, no complex
+  phasor payload representation, no canonical source-terminal resolver for
+  voltage instruments, and no MeasurementGeneration conversion handoff.
+- Therefore a standalone PT/CVT adapter would duplicate the existing framework
+  and bypass its project profile lifecycle. A duplicate prototype was removed.
+
+Next implementation must extend the shared acquisition pipeline coherently:
+1. Add a canonical complex-phasor payload/digest contract without weakening
+   existing scalar profile validation.
+2. Add a PT/CVT profile configuration validated against physical instrument,
+   ordered primary/secondary terminals, ratio, polarity and phase displacement.
+3. Resolve the canonical source and oriented terminal in Application runtime.
+4. Convert with MeasurementGeneration.generate_voltage_phasor without channel
+   mutation, then publish through MeasurementChannelService.
+5. Require raw device authentication and a final attestation that binds the
+   converted secondary value and the authenticated common acquisition_frame_id.
+6. Preserve fail-closed behaviour when deployment trust adapters or physical
+   synchronized CT/PT/CVT frame identity are absent.
+
+No device driver, cryptographic signer, trusted clock or synchronization
+hardware has been fabricated. No tests/imports/CI/GUI/numerical/hardware checks
+were run.
