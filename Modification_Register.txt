@@ -1,3 +1,37 @@
+GridForge V2 — ANSI 67 90-degree cross-phase polarization mapping
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- Restricted the currently implemented ANSI 67 connection to the explicit
+  90-degree cross-phase scheme: phase-A current uses VBC, phase-B current uses
+  VCA, and phase-C current uses VAB.
+- ProtectionFunctionConfiguration rejects a current/voltage pair combination
+  outside that mapping. Application live and calculated-scenario paths,
+  ProtectionRuntime snapshot issuance, and DirectionalRelay snapshot
+  validation independently enforce the same mapping.
+- Protection Inspector now offers only the corresponding line-voltage pair
+  for the selected current phase and rejects mismatched settings before save.
+- The PT/CVT producer already supplies the actual oriented line-to-line
+  secondary phasor. No extra 30/60/90-degree rotation is applied in the relay;
+  the persisted forward reference angle and tolerance remain the explicit
+  comparator settings.
+
+Engineering limitation:
+- This implements one declared 90-degree cross-phase connection only. It does
+  not implement alternative 30-degree/phase-to-neutral schemes, sequence
+  polarization, memory polarization, CVT transient compensation, or a
+  standardized IEC/IEEE torque characteristic. The comparator still requires
+  engineering-approved forward/reverse numerical acceptance and commissioning
+  evidence. No universal relay setting is assumed.
+
+Verification:
+- GitHub source fetch-back and static structural review only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+======================================================================
+
 GridForge V2 — Explicit persisted ANSI 67 directional characteristic contract
 Date: 2026-12-04
 Issue: #839
