@@ -1,3 +1,33 @@
+GridForge V2 — CT/PT/CVT instrument and channel conversion-stage ownership
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- Documented the conversion boundary for detached CT and PT/CVT protection
+  scenario samples: instrument ratio and supported physical instrument
+  polarity/displacement are applied by the instrument producer; channel scale
+  and channel polarity remain unapplied in the detached sample.
+- Documented that the Application applies MeasurementChannel.scale and
+  MeasurementChannel.polarity once when building the protection input snapshot.
+- Clarified MeasurementChannel.engineering_value as the channel-factor stage,
+  not a second CT/PT/CVT ratio conversion.
+- Clarified the terminal, branch and physical-conductor CT conversion contracts.
+
+Audit finding:
+- Source review found CT ratio/physical polarity in MeasurementGeneration,
+  PT/CVT ratio and supported instrument polarity/displacement in the scenario
+  producer, and channel scale/polarity once at the Application/live channel
+  consumer boundary. No duplicate application was identified in the reviewed
+  paths. This is a source audit, not numerical acceptance.
+
+Limitations:
+- Actual CT/PT polarity, wiring, nameplate displacement convention, calibration,
+  vector-group compensation and field phasor behavior remain unverified.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+======================================================================
+
 GridForge V2 — ANSI 67 directional relay contract documentation alignment
 Date: 2026-12-04
 Issue: #839
