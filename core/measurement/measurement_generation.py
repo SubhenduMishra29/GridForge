@@ -137,7 +137,9 @@ class MeasurementGeneration:
         ):
             raise ValueError("Primary voltage phasor must be finite and nonzero.")
 
-        source_type = str(getattr(source, "element_type", type(source).__name__)).strip().upper()
+        source_type = str(
+            getattr(source, "TYPE", getattr(source, "element_type", type(source).__name__))
+        ).strip().upper()
         primary_role, secondary_role, return_role = (
             ("primary_a", "secondary_a", "secondary_b")
             if source_type == "PT"
@@ -717,7 +719,7 @@ class MeasurementGeneration:
             )
 
         source_type = str(
-            getattr(source, "element_type", type(source).__name__)
+            getattr(source, "TYPE", getattr(source, "element_type", type(source).__name__))
         ).strip().upper()
         if source_type not in expected_types:
             raise UnsupportedMeasurementQuantity(
@@ -764,7 +766,9 @@ class MeasurementGeneration:
             )
         if channel.source_id != getattr(source, "id", None):
             raise ValueError("MeasurementChannel source must be the same physical instrument used for generation.")
-        source_type = str(getattr(source, "element_type", type(source).__name__)).strip().upper()
+        source_type = str(
+            getattr(source, "TYPE", getattr(source, "element_type", type(source).__name__))
+        ).strip().upper()
         secondary_roles = {
             "CT": frozenset({"S1", "S2"}),
             "PT": frozenset({"secondary_a", "secondary_b"}),
