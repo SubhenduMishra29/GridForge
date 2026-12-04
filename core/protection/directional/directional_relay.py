@@ -587,10 +587,15 @@ class DirectionalRelay(RelayBase):
             reference_difference
         )
 
+        reverse_reference_difference = self.normalize_angle(
+            reference_difference - 180.0
+        )
         if abs(reference_difference) <= self.tolerance:
             direction = "FORWARD"
-        else:
+        elif abs(reverse_reference_difference) <= self.tolerance:
             direction = "REVERSE"
+        else:
+            direction = "INDETERMINATE"
 
         self._direction = direction
 
@@ -940,11 +945,15 @@ class DirectionalRelay(RelayBase):
             self._last_current_angle = current_angle
             self._last_angle_difference = angle_difference
             self._last_reference_difference = reference_difference
-            direction = (
-                "FORWARD"
-                if abs(reference_difference) <= snapshot.operating_tolerance_deg
-                else "REVERSE"
+            reverse_reference_difference = self.normalize_angle(
+                reference_difference - 180.0
             )
+            if abs(reference_difference) <= snapshot.operating_tolerance_deg:
+                direction = "FORWARD"
+            elif abs(reverse_reference_difference) <= snapshot.operating_tolerance_deg:
+                direction = "REVERSE"
+            else:
+                direction = "INDETERMINATE"
             self._direction = direction
 
         except (TypeError, ValueError) as exc:
@@ -990,19 +999,25 @@ class DirectionalRelay(RelayBase):
         }
 
         # --------------------------------------------------------------
-        # Reverse direction
+        # Reverse / indeterminate directional region
         # --------------------------------------------------------------
 
         if direction != "FORWARD":
 
+            direction_reason = (
+                "Current pickup is present but the measured direction is REVERSE."
+                if direction == "REVERSE"
+                else (
+                    "Current pickup is present, but the phasor angle lies "
+                    "outside both configured forward and reverse operating "
+                    "windows; directional decision is INDETERMINATE."
+                )
+            )
             decision = ProtectionDecision.no_operation(
                 relay_id=self.relay_id,
                 function_code=self.FUNCTION_CODE,
                 function_id=self.element_id,
-                reason=(
-                    "Current pickup is present but the measured "
-                    "direction is REVERSE."
-                ),
+                reason=direction_reason,
                 timestamp=timestamp,
                 metadata=metadata,
             )
