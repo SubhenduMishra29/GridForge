@@ -2765,7 +2765,7 @@ class Application:
                     if (
                         source_terminal is None
                         or getattr(source_terminal, "equipment_id", None) != binding.instrument_id
-                        or getattr(source_terminal, "terminal_role", None) not in {"secondary_a", "secondary_b", "X1", "X2"}
+                        or str(getattr(source_terminal, "terminal_role", "")).strip().upper() not in {"SECONDARY_A", "SECONDARY_B", "X1", "X2"}
                     ):
                         diagnostics.append(f"{prefix}: voltage channel does not originate from the configured PT/CVT secondary.")
                         continue
