@@ -130,6 +130,8 @@ class ProtectionRuntime:
             source_polarity = getattr(getattr(source, "polarity", None), "value", getattr(source, "polarity", None))
             source_ratio_value = getattr(source, "ratio", getattr(source, "voltage_ratio", None))
             source_phase_displacement_value = getattr(source, "phase_displacement_deg", None)
+            signal_type = str(getattr(getattr(channel, "signal_type", None), "value", getattr(channel, "signal_type", ""))).strip().upper()
+            source_type = str(getattr(source, "TYPE", getattr(source, "element_type", ""))).strip().upper()
             for field_name, field_value in (
                 ("channel scale", scale_value),
                 ("channel polarity", channel_polarity_value),
@@ -152,11 +154,26 @@ class ProtectionRuntime:
                 source_phase_displacement = float(source_phase_displacement)
                 if not math.isfinite(source_phase_displacement):
                     raise ValueError("Directional source phase displacement must be finite.")
+            if signal_type == "VOLTAGE":
+                if source_type not in {"PT", "CVT"}:
+                    raise ValueError("ANSI 67 voltage input must originate from a canonical PT or CVT instrument.")
+                if source_ratio is None:
+                    raise ValueError("ANSI 67 PT/CVT voltage input requires an explicit instrument ratio.")
+                if unit.strip().upper() != "V":
+                    raise ValueError("ANSI 67 PT/CVT secondary voltage input must use volts.")
+                expected_roles = ("secondary_a", "secondary_b") if source_type == "PT" else ("X1", "X2")
+                if (source_role, return_role) != expected_roles:
+                    raise ValueError("ANSI 67 PT/CVT input requires the ordered secondary reference pair secondary_a-to-secondary_b or X1-to-X2.")
+                if source_type == "PT":
+                    if source_phase_displacement is None:
+                        raise ValueError("ANSI 67 PT input requires an explicit signed phase-displacement setting.")
+                elif str(source_polarity or "").strip().upper() not in {"NORMAL", "REVERSED"}:
+                    raise ValueError("ANSI 67 CVT input requires an explicit NORMAL or REVERSED secondary polarity.")
             if not all(isinstance(item, str) and item.strip() for item in (source_id, source_role, phase, unit, channel_id)):
                 raise ValueError("Directional channel lacks explicit source, channel, terminal, phase or unit reference-basis identity.")
             if not math.isfinite(scale) or not math.isfinite(channel_polarity):
                 raise ValueError("Directional channel reference-basis scale/polarity must be finite.")
-            if secondary_terminal is not None and (not isinstance(return_role, str) or not return_role.strip()):
+            if signal_type == "VOLTAGE" and (not isinstance(return_role, str) or not return_role.strip()):
                 raise ValueError("Directional voltage channel has an incomplete secondary-terminal reference basis.")
             return "|".join((
                 str(source_id), channel_id, str(source_role), str(return_role or ""),
