@@ -12231,3 +12231,34 @@ Measurement boundary:
 - Source and regression-test changes only; tests, imports, Qt startup, GUI,
   runtime profiling and CI were not run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Reconcile equipment draft orientation handoff to insertion
+Date: 2026-12-04
+Issue: #1483
+Branch: fix/issue-1483-use-live-draft-orientation
+
+Finding:
+- The older GF-UI-PLACEMENT-ORIENTATION-002 register entry claimed the
+  palette-to-wire insertion path read CreationDraft.orientation. That
+  correction did not cover ModelPlacementTool._try_begin_wire_insertion().
+- The live ModelPlacementTool source still read
+  draft.preview_state.get("rotation", 0.0), although the CreationDraft's
+  canonical field is draft.orientation. This silently passed 0 degrees after
+  an R-key rotation whenever the preview-state mapping lacked "rotation".
+
+Correction:
+- ModelPlacementTool now passes the canonical live draft.orientation into
+  ToolManager.begin_equipment_insertion().
+- Rejects a non-finite orientation rather than handing invalid geometry to
+  the insertion tool.
+- ElectricalInsertionTool already retains the supplied orientation for its
+  preview, rotated terminal anchors and InsertEquipmentIntoConnectionCommand;
+  no duplicate orientation state or topology mutation was added.
+
+Verification boundary:
+- Source correction committed on a dedicated branch and fetched back.
+- No tests, imports, CI, Qt GUI, insertion preview, 0/90/180/270 degree terminal
+  alignment, cancellation/failure recovery, undo/redo or project save/reopen
+  were run. Issue #1483 remains OPEN pending those acceptance checks.
