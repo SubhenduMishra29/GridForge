@@ -12167,3 +12167,11 @@ Verification boundary:
   Qt runtime, full GUI gesture, undo/redo and save/reopen were not executed.
 - No CI workflow changes or runs. Issue #1485 remains OPEN pending runtime
   acceptance.
+
+
+Follow-up audit — PR #1508 reconnect endpoint identity:
+- Reconnect snapping now fails closed when the canvas reports a terminal hit
+  whose typed terminal kind has no exact resolver. It does not fall back to
+  nearest-object snapping, which could silently select an adjacent terminal.
+- Added a regression for unsupported terminal hit identity. Tests remain
+  unexecuted; no CI was added or run.
