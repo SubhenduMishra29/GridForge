@@ -665,6 +665,15 @@ class DirectionalRelay(RelayBase):
         actual_current_phase = str(getattr(getattr(current_channel, "phase", None), "value", getattr(current_channel, "phase", ""))).strip().upper()
         if snapshot.voltage_phase_pair != actual_voltage_pair or snapshot.current_phase != actual_current_phase:
             raise ValueError("Sealed directional snapshot phase identities no longer match the relay bound channels.")
+        if snapshot.characteristic != "PHASE_ANGLE_COMPARATOR":
+            raise ValueError("Sealed ANSI 67 directional characteristic is unsupported.")
+        if not (
+            math.isfinite(snapshot.forward_angle_deg)
+            and math.isfinite(snapshot.operating_tolerance_deg)
+            and -180.0 <= snapshot.forward_angle_deg < 180.0
+            and 0.0 < snapshot.operating_tolerance_deg < 90.0
+        ):
+            raise ValueError("Sealed ANSI 67 directional characteristic settings are invalid.")
         if snapshot.current_phase not in {"A", "B", "C"} or snapshot.voltage_phase_pair not in {"AB", "BC", "CA"}:
             raise ValueError("ANSI 67 snapshot requires a phase current and line-to-line polarizing voltage pair.")
         if getattr(voltage_input, "channel_id", None) != snapshot.voltage_channel_id or getattr(current_input, "channel_id", None) != snapshot.current_channel_id:
@@ -876,10 +885,22 @@ class DirectionalRelay(RelayBase):
             voltage_angle = snapshot.voltage_angle
             current_angle = snapshot.current_angle
 
-            direction = self.direction_from_angles(
-                voltage_angle=voltage_angle,
-                current_angle=current_angle,
+            if snapshot.characteristic != "PHASE_ANGLE_COMPARATOR":
+                raise ValueError("Unsupported sealed ANSI 67 directional characteristic.")
+            angle_difference = self.normalize_angle(voltage_angle - current_angle)
+            reference_difference = self.normalize_angle(
+                angle_difference - snapshot.forward_angle_deg
             )
+            self._last_voltage_angle = voltage_angle
+            self._last_current_angle = current_angle
+            self._last_angle_difference = angle_difference
+            self._last_reference_difference = reference_difference
+            direction = (
+                "FORWARD"
+                if abs(reference_difference) <= snapshot.operating_tolerance_deg
+                else "REVERSE"
+            )
+            self._direction = direction
 
         except (TypeError, ValueError) as exc:
 
