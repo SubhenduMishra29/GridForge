@@ -11147,3 +11147,17 @@ Verification boundary:
 - Source signature and call-site inspected; correction committed to main.
 - CI/runtime verification is pending. No persistence or SLD acceptance is
   claimed until the affected regression suites pass.
+
+
+[2026-12-04] SLD CT and Breaker series-insertion feedback
+- Updated successful insertion feedback to describe the electrical topology:
+  CT P1-P2 is the series path and S1/S2 remain separate for measurement
+  wiring; Breaker insertion replaces one link with two independently
+  addressable connections. Disconnector and transformer feedback also state
+  the series-insertion consequence and relevant engineering caution.
+- Added a CT preview regression asserting that only P1/P2 primary anchors are
+  marked for series insertion, plus CT and Breaker completion-feedback tests.
+- PT/CVT remain excluded from this series workflow and require the separate
+  shunt-primary attachment lifecycle.
+- Verification boundary: source reconciliation and fetch-back only. No tests,
+  imports, CI, GUI, runtime insertion, undo/redo, or save/reopen checks run.
