@@ -62,9 +62,10 @@ Correction:
 Engineering limitation:
 - PHASE_ANGLE_COMPARATOR is an explicitly parameterized phasor-angle window,
   not a claim of a validated IEC/IEEE directional torque characteristic.
-  The phase-pair identity is checked against the bound channels but is not
-  yet used to derive a sequence/phase-compensated polarizing angle. CT/PT
-  polarity/vector compensation, CVT transient behavior, memory polarization,
+  The fixed 90-degree cross-phase map is enforced, and the selected PT/CVT
+  channel carries the oriented line-to-line secondary phasor. Alternative
+  phase/sequence polarization schemes, CT/PT instrument-specific vector and
+  polarity commissioning, CVT transient behavior, memory polarization,
   numerical forward/reverse and boundary acceptance, and Qt round-trip
   acceptance remain outstanding. No field commissioning claim is made.
 
