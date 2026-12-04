@@ -136,3 +136,32 @@ def test_reconnect_snap_honors_exact_draft_bus_attachment_hit():
     assert result is snap_result
     assert calls[0][1]["draft_id"] == "draft-bus-1"
     assert calls[0][1]["attachment_id"] == "attachment-0"
+
+
+
+def test_reconnect_snap_fails_closed_for_unrecognized_terminal_hit():
+    from types import SimpleNamespace
+
+    from ui.canvas.canvas_hit import CanvasHitTarget
+    from ui.core.qt import QPointF
+
+    hit = CanvasHitTarget.terminal(
+        ("equipment-1", "UNKNOWN_TERMINAL", "A"),
+        "unsupported_terminal_kind",
+        equipment_id="equipment-1",
+        terminal_id="equipment-1:A",
+        terminal_role="A",
+    )
+    fallback_calls = []
+    snap_system = SimpleNamespace(
+        snap=lambda *args, **kwargs: fallback_calls.append((args, kwargs))
+    )
+    tool = SelectTool.__new__(SelectTool)
+    tool._event_scene_position = lambda event: QPointF(10.0, 20.0)
+    tool._event_presentation_hit = lambda event: hit
+    tool.get_snap_system = lambda: snap_system
+
+    result = tool._reconnect_snap(SimpleNamespace(endpoint_snap_tolerance_scene=8.0))
+
+    assert result is None
+    assert fallback_calls == []
