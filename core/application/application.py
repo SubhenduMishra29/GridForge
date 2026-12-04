@@ -1988,7 +1988,7 @@ class Application:
                 current_phase != str(polarization.get("current_phase", "")).strip().upper()
                 or voltage_phase_pair != str(polarization.get("voltage_phase_pair", "")).strip().upper()
                 or current_phase not in {"A", "B", "C"}
-                or voltage_phase_pair not in {"AB", "BC", "CA"}
+                or voltage_phase_pair != {"A": "BC", "B": "CA", "C": "AB"}.get(current_phase)
             ):
                 diagnostics.append(
                     f"{prefix}: CT phase {current_phase!r} and PT/CVT voltage pair {voltage_phase_pair!r} do not match the persisted ANSI 67 polarization convention."
@@ -3311,7 +3311,9 @@ class Application:
                         current_snapshot.get("phase_or_sequence") != polarization.get("current_phase")
                         or voltage_snapshot.get("phase_or_sequence") != polarization.get("voltage_phase_pair")
                         or current_snapshot.get("phase_or_sequence") not in {"A", "B", "C"}
-                        or voltage_snapshot.get("phase_or_sequence") not in {"AB", "BC", "CA"}
+                        or voltage_snapshot.get("phase_or_sequence") != {
+                            "A": "BC", "B": "CA", "C": "AB"
+                        }.get(current_snapshot.get("phase_or_sequence"))
                         or set(element_configuration.input_channel_ids) != {"current", "voltage"}
                     ):
                         diagnostics.append(
