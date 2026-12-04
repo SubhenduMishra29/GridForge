@@ -406,9 +406,13 @@ class ToolManager:
             self._suspended_creation_by_document[document_id] = (tool_id, draft, tool_state)
 
         try:
-            # Cancellation clears the live preview/context after its detached
-            # snapshot has been retained. It does not mutate DraftNetwork.
-            self.activate("select", cancel_active_creation=True)
+            # Clear temporary interactions even when Select is already the
+            # active parent tool; ToolManager.activate() is intentionally a
+            # no-op for same-tool activation.
+            if self._interaction_tool is not None or self.creation_context.active:
+                self.cancel()
+            if self._active_tool_id != "select":
+                self.activate("select", cancel_active_creation=False)
         except BaseException:
             if isinstance(document_id, str):
                 self._suspended_creation_by_document.pop(document_id, None)
