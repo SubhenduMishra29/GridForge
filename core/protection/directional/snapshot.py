@@ -18,6 +18,8 @@ class _AuthoritativeDirectionalSnapshot:
     element_id: str
     voltage_value: complex
     current_value: complex
+    voltage_phase_pair: str
+    current_phase: str
     voltage_angle: float
     current_angle: float
     voltage_channel_id: str
