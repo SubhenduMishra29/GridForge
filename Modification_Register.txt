@@ -1,3 +1,35 @@
+GridForge V2 — CT phase/channel isolation with internal CBCT exception
+Date: 2026-12-04
+Issue: #839
+Branch: fix/issue-839-ct-phase-channel-isolation
+
+Correction:
+- Normalize explicit phase and sequence aliases (Ia/Ib/Ic, I1/I2/I0) and
+  require exact agreement between a non-CBCT ProtectionMeasurementBinding
+  phase and its MeasurementChannel.phase.
+- Apply the fail-closed check to physical-conductor CT conversion, including
+  the public conversion entry point.
+- Remove the caller-controlled residual_source_mode metadata bypass.
+- Keep the CBCT member exception exclusively on the private conversion path
+  invoked by convert_cbct_window_sample after its window, equipment terminal,
+  conductor membership, and common measurement-bus/topology checks.
+- The public physical-conductor conversion method exposes no CBCT bypass;
+  arbitrary binding metadata cannot disable phase/channel validation.
+- No scalar-magnitude substitution, live channel mutation, or Core topology
+  mutation is introduced.
+
+Remaining:
+- PT/CVT detached voltage-phasor production, primary-terminal/topology
+  association, voltage ratio/polarity/vector-basis conversion, and coherent
+  ANSI 67 current-voltage pairing remain outstanding. Issue #839 remains open.
+
+Verification:
+- Static source transformation; fetch-back still required.
+- No tests, imports, CI, Qt GUI, numerical scenario execution, or hardware
+  checks were run.
+
+======================================================================
+
 GridForge V2 — Control component lifecycle correction (partial)
 Date: 2026-12-01
 Issue: #1032
