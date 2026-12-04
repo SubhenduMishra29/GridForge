@@ -134,10 +134,13 @@ class ProtectionScenarioMeasurementAdapter:
             raise TypeError("channel must be a MeasurementChannel.")
         if binding.measurement_type.strip().lower() != "voltage":
             raise ValueError("PT/CVT conversion requires a voltage measurement binding.")
+        if binding.result_quantity != "sequence_bus_voltages_pu":
+            raise ValueError("PT/CVT binding must explicitly select the sequence_bus_voltages_pu result member.")
         instrument_id = getattr(instrument, "id", None)
         if instrument_id != binding.instrument_id or instrument_id != binding.source_equipment_id or network.get_by_identity(instrument_id) is not instrument:
             raise ValueError("Voltage binding and canonical PT/CVT identity do not match.")
-        instrument_type = str(getattr(instrument, "element_type", type(instrument).__name__)).strip().upper()
+        instrument_type_value = getattr(instrument, "element_type", type(instrument).__name__)
+        instrument_type = str(getattr(instrument_type_value, "value", instrument_type_value)).strip().upper()
         if instrument_type not in {"PT", "CVT"} or association.instrument_type != instrument_type or association.instrument_id != instrument_id:
             raise ValueError("PT/CVT instrument and association identity/type do not match.")
         if association.topology_revision != result.provenance.get("topology_revision") or not association.in_service or not bool(getattr(instrument, "in_service", False)):
