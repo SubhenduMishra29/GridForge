@@ -85,8 +85,13 @@ class ProtectionRuntime:
         configured_voltage_pair = str(polarization.get("voltage_phase_pair", "")).strip().upper()
         actual_current_phase = str(getattr(current_channel.phase, "value", current_channel.phase)).strip().upper()
         actual_voltage_pair = str(getattr(voltage_channel.phase, "value", voltage_channel.phase)).strip().upper()
-        if actual_current_phase != configured_current_phase or actual_voltage_pair != configured_voltage_pair:
-            raise ValueError("Directional CT current phase / PT-CVT voltage phase pair does not match the persisted ANSI 67 convention.")
+        expected_voltage_pair = {"A": "BC", "B": "CA", "C": "AB"}.get(configured_current_phase)
+        if (
+            actual_current_phase != configured_current_phase
+            or actual_voltage_pair != configured_voltage_pair
+            or configured_voltage_pair != expected_voltage_pair
+        ):
+            raise ValueError("ANSI 67 requires the supported 90-degree cross-phase mapping A-BC, B-CA, C-AB.")
         if self._channels.get(voltage_channel_id) is not voltage_channel or self._channels.get(current_channel_id) is not current_channel:
             raise ValueError("Directional snapshot channel objects do not belong to this composed runtime.")
         if voltage_channel is current_channel or voltage_channel_id == current_channel_id:
