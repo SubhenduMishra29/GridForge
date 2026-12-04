@@ -12769,3 +12769,32 @@ Engineering boundary:
 Verification:
 - GitHub source fetch-back and structural checks only.
 - No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+
+======================================================================
+
+GridForge V2 — Live PT/CVT source context separated from study context
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- Added immutable LiveMeasurementSourceContext carrying only canonical
+  instrument identity and the oriented primary terminal reference.
+- Changed generate_voltage_phasor() to require this live acquisition context.
+- Removed the inappropriate dependency on PreparedMeasurementContext, which
+  requires a solver-result quantity and Bus identity and is intended for
+  prepared analysis/study conversions.
+- Live producer validates canonical source identity, PT/CVT equipment type,
+  primary terminal role and membership in the instrument terminal set before
+  applying ratio, PT phase displacement or CVT polarity.
+
+Engineering boundary:
+- This separates study-derived measurement conversion from live instrument
+  acquisition semantics; it does not create a hardware/SCADA driver, trust
+  source timestamps, authenticate device signatures or publish samples.
+- Authenticated MeasurementChannelService ingress remains mandatory.
+
+Verification:
+- GitHub source fetch-back and structural checks only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
