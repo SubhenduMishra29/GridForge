@@ -110,6 +110,9 @@ from .services.temperature_instrument_service import (
     TemperatureInstrumentServiceState,
     TemperatureInstrumentCommandHandlers,
 )
+from .services.voltage_instrument_measurement_association_service import (
+    VoltageInstrumentMeasurementAssociationService,
+)
 
 __all__ = [
     "Application",
@@ -207,4 +210,5 @@ __all__ = [
     "TemperatureInstrumentService",
     "TemperatureInstrumentServiceState",
     "TemperatureInstrumentCommandHandlers",
+    "VoltageInstrumentMeasurementAssociationService",
 ]

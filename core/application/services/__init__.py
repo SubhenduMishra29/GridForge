@@ -28,6 +28,7 @@ from .acquisition_profile_registry import (
     RegisteredAcquisitionProfile,
 )
 from .ct_measurement_association_service import CTMeasurementAssociationService
+from .voltage_instrument_measurement_association_service import VoltageInstrumentMeasurementAssociationService
 from .simple_wire_service import SimpleWireConnectionCommandHandlers, SimpleWireConnectionService
 from .phase_domain_conductor_service import PhaseDomainConductorNetworkCommandHandlers, PhaseDomainConductorNetworkService
 from .junction_service import JunctionCommandHandlers, JunctionService
@@ -64,6 +65,7 @@ __all__ = [
     "AcquisitionProfileRegistryError",
     "RegisteredAcquisitionProfile",
     "CTMeasurementAssociationService",
+    "VoltageInstrumentMeasurementAssociationService",
     "SimpleWireConnectionCommandHandlers",
     "SimpleWireConnectionService",
     "PhaseDomainConductorNetworkCommandHandlers",

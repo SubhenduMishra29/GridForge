@@ -25,6 +25,7 @@ from core.measurement.measurement_channel import (
 )
 from core.measurement.measurement_provisioning import MeasurementProvisioning
 from core.network.network import Network
+from core.network.voltage_instrument_measurement_association import VoltageInstrumentMeasurementAssociationResolver
 
 
 @dataclass(frozen=True, slots=True)
@@ -215,6 +216,14 @@ class MeasurementChannelService:
                 raise PermissionError("Measurement source attestation verification failed.") from exc
             if verified is not True:
                 raise PermissionError("Measurement source attestation was not authenticated.")
+            # A PT/CVT may be withdrawn or its primary topology changed after
+            # channel activation. Re-resolve its live association only after
+            # the producer envelope has been authenticated, but before any
+            # available sample can mutate the trusted measurement channel.
+            # Authenticated unavailable transitions remain publishable so the
+            # acquisition layer can report loss of source availability.
+            if available and self._is_voltage_instrument_channel(channel):
+                self._validate_live_voltage_source(channel)
             if channel.sample_sequence is not None and attestation.sample_sequence <= channel.sample_sequence:
                 raise ValueError("Measurement sample sequence must increase monotonically.")
             if channel.timestamp is not None and attestation.timestamp < channel.timestamp:
@@ -273,6 +282,10 @@ class MeasurementChannelService:
         generation: int = 0,
     ) -> Any:
         """Reconstruct candidate project channels and return one rollback callback."""
+        if isinstance(generation, bool) or not isinstance(generation, int) or generation < 0:
+            raise ValueError("Measurement activation generation must be a non-negative integer.")
+        if context is not None and generation < 1:
+            raise ValueError("An active project measurement registry requires a positive activation generation.")
         if context is None:
             if definitions:
                 raise ValueError("A project-less measurement activation cannot contain channel definitions.")
@@ -301,7 +314,7 @@ class MeasurementChannelService:
                     )
                 elif str(getattr(channel.source, "element_type", type(channel.source).__name__)).strip().upper() in {"PT", "CVT"}:
                     self._validate_voltage_channel_definition(
-                        definition, channel, existing_channels=next_channels
+                        definition, channel, existing_channels=next_channels, network=network
                     )
                     channel.reset(
                         0.0, quality=MeasurementQuality.UNKNOWN, available=False,
@@ -387,11 +400,25 @@ class MeasurementChannelService:
             next_channels[channel.id] = channel
             transaction.record_undo(lambda previous=previous: self._restore_channels(previous))
             self._channels = next_channels
+            source_type = str(
+                getattr(channel.source, "element_type", type(channel.source).__name__)
+            ).strip().upper()
             return ApplicationResult.success_result(
                 value=channel.id,
-                message=f"CT secondary measurement channel created: {channel.id}",
-                metadata={"channel_id": channel.id, "source_id": channel.source_id,
-                          "terminal_role": channel.source_terminal.terminal_role},
+                message=(
+                    f"{source_type} secondary voltage measurement channel created: {channel.id}"
+                    if source_type in {"PT", "CVT"}
+                    else f"CT secondary current measurement channel created: {channel.id}"
+                ),
+                metadata={
+                    "channel_id": channel.id,
+                    "source_id": channel.source_id,
+                    "source_type": source_type,
+                    "terminal_role": channel.source_terminal.terminal_role,
+                    "signal_type": channel.signal_type.value,
+                    "phase": channel.phase.value,
+                    "unit": channel.unit,
+                },
             )
 
     def create_temperature_channel(
@@ -571,10 +598,18 @@ class MeasurementChannelService:
         if not isinstance(terminal_data, Mapping):
             raise ValueError("PT/CVT voltage channel authoring requires an explicit source_terminal mapping.")
         reference = self._endpoint_reference(terminal_data)
+        secondary_data = definition.get("secondary_terminal")
+        if not isinstance(secondary_data, Mapping):
+            raise ValueError("PT/CVT voltage channels require an explicit complementary secondary_terminal mapping.")
+        secondary_reference = self._endpoint_reference(secondary_data)
         source_type = str(getattr(reference.equipment_type, "value", "")).strip().upper()
         roles = {"PT": {"secondary_a", "secondary_b"}, "CVT": {"X1", "X2"}}
         if source_type not in roles or reference.terminal_role not in roles[source_type]:
             raise ValueError("Voltage channels must reference PT secondary_a/secondary_b or CVT X1/X2.")
+        if secondary_reference.equipment_type != reference.equipment_type or secondary_reference.equipment_id != source_id:
+            raise ValueError("Both PT/CVT secondary terminals must identify the same source equipment.")
+        if {reference.terminal_role, secondary_reference.terminal_role} != roles[source_type]:
+            raise ValueError("Voltage channel must bind the complete complementary PT/CVT secondary terminal pair.")
         if reference.equipment_id != source_id:
             raise ValueError("PT/CVT source identity does not match source_terminal identity.")
         source = self._network.get_by_identity(source_id)
@@ -593,7 +628,7 @@ class MeasurementChannelService:
 
     def _validate_voltage_channel_definition(
         self, definition: Mapping[str, Any], channel: MeasurementChannel,
-        *, existing_channels: Mapping[str, MeasurementChannel],
+        *, existing_channels: Mapping[str, MeasurementChannel], network: Network | None = None,
     ) -> None:
         """Validate PT/CVT voltage source, terminal, engineering and producer identity."""
         source_type = str(getattr(channel.source, "element_type", type(channel.source).__name__)).strip().upper()
@@ -601,12 +636,28 @@ class MeasurementChannelService:
         reference = channel.source_terminal
         if source_type not in roles or not isinstance(reference, EndpointReference):
             raise ValueError("Voltage channel source must be an authoritative PT/CVT terminal.")
+        return_reference = channel.secondary_terminal
+        if not isinstance(return_reference, EndpointReference):
+            raise ValueError("PT/CVT voltage channel must retain its complementary return terminal.")
+        if return_reference.equipment_type != reference.equipment_type or return_reference.equipment_id != reference.equipment_id:
+            raise ValueError("PT/CVT voltage input pair must belong to one physical instrument.")
+        if {reference.terminal_role, return_reference.terminal_role} != roles[source_type]:
+            raise ValueError("PT/CVT voltage channel must retain both complementary secondary terminals.")
         if reference.terminal_role not in roles[source_type] or reference.equipment_id != getattr(channel.source, "id", None):
             raise ValueError("PT/CVT voltage channel must identify its own physical secondary terminal.")
         if channel.signal_type is not MeasurementSignalType.VOLTAGE:
             raise ValueError("PT/CVT secondary channels must expose VOLTAGE.")
         if channel.phase is MeasurementPhase.NONE:
             raise ValueError("PT/CVT voltage channels require an explicit phase or sequence designation.")
+        active_network = network if network is not None else self._network
+        if not isinstance(active_network, Network):
+            raise RuntimeError("PT/CVT voltage channel validation requires the candidate or active canonical Network.")
+        # PT/CVT secondary terminals are measurement interfaces, not SimpleWire
+        # endpoints. Require committed, distinct primary phase-domain conductors.
+        association = VoltageInstrumentMeasurementAssociationResolver(active_network).resolve(channel.source)
+        if not association.in_service:
+            raise ValueError(f"{source_type} {channel.source.id!r} is out of service; it cannot publish an active voltage measurement channel.")
+        _validate_voltage_phase_binding(association, channel.phase)
         if not isinstance(channel.unit, str) or channel.unit.strip().upper() not in {"V", "KV"}:
             raise ValueError("PT/CVT voltage channel unit must be V or kV.")
         if "phase" not in definition:
@@ -630,12 +681,75 @@ class MeasurementChannelService:
             raise ValueError("PT/CVT polarity must be +/-1 and stale_after must be finite and positive.")
         for existing_id, existing in existing_channels.items():
             old_ref = existing.source_terminal
+            old_return_ref = existing.secondary_terminal
             old_type = str(getattr(existing.source, "element_type", type(existing.source).__name__)).strip().upper()
-            if (existing_id != channel.id and old_type == source_type
-                    and getattr(existing.source, "id", None) == channel.source.id
-                    and isinstance(old_ref, EndpointReference)
-                    and old_ref.terminal_role == reference.terminal_role):
-                raise ValueError(f"{source_type} secondary terminal {channel.source.id}:{reference.terminal_role} already has channel {existing_id!r}.")
+            same_instrument = (
+                old_type == source_type
+                and getattr(existing.source, "id", None) == channel.source.id
+            )
+            same_physical_pair = (
+                isinstance(old_ref, EndpointReference)
+                and isinstance(old_return_ref, EndpointReference)
+                and {old_ref.terminal_role, old_return_ref.terminal_role}
+                == {reference.terminal_role, return_reference.terminal_role}
+            )
+            if existing_id != channel.id and same_instrument and same_physical_pair:
+                raise ValueError(
+                    f"{source_type} secondary pair {channel.source.id}:"
+                    f"{reference.terminal_role}/{return_reference.terminal_role} "
+                    f"already has channel {existing_id!r}."
+                )
+
+    @staticmethod
+    def _is_voltage_instrument_channel(channel: MeasurementChannel) -> bool:
+        source_type = str(
+            getattr(channel.source, "element_type", type(channel.source).__name__)
+        ).strip().upper()
+        return source_type in {"PT", "CVT"}
+
+    def _validate_live_voltage_source(self, channel: MeasurementChannel) -> None:
+        """Revalidate canonical PT/CVT identity, service state and phase at ingress.
+
+        This intentionally does not compare topology revision numbers: unrelated
+        network edits must not invalidate a channel. The resolver instead proves
+        that the current canonical instrument still has a valid primary
+        association and that the configured voltage phase still matches it.
+        """
+        network = self._network
+        if not isinstance(network, Network):
+            raise PermissionError("PT/CVT voltage sample has no active canonical Network.")
+        source = network.get_by_identity(channel.source_id)
+        if source is None or source is not channel.source:
+            raise PermissionError(
+                "PT/CVT voltage sample source is no longer the canonical instrument in the active Network."
+            )
+        source_type = str(
+            getattr(source, "element_type", type(source).__name__)
+        ).strip().upper()
+        if source_type not in {"PT", "CVT"}:
+            raise PermissionError("PT/CVT voltage sample source has changed equipment type.")
+        association = VoltageInstrumentMeasurementAssociationResolver(network).resolve(source)
+        if not association.in_service:
+            raise PermissionError(
+                f"{source_type} {channel.source_id!r} is out of service; available voltage samples are rejected."
+            )
+        _validate_voltage_phase_binding(association, channel.phase)
+        expected_roles = (
+            {"secondary_a", "secondary_b"} if source_type == "PT" else {"X1", "X2"}
+        )
+        primary_reference = channel.source_terminal
+        return_reference = channel.secondary_terminal
+        if (
+            not isinstance(primary_reference, EndpointReference)
+            or not isinstance(return_reference, EndpointReference)
+            or primary_reference.equipment_id != channel.source_id
+            or return_reference.equipment_id != channel.source_id
+            or primary_reference.equipment_type != return_reference.equipment_type
+            or {primary_reference.terminal_role, return_reference.terminal_role} != expected_roles
+        ):
+            raise PermissionError(
+                "PT/CVT voltage sample channel no longer identifies the canonical complementary secondary pair."
+            )
 
     def _build_ct_channel(self, definition: Mapping[str, Any]) -> MeasurementChannel:
         if not isinstance(definition, Mapping):
@@ -758,10 +872,50 @@ class MeasurementChannelService:
         signal_type = self._enum_value(MeasurementSignalType, definition.get("signal_type"), "signal_type")
         phase = self._enum_value(MeasurementPhase, definition.get("phase", MeasurementPhase.NONE.value), "phase")
         terminal = resolve_terminal_reference(context, reference)
+        secondary_data = definition.get("secondary_terminal")
+        secondary_reference = None
+        secondary_terminal = None
+        source_type = str(
+            getattr(source, "element_type", type(source).__name__)
+        ).strip().upper()
+        if secondary_data is None and signal_type is MeasurementSignalType.VOLTAGE and source_type in {"PT", "CVT"}:
+            # Migrate legacy persisted voltage-channel definitions that stored
+            # only the selected secondary terminal. The complementary terminal
+            # is deterministic from the canonical PT/CVT winding contract;
+            # new interactive authoring still requires both references in
+            # _build_voltage_channel before it reaches this restoration path.
+            complementary_roles = {
+                "PT": {"secondary_a": "secondary_b", "secondary_b": "secondary_a"},
+                "CVT": {"X1": "X2", "X2": "X1"},
+            }
+            expected_equipment_type = EquipmentType.PT if source_type == "PT" else EquipmentType.CVT
+            if reference.equipment_type is not expected_equipment_type:
+                raise ValueError(
+                    f"Legacy {source_type} voltage channel source_terminal has the wrong equipment type."
+                )
+            complementary_role = complementary_roles[source_type].get(reference.terminal_role)
+            if complementary_role is None:
+                raise ValueError(
+                    f"Legacy {source_type} voltage channel has an unsupported secondary terminal role: "
+                    f"{reference.terminal_role!r}."
+                )
+            secondary_reference = EndpointReference.terminal(
+                equipment_type=expected_equipment_type,
+                equipment_id=source_id,
+                terminal_role=complementary_role,
+            )
+            secondary_terminal = resolve_terminal_reference(context, secondary_reference)
+        elif secondary_data is not None:
+            if not isinstance(secondary_data, Mapping):
+                raise ValueError("secondary_terminal must be a canonical EndpointReference mapping.")
+            secondary_reference = self._endpoint_reference(secondary_data)
+            secondary_terminal = resolve_terminal_reference(context, secondary_reference)
         return MeasurementProvisioning.provision_channel(
             source=source,
             source_terminal=terminal,
             source_terminal_reference=reference,
+            secondary_terminal=secondary_terminal,
+            secondary_terminal_reference=secondary_reference,
             channel_id=channel_id,
             signal_type=signal_type,
             name=str(definition.get("name", "")),
@@ -821,6 +975,10 @@ class MeasurementChannelService:
             "name": channel.name,
             "source": channel.source_id,
             "source_terminal": dict(source_reference.to_mapping()),
+            "secondary_terminal": (
+                dict(channel.secondary_terminal.to_mapping())
+                if channel.secondary_terminal is not None else None
+            ),
             "phase": channel.phase.value,
             "unit": channel.unit,
             "nominal_value": channel.nominal_value,
@@ -830,6 +988,28 @@ class MeasurementChannelService:
             "stale_after": channel.stale_after,
             "producer_id": getattr(channel, "producer_id", None),
         }
+
+
+def _validate_voltage_phase_binding(association: Any, phase: MeasurementPhase) -> None:
+    """Require the configured voltage phase to match resolved primary conductors."""
+    if association.primary_connection_arrangement == "PHASE_TO_NEUTRAL":
+        phase_role = next(role for role in (association.primary_a_conductor_role, association.primary_b_conductor_role) if role != "N")
+        expected = MeasurementPhase(phase_role)
+    elif association.primary_connection_arrangement == "PHASE_TO_PHASE":
+        pair = frozenset((association.primary_a_conductor_role, association.primary_b_conductor_role))
+        phase_by_pair = {
+            frozenset(("A", "B")): MeasurementPhase.AB,
+            frozenset(("B", "C")): MeasurementPhase.BC,
+            frozenset(("C", "A")): MeasurementPhase.CA,
+        }
+        try:
+            expected = phase_by_pair[pair]
+        except KeyError as exc:
+            raise ValueError("PT/CVT phase-to-phase channel requires two distinct phase conductors.") from exc
+    else:
+        raise ValueError(f"Unsupported resolved PT/CVT primary arrangement: {association.primary_connection_arrangement!r}.")
+    if phase is not expected:
+        raise ValueError(f"PT/CVT channel phase {phase.value!r} does not match resolved primary conductors; expected {expected.value!r}.")
 
 
 __all__ = ["MeasurementChannelService"]
