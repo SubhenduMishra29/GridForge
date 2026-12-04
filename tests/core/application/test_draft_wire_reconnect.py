@@ -12,6 +12,11 @@ def _junction(name: str) -> DraftEndpointReference:
     return DraftEndpointReference("junction", name, scope="core")
 
 
+def _core_network():
+    return SimpleNamespace(get_junction=lambda junction_id: object())
+
+
+
 def test_draft_reconnect_preserves_identity_route_layer_and_rolls_back():
     draft = DraftNetwork("project-1", 1)
     source, target, replacement = map(_junction, ("J1", "J2", "J3"))
@@ -36,7 +41,7 @@ def test_draft_reconnect_preserves_identity_route_layer_and_rolls_back():
     )
     transaction = Transaction()
     handler = DraftCommandHandlers(lambda document_id: draft).handlers()["draft.reconnect_connection"]
-    result = handler(command, SimpleNamespace(network=None), transaction)
+    result = handler(command, SimpleNamespace(network=_core_network()), transaction)
 
     assert result.success
     updated = draft.connections[0]
