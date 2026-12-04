@@ -1212,16 +1212,10 @@ class SnapSystem:
                 candidate_order += 1
 
             eligible = [entry for entry in item_candidates if entry[0] <= effective_tolerance]
-            if isinstance(item, BusItem) and eligible:
-                # A Bus can expose several attachment slots along one bar.
-                # Preserve deterministic nearest-slot resolution within that
-                # Bus, then compare it against all other valid endpoint types.
-                nearest_distance = min(entry[0] for entry in eligible)
-                nearest = [
-                    entry for entry in eligible
-                    if abs(entry[0] - nearest_distance) <= 1e-9
-                ]
-                eligible = [min(nearest, key=lambda entry: entry[1])]
+            # Do not collapse equidistant Bus attachment slots by discovery
+            # order. Distinct attachment IDs are distinct electrical endpoint
+            # choices; the global resolver below must reject an equal-distance
+            # tie instead of silently selecting one slot.
             valid_candidates.extend(eligible)
 
             if allow_item_hit and item_candidates:
@@ -1247,10 +1241,10 @@ class SnapSystem:
                     entry for entry in item_candidates
                     if abs(entry[0] - nearest_distance) <= 1e-9
                 ]
-                if isinstance(item, BusItem) and nearest:
-                    hit_fallback_candidates.append(min(nearest, key=lambda entry: entry[1]))
-                else:
-                    hit_fallback_candidates.extend(nearest)
+                # Keep every equally-near Bus attachment in the fallback
+                # set as well. The global identity comparison must see the
+                # tie and fail closed when the attachment IDs differ.
+                hit_fallback_candidates.extend(nearest)
 
         # Compare all in-tolerance canonical endpoints by distance. Use a
         # symbol-body nearest-terminal fallback only when no endpoint anywhere
