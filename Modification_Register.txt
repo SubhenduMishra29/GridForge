@@ -12035,3 +12035,37 @@ Verification boundary:
 - Source/test/register updates committed to reconciled PR #1504 branch and
   fetched back for static review. Tests/imports and real project save/reopen
   were not executed. Issue #1384 remains OPEN; no CI was run.
+
+======================================================================
+GridForge V2 — Electrical equipment terminal inspector projection
+Date: 2026-12-03
+Issue: #1482
+Branch: sld/equipment-terminal-inspector-projection
+PR: #1490
+
+Correction:
+- Application NetworkReadService now exposes a deterministic, detached
+  terminal_inventory on ElementReadModel with canonical terminal ID, role,
+  endpoint ID and available phase/conductor metadata.
+- Existing NetworkReadService._connectivity() two-value contract is preserved;
+  terminal inventory is a separate read projection and is excluded from
+  engineering parameter controls.
+- SelectionProjectionCoordinator recognizes the canonical
+  (equipment_id, terminal_role) terminal marker identity, resolves the unique
+  owner through read_network/read_element, and rejects stale or ambiguous
+  terminal identities.
+- PropertiesPanelWidget displays equipment owner/type, terminal role/ID,
+  phase/conductor and endpoint as read-only terminal details. It does not
+  expose equipment parameter editing or topology mutation for terminal-only
+  selection.
+- Added successful/ambiguous selection tests and read-model terminal inventory
+  regression coverage. Added a pre-smoke CI step for focused regression tests.
+
+Verification:
+- Source integrity/syntax and application startup passed in CI run #5119.
+- Focused regression run #5119 exposed two failures: the new identity kind was
+  not yet allowed by ProjectionState, and the legacy instrumentation-terminal
+  fake Application omitted the required read API contract. Both corrections
+  were applied on the branch; rerun pending in CI run #5122.
+- Runtime GUI click-through remains outstanding. Issue #1482 remains OPEN
+  until the focused tests and GUI verification pass and PR #1490 is merged.
