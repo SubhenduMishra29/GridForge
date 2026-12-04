@@ -588,6 +588,9 @@ class ToolManager:
         orientation: float = 0.0,
         equipment_id: str | None = None,
         initial_event: Any | None = None,
+        primary_connection_arrangement: str | None = None,
+        primary_conductor_role_a: str | None = None,
+        primary_conductor_role_b: str | None = None,
     ) -> bool:
         """Temporarily route an equipment drag through ElectricalInsertionTool."""
         self._ensure_active()
@@ -602,6 +605,9 @@ class ToolManager:
             equipment_id=equipment_id,
             creation_parameters=creation_parameters,
             orientation=orientation,
+            primary_connection_arrangement=primary_connection_arrangement,
+            primary_conductor_role_a=primary_conductor_role_a,
+            primary_conductor_role_b=primary_conductor_role_b,
         )
         tool.activate()
         self._interaction_tool = tool
