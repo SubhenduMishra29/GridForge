@@ -24,6 +24,8 @@ from core.application.commands.equipment_deletion import create_equipment_delete
 from core.application.commands.simple_wire_commands import RemoveSimpleWireConnectionCommand
 from core.application.commands.draft_commands import RemoveDraftEquipmentCommand, RemoveDraftConnectionCommand
 from core.application.events import ProjectClosed, ProjectLoaded
+from core.application.commands.model_commands import ReplaceBranchModelCommand
+from ui.sld.simple_wire_selection import _core_endpoint
 from core.application.commands.sld_commands import (
     AddSLDConnectionCommand,
     AddSLDNodeCommand,
