@@ -645,6 +645,10 @@ class DirectionalRelay(RelayBase):
             raise ValueError("Directional measurement snapshot element identity mismatch.")
         if not snapshot.project_id or not snapshot.voltage_channel_id or not snapshot.current_channel_id:
             raise ValueError("Directional measurement snapshot is missing project/channel provenance.")
+        if not snapshot.sample_timestamp_domain or not snapshot.acquisition_frame_id or not snapshot.voltage_reference_basis_id or not snapshot.current_reference_basis_id:
+            raise ValueError("Directional measurement snapshot is missing acquisition-frame or reference-basis provenance.")
+        if snapshot.voltage_reference_basis_id == snapshot.current_reference_basis_id:
+            raise ValueError("Directional voltage and current reference bases must be distinct.")
         if snapshot.voltage_channel_id == snapshot.current_channel_id:
             raise ValueError("Directional voltage and current channel identities must be distinct.")
         if snapshot.voltage_channel_identity == snapshot.current_channel_identity:
@@ -669,6 +673,10 @@ class DirectionalRelay(RelayBase):
             raise ValueError("Directional snapshot sample sequence is stale or belongs to a different sample.")
         if not math.isfinite(snapshot.sample_timestamp):
             raise ValueError("Directional measurement snapshot timestamp is non-finite.")
+        if getattr(voltage_channel, "timestamp_domain", None) != snapshot.sample_timestamp_domain or getattr(current_channel, "timestamp_domain", None) != snapshot.sample_timestamp_domain:
+            raise ValueError("Directional snapshot timestamp domain no longer matches its bound channels.")
+        if getattr(voltage_channel, "timestamp", None) != snapshot.sample_timestamp or getattr(current_channel, "timestamp", None) != snapshot.sample_timestamp:
+            raise ValueError("Directional snapshot timestamp no longer matches its bound channels.")
         for name, value in (
             ("voltage", snapshot.voltage_value),
             ("current", snapshot.current_value),
