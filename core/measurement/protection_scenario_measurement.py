@@ -607,6 +607,7 @@ class ProtectionScenarioMeasurementAdapter:
             "bus_voltage_base_kv": result.provenance.get("bus_voltage_bases_kv", {}).get(terminal.bus_id),
             "instrument_ratio": ratio,
             "ct_positive_current_direction": ct_association.positive_current_direction,
+            "ct_physical_polarity": getattr(getattr(instrument, "polarity", None), "value", getattr(instrument, "polarity", None)),
             "terminal_sequence_provenance": dict(terminal.sequence_provenance),
         }
         # Residual-current mode and measurement point are persisted binding
@@ -615,7 +616,10 @@ class ProtectionScenarioMeasurementAdapter:
             declared = binding.metadata.get(metadata_key)
             if declared is not None:
                 provenance[metadata_key] = declared
-        basis_id = f"CT_SECONDARY_A:{ct_association.ct_id}:{channel.id}:{ratio:.12g}"
+        ct_polarity = getattr(getattr(instrument, "polarity", None), "value", getattr(instrument, "polarity", None))
+        if ct_polarity not in {"P1_P2", "P2_P1"}:
+            raise ValueError(f"Unsupported authoritative CT polarity {ct_polarity!r}.")
+        basis_id = f"CT_SECONDARY_A:v2:{ct_association.ct_id}:{channel.id}:{ratio:.12g}:{ct_polarity}:{ct_side}:{ct_association.positive_current_direction}"
         return ProtectionScenarioMeasurementSample(
             scenario_id=scenario_id, binding_id=binding.binding_id,
             protection_element_id=binding.protection_element_id,
@@ -717,7 +721,10 @@ class ProtectionScenarioMeasurementAdapter:
             "instrument_ratio": ratio,
             "ct_positive_current_direction": ct_association.positive_current_direction,
         }
-        basis_id = f"CT_SECONDARY_A:{ct_association.ct_id}:{channel.id}:{ratio:.12g}"
+        ct_polarity = getattr(getattr(instrument, "polarity", None), "value", getattr(instrument, "polarity", None))
+        if ct_polarity not in {"P1_P2", "P2_P1"}:
+            raise ValueError(f"Unsupported authoritative CT polarity {ct_polarity!r}.")
+        basis_id = f"CT_SECONDARY_A:v2:{ct_association.ct_id}:{channel.id}:{ratio:.12g}:{ct_polarity}:{ct_side}:{ct_association.positive_current_direction}"
         return ProtectionScenarioMeasurementSample(
             scenario_id=scenario_id,
             binding_id=binding.binding_id,
