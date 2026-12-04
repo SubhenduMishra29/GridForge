@@ -2774,7 +2774,8 @@ class Application:
                     except (KeyError, TypeError, ValueError):
                         diagnostics.append(f"{prefix}: configured PT/CVT is absent from the active canonical Network.")
                         continue
-                    instrument_type = str(getattr(active_instrument, "element_type", type(active_instrument).__name__)).strip().upper()
+                    instrument_type_value = getattr(active_instrument, "element_type", type(active_instrument).__name__)
+                    instrument_type = str(getattr(instrument_type_value, "value", instrument_type_value)).strip().upper()
                     if (
                         instrument_type not in {"PT", "CVT"}
                         or getattr(channel, "source", None) is not active_instrument
@@ -2858,6 +2859,7 @@ class Application:
                         "channel_identity": id(channel),
                         "value": engineering_value,
                         "source_value": sample.value,
+                        "phase_or_sequence": sample.phase_or_sequence,
                         "channel_scale": channel_scale,
                         "channel_polarity": channel_polarity,
                         "timestamp": None,
@@ -3248,15 +3250,22 @@ class Application:
                         f"scenario={scenario_id!r}, element={element_configuration.element_id!r}: ANSI 67 current/voltage samples do not share one acquisition frame or both instrument reference bases are not explicit."
                     )
                 else:
-                    # The current ANSI 67 function has no persisted polarizing
-                    # phase-pair convention (for example, Ia with a declared
-                    # Vbc/Vca/Vab scheme). Matching scenario frames alone do
-                    # not establish a valid vector relationship. Do not infer
-                    # a cross-phase mapping from channel names or topology.
-                    diagnostics.append(
-                        f"scenario={scenario_id!r}, element={element_configuration.element_id!r}: ANSI 67 directional evaluation is blocked until the project configuration persists an explicit current-phase to PT/CVT polarizing-voltage phase-pair convention."
-                    )
-            snapshots_by_element[element_configuration.element_id] = MappingProxyType(element_snapshots)
+                    polarization = element_configuration.settings.get("directional_polarization")
+                    if not isinstance(polarization, Mapping) or set(polarization) != {"schema", "current_phase", "voltage_phase_pair"} or polarization.get("schema") != 1:
+                        diagnostics.append(
+                            f"scenario={scenario_id!r}, element={element_configuration.element_id!r}: ANSI 67 requires a persisted schema-1 current-phase to PT/CVT voltage-pair convention."
+                        )
+                    elif (
+                        current_snapshot.get("phase_or_sequence") != polarization.get("current_phase")
+                        or voltage_snapshot.get("phase_or_sequence") != polarization.get("voltage_phase_pair")
+                        or current_snapshot.get("phase_or_sequence") not in {"A", "B", "C"}
+                        or voltage_snapshot.get("phase_or_sequence") not in {"AB", "BC", "CA"}
+                        or set(element_configuration.input_channel_ids) != {"current", "voltage"}
+                    ):
+                        diagnostics.append(
+                            f"scenario={scenario_id!r}, element={element_configuration.element_id!r}: ANSI 67 CT phase and PT/CVT phase-pair samples do not match the persisted polarization convention."
+                        )
+                        snapshots_by_element[element_configuration.element_id] = MappingProxyType(element_snapshots)
 
         unexpected = set(samples_by_binding) - expected_samples
         if unexpected:
