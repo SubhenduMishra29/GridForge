@@ -1,3 +1,39 @@
+GridForge V2 — Detached PT/CVT voltage-phasor producer (initial slice)
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- Add an immutable complex PT/CVT secondary voltage phasor sample in volts,
+  with RelayInput/channel/instrument identity, reference basis, shared
+  acquisition-frame identity and frozen provenance.
+- Add explicit PT/CVT conversion from complete detached sequence Bus-voltage
+  phasors, using the authoritative primary/secondary terminal association,
+  primary conductor roles, voltage ratio and CVT polarity.
+- Derive a shared scenario frame identity from project, activation generation,
+  topology revision, scenario and fault Bus; existing CT samples derive the
+  same identity from their detached provenance.
+- Do not substitute scalar voltage magnitudes for complex phasors.
+- Fail closed for phase-to-neutral measurement until neutral conductor
+  potential is solved, non-zero PT phase displacement until its correction
+  convention is defined, and phase-domain results without sequence phasors.
+
+Remaining:
+- ProtectionStudyHandler still rejects voltage bindings; wire the producer
+  into scenario conversion and RelayInput snapshots.
+- ANSI 67 pairing must require matching acquisition-frame identity and
+  explicit voltage reference basis.
+- Add PT phase-displacement convention, neutral-voltage solution, CVT
+  frequency/compensation and vector-group handling where applicable.
+- End-to-end numerical scenario acceptance remains outstanding.
+- Issue #839 remains open.
+
+Verification:
+- Static source edit; fetch-back and syntax checks not run.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+======================================================================
+
 GridForge V2 — CT phase/channel isolation with internal CBCT exception
 Date: 2026-12-04
 Issue: #839
