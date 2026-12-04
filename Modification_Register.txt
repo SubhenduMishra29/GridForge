@@ -15,7 +15,8 @@ Correction:
   sample_timestamp_domain, voltage_reference_basis_id and
   current_reference_basis_id.
 - Reference-basis identities are derived from canonical source equipment,
-  terminal role(s), channel phase designation and engineering unit. They are
+  terminal role(s), channel identity, phase designation, engineering unit, and
+  channel scale/polarity. They are
   provenance identifiers only; they do not perform CT polarity, PT/CVT vector
   group, displacement or compensation corrections.
 - DirectionalRelay rejects missing/identical reference-basis identities and
