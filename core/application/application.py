@@ -3000,8 +3000,20 @@ class Application:
                 if any(provenance.get(name) != value for name, value in expected_provenance.items()):
                     diagnostics.append(f"{prefix}: scenario sample provenance does not match the captured project/topology/binding.")
                     continue
-                if provenance.get("ct_positive_current_direction") != expected_ct_direction:
-                    diagnostics.append(f"{prefix}: detached CT polarity provenance does not match the active canonical CT.")
+                expected_ct_polarity = {"P1_P2": "P1_P2", "P2_P1": "P2_P1"}.get(active_polarity)
+                if (
+                    provenance.get("ct_positive_current_direction") != expected_ct_direction
+                    or provenance.get("ct_physical_polarity") != expected_ct_polarity
+                    or provenance.get("ct_primary_side") not in {"P1_SIDE", "P2_SIDE"}
+                ):
+                    diagnostics.append(f"{prefix}: detached CT physical polarity/primary-side provenance does not match the active canonical CT.")
+                    continue
+                expected_basis_id = (
+                    f"CT_SECONDARY_A:v2:{binding.instrument_id}:{channel_id}:"
+                    f"{ratio:.12g}:{expected_ct_polarity}:{provenance.get('ct_primary_side')}:{expected_ct_direction}"
+                )
+                if sample.reference_basis_id != expected_basis_id:
+                    diagnostics.append(f"{prefix}: CT sample reference-basis identity does not match the active CT polarity, side, ratio and channel.")
                     continue
                 try:
                     ratio = float(provenance.get("instrument_ratio"))
@@ -3277,7 +3289,7 @@ class Application:
                 elif (
                     not current_snapshot.get("acquisition_frame_id")
                     or current_snapshot.get("acquisition_frame_id") != voltage_snapshot.get("acquisition_frame_id")
-                    or not str(current_snapshot.get("reference_basis_id", "")).startswith("CT_SECONDARY_A:")
+                    or not str(current_snapshot.get("reference_basis_id", "")).startswith("CT_SECONDARY_A:v2:")
                     or not str(voltage_snapshot.get("reference_basis_id", "")).startswith("PTCVT_SECONDARY_V:v1:")
                 ):
                     diagnostics.append(
