@@ -34,7 +34,7 @@ from .commands.selection_commands import EngineeringUpdateBatchCommand
 from .draft.network import DraftNetwork
 from .draft.collection import DraftNetworkCollection
 from .draft.study_snapshot import DraftStudyNetworkBuilder
-from .commands.insertion_commands import INSERT_EQUIPMENT_INTO_CONNECTION
+from .commands.insertion_commands import INSERT_EQUIPMENT_INTO_CONNECTION, ATTACH_VOLTAGE_INSTRUMENT_SHUNT
 from .commands.instrumentation_wiring_commands import SET_INSTRUMENTATION_WIRING_INVENTORY
 from .commands.control_commands import (
     ADD_CONTROL_COMPONENT, REMOVE_CONTROL_COMPONENT,
@@ -4545,6 +4545,46 @@ class Application:
                     terminal_anchors=metadata.get("terminal_anchors"),
                     transaction=transaction,
                 )
+            return
+        if command_type == ATTACH_VOLTAGE_INSTRUMENT_SHUNT:
+            if self._sld_service is not None:
+                metadata = result.metadata
+                equipment_id = str(metadata["equipment_id"])
+                node_id = str(metadata["sld_node_id"])
+                if self._sld_service.document.model.get_node_by_equipment_id_optional(equipment_id) is not None:
+                    raise ValueError(f"SLD node already exists for shunt instrument {equipment_id!r}.")
+                self._sld_service.execute(
+                    AddSLDNodeCommand(
+                        node_id=node_id, equipment_id=equipment_id,
+                        x=float(metadata["insertion_position"][0]), y=float(metadata["insertion_position"][1]),
+                        presentation_owner="projection", projection_source="voltage_instrument_shunt",
+                        element_type=str(metadata["equipment_type"]),
+                        presentation_rotation=float(metadata["orientation"]),
+                        presentation_properties={"position_owner": "engineer"},
+                        layer_id=str(metadata["layer_id"]),
+                        correlation_id=command.correlation_id, causation_id=command.command_id,
+                    ),
+                    transaction,
+                    authoritative_value=context.network.get_by_identity(equipment_id),
+                )
+                for item in tuple(metadata["connections"]):
+                    connection_id = str(item["sld_connection_id"])
+                    if self._sld_service.document.model.get_connection_optional(connection_id) is not None:
+                        raise ValueError(f"SLD connection identity collision for shunt lead {connection_id!r}.")
+                    source_endpoint = self._sld_endpoint_for_committed_mapping(item["endpoint_a"])
+                    target_endpoint = self._sld_endpoint_for_committed_mapping(item["endpoint_b"])
+                    self._sld_service.execute(
+                        AddSLDConnectionCommand(
+                            connection_id=connection_id,
+                            source_node_id=source_endpoint["node_id"], target_node_id=target_endpoint["node_id"],
+                            source_endpoint=source_endpoint, target_endpoint=target_endpoint,
+                            connection_kind="SIMPLE_WIRE", presentation_owner="projection",
+                            projection_source="voltage_instrument_shunt",
+                            core_connection_id=str(item["connection_id"]), layer_id=str(item["layer_id"]),
+                            correlation_id=command.correlation_id, causation_id=command.command_id,
+                        ),
+                        transaction,
+                    )
             return
         if command_type == "network.commit_draft":
             if self._sld_service is not None:
