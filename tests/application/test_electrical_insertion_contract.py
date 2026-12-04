@@ -106,7 +106,7 @@ def test_pt_cvt_primary_phase_mapping_resolves_each_explicit_endpoint_role(
     arrangement, role_a, role_b
 ):
     graph = _RecordingPhaseGraph()
-    ElectricalInsertionService._validate_shunt_primary_phase_mapping(
+    resolved_arrangement = ElectricalInsertionService._validate_shunt_primary_phase_mapping(
         network=_PhaseGraphNetwork(graph),
         endpoint_a=EndpointReference.bus("BUS-1", "attachment-0"),
         endpoint_b=EndpointReference.bus("BUS-2", "attachment-1"),
@@ -114,6 +114,7 @@ def test_pt_cvt_primary_phase_mapping_resolves_each_explicit_endpoint_role(
         conductor_role_a=role_a,
         conductor_role_b=role_b,
     )
+    assert resolved_arrangement is arrangement
     assert [role for _, role in graph.calls] == [role_a, role_b]
 
 
