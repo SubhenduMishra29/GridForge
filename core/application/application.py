@@ -2809,12 +2809,21 @@ class Application:
                         "activation_generation": lifecycle.activation_generation,
                         "topology_revision": network_state.topology_revision,
                         "association_topology_revision": network_state.topology_revision,
-                        "instrument_ratio": binding.instrument_ratio,
                         "voltage_units": "V",
                         "voltage_basis": "RMS_PHASE_TO_PHASE",
                     }
                     if any(provenance.get(name) != value for name, value in expected_voltage_provenance.items()):
                         diagnostics.append(f"{prefix}: PT/CVT voltage provenance does not match the captured project/topology/binding.")
+                        continue
+                    try:
+                        sample_ratio = float(provenance.get("instrument_ratio"))
+                    except (TypeError, ValueError, OverflowError):
+                        sample_ratio = float("nan")
+                    if (
+                        not isfinite(sample_ratio) or sample_ratio <= 0.0
+                        or abs(sample_ratio - binding.instrument_ratio) > max(1e-9, binding.instrument_ratio * 1e-9)
+                    ):
+                        diagnostics.append(f"{prefix}: PT/CVT sample ratio provenance does not match the configured binding.")
                         continue
                     expected_frame = (
                         f"SC-FRAME:v1:{project.project_id}:{lifecycle.activation_generation}:"
