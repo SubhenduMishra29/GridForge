@@ -509,12 +509,24 @@ class SelectTool(ToolBase):
                 raise ValueError("Choose a different endpoint from the existing wire endpoint.")
             presentation = getattr(self.application, "presentation", None)
             document_id = getattr(presentation, "document_id", None)
+            project_id = snapshot.get("project_id")
+            activation_generation = snapshot.get("activation_generation")
+            if not isinstance(project_id, str) or not project_id.strip():
+                raise RuntimeError("Reconnect snapshot lacks its canonical project identity.")
+            if (
+                isinstance(activation_generation, bool)
+                or not isinstance(activation_generation, int)
+                or activation_generation < 1
+            ):
+                raise RuntimeError("Reconnect snapshot lacks its active project generation.")
             command = ReconnectDraftConnectionCommand(
                 connection_id=connection_id,
                 expected_source=source.to_dict(),
                 expected_target=target.to_dict(),
                 end=self._reconnect_end,
                 replacement_endpoint=replacement.to_dict(),
+                project_id=project_id,
+                activation_generation=activation_generation,
                 document_id=document_id,
             )
             result = self.execute_command(command)
