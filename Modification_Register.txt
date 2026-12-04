@@ -12729,3 +12729,10 @@ Measurement boundary:
 - PT inputs must expose an explicit finite signed phase-displacement setting; CVT inputs must expose explicit NORMAL or REVERSED polarity. Missing instrument metadata can no longer produce a superficially complete live voltage reference-basis identity.
 - This is a model/channel contract guard. It does not prove field terminal wiring, nameplate calibration, physical phasor acquisition, CVT transient compensation, or ANSI 67 torque-characteristic correctness.
 - Static source update and fetch-back only; no tests, imports, CI, GUI, numerical simulation or hardware validation were run.
+
+[2026-12-04] Issue #839 — explicit live PT/CVT complex-voltage producer
+- Added MeasurementGeneration.generate_voltage_phasor for live PT/CVT acquisition adapters that supply an RMS complex primary phase-to-phase phasor.
+- The producer enforces ordered primary orientation (PT primary_a-to-primary_b or CVT H1-to-H2), ordered secondary channel terminals (PT secondary_a-to-secondary_b or CVT X1-to-X2), canonical phase-pair identity, volts, explicit finite positive ratio, and PT signed phase displacement or CVT NORMAL/REVERSED polarity.
+- Instrument ratio/polarity/phase displacement are applied once in MeasurementGeneration; MeasurementChannel scale/polarity remain deferred to engineering_value. Scalar Power Flow generate_voltage remains a magnitude-only metering path and is not promoted to directional input.
+- The supplied primary phasor's physical phase reference and terminal orientation remain the acquisition adapter's responsibility. This does not implement a hardware/SCADA acquisition driver, validate PT nameplate convention, or establish IEC/IEEE directional torque performance.
+- Static source update and fetch-back only; no tests, imports, CI, GUI, numerical simulation or hardware validation were run.
