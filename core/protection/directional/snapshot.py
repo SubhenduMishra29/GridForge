@@ -27,6 +27,10 @@ class _AuthoritativeDirectionalSnapshot:
     voltage_channel_identity: int
     current_channel_identity: int
     sample_timestamp: float
+    sample_timestamp_domain: str
+    acquisition_frame_id: str
+    voltage_reference_basis_id: str
+    current_reference_basis_id: str
     voltage_sample_sequence: Any
     current_sample_sequence: Any
     project_id: str
