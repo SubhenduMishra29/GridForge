@@ -77,6 +77,15 @@ class ProtectionRuntime:
             raise ValueError("Directional snapshot element is not an enabled ANSI 67 element in this runtime.")
         if element.input_channel_ids.get("voltage") != voltage_channel_id or element.input_channel_ids.get("current") != current_channel_id:
             raise ValueError("Directional snapshot channel IDs do not match configured element bindings.")
+        polarization = element.settings.get("directional_polarization")
+        if not isinstance(polarization, Mapping) or polarization.get("schema") != 1:
+            raise ValueError("ANSI 67 runtime requires an explicit directional polarization phase-pair contract.")
+        configured_current_phase = str(polarization.get("current_phase", "")).strip().upper()
+        configured_voltage_pair = str(polarization.get("voltage_phase_pair", "")).strip().upper()
+        actual_current_phase = str(getattr(current_channel.phase, "value", current_channel.phase)).strip().upper()
+        actual_voltage_pair = str(getattr(voltage_channel.phase, "value", voltage_channel.phase)).strip().upper()
+        if actual_current_phase != configured_current_phase or actual_voltage_pair != configured_voltage_pair:
+            raise ValueError("Directional CT current phase / PT-CVT voltage phase pair does not match the persisted ANSI 67 convention.")
         if self._channels.get(voltage_channel_id) is not voltage_channel or self._channels.get(current_channel_id) is not current_channel:
             raise ValueError("Directional snapshot channel objects do not belong to this composed runtime.")
         if voltage_channel is current_channel or voltage_channel_id == current_channel_id:
@@ -97,6 +106,8 @@ class ProtectionRuntime:
             element_id=element_id,
             voltage_value=voltage_value,
             current_value=current_value,
+            voltage_phase_pair=str(getattr(voltage_channel.phase, "value", voltage_channel.phase)).strip().upper(),
+            current_phase=str(getattr(current_channel.phase, "value", current_channel.phase)).strip().upper(),
             voltage_angle=math.degrees(math.atan2(voltage_value.imag, voltage_value.real)),
             current_angle=math.degrees(math.atan2(current_value.imag, current_value.real)),
             voltage_channel_id=voltage_channel_id,
