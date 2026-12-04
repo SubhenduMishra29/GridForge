@@ -20,6 +20,9 @@ class _AuthoritativeDirectionalSnapshot:
     current_value: complex
     voltage_phase_pair: str
     current_phase: str
+    characteristic: str
+    forward_angle_deg: float
+    operating_tolerance_deg: float
     voltage_angle: float
     current_angle: float
     voltage_channel_id: str
