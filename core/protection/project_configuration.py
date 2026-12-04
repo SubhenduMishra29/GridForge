@@ -125,6 +125,32 @@ class ProtectionFunctionConfiguration:
             if not isinstance(setting_name, str) or not setting_name.strip():
                 raise ValueError("setting names must be non-empty strings.")
             validate_setting_value(setting_value, f"settings.{setting_name}")
+        if self.function_code == "67":
+            polarization = self.settings.get("directional_polarization")
+            if polarization is not None:
+                if not isinstance(polarization, Mapping) or set(polarization) != {
+                    "schema", "current_phase", "voltage_phase_pair"
+                }:
+                    raise ValueError(
+                        "ANSI 67 directional_polarization requires exactly schema, current_phase and voltage_phase_pair."
+                    )
+                if polarization.get("schema") != 1:
+                    raise ValueError("ANSI 67 directional_polarization schema must be 1.")
+                current_phase = str(polarization.get("current_phase", "")).strip().upper()
+                voltage_pair = str(polarization.get("voltage_phase_pair", "")).strip().upper()
+                if current_phase not in {"A", "B", "C"} or voltage_pair not in {"AB", "BC", "CA"}:
+                    raise ValueError("ANSI 67 polarization must declare current phase A/B/C and voltage pair AB/BC/CA.")
+                object.__setattr__(self, "settings", _freeze_value({
+                    **dict(self.settings),
+                    "directional_polarization": {
+                        "schema": 1,
+                        "current_phase": current_phase,
+                        "voltage_phase_pair": voltage_pair,
+                    },
+                }))
+        if self.function_code == "67" and "directional_polarization" in self.settings:
+            if self.input_channel_ids.keys() != {"current", "voltage"}:
+                raise ValueError("ANSI 67 directional_polarization requires exactly current and voltage input channels.")
         for input_name, channel_id in self.input_channel_ids.items():
             if not isinstance(input_name, str) or not input_name.strip():
                 raise ValueError("input_channel_ids keys must be non-empty strings.")
