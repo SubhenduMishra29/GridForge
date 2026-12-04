@@ -410,16 +410,37 @@ class SelectTool(ToolBase):
         hit = self._event_presentation_hit(event)
         if hit.kind == CanvasHitKind.AMBIGUOUS_TERMINALS:
             return None
-        if hit.kind == CanvasHitKind.TERMINAL and hit.terminal_kind == "equipment_terminal":
-            exact = getattr(self.get_snap_system(), "snap_equipment_terminal", None)
+        if hit.kind == CanvasHitKind.TERMINAL:
+            snap_system = self.get_snap_system()
+            tolerance = getattr(event, "endpoint_snap_tolerance_scene", None)
+            exact = None
+            arguments = {}
+            if hit.terminal_kind == "equipment_terminal":
+                exact = getattr(snap_system, "snap_equipment_terminal", None)
+                arguments = {
+                    "equipment_id": hit.equipment_id,
+                    "terminal_role": hit.terminal_role,
+                    "terminal_id": hit.terminal_id,
+                    "object_tolerance": tolerance,
+                }
+            elif hit.terminal_kind == "draft_equipment_terminal":
+                exact = getattr(snap_system, "snap_draft_terminal", None)
+                arguments = {
+                    "draft_id": hit.equipment_id,
+                    "equipment_type": hit.draft_equipment_type,
+                    "terminal_role": hit.terminal_role,
+                    "terminal_id": hit.terminal_id,
+                    "object_tolerance": tolerance,
+                }
+            elif hit.terminal_kind == "draft_bus_attachment":
+                exact = getattr(snap_system, "snap_draft_bus_attachment", None)
+                arguments = {
+                    "draft_id": hit.equipment_id,
+                    "attachment_id": hit.attachment_id,
+                    "object_tolerance": tolerance,
+                }
             if callable(exact):
-                exact_result = exact(
-                    position,
-                    equipment_id=hit.equipment_id,
-                    terminal_role=hit.terminal_role,
-                    terminal_id=hit.terminal_id,
-                    object_tolerance=getattr(event, "endpoint_snap_tolerance_scene", None),
-                )
+                exact_result = exact(position, **arguments)
                 if getattr(exact_result, "snap_type", None) is SnapType.OBJECT:
                     return exact_result
                 return None
