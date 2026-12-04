@@ -91,54 +91,58 @@ It does NOT:
 
 Directional Evaluation
 ----------------------
-The baseline directional criterion uses:
+The currently implemented directional criterion is an explicitly
+configured phase-angle comparator, not a standardized IEC/IEEE torque
+characteristic.
 
-    angle_difference = V_angle - I_angle
+For one sealed, coherent voltage/current acquisition frame:
 
-The result is compared against the configured forward reference
-angle:
+    angle_difference = normalize(V_angle - I_angle)
 
     reference_difference =
         normalize(angle_difference - forward_angle)
 
-Forward operation occurs when:
+The comparator classifies three regions:
 
-    abs(reference_difference) <= tolerance
+    FORWARD:
+        abs(reference_difference) <= operating_tolerance
 
-Otherwise the element is classified as REVERSE.
+    REVERSE:
+        abs(normalize(reference_difference - 180 degrees))
+            <= operating_tolerance
 
-This is intentionally a baseline directional characteristic.
+    INDETERMINATE:
+        neither forward nor reverse condition is satisfied
 
-Future extensions may introduce:
+Only FORWARD is eligible for directional operation. REVERSE and
+INDETERMINATE both block a trip, but remain distinct diagnostic states.
+The persisted schema-2 characteristic, forward angle and operating
+tolerance are carried in the Application-sealed per-element snapshot.
 
-    - memory polarization;
-    - positive-sequence polarization;
-    - negative-sequence directional elements;
-    - zero-sequence directional elements;
-    - voltage-polarized directional overcurrent;
-    - current-polarized directional logic;
-    - IEC directional overcurrent coordination;
-    - configurable maximum-torque-angle characteristics.
+The currently supported cross-phase connection is limited to:
+
+    phase-A current -> VBC
+    phase-B current -> VCA
+    phase-C current -> VAB
+
+This fixed mapping is not a universal PT/CT vector-group compensation
+model. Alternative polarization schemes, memory polarization, voltage-loss
+supervision and validated IEC/IEEE directional torque characteristics
+remain future work.
 
 Phase-Angle Boundary
 --------------------
-The authoritative MeasurementChannel remains responsible for
-measurement magnitude/scaling.
+The Application validates the exact live MeasurementChannels, coherent
+sample timestamp/domain and sequence identities, and issues an immutable
+per-element snapshot through the active ProtectionRuntime capability.
+DirectionalRelay rechecks the snapshot seal, channel binding, acquisition
+frame, instrument/channel reference-basis identity and configured phase
+mapping before using the complex phasor angles.
 
-The locked Relay model does not own voltage/current phase angles.
-
-Therefore the baseline directional phase angles are supplied through
-ProtectionContext metadata.
-
-Expected context metadata:
-
-    {
-        "voltage_angle": <degrees>,
-        "current_angle": <degrees>,
-    }
-
-This keeps phase-angle evaluation inputs explicit and avoids adding
-duplicated phasor-angle state to the Relay model.
+Caller-supplied ProtectionContext angle metadata is not an accepted
+source of ANSI 67 directional angles. The snapshot retains the complex
+voltage/current phasors and their derived angles; the physical Relay model
+does not own duplicated phasor state.
 
 Timing Boundary
 ---------------
