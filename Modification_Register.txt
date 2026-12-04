@@ -1,3 +1,35 @@
+GridForge V2 — CT polarity provenance and signed PT phase-displacement phasors
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- Confirmed the existing CT conversion path already applies physical CT polarity
+  in MeasurementGeneration and rejects a polarity/association direction mismatch.
+- Scenario CT sample provenance and reference-basis identity now explicitly retain
+  the CT physical polarity, P1/P2 side, ratio and positive-current direction.
+- PT phase displacement is now modelled as a physical secondary phasor offset
+  rather than silently rejected when non-zero. The declared canonical convention
+  is signed secondary angle relative to the ideal ratio-scaled primary phasor;
+  the producer applies exp(j*delta), preserving the physical displacement.
+- PT provenance and reference-basis identity retain the signed displacement and
+  convention. CVT NORMAL/REVERSED polarity continues to apply its explicit sign.
+- No CVT transient/ferroresonance compensation is claimed; no unsupported vector
+  group or phase-to-neutral neutral-potential inference is introduced.
+
+Remaining:
+- Confirm the PT displacement sign convention against the engineering/nameplate
+  definition and instrument calibration evidence before enabling field acceptance.
+- Define CVT frequency/transient compensation and directional torque/characteristic
+  conventions; validate forward/reverse and polarity-reversal numerical cases.
+- Qt and numerical runtime acceptance remain outstanding; issue #839 remains open.
+
+Verification:
+- GitHub fetch-back and static structural review only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+======================================================================
+
 GridForge V2 — Live ANSI 67 acquisition-frame and reference-basis provenance
 Date: 2026-12-04
 Issue: #839
