@@ -12231,3 +12231,32 @@ Measurement boundary:
 - Source and regression-test changes only; tests, imports, Qt startup, GUI,
   runtime profiling and CI were not run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Reject ambiguous equal-distance Bus attachment snapping
+Date: 2026-12-04
+Issue: #1402
+Branch: fix/issue-1402-ambiguous-bus-terminal-snapping
+
+Correction:
+- Removed BusItem-specific discovery-order tie breaking from the normal
+  in-tolerance endpoint candidate set.
+- Retained all equally-near Bus attachment slots so the common endpoint
+  identity resolver can distinguish duplicate representations of the same
+  attachment from genuinely different attachment IDs.
+- Applied the same rule to symbol-body fallback acquisition: equally-near
+  distinct Bus attachment slots remain ambiguous rather than selecting the
+  first discovered slot.
+- A uniquely nearest Bus attachment still resolves normally; a strictly
+  closer equipment terminal or Bus attachment still wins by distance.
+- This changes only UI snap candidate selection. It does not create, infer,
+  or mutate Core electrical connectivity.
+
+Verification boundary:
+- Static source correction committed on a dedicated branch and fetched back
+  for reconciliation.
+- Existing zoom-aware viewport-DIP radius conversion, persisted sensitivity
+  preference, and separate insertion corridor tolerance remain unchanged.
+- No tests, imports, CI, Qt GUI, high-DPI, multi-zoom or electrical runtime
+  acceptance were run. Issue #1402 remains OPEN pending broader acceptance.
