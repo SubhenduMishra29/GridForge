@@ -12711,3 +12711,9 @@ Measurement boundary:
 - Removed implicit zero defaults for missing negative/zero sequence members; malformed and non-finite sequence phasors now fail closed before phase reconstruction.
 - This prevents incomplete solver output from being silently interpreted as a valid directional polarizing voltage. It does not establish solver numerical correctness, physical instrument wiring, calibration or ANSI 67 acceptance.
 - Static source correction and fetch-back only; no tests, imports, CI, GUI, numerical simulation or hardware checks were run.
+
+[2026-12-04] Issue #839 — PT/CVT sequence phasor type validation
+- Tightened the sequence-voltage guard to reject booleans and string-coercible values; all three sequence members must be numeric values before conversion to complex phasors.
+- Non-finite real/imaginary components remain rejected after conversion.
+- This avoids Python's permissive complex coercion accepting malformed solver payloads such as booleans or numeric-looking strings.
+- Static source correction and fetch-back only; no tests, imports, CI, GUI, numerical simulation or hardware checks were run.
