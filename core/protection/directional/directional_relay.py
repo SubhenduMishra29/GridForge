@@ -673,7 +673,7 @@ class DirectionalRelay(RelayBase):
             scale = float(getattr(channel, "scale"))
             channel_polarity = float(getattr(channel, "polarity"))
             source_polarity = getattr(getattr(source, "polarity", None), "value", getattr(source, "polarity", None))
-            source_ratio = getattr(source, "ratio", None)
+            source_ratio = getattr(source, "ratio", getattr(source, "voltage_ratio", None))
             source_phase_displacement = getattr(source, "phase_displacement_deg", None)
             if source_ratio is not None:
                 source_ratio = float(source_ratio)
