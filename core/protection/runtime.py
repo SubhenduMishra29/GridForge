@@ -79,8 +79,8 @@ class ProtectionRuntime:
         if element.input_channel_ids.get("voltage") != voltage_channel_id or element.input_channel_ids.get("current") != current_channel_id:
             raise ValueError("Directional snapshot channel IDs do not match configured element bindings.")
         polarization = element.settings.get("directional_polarization")
-        if not isinstance(polarization, Mapping) or polarization.get("schema") != 1:
-            raise ValueError("ANSI 67 runtime requires an explicit directional polarization phase-pair contract.")
+        if not isinstance(polarization, Mapping) or polarization.get("schema") != 2:
+            raise ValueError("ANSI 67 runtime requires a schema-2 directional characteristic contract; legacy phase-pair-only settings are not executable.")
         configured_current_phase = str(polarization.get("current_phase", "")).strip().upper()
         configured_voltage_pair = str(polarization.get("voltage_phase_pair", "")).strip().upper()
         actual_current_phase = str(getattr(current_channel.phase, "value", current_channel.phase)).strip().upper()
@@ -144,6 +144,9 @@ class ProtectionRuntime:
             current_value=current_value,
             voltage_phase_pair=str(getattr(voltage_channel.phase, "value", voltage_channel.phase)).strip().upper(),
             current_phase=str(getattr(current_channel.phase, "value", current_channel.phase)).strip().upper(),
+            characteristic=str(polarization["characteristic"]),
+            forward_angle_deg=float(polarization["forward_angle_deg"]),
+            operating_tolerance_deg=float(polarization["operating_tolerance_deg"]),
             voltage_angle=math.degrees(math.atan2(voltage_value.imag, voltage_value.real)),
             current_angle=math.degrees(math.atan2(current_value.imag, current_value.real)),
             voltage_channel_id=voltage_channel_id,
