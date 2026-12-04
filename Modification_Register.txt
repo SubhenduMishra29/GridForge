@@ -12133,3 +12133,37 @@ Verification boundary:
   save/reopen were not executed. Marker decluttering and full zoom-mode
   integration remain subject to GUI acceptance. Issue #1401 remains OPEN.
 - No CI workflow changes or runs.
+
+
+======================================================================
+GridForge V2 — Atomic DraftNetwork wire endpoint reconnect
+Date: 2026-12-04
+Issue: #1485
+Branch: fix/1485-draft-wire-endpoint-reconnect
+
+Correction:
+- Added ReconnectDraftConnectionCommand with captured document, project and
+  activation-generation identity, expected source/target snapshot, explicit
+  source/target end and replacement endpoint.
+- DraftCommandHandlers preflights the active DraftNetwork, verifies unchanged
+  endpoint identities and active project generation, validates endpoint scope,
+  terminal/attachment identity, compatibility, duplicate pairs and
+  same-equipment restrictions, then replaces exactly one endpoint.
+- Replacement preserves connection ID, opposite endpoint, route and layer;
+  stale connection validation state is cleared.
+- Transaction rollback restores the exact prior immutable connection and
+  rejects unrelated replacement identity changes.
+- Application now publishes DraftChanged after successful reconnect so the
+  canvas projection refreshes.
+- SelectTool supports R then S/T, exact endpoint snapping, preview, click
+  commit and Escape cancellation. Reconnect uses the same exact draft
+  terminal/Bus attachment snap paths as WireTool.
+- Added regressions for both reconnect ends, route/layer/identity preservation,
+  stale endpoint and project-generation rejection, duplicate-pair and no-op
+  rejection, rollback, DraftChanged publication and exact draft endpoint hits.
+
+Verification boundary:
+- Source and test changes committed and fetched back from GitHub. Tests/imports,
+  Qt runtime, full GUI gesture, undo/redo and save/reopen were not executed.
+- No CI workflow changes or runs. Issue #1485 remains OPEN pending runtime
+  acceptance.
