@@ -651,6 +651,18 @@ class DirectionalRelay(RelayBase):
             raise ValueError("Directional voltage and current channel objects must be distinct.")
         voltage_input = self.get_input(self.VOLTAGE_INPUT)
         current_input = self.get_input(self.CURRENT_INPUT)
+        voltage_channel = getattr(voltage_input, "channel", None)
+        current_channel = getattr(current_input, "channel", None)
+        if voltage_channel is None or current_channel is None:
+            raise ValueError("Directional relay inputs do not expose their authoritative MeasurementChannels.")
+        if getattr(voltage_input, "channel_id", None) != snapshot.voltage_channel_id or getattr(current_input, "channel_id", None) != snapshot.current_channel_id:
+            raise ValueError("Directional snapshot channel bindings do not match this relay element.")
+        actual_voltage_pair = str(getattr(getattr(voltage_channel, "phase", None), "value", getattr(voltage_channel, "phase", ""))).strip().upper()
+        actual_current_phase = str(getattr(getattr(current_channel, "phase", None), "value", getattr(current_channel, "phase", ""))).strip().upper()
+        if snapshot.voltage_phase_pair != actual_voltage_pair or snapshot.current_phase != actual_current_phase:
+            raise ValueError("Sealed directional snapshot phase identities no longer match the relay bound channels.")
+        if snapshot.current_phase not in {"A", "B", "C"} or snapshot.voltage_phase_pair not in {"AB", "BC", "CA"}:
+            raise ValueError("ANSI 67 snapshot requires a phase current and line-to-line polarizing voltage pair.")
         if getattr(voltage_input, "channel_id", None) != snapshot.voltage_channel_id or getattr(current_input, "channel_id", None) != snapshot.current_channel_id:
             raise ValueError("Directional snapshot channel bindings do not match this relay element.")
         if getattr(voltage_input, "sample_sequence", None) != snapshot.voltage_sample_sequence or getattr(current_input, "sample_sequence", None) != snapshot.current_sample_sequence:
