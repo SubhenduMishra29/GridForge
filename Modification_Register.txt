@@ -8,10 +8,11 @@ Correction:
   requires an explicit PHASE_ANGLE_COMPARATOR characteristic, selected CT
   current phase, PT/CVT voltage pair, signed forward reference angle and
   operating tolerance.
-- Configuration validation requires schema to be an actual integer (not bool or
-  float), constrains the reference angle to [-180, 180) degrees and tolerance
-  to (0, 90) degrees; unsupported characteristics, missing fields, booleans
-  and non-finite values are rejected.
+- Configuration, Application live/scenario evaluation and ProtectionRuntime
+  require schema to be an actual integer (not bool or float). The reference
+  angle is constrained to [-180, 180) degrees and tolerance to (0, 90) degrees;
+  unsupported characteristics, missing fields, booleans and non-finite values
+  are rejected.
 - Application and ProtectionRuntime both fail closed on legacy schema-1
   phase-pair-only settings. The runtime seals the characteristic and numeric
   settings into the immutable directional measurement snapshot.
