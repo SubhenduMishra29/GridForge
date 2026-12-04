@@ -187,6 +187,13 @@ class DraftCommandHandlers:
             layer_id=current.layer_id,
         )
         network = getattr(context, "network", None)
+        if network is None and any(
+            endpoint.scope == "core"
+            for endpoint in (current.source, current.target, replacement_endpoint)
+        ):
+            raise RuntimeError(
+                "Draft reconnect requires the active Core Network to validate Core endpoint membership."
+            )
         draft.validate_connection_candidate(
             candidate,
             replacing_connection_id=connection_id,
