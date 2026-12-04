@@ -11661,3 +11661,8 @@ Status:
 - Dedicated branch-native replacement workflow remains outstanding.
 
 ======================================================================
+
+
+[2026-12-04] SLD reconnect interaction state regression coverage
+- Added focused SelectTool shortcut tests for requiring a selected draft wire, explicit source/target end selection, preventing the reconnect S shortcut from falling through to group scaling, and Escape cancellation/preview cleanup.
+- Tests are authored only; not executed. No CI, GUI, runtime reconnect, undo/redo, or save/reopen verification performed.
