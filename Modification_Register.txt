@@ -1,3 +1,43 @@
+GridForge V2 — Explicit persisted ANSI 67 directional characteristic contract
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- Upgraded directional_polarization to schema 2. A live ANSI 67 evaluation now
+  requires an explicit PHASE_ANGLE_COMPARATOR characteristic, selected CT
+  current phase, PT/CVT voltage pair, signed forward reference angle and
+  operating tolerance.
+- Configuration validation constrains the reference angle to [-180, 180)
+  degrees and tolerance to (0, 90) degrees; unsupported characteristics,
+  missing fields, booleans and non-finite values are rejected.
+- Application and ProtectionRuntime both fail closed on legacy schema-1
+  phase-pair-only settings. The runtime seals the characteristic and numeric
+  settings into the immutable directional measurement snapshot.
+- DirectionalRelay revalidates the sealed characteristic/settings and uses
+  that exact per-element forward angle and tolerance for the direction
+  decision; its constructor defaults are no longer the active ANSI 67
+  evaluation settings.
+- ProtectionInspector now exposes the characteristic, forward reference
+  angle and operating tolerance alongside current phase and voltage pair.
+  Applying settings persists the complete schema-2 contract through the
+  Application command boundary.
+
+Engineering limitation:
+- PHASE_ANGLE_COMPARATOR is an explicitly parameterized phasor-angle window,
+  not a claim of a validated IEC/IEEE directional torque characteristic.
+  The phase-pair identity is checked against the bound channels but is not
+  yet used to derive a sequence/phase-compensated polarizing angle. CT/PT
+  polarity/vector compensation, CVT transient behavior, memory polarization,
+  numerical forward/reverse and boundary acceptance, and Qt round-trip
+  acceptance remain outstanding. No field commissioning claim is made.
+
+Verification:
+- Source fetch-back and static structural review only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+======================================================================
+
 GridForge V2 — CT polarity provenance and signed PT phase-displacement phasors
 Date: 2026-12-04
 Issue: #839
