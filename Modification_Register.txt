@@ -12798,3 +12798,24 @@ Engineering boundary:
 Verification:
 - GitHub source fetch-back and structural checks only.
 - No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+
+======================================================================
+
+GridForge V2 — Measurement sample callback signature alignment
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- Corrected MeasurementChannelService sample-published handler annotations
+  from four positional arguments to the actual three-argument contract:
+  channel_id, source sample timestamp and trusted evaluation time.
+- The Application callback accepts exactly these three values, and the
+  service invocation already supplied exactly these three values. The stale
+  fourth-argument annotation was misleading to adapter implementers and
+  static tooling; no runtime argument or protection behaviour was changed.
+
+Verification:
+- Repository source inspection and fetch-back structural check only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
