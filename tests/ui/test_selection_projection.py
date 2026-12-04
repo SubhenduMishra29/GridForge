@@ -449,3 +449,71 @@ def test_selection_projection_fails_closed_when_selected_terminal_role_is_missin
 
     assert panel.target is None
     coordinator.dispose()
+
+
+def test_selection_projection_inspects_draft_equipment_terminal_by_draft_identity():
+    manager = SelectionManager()
+    app = SimpleNamespace(
+        read_draft_network=lambda: {
+            "equipment": ({
+                "draft_id": "draft-breaker-1",
+                "equipment_type": "breaker",
+                "terminal_contract": ("A", "B"),
+            },),
+            "connections": (),
+        },
+        read_network=lambda: NetworkReadModel(elements=()),
+        read_simple_wire=lambda connection_id: (_ for _ in ()).throw(KeyError(connection_id)),
+    )
+    panel = _FakePanel()
+    coordinator = SelectionProjectionCoordinator(
+        selection_manager=manager,
+        application=app,
+        properties_panel=panel,
+    )
+
+    manager.select_single(
+        ("draft-breaker-1", "DRAFT_TERMINAL", "A"),
+        domain=manager.TERMINAL,
+    )
+
+    assert panel.target is not None
+    assert panel.target.identity_kind == "draft_terminal"
+    assert panel.target.object_id == "draft-breaker-1"
+    assert panel.target.attributes["terminal_role"] == "A"
+    assert panel.target.attributes["draft_terminal_reference"] == "draft-breaker-1:A"
+    assert panel.target.attributes["read_only"] is True
+    coordinator.dispose()
+
+
+def test_selection_projection_inspects_draft_bus_attachment_by_attachment_identity():
+    manager = SelectionManager()
+    app = SimpleNamespace(
+        read_draft_network=lambda: {
+            "equipment": ({
+                "draft_id": "draft-bus-1",
+                "equipment_type": "bus",
+                "terminal_contract": (),
+            },),
+            "connections": (),
+        },
+        read_network=lambda: NetworkReadModel(elements=()),
+        read_simple_wire=lambda connection_id: (_ for _ in ()).throw(KeyError(connection_id)),
+    )
+    panel = _FakePanel()
+    coordinator = SelectionProjectionCoordinator(
+        selection_manager=manager,
+        application=app,
+        properties_panel=panel,
+    )
+
+    manager.select_single(
+        ("draft-bus-1", "DRAFT_BUS_ATTACHMENT", "attachment-0"),
+        domain=manager.TERMINAL,
+    )
+
+    assert panel.target is not None
+    assert panel.target.identity_kind == "draft_bus_attachment"
+    assert panel.target.attributes["attachment_id"] == "attachment-0"
+    assert panel.target.attributes["read_only"] is True
+    coordinator.dispose()

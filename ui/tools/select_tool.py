@@ -917,7 +917,7 @@ class SelectTool(ToolBase):
         else:
             manager.select_single(core_connection_id, domain=manager.CONNECTION)
 
-    def _handle_terminal_click(self, terminal_id: str, modifiers: int) -> None:
+    def _handle_terminal_click(self, terminal_id: Any, modifiers: int) -> None:
         manager = self.get_selection_manager()
         if self._has_toggle_modifier(modifiers):
             manager.toggle_selection(terminal_id, domain=manager.TERMINAL)

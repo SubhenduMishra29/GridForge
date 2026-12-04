@@ -450,12 +450,17 @@ class SelectionProjectionCoordinator:
             self.clear_projection()
             return
         selected_identity = selected_ids[0]
-        if (
-            isinstance(selected_identity, tuple)
-            and len(selected_identity) == 2
-            and all(isinstance(value, str) and value.strip() for value in selected_identity)
+        if isinstance(selected_identity, tuple) and all(
+            isinstance(value, str) and value.strip() for value in selected_identity
         ):
-            self._project_equipment_terminal(selected_identity)
+            if len(selected_identity) == 2:
+                self._project_equipment_terminal(selected_identity)
+            elif len(selected_identity) == 3 and selected_identity[1] == "DRAFT_TERMINAL":
+                self._project_draft_terminal(selected_identity[0], selected_identity[2])
+            elif len(selected_identity) == 3 and selected_identity[1] == "DRAFT_BUS_ATTACHMENT":
+                self._project_draft_bus_attachment(selected_identity[0], selected_identity[2])
+            else:
+                self.clear_projection()
             return
         reader = getattr(self.application, "read_instrumentation_wiring", None)
         if not callable(reader):
@@ -611,6 +616,93 @@ class SelectionProjectionCoordinator:
             status="connected" if terminal.get("endpoint_id") is not None else "unconnected",
             identity_kind="equipment_terminal",
             attributes=terminal_attributes,
+        ))
+
+    def _project_draft_terminal(self, draft_id: str, terminal_role: str) -> None:
+        """Project a draft terminal using DraftNetwork identity, not a Core Terminal ID."""
+        if self.application is None:
+            self.clear_projection()
+            return
+        try:
+            snapshot = self.application.read_draft_network()
+        except (KeyError, RuntimeError, TypeError, ValueError, AttributeError):
+            self.clear_projection()
+            return
+        equipment = tuple(snapshot.get("equipment", ())) if isinstance(snapshot, Mapping) else ()
+        matches = tuple(
+            item for item in equipment
+            if isinstance(item, Mapping) and str(item.get("draft_id", "")) == draft_id
+        )
+        if len(matches) != 1:
+            self.clear_projection()
+            return
+        item = matches[0]
+        equipment_type = str(item.get("equipment_type", "")).strip().lower()
+        roles = tuple(str(role) for role in item.get("terminal_contract", ()))
+        if not equipment_type or roles.count(terminal_role) != 1:
+            self.clear_projection()
+            return
+        self._set_panel_target(ProjectionState(
+            object_id=draft_id,
+            display_type="DRAFT_EQUIPMENT_TERMINAL",
+            labels=(
+                f"Draft equipment: {draft_id}",
+                f"Equipment type: {equipment_type}",
+                f"Terminal role: {terminal_role}",
+                f"Draft terminal reference: {draft_id}:{terminal_role}",
+            ),
+            status="draft / uncommitted",
+            identity_kind="draft_terminal",
+            attributes={
+                "draft_id": draft_id,
+                "equipment_type": equipment_type,
+                "terminal_role": terminal_role,
+                "draft_terminal_reference": f"{draft_id}:{terminal_role}",
+                "read_only": True,
+            },
+        ))
+
+    def _project_draft_bus_attachment(self, draft_id: str, attachment_id: str) -> None:
+        """Project one draft Bus attachment without treating it as a Core Bus terminal."""
+        if self.application is None:
+            self.clear_projection()
+            return
+        try:
+            snapshot = self.application.read_draft_network()
+        except (KeyError, RuntimeError, TypeError, ValueError, AttributeError):
+            self.clear_projection()
+            return
+        equipment = tuple(snapshot.get("equipment", ())) if isinstance(snapshot, Mapping) else ()
+        matches = tuple(
+            item for item in equipment
+            if isinstance(item, Mapping)
+            and str(item.get("draft_id", "")) == draft_id
+            and str(item.get("equipment_type", "")).strip().lower() == "bus"
+        )
+        from ui.sld.bus_presentation import DEFAULT_SLD_BUS_PRESENTATION
+        valid_attachments = {
+            f"attachment-{index}"
+            for index in range(DEFAULT_SLD_BUS_PRESENTATION.attachment_count)
+        }
+        if len(matches) != 1 or attachment_id not in valid_attachments:
+            self.clear_projection()
+            return
+        self._set_panel_target(ProjectionState(
+            object_id=draft_id,
+            display_type="DRAFT_BUS_ATTACHMENT",
+            labels=(
+                f"Draft Bus: {draft_id}",
+                f"Attachment: {attachment_id}",
+                "Electrical attachment point (uncommitted)",
+            ),
+            status="draft / uncommitted",
+            identity_kind="draft_bus_attachment",
+            attributes={
+                "draft_id": draft_id,
+                "equipment_type": "bus",
+                "attachment_id": attachment_id,
+                "read_only": True,
+            },
         ))
 
     def _read_selected_draft(self, object_id: Any) -> Mapping[str, Any] | None:

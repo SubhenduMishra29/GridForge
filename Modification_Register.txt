@@ -12098,3 +12098,38 @@ Verification boundary:
 - Files fetched back from GitHub. Tests/imports, GUI click-through, selection
   lifecycle through wire creation, undo/redo and save/reopen were not run.
 - Issue #1482 remains OPEN pending acceptance.
+
+
+======================================================================
+GridForge V2 — DraftNetwork terminal and Bus attachment marker lifecycle
+Date: 2026-12-04
+Issue: #1401
+Branch: fix/1401-draft-equipment-terminal-markers
+
+Correction:
+- SymbolPreviewItem now creates presentation-only, selectable marker
+  children for every declared DraftNetwork equipment terminal and each
+  canonical draft Bus attachment point.
+- Marker anchors are obtained from the same SymbolDefinition/Bus
+  presentation anchor source used by SymbolPreviewItem.snap_points(); the
+  parent transform therefore carries rotation, mirroring, scale and movement.
+- Draft markers use stable DraftNetwork identity (draft_id + terminal role,
+  or draft_id + Bus attachment ID), retain equipment type and remain distinct
+  from committed Core Terminal identities.
+- Canvas hit metadata, ambiguity handling and SelectTool selection preserve
+  the typed draft endpoint identity.
+- SnapSystem provides exact draft terminal and draft Bus attachment resolution;
+  WireTool honors explicit marker hits and projects source/valid/invalid/
+  ambiguous feedback onto the matching draft marker.
+- Properties selection projects draft terminal/attachment details as read-only
+  DraftNetwork state; no Core terminal or topology is created from marker
+  geometry.
+- Added transformed-anchor, exact-snap, Bus-attachment and draft-inspector
+  regression source coverage.
+
+Verification boundary:
+- Source/test files committed and fetched back from GitHub. Tests/imports,
+  Qt GUI, draft wire creation, reconnect, undo/redo, draft-to-Core commit and
+  save/reopen were not executed. Marker decluttering and full zoom-mode
+  integration remain subject to GUI acceptance. Issue #1401 remains OPEN.
+- No CI workflow changes or runs.

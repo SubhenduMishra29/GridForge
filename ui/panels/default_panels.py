@@ -1962,7 +1962,7 @@ class PropertiesPanelWidget(QWidget):
         assert self._form_layout is not None
         self._form_layout.addRow(QLabel("Identity", self), QLabel(str(target.object_id), self))
         self._form_layout.addRow(QLabel("Type", self), QLabel(str(target.display_type), self))
-        if target.identity_kind in {"terminal_block", "terminal_point", "equipment_terminal"}:
+        if target.identity_kind in {"terminal_block", "terminal_point", "equipment_terminal", "draft_terminal", "draft_bus_attachment"}:
             status_text = "Read-only canonical inventory"
         else:
             status_text = "Draft" if target.identity_kind == "draft" else str(target.status or "Unknown")
@@ -1996,6 +1996,19 @@ class PropertiesPanelWidget(QWidget):
                 ("Conductor ID", target.attributes.get("conductor_id")),
                 ("Attached endpoint", target.attributes.get("endpoint_id")),
             )
+        elif target.identity_kind == "draft_terminal":
+            terminal_details = (
+                ("Draft ID", target.attributes.get("draft_id")),
+                ("Equipment type", target.attributes.get("equipment_type")),
+                ("Terminal role", target.attributes.get("terminal_role")),
+                ("Draft terminal reference", target.attributes.get("draft_terminal_reference")),
+            )
+        elif target.identity_kind == "draft_bus_attachment":
+            terminal_details = (
+                ("Draft Bus ID", target.attributes.get("draft_id")),
+                ("Equipment type", target.attributes.get("equipment_type")),
+                ("Bus attachment", target.attributes.get("attachment_id")),
+            )
         else:
             terminal_details = ()
         if terminal_details:
@@ -2016,7 +2029,7 @@ class PropertiesPanelWidget(QWidget):
                 )
         if target.connectivity_refs:
             self._form_layout.addRow(QLabel("Connections", self), QLabel(", ".join(map(str, target.connectivity_refs)), self))
-        if target.identity_kind not in {"terminal_block", "terminal_point", "equipment_terminal"}:
+        if target.identity_kind not in {"terminal_block", "terminal_point", "equipment_terminal", "draft_terminal", "draft_bus_attachment"}:
             unavailable_count = sum(not item.inspectable for item in target.engineering_parameters)
             self._form_layout.addRow(QLabel("Engineering Parameters", self), QLabel(
                 f"{len(target.engineering_parameters)} catalogue parameter(s); "
