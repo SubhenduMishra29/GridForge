@@ -70,3 +70,69 @@ def test_escape_cancels_reconnect_and_clears_preview():
     assert tool._reconnect_armed is False
     assert tool._reconnect_end is None
     assert cleared == [True]
+
+
+def test_reconnect_snap_honors_exact_draft_terminal_hit():
+    from types import SimpleNamespace
+
+    from ui.canvas.canvas_hit import CanvasHitTarget
+    from ui.core.qt import QPointF
+    from ui.core.snap_system import SnapType
+
+    hit = CanvasHitTarget.terminal(
+        ("draft-breaker-1", "DRAFT_TERMINAL", "A"),
+        "draft_equipment_terminal",
+        equipment_id="draft-breaker-1",
+        terminal_id="draft-breaker-1:A",
+        terminal_role="A",
+        draft_equipment_type="breaker",
+    )
+    calls = []
+    snap_result = SimpleNamespace(snap_type=SnapType.OBJECT)
+    snap_system = SimpleNamespace(
+        snap_draft_terminal=lambda *args, **kwargs: calls.append((args, kwargs)) or snap_result
+    )
+    tool = SelectTool.__new__(SelectTool)
+    tool._event_scene_position = lambda event: QPointF(10.0, 20.0)
+    tool._event_presentation_hit = lambda event: hit
+    tool.get_snap_system = lambda: snap_system
+    event = SimpleNamespace(endpoint_snap_tolerance_scene=8.0)
+
+    result = tool._reconnect_snap(event)
+
+    assert result is snap_result
+    assert calls[0][1]["draft_id"] == "draft-breaker-1"
+    assert calls[0][1]["equipment_type"] == "breaker"
+    assert calls[0][1]["terminal_role"] == "A"
+
+
+def test_reconnect_snap_honors_exact_draft_bus_attachment_hit():
+    from types import SimpleNamespace
+
+    from ui.canvas.canvas_hit import CanvasHitTarget
+    from ui.core.qt import QPointF
+    from ui.core.snap_system import SnapType
+
+    hit = CanvasHitTarget.terminal(
+        ("draft-bus-1", "DRAFT_BUS_ATTACHMENT", "attachment-0"),
+        "draft_bus_attachment",
+        equipment_id="draft-bus-1",
+        attachment_id="attachment-0",
+        draft_equipment_type="bus",
+    )
+    calls = []
+    snap_result = SimpleNamespace(snap_type=SnapType.OBJECT)
+    snap_system = SimpleNamespace(
+        snap_draft_bus_attachment=lambda *args, **kwargs: calls.append((args, kwargs)) or snap_result
+    )
+    tool = SelectTool.__new__(SelectTool)
+    tool._event_scene_position = lambda event: QPointF(10.0, 20.0)
+    tool._event_presentation_hit = lambda event: hit
+    tool.get_snap_system = lambda: snap_system
+    event = SimpleNamespace(endpoint_snap_tolerance_scene=8.0)
+
+    result = tool._reconnect_snap(event)
+
+    assert result is snap_result
+    assert calls[0][1]["draft_id"] == "draft-bus-1"
+    assert calls[0][1]["attachment_id"] == "attachment-0"
