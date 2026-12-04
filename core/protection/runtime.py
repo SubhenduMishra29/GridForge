@@ -79,7 +79,7 @@ class ProtectionRuntime:
         if element.input_channel_ids.get("voltage") != voltage_channel_id or element.input_channel_ids.get("current") != current_channel_id:
             raise ValueError("Directional snapshot channel IDs do not match configured element bindings.")
         polarization = element.settings.get("directional_polarization")
-        if not isinstance(polarization, Mapping) or polarization.get("schema") != 2:
+        if not isinstance(polarization, Mapping) or (not isinstance(polarization.get("schema"), int) or isinstance(polarization.get("schema"), bool) or polarization.get("schema") != 2):
             raise ValueError("ANSI 67 runtime requires a schema-2 directional characteristic contract; legacy phase-pair-only settings are not executable.")
         configured_current_phase = str(polarization.get("current_phase", "")).strip().upper()
         configured_voltage_pair = str(polarization.get("voltage_phase_pair", "")).strip().upper()
