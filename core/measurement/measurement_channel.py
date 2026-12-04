@@ -842,6 +842,11 @@ class MeasurementChannel:
 
             engineering_value =
                 raw_value * scale * polarity
+
+        For instrument-backed protection inputs, raw_value is already the
+        instrument-secondary quantity. CT/PT/CVT ratio and physical instrument
+        polarity belong to the producer; this property applies channel-level
+        calibration scale/polarity only.
         """
 
         return (
