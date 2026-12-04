@@ -589,7 +589,8 @@ class ProtectionInspector(QGroupBox):
 
     def _build_settings_editor(self, configuration: Any) -> None:
         self._clear_editor()
-        if not configuration.settings_editable or not configuration.settings:
+        is_ansi67 = str(configuration.function_code).strip().upper() == "67"
+        if not configuration.settings_editable or (not configuration.settings and not is_ansi67):
             self._editor_status.setText(
                 "No implemented typed settings contract is available for this function."
             )
@@ -620,6 +621,25 @@ class ProtectionInspector(QGroupBox):
                     control.setPlaceholderText("Enter text")
                 self._setting_controls[setting.key] = control
             self._editor_form.addRow(label, control)
+
+        if is_ansi67:
+            polarization = configuration.unmodeled_settings.get("directional_polarization", {})
+            if not isinstance(polarization, dict):
+                polarization = dict(polarization) if hasattr(polarization, "items") else {}
+            current_phase = QComboBox(self._editor_host)
+            current_phase.addItems(["A", "B", "C"])
+            configured_current = str(polarization.get("current_phase", "A")).upper()
+            if configured_current in {"A", "B", "C"}:
+                current_phase.setCurrentText(configured_current)
+            voltage_pair = QComboBox(self._editor_host)
+            voltage_pair.addItems(["AB", "BC", "CA"])
+            configured_pair = str(polarization.get("voltage_phase_pair", "BC")).upper()
+            if configured_pair in {"AB", "BC", "CA"}:
+                voltage_pair.setCurrentText(configured_pair)
+            self._setting_controls["__directional_current_phase"] = current_phase
+            self._setting_controls["__directional_voltage_phase_pair"] = voltage_pair
+            self._editor_form.addRow("ANSI 67 current phase", current_phase)
+            self._editor_form.addRow("ANSI 67 polarizing voltage pair", voltage_pair)
 
         # Curve options depend on the selected characteristic standard.
         for setting in configuration.settings:
@@ -746,6 +766,15 @@ class ProtectionInspector(QGroupBox):
                 updates[setting.key] = numeric_value
             else:
                 updates[setting.key] = value
+
+        current_phase_control = self._setting_controls.get("__directional_current_phase")
+        voltage_pair_control = self._setting_controls.get("__directional_voltage_phase_pair")
+        if isinstance(current_phase_control, QComboBox) and isinstance(voltage_pair_control, QComboBox):
+            updates["directional_polarization"] = {
+                "schema": 1,
+                "current_phase": current_phase_control.currentText(),
+                "voltage_phase_pair": voltage_pair_control.currentText(),
+            }
 
         try:
             result = self._application.update_protection_function_settings(
