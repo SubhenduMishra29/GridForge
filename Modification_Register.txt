@@ -1,3 +1,38 @@
+GridForge V2 — CT/PT physical reference-basis consistency hardening
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- Updated calculated-study CT terminal-current and branch-current sample
+  adapters to include physical CT polarity and primary-side identity in
+  provenance and in the versioned CT_SECONDARY_A:v2 reference-basis ID.
+- The physical-conductor adapter already used the same v2 basis format.
+  All three calculated-study CT conversion paths now identify CT ID, channel,
+  ratio, physical polarity, measured primary side and positive-current
+  direction consistently.
+- Application scenario acquisition now rejects missing/mismatched physical
+  CT polarity or primary-side provenance and reconstructs the exact expected
+  reference-basis ID from the active canonical CT, channel, ratio and side.
+  Directional scenario inputs require the v2 CT basis.
+- Live directional snapshot issuance now incorporates source instrument
+  polarity, ratio and PT phase displacement into the reference-basis identity.
+  DirectionalRelay recomputes those identities at its boundary and rejects a
+  source-instrument or channel-reference change after snapshot issuance.
+
+Limitations:
+- This establishes reference identity and stale-state rejection; it does not
+  prove field CT/PT wiring, polarity marks, vector-group compensation, or
+  standardized ANSI 67 torque-characteristic correctness.
+- Calculated scenario and live acquisition paths still require focused
+  numerical and GUI acceptance.
+
+Verification:
+- GitHub fetch-back and static structural review only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+======================================================================
+
 GridForge V2 — ANSI 67 90-degree cross-phase polarization mapping
 Date: 2026-12-04
 Issue: #839
