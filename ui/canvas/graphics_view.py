@@ -41,7 +41,7 @@ from dataclasses import replace
 from time import perf_counter
 from typing import Any, Optional
 
-from ui.core.qt import QAction, QBrush, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGraphicsScene, QGraphicsView, QMenu, QPainter, QPointF, QRectF, Qt, Signal, QHBoxLayout, QToolButton, QWidget, QLabel
+from ui.core.qt import QAction, QBrush, QComboBox, QDialog, QDialogButtonBox, QEvent, QFormLayout, QGraphicsScene, QGraphicsView, QMenu, QPainter, QPointF, QRectF, Qt, Signal, QHBoxLayout, QToolButton, QWidget, QLabel
 from ui.styling.presentation_style import token_color
 from ui.canvas.interaction_manager import InteractionManager
 from ui.canvas.navigation_controller import NavigationController
