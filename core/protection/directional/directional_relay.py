@@ -659,6 +659,48 @@ class DirectionalRelay(RelayBase):
         current_channel = getattr(current_input, "channel", None)
         if voltage_channel is None or current_channel is None:
             raise ValueError("Directional relay inputs do not expose their authoritative MeasurementChannels.")
+
+        def current_reference_basis(channel):
+            source = getattr(channel, "source", None)
+            source_id = getattr(source, "id", None)
+            source_terminal = getattr(channel, "source_terminal", None)
+            secondary_terminal = getattr(channel, "secondary_terminal", None)
+            source_role = getattr(source_terminal, "terminal_role", None)
+            return_role = getattr(secondary_terminal, "terminal_role", None)
+            phase = str(getattr(getattr(channel, "phase", None), "value", getattr(channel, "phase", ""))).strip().upper()
+            unit = str(getattr(channel, "unit", "")).strip()
+            channel_id = str(getattr(channel, "id", "")).strip()
+            scale = float(getattr(channel, "scale"))
+            channel_polarity = float(getattr(channel, "polarity"))
+            source_polarity = getattr(getattr(source, "polarity", None), "value", getattr(source, "polarity", None))
+            source_ratio = getattr(source, "ratio", None)
+            source_phase_displacement = getattr(source, "phase_displacement_deg", None)
+            if source_ratio is not None:
+                source_ratio = float(source_ratio)
+                if not math.isfinite(source_ratio) or source_ratio <= 0.0:
+                    raise ValueError("Directional source instrument ratio is invalid.")
+            if source_phase_displacement is not None:
+                source_phase_displacement = float(source_phase_displacement)
+                if not math.isfinite(source_phase_displacement):
+                    raise ValueError("Directional source phase displacement is invalid.")
+            if not all(isinstance(item, str) and item.strip() for item in (source_id, source_role, phase, unit, channel_id)):
+                raise ValueError("Directional bound channel has an incomplete reference basis.")
+            if not math.isfinite(scale) or not math.isfinite(channel_polarity):
+                raise ValueError("Directional bound channel scale/polarity is invalid.")
+            if secondary_terminal is not None and (not isinstance(return_role, str) or not return_role.strip()):
+                raise ValueError("Directional voltage channel has an incomplete return-terminal reference.")
+            return "|".join((
+                str(source_id), channel_id, str(source_role), str(return_role or ""),
+                phase, unit, format(scale, ".17g"), format(channel_polarity, ".17g"),
+                str(source_polarity or ""), "" if source_ratio is None else format(source_ratio, ".17g"),
+                "" if source_phase_displacement is None else format(source_phase_displacement, ".17g"),
+            ))
+
+        if (
+            current_reference_basis(voltage_channel) != snapshot.voltage_reference_basis_id
+            or current_reference_basis(current_channel) != snapshot.current_reference_basis_id
+        ):
+            raise ValueError("Directional instrument polarity, ratio, channel scaling or terminal reference changed after snapshot issuance.")
         if getattr(voltage_input, "channel_id", None) != snapshot.voltage_channel_id or getattr(current_input, "channel_id", None) != snapshot.current_channel_id:
             raise ValueError("Directional snapshot channel bindings do not match this relay element.")
         actual_voltage_pair = str(getattr(getattr(voltage_channel, "phase", None), "value", getattr(voltage_channel, "phase", ""))).strip().upper()
