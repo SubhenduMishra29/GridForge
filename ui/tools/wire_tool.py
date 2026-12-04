@@ -263,28 +263,41 @@ class WireTool(ToolBase):
                 # Never let nearest-point ordering silently resolve a pointer
                 # hit that the canvas has already identified as ambiguous.
                 return None
-            if (
-                presentation_hit.kind is CanvasHitKind.TERMINAL
-                and presentation_hit.terminal_kind == "equipment_terminal"
-            ):
-                exact_snap = getattr(snap_system, "snap_equipment_terminal", None)
-                if not callable(exact_snap):
-                    raise TypeError(
-                        "SnapSystem must resolve an explicitly selected equipment terminal."
+                if presentation_hit.kind is CanvasHitKind.TERMINAL:
+                tolerance = getattr(event, "endpoint_snap_tolerance_scene", None)
+                if presentation_hit.terminal_kind == "equipment_terminal":
+                    exact_snap = getattr(snap_system, "snap_equipment_terminal", None)
+                    if not callable(exact_snap):
+                        raise TypeError("SnapSystem must resolve an explicitly selected equipment terminal.")
+                    return exact_snap(
+                        scene_position,
+                        equipment_id=presentation_hit.equipment_id,
+                        terminal_role=presentation_hit.terminal_role,
+                        terminal_id=presentation_hit.terminal_id,
+                        object_tolerance=tolerance,
                     )
-                # Honor the exact canonical terminal chosen by the user.
-                # terminal_id is only a consistency check at the presentation
-                # boundary; EndpointIdentityAdapter still emits equipment_id
-                # + terminal_role as the electrical identity.
-                return exact_snap(
-                    scene_position,
-                    equipment_id=presentation_hit.equipment_id,
-                    terminal_role=presentation_hit.terminal_role,
-                    terminal_id=presentation_hit.terminal_id,
-                    object_tolerance=getattr(
-                        event, "endpoint_snap_tolerance_scene", None
-                    ),
-                )
+                if presentation_hit.terminal_kind == "draft_equipment_terminal":
+                    exact_snap = getattr(snap_system, "snap_draft_terminal", None)
+                    if not callable(exact_snap):
+                        raise TypeError("SnapSystem must resolve an explicitly selected draft terminal.")
+                    return exact_snap(
+                        scene_position,
+                        draft_id=presentation_hit.equipment_id,
+                        equipment_type=presentation_hit.draft_equipment_type,
+                        terminal_role=presentation_hit.terminal_role,
+                        terminal_id=presentation_hit.terminal_id,
+                        object_tolerance=tolerance,
+                    )
+                if presentation_hit.terminal_kind == "draft_bus_attachment":
+                    exact_snap = getattr(snap_system, "snap_draft_bus_attachment", None)
+                    if not callable(exact_snap):
+                        raise TypeError("SnapSystem must resolve an explicitly selected draft Bus attachment.")
+                    return exact_snap(
+                        scene_position,
+                        draft_id=presentation_hit.equipment_id,
+                        attachment_id=presentation_hit.attachment_id,
+                        object_tolerance=tolerance,
+                    )
         snap = getattr(snap_system, "snap", None)
         if not callable(snap):
             raise TypeError("SnapSystem must provide snap().")
@@ -554,6 +567,11 @@ class WireTool(ToolBase):
         terminal_role = getattr(snap_result, "terminal_name", None)
         if getattr(snap_result, "draft_id", None) is not None:
             object_id = getattr(snap_result, "draft_id", None)
+            if str(getattr(snap_result, "draft_equipment_type", "")).strip().lower() == "bus":
+                attachment_id = getattr(snap_result, "attachment_id", None)
+                if object_id is None or not isinstance(attachment_id, str) or not attachment_id:
+                    return None
+                return str(object_id).strip(), f"BUS_ATTACHMENT:{attachment_id}"
             terminal_role = getattr(snap_result, "draft_terminal_role", None)
         if object_id is None or terminal_role is None:
             return None
@@ -577,9 +595,23 @@ class WireTool(ToolBase):
             if not callable(items_getter):
                 return ()
             equipment_id, terminal_role = identity
+            if terminal_role.startswith("BUS_ATTACHMENT:"):
+                attachment_id = terminal_role.split(":", 1)[1]
+                return tuple(
+                    item for item in items_getter()
+                    if getattr(item, "terminal_selection_kind", None) == "draft_bus_attachment"
+                    and str(getattr(item, "draft_id", "")) == equipment_id
+                    and str(getattr(item, "attachment_id", "")) == attachment_id
+                )
+            expected_kind = "draft_equipment_terminal" if any(
+                getattr(item, "terminal_selection_kind", None) == "draft_equipment_terminal"
+                and str(getattr(item, "draft_id", "")) == equipment_id
+                and str(getattr(item, "terminal_role", "")) == terminal_role
+                for item in items_getter()
+            ) else "equipment_terminal"
             return tuple(
                 item for item in items_getter()
-                if getattr(item, "terminal_selection_kind", None) == "equipment_terminal"
+                if getattr(item, "terminal_selection_kind", None) == expected_kind
                 and str(getattr(item, "equipment_id", "")) == equipment_id
                 and str(getattr(item, "terminal_role", "")) == terminal_role
             )
