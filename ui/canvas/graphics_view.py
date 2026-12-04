@@ -419,6 +419,97 @@ class GraphicsView(QGraphicsView):
             return None, None
         return node, item
 
+    def _selected_draft_equipment(self):
+        """Resolve exactly one selected DraftNetwork equipment item in the active document."""
+        if self.tool_manager is None:
+            return None
+        application = getattr(self.controller, "application", None)
+        presentation = getattr(application, "presentation", None)
+        document_id = getattr(presentation, "document_id", None)
+        document = getattr(self.sld_controller, "active_document", None)
+        if (
+            application is None
+            or not isinstance(document_id, str)
+            or not document_id.strip()
+            or document is None
+            or getattr(document, "document_id", document_id) != document_id
+            or getattr(document, "model", None) is not getattr(presentation, "model", None)
+        ):
+            return None
+        manager = getattr(self.tool_manager, "selection_manager", None)
+        if manager is None:
+            return None
+        selected = tuple(manager.get_selected_ids(domain=getattr(manager, "NODE", "node")))
+        if len(selected) != 1:
+            return None
+        draft_id = str(selected[0])
+        reader = getattr(application, "read_draft_network", None)
+        if not callable(reader):
+            return None
+        snapshot = reader(document_id=document_id)
+        if not isinstance(snapshot, dict):
+            return None
+        equipment = next((
+            item for item in snapshot.get("equipment", ())
+            if isinstance(item, dict) and str(item.get("draft_id", "")) == draft_id
+        ), None)
+        if equipment is None:
+            return None
+        candidates = manager.get_items_for_ids((draft_id,), scene=self._scene)
+        item = next((
+            candidate for candidate in candidates
+            if str(getattr(candidate, "object_id", "")) == draft_id
+            and callable(getattr(candidate, "mapRectToScene", None))
+            and callable(getattr(candidate, "boundingRect", None))
+        ), None)
+        if item is None:
+            return None
+        return draft_id, equipment, item
+
+    def _rotate_selected_draft_equipment(self, operation: str) -> bool:
+        """Persist DraftNetwork symbol rotation through its Application command."""
+        resolved = self._selected_draft_equipment()
+        if resolved is None:
+            return False
+        draft_id, equipment, _item = resolved
+        presentation = dict(equipment.get("presentation", {}))
+        raw_rotation = presentation.get("rotation", presentation.get("orientation", 0.0))
+        if isinstance(raw_rotation, bool) or not isinstance(raw_rotation, (int, float)):
+            self.controller.show_status_message("Draft equipment rotation rejected: invalid current orientation.")
+            return False
+        rotation = float(raw_rotation)
+        if not math.isfinite(rotation):
+            self.controller.show_status_message("Draft equipment rotation rejected: non-finite current orientation.")
+            return False
+        if operation == "rotate_ccw":
+            rotation = (rotation - 90.0) % 360.0
+        elif operation == "rotate_cw":
+            rotation = (rotation + 90.0) % 360.0
+        else:
+            return False
+        presentation["rotation"] = rotation
+        application = getattr(self.controller, "application", None)
+        document_id = getattr(getattr(application, "presentation", None), "document_id", None)
+        try:
+            from core.application.commands.draft_commands import UpdateDraftEquipmentCommand
+            result = application.execute(UpdateDraftEquipmentCommand(
+                draft_id=draft_id,
+                changes={"presentation": presentation},
+                document_id=document_id,
+            ))
+        except (KeyError, RuntimeError, TypeError, ValueError) as exc:
+            self.controller.show_status_message(f"Draft equipment rotation rejected: {exc}")
+            return False
+        if not getattr(result, "success", False):
+            self.controller.show_status_message(
+                "Draft equipment rotation rejected: "
+                + str(getattr(result, "message", "Application command failed."))
+            )
+            return False
+        self.controller.show_status_message(f"Draft equipment orientation: {rotation:g}°")
+        self._refresh_contextual_tool_strip()
+        return True
+
     def _rotation_selection_mode(self) -> str | None:
         """Return single/group only for a complete, active-document symbol selection."""
         if self.sld_controller is None or self.tool_manager is None:
@@ -435,7 +526,9 @@ class GraphicsView(QGraphicsView):
         selected_ids = tuple(selection_manager.get_selected_ids(domain=node_domain))
         if len(selected_ids) == 1:
             node, item = self._selected_presentation_node()
-            return "single" if node is not None and item is not None else None
+            if node is not None and item is not None:
+                return "single"
+            return "draft_single" if self._selected_draft_equipment() is not None else None
         if len(selected_ids) < 2:
             return None
         select_tool = (
@@ -474,7 +567,7 @@ class GraphicsView(QGraphicsView):
         ):
             raise ValueError("Selection rotation must be exactly +90 or -90 degrees.")
         mode = self._rotation_selection_mode()
-        if mode == "single":
+        if mode in {"single", "draft_single"}:
             operation = "rotate_cw" if rotation_degrees > 0 else "rotate_ccw"
             return bool(self._apply_contextual_symbol_action(operation))
         if mode == "group" and not single_symbol_only:
@@ -504,13 +597,21 @@ class GraphicsView(QGraphicsView):
             else None
         )
         group_mode = rotation_mode == "group"
-        for button in self._single_symbol_buttons:
-            button.setVisible(not group_mode)
+        draft_single_mode = rotation_mode == "draft_single"
+        for index, button in enumerate(self._single_symbol_buttons):
+            button.setVisible(not group_mode and (not draft_single_mode or index < 2))
         for button in self._group_transform_buttons:
             button.setVisible(group_mode)
-        self._annotation_quadrant_button.setVisible(not group_mode)
+        self._annotation_quadrant_button.setVisible(not group_mode and not draft_single_mode)
 
-        if group_mode:
+        if draft_single_mode:
+            resolved = self._selected_draft_equipment()
+            if resolved is None:
+                self._contextual_strip.hide()
+                return
+            _draft_id, _equipment, item = resolved
+            scene_bounds = item.mapRectToScene(item.boundingRect())
+        elif group_mode:
             selected = select_tool.selected_transform_nodes()
             active_model = getattr(document, "model", None)
             application = getattr(self.controller, "application", None)
@@ -661,6 +762,13 @@ class GraphicsView(QGraphicsView):
 
         if self.sld_controller is None:
             self.controller.show_status_message("Contextual SLD editing is not bound to the active document.")
+            return False
+        if self._selected_draft_equipment() is not None:
+            if operation in {"rotate_ccw", "rotate_cw"}:
+                return self._rotate_selected_draft_equipment(operation)
+            self.controller.show_status_message(
+                "Draft equipment currently supports rotation only; mirror editing is not enabled."
+            )
             return False
         node, item = self._selected_presentation_node()
         if node is None or item is None:
