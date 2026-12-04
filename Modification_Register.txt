@@ -12069,3 +12069,32 @@ Verification:
   were applied on the branch; rerun pending in CI run #5122.
 - Runtime GUI click-through remains outstanding. Issue #1482 remains OPEN
   until the focused tests and GUI verification pass and PR #1490 is merged.
+
+
+======================================================================
+GridForge V2 — Reconcile electrical terminal inspector against current main
+Date: 2026-12-04
+Issue: #1482
+Branch: reconcile/1482-equipment-terminal-inspector-on-current-main
+
+Correction:
+- Reconciled the inspector projection branch onto current main without its
+  unrelated targeted-remediation CI workflow edit.
+- Application read models expose a detached canonical terminal inventory
+  separately from engineering parameters, including terminal ID, role,
+  attached endpoint and available phase/conductor metadata.
+- SelectionProjectionCoordinator resolves the canonical (equipment_id,
+  terminal_role) identity through read_network/read_element, requires one
+  owner and exactly one matching role, and fails closed for stale/ambiguous
+  identities.
+- Properties panel displays terminal details read-only and does not redirect
+  equipment editing or mutate topology.
+- Added regression coverage for successful projection, duplicate-role
+  ambiguity, stale equipment owner and missing selected role.
+
+Verification boundary:
+- New branch is based on current main (0 commits behind); six source/test files
+  and the modification register are included. No CI workflow was copied.
+- Files fetched back from GitHub. Tests/imports, GUI click-through, selection
+  lifecycle through wire creation, undo/redo and save/reopen were not run.
+- Issue #1482 remains OPEN pending acceptance.
