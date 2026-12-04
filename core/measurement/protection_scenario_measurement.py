@@ -9,7 +9,7 @@ basis identity.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from math import isfinite, sqrt
+from math import cos, isfinite, radians, sin, sqrt
 from types import MappingProxyType
 from typing import Any, Mapping
 
@@ -164,16 +164,22 @@ class ProtectionScenarioMeasurementAdapter:
         phase_name, canonical_roles = pairs[frozenset((role_a, role_b))]
         if binding.phase_or_sequence.strip().upper() != phase_name or getattr(channel.phase, "value", channel.phase) != phase_name:
             raise ValueError("Binding and channel phase must match the PT/CVT primary conductor pair.")
+        phase_displacement_deg = 0.0
         if instrument_type == "PT":
-            displacement = float(getattr(instrument, "phase_displacement_deg", 0.0))
-            if not isfinite(displacement) or abs(displacement) > 1e-9:
-                raise ValueError("Non-zero PT phase displacement is refused until its correction sign convention is defined.")
+            phase_displacement_deg = float(getattr(instrument, "phase_displacement_deg"))
+            if not isfinite(phase_displacement_deg):
+                raise ValueError("PT phase displacement must be finite.")
+            # Canonical PT convention: signed delta is the physical secondary
+            # phasor angle relative to the ideal ratio-scaled primary phasor.
+            # The producer models that physical output; it does not remove it.
+            phase_factor = complex(cos(radians(phase_displacement_deg)), sin(radians(phase_displacement_deg)))
             polarity_sign = 1.0
         else:
             polarity = getattr(getattr(instrument, "polarity", None), "value", getattr(instrument, "polarity", None))
             if polarity not in {"NORMAL", "REVERSED"}:
                 raise ValueError(f"Unsupported CVT polarity {polarity!r}.")
             polarity_sign = 1.0 if polarity == "NORMAL" else -1.0
+            phase_factor = 1.0 + 0.0j
 
         status = getattr(result.values.get("sequence_bus_voltage_status"), "value", result.values.get("sequence_bus_voltage_status"))
         records, bases = result.values.get("sequence_bus_voltages_pu"), result.provenance.get("bus_voltage_bases_kv")
@@ -204,10 +210,10 @@ class ProtectionScenarioMeasurementAdapter:
             return pu*(float(base)*1000.0/sqrt(3.0))
         primary=phase_v(bus_a,role_a)-phase_v(bus_b,role_b)
         if (role_a,role_b)!=canonical_roles: primary=-primary
-        secondary=primary/ratio*polarity_sign
+        secondary=primary/ratio*polarity_sign*phase_factor
         if abs(secondary)<=0: raise ValueError("Zero PT/CVT phasor cannot provide directional polarization.")
-        basis=f"PTCVT_SECONDARY_V:v1:{instrument_id}:{phase_name}:{ratio:.12g}:{polarity_sign:+.0f}:{frame_id}"
-        provenance={"project_id":result.provenance.get("project_id"),"activation_generation":result.provenance.get("activation_generation"),"topology_revision":result.provenance.get("topology_revision"),"fault_bus_id":result.fault_bus_id,"fault_type":getattr(result.fault_type,"value",result.fault_type),"sequence_bus_voltage_status":status,"primary_a_bus_id":bus_a,"primary_b_bus_id":bus_b,"primary_a_conductor_role":role_a,"primary_b_conductor_role":role_b,"primary_connection_arrangement":association.primary_connection_arrangement,"voltage_base_a_kv":bases.get(bus_a),"voltage_base_b_kv":bases.get(bus_b),"instrument_ratio":ratio,"polarity_sign":polarity_sign,"phase_displacement_deg":getattr(instrument,"phase_displacement_deg",None),"association_topology_revision":association.topology_revision,"primary_phasor_v":primary,"voltage_units":"V","voltage_basis":"RMS_PHASE_TO_PHASE"}
+        basis=f"PTCVT_SECONDARY_V:v1:{instrument_id}:{phase_name}:{ratio:.12g}:{polarity_sign:+.0f}:{phase_displacement_deg:.12g}:{frame_id}"
+        provenance={"project_id":result.provenance.get("project_id"),"activation_generation":result.provenance.get("activation_generation"),"topology_revision":result.provenance.get("topology_revision"),"fault_bus_id":result.fault_bus_id,"fault_type":getattr(result.fault_type,"value",result.fault_type),"sequence_bus_voltage_status":status,"primary_a_bus_id":bus_a,"primary_b_bus_id":bus_b,"primary_a_conductor_role":role_a,"primary_b_conductor_role":role_b,"primary_connection_arrangement":association.primary_connection_arrangement,"voltage_base_a_kv":bases.get(bus_a),"voltage_base_b_kv":bases.get(bus_b),"instrument_ratio":ratio,"polarity_sign":polarity_sign,"phase_displacement_deg":phase_displacement_deg,"phase_displacement_convention":"SIGNED_SECONDARY_RELATIVE_TO_IDEAL_PRIMARY","phase_factor":phase_factor,"association_topology_revision":association.topology_revision,"primary_phasor_v":primary,"voltage_units":"V","voltage_basis":"RMS_PHASE_TO_PHASE"}
         return ProtectionScenarioVoltagePhasorSample(scenario_id=scenario_id,binding_id=binding.binding_id,protection_element_id=binding.protection_element_id,relay_input_id=binding.relay_input_id,channel_id=channel.id,instrument_id=instrument_id,quantity_key="sequence_bus_voltages_pu",phase_or_sequence=phase_name,value=secondary,unit="V",reference_basis_id=basis,acquisition_frame_id=frame_id,provenance=provenance)
 
     def __init__(self, generation: MeasurementGeneration | None = None) -> None:
