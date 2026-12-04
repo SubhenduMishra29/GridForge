@@ -169,7 +169,12 @@ class DraftCommandHandlers:
             raise RuntimeError(
                 "Draft reconnect rejected because the captured project activation generation is stale."
             )
-        end = str(payload["end"])
+        end = str(payload.get("end", ""))
+        if end not in {"source", "target"}:
+            raise ValueError("Draft reconnect end must be 'source' or 'target'.")
+        old_endpoint = current.source if end == "source" else current.target
+        if replacement_endpoint == old_endpoint:
+            raise ValueError("Draft reconnect replacement endpoint must differ from the existing endpoint.")
         source = replacement_endpoint if end == "source" else current.source
         target = replacement_endpoint if end == "target" else current.target
         candidate = DraftConnection(
@@ -178,7 +183,7 @@ class DraftCommandHandlers:
             target=target,
             connection_kind=current.connection_kind,
             route=dict(current.route),
-            validation_state=dict(current.validation_state),
+            validation_state={},
             layer_id=current.layer_id,
         )
         network = getattr(context, "network", None)
