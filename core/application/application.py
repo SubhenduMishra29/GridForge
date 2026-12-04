@@ -3232,11 +3232,20 @@ class Application:
                 elif (
                     not current_snapshot.get("acquisition_frame_id")
                     or current_snapshot.get("acquisition_frame_id") != voltage_snapshot.get("acquisition_frame_id")
-                    or not voltage_snapshot.get("reference_basis_id")
-                    or not str(voltage_snapshot.get("reference_basis_id")).startswith("PTCVT_SECONDARY_V:v1:")
+                    or not str(current_snapshot.get("reference_basis_id", "")).startswith("CT_SECONDARY_A:")
+                    or not str(voltage_snapshot.get("reference_basis_id", "")).startswith("PTCVT_SECONDARY_V:v1:")
                 ):
                     diagnostics.append(
-                        f"scenario={scenario_id!r}, element={element_configuration.element_id!r}: ANSI 67 current/voltage samples do not share one acquisition frame or the voltage reference basis is missing."
+                        f"scenario={scenario_id!r}, element={element_configuration.element_id!r}: ANSI 67 current/voltage samples do not share one acquisition frame or both instrument reference bases are not explicit."
+                    )
+                else:
+                    # The current ANSI 67 function has no persisted polarizing
+                    # phase-pair convention (for example, Ia with a declared
+                    # Vbc/Vca/Vab scheme). Matching scenario frames alone do
+                    # not establish a valid vector relationship. Do not infer
+                    # a cross-phase mapping from channel names or topology.
+                    diagnostics.append(
+                        f"scenario={scenario_id!r}, element={element_configuration.element_id!r}: ANSI 67 directional evaluation is blocked until the project configuration persists an explicit current-phase to PT/CVT polarizing-voltage phase-pair convention."
                     )
             snapshots_by_element[element_configuration.element_id] = MappingProxyType(element_snapshots)
 
