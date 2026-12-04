@@ -3280,9 +3280,25 @@ class Application:
                     )
                 else:
                     polarization = element_configuration.settings.get("directional_polarization")
-                    if not isinstance(polarization, Mapping) or set(polarization) != {"schema", "current_phase", "voltage_phase_pair"} or polarization.get("schema") != 1:
+                    if (
+                        not isinstance(polarization, Mapping)
+                        or set(polarization) != {
+                            "schema", "current_phase", "voltage_phase_pair",
+                            "characteristic", "forward_angle_deg", "operating_tolerance_deg",
+                        }
+                        or polarization.get("schema") != 2
+                        or polarization.get("characteristic") != "PHASE_ANGLE_COMPARATOR"
+                        or isinstance(polarization.get("forward_angle_deg"), bool)
+                        or not isinstance(polarization.get("forward_angle_deg"), (int, float))
+                        or not math.isfinite(float(polarization.get("forward_angle_deg")))
+                        or not -180.0 <= float(polarization.get("forward_angle_deg")) < 180.0
+                        or isinstance(polarization.get("operating_tolerance_deg"), bool)
+                        or not isinstance(polarization.get("operating_tolerance_deg"), (int, float))
+                        or not math.isfinite(float(polarization.get("operating_tolerance_deg")))
+                        or not 0.0 < float(polarization.get("operating_tolerance_deg")) < 90.0
+                    ):
                         diagnostics.append(
-                            f"scenario={scenario_id!r}, element={element_configuration.element_id!r}: ANSI 67 requires a persisted schema-1 current-phase to PT/CVT voltage-pair convention."
+                            f"scenario={scenario_id!r}, element={element_configuration.element_id!r}: ANSI 67 requires a complete schema-2 directional characteristic; phase-pair-only legacy settings are refused."
                         )
                     elif (
                         current_snapshot.get("phase_or_sequence") != polarization.get("current_phase")
