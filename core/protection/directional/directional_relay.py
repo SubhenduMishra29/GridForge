@@ -674,8 +674,11 @@ class DirectionalRelay(RelayBase):
             and 0.0 < snapshot.operating_tolerance_deg < 90.0
         ):
             raise ValueError("Sealed ANSI 67 directional characteristic settings are invalid.")
-        if snapshot.current_phase not in {"A", "B", "C"} or snapshot.voltage_phase_pair not in {"AB", "BC", "CA"}:
-            raise ValueError("ANSI 67 snapshot requires a phase current and line-to-line polarizing voltage pair.")
+        if (
+            snapshot.current_phase not in {"A", "B", "C"}
+            or snapshot.voltage_phase_pair != {"A": "BC", "B": "CA", "C": "AB"}.get(snapshot.current_phase)
+        ):
+            raise ValueError("ANSI 67 snapshot violates the supported 90-degree cross-phase mapping A-BC, B-CA, C-AB.")
         if getattr(voltage_input, "channel_id", None) != snapshot.voltage_channel_id or getattr(current_input, "channel_id", None) != snapshot.current_channel_id:
             raise ValueError("Directional snapshot channel bindings do not match this relay element.")
         if getattr(voltage_input, "sample_sequence", None) != snapshot.voltage_sample_sequence or getattr(current_input, "sample_sequence", None) != snapshot.current_sample_sequence:
