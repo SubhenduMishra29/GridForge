@@ -1,3 +1,33 @@
+GridForge V2 — Calculated-study PT/CVT active reference validation
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- Application scenario acquisition now reads the active canonical PT phase
+  displacement or CVT NORMAL/REVERSED polarity and rejects unsupported or
+  non-finite instrument settings.
+- Detached voltage sample provenance must carry the declared signed secondary
+  displacement convention and match the active PT/CVT polarity and phase
+  displacement.
+- Application reconstructs the exact PTCVT_SECONDARY_V:v1 basis ID from the
+  active instrument identity, selected voltage phase pair, ratio, polarity
+  sign, displacement and acquisition-frame ID; stale or altered samples are
+  rejected before protection evaluation.
+
+Limitations:
+- The signed PT displacement convention remains subject to nameplate and
+  calibration confirmation. This validation establishes consistency with
+  the configured model, not field polarity or vector-group correctness.
+- CVT transient/ferroresonance compensation and standardized ANSI 67
+  characteristic acceptance remain outside this correction.
+
+Verification:
+- GitHub fetch-back and static structural review only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+======================================================================
+
 GridForge V2 — CT/PT physical reference-basis consistency hardening
 Date: 2026-12-04
 Issue: #839
