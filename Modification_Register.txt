@@ -11147,3 +11147,10 @@ Verification boundary:
 - Source signature and call-site inspected; correction committed to main.
 - CI/runtime verification is pending. No persistence or SLD acceptance is
   claimed until the affected regression suites pass.
+
+
+[2026-12-04] SLD Bus–Breaker–Bus endpoint snap priority
+- Corrected SnapSystem candidate resolution to compare all in-tolerance canonical endpoint candidates by scene-space distance instead of unconditionally preferring a clicked equipment-symbol shape over a closer Bus attachment.
+- Kept nearest-terminal symbol-body selection as a fallback only when no registered endpoint candidate is within tolerance; Bus attachment tie behavior remains deterministic per Bus.
+- Updated wire endpoint hit-testing regression coverage for an overlapping breaker shape and closer Bus attachment; also corrected the test helper invocation in the same focused test module.
+- Verification boundary: source edits and fetch-back only. No tests, imports, GUI gesture, Core commit, topology, undo/redo, save/reopen or CI were executed.
