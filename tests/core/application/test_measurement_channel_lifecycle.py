@@ -116,9 +116,6 @@ def test_live_pt_source_withdrawal_is_rejected_before_sample_publication():
 
 def test_legacy_pt_voltage_channel_definition_migrates_complementary_secondary_terminal(monkeypatch):
     from core.application.services import measurement_channel_service as service_module
-    from core.application.services.measurement_channel_service import MeasurementChannelService
-    from core.model import PT, EndpointReference, EquipmentType
-    from core.network import Network
     from core.measurement.measurement_channel import MeasurementSignalType
 
     network = Network()
@@ -150,6 +147,6 @@ def test_legacy_pt_voltage_channel_definition_migrates_complementary_secondary_t
     )
 
     assert channel.source_terminal.terminal_role == "secondary_a"
+    assert channel.secondary_terminal is not None
     assert channel.secondary_terminal.equipment_id == instrument.id
     assert channel.secondary_terminal.terminal_role == "secondary_b"
-    assert channel.secondary_terminal is not None
