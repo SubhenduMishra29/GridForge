@@ -1,3 +1,36 @@
+GridForge V2 — SLD Inspector Branch Replacement Workflow
+Date: 2026-12-04
+Branch: sld/interactive-reconnect-foundation
+PR: #1487
+
+Implemented:
+- Added SLDController.replace_selected_branch_model(), accepting only an
+  existing selected LINE/CABLE SLD connection and the opposite target type.
+  It derives canonical FROM/TO EndpointReferences from the SLD connection,
+  dispatches ReplaceBranchModelCommand through Application and refreshes the
+  presentation after successful commit.
+- Bound the Properties Inspector's existing SLD selection runtime to a
+  branch-specific parameter form. A single selected Line exposes target Cable
+  length (km), positive-sequence R (ohm/km) and X (ohm/km); a single selected
+  Cable exposes target Line R/X (ohm). The target type is explicit.
+- Commit is a separate user action after reviewing the displayed parameter
+  values. No existing impedance/length data is silently converted.
+- Invalid selection, unsupported connection kind, stale endpoints and
+  invalid engineering parameters fail through the controller/Application
+  validation path. Inspector reports rejection without claiming success.
+- Uses the existing SLD selection and annotation refresh lifecycle; no
+  independent selection state was introduced.
+
+Limitations:
+- The Inspector form is a target-model parameter review, not a graphical
+  route preview. Route geometry is retained by the SLD reconciliation path.
+- Target model forms currently expose the minimum required parameter set;
+  optional zero-sequence, conductor, shunt, rating and thermal fields need a
+  later extension before claiming full Line/Cable property-editor parity.
+- No tests/imports/CI/GUI/runtime checks were run, per user instruction.
+
+======================================================================
+
 GridForge V2 — Dedicated Line/Cable Branch Model Replacement
 Date: 2026-12-03
 Branch: sld/interactive-reconnect-foundation
