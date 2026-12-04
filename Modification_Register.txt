@@ -12012,3 +12012,26 @@ Correction:
 Verification boundary:
 - Source and regression-test edits committed to the existing #1428 branch and intended for fetch-back review.
 - Tests/imports, Qt runtime, transaction rollback, SLD gesture, project save/reopen and CI were not executed. Issue #1384 remains open.
+
+
+GridForge V2 — migrate legacy PT/CVT voltage channel definitions to explicit secondary pairs
+Date: 2026-12-04
+Issue: #1384 — OPEN
+
+Compatibility correction:
+- Existing persisted PT/CVT voltage channel definitions may contain only the
+  originally selected source_terminal. Project activation now deterministically
+  reconstructs the complementary PT secondary_a/secondary_b or CVT X1/X2
+  terminal from the canonical equipment winding contract.
+- This migration is limited to restoration/provisioning of legacy definitions;
+  new interactive PT/CVT channel authoring continues to require both explicit
+  terminal references.
+- The reconstructed pair is stored on MeasurementChannel and is emitted by
+  serialize_definitions() on the next project save.
+- Added a focused regression for restoring a legacy PT voltage-channel
+  definition with only secondary_a and reconstructing secondary_b.
+
+Verification boundary:
+- Source/test/register updates committed to reconciled PR #1504 branch and
+  fetched back for static review. Tests/imports and real project save/reopen
+  were not executed. Issue #1384 remains OPEN; no CI was run.
