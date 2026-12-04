@@ -229,10 +229,13 @@ class MeasurementGeneration:
     ) -> float | complex:
         '''Convert one explicitly oriented branch-current result to CT secondary A.
 
-        This is a pure conversion: it never updates the supplied
-        MeasurementChannel. The configured Branch terminal and FROM/TO side
-        are matched against the CT's separate P1/P2 SimpleWire components.
-        No feeder, zone, or CT association is inferred from graphical layout.
+        This is a pure instrument conversion: it never updates the supplied
+        MeasurementChannel. It applies branch/primary orientation, physical
+        CT polarity and CT ratio once. MeasurementChannel scale/polarity are
+        intentionally deferred to the Application consumer boundary. The
+        configured Branch terminal and FROM/TO side are matched against the
+        CT's separate P1/P2 SimpleWire components. No feeder, zone, or CT
+        association is inferred from graphical layout.
         '''
         self._validate_source(context, source, expected_types=frozenset({"CT"}))
         self._validate_channel(channel, MeasurementSignalType.CURRENT, source)
@@ -357,7 +360,12 @@ class MeasurementGeneration:
         positive_current_direction: str,
         ct_association: CTMeasurementAssociation,
     ) -> float | complex:
-        """Convert one physical conductor-current record to CT secondary amperes."""
+        """Convert one physical conductor-current record to CT secondary amperes.
+
+        This stage applies primary-side orientation, physical CT polarity and
+        CT ratio. MeasurementChannel scale/polarity are intentionally deferred
+        to the Application consumer boundary.
+        """
         self._validate_source(context, source, expected_types=frozenset({"CT"}))
         self._validate_channel(channel, MeasurementSignalType.CURRENT, source)
         result = context.quantity
@@ -447,6 +455,8 @@ class MeasurementGeneration:
         Terminal current is positive into equipment. The configured endpoint
         must lie on exactly one CT primary SimpleWire component. P1-side
         endpoints retain the terminal sign; P2-side endpoints reverse it.
+        This stage applies physical CT polarity and CT ratio exactly once;
+        MeasurementChannel scale/polarity remain an Application concern.
         """
         self._validate_source(context, source, expected_types=frozenset({"CT"}))
         self._validate_channel(channel, MeasurementSignalType.CURRENT, source)
