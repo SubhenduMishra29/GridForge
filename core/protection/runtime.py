@@ -56,6 +56,7 @@ class ProtectionRuntime:
         voltage_value: complex,
         current_value: complex,
         sample_timestamp: float,
+        sample_timestamp_domain: str,
         voltage_sample_sequence: Any,
         current_sample_sequence: Any,
     ) -> _AuthoritativeDirectionalSnapshot:
@@ -100,6 +101,36 @@ class ProtectionRuntime:
         timestamp = float(sample_timestamp)
         if not math.isfinite(timestamp):
             raise ValueError("Directional sample timestamp must be finite.")
+        if not isinstance(sample_timestamp_domain, str) or not sample_timestamp_domain.strip():
+            raise ValueError("Directional sample timestamp domain must be explicit.")
+        if getattr(voltage_channel, "timestamp_domain", None) != sample_timestamp_domain or getattr(current_channel, "timestamp_domain", None) != sample_timestamp_domain:
+            raise ValueError("Directional channel timestamp domains do not match the validated acquisition frame.")
+        if getattr(voltage_channel, "timestamp", None) != timestamp or getattr(current_channel, "timestamp", None) != timestamp:
+            raise RuntimeError("Directional channel timestamps changed after Application validation.")
+        topology_revision = getattr(getattr(self._network, "state", None), "topology_revision", None)
+        if isinstance(topology_revision, bool) or not isinstance(topology_revision, int):
+            raise ValueError("Directional acquisition frame requires an authoritative topology revision.")
+        def reference_basis(channel: Any) -> str:
+            source_id = getattr(getattr(channel, "source", None), "id", None)
+            source_terminal = getattr(channel, "source_terminal", None)
+            secondary_terminal = getattr(channel, "secondary_terminal", None)
+            source_role = getattr(source_terminal, "terminal_role", None)
+            return_role = getattr(secondary_terminal, "terminal_role", None)
+            phase = str(getattr(getattr(channel, "phase", None), "value", getattr(channel, "phase", ""))).strip().upper()
+            unit = str(getattr(channel, "unit", "")).strip()
+            if not all(isinstance(item, str) and item.strip() for item in (source_id, source_role, phase, unit)):
+                raise ValueError("Directional channel lacks explicit source, terminal, phase or unit reference-basis identity.")
+            if secondary_terminal is not None and (not isinstance(return_role, str) or not return_role.strip()):
+                raise ValueError("Directional voltage channel has an incomplete secondary-terminal reference basis.")
+            return "|".join((str(source_id), str(source_role), str(return_role or ""), phase, unit))
+        voltage_basis = reference_basis(voltage_channel)
+        current_basis = reference_basis(current_channel)
+        acquisition_frame_id = "|".join((
+            "LIVE-PROTECTION-FRAME:v1", self._project_id,
+            str(self._activation_generation), str(topology_revision),
+            sample_timestamp_domain.strip(), format(timestamp, ".17g"),
+            str(voltage_sample_sequence), str(current_sample_sequence),
+        ))
         return _AuthoritativeDirectionalSnapshot(
             _seal=_DIRECTIONAL_SNAPSHOT_SEAL,
             _issuer=self._snapshot_issuer,
@@ -115,6 +146,10 @@ class ProtectionRuntime:
             voltage_channel_identity=id(voltage_channel),
             current_channel_identity=id(current_channel),
             sample_timestamp=timestamp,
+            sample_timestamp_domain=sample_timestamp_domain.strip(),
+            acquisition_frame_id=acquisition_frame_id,
+            voltage_reference_basis_id=voltage_basis,
+            current_reference_basis_id=current_basis,
             voltage_sample_sequence=voltage_sample_sequence,
             current_sample_sequence=current_sample_sequence,
             project_id=self._project_id,
