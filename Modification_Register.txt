@@ -1,3 +1,27 @@
+GridForge V2 — ANSI 67 directional relay contract documentation alignment
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- Updated the DirectionalRelay module contract to describe the implemented
+  three-region FORWARD/REVERSE/INDETERMINATE comparator, schema-2 settings,
+  sealed acquisition snapshot and supported A-BC/B-CA/C-AB cross-phase map.
+- Removed obsolete documentation that described all non-forward angles as
+  REVERSE and suggested caller-supplied ProtectionContext angle metadata.
+- Explicitly documented that only FORWARD can operate and that the comparator
+  is not a validated IEC/IEEE torque characteristic.
+
+Limitations:
+- Documentation alignment does not constitute numerical, GUI, field or
+  standardized protection-characteristic acceptance.
+
+Verification:
+- Source and register edits are being committed to the existing draft PR.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+======================================================================
+
 GridForge V2 — ANSI 67 decision metadata consistency
 Date: 2026-12-04
 Issue: #839
