@@ -15,12 +15,15 @@ Correction:
   explicit CT/PT-CVT reference bases.
 - No phase-pair mapping is inferred from channel names, bus topology or relay
   function defaults. Missing or mismatched declarations remain fail-closed.
-- Canonical configuration persistence already serializes the settings mapping;
-  no new external schema field or UI control has yet been added.
+- Canonical configuration persistence already serializes the settings mapping.
+- ProtectionInspector now exposes explicit current-phase and voltage-pair
+  selectors for ANSI 67 and saves the declaration through the existing
+  Application update_protection_function_settings command. Both selectors
+  start unselected when no declaration exists; Apply refuses incomplete input.
 
 Remaining:
-- Add a Protection workspace editor for the explicit ANSI 67 phase-pair field
-  and round-trip it through Application commands/read models.
+- Confirm the Protection workspace editor and Application/read-model round
+  trip in a running Qt session; static source review is not GUI acceptance.
 - Confirm the directional runtime evaluator consumes the same declared phase
   pair and uses a documented directional characteristic / torque convention.
 - Validate polarity, CVT compensation, PT phase displacement, and numerical
