@@ -123,8 +123,12 @@ class MeasurementGeneration:
         The supplied phasor is RMS phase-to-phase voltage, oriented from
         PT primary_a to primary_b or CVT H1 to H2. The returned complex
         sample includes instrument ratio, supported instrument polarity and
-        PT phase displacement. MeasurementChannel scale/polarity remain
-        deferred to the consumer's engineering_value boundary.
+        PT phase displacement. This method is a pure conversion producer: it
+        returns the detached phasor and never mutates/publishes a channel.
+        The authenticated acquisition service must publish the returned value
+        with its attested timestamp, clock domain, quality and sample sequence.
+        MeasurementChannel scale/polarity remain deferred to the consumer's
+        engineering_value boundary.
         """
         self._validate_source(context, source, expected_types=frozenset({"PT", "CVT"}))
         self._validate_channel(channel, MeasurementSignalType.VOLTAGE, source)
@@ -198,7 +202,6 @@ class MeasurementGeneration:
             or abs(secondary_phasor) == 0.0
         ):
             raise ValueError("Converted PT/CVT secondary voltage phasor is invalid.")
-        channel.update(secondary_phasor, available=bool(getattr(source, "in_service", True)))
         return secondary_phasor
 
     def generate_voltage(
