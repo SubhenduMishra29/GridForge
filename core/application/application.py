@@ -1963,7 +1963,9 @@ class Application:
             polarization = element.settings.get("directional_polarization")
             voltage_phase_pair = str(getattr(voltage_channel.phase, "value", voltage_channel.phase)).strip().upper()
             current_phase = str(getattr(current_channel.phase, "value", current_channel.phase)).strip().upper()
-            if not isinstance(polarization, Mapping) or polarization.get("schema") != 2:
+            if not isinstance(polarization, Mapping) or (not isinstance(polarization.get("schema"), int) or isinstance(polarization.get("schema"), bool) or not isinstance(polarization.get("schema"), int)
+                        or isinstance(polarization.get("schema"), bool)
+                        or polarization.get("schema") != 2):
                 diagnostics.append(f"{prefix}: explicit schema-2 ANSI 67 directional characteristic is missing; legacy phase-pair-only configuration is refused.")
                 continue
             if (
@@ -3286,7 +3288,9 @@ class Application:
                             "schema", "current_phase", "voltage_phase_pair",
                             "characteristic", "forward_angle_deg", "operating_tolerance_deg",
                         }
-                        or polarization.get("schema") != 2
+                        or (not isinstance(polarization.get("schema"), int) or isinstance(polarization.get("schema"), bool) or not isinstance(polarization.get("schema"), int)
+                        or isinstance(polarization.get("schema"), bool)
+                        or polarization.get("schema") != 2)
                         or polarization.get("characteristic") != "PHASE_ANGLE_COMPARATOR"
                         or isinstance(polarization.get("forward_angle_deg"), bool)
                         or not isinstance(polarization.get("forward_angle_deg"), (int, float))
