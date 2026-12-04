@@ -263,7 +263,7 @@ class WireTool(ToolBase):
                 # Never let nearest-point ordering silently resolve a pointer
                 # hit that the canvas has already identified as ambiguous.
                 return None
-                if presentation_hit.kind is CanvasHitKind.TERMINAL:
+            if presentation_hit.kind is CanvasHitKind.TERMINAL:
                 tolerance = getattr(event, "endpoint_snap_tolerance_scene", None)
                 if presentation_hit.terminal_kind == "equipment_terminal":
                     exact_snap = getattr(snap_system, "snap_equipment_terminal", None)
