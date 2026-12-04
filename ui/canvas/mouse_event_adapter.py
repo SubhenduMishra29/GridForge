@@ -237,7 +237,7 @@ class MouseEventAdapter:
             if current is None:
                 continue
             hit = self._presentation_hit_for_item(current, (x, y))
-            if hit.kind == CanvasHitKind.TERMINAL and hit.terminal_kind == "equipment_terminal":
+            if hit.kind == CanvasHitKind.TERMINAL and hit.terminal_kind in {"equipment_terminal", "draft_equipment_terminal", "draft_bus_attachment"}:
                 terminal_hits.append(hit)
                 continue
             if hit.kind == CanvasHitKind.SIMPLE_WIRE_SEGMENT:
@@ -265,7 +265,7 @@ class MouseEventAdapter:
             # endpoint are collapsed; different endpoints fail closed.
             unique_terminals = {}
             for hit in terminal_hits:
-                identity = (hit.equipment_id, hit.terminal_role)
+                identity = (hit.terminal_kind, hit.equipment_id, hit.terminal_role, hit.attachment_id)
                 unique_terminals.setdefault(identity, hit)
             if len(unique_terminals) != 1:
                 return CanvasHitTarget.ambiguous_terminals(
@@ -293,6 +293,8 @@ class MouseEventAdapter:
                 equipment_id=getattr(item, "equipment_id", None),
                 terminal_id=getattr(item, "terminal_id", None),
                 terminal_role=getattr(item, "terminal_role", None),
+                attachment_id=getattr(item, "attachment_id", None),
+                draft_equipment_type=getattr(item, "draft_equipment_type", None),
             )
         connection_kind = str(getattr(item, "connection_kind", "") or "").upper()
         resolver = getattr(item, "insertion_target", None)
