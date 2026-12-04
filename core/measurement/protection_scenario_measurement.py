@@ -24,6 +24,9 @@ from core.protection.protection_measurement_binding import ProtectionMeasurement
 from core.solver.short_circuit.result import ContributionStatus, ShortCircuitResult
 
 
+_CBCT_MEMBER_CONVERSION_TOKEN = object()
+
+
 @dataclass(frozen=True, slots=True)
 class ProtectionScenarioMeasurementSample:
     """Immutable secondary-side measurement produced for one study scenario."""
@@ -75,10 +78,10 @@ class ProtectionScenarioMeasurementAdapter:
         binding: ProtectionMeasurementBinding,
         channel: MeasurementChannel,
         *,
-        cbct_member: bool = False,
+        cbct_member_token: object | None = None,
     ) -> None:
         """Reject a CT binding whose declared phase differs from its channel."""
-        if cbct_member:
+        if cbct_member_token is _CBCT_MEMBER_CONVERSION_TOKEN:
             return
         declared = binding.phase_or_sequence.strip().upper()
         aliases = {
@@ -134,7 +137,7 @@ class ProtectionScenarioMeasurementAdapter:
         ct_association: CTMeasurementAssociation,
         conductor_id: str,
         positive_current_direction: str,
-        _cbct_member: bool = False,
+        _cbct_member_token: object | None = None,
     ) -> ProtectionScenarioMeasurementSample:
         """Internal converter; CBCT bypass is reserved for validated aggregation."""
         if not isinstance(binding, ProtectionMeasurementBinding):
@@ -178,7 +181,7 @@ class ProtectionScenarioMeasurementAdapter:
             raise ValueError("Binding instrument identity does not match the supplied CT.")
         if binding.channel_id != channel.id:
             raise ValueError("Binding channel identity does not match the supplied MeasurementChannel.")
-        self._validate_phase_channel(binding, channel, cbct_member=_cbct_member)
+        self._validate_phase_channel(binding, channel, cbct_member_token=_cbct_member_token)
         endpoint = binding.source_endpoint_reference
         if not isinstance(endpoint, EndpointReference) or not endpoint.is_terminal:
             raise ValueError("Physical conductor CT requires an explicit equipment-terminal endpoint.")
@@ -344,7 +347,7 @@ class ProtectionScenarioMeasurementAdapter:
                 instrument=instrument, channel=channel, ct_association=ct_association,
                 conductor_id=item.conductor_id,
                 positive_current_direction=item.positive_current_direction,
-                _cbct_member=True,
+                _cbct_member_token=_CBCT_MEMBER_CONVERSION_TOKEN,
             ))
         if len({(x.provenance.get("topology_revision"), x.provenance.get("measurement_bus_id")) for x in samples}) != 1:
             raise ValueError("CBCT enclosed conductor records do not share one topology revision and measurement Bus.")
