@@ -20,6 +20,7 @@ def test_draft_reconnect_preserves_identity_route_layer_and_rolls_back():
         source=source,
         target=target,
         route={"routing_mode": "orthogonal", "ownership": "engineer", "points": ((10.0, 20.0),)},
+        validation_state={"errors": ("stale validation",), "valid": False},
         layer_id="protection",
     )
     draft.add_connection(original)
@@ -44,6 +45,7 @@ def test_draft_reconnect_preserves_identity_route_layer_and_rolls_back():
     assert updated.target == replacement
     assert dict(updated.route) == dict(original.route)
     assert updated.layer_id == "protection"
+    assert dict(updated.validation_state) == {}
 
     transaction.rollback()
     restored = draft.connections[0]
@@ -221,3 +223,64 @@ def test_reconnect_command_publishes_draft_changed_for_canvas_refresh():
 
     assert len(events) == 1
     assert isinstance(events[0], DraftChanged)
+
+ 
+def test_draft_reconnect_can_replace_source_and_preserve_target_and_route():
+    draft = DraftNetwork("project-1", 1)
+    source, target, replacement = map(_junction, ("J60", "J61", "J62"))
+    original = DraftConnection(
+        "draft-wire-source-end",
+        source,
+        target,
+        route={"ownership": "engineer", "points": ((5.0, 7.0),)},
+        layer_id="control",
+    )
+    draft.add_connection(original)
+    command = ReconnectDraftConnectionCommand(
+        connection_id=original.connection_id,
+        expected_source=source.to_dict(),
+        expected_target=target.to_dict(),
+        end="source",
+        replacement_endpoint=replacement.to_dict(),
+        project_id="project-1",
+        activation_generation=1,
+        document_id="document-1",
+    )
+    transaction = Transaction()
+    handler = DraftCommandHandlers(lambda document_id: draft).handlers()["draft.reconnect_connection"]
+    result = handler(command, SimpleNamespace(network=None), transaction)
+
+    assert result.success
+    updated = draft.connections[0]
+    assert updated.source == replacement
+    assert updated.target == target
+    assert updated.connection_id == original.connection_id
+    assert dict(updated.route) == dict(original.route)
+    assert updated.layer_id == "control"
+
+
+def test_draft_reconnect_rejects_same_endpoint_noop_without_mutation():
+    draft = DraftNetwork("project-1", 1)
+    source, target = map(_junction, ("J70", "J71"))
+    original = DraftConnection("draft-wire-noop", source, target)
+    draft.add_connection(original)
+    command = ReconnectDraftConnectionCommand(
+        connection_id=original.connection_id,
+        expected_source=source.to_dict(),
+        expected_target=target.to_dict(),
+        end="source",
+        replacement_endpoint=source.to_dict(),
+        project_id="project-1",
+        activation_generation=1,
+        document_id="document-1",
+    )
+    handler = DraftCommandHandlers(lambda document_id: draft).handlers()["draft.reconnect_connection"]
+
+    try:
+        handler(command, SimpleNamespace(network=None), Transaction())
+    except ValueError as exc:
+        assert "must differ from the existing endpoint" in str(exc)
+    else:
+        raise AssertionError("no-op reconnect must be rejected")
+
+    assert draft.connections[0] is original
