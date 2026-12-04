@@ -679,7 +679,12 @@ class SelectionProjectionCoordinator:
             and str(item.get("draft_id", "")) == draft_id
             and str(item.get("equipment_type", "")).strip().lower() == "bus"
         )
-        if len(matches) != 1 or not attachment_id.startswith("attachment-"):
+        from ui.sld.bus_presentation import DEFAULT_SLD_BUS_PRESENTATION
+        valid_attachments = {
+            f"attachment-{index}"
+            for index in range(DEFAULT_SLD_BUS_PRESENTATION.attachment_count)
+        }
+        if len(matches) != 1 or attachment_id not in valid_attachments:
             self.clear_projection()
             return
         self._set_panel_target(ProjectionState(
