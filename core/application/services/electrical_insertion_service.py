@@ -678,7 +678,7 @@ class ElectricalInsertionService:
         arrangement = payload.get("primary_connection_arrangement")
         conductor_role_a = payload.get("primary_conductor_role_a")
         conductor_role_b = payload.get("primary_conductor_role_b")
-        self._validate_shunt_primary_phase_mapping(
+        arrangement = self._validate_shunt_primary_phase_mapping(
             network=network,
             endpoint_a=endpoint_a,
             endpoint_b=endpoint_b,
@@ -804,8 +804,8 @@ class ElectricalInsertionService:
         arrangement: Any,
         conductor_role_a: Any,
         conductor_role_b: Any,
-    ) -> None:
-        """Prove the selected PT/CVT conductor roles against Core phase topology."""
+    ) -> PrimaryConnectionArrangement:
+        """Prove the selected PT/CVT conductor roles and return the normalized arrangement."""
         if arrangement is None or conductor_role_a is None or conductor_role_b is None:
             raise ValidationError(
                 code="SHUNT_PRIMARY_PHASE_MAPPING_REQUIRED",
@@ -858,6 +858,7 @@ class ElectricalInsertionService:
                     "role_b": str(conductor_role_b),
                 },
             ) from exc
+        return arrangement
 
     @staticmethod
     def _validate_creation_parameters(
