@@ -112,6 +112,13 @@ class ProtectionRuntime:
             raise ValueError("Directional channel timestamp domains do not match the validated acquisition frame.")
         if getattr(voltage_channel, "timestamp", None) != timestamp or getattr(current_channel, "timestamp", None) != timestamp:
             raise RuntimeError("Directional channel timestamps changed after Application validation.")
+        voltage_frame_id = getattr(voltage_channel, "acquisition_frame_id", None)
+        current_frame_id = getattr(current_channel, "acquisition_frame_id", None)
+        if (
+            not isinstance(voltage_frame_id, str) or not voltage_frame_id.strip()
+            or voltage_frame_id != current_frame_id
+        ):
+            raise ValueError("ANSI 67 voltage and current samples must carry the same authenticated acquisition_frame_id.")
         topology_revision = getattr(getattr(self._network, "state", None), "topology_revision", None)
         if isinstance(topology_revision, bool) or not isinstance(topology_revision, int):
             raise ValueError("Directional acquisition frame requires an authoritative topology revision.")
@@ -183,12 +190,7 @@ class ProtectionRuntime:
             ))
         voltage_basis = reference_basis(voltage_channel)
         current_basis = reference_basis(current_channel)
-        acquisition_frame_id = "|".join((
-            "LIVE-PROTECTION-FRAME:v1", self._project_id,
-            str(self._activation_generation), str(topology_revision),
-            sample_timestamp_domain.strip(), format(timestamp, ".17g"),
-            str(voltage_sample_sequence), str(current_sample_sequence),
-        ))
+        acquisition_frame_id = voltage_frame_id
         return _AuthoritativeDirectionalSnapshot(
             _seal=_DIRECTIONAL_SNAPSHOT_SEAL,
             _issuer=self._snapshot_issuer,
