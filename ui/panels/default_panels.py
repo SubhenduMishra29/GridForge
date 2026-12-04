@@ -849,7 +849,7 @@ class PropertiesPanelWidget(QWidget):
             control.setObjectName(f"BranchReplacement_{key}")
             controls[key] = control
             layout.addRow(label, control)
-        apply_button = QPushButton(f"Preview and Replace with {target_type.title()}", self)
+        apply_button = QPushButton(f"Commit Replacement to {target_type.title()}", self)
         apply_button.setObjectName("SLDBranchReplacementCommit")
         apply_button.setProperty("role", "primaryAction")
         apply_button.clicked.connect(
@@ -861,7 +861,7 @@ class PropertiesPanelWidget(QWidget):
         )
         layout.addRow(apply_button)
         layout.addRow(QLabel(
-            "Enter target-model values in the displayed units. Existing Line/Cable parameters are not auto-converted.",
+            "Review the target-model values above before committing. Units are explicit; existing Line/Cable parameters are not auto-converted.",
             self,
         ))
         return True
