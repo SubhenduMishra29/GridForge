@@ -875,7 +875,32 @@ class MeasurementChannelService:
         secondary_data = definition.get("secondary_terminal")
         secondary_reference = None
         secondary_terminal = None
-        if secondary_data is not None:
+        source_type = str(
+            getattr(source, "element_type", type(source).__name__)
+        ).strip().upper()
+        if secondary_data is None and signal_type is MeasurementSignalType.VOLTAGE and source_type in {"PT", "CVT"}:
+            # Migrate legacy persisted voltage-channel definitions that stored
+            # only the selected secondary terminal. The complementary terminal
+            # is deterministic from the canonical PT/CVT winding contract;
+            # new interactive authoring still requires both references in
+            # _build_voltage_channel before it reaches this restoration path.
+            complementary_roles = {
+                "PT": {"secondary_a": "secondary_b", "secondary_b": "secondary_a"},
+                "CVT": {"X1": "X2", "X2": "X1"},
+            }
+            complementary_role = complementary_roles[source_type].get(reference.terminal_role)
+            if complementary_role is None:
+                raise ValueError(
+                    f"Legacy {source_type} voltage channel has an unsupported secondary terminal role: "
+                    f"{reference.terminal_role!r}."
+                )
+            secondary_reference = EndpointReference.terminal(
+                equipment_type=reference.equipment_type,
+                equipment_id=source_id,
+                terminal_role=complementary_role,
+            )
+            secondary_terminal = resolve_terminal_reference(context, secondary_reference)
+        elif secondary_data is not None:
             if not isinstance(secondary_data, Mapping):
                 raise ValueError("secondary_terminal must be a canonical EndpointReference mapping.")
             secondary_reference = self._endpoint_reference(secondary_data)
