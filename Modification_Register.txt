@@ -12717,3 +12717,9 @@ Measurement boundary:
 - Non-finite real/imaginary components remain rejected after conversion.
 - This avoids Python's permissive complex coercion accepting malformed solver payloads such as booleans or numeric-looking strings.
 - Static source correction and fetch-back only; no tests, imports, CI, GUI, numerical simulation or hardware checks were run.
+
+
+[2026-12-04] ANSI 67 directional reference-basis strict numeric metadata
+- Hardened live directional snapshot issuance in core/protection/runtime.py: channel scale/polarity, source instrument ratio and PT phase displacement must be explicit real numeric values; booleans and coercible/non-numeric values are rejected before float conversion.
+- Existing finite/range validation remains in force. This prevents Python bool-as-int and permissive coercion from creating apparently valid reference-basis identities.
+- Static source update only; no tests, imports, CI, GUI, numerical simulation or hardware validation performed.
