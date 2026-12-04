@@ -11526,3 +11526,17 @@ Verification boundary:
 - Full authenticated publish_sample fixture, primary lead topology mutation,
   GUI, save/reopen and solver validation remain outstanding.
 - PR #1428 remains draft; issue #1384 remains open.
+
+
+GridForge V2 — preserve normalized PT/CVT primary arrangement through insertion
+Date: 2026-12-04
+Issue: #1384 — OPEN
+
+Correction:
+- The phase-domain validator now returns its validated PrimaryConnectionArrangement.
+- The shunt attachment service retains that normalized enum before constructing result metadata, avoiding an enum/string boundary failure when the immutable command payload supplies the arrangement as its canonical string value.
+- Extended the phase-mapping regression to assert the validator returns the normalized arrangement for both phase-to-phase and phase-to-neutral inputs.
+
+Verification boundary:
+- Source and regression-test edits committed to the existing #1428 branch and intended for fetch-back review.
+- Tests/imports, Qt runtime, transaction rollback, SLD gesture, project save/reopen and CI were not executed. Issue #1384 remains open.
