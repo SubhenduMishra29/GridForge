@@ -993,9 +993,15 @@ class DirectionalRelay(RelayBase):
             "reference_difference": (
                 self._last_reference_difference
             ),
-            "forward_angle": self.forward_angle,
-            "tolerance": self.tolerance,
+            "characteristic": snapshot.characteristic,
+            "forward_angle": snapshot.forward_angle_deg,
+            "tolerance": snapshot.operating_tolerance_deg,
             "direction": direction,
+            "directional_region": (
+                "FORWARD_WINDOW" if direction == "FORWARD"
+                else "REVERSE_WINDOW" if direction == "REVERSE"
+                else "INDETERMINATE_DEADBAND"
+            ),
         }
 
         # --------------------------------------------------------------
