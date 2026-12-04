@@ -1,3 +1,37 @@
+GridForge V2 — PT/CVT Application scenario integration and ANSI 67 frame coherence
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- ProtectionStudyHandler routes current bindings through the existing CT
+  association/conversion path and voltage bindings through the PT/CVT physical
+  association resolver and detached complex voltage-phasor producer.
+- Application scenario evaluation accepts only the distinct typed CT-current
+  and PT/CVT-voltage sample contracts; it does not infer a physical instrument
+  from channel metadata.
+- PT/CVT samples are checked against active canonical instrument identity,
+  service state, secondary terminal, voltage ratio, phase, result member,
+  canonical V unit, explicit association and topology provenance before a
+  RelayInput snapshot is created.
+- CT and PT/CVT snapshots retain acquisition-frame identity. ANSI 67 is
+  refused unless both samples share the same frame and the voltage sample
+  carries an explicit PT/CVT reference basis.
+- Existing CT current conversion and CBCT/Neutral CT branches are preserved.
+
+Remaining:
+- Verify configured directional relays expose exactly the expected current
+  and voltage inputs; reject unsupported alternate input topologies.
+- Complete PT displacement, phase-to-neutral neutral-potential, CVT
+  compensation/vector-group conventions and numerical directional tests.
+- Issue #839 remains open pending end-to-end acceptance.
+
+Verification:
+- GitHub fetch-back and static source/invariant review only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+======================================================================
+
 GridForge V2 — Detached PT/CVT voltage-phasor producer (initial slice)
 Date: 2026-12-04
 Issue: #839
