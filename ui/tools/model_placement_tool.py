@@ -85,6 +85,36 @@ class ModelPlacementTool(ToolBase):
     def description(self) -> str:
         return f"Place a {self.MODEL_NAME.lower()} on the SLD canvas."
 
+    def snapshot_transient_creation_state(self) -> dict[str, Any]:
+        """Capture tool-local identity needed to reconstruct a suspended preview."""
+        return {"active_draft_id": self._active_draft_id}
+
+    def restore_transient_creation_state(self, state: Any) -> None:
+        """Rebuild the preview for a restored document-scoped CreationDraft."""
+        if not isinstance(state, Mapping):
+            raise TypeError("ModelPlacementTool restore state must be a mapping.")
+        draft = self._require_creation_context().require_draft()
+        draft_id = state.get("active_draft_id")
+        if draft.placement_position is not None and (
+            not isinstance(draft_id, str) or not draft_id.strip()
+        ):
+            raise ValueError("A placed CreationDraft requires its original preview draft identity.")
+        self._active_draft_id = draft_id
+        self._position = draft.placement_position
+        self._preview_active = self._position is not None
+        # A document switch ends the pointer gesture. The engineer resumes
+        # from the saved position rather than inheriting a stale mouse drag.
+        self._placement_dragging = False
+        self._endpoint_acquired_this_interaction = False
+        self._accepted_endpoint_snap = None
+        self._last_placement_snap = None
+        if self._preview_active and self._position is not None:
+            self._show_preview(self._position)
+        elif self._preview_layer is not None:
+            clear_preview = getattr(self._preview_layer, "clear_preview", None)
+            if callable(clear_preview):
+                clear_preview()
+
     def on_activate(self) -> None:
         self._clear_state()
 

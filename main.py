@@ -571,6 +571,14 @@ def _build_application_impl(
         pending_viewport_restore["document_id"] = (
             document_id if isinstance(document_id, str) and document_id else None
         )
+        valid_document_ids = {
+            item.document_id
+            for item in project_workspace_lifecycle.documents.documents()
+            if isinstance(getattr(item, "document_id", None), str)
+        }
+        tool_manager.prune_suspended_creation_documents(valid_document_ids)
+        if isinstance(document_id, str) and document_id:
+            tool_manager.restore_suspended_creation_for_document(document_id)
 
     def _persist_viewport_change(*_args: object) -> None:
         _capture_active_viewport()
@@ -588,11 +596,12 @@ def _build_application_impl(
         _activate_sld_presentation
     )
     def _guard_document_switch_with_pending_draft():
-        # DraftNetworkCollection now owns an independent, persisted draft per
-        # SLD document. A pending draft therefore remains attached to its
-        # originating document and must not block activation of another sheet.
-        # Only transient pointer/tool interaction is cancelled at this boundary.
-        controller.set_tool("select", cancel_active_creation=True)
+        # Already-placed equipment belongs to the per-document DraftNetwork.
+        # Preserve the separate in-progress CreationDraft (configuration,
+        # acquired endpoints, placement and preview identity) before ending
+        # its pointer interaction. The presentation bridge restores it when
+        # this document becomes active again.
+        tool_manager.suspend_active_creation_for_document_switch()
 
     project_workspace_adapter.configure_document_transition_guard(
         _guard_document_switch_with_pending_draft
@@ -602,6 +611,9 @@ def _build_application_impl(
     sld_controller.bind_document_activation_handler(project_workspace_adapter.activate_document)
 
     def _reset_interaction_for_project_transition():
+        # Project replacement is not a document switch: discard suspended
+        # in-memory CreationDrafts rather than carrying them into another project.
+        tool_manager.clear_suspended_creation_states()
         # Project replacement discards transient placement state; unlike a
         # document switch, it must not persist that state into the old project.
         controller.clear_tool()

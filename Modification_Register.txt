@@ -12133,3 +12133,34 @@ Verification boundary:
   save/reopen were not executed. Marker decluttering and full zoom-mode
   integration remain subject to GUI acceptance. Issue #1401 remains OPEN.
 - No CI workflow changes or runs.
+
+
+======================================================================
+
+GridForge V2 — Preserve in-progress CreationDraft across SLD document switches
+Date: 2026-12-04
+Issue: #757
+Branch: fix/issue-757-document-scoped-creation-drafts
+
+Correction:
+- ToolManager now snapshots an active CreationDraft by persistent SLD document
+  identity before a document transition, then cancels the live pointer/preview
+  interaction without mutating the Application-owned DraftNetwork.
+- The presentation activation bridge restores the owning equipment tool,
+  CreationDraft values, endpoint acquisitions, placement/orientation and
+  preview identity when that SLD document becomes active again.
+- ModelPlacementTool rebuilds its preview from the restored CreationDraft and
+  deliberately ends the old mouse-drag gesture; it does not restore stale
+  pointer/snap state.
+- Suspended snapshots are pruned when their document is closed and discarded
+  at project replacement boundaries. Already-placed DraftNetwork equipment
+  remains governed by the existing per-document persistence lifecycle.
+- Added ToolManager regression source for switch-away/switch-back restoration,
+  closed-document pruning and project-transition cleanup.
+
+Verification boundary:
+- Source changes and regression-test source only. Tests, imports, Qt GUI,
+  runtime document switching, activation rollback, save/reopen and visual
+  preview restoration were not executed. No CI workflow changes or runs.
+- This is in-memory per-document UI creation-intent preservation; it does not
+  persist an unplaced CreationDraft across application restart.
