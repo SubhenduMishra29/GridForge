@@ -1,3 +1,33 @@
+GridForge V2 — ANSI 67 directional dead-band fail-closed classification
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- Directional phase-angle classification now distinguishes three regions:
+  FORWARD when the normalized reference-angle error is within the configured
+  forward tolerance; REVERSE when it is within the corresponding 180-degree
+  reverse window; and INDETERMINATE everywhere else.
+- The previous comparator classified every angle outside the forward window
+  as REVERSE. This incorrectly labelled quadrature and dead-band conditions
+  as a proven reverse direction.
+- The authoritative directional evaluation now returns no operation with an
+  explicit INDETERMINATE diagnostic outside both windows. The public
+  angle-only discriminator uses the same three-region classification.
+- Trip remains possible only in the configured forward window.
+
+Limitations:
+- The configured forward angle/tolerance remains a phase-angle-window
+  comparator, not a validated IEC/IEEE directional torque characteristic.
+- Voltage-loss supervision, memory polarization, CT/PT vector compensation,
+  instrument calibration and field acceptance remain outstanding.
+
+Verification:
+- GitHub fetch-back and static structural review only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+======================================================================
+
 GridForge V2 — Calculated-study PT/CVT active reference validation
 Date: 2026-12-04
 Issue: #839
