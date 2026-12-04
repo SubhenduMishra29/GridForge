@@ -714,6 +714,7 @@ class ProtectionScenarioMeasurementAdapter:
             "branch_side": side,
             "measurement_bus_id": bus_id,
             "ct_id": ct_association.ct_id,
+            "ct_primary_side": ct_side,
             "ct_topology_revision": ct_association.topology_revision,
             "current_units": result.provenance.get("current_units"),
             "base_mva": result.provenance.get("base_mva"),
