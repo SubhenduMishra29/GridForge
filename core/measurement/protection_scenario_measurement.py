@@ -218,11 +218,31 @@ class ProtectionScenarioMeasurementAdapter:
 
         def phase_v(bus: str, role: str) -> complex:
             record, base = records.get(bus), bases.get(bus)
-            if not isinstance(record, Mapping) or "positive" not in record:
-                raise ValueError(f"Sequence voltage is unavailable for Bus {bus!r}.")
+            if not isinstance(record, Mapping) or not all(
+                key in record for key in ("positive", "negative", "zero")
+            ):
+                raise ValueError(
+                    f"Complete positive-, negative- and zero-sequence voltages "
+                    f"are required for Bus {bus!r}."
+                )
             if isinstance(base, bool) or not isinstance(base, (int,float)) or not isfinite(float(base)) or float(base) <= 0:
                 raise ValueError(f"Bus {bus!r} has no valid voltage base.")
-            v1,v2,v0 = complex(record.get("positive",0j)),complex(record.get("negative",0j)),complex(record.get("zero",0j))
+            try:
+                v1 = complex(record["positive"])
+                v2 = complex(record["negative"])
+                v0 = complex(record["zero"])
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValueError(
+                    f"Bus {bus!r} has an invalid sequence-voltage phasor."
+                ) from exc
+            if not all(
+                isfinite(component)
+                for phasor in (v1, v2, v0)
+                for component in (phasor.real, phasor.imag)
+            ):
+                raise ValueError(
+                    f"Bus {bus!r} has a non-finite sequence-voltage phasor."
+                )
             alpha=complex(-0.5,sqrt(3.0)/2.0)
             if role=="A": pu=v0+v1+v2
             elif role=="B": pu=v0+(alpha**2)*v1+alpha*v2
