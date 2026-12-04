@@ -134,7 +134,7 @@ class ProtectionFunctionConfiguration:
                     raise ValueError(
                         "ANSI 67 directional_polarization requires exactly schema, current_phase and voltage_phase_pair."
                     )
-                if polarization.get("schema") != 1:
+                if isinstance(polarization.get("schema"), bool) or isinstance(polarization.get("schema"), bool) or polarization.get("schema") != 1:
                     raise ValueError("ANSI 67 directional_polarization schema must be 1.")
                 current_phase = str(polarization.get("current_phase", "")).strip().upper()
                 voltage_pair = str(polarization.get("voltage_phase_pair", "")).strip().upper()
