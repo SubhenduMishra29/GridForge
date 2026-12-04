@@ -36,10 +36,12 @@ from __future__ import annotations
 from core.application.services.insertion_contract import INSERTION_CONTRACTS
 
 import math
+from collections import deque
 from dataclasses import replace
+from time import perf_counter
 from typing import Any, Optional
 
-from ui.core.qt import QAction, QBrush, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QGraphicsScene, QGraphicsView, QMenu, QPainter, QPointF, QRectF, Qt, Signal, QHBoxLayout, QToolButton, QWidget, QLabel
+from ui.core.qt import QAction, QBrush, QComboBox, QDialog, QDialogButtonBox, QEvent, QFormLayout, QGraphicsScene, QGraphicsView, QMenu, QPainter, QPointF, QRectF, Qt, Signal, QHBoxLayout, QToolButton, QWidget, QLabel
 from ui.styling.presentation_style import token_color
 from ui.canvas.interaction_manager import InteractionManager
 from ui.canvas.navigation_controller import NavigationController
@@ -89,6 +91,8 @@ class GraphicsView(QGraphicsView):
         self._palette_drag_preview_started = False
         self._space_pan_active = False
         self._navigation_pan_button: int | None = None
+        self._input_dispatch_samples: dict[str, deque[float]] = {}
+        self._paint_samples: deque[float] = deque(maxlen=512)
 
         if self._scene.parent() is None:
             self._scene.setParent(self)
@@ -196,6 +200,85 @@ class GraphicsView(QGraphicsView):
         self._scene.selectionChanged.connect(self._refresh_contextual_tool_strip)
         self.horizontalScrollBar().valueChanged.connect(self._refresh_contextual_tool_strip)
         self.verticalScrollBar().valueChanged.connect(self._refresh_contextual_tool_strip)
+
+    @staticmethod
+    def _summarize_timing_samples(samples: Any) -> dict[str, float | int]:
+        """Summarize bounded monotonic timing samples without retaining Qt events."""
+        values = sorted(float(value) for value in samples)
+        if not values:
+            return {"count": 0, "last_ms": 0.0, "p50_ms": 0.0, "p95_ms": 0.0, "max_ms": 0.0}
+
+        def percentile(fraction: float) -> float:
+            index = max(0, min(len(values) - 1, math.ceil(fraction * len(values)) - 1))
+            return values[index] * 1000.0
+
+        return {
+            "count": len(values),
+            "last_ms": float(samples[-1]) * 1000.0,
+            "p50_ms": percentile(0.50),
+            "p95_ms": percentile(0.95),
+            "max_ms": values[-1] * 1000.0,
+        }
+
+    def _record_input_dispatch(self, event_name: str, started: float) -> None:
+        samples = self._input_dispatch_samples.setdefault(event_name, deque(maxlen=512))
+        samples.append(max(0.0, perf_counter() - started))
+
+    @property
+    def last_view_metrics(self) -> dict[str, dict[str, float | int]]:
+        """Return recent UI-thread paint and input-dispatch durations in milliseconds.
+
+        These are bounded diagnostic samples, not frame-rate or input-to-visible
+        measurements. They retain no Qt events and do not schedule extra paints.
+        """
+        return {
+            "paint": self._summarize_timing_samples(self._paint_samples),
+            "input_dispatch": {
+                name: self._summarize_timing_samples(samples)
+                for name, samples in self._input_dispatch_samples.items()
+            },
+        }
+
+    def paintEvent(self, event: Any) -> None:
+        started = perf_counter()
+        try:
+            super().paintEvent(event)
+        finally:
+            self._paint_samples.append(max(0.0, perf_counter() - started))
+
+    def viewportEvent(self, event: Any) -> bool:
+        """Measure viewport-delivered mouse/wheel dispatch at the Qt viewport boundary."""
+        event_names = (
+            (QEvent.Type.MouseButtonPress, "mouse_press"),
+            (QEvent.Type.MouseButtonRelease, "mouse_release"),
+            (QEvent.Type.MouseMove, "mouse_move"),
+            (QEvent.Type.MouseButtonDblClick, "mouse_double_click"),
+            (QEvent.Type.Wheel, "wheel"),
+        )
+        event_name = next(
+            (name for kind, name in event_names if event.type() == kind), None
+        )
+        if event_name is None:
+            return super().viewportEvent(event)
+        started = perf_counter()
+        try:
+            return super().viewportEvent(event)
+        finally:
+            self._record_input_dispatch(event_name, started)
+
+    def event(self, event: Any) -> bool:
+        """Measure key dispatch without changing Qt event routing."""
+        event_type = event.type()
+        if event_type not in (QEvent.Type.KeyPress, QEvent.Type.KeyRelease):
+            return super().event(event)
+        event_name = (
+            "key_press" if event_type == QEvent.Type.KeyPress else "key_release"
+        )
+        started = perf_counter()
+        try:
+            return super().event(event)
+        finally:
+            self._record_input_dispatch(event_name, started)
 
     def bind_action_router(self, action_router: Any) -> None:
         """Bind SLD-scoped shortcuts to the canonical UIActionRouter.

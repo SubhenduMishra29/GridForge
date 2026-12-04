@@ -92,3 +92,27 @@ def test_dispose_releases_ui_service_references(canvas):
     assert canvas.navigation_controller is None
     assert canvas.controller is None
     assert canvas.tool_manager is None
+
+
+def test_view_metrics_start_empty_and_return_defensive_summaries(canvas):
+    metrics = canvas.last_view_metrics
+    assert metrics["paint"]["count"] == 0
+    assert metrics["input_dispatch"] == {}
+    metrics["paint"]["count"] = 99
+    assert canvas.last_view_metrics["paint"]["count"] == 0
+
+
+def test_timing_summary_reports_bounded_percentiles():
+    summary = GraphicsView._summarize_timing_samples((0.001, 0.002, 0.003, 0.004, 0.005))
+    assert summary["count"] == 5
+    assert summary["last_ms"] == pytest.approx(5.0)
+    assert summary["p50_ms"] == pytest.approx(3.0)
+    assert summary["p95_ms"] == pytest.approx(5.0)
+    assert summary["max_ms"] == pytest.approx(5.0)
+
+
+def test_input_dispatch_samples_are_bounded(canvas):
+    for index in range(600):
+        canvas._record_input_dispatch("mouse_move", float(index) / 1000000.0)
+    assert len(canvas._input_dispatch_samples["mouse_move"]) == 512
+    assert canvas.last_view_metrics["input_dispatch"]["mouse_move"]["count"] == 512
