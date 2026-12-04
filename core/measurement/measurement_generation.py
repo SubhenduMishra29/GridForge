@@ -35,6 +35,27 @@ MeasurementQuantity: TypeAlias = (
 
 
 @dataclass(frozen=True, slots=True)
+class LiveMeasurementSourceContext:
+    """Physical source/terminal identity for live instrument conversion.
+
+    Unlike PreparedMeasurementContext, this contract carries no solver result,
+    Bus identifier or analysis quantity. It identifies only the canonical
+    physical instrument and the oriented primary terminal used by acquisition.
+    """
+
+    source_id: str
+    source_terminal: EndpointReference
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.source_id, str) or not self.source_id.strip() or self.source_id != self.source_id.strip():
+            raise ValueError("source_id must be a canonical non-empty string.")
+        if not isinstance(self.source_terminal, EndpointReference) or not self.source_terminal.is_terminal:
+            raise TypeError("source_terminal must be a physical terminal EndpointReference.")
+        if self.source_terminal.equipment_id != self.source_id:
+            raise ValueError("source_terminal equipment identity must match source_id.")
+
+
+@dataclass(frozen=True, slots=True)
 class PreparedMeasurementContext:
     """Immutable correlation-complete input to Measurement Generation."""
 
@@ -113,7 +134,7 @@ class MeasurementGeneration:
 
     def generate_voltage_phasor(
         self,
-        context: PreparedMeasurementContext,
+        context: LiveMeasurementSourceContext,
         source: Any,
         channel: MeasurementChannel,
         primary_voltage_phasor: complex,
@@ -130,7 +151,31 @@ class MeasurementGeneration:
         MeasurementChannel scale/polarity remain deferred to the consumer's
         engineering_value boundary.
         """
-        self._validate_source(context, source, expected_types=frozenset({"PT", "CVT"}))
+        if not isinstance(context, LiveMeasurementSourceContext):
+            raise TypeError("Live PT/CVT conversion requires LiveMeasurementSourceContext.")
+        if source is None or getattr(source, "id", None) != context.source_id:
+            raise ValueError("Live PT/CVT source identity does not match its acquisition context.")
+        source_type = str(
+            getattr(source, "TYPE", getattr(source, "element_type", type(source).__name__))
+        ).strip().upper()
+        if source_type not in {"PT", "CVT"}:
+            raise UnsupportedMeasurementQuantity(
+                f"Live voltage phasor conversion does not support source type {source_type!r}."
+            )
+        primary_roles = {
+            "PT": frozenset({"primary_a", "primary_b"}),
+            "CVT": frozenset({"H1", "H2"}),
+        }[source_type]
+        terminal_role = context.source_terminal.terminal_role
+        if terminal_role not in primary_roles:
+            raise ValueError(
+                f"Live {source_type} acquisition context must identify a primary terminal; got {terminal_role!r}."
+            )
+        terminals = getattr(source, "terminals", None)
+        if terminals is not None and terminal_role not in {
+            getattr(terminal, "role", None) for terminal in terminals
+        }:
+            raise ValueError("Live acquisition primary terminal is not part of the canonical instrument.")
         self._validate_channel(channel, MeasurementSignalType.VOLTAGE, source)
         if not isinstance(primary_voltage_phasor, complex):
             raise TypeError("Primary voltage input must be a complex phasor; scalar magnitude is not directional voltage.")
@@ -802,6 +847,7 @@ class MeasurementGeneration:
 
 
 __all__ = [
+    "LiveMeasurementSourceContext",
     "MeasurementGeneration",
     "MeasurementQuantity",
     "PreparedMeasurementContext",
