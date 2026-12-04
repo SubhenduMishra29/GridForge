@@ -12819,3 +12819,37 @@ Correction:
 Verification:
 - Repository source inspection and fetch-back structural check only.
 - No tests, imports, CI, GUI, numerical simulation or hardware checks run.
+
+
+======================================================================
+
+GridForge V2 — Authenticated acquisition-frame identity for ANSI 67
+Date: 2026-12-04
+Issue: #839
+Branch: feat/issue-839-pt-cvt-voltage-phasor
+
+Correction:
+- Added optional acquisition_frame_id to MeasurementSampleAttestation. When
+  supplied, it must be a canonical non-empty string and is part of the
+  attestation object presented to the configured cryptographic verifier.
+- MeasurementChannel now stores acquisition_frame_id as protected sample
+  state, clears it on reset, and includes it in diagnostics.
+- MeasurementChannelService publishes the attested frame identity with the
+  sample; it does not synthesize or infer the identity.
+- ANSI 67 directional snapshot issuance now requires the voltage and current
+  channels to carry the same non-empty acquisition_frame_id. The sealed
+  snapshot records that authenticated frame ID instead of deriving a
+  pseudo-frame from equal timestamps and unrelated per-channel sequences.
+
+Engineering boundary:
+- This makes the acquisition adapter responsible for assigning a common
+  frame identity to CT and PT/CVT samples captured as one synchronized frame.
+  The configured source verifier must authenticate that identity as part of
+  the signed attestation. Missing/mismatched frame IDs fail closed for ANSI 67.
+- No hardware synchronization, device signature, timestamp or sequence is
+  fabricated by GridForge. Legacy live sources must be upgraded to publish
+  signed frame IDs before directional protection can execute.
+
+Verification:
+- GitHub source fetch-back and structural checks only.
+- No tests, imports, CI, GUI, numerical simulation or hardware checks run.
