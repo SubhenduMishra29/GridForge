@@ -12645,3 +12645,36 @@ Verification boundary:
   or engineering validation executed. No CI workflow changed or run.
 - Issue #1203 remains OPEN; PR #1554 remains draft pending acceptance.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — SLD Properties Protection endpoint lifecycle controls
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Added SLD Properties selectors and actions for Protection physical
+  endpoint revision and removal.
+- Candidate endpoint rows are shown only when their exact
+  (Protection element ID, ProtectionMeasurementBinding ID, relay-input ID)
+  tuple matches one active Application.read_protection_measurement_bindings()
+  record. Stale/orphaned endpoint records are not offered as valid actions.
+- Replacement terminal choices are sourced from the detached instrumentation
+  inventory and include only active terminal points whose parent terminal
+  blocks are also active.
+- UI actions call the Application revision/removal APIs; no direct Core
+  mutation and no free-text Protection or relay-input identities.
+- Removal is labelled as physical endpoint removal; canonical Protection
+  source-to-relay measurement binding remains intact.
+
+Verification boundary:
+- Updated UI source fetched back; static checks confirm both selectors,
+  both actions, active binding reconciliation, exact tuple matching and
+  Application-only mutation calls.
+- No tests, imports, compilation, Qt runtime, GUI interaction, undo/redo,
+  save/reopen or engineering validation executed. No CI workflow changed
+  or run.
+- Issue #1203 remains OPEN; PR #1554 remains draft and unmerged.
+======================================================================
