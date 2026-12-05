@@ -12556,3 +12556,50 @@ Verification boundary:
 - Issue #1203 remains OPEN; PR #1554 remains draft pending focused
   acceptance and reconciliation.
 ======================================================================
+
+======================================================================
+GridForge V2 — Control endpoint revision and atomic removal
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Added Application.remove_control_signal_endpoint_binding(binding_id).
+  It resolves the exact persisted endpoint, requires exactly one matching
+  canonical ControlSignalMapping destination, then removes the mapping and
+  endpoint inventory record through the existing two-child orchestration
+  command in one CommandManager transaction/history entry.
+- Removal is refused for Protection endpoints, missing/ambiguous endpoints,
+  or endpoint records without exactly one matching Control mapping. No
+  endpoint-only deletion can orphan a Control mapping.
+- Added service preparation for Control endpoint revision. It preserves
+  endpoint binding ID, signal ID and logical Control consumer identity,
+  while replacing only the active physical sink terminal and explicit
+  direction. Retired/missing terminal points and terminal blocks are rejected.
+- Added Application.revise_control_signal_endpoint_binding() and UI controls
+  to select the existing Control endpoint, choose a replacement active sink
+  terminal and direction, and submit the stable-ID update through Application.
+- Added UI controls for explicit atomic removal of a Control endpoint and
+  its matching mapping.
+- Corrected endpoint UI comparisons/selectors to consume the detached
+  dictionary-shaped InstrumentationWiringReadModel instead of treating its
+  nested records as live Core dataclass objects.
+
+Outstanding:
+- Protection endpoint revision/removal orchestration remains separate; its
+  lifecycle must reconcile ProtectionMeasurementBinding ownership before
+  physical endpoint deletion.
+- SLD–Control–Protection cross-canvas trace/highlight navigation, complete
+  multi-hop wiring lifecycle, save/reopen and engineering sign-off remain.
+
+Verification boundary:
+- Updated Application, instrumentation service, UI and register fetched
+  back from the active branch; static inspection confirms exact endpoint
+  identity resolution, Control mapping cardinality check, shared transaction
+  command for removal, active terminal/block validation for revision and
+  Application-only UI mutation paths.
+- No tests, imports, compilation, Qt runtime, GUI, undo/redo, save/reopen
+  or engineering validation executed. No CI workflow changed or run.
+- Issue #1203 remains OPEN; PR #1554 remains draft.
+======================================================================
