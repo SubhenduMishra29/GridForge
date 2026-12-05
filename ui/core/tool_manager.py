@@ -701,11 +701,13 @@ class ToolManager:
         primary_conductor_role_a: str | None = None,
         primary_conductor_role_b: str | None = None,
     ) -> bool:
-        """Temporarily route an equipment drag through ElectricalInsertionTool."""
+        """Route an explicit wire gesture to the equipment-specific replacement interaction."""
         self._ensure_active()
         if self._interaction_tool is not None:
             return False
-        tool = self.get_tool("electrical-insertion")
+        kind = str(equipment_type).strip().lower()
+        tool_id = "branch-replacement" if kind in {"line", "cable"} else "electrical-insertion"
+        tool = self.get_tool(tool_id)
         begin = getattr(tool, "begin", None)
         if not callable(begin):
             return False

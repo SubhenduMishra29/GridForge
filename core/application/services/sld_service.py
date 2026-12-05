@@ -2681,6 +2681,22 @@ class SLDService:
                 return serializer()
             raise TypeError("SLD connection endpoint must be canonical endpoint data.")
 
+        def endpoint_creation_matches(current_endpoint: Any, expected_endpoint: Any) -> bool:
+            current_data = endpoint_signature(current_endpoint)
+            expected_data = endpoint_signature(expected_endpoint)
+            if current_data is None or expected_data is None:
+                return current_data is expected_data
+            current_point_id = current_data.pop("terminal_point_id", None)
+            expected_point_id = expected_data.pop("terminal_point_id", None)
+            # Symbol terminal-point IDs are presentation anchors that may be
+            # resolved after the connection is authored. Preserve an explicit
+            # captured anchor, but permit a previously unresolved anchor to be
+            # enriched without invalidating the connection's electrical identity.
+            return (
+                current_data == expected_data
+                and (expected_point_id is None or current_point_id == expected_point_id)
+            )
+
         if route is None:
             expected_route = {
                 "routing_mode": "orthogonal",
@@ -2717,15 +2733,35 @@ class SLDService:
             if (
                 current.source_node_id != p["source_node_id"]
                 or current.target_node_id != p["target_node_id"]
-                or endpoint_signature(current.source_endpoint) != endpoint_signature(source_endpoint)
-                or endpoint_signature(current.target_endpoint) != endpoint_signature(target_endpoint)
+                or not endpoint_creation_matches(current.source_endpoint, source_endpoint)
+                or not endpoint_creation_matches(current.target_endpoint, target_endpoint)
                 or current.route.to_dict() != expected_route
                 or dict(current.properties) != properties
                 or current.layer_id != layer_id
             ):
+                mismatches = []
+                if current.source_node_id != p["source_node_id"]:
+                    mismatches.append("source_node_id")
+                if current.target_node_id != p["target_node_id"]:
+                    mismatches.append("target_node_id")
+                if endpoint_signature(current.source_endpoint) != endpoint_signature(source_endpoint):
+                    mismatches.append("source_endpoint")
+                if endpoint_signature(current.target_endpoint) != endpoint_signature(target_endpoint):
+                    mismatches.append("target_endpoint")
+                if current.route.to_dict() != expected_route:
+                    mismatches.append("route")
+                if dict(current.properties) != properties:
+                    mismatches.append(
+                        "properties:" + ",".join(sorted(
+                            key for key in set(current.properties) | set(properties)
+                            if current.properties.get(key) != properties.get(key)
+                        ))
+                    )
+                if current.layer_id != layer_id:
+                    mismatches.append("layer_id")
                 raise ValueError(
                     "Cannot undo added SLD connection; its structure or ownership "
-                    f"changed after creation: {connection_id!r}."
+                    f"changed after creation: {connection_id!r} ({'; '.join(mismatches)})."
                 )
             self.document.model.remove_connection(connection_id)
             self.document.mark_modified()

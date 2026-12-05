@@ -116,3 +116,63 @@ def test_input_dispatch_samples_are_bounded(canvas):
         canvas._record_input_dispatch("mouse_move", float(index) / 1000000.0)
     assert len(canvas._input_dispatch_samples["mouse_move"]) == 512
     assert canvas.last_view_metrics["input_dispatch"]["mouse_move"]["count"] == 512
+
+
+def test_line_and_cable_palette_gestures_select_draft_branch_replacement_tool(canvas):
+    canvas._palette_drag_equipment_type = "line"
+    assert canvas._palette_insertion_tool_id() == "branch-replacement"
+    canvas._palette_drag_equipment_type = "cable"
+    assert canvas._palette_insertion_tool_id() == "branch-replacement"
+    canvas._palette_drag_equipment_type = "breaker"
+    assert canvas._palette_insertion_tool_id() == "electrical-insertion"
+
+
+def test_palette_insertion_hit_fences_draft_and_core_wire_identities(canvas):
+    from types import SimpleNamespace
+
+    hit = SimpleNamespace(
+        kind=SimpleNamespace(value="simple_wire_segment"),
+        draft_connection_id="draft-wire-1",
+        core_connection_id=None,
+    )
+    canvas._palette_drag_equipment_type = "line"
+    assert canvas._palette_insertion_hit_matches(
+        hit,
+        {"draft_connection_id": "draft-wire-1", "connection_id": "draft-wire-1"},
+        branch_replacement=True,
+    )
+    assert not canvas._palette_insertion_hit_matches(
+        hit,
+        {"draft_connection_id": "draft-wire-2", "connection_id": "draft-wire-2"},
+        branch_replacement=True,
+    )
+
+    hit = SimpleNamespace(
+        kind=SimpleNamespace(value="simple_wire_segment"),
+        draft_connection_id=None,
+        core_connection_id="core-wire-1",
+    )
+    canvas._palette_drag_equipment_type = "breaker"
+    assert canvas._palette_insertion_hit_matches(
+        hit,
+        {"connection_id": "core-wire-1"},
+        branch_replacement=False,
+    )
+    assert not canvas._palette_insertion_hit_matches(
+        hit,
+        {"connection_id": "core-wire-2"},
+        branch_replacement=False,
+    )
+
+
+def test_palette_branch_replacement_requires_explicit_shift_intent(canvas, monkeypatch):
+    from types import SimpleNamespace
+
+    canvas._palette_drag_equipment_type = "line"
+    monkeypatch.setattr(
+        canvas,
+        "_adapt_palette_event",
+        lambda _event: SimpleNamespace(insertion_intent=False),
+    )
+
+    assert canvas._begin_palette_insertion(object()) is False
