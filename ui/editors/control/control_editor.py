@@ -6,7 +6,8 @@
 """Canonical Control Area editor composed from explicit Regions."""
 
 from __future__ import annotations
-from ui.core.qt import QLabel, QHBoxLayout, QSplitter, QVBoxLayout, QWidget, Qt
+import logging
+from ui.core.qt import QLabel, QHBoxLayout, QSplitter, QVBoxLayout, QWidget, Qt, Signal
 from ui.editors.common.editor_host import EditorRegionFrame
 from ui.editors.common.tool_shelf import ToolShelf, ToolSettingsPanel
 from ui.tools.tool_definition import contextual_tool_definitions
@@ -16,6 +17,7 @@ from ui.editors.common.unavailable_region import UnavailableRegionWidget
 class ControlEditor(QWidget):
     editor_type = "control"
     DEFAULT_REGION_ID = "canvas"
+    region_recovery_requested = Signal(str)
 
     def __init__(
         self, *, surface: QWidget, explorer: QWidget | None = None,
@@ -76,6 +78,13 @@ class ControlEditor(QWidget):
 
         self.setObjectName("ControlEditor")
         self._region_widgets = {
+
+        for region_id, frame in self._region_widgets.items():
+            contained = getattr(frame, "contained_widget", None)
+            if isinstance(contained, UnavailableRegionWidget):
+                contained.recovery_requested.connect(self.region_recovery_requested.emit)
+        for diagnostic in self._composition_diagnostics:
+            logging.getLogger(__name__).warning("WORKSPACE_COMPOSITION_INCOMPLETE: %s", diagnostic)
             "header": header, "explorer": explorer_region, "tool_shelf": shelf,
             "tool_settings": settings, "canvas": canvas, "sidebar": inspector_region,
             "overlay": overlay_region, "diagnostics": diagnostics_region, "status": status_region,
