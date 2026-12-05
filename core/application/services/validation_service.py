@@ -478,6 +478,7 @@ class ValidationService:
                                         "terminal_role": endpoint_data.get("terminal_role") if endpoint_kind == "terminal" else None,
                                         "bus_id": object_id if endpoint_kind == "bus" else None,
                                         "attachment_id": endpoint_data.get("attachment_id") if endpoint_kind == "bus" else None,
+                                        "terminal_point_id": None,
                                     })
                                 if endpoint_error is not None:
                                     issues.append(ValidationIssue(

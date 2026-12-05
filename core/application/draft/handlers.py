@@ -474,10 +474,22 @@ class CommitNetworkHandler:
         # Project/generation equality alone does not prove that the payload still
         # represents the active authoring state. Refuse stale commits before any
         # Core mutation or draft clearing can discard newer engineer edits.
-        if snapshot.to_dict() != active_draft.to_dict():
+        captured_payload = snapshot.to_dict()
+        active_payload = active_draft.to_dict()
+        if captured_payload != active_payload:
+            differing_fields = tuple(
+                key for key in sorted(set(captured_payload) | set(active_payload))
+                if captured_payload.get(key) != active_payload.get(key)
+            )
             raise ValueError(
                 "CommitNetworkCommand draft_network does not match "
-                "the current active DraftNetwork snapshot."
+                "the current active DraftNetwork snapshot; differing fields: "
+                + ", ".join(differing_fields)
+                + f"; captured equipment IDs={tuple(item.draft_id for item in snapshot.equipment)!r}"
+                + f"; active equipment IDs={tuple(item.draft_id for item in active_draft.equipment)!r}"
+                + f"; captured connection IDs={tuple(item.connection_id for item in snapshot.connections)!r}"
+                + f"; active connection IDs={tuple(item.connection_id for item in active_draft.connections)!r}"
+                + f"; equipment field differences={tuple((left.draft_id, tuple(key for key in sorted(set(left.to_dict()) | set(right.to_dict())) if left.to_dict().get(key) != right.to_dict().get(key))) for left, right in zip(snapshot.equipment, active_draft.equipment) if left.draft_id == right.draft_id and left.to_dict() != right.to_dict())!r}"
             )
         if not snapshot.equipment and not snapshot.connections:
             raise ValueError(

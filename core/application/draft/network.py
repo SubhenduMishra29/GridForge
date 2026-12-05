@@ -207,17 +207,38 @@ class DraftEquipment:
         object.__setattr__(self, "command_field_dispositions", MappingProxyType(dispositions))
 
     def to_dict(self) -> dict[str, Any]:
-        return {"draft_id": self.draft_id, "equipment_type": self.equipment_type, "display_name": self.display_name,
-                "terminal_contract": list(self.terminal_contract), "engineering_data": deepcopy(dict(self.engineering_data)),
-                "endpoints": {k: v.to_dict() for k, v in self.endpoints.items()},
-                "placement": None if self.placement is None else list(self.placement),
-                "presentation": deepcopy(dict(self.presentation)), "validation_state": deepcopy(dict(self.validation_state)),
-                "command_type": self.command_type, "id_field": self.id_field,
-                "parameter_mapping": dict(self.parameter_mapping), "endpoint_mapping": dict(self.endpoint_mapping),
-                "required_connection_terminals": list(self.required_connection_terminals),
-                "parameter_contract": [dict(x) for x in self.parameter_contract],
-                "conditional_requirements": [dict(x) for x in self.conditional_requirements],
-                "command_field_dispositions": {k: dict(v) for k, v in self.command_field_dispositions.items()}, "layer_id": self.layer_id}
+        def canonical_value(value: Any) -> Any:
+            # Command envelopes freeze lists and tuples into the same immutable
+            # tuple representation. Emit one JSON-compatible list form so a
+            # command round-trip cannot make an unchanged draft look stale.
+            if isinstance(value, Mapping):
+                return {str(key): canonical_value(item) for key, item in value.items()}
+            if isinstance(value, (tuple, list)):
+                return [canonical_value(item) for item in value]
+            if isinstance(value, (set, frozenset)):
+                return sorted((canonical_value(item) for item in value), key=repr)
+            return deepcopy(value)
+
+        return {
+            "draft_id": self.draft_id,
+            "equipment_type": self.equipment_type,
+            "display_name": self.display_name,
+            "terminal_contract": list(self.terminal_contract),
+            "engineering_data": canonical_value(self.engineering_data),
+            "endpoints": {key: value.to_dict() for key, value in self.endpoints.items()},
+            "placement": None if self.placement is None else list(self.placement),
+            "presentation": canonical_value(self.presentation),
+            "validation_state": canonical_value(self.validation_state),
+            "command_type": self.command_type,
+            "id_field": self.id_field,
+            "parameter_mapping": dict(self.parameter_mapping),
+            "endpoint_mapping": dict(self.endpoint_mapping),
+            "required_connection_terminals": list(self.required_connection_terminals),
+            "parameter_contract": canonical_value(self.parameter_contract),
+            "conditional_requirements": canonical_value(self.conditional_requirements),
+            "command_field_dispositions": canonical_value(self.command_field_dispositions),
+            "layer_id": self.layer_id,
+        }
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "DraftEquipment":

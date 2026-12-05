@@ -998,6 +998,12 @@ class ElectricalInsertionCommandHandlers:
     def execute(self, command: Command, context: Any, transaction: Transaction) -> ApplicationResult:
         return self._service.execute(command, context, transaction)
 
+    def attach_voltage_instrument_shunt(
+        self, command: Command, context: Any, transaction: Transaction
+    ) -> ApplicationResult:
+        """Forward PT/CVT shunt attachment to its Application service owner."""
+        return self._service.attach_voltage_instrument_shunt(command, context, transaction)
+
 
 __all__ = [
     "ElectricalInsertionService",

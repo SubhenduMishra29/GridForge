@@ -58,6 +58,7 @@ from .services.phase_domain_conductor_service import PhaseDomainConductorNetwork
 from .services.junction_service import JunctionCommandHandlers
 from .services.electrical_insertion_service import ElectricalInsertionService, ElectricalInsertionCommandHandlers
 from .command_manager import CommandManager
+from .commands.instrumentation_wiring_commands import SET_CONTROL_SIGNAL_ENDPOINT_BINDING
 from .results import ApplicationResult
 from .context import ApplicationContext
 from .project import ProjectContext
@@ -282,6 +283,34 @@ def create_application(
             signal_mapping_setter=lambda mapping: application.configure_control_signal_mapping(mapping),
         ).handlers(), "control")
         command_manager = CommandManager(context=context, handlers=handlers)
+
+        def execute_control_signal_endpoint_binding(command: Any, _context: Any, transaction: Any) -> Any:
+            """Commit Control's MeasurementChannel mapping and physical endpoint atomically."""
+            children = tuple(command.payload.get("commands", ()))
+            if len(children) != 2:
+                raise ValueError("Control signal endpoint binding requires exactly two canonical child commands.")
+            mapping_command, endpoint_command = children
+            if mapping_command.command_type != "control.set_signal_mapping":
+                raise ValueError("Atomic endpoint binding must update the Control mapping first.")
+            if endpoint_command.command_type != "instrumentation_wiring.set_inventory":
+                raise ValueError("Atomic endpoint binding must then update the instrumentation inventory.")
+            # Both child handlers register their inverse operations in this
+            # same transaction. Any failure rolls back both state changes and
+            # produces one coherent command-history entry.
+            for child in children:
+                command_manager.execute_in_transaction(child, transaction)
+            return ApplicationResult.success_result(
+                message="Control MeasurementChannel mapping and physical signal endpoint committed atomically.",
+                metadata={
+                    "child_command_ids": tuple(str(child.command_id) for child in children),
+                    "atomic": True,
+                },
+            )
+
+        command_manager.register_handler(
+            SET_CONTROL_SIGNAL_ENDPOINT_BINDING,
+            execute_control_signal_endpoint_binding,
+        )
 
         def execute_selection_delete_batch(command: Any, _context: Any, transaction: Any) -> Any:
             """Execute supported semantic deletes under one shared transaction/history record."""
@@ -1292,6 +1321,16 @@ def create_application(
 
     lifecycle.configure_protection_snapshot_provider(protection_snapshot_for_project)
     application.attach_project_lifecycle(lifecycle)
+    # The bootstrap-created project is already active at generation 1. Install
+    # the same project-scoped wiring authorities that later lifecycle
+    # transitions install, rather than leaving these services project-less
+    # until the first open/new-project operation.
+    instrumentation_wiring_service.activate(
+        initial_context, network=network, generation=lifecycle.activation_generation,
+    )
+    temperature_instrument_service.activate(
+        initial_context, network=network, generation=lifecycle.activation_generation,
+    )
     # Draft initialization reads Application.presentation, which is lifecycle-owned.
     # Attach the lifecycle first so initial composition does not access an unconfigured service.
     application.set_draft_network(DraftNetwork.empty(initial_context.project_id, lifecycle.activation_generation))

@@ -289,6 +289,24 @@ def test_open_terminal_accessory_does_not_complete_physical_signal_path():
     assert any("discontinuous" in item for item in result[0].diagnostics)
 
 
+def test_open_terminal_accessory_reports_explicit_series_interruption():
+    result = _resolve(_split_route_inventory(TerminalAccessoryState.OPEN))
+    assert result[0].status == "UNRESOLVED"
+    assert any("OPEN terminal accessory" in item for item in result[0].diagnostics)
+
+
+def test_unknown_terminal_accessory_state_is_unresolved_not_assumed_closed():
+    result = _resolve(_split_route_inventory(TerminalAccessoryState.UNKNOWN))
+    assert result[0].status == "UNRESOLVED"
+    assert any("UNKNOWN state" in item for item in result[0].diagnostics)
+
+
+def test_removed_terminal_accessory_is_not_reused_as_a_signal_bridge():
+    result = _resolve(_split_route_inventory(TerminalAccessoryState.REMOVED))
+    assert result[0].status == "UNRESOLVED"
+    assert any("REMOVED terminal accessory" in item for item in result[0].diagnostics)
+
+
 def test_control_endpoint_requires_active_measurement_channel_configuration():
     result = _resolve(_base_inventory(), configurations=())
     assert result[0].status == "UNRESOLVED"

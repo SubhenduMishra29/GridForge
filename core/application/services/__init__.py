@@ -12,7 +12,7 @@ Application service package exports for the frozen V2 boundary.
 from __future__ import annotations
 
 from .instrumentation_wiring_service import InstrumentationWiringService, InstrumentationWiringServiceState, InstrumentationWiringCommandHandlers
-from .instrumentation_wiring_schedules import PhysicalWiringScheduleRow, SignalLoopScheduleRow, build_cable_core_schedule, build_panel_wire_schedule, build_signal_loop_schedule
+from .instrumentation_wiring_schedules import PhysicalWiringScheduleRow, SignalLoopScheduleRow, TerminalAccessoryScheduleRow, build_cable_core_schedule, build_panel_wire_schedule, build_signal_loop_schedule, build_terminal_accessory_schedule
 from .instrumentation_receiver_compatibility import ReceiverCompatibility, validate_control_receiver, validate_protection_receiver, validate_control_mapping_binding, validate_protection_configuration_binding, validate_inventory_receiver_bindings
 from .electrical_connection_service import ElectricalConnectionCommandHandlers, ElectricalConnectionService
 from .measurement_channel_service import MeasurementChannelService, MeasurementSampleAttestation
@@ -78,6 +78,8 @@ __all__ = [
     "InsertionContract",
     "PhysicalWiringScheduleRow",
     "SignalLoopScheduleRow",
+    "TerminalAccessoryScheduleRow",
+    "build_terminal_accessory_schedule",
     "build_cable_core_schedule",
     "build_panel_wire_schedule",
     "build_signal_loop_schedule",

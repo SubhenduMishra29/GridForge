@@ -142,6 +142,57 @@ def _count_simple_paths(
     return count
 
 
+def _active_carrier_segments(
+    inventory: InstrumentationWiringInventory,
+    carrier_kind: CarrierKind,
+    carrier: Any,
+    path: tuple[tuple, ...],
+) -> tuple[tuple[tuple, tuple, tuple[str, ...]], ...], tuple[str, ...], bool:
+    """Resolve route segments against authoritative hop lifecycle records.
+
+    A carrier with no hop records is a legacy route and remains readable.
+    Once any hop history exists, only PLANNED/INSTALLED hops are conductive;
+    retired/replaced hops cannot be resurrected from the carrier's old path.
+    Every current path segment must have exactly one active hop.
+    """
+    history = tuple(
+        hop for hop in inventory.connection_hops
+        if hop.carrier_kind is carrier_kind and hop.carrier_id == carrier.id
+    )
+    if not history:
+        return tuple((first, second, ()) for first, second in zip(path, path[1:])), (), False
+
+    active = tuple(hop for hop in history if hop.lifecycle_status in {"PLANNED", "INSTALLED"})
+    segments: list[tuple[tuple, tuple, tuple[str, ...]]] = []
+    diagnostics: list[str] = []
+    ambiguous = False
+    expected_pairs = [frozenset((first, second)) for first, second in zip(path, path[1:])]
+    for (first, second), expected in zip(zip(path, path[1:]), expected_pairs):
+        matches = tuple(
+            hop for hop in active
+            if frozenset((hop.from_terminal.canonical_identity, hop.to_terminal.canonical_identity)) == expected
+        )
+        if len(matches) == 1:
+            segments.append((first, second, (matches[0].id,)))
+        elif not matches:
+            diagnostics.append(
+                f"Carrier {carrier.id!r} path segment {first!r} -> {second!r} has no active connection hop; retired/replaced history is not conductive."
+            )
+        else:
+            ambiguous = True
+            diagnostics.append(
+                f"Carrier {carrier.id!r} path segment {first!r} -> {second!r} has multiple active connection hops."
+            )
+    expected_set = set(expected_pairs)
+    for hop in active:
+        pair = frozenset((hop.from_terminal.canonical_identity, hop.to_terminal.canonical_identity))
+        if pair not in expected_set:
+            diagnostics.append(
+                f"Active connection hop {hop.id!r} is outside carrier {carrier.id!r}'s current terminal path."
+            )
+    return tuple(segments), tuple(diagnostics), ambiguous
+
+
 def _resolve_physical_path(
     inventory: InstrumentationWiringInventory,
     signal_id: str,
@@ -204,13 +255,22 @@ def _resolve_physical_path(
                 "which is not permitted to carry a logical signal."
             )
             continue
+        if carrier.lifecycle_status not in {"PLANNED", "INSTALLED"}:
+            diagnostics.append(f"Bound physical carrier {carrier.id!r} is {carrier.lifecycle_status}; it is not an active route.")
+            continue
         path = tuple(item.canonical_identity for item in carrier.terminal_path)
         if len(path) < 2:
             diagnostics.append(f"Physical carrier {carrier.id!r} has no complete terminal-to-terminal path.")
             continue
+        segments, segment_diagnostics, segment_ambiguous = _active_carrier_segments(
+            inventory, binding.carrier_kind, carrier, path
+        )
+        if segment_diagnostics:
+            diagnostics.extend(segment_diagnostics)
+        ambiguous = ambiguous or segment_ambiguous
         carrier_ids.append(carrier.id)
         carrier_paths.append((carrier.id, path))
-        for first, second in zip(path, path[1:]):
+        for first, second, _hop_ids in segments:
             adjacency.setdefault(first, set()).add(second)
             adjacency.setdefault(second, set()).add(first)
             if binding.direction in {"SOURCE_TO_SINK", "BIDIRECTIONAL"}:
@@ -224,13 +284,38 @@ def _resolve_physical_path(
         return "UNRESOLVED", ("Signal has no supported physical cable-core or panel-wire route.",), ()
 
     terminal_points = {item.id: item for item in inventory.terminal_points}
+    route_point_ids = {
+        identity[2]
+        for _carrier_id, path in carrier_paths
+        for identity in path
+        if identity[2] is not None
+    }
     for accessory in inventory.terminal_accessories:
-        if (
-            accessory.state is not TerminalAccessoryState.CLOSED
-            or accessory.kind not in _SIGNAL_CONTINUITY_ACCESSORY_KINDS
-        ):
-            # Earth links and unclassified accessories are not series signal
-            # continuity. Only declared, closed, signal-path link types bridge.
+        if accessory.kind not in _SIGNAL_CONTINUITY_ACCESSORY_KINDS:
+            # Earth links, screen/drain/armour bonds and unclassified
+            # accessories are not series signal continuity.
+            continue
+        if not route_point_ids.intersection(accessory.terminal_point_ids):
+            continue
+        if accessory.state is TerminalAccessoryState.UNKNOWN:
+            diagnostics.append(
+                f"Signal route intersects terminal accessory {accessory.id!r} with UNKNOWN state; continuity is unverified."
+            )
+            continue
+        if accessory.state is TerminalAccessoryState.OPEN:
+            diagnostics.append(
+                f"Signal route intersects OPEN terminal accessory {accessory.id!r}; the series path is interrupted."
+            )
+            continue
+        if accessory.state is TerminalAccessoryState.REMOVED:
+            diagnostics.append(
+                f"Signal route references REMOVED terminal accessory {accessory.id!r}; its former bridge is not conductive."
+            )
+            continue
+        if accessory.state is not TerminalAccessoryState.CLOSED:
+            diagnostics.append(
+                f"Signal route accessory {accessory.id!r} has unsupported state {accessory.state!r}."
+            )
             continue
         for first_id, second_id in accessory.active_conductive_pairs:
             first_point = terminal_points.get(first_id)
@@ -245,6 +330,9 @@ def _resolve_physical_path(
             adjacency.setdefault(second, set()).add(first)
             directed.setdefault(first, set()).add(second)
             directed.setdefault(second, set()).add(first)
+
+    if diagnostics:
+        return "UNRESOLVED", tuple(diagnostics), tuple(sorted(carrier_ids))
 
     if source not in adjacency:
         return "UNRESOLVED", (
@@ -293,6 +381,135 @@ def _resolve_physical_path(
             "More than one directed physical carrier path reaches the declared input terminal.",
         ), tuple(sorted(carrier_ids))
     return "RESOLVED", (), tuple(sorted(carrier_ids))
+
+
+def _terminal_payload(identity: tuple) -> dict[str, Any]:
+    return {
+        "equipment_id": identity[0],
+        "terminal_role": identity[1],
+        "terminal_point_id": identity[2],
+    }
+
+
+def _build_physical_route(
+    inventory: InstrumentationWiringInventory,
+    signal_id: str,
+    channel_configuration: Any,
+    sink_terminal: Any,
+    direction: str,
+) -> tuple[int, tuple[dict[str, Any], ...]]:
+    """Return exact ordered carrier/accessory edges for one signal endpoint.
+
+    Parallel physical edges are distinct routes even when they share the same
+    terminal pair. This prevents a graph-set projection from collapsing two
+    different cores or jumpers into one apparently unique route.
+    """
+    source, diagnostics = _source_terminal_identity(channel_configuration)
+    if diagnostics or source is None or sink_terminal is None:
+        return 0, ()
+    sink = sink_terminal.canonical_identity
+    cores = {item.id: item for item in inventory.cores}
+    wires = {item.id: item for item in inventory.panel_wires}
+    edges: dict[tuple, list[dict[str, Any]]] = {}
+
+    def add_edge(first: tuple, second: tuple, detail: dict[str, Any]) -> None:
+        edges.setdefault(first, []).append({
+            **detail,
+            "from_terminal": _terminal_payload(first),
+            "to_terminal": _terminal_payload(second),
+        })
+
+    for binding in inventory.signal_bindings:
+        if binding.signal_id != signal_id:
+            continue
+        carrier = (
+            cores.get(binding.carrier_id)
+            if binding.carrier_kind is CarrierKind.CABLE_CORE
+            else wires.get(binding.carrier_id)
+            if binding.carrier_kind is CarrierKind.PANEL_WIRE
+            else None
+        )
+        if carrier is None or carrier.lifecycle_status not in {"PLANNED", "INSTALLED"}:
+            continue
+        role = getattr(getattr(carrier, "role", None), "value", getattr(carrier, "role", None))
+        if role not in {
+            WiringConductorRole.SIGNAL.value,
+            WiringConductorRole.RETURN.value,
+            WiringConductorRole.COMMUNICATION.value,
+        }:
+            continue
+        path = tuple(item.canonical_identity for item in carrier.terminal_path)
+        segments, _segment_diagnostics, _segment_ambiguous = _active_carrier_segments(
+            inventory, binding.carrier_kind, carrier, path
+        )
+        for first, second, matching_hops in segments:
+            detail = {
+                "edge_kind": "CARRIER",
+                "carrier_kind": binding.carrier_kind.value,
+                "carrier_id": carrier.id,
+                "connection_hop_ids": matching_hops,
+                "terminal_accessory_id": None,
+                "direction": binding.direction,
+            }
+            if binding.direction in {"SOURCE_TO_SINK", "BIDIRECTIONAL"}:
+                add_edge(first, second, detail)
+            if binding.direction in {"SINK_TO_SOURCE", "BIDIRECTIONAL"}:
+                add_edge(second, first, detail)
+
+    points = {item.id: item for item in inventory.terminal_points}
+    for accessory in inventory.terminal_accessories:
+        if (
+            accessory.state is not TerminalAccessoryState.CLOSED
+            or accessory.kind not in _SIGNAL_CONTINUITY_ACCESSORY_KINDS
+        ):
+            continue
+        for first_id, second_id in accessory.active_conductive_pairs:
+            first_point, second_point = points.get(first_id), points.get(second_id)
+            if first_point is None or second_point is None:
+                continue
+            first = (first_point.terminal_block_id, first_point.terminal_number, first_point.id)
+            second = (second_point.terminal_block_id, second_point.terminal_number, second_point.id)
+            detail = {
+                "edge_kind": "TERMINAL_ACCESSORY",
+                "carrier_kind": None,
+                "carrier_id": None,
+                "connection_hop_ids": (),
+                "terminal_accessory_id": accessory.id,
+                "direction": "BIDIRECTIONAL",
+            }
+            add_edge(first, second, detail)
+            add_edge(second, first, detail)
+
+    requested = direction.upper()
+    if requested == "SINK_TO_SOURCE":
+        start, target = sink, source
+    else:
+        start, target = source, sink
+
+    found: list[tuple[dict[str, Any], ...]] = []
+    pending: list[tuple[tuple, frozenset[tuple], tuple[dict[str, Any], ...]]] = [
+        (start, frozenset((start,)), ())
+    ]
+    while pending and len(found) < 2:
+        current, visited, route = pending.pop()
+        for edge in edges.get(current, ()):
+            neighbour = (
+                edge["to_terminal"]["equipment_id"],
+                edge["to_terminal"]["terminal_role"],
+                edge["to_terminal"]["terminal_point_id"],
+            )
+            if neighbour in visited:
+                continue
+            next_route = route + (edge,)
+            if neighbour == target:
+                found.append(next_route)
+                if len(found) >= 2:
+                    break
+            else:
+                pending.append((neighbour, visited | {neighbour}, next_route))
+    if len(found) != 1:
+        return len(found), ()
+    return 1, found[0]
 
 
 def resolve_signal_endpoint_bindings(
@@ -456,6 +673,7 @@ def resolve_signal_endpoint_bindings(
             diagnostics.append(f"Unsupported signal endpoint kind {endpoint.kind!r}.")
 
         carrier_ids: tuple[str, ...] = ()
+        physical_route: tuple[dict[str, Any], ...] = ()
         if status == "RESOLVED":
             physical_status, physical_diagnostics, carrier_ids = _resolve_physical_path(
                 inventory,
@@ -467,6 +685,39 @@ def resolve_signal_endpoint_bindings(
             if physical_status != "RESOLVED":
                 status = physical_status
                 diagnostics.extend(physical_diagnostics)
+            else:
+                route_count, physical_route = _build_physical_route(
+                    inventory,
+                    binding.signal_id,
+                    channel_configuration,
+                    endpoint.physical_terminal,
+                    binding.direction,
+                )
+                if route_count == 0:
+                    status = "UNRESOLVED"
+                    diagnostics.append("No directed physical route can be materialized from the declared carrier and terminal identities.")
+                    carrier_ids = ()
+                elif route_count > 1:
+                    status = "AMBIGUOUS"
+                    diagnostics.append("More than one distinct physical route exists, including parallel carrier or terminal-accessory edges.")
+                    physical_route = ()
+                else:
+                    route_carrier_ids = {
+                        str(segment.get("carrier_id"))
+                        for segment in physical_route
+                        if segment.get("edge_kind") == "CARRIER" and segment.get("carrier_id")
+                    }
+                    declared_carrier_ids = set(carrier_ids)
+                    unused_carriers = declared_carrier_ids - route_carrier_ids
+                    if unused_carriers:
+                        status = "AMBIGUOUS"
+                        diagnostics.append(
+                            "Signal has bound physical carrier(s) outside the unique source-to-sink route: "
+                            + ", ".join(sorted(unused_carriers)) + "."
+                        )
+                        physical_route = ()
+                    else:
+                        carrier_ids = tuple(sorted(route_carrier_ids))
 
         terminal = endpoint.physical_terminal
         sink_payload = {
@@ -490,6 +741,7 @@ def resolve_signal_endpoint_bindings(
             direction=binding.direction,
             carrier_ids=carrier_ids,
             physical_sink_terminal=sink_payload,
+            physical_route=physical_route if status == "RESOLVED" else (),
         ))
     return tuple(results)
 

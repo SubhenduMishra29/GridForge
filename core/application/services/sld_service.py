@@ -2681,6 +2681,19 @@ class SLDService:
                 return serializer()
             raise TypeError("SLD connection endpoint must be canonical endpoint data.")
 
+        def endpoint_topology_signature(endpoint: Any) -> dict[str, Any] | None:
+            signature = endpoint_signature(endpoint)
+            if signature is None:
+                return None
+            # Draft→Core commit deliberately remaps the equipment/Bus owner ID
+            # while retaining the SLD node identity and terminal/attachment
+            # identity. Those owner IDs are validated by the corresponding SLD
+            # node's own undo guard; compare the stable endpoint topology here.
+            signature.pop("equipment_id", None)
+            signature.pop("bus_id", None)
+            signature.setdefault("terminal_point_id", None)
+            return signature
+
         if route is None:
             expected_route = {
                 "routing_mode": "orthogonal",
@@ -2714,18 +2727,25 @@ class SLDService:
             # Object identity alone is insufficient: the same live object may
             # have been rebound or had its route/ownership changed after add.
             # Only remove it when its complete creation signature still matches.
-            if (
-                current.source_node_id != p["source_node_id"]
-                or current.target_node_id != p["target_node_id"]
-                or endpoint_signature(current.source_endpoint) != endpoint_signature(source_endpoint)
-                or endpoint_signature(current.target_endpoint) != endpoint_signature(target_endpoint)
-                or current.route.to_dict() != expected_route
-                or dict(current.properties) != properties
-                or current.layer_id != layer_id
-            ):
+            changed_fields = tuple(
+                name for name, changed in (
+                    ("source_node_id", current.source_node_id != p["source_node_id"]),
+                    ("target_node_id", current.target_node_id != p["target_node_id"]),
+                    ("source_endpoint", endpoint_topology_signature(current.source_endpoint) != endpoint_topology_signature(source_endpoint)),
+                    ("target_endpoint", endpoint_topology_signature(current.target_endpoint) != endpoint_topology_signature(target_endpoint)),
+                    ("route", current.route.to_dict() != expected_route),
+                    ("properties", dict(current.properties) != properties),
+                    ("layer_id", current.layer_id != layer_id),
+                ) if changed
+            )
+            if changed_fields:
                 raise ValueError(
                     "Cannot undo added SLD connection; its structure or ownership "
-                    f"changed after creation: {connection_id!r}."
+                    f"changed after creation: {connection_id!r}; fields={changed_fields!r}; "
+                    f"expected_source={endpoint_topology_signature(source_endpoint)!r}; "
+                    f"current_source={endpoint_topology_signature(current.source_endpoint)!r}; "
+                    f"expected_target={endpoint_topology_signature(target_endpoint)!r}; "
+                    f"current_target={endpoint_topology_signature(current.target_endpoint)!r}."
                 )
             self.document.model.remove_connection(connection_id)
             self.document.mark_modified()

@@ -186,7 +186,13 @@ _INSTRUMENTATION_WIRING_COLLECTIONS = (
     "panel_wires",
     "signals",
     "signal_bindings",
+    "endpoint_bindings",
     "connection_hops",
+    "terminal_blocks",
+    "terminal_points",
+    "terminal_accessories",
+    "ct_secondary_circuits",
+    "voltage_transformer_secondary_circuits",
     "tag_policy",
 )
 

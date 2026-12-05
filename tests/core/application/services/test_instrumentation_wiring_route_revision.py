@@ -1,6 +1,7 @@
 import pytest
 
 from core.application.services.instrumentation_wiring_service import InstrumentationWiringService
+from core.application.instrumentation_wiring_endpoint_resolver import _active_carrier_segments
 from core.model.instrument_wiring import (
     CableAssembly,
     CableCore,
@@ -164,3 +165,53 @@ def test_route_revision_rejects_lineage_to_a_preserved_or_unknown_hop():
             new_hop_ids=("hop-lineage-ac",),
             supersedes_hop_ids=("missing-hop",),
         )
+
+
+def test_explicit_retired_hop_does_not_reappear_as_conductive_legacy_path():
+    a, b, c = terminal("A", "1"), terminal("B", "1"), terminal("C", "1")
+    cable = CableAssembly(id="cable-retired", tag="C-R", service="instrument", core_count=1)
+    core = CableCore(
+        id="core-retired", cable_id=cable.id, core_number=1,
+        role=WiringConductorRole.SIGNAL, terminal_path=(a, b, c),
+    )
+    hops = (
+        PhysicalConnectionHop(
+            id="hop-ab-active", from_terminal=a, to_terminal=b,
+            carrier_kind=CarrierKind.CABLE_CORE, carrier_id=core.id,
+            lifecycle_status="INSTALLED",
+        ),
+        PhysicalConnectionHop(
+            id="hop-bc-retired", from_terminal=b, to_terminal=c,
+            carrier_kind=CarrierKind.CABLE_CORE, carrier_id=core.id,
+            lifecycle_status="RETIRED",
+        ),
+    )
+    inventory = InstrumentationWiringInventory(cables=(cable,), cores=(core,), connection_hops=hops)
+
+    segments, diagnostics, ambiguous = _active_carrier_segments(
+        inventory, CarrierKind.CABLE_CORE, core,
+        tuple(item.canonical_identity for item in core.terminal_path),
+    )
+
+    assert segments == ((a.canonical_identity, b.canonical_identity, ("hop-ab-active",)),)
+    assert diagnostics and "no active connection hop" in diagnostics[0]
+    assert not ambiguous
+
+
+def test_legacy_carrier_without_hop_history_remains_readable():
+    a, b = terminal("A", "1"), terminal("B", "1")
+    cable = CableAssembly(id="cable-legacy", tag="C-L", service="instrument", core_count=1)
+    core = CableCore(
+        id="core-legacy", cable_id=cable.id, core_number=1,
+        role=WiringConductorRole.SIGNAL, terminal_path=(a, b),
+    )
+    inventory = InstrumentationWiringInventory(cables=(cable,), cores=(core,))
+
+    segments, diagnostics, ambiguous = _active_carrier_segments(
+        inventory, CarrierKind.CABLE_CORE, core,
+        tuple(item.canonical_identity for item in core.terminal_path),
+    )
+
+    assert segments == ((a.canonical_identity, b.canonical_identity, ()),)
+    assert diagnostics == ()
+    assert not ambiguous

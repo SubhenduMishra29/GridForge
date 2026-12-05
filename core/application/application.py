@@ -36,6 +36,7 @@ from .draft.collection import DraftNetworkCollection
 from .draft.study_snapshot import DraftStudyNetworkBuilder
 from .commands.insertion_commands import INSERT_EQUIPMENT_INTO_CONNECTION, ATTACH_VOLTAGE_INSTRUMENT_SHUNT
 from .commands.instrumentation_wiring_commands import SET_INSTRUMENTATION_WIRING_INVENTORY
+from .commands.instrumentation_wiring_commands import SetControlSignalEndpointBindingCommand
 from .commands.control_commands import (
     ADD_CONTROL_COMPONENT, REMOVE_CONTROL_COMPONENT,
     CONNECT_CONTROL_SIGNALS, DISCONNECT_CONTROL_SIGNALS,
@@ -43,11 +44,14 @@ from .commands.control_commands import (
     ADD_LOGIC_DEPENDENCY, REMOVE_LOGIC_DEPENDENCY,
     ADD_CONTROL_ACTION_BINDING, REMOVE_CONTROL_ACTION_BINDING, ADD_CONTROL_INTERLOCK, REMOVE_CONTROL_INTERLOCK,
     ADD_DYNAMIC_CONTROL_ASSOCIATION, REMOVE_DYNAMIC_CONTROL_ASSOCIATION,
+    SetControlSignalMapping,
 )
 from .dynamic_control_cycle import DynamicControlCycleResult, DynamicControlCycleService
 from core.control.dynamic.runtime import DynamicControlRuntime, GlobalStateLayout
 from .control_cycle import ControlCycleResult, ControlCycleService
 from .control_signal_mapping import ControlSignalMapping, ControlSignalResolutionError
+from .control_signal_mapping import ControlSignalDestination
+from core.model.instrument_wiring import SignalEndpointBinding, SignalEndpointKind
 from .control_dispatch import ControlCommandDispatcher
 from .control_execution import ControlExecutionService
 from .control_events import (
@@ -5751,6 +5755,142 @@ class Application:
             )
             return self.execute(command)
 
+    def add_control_signal_endpoint_binding(
+        self, mapping: ControlSignalMapping, endpoint_record: Any
+    ) -> ApplicationResult:
+        """Atomically commit a Control measurement mapping and its physical endpoint."""
+        if not isinstance(mapping, ControlSignalMapping):
+            raise TypeError("mapping must be a ControlSignalMapping.")
+        with self._execution_lock:
+            service = self._active_instrumentation_wiring_service()
+            mapping_command = SetControlSignalMapping(mapping=mapping.to_dict())
+            endpoint_command = service.create_add_record_command(endpoint_record)
+            command = SetControlSignalEndpointBindingCommand(
+                mapping_command=mapping_command,
+                endpoint_command=endpoint_command,
+            )
+            return self.execute(command)
+
+    def remove_control_signal_endpoint_binding(self, binding_id: str) -> ApplicationResult:
+        """Atomically remove a Control endpoint and its exact canonical signal mapping."""
+        if not isinstance(binding_id, str) or not binding_id.strip() or binding_id != binding_id.strip():
+            raise ValueError("binding_id must be a canonical non-empty string.")
+        with self._execution_lock:
+            service = self._active_instrumentation_wiring_service()
+            inventory = service.read_model()
+            matches = tuple(
+                item for item in inventory.endpoint_bindings
+                if item.get("id") == binding_id
+            )
+            if len(matches) != 1:
+                raise KeyError(f"Control endpoint binding {binding_id!r} does not exist uniquely.")
+            endpoint_record = matches[0]
+            endpoint = endpoint_record.get("endpoint", {})
+            if endpoint.get("kind") != SignalEndpointKind.CONTROL_INPUT.value:
+                raise ValueError("This operation only removes Control input endpoint bindings.")
+            current_mapping = self.control_signal_mapping or ControlSignalMapping()
+            destination = ControlSignalDestination(
+                control_id=str(endpoint.get("owner_id", "")),
+                component_id=str(endpoint.get("endpoint_id", "")),
+                input_name=str(endpoint.get("port", "")),
+            )
+            mapping_matches = tuple(
+                item for item in current_mapping.bindings
+                if item.destination == destination
+            )
+            if len(mapping_matches) != 1:
+                raise ValueError(
+                    "The selected Control endpoint must resolve to exactly one canonical mapping; "
+                    "no partial endpoint-only removal is permitted."
+                )
+            replacement_mapping = ControlSignalMapping(
+                bindings=tuple(
+                    item for item in current_mapping.bindings
+                    if item.destination != destination
+                )
+            )
+            mapping_command = SetControlSignalMapping(mapping=replacement_mapping.to_dict())
+            endpoint_command = service.create_remove_record_command(
+                SignalEndpointBinding, binding_id,
+            )
+            return self.execute(SetControlSignalEndpointBindingCommand(
+                mapping_command=mapping_command,
+                endpoint_command=endpoint_command,
+            ))
+
+    def revise_control_signal_endpoint_binding(
+        self, binding_id: str, terminal_point_id: str, direction: str
+    ) -> ApplicationResult:
+        """Revise a Control endpoint's physical sink/direction without changing its logical identity."""
+        with self._execution_lock:
+            service = self._active_instrumentation_wiring_service()
+            command = service.create_revise_control_endpoint_binding_command(
+                binding_id, terminal_point_id, direction,
+            )
+            return self.execute(command)
+
+    def remove_protection_signal_endpoint_binding(self, binding_id: str) -> ApplicationResult:
+        """Remove only the physical endpoint after reconciling its exact Protection source binding."""
+        if not isinstance(binding_id, str) or not binding_id.strip() or binding_id != binding_id.strip():
+            raise ValueError("binding_id must be a canonical non-empty string.")
+        with self._execution_lock:
+            service = self._active_instrumentation_wiring_service()
+            inventory = service.read_model()
+            matches = tuple(item for item in inventory.endpoint_bindings if item.get("id") == binding_id)
+            if len(matches) != 1:
+                raise KeyError(f"Protection endpoint binding {binding_id!r} does not exist uniquely.")
+            endpoint = matches[0].get("endpoint", {})
+            if endpoint.get("kind") != SignalEndpointKind.PROTECTION_INPUT.value:
+                raise ValueError("This operation only removes Protection input endpoint bindings.")
+            owner_id = str(endpoint.get("owner_id", ""))
+            protection_binding_id = str(endpoint.get("endpoint_id", ""))
+            relay_input_id = str(endpoint.get("port", ""))
+            canonical = tuple(
+                item for item in self.read_protection_measurement_bindings(protection_element_id=owner_id)
+                if item.binding_id == protection_binding_id and item.relay_input_id == relay_input_id
+            )
+            if len(canonical) != 1:
+                raise ValueError(
+                    "Protection endpoint must resolve to exactly one active ProtectionMeasurementBinding "
+                    "with the same element and relay-input identity; no partial removal is permitted."
+                )
+            # The source-side ProtectionMeasurementBinding is deliberately retained.
+            # This operation removes only its physical terminal endpoint association.
+            command = service.create_remove_record_command(SignalEndpointBinding, binding_id)
+            return self.execute(command)
+
+    def revise_protection_signal_endpoint_binding(
+        self, binding_id: str, terminal_point_id: str, direction: str
+    ) -> ApplicationResult:
+        """Revise a Protection endpoint's physical sink while preserving exact relay-input identity."""
+        if not isinstance(binding_id, str) or not binding_id.strip() or binding_id != binding_id.strip():
+            raise ValueError("binding_id must be a canonical non-empty string.")
+        with self._execution_lock:
+            service = self._active_instrumentation_wiring_service()
+            inventory = service.read_model()
+            matches = tuple(item for item in inventory.endpoint_bindings if item.get("id") == binding_id)
+            if len(matches) != 1:
+                raise KeyError(f"Protection endpoint binding {binding_id!r} does not exist uniquely.")
+            endpoint = matches[0].get("endpoint", {})
+            if endpoint.get("kind") != SignalEndpointKind.PROTECTION_INPUT.value:
+                raise ValueError("This operation only revises Protection input endpoint bindings.")
+            owner_id = str(endpoint.get("owner_id", ""))
+            protection_binding_id = str(endpoint.get("endpoint_id", ""))
+            relay_input_id = str(endpoint.get("port", ""))
+            canonical = tuple(
+                item for item in self.read_protection_measurement_bindings(protection_element_id=owner_id)
+                if item.binding_id == protection_binding_id and item.relay_input_id == relay_input_id
+            )
+            if len(canonical) != 1:
+                raise ValueError(
+                    "Protection endpoint must resolve to exactly one active ProtectionMeasurementBinding "
+                    "with the same element and relay-input identity."
+                )
+            command = service.create_revise_protection_endpoint_binding_command(
+                binding_id, terminal_point_id, direction,
+            )
+            return self.execute(command)
+
     def add_instrumentation_wiring_records(
         self, records: tuple[Any, ...] | list[Any], *, tag_policy_inventory: Any | None = None
     ) -> ApplicationResult:
@@ -5841,6 +5981,15 @@ class Application:
             wiring = self.read_instrumentation_wiring()
             resolutions = self.resolve_instrumentation_signal_endpoints()
             return build_instrumentation_wiring_schedules(wiring, resolutions)
+
+    def export_instrumentation_wiring_schedules(self) -> dict[str, str]:
+        """Serialize one canonical active-project schedule snapshot to CSV documents."""
+        from core.application.instrumentation_wiring_schedule_export import (
+            export_instrumentation_wiring_schedules,
+        )
+
+        schedules = self.read_instrumentation_wiring_schedules()
+        return export_instrumentation_wiring_schedules(schedules)
 
     def resolve_instrumentation_signal_endpoints(self) -> tuple[SignalEndpointResolutionReadModel, ...]:
         """Resolve persisted wiring endpoints against one active project snapshot.

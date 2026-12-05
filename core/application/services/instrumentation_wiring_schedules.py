@@ -28,6 +28,22 @@ class PhysicalWiringScheduleRow:
     to_terminal: WiringTerminalReference
 
 
+
+
+
+@dataclass(frozen=True, slots=True)
+class TerminalAccessoryScheduleRow:
+    accessory_id: str
+    accessory_tag: str
+    terminal_block_id: str
+    accessory_kind: str
+    declared_state: str
+    continuity_status: str
+    terminal_point_ids: tuple[str, ...]
+    conductive_pairs: tuple[tuple[str, str], ...]
+    terminal_point_lifecycle: tuple[tuple[str, str], ...]
+
+
 @dataclass(frozen=True, slots=True)
 class SignalLoopScheduleRow:
     signal_id: str
@@ -168,9 +184,61 @@ def build_signal_loop_schedule(inventory: InstrumentationWiringInventory) -> tup
     return tuple(rows)
 
 
+def build_terminal_accessory_schedule(
+    inventory: InstrumentationWiringInventory,
+) -> tuple[TerminalAccessoryScheduleRow, ...]:
+    """Project accessory state and terminal lifecycle without inferring continuity.
+
+    Earth links and other non-series accessories remain explicitly classified;
+    OPEN, UNKNOWN and REMOVED are never represented as conductive.
+    """
+    _validate_inventory(inventory)
+    blocks = {item.id: item for item in inventory.terminal_blocks}
+    points = {item.id: item for item in inventory.terminal_points}
+    signal_kinds = {
+        "FIXED_LINK", "TEST_DISCONNECT", "SHORTING_LINK",
+        "FUSE_LINK", "ISOLATING_LINK",
+    }
+    rows = []
+    for accessory in sorted(inventory.terminal_accessories, key=lambda item: item.id):
+        block = blocks[accessory.terminal_block_id]
+        point_states = tuple(
+            (point_id, points[point_id].lifecycle_status)
+            for point_id in accessory.terminal_point_ids
+        )
+        if accessory.kind.value not in signal_kinds:
+            continuity = "NON_SIGNAL_ACCESSORY"
+        elif accessory.state.value == "CLOSED":
+            continuity = "DECLARED_CLOSED"
+        elif accessory.state.value == "OPEN":
+            continuity = "OPEN_INTERRUPTED"
+        elif accessory.state.value == "UNKNOWN":
+            continuity = "UNKNOWN_UNVERIFIED"
+        else:
+            continuity = "REMOVED"
+        if block.lifecycle_status not in {"PLANNED", "INSTALLED"}:
+            continuity = "INACTIVE_TERMINAL_BLOCK"
+        elif any(status not in {"PLANNED", "INSTALLED"} for _, status in point_states):
+            continuity = "INACTIVE_TERMINAL_POINT"
+        rows.append(TerminalAccessoryScheduleRow(
+            accessory_id=accessory.id,
+            accessory_tag=accessory.tag,
+            terminal_block_id=accessory.terminal_block_id,
+            accessory_kind=accessory.kind.value,
+            declared_state=accessory.state.value,
+            continuity_status=continuity,
+            terminal_point_ids=accessory.terminal_point_ids,
+            conductive_pairs=accessory.conductive_pairs,
+            terminal_point_lifecycle=point_states,
+        ))
+    return tuple(rows)
+
+
 __all__ = [
     "PhysicalWiringScheduleRow",
     "SignalLoopScheduleRow",
+    "TerminalAccessoryScheduleRow",
+    "build_terminal_accessory_schedule",
     "build_cable_core_schedule",
     "build_panel_wire_schedule",
     "build_signal_loop_schedule",

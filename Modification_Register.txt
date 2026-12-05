@@ -12374,3 +12374,853 @@ Verification boundary:
   was performed in this pass.
 - No CI workflow was changed or run.
 ======================================================================
+
+======================================================================
+GridForge V2 — MeasurementChannel signal and physical carrier authoring
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Source PR: #1386 (reconciled as a focused current-main implementation tranche)
+Issue: #1203
+
+Implementation:
+- Added SLD terminal-block Properties authoring to create a logical
+  SignalDefinition only from one explicitly configured MeasurementChannel.
+- Requires canonical source equipment and terminal identity; unsupported
+  MeasurementChannel signal types fail closed.
+- Preserves the configured phase and engineering unit without duplicating
+  CT/PT ratio transformations or applying implicit unit conversions.
+- Allocates SIGNAL tags through the active project's tag policy and submits
+  the tag-policy candidate with the signal record through the Application
+  command boundary.
+- Added explicit SignalCarrierBinding authoring to an existing active
+  CableCore or PanelWire using stable IDs and an explicit direction.
+- Retained the current-main terminal-point, cable/core route, panel-wire
+  route, carrier revision/removal and receiver-reconciliation workflows.
+- No direct Core mutation, parallel signal registry, or inferred
+  physical/logical relationship was introduced.
+
+Outstanding:
+- Exact SignalEndpointBinding authoring to selected Control/Protection
+  consumer inputs and physical sink terminals.
+- Complete multi-hop instrument-to-terminal-block-to-panel-to-relay/PLC
+  route lifecycle and cross-canvas trace/highlight.
+- Save/reopen, GUI interaction, schedules/export and engineering sign-off.
+- Issue #1203 remains OPEN; this tranche is not milestone completion.
+
+Verification boundary:
+- Reconciled against current authoritative main and committed the focused
+  UI authoring tranche to a new branch based on main.
+- Source fetch-back and patch-anchor checks only. No tests, imports,
+  compilation, Qt runtime, GUI, undo/redo or save/reopen execution performed.
+- No CI workflow was changed or run.
+======================================================================
+
+======================================================================
+GridForge V2 — Exact Protection input endpoint authoring
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Added a dedicated SLD Properties workflow to select an existing
+  SignalDefinition, an active project ProtectionMeasurementBinding, and
+  an independently selected active physical terminal point.
+- Constructs SignalEndpointReference with the exact Protection element
+  owner ID, Protection measurement binding ID, relay input ID and
+  canonical terminal-block/terminal-number/terminal-point identity.
+- Rejects missing or ambiguous signal/input/terminal selections, inactive
+  terminal points/blocks, and duplicate logical Protection endpoint use.
+- Persists SignalEndpointBinding through Application.add_instrumentation_wiring_record;
+  no direct Core mutation and no duplicate Protection or signal registry.
+- Direction is explicit and selected by the engineer; no direction is inferred.
+
+Outstanding:
+- Equivalent exact Control component/input authoring using canonical
+  Control input identities.
+- Endpoint binding removal/revision UI and trace/highlight navigation.
+- Validate CT/PT polarity/phase and receiver engineering compatibility
+  in the end-to-end GUI authoring workflow.
+- Full instrument-to-relay/PLC route lifecycle, save/reopen, schedules,
+  cross-canvas trace and engineering sign-off remain outstanding.
+
+Verification boundary:
+- UI source and Modification_Register updated on a branch created from
+  current main; source fetch-back and insertion-anchor checks only.
+- No tests, imports, compilation, Qt runtime, GUI, undo/redo, save/reopen
+  or engineering validation executed. No CI workflow changed or run.
+- Issue #1203 remains OPEN; PR remains draft pending focused acceptance.
+======================================================================
+
+======================================================================
+GridForge V2 — Exact Control input endpoint authoring
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Added SLD Properties authoring selectors backed by the active
+  Application.read_control() read model: existing Control action identity,
+  component ID, and declared input name. No free-text endpoint IDs.
+- Builds the canonical ControlSignalDestination from the selected
+  action/component/input identities and a ControlSignalSource referencing
+  the SignalDefinition's exact MeasurementChannel ID.
+- Enforces explicit source value typing: CURRENT/VOLTAGE/TEMPERATURE map
+  to float and DIGITAL maps to bool; mismatched Control input types fail
+  closed. No implicit conversion is applied.
+- Adds the mapping through SetControlSignalMapping and Application.execute,
+  preserving the existing undoable command boundary and mapping validation.
+- Creates SignalEndpointReference(CONTROL_INPUT) with exact Control ID,
+  component ID, input name and independently selected active physical sink
+  terminal; persists SignalEndpointBinding through the instrumentation
+  Application service.
+- If endpoint-record creation fails after the Control mapping command,
+  attempts a compensating SetControlSignalMapping command restoring the
+  previous immutable mapping; reports rollback failure explicitly.
+- Rejects absent/ambiguous action/component/input/signal/terminal records,
+  inactive terminal points/blocks, duplicate input mapping/endpoint and
+  unsupported signal types.
+- Modification_Register tracks the full signal/carrier/Control/Protection
+  authoring work on this branch.
+
+Outstanding:
+- Cross-domain mapping + endpoint write is not one shared transaction;
+  compensation is explicit but can leave command-history entries. A
+  dedicated Application orchestration command is needed for atomicity.
+- Endpoint binding revision/removal UI and SLD–Control–Protection
+  cross-canvas trace/highlight navigation.
+- Add receiver-specific signal type/phase/unit contracts to the Control
+  input read model if/where canonical Control inputs expose them; currently
+  Control input type validation is bool/float and no extra unit conversion
+  is inferred.
+- Full instrument-to-relay/PLC route lifecycle, save/reopen, schedules,
+  cross-canvas trace and engineering sign-off remain outstanding.
+
+Verification boundary:
+- Source and register fetched back from branch; imports, Control read-model
+  selector, SetControlSignalMapping command path, explicit type guard,
+  endpoint construction and register entry checked statically.
+- No tests, imports, compilation, Qt runtime, GUI, undo/redo, save/reopen
+  or engineering validation executed. No CI workflow changed or run.
+- Issue #1203 remains OPEN; PR #1554 remains draft pending focused
+  acceptance and reconciliation.
+======================================================================
+
+======================================================================
+GridForge V2 — Atomic Control signal endpoint transaction
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Added SetControlSignalEndpointBindingCommand as a dedicated Application
+  orchestration command carrying exactly two typed child commands:
+  canonical Control signal mapping update, followed by instrumentation
+  inventory replacement containing the exact SignalEndpointBinding.
+- Registered the orchestration handler in bootstrap. Both child handlers
+  execute through CommandManager.execute_in_transaction using the same
+  active Transaction and therefore one command-history entry.
+- Control mapping is applied first so the instrumentation receiver validator
+  sees the new canonical MeasurementChannel mapping while validating the
+  endpoint inventory. If endpoint validation/persistence fails, the shared
+  transaction rolls back the Control mapping as well.
+- Added Application.add_control_signal_endpoint_binding(mapping, record)
+  to prepare both child commands under the Application execution lock and
+  execute the aggregate command through the public Application boundary.
+- Replaced the UI's separate Control mapping and endpoint commits plus
+  manual compensation with the single atomic Application API.
+- No direct service/Core mutation from UI; existing child service validation,
+  stale inventory preconditions and undo journals remain authoritative.
+
+Outstanding:
+- This aggregate currently covers Control endpoint creation. Equivalent
+  atomic workflows for future edits/removals and combined Control/Protection
+  cross-domain operations must use an explicitly designed orchestration
+  command where multiple authorities change.
+- Endpoint binding revision/removal UI and SLD–Control–Protection
+  cross-canvas trace/highlight navigation.
+- Control receiver read model currently exposes bool/float value types;
+  richer input-specific signal type/phase/unit contracts are not inferred.
+- Full multi-hop instrument-to-terminal-block-to-panel-to-relay/PLC workflow,
+  save/reopen, schedules/export and engineering sign-off remain outstanding.
+
+Verification boundary:
+- Command, bootstrap, Application facade, UI and register source fetched
+  back from branch; static anchors confirm the exact two-child contract,
+  shared transaction execution, Application API and UI call site.
+- No tests, imports, compilation, Qt runtime, GUI, undo/redo, save/reopen
+  or engineering validation executed. No CI workflow changed or run.
+- Issue #1203 remains OPEN; PR #1554 remains draft pending focused
+  acceptance and reconciliation.
+======================================================================
+
+======================================================================
+GridForge V2 — Control endpoint revision and atomic removal
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Added Application.remove_control_signal_endpoint_binding(binding_id).
+  It resolves the exact persisted endpoint, requires exactly one matching
+  canonical ControlSignalMapping destination, then removes the mapping and
+  endpoint inventory record through the existing two-child orchestration
+  command in one CommandManager transaction/history entry.
+- Removal is refused for Protection endpoints, missing/ambiguous endpoints,
+  or endpoint records without exactly one matching Control mapping. No
+  endpoint-only deletion can orphan a Control mapping.
+- Added service preparation for Control endpoint revision. It preserves
+  endpoint binding ID, signal ID and logical Control consumer identity,
+  while replacing only the active physical sink terminal and explicit
+  direction. Retired/missing terminal points and terminal blocks are rejected.
+- Added Application.revise_control_signal_endpoint_binding() and UI controls
+  to select the existing Control endpoint, choose a replacement active sink
+  terminal and direction, and submit the stable-ID update through Application.
+- Added UI controls for explicit atomic removal of a Control endpoint and
+  its matching mapping.
+- Corrected endpoint UI comparisons/selectors to consume the detached
+  dictionary-shaped InstrumentationWiringReadModel instead of treating its
+  nested records as live Core dataclass objects.
+
+Outstanding:
+- Protection endpoint revision/removal orchestration remains separate; its
+  lifecycle must reconcile ProtectionMeasurementBinding ownership before
+  physical endpoint deletion.
+- SLD–Control–Protection cross-canvas trace/highlight navigation, complete
+  multi-hop wiring lifecycle, save/reopen and engineering sign-off remain.
+
+Verification boundary:
+- Updated Application, instrumentation service, UI and register fetched
+  back from the active branch; static inspection confirms exact endpoint
+  identity resolution, Control mapping cardinality check, shared transaction
+  command for removal, active terminal/block validation for revision and
+  Application-only UI mutation paths.
+- No tests, imports, compilation, Qt runtime, GUI, undo/redo, save/reopen
+  or engineering validation executed. No CI workflow changed or run.
+- Issue #1203 remains OPEN; PR #1554 remains draft.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Protection endpoint revision and removal APIs
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Added Application.remove_protection_signal_endpoint_binding() and
+  Application.revise_protection_signal_endpoint_binding() as explicit
+  Protection-only mutation boundaries.
+- Both operations require the persisted endpoint to identify exactly one
+  active ProtectionMeasurementBinding by protection element ID, binding ID
+  and relay-input ID. Missing, stale or ambiguous ownership is rejected.
+- Revision preserves endpoint record ID, signal ID, Protection element,
+  ProtectionMeasurementBinding ID and relay-input ID; only the physical
+  sink terminal and explicit direction may change.
+- Replacement terminal point and terminal block must each resolve uniquely
+  and be PLANNED or INSTALLED. The inventory command remains authoritative
+  for receiver reconciliation and transaction validation.
+- Removal deletes only the physical SignalEndpointBinding. The canonical
+  ProtectionMeasurementBinding is retained as the source-to-relay input
+  association; this avoids silently deleting the Protection configuration.
+- No Control mapping or Protection source-binding mutation is bundled into
+  these physical endpoint operations.
+
+Outstanding:
+- Add SLD Properties selectors/actions for Protection endpoint revision
+  and removal; these Application APIs are implemented but not yet exposed
+  through the UI.
+- Cross-canvas SLD–Control–Protection trace/highlight navigation.
+- Full multi-hop wiring workflow and save/reopen/GUI engineering acceptance.
+
+Verification boundary:
+- Application and instrumentation service source changes committed to the
+  existing PR branch and fetched back for static inspection.
+- No tests, imports, compilation, Qt runtime, GUI, undo/redo, save/reopen
+  or engineering validation executed. No CI workflow changed or run.
+- Issue #1203 remains OPEN; PR #1554 remains draft pending acceptance.
+======================================================================
+
+
+======================================================================
+GridForge V2 — SLD Properties Protection endpoint lifecycle controls
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Added SLD Properties selectors and actions for Protection physical
+  endpoint revision and removal.
+- Candidate endpoint rows are shown only when their exact
+  (Protection element ID, ProtectionMeasurementBinding ID, relay-input ID)
+  tuple matches one active Application.read_protection_measurement_bindings()
+  record. Stale/orphaned endpoint records are not offered as valid actions.
+- Replacement terminal choices are sourced from the detached instrumentation
+  inventory and include only active terminal points whose parent terminal
+  blocks are also active.
+- UI actions call the Application revision/removal APIs; no direct Core
+  mutation and no free-text Protection or relay-input identities.
+- Removal is labelled as physical endpoint removal; canonical Protection
+  source-to-relay measurement binding remains intact.
+
+Verification boundary:
+- Updated UI source fetched back; static checks confirm both selectors,
+  both actions, active binding reconciliation, exact tuple matching and
+  Application-only mutation calls.
+- No tests, imports, compilation, Qt runtime, GUI interaction, undo/redo,
+  save/reopen or engineering validation executed. No CI workflow changed
+  or run.
+- Issue #1203 remains OPEN; PR #1554 remains draft and unmerged.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Cross-canvas endpoint reconciliation in Control/Protection
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Existing composition-root InstrumentationWiringNavigator, SLD route labels,
+  Control/Protection locate actions and exact route highlighting were audited
+  and retained; they already provide resolved-path navigation in both
+  directions between SLD and consumer editors.
+- Extended the Control Inspector wiring provenance list with the navigator's
+  endpoint reconciliation projection. It now displays persisted endpoint
+  identity and resolver status/diagnostics, including unresolved or ambiguous
+  routes that are intentionally excluded from physical highlighting.
+- Added a corresponding Protection Inspector reconciliation list filtered by
+  the selected Protection element IDs.
+- Reconciliation lists are refreshed on navigator binding and editor refresh;
+  stale Protection rows are cleared before rebuilding the selected scope.
+- These additions are read-only presentation projections. No new wiring
+  registry, Core mutation or inferred continuity is introduced.
+
+Verification boundary:
+- Updated Control/Protection UI sources fetched back for static inspection.
+- Static checks cover use of endpoint_reconciliation_targets(), endpoint-kind
+  and consumer-ID filtering, resolver status/diagnostic display, and refresh
+  on navigator binding.
+- No tests, imports, compilation, Qt runtime, GUI interaction, save/reopen,
+  or engineering validation executed. No CI workflow changed or run.
+- Issue #1203 remains OPEN; PR #1554 remains draft and unmerged.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Ordered multi-hop physical instrumentation route projection
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Extended Application endpoint resolution with an ordered physical route
+  projection from the exact MeasurementChannel source terminal to the exact
+  declared Control/Protection sink terminal.
+- Each route segment retains exact from/to terminal identities and identifies
+  either the cable-core/panel-wire carrier plus any stable PhysicalConnectionHop
+  IDs, or the exact closed continuity terminal accessory.
+- Directional carrier bindings determine route traversal; terminal accessories
+  contribute continuity only under the existing closed/accessory-kind rules.
+- Distinct parallel carrier/accessory edges are counted as distinct physical
+  routes. Multiple valid routes are reported AMBIGUOUS rather than collapsed
+  into a set of neighboring terminals and incorrectly accepted as one route.
+- Added the ordered route as detached Mapping data on
+  SignalEndpointResolutionReadModel. Control/Protection provenance now renders
+  each resolved route segment in order, including hop IDs and explicit notice
+  when a legacy terminal-path segment has no stable hop ID.
+- Existing endpoint resolution still validates the active MeasurementChannel,
+  Control/Protection receiver identity, project activation generation, carrier
+  lifecycle, terminal-block/point lifecycle and signal-conductor role.
+
+Verification boundary:
+- Resolver, read model and provenance sources fetched back.
+- Static checks confirm directional route materialization, exact terminal
+  identities, carrier/hop/accessory identity retention, detached read-model
+  storage, ordered provenance display and fail-closed ambiguity for parallel
+  routes.
+- No tests, imports, compilation, Qt runtime, GUI interaction, save/reopen,
+  schedules/export or engineering validation executed. No CI workflow changed
+  or run.
+- Issue #1203 remains OPEN; PR #1554 remains draft and unmerged.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Control receiver signal type/phase/unit contract authoring
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Control endpoint authoring now reads exactly one canonical
+  MeasurementChannelConfigurationReadModel for the SignalDefinition's persisted
+  measurement_channel_id.
+- Before creating the Control mapping, it requires SignalDefinition kind, phase
+  and engineering unit to exactly match the active channel configuration.
+- The persisted ControlSignalDestination now carries explicit accepted signal
+  type, phase/basis and engineering unit values instead of empty compatibility
+  contracts. Runtime compatibility validation therefore has concrete metadata
+  to compare; empty receiver contracts remain fail-closed.
+- The Control input's declared bool/float value type is still checked separately
+  against the signal kind. DIGITAL remains Boolean-only.
+- UndervoltageComparator authoring additionally requires VOLTAGE, a positive
+  configured pickup, and exact equality between channel unit and pickup unit.
+- No unit conversion, phase inference, ratio transformation or signal scaling
+  is introduced. MeasurementChannel nominal value, scale and polarity remain
+  authoritative at the measurement producer/configuration boundary; this
+  Control mapping transports the canonical engineering value and does not
+  reapply those factors.
+
+Verification boundary:
+- Updated default_panels.py fetched back for static inspection.
+- Static checks confirm unique canonical channel lookup, exact kind/phase/unit
+  equality, non-empty Control destination contracts, value-type compatibility,
+  and comparator pickup-unit equality.
+- No tests, imports, compilation, Qt runtime, GUI interaction, save/reopen,
+  dynamic signal simulation or engineering validation executed. No CI workflow
+  changed or run.
+- Issue #1203 remains OPEN; PR #1554 remains draft and unmerged.
+======================================================================
+
+
+======================================================================
+GridForge V2 — CT physical secondary circuit Properties editor
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Added CTSecondaryCircuitPanel to the selected-equipment Properties workflow.
+- CT selection is resolved from the committed equipment projection; the panel
+  does not accept a free-text CT owner identity.
+- S1 and S2 routes are assembled from registered active CableCore/PanelWire
+  identities. The first carrier must declare the exact selected CT terminal
+  role; the two routes cannot reuse the same carrier under Core validation.
+- Shorting-link accessory and its two terminal points are selected from the
+  active registered inventory. Optional test-disconnect accessory selection
+  requires four distinct registered CT-side/burden-side terminal points.
+- Circuit identity, phase and declared secondary state are persisted through
+  Application add/update/remove APIs. Core inventory validation remains the
+  authority for terminal, accessory, carrier and cross-record consistency.
+- OPEN/UNKNOWN/ISOLATED/CLOSED are displayed as declared circuit states only.
+  The editor performs no hardware operation and does not imply that a declared
+  state has been independently verified.
+- Physical carrier and accessory records are retained when a circuit record is
+  removed. No direct Core mutation or duplicate wiring registry is introduced.
+
+Verification boundary:
+- New panel and Properties integration were committed to the existing #1203
+  work branch; source fetch-back and API/field-anchor inspection performed.
+- No tests, imports, compilation, Qt runtime, GUI interaction, undo/redo,
+  save/reopen, electrical safety validation or engineering sign-off executed.
+- Issue #1203 remains OPEN; PR #1554 remains draft and unmerged.
+======================================================================
+
+
+======================================================================
+GridForge V2 — CT secondary circuit engineering schedule projection
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Extended InstrumentationWiringSchedulesReadModel with a dedicated
+  ct_secondary_circuit_schedule collection.
+- Schedule builder now projects CT identity, phase, declared secondary state,
+  exact S1/S2 terminal references, ordered carrier routes, shorting-link
+  accessory identity/state/bridges and optional test-disconnect accessory plus
+  all four CT-side/burden-side terminal points.
+- Carrier and terminal/accessory details are resolved only from the same
+  detached canonical InstrumentationWiringReadModel snapshot. No missing route,
+  accessory, point, state or destination is inferred.
+- Reuses the existing Application.read_instrumentation_wiring_schedules()
+  operation, which captures wiring and endpoint resolutions under the
+  Application execution lock.
+- Added focused application schedule tests for empty CT schedules and a
+  populated CT circuit retaining route/accessory/terminal identities.
+
+Verification boundary:
+- Updated schema, builder and test sources committed and fetched back for
+  static inspection. Tests were authored but not executed; no imports,
+  compilation, Qt runtime, GUI, CSV/PDF export, save/reopen or engineering
+  validation executed.
+- Issue #1203 remains OPEN; PR #1554 remains draft and unmerged.
+======================================================================
+
+
+======================================================================
+GridForge V2 — CT/PT schedule resolver scope correction
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Correction:
+- Moved terminal-point and accessory payload resolvers to the shared schedule
+  builder scope so CT schedule projection does not depend on at least one PT/CVT
+  circuit being present in the project.
+- Both CT and PT/CVT schedules now use the same detached point/accessory
+  projection functions.
+
+Verification boundary:
+- Source fetched back; helper definitions statically confirmed to precede both
+  CT and PT/CVT schedule loops. No Python execution or test run performed.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Instrumentation wiring engineering schedule CSV export
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Added a deterministic CSV serializer for the canonical detached
+  InstrumentationWiringSchedulesReadModel. Each output carries project ID and
+  activation generation; nested terminal, route, accessory and diagnostic
+  structures are retained as stable JSON cells.
+- Exports cable, cable-core, terminal-block/terminal-point, CT secondary,
+  PT/CVT secondary, interconnection, point-to-point, instrument-loop and
+  endpoint-reconciliation schedules as separate CSV documents.
+- Added endpoint_reconciliation_schedule to the schedule read model so every
+  resolver result is exported independently of signal-loop grouping. Orphan,
+  unresolved and ambiguous endpoint rows retain binding/owner/port identity,
+  diagnostics, carrier IDs and resolved physical route details.
+- Exposed Application.export_instrumentation_wiring_schedules(), which reads
+  the canonical schedule snapshot before serialization.
+- Added an SLD Properties export panel with a user-selected destination folder;
+  the panel writes the returned CSV documents and reports export errors.
+- Added tests for stable empty-file headers, nested route/accessory encoding,
+  unresolved loop diagnostics and orphan/ambiguous endpoint reconciliation.
+
+Verification boundary:
+- Updated sources fetched back and static integration anchors inspected.
+- Tests were authored but not executed. No Python imports/compilation, Qt
+  runtime, GUI interaction, filesystem export, persistence round-trip or
+  engineering sign-off executed. PR #1554 remains draft; issue #1203 remains
+  open pending runtime and engineering acceptance.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Hardened engineering schedule export
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Added schedule_export_report.csv with one row per exported schedule,
+  recording project/generation identity, row count, incomplete row count and
+  aggregated incomplete reasons.
+- Incomplete classification retains missing carriers, incomplete physical
+  routes, unresolved/non-resolved endpoint statuses and resolver diagnostics.
+  Original schedule rows remain unchanged; this report is supplemental and
+  does not declare an engineering circuit safe or acceptable.
+- Export UI now validates filename safety, duplicate names, non-empty CSV
+  documents, project identity headers and mandatory completeness report before
+  writing anything.
+- Export stages all files in the selected destination, flushes staged data,
+  then publishes with atomic no-overwrite hard links. If publication fails,
+  files already published by this attempt are rolled back and temporary files
+  are removed. Existing output files cause a clear refusal; no overwrite prompt
+  or destructive replacement is performed.
+- Added tests for completeness counts, missing report rejection, collision
+  protection, staging cleanup and rollback after a simulated publication error.
+
+Verification boundary:
+- Source files fetched back and statically inspected. Tests authored but not
+  executed. No Python imports/compilation, Qt runtime, Windows filesystem or
+  network-share hard-link behavior, real export, persistence round-trip or
+  engineering acceptance executed. PR #1554 remains draft; issue #1203 remains
+  open.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Cross-platform export filename hardening
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Correction:
+- Export preflight now rejects both POSIX and Windows path separators,
+  drive-qualified names, dot path components and NUL characters independent
+  of the host OS.
+- Filename collision checks are case-insensitive to prevent two output names
+  from colliding on case-insensitive filesystems.
+- Added tests for traversal, Windows-style paths, drive-qualified names, NUL
+  bytes and case-only duplicate filenames.
+
+Verification boundary:
+- Sources fetched back and inspected; tests authored but not executed.
+  No Windows or POSIX runtime/filesystem test performed. PR #1554 remains
+  draft; issue #1203 remains open.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Instrumentation wiring project save/reopen traceability
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Audit findings and corrections:
+- Confirmed that the canonical project package already serializes and loads the
+  instrumentation wiring inventory using the strict schema-versioned codec.
+  The bootstrap save callback already passes the active inventory, and the
+  project-state activation transaction already restores it on open and clears
+  it on close.
+- Found a lifecycle gap: the bootstrap-created initial project (generation 1)
+  did not activate InstrumentationWiringService or TemperatureInstrumentService
+  until a later new/open project transition. This left initial-project wiring
+  operations without project/generation-bound service authority.
+- Corrected bootstrap to activate both services against the initial ProjectContext,
+  canonical Network and lifecycle activation generation immediately after the
+  lifecycle is attached. Later project transitions retain the existing
+  transactional activation/rollback path.
+- Added an Application lifecycle regression covering initial service authority,
+  canonical cable/core/signal/carrier-binding creation, save-as, close/deactivation,
+  reopen/reactivation, stable IDs and clean revision state.
+- Added a direct .gridforge package round-trip regression containing a CT S1/S2
+  secondary circuit, shorting accessory, terminal points, cable/core identities,
+  revisions and an engineer-authored SLD physical route. The test performs two
+  save/load cycles to check repeatability.
+
+Verification boundary:
+- Changes and tests were committed to the PR branch and fetched back for static
+  inspection. Tests have not been executed; no Python import/compile, Qt runtime,
+  Windows filesystem, actual save/reopen execution or engineering acceptance
+  has been performed. PR #1554 remains draft and issue #1203 remains open.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Save/reopen lifecycle and CI-reconciled SLD identity corrections
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Additional corrections from executable CI evidence:
+- Added the missing PT/CVT shunt method forwarder on
+  ElectricalInsertionCommandHandlers; the registry had referenced a method
+  implemented on ElectricalInsertionService but not exposed by its handler.
+- DraftNetwork equipment serialization now recursively canonicalizes nested
+  mappings/sequences, including parameter/conditional contracts. This avoids
+  false stale-snapshot rejection when immutable Command freezing converts
+  tuples to lists. Added a nested-sequence regression.
+- Draft authoring/commit regression fixtures now capture the active SLD
+  document_id and Application-owned DraftNetwork snapshot. The runtime
+  engineering smoke passes the active document identity on commit.
+- SLD canonical persistence validation now accepts the optional
+  terminal_point_id endpoint field and validates it as nullable text.
+  Core/SLD endpoint reconciliation emits an explicit null terminal point for
+  ordinary Core Simple-Wire endpoints.
+- SLD connection undo now permits the controlled Draft-to-Core owner-ID
+  remapping while retaining node, terminal/attachment, route, property and
+  layer guards. Missing terminal_point_id is normalized to null for exact
+  comparison.
+- Corrected persistence regression fixtures to provide explicit symbol
+  standard-reference identities and to create draft equipment before its
+  terminal connections.
+
+Executable verification on commit 6f4c7f9:
+- GitHub Actions draft-commit-boundary job: SUCCESS (17 passed).
+- Startup verification passed source integrity/syntax, actual application
+  startup, runtime engineering workflow smoke and targeted startup regressions.
+- The broader relevant-regression step remains RED: 28 passed, 11 failed.
+  All 11 reported failures are in transient-stability execution/coupling/event
+  tests (not instrumentation wiring or project persistence). These are
+  recorded as separate acceptance blockers and were not modified in this
+  instrumentation tranche.
+- The newly added Application save/close/reopen and CT S1/S2 package round-trip
+  regressions passed in the startup regression batch (no failures reported in
+  either test file).
+
+Status:
+- PR #1554 remains OPEN and DRAFT; issue #1203 remains OPEN.
+- No merge or issue closure. Full required CI is not green because the separate
+  transient-stability regression group still fails.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Application-level CT secondary save/reopen acceptance
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Additional implementation corrections:
+- Terminal.ROLE_CONTRACT_BY_TYPE now exposes CT/PT aliases ("ct"/"pt") matching
+  the canonical EquipmentType values derived from CurrentTransformer.TYPE and
+  PT.TYPE, while retaining descriptive legacy keys. This aligns EndpointReference
+  validation with the actual model identity vocabulary.
+- InstrumentationWiringChanged now recognizes every canonical inventory
+  collection: cables, cores, panel_wires, signals, signal_bindings,
+  endpoint_bindings, connection_hops, terminal_blocks, terminal_points,
+  terminal_accessories, ct_secondary_circuits,
+  voltage_transformer_secondary_circuits and tag_policy. Previously the event
+  rejected changes to the newly modelled terminal/CT/PT collections.
+- Expanded the Application save/close/reopen regression to use a real in-service
+  CurrentTransformer with an explicit P1-P2 primary path, CT S1/S2 physical
+  carrier routes, terminal block/points, closed shorting link and an OPEN
+  secondary circuit state. The same test also preserves the independent signal
+  and carrier binding identities.
+
+Executable verification on commit 85bcb94:
+- draft-commit-boundary: SUCCESS (17 passed).
+- Startup: source integrity/syntax, actual Application startup, runtime
+  engineering workflow smoke and targeted startup regression steps passed.
+- Relevant regression batch: 28 passed, 11 failed. The Application lifecycle
+  CT save/close/reopen test and direct CT project-package round-trip test passed.
+  The remaining 11 failures are confined to transient-stability execution,
+  comparison, presentation, network-coupling and runtime-event tests; they are
+  outside this instrumentation/persistence tranche and remain separate
+  acceptance blockers.
+
+Status:
+- PR #1554 remains OPEN and DRAFT; issue #1203 remains OPEN.
+- No merge or issue closure. Overall CI is not green due to the separate
+  transient-stability regression failures.
+======================================================================
+
+
+## PT secondary circuit Application persistence acceptance (2026-12-05)
+- Expanded the Application save → close → reopen regression with a registered Core PT and a complete secondary circuit.
+- The A leg is represented by two physical cable cores on opposite sides of an explicitly bridged fuse accessory; the B leg has its own return core and destination terminal.
+- The secondary earth is an explicit single-point EARTH_LINK from the A destination to a separately designated PE terminal. The circuit is IN_SERVICE only with both fuse and earth links declared CLOSED.
+- The regression asserts stable transformer, winding-terminal, carrier, fuse, earth and PE terminal identities after reopening the canonical project package.
+- This is inventory/configuration persistence evidence, not proof of physical installation, protection coordination, fuse rating, or earth-system adequacy. No unspecified electrical ratings or field conditions are inferred.
+
+
+## CVT secondary circuit Application persistence acceptance (2026-12-05)
+- Expanded the Application save → close → reopen regression with a registered Core CVT whose H1/H2 primary terminals are connected to the canonical buses.
+- Preserved manufacturer terminal identities X1/X2 (not generic PT secondary aliases) through the secondary circuit and cable-core routes.
+- Added a fused X1/A leg split into explicit pre-fuse and post-fuse physical cores, plus a separate X2/B return core.
+- Added a declared single-point earth from X2/B destination to a dedicated PE terminal. The fused measuring conductor and earthed return conductor are deliberately distinct; the earlier PT fixture was corrected to earth its B/S2 return leg rather than its fused A/S1 leg.
+- Added save/reopen assertions for CVT kind and identity, X1/X2, ordered carrier routes, fuse, earth and PE terminal identities. Also verifies that the circuit state model accepts ISOLATED as a declared state.
+- This is configuration/inventory and persistence evidence only. ISOLATED is a declared model state, not an operated disconnect or proof of field isolation; fuse ratings, earthing-system adequacy and hardware state are not inferred.
+
+
+## CVT schedule and Core equipment round-trip assertions (2026-12-05)
+
+- CVT round-trip acceptance extension: the same Application lifecycle regression now includes an actual registered Core CVT with H1/H2 primary bus endpoints and exact X1/X2 secondary identities; separate pre-/post-fuse X1 cores; X2 return core; explicit fuse and X2-to-PE earth accessories; schedule projection checks for the restored ordered routes and accessory/terminal IDs; and Core CVT equipment restoration checks. The PT fixture's earth accessory bridge was aligned with its declared B/S2 return-leg earth point. Test execution remains pending; no physical isolation or protection performance is inferred.
+
+
+## CVT/PT Application lifecycle regression result (2026-12-05)
+- Workflow run `47529919855` on commit `27496428d9bf62b644b83cc1da64b98b5c7b6de7`: draft-commit-boundary passed; source integrity/syntax, actual startup, runtime engineering smoke and targeted startup regressions passed. The selected broader regression batch completed 28 passed / 11 failed; the 11 failures remain in transient-stability execution/comparison/presentation, machine-network coupling and switching-event tests. The `tests/core/application/test_project_lifecycle_r3.py` file containing CT/PT/CVT save-close-reopen and CVT schedule assertions was included and had no reported failure. Full suite skipped after the broader regression failure. Overall workflow remains red; no merge or issue closure.
+
+======================================================================
+
+GridForge V2 — Physical route resolution honours connection-hop lifecycle
+Date: 2026-12-05
+Issue: #1203
+PR: #1554 (draft; remains open)
+Branch: work/1203-signal-carrier-authoring-reconciled
+
+Correction:
+- Added one Application-side carrier-segment resolver shared by endpoint
+  reachability and ordered physical-route projection.
+- A carrier with no connection-hop history retains its legacy terminal-path
+  interpretation for backward compatibility.
+- Once explicit hop history exists for a carrier, only PLANNED/INSTALLED
+  hops are conductive. RETIRED/REPLACED hops can no longer be resurrected
+  as conductive edges merely because the carrier's historical terminal_path
+  still contains those terminals.
+- Require exactly one active hop for every segment in the current carrier
+  terminal path. Missing segments are unresolved; duplicate active hops are
+  ambiguous; active hops outside the current path are rejected.
+- Reject a bound carrier whose own lifecycle is not PLANNED/INSTALLED.
+- Ordered physical-route segments now carry the exact active hop IDs rather
+  than silently emitting empty hop provenance for a path segment.
+- Added regression coverage for retired-hop non-conductivity and legacy
+  carriers without hop history.
+
+Verification boundary:
+- Both modified files were fetched back from the target branch and the
+  intended changes were confirmed present.
+- GitHub compare reports the branch is 120 commits ahead of main and 0 behind.
+- Tests, imports, CI, Qt runtime, project save/reopen and engineering
+  acceptance were not executed in this session. The two new regressions
+  are authored but unexecuted.
+- No PR merge or issue closure is claimed. PR #1554 remains draft/open.
+
+
+
+======================================================================
+GridForge V2 — Terminal accessory state reconciliation for signal routes
+Date: 2026-12-05
+Issue: #1203
+PR: #1554 (draft; remains open)
+Branch: work/1203-signal-carrier-authoring-reconciled
+
+Correction:
+- Signal-route resolution now inspects continuity accessories that touch
+  terminal points on the bound carrier path.
+- OPEN accessories explicitly interrupt the series signal path.
+- UNKNOWN accessory state is unresolved; it is never treated as closed or
+  field-verified.
+- REMOVED accessories cannot be reused as conductive bridges.
+- Earth links and other non-signal accessories remain outside the series
+  signal graph; screen, drain, armour and PE conductors remain distinct from
+  logical signal cores.
+- Added endpoint-resolver regressions for OPEN, UNKNOWN and REMOVED accessory
+  states. Existing CLOSED, earth-link exclusion and discontinuity coverage is
+  retained.
+
+Verification boundary:
+- Resolver and regression source were committed to the PR branch and fetched
+  back successfully.
+- Tests, imports, CI, Qt runtime, save/reopen and field-engineering acceptance
+  have not been executed for this tranche.
+- PR #1554 remains OPEN and DRAFT; issue #1203 remains OPEN. No merge or issue
+  closure is claimed.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Terminal accessory schedule projection
+Date: 2026-12-05
+Issue: #1203
+PR: #1554 (draft; remains open)
+Branch: work/1203-signal-carrier-authoring-reconciled
+
+Implementation:
+- Added TerminalAccessoryScheduleRow and build_terminal_accessory_schedule().
+- Schedule rows retain accessory ID/tag, terminal-block ID, kind, declared
+  state, terminal-point IDs, conductive pairs and each terminal point's
+  lifecycle status.
+- Continuity projection distinguishes DECLARED_CLOSED, OPEN_INTERRUPTED,
+  UNKNOWN_UNVERIFIED, REMOVED, NON_SIGNAL_ACCESSORY, and inactive terminal
+  block/point states.
+- Earth links and other non-series accessories are not labelled as signal
+  continuity. A declared CLOSED state is explicitly not described as
+  field-verified.
+- Exported the schedule API from core.application.services.
+- Added regression coverage for all four accessory states and earth-link
+  classification.
+
+Verification boundary:
+- Implementation, exports, tests and this register entry are committed to
+  the PR branch and fetched back.
+- Tests, imports, CI, UI export integration, save/reopen and engineering
+  acceptance have not yet been executed for this tranche.
+- PR #1554 and issue #1203 remain OPEN; no merge or issue closure is claimed.
+======================================================================

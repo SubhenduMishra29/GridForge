@@ -20,6 +20,7 @@ from core.model.instrument_wiring import (
     SignalCarrierBinding, SignalDefinition, SignalEndpointBinding, PhysicalConnectionHop,
     TerminalBlock, TerminalPoint, TerminalAccessory,
     CTSecondaryCircuitState, CTSecondaryCircuit,
+    WiringTerminalReference,
     TerminalAccessoryState, VoltageTransformerKind, VoltageTransformerSecondaryState,
     VoltageTransformerSecondaryCircuit,
 )
@@ -502,6 +503,85 @@ class InstrumentationWiringService:
         return self.create_replace_command(
             replace(self._inventory, terminal_blocks=blocks, terminal_points=points)
         )
+
+    def create_revise_control_endpoint_binding_command(
+        self, binding_id: str, terminal_point_id: str, direction: str
+    ) -> SetInstrumentationWiringInventoryCommand:
+        """Prepare a stable-ID Control endpoint revision to another active sink terminal."""
+        if not isinstance(binding_id, str) or not binding_id.strip() or binding_id != binding_id.strip():
+            raise ValueError("binding_id must be a canonical non-empty string.")
+        if not isinstance(terminal_point_id, str) or not terminal_point_id.strip() or terminal_point_id != terminal_point_id.strip():
+            raise ValueError("terminal_point_id must be a canonical non-empty string.")
+        matches = tuple(item for item in self._inventory.endpoint_bindings if item.id == binding_id)
+        if len(matches) != 1:
+            raise KeyError(f"Endpoint binding '{binding_id}' does not exist uniquely.")
+        binding = matches[0]
+        if binding.endpoint.kind.value != "CONTROL_INPUT":
+            raise ValueError("Only Control input endpoint bindings can be revised by this operation.")
+        points = tuple(
+            item for item in self._inventory.terminal_points
+            if item.id == terminal_point_id
+            and item.lifecycle_status in {"PLANNED", "INSTALLED"}
+        )
+        if len(points) != 1:
+            raise ValueError("Replacement sink terminal must exist uniquely and be active.")
+        point = points[0]
+        blocks = tuple(
+            item for item in self._inventory.terminal_blocks
+            if item.id == point.terminal_block_id
+            and item.lifecycle_status in {"PLANNED", "INSTALLED"}
+        )
+        if len(blocks) != 1:
+            raise ValueError("Replacement sink terminal must belong to one active terminal block.")
+        terminal = WiringTerminalReference(
+            equipment_id=point.terminal_block_id,
+            terminal_role=point.terminal_number,
+            designation=point.designation,
+            terminal_point_id=point.id,
+        )
+        revised_endpoint = replace(binding.endpoint, physical_terminal=terminal)
+        revised_binding = replace(binding, endpoint=revised_endpoint, direction=direction)
+        return self.create_update_record_command(revised_binding)
+
+    def create_revise_protection_endpoint_binding_command(
+        self, binding_id: str, terminal_point_id: str, direction: str
+    ) -> SetInstrumentationWiringInventoryCommand:
+        """Prepare a stable-ID Protection endpoint revision to another active sink terminal."""
+        if not isinstance(binding_id, str) or not binding_id.strip() or binding_id != binding_id.strip():
+            raise ValueError("binding_id must be a canonical non-empty string.")
+        if not isinstance(terminal_point_id, str) or not terminal_point_id.strip() or terminal_point_id != terminal_point_id.strip():
+            raise ValueError("terminal_point_id must be a canonical non-empty string.")
+        matches = tuple(item for item in self._inventory.endpoint_bindings if item.id == binding_id)
+        if len(matches) != 1:
+            raise KeyError(f"Endpoint binding '{binding_id}' does not exist uniquely.")
+        binding = matches[0]
+        if binding.endpoint.kind.value != "PROTECTION_INPUT":
+            raise ValueError("Only Protection input endpoint bindings can be revised by this operation.")
+        points = tuple(
+            item for item in self._inventory.terminal_points
+            if item.id == terminal_point_id and item.lifecycle_status in {"PLANNED", "INSTALLED"}
+        )
+        if len(points) != 1:
+            raise ValueError("Replacement sink terminal must exist uniquely and be active.")
+        point = points[0]
+        blocks = tuple(
+            item for item in self._inventory.terminal_blocks
+            if item.id == point.terminal_block_id and item.lifecycle_status in {"PLANNED", "INSTALLED"}
+        )
+        if len(blocks) != 1:
+            raise ValueError("Replacement sink terminal must belong to one active terminal block.")
+        terminal = WiringTerminalReference(
+            equipment_id=point.terminal_block_id,
+            terminal_role=point.terminal_number,
+            designation=point.designation,
+            terminal_point_id=point.id,
+        )
+        revised_binding = replace(
+            binding,
+            endpoint=replace(binding.endpoint, physical_terminal=terminal),
+            direction=direction,
+        )
+        return self.create_update_record_command(revised_binding)
 
     def create_remove_signal_carrier_binding_command(
         self, binding_id: str
