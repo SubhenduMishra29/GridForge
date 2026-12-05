@@ -13108,3 +13108,12 @@ Status:
 - The secondary earth is an explicit single-point EARTH_LINK from the A destination to a separately designated PE terminal. The circuit is IN_SERVICE only with both fuse and earth links declared CLOSED.
 - The regression asserts stable transformer, winding-terminal, carrier, fuse, earth and PE terminal identities after reopening the canonical project package.
 - This is inventory/configuration persistence evidence, not proof of physical installation, protection coordination, fuse rating, or earth-system adequacy. No unspecified electrical ratings or field conditions are inferred.
+
+
+## CVT secondary circuit Application persistence acceptance (2026-12-05)
+- Expanded the Application save → close → reopen regression with a registered Core CVT whose H1/H2 primary terminals are connected to the canonical buses.
+- Preserved manufacturer terminal identities X1/X2 (not generic PT secondary aliases) through the secondary circuit and cable-core routes.
+- Added a fused X1/A leg split into explicit pre-fuse and post-fuse physical cores, plus a separate X2/B return core.
+- Added a declared single-point earth from X2/B destination to a dedicated PE terminal. The fused measuring conductor and earthed return conductor are deliberately distinct; the earlier PT fixture was corrected to earth its B/S2 return leg rather than its fused A/S1 leg.
+- Added save/reopen assertions for CVT kind and identity, X1/X2, ordered carrier routes, fuse, earth and PE terminal identities. Also verifies that the circuit state model accepts ISOLATED as a declared state.
+- This is configuration/inventory and persistence evidence only. ISOLATED is a declared model state, not an operated disconnect or proof of field isolation; fuse ratings, earthing-system adequacy and hardware state are not inferred.
