@@ -11,10 +11,11 @@ from typing import Any, Optional, Tuple
 
 from core.application.commands.simple_wire_commands import CreateSimpleWireConnectionCommand
 from core.application.commands.draft_commands import CreateDraftConnectionCommand
-from core.application.draft.network import DraftEndpointReference
+from core.application.draft.network import DraftConnection, DraftEndpointReference
 from core.application.errors import ApplicationError
 
 from ui.connections.connection_preview import ConnectionPreview
+from ui.connections.connection_router import ConnectionRouter, ExistingRoute
 from ui.core.qt import QPointF
 
 from .endpoint_identity_adapter import EndpointIdentityAdapter
@@ -41,6 +42,9 @@ class WireTool(ToolBase):
         self._preview_owner = f"wire-tool:{id(self)}"
         self._wire_layer_id: str | None = None
         self._wire_marker_states: dict[int, tuple[Any, str]] = {}
+        self._router = ConnectionRouter()
+        self._route_points: tuple[tuple[float, float], ...] = ()
+        self._route_valid = False
 
     @property
     def tool_id(self) -> str:
