@@ -109,8 +109,10 @@ def test_branch_lead_routes_partition_bends_without_routing_through_equipment_ce
 
     assert first == expected_first
     assert second == expected_second
-    assert (15.0, 0.0) not in first
-    assert (15.0, 0.0) not in second
+    assert first.count((15.0, 0.0)) == 1
+    assert second.count((15.0, 0.0)) == 1
+    assert (-2.0, 0.0) in first
+    assert (2.0, 0.0) in second
 
 
 def test_branch_lead_routes_rejects_invalid_segment_and_missing_terminal():
