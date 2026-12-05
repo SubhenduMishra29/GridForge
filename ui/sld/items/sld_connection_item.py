@@ -288,6 +288,8 @@ class SLDConnectionItem(QGraphicsPathItem):
         is_instrumentation = self._projection_source == "instrumentation_wiring" and self._instrumentation_route_identity is not None
         if self._core_connection_id is None and not is_draft and not is_instrumentation:
             raise RuntimeError("Cannot edit route without an explicit Core, DraftNetwork or physical carrier identity.")
+        if self._route_ownership != "engineer":
+            raise RuntimeError("Only engineer-owned route bends can be removed.")
         if isinstance(index, bool) or not isinstance(index, int) or index < 0 or index > len(self._route_points):
             raise IndexError(index)
         point = (float(x), float(y))
