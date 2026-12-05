@@ -173,7 +173,7 @@ def _commit(app, draft: DraftNetwork):
         CommitNetworkCommand(
             project_id=draft.project_id,
             activation_generation=draft.activation_generation,
-            draft_network=draft.to_dict(),
+            draft_network=app.draft_network.to_dict(),
             document_id=document.document_id,
         )
     )
@@ -412,7 +412,7 @@ def _commit_with_sld(draft: DraftNetwork):
     result = app.execute(CommitNetworkCommand(
         project_id=draft.project_id,
         activation_generation=draft.activation_generation,
-        draft_network=draft.to_dict(),
+        draft_network=app.draft_network.to_dict(),
         document_id=document.document_id,
     ))
     return app, result, document
@@ -517,7 +517,7 @@ def test_commit_rejects_stale_snapshot_without_discarding_newer_draft_changes():
     draft = DraftNetwork("project-stale-snapshot", 1)
     draft.add_equipment(_bus("b1"))
     app.set_draft_network(draft)
-    stale_payload = draft.to_dict()
+    stale_payload = app.draft_network.to_dict()
 
     # Model a later, valid Application-owned authoring command after the
     # original commit snapshot was captured.
@@ -554,7 +554,7 @@ def test_application_draft_network_exposes_only_detached_snapshots():
     assert {item.draft_id for item in app.draft_network.equipment} == {"b1"}
 
     # Active authoring changes remain available through Application commands.
-    app.execute(AddDraftEquipmentCommand(equipment=_bus("b2").to_dict()))
+    _add_equipment(app, _bus("b2"))
     assert {item.draft_id for item in app.draft_network.equipment} == {"b1", "b2"}
 
 
