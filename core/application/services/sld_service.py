@@ -2681,6 +2681,18 @@ class SLDService:
                 return serializer()
             raise TypeError("SLD connection endpoint must be canonical endpoint data.")
 
+        def endpoint_topology_signature(endpoint: Any) -> dict[str, Any] | None:
+            signature = endpoint_signature(endpoint)
+            if signature is None:
+                return None
+            # Draft→Core commit deliberately remaps the equipment/Bus owner ID
+            # while retaining the SLD node identity and terminal/attachment
+            # identity. Those owner IDs are validated by the corresponding SLD
+            # node's own undo guard; compare the stable endpoint topology here.
+            signature.pop("equipment_id", None)
+            signature.pop("bus_id", None)
+            return signature
+
         if route is None:
             expected_route = {
                 "routing_mode": "orthogonal",
@@ -2718,8 +2730,8 @@ class SLDService:
                 name for name, changed in (
                     ("source_node_id", current.source_node_id != p["source_node_id"]),
                     ("target_node_id", current.target_node_id != p["target_node_id"]),
-                    ("source_endpoint", endpoint_signature(current.source_endpoint) != endpoint_signature(source_endpoint)),
-                    ("target_endpoint", endpoint_signature(current.target_endpoint) != endpoint_signature(target_endpoint)),
+                    ("source_endpoint", endpoint_topology_signature(current.source_endpoint) != endpoint_topology_signature(source_endpoint)),
+                    ("target_endpoint", endpoint_topology_signature(current.target_endpoint) != endpoint_topology_signature(target_endpoint)),
                     ("route", current.route.to_dict() != expected_route),
                     ("properties", dict(current.properties) != properties),
                     ("layer_id", current.layer_id != layer_id),
