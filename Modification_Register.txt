@@ -12436,3 +12436,7 @@ Branch replacement symbol-anchor transform hardening — 2026-12-05:
 - Added regression cases for NaN and positive/negative infinity orientation.
 - No tests, imports, CI or Qt runtime were run. Issue #1491 remains OPEN;
   PR #1494 remains draft and unmerged.
+
+- Added cardinal-angle regression coverage for FROM/TO anchor projection at
+  0°, 90°, 180° and 270°, using the same local SymbolDefinition anchor frame.
+  The test source was fetched back; tests were not executed.
