@@ -30,7 +30,18 @@ class BranchReplacementTool(ElectricalInsertionTool):
         equipment_id: str | None = None,
         creation_parameters: Mapping[str, Any] | None = None,
         orientation: float = 0.0,
+        primary_connection_arrangement: str | None = None,
+        primary_conductor_role_a: str | None = None,
+        primary_conductor_role_b: str | None = None,
     ) -> None:
+        if any(value is not None for value in (
+            primary_connection_arrangement,
+            primary_conductor_role_a,
+            primary_conductor_role_b,
+        )):
+            raise ValueError(
+                "Line/Cable branch replacement does not accept PT/CVT shunt-primary settings."
+            )
         kind = str(equipment_type).strip().lower()
         if kind not in {"line", "cable"}:
             raise ValueError("Branch replacement supports only Line or Cable.")
