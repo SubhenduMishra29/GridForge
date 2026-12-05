@@ -13,6 +13,7 @@ from typing import Any
 from core.application.errors import ExecutionError
 from core.model.instrument_wiring import (
     CarrierKind, CableAssembly, CableCore, PanelWire, PhysicalConnectionHop,
+    SignalCarrierBinding, SignalDefinition, SignalKind,
     TerminalBlock, TerminalPoint, WiringConductorRole, WiringTerminalReference,
 )
 
@@ -1087,6 +1088,113 @@ class PropertiesPanelWidget(QWidget):
             result, f"Panel wire {tag.strip()} route ({len(path)} terminals)"
         )
 
+    def _add_instrumentation_signal_definition(
+        self, controller: Any, channel_id: str, description: str,
+    ) -> None:
+        """Create one logical signal from an explicitly sourced MeasurementChannel."""
+        try:
+            channel_id = channel_id.strip()
+            description = description.strip()
+            if not channel_id or not description:
+                raise ValueError("MeasurementChannel and signal description are required.")
+            application = controller.application
+            configurations = tuple(application.read_measurement_channel_configurations())
+            matches = tuple(item for item in configurations if item.channel_id == channel_id)
+            if len(matches) != 1:
+                raise ValueError("Selected MeasurementChannel is missing or ambiguous.")
+            channel = matches[0]
+            signal_kinds = {
+                "CURRENT": SignalKind.CURRENT,
+                "VOLTAGE": SignalKind.VOLTAGE,
+                "DIGITAL": SignalKind.DIGITAL,
+                "TEMPERATURE": SignalKind.TEMPERATURE,
+            }
+            kind = signal_kinds.get(str(channel.signal_type).strip().upper())
+            if kind is None:
+                raise ValueError(
+                    f"MeasurementChannel type {channel.signal_type!r} has no supported "
+                    "instrumentation SignalKind mapping; no signal was created."
+                )
+            source = channel.source_terminal_reference
+            if (
+                not isinstance(channel.source_id, str) or not channel.source_id.strip()
+                or not isinstance(source, Mapping)
+                or str(source.get("kind", "")).casefold() != "terminal"
+                or source.get("object_id") != channel.source_id
+                or not isinstance(source.get("terminal_role"), str)
+                or not str(source.get("terminal_role")).strip()
+            ):
+                raise ValueError(
+                    "MeasurementChannel must declare one canonical source equipment and terminal."
+                )
+            inventory = application.read_instrumentation_wiring()
+            if any(item.get("measurement_channel_id") == channel_id for item in inventory.signals):
+                raise ValueError(
+                    f"MeasurementChannel {channel_id!r} is already assigned to an instrumentation signal."
+                )
+            tag, tag_policy_inventory = application.allocate_instrumentation_wiring_tag("SIGNAL")
+            record = SignalDefinition(
+                id=f"signal-{uuid4().hex}",
+                tag=tag,
+                description=description,
+                kind=kind,
+                unit=channel.unit,
+                phase=channel.phase,
+                measurement_channel_id=channel_id,
+            )
+            result = application.add_instrumentation_wiring_record(
+                record, tag_policy_inventory=tag_policy_inventory,
+            )
+        except (AttributeError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Signal creation rejected: {exc}")
+            return
+        self._apply_instrumentation_wiring_result(result, f"Signal {tag} creation")
+
+    def _bind_instrumentation_signal_carrier(
+        self, controller: Any, signal_id: str, carrier_kind: str,
+        carrier_id: str, direction: str,
+    ) -> None:
+        """Bind an existing signal to one existing physical carrier by stable IDs."""
+        try:
+            inventory = controller.application.read_instrumentation_wiring()
+            signals = tuple(item for item in inventory.signals if item.get("id") == signal_id)
+            if len(signals) != 1:
+                raise ValueError("Selected signal is missing or ambiguous.")
+            kind = CarrierKind(carrier_kind)
+            if kind is CarrierKind.CABLE_CORE:
+                carriers = tuple(item for item in inventory.cores if item.get("id") == carrier_id)
+            elif kind is CarrierKind.PANEL_WIRE:
+                carriers = tuple(item for item in inventory.panel_wires if item.get("id") == carrier_id)
+            else:
+                raise ValueError("Only physical cable cores and panel wires can carry this route.")
+            if len(carriers) != 1:
+                raise ValueError("Selected physical carrier is missing or ambiguous.")
+            if carriers[0].get("lifecycle_status", "PLANNED") not in {"PLANNED", "INSTALLED"}:
+                raise ValueError("Retired or replaced carriers cannot receive new signal bindings.")
+            if any(
+                item.get("signal_id") == signal_id
+                and item.get("carrier_kind") == kind.value
+                and item.get("carrier_id") == carrier_id
+                for item in inventory.signal_bindings
+            ):
+                raise ValueError("This signal is already bound to the selected physical carrier.")
+            record = SignalCarrierBinding(
+                id=f"signal-carrier-binding-{uuid4().hex}",
+                signal_id=signal_id,
+                carrier_kind=kind,
+                carrier_id=carrier_id,
+                direction=direction,
+            )
+            result = controller.application.add_instrumentation_wiring_record(record)
+        except (AttributeError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Signal/carrier binding rejected: {exc}")
+            return
+        self._apply_instrumentation_wiring_result(
+            result, f"Signal {signal_id} to {carrier_id} binding"
+        )
+
     def _remove_signal_carrier_binding(self, controller: Any, binding_id: str) -> None:
         """Remove a selected carrier binding only by explicit user action."""
         try:
@@ -1327,6 +1435,42 @@ class PropertiesPanelWidget(QWidget):
         )
         layout.addRow(add_jumper)
 
+        # Logical signal identity is created only from an existing configured
+        # MeasurementChannel. The physical source terminal and channel type,
+        # phase and unit are copied exactly; no ratio or unit conversion occurs.
+        layout.addRow(QLabel("Create logical signal from MeasurementChannel", self))
+        channel_selector = QComboBox(self)
+        channel_selector.setObjectName("InstrumentationSignalChannelSelector")
+        channel_description = QLineEdit("", self)
+        try:
+            channel_configurations = controller.application.read_measurement_channel_configurations()
+        except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
+            channel_configurations = ()
+            channel_selector.addItem(f"MeasurementChannel configuration unavailable: {exc}", None)
+        for channel in channel_configurations:
+            source_label = str(channel.source_id or "source not configured")
+            channel_selector.addItem(
+                f"{channel.name or channel.channel_id} / {channel.channel_id} — "
+                f"{channel.signal_type} · {channel.phase} · {channel.unit} · {source_label}",
+                channel.channel_id,
+            )
+        if channel_selector.count() == 0:
+            channel_selector.addItem("No configured MeasurementChannels", None)
+        layout.addRow("MeasurementChannel", channel_selector)
+        layout.addRow(QLabel("Signal tag is allocated by the active project tag policy.", self))
+        layout.addRow("Signal description", channel_description)
+        add_signal = QPushButton("Create Signal Definition", self)
+        add_signal.setObjectName("CreateInstrumentationSignalDefinition")
+        add_signal.setEnabled(channel_selector.currentData() is not None)
+        add_signal.clicked.connect(
+            lambda _=False, ch=channel_selector, desc=channel_description:
+            self._add_instrumentation_signal_definition(
+                controller, str(ch.currentData() or ""), desc.text(),
+            )
+        )
+        layout.addRow(add_signal)
+
+
         layout.addRow(QLabel("Revise an existing physical carrier route", self))
         revise_kind = QComboBox(self)
         revise_kind.addItem("Cable core", CarrierKind.CABLE_CORE.value)
@@ -1458,6 +1602,50 @@ class PropertiesPanelWidget(QWidget):
         remove_binding.clicked.connect(remove_selected_binding)
         layout.addRow("Signal carrier bindings (explicit reconciliation)", binding_selector)
         layout.addRow(remove_binding)
+
+        signal_to_carrier = QComboBox(self)
+        signal_to_carrier.setObjectName("InstrumentationSignalForCarrierSelector")
+        try:
+            signal_inventory = controller.application.read_instrumentation_wiring()
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            signal_inventory = None
+        if signal_inventory is not None:
+            for signal in signal_inventory.signals:
+                signal_to_carrier.addItem(
+                    f"{signal.get('tag', signal.get('id'))} / {signal.get('id')} — "
+                    f"{signal.get('description', '')}", signal.get("id")
+                )
+        if signal_to_carrier.count() == 0:
+            signal_to_carrier.addItem("No logical signal definitions", None)
+        carrier_direction = QComboBox(self)
+        carrier_direction.setObjectName("InstrumentationCarrierDirection")
+        for direction in ("SOURCE_TO_SINK", "SINK_TO_SOURCE", "BIDIRECTIONAL"):
+            carrier_direction.addItem(direction, direction)
+        bind_signal = QPushButton("Bind Signal to Selected Physical Carrier", self)
+        bind_signal.setObjectName("BindInstrumentationSignalCarrier")
+        bind_signal.setEnabled(
+            signal_to_carrier.currentData() is not None and revise_id.currentData() is not None
+        )
+        def refresh_signal_binding_enabled(_index: int = 0) -> None:
+            bind_signal.setEnabled(
+                signal_to_carrier.currentData() is not None
+                and revise_id.currentData() is not None
+            )
+        signal_to_carrier.currentIndexChanged.connect(refresh_signal_binding_enabled)
+        revise_id.currentIndexChanged.connect(refresh_signal_binding_enabled)
+        revise_kind.currentIndexChanged.connect(refresh_signal_binding_enabled)
+        bind_signal.clicked.connect(
+            lambda _=False, signal=signal_to_carrier, kind=revise_kind,
+            carrier=revise_id, direction=carrier_direction:
+            self._bind_instrumentation_signal_carrier(
+                controller, str(signal.currentData() or ""),
+                str(kind.currentData() or ""), str(carrier.currentData() or ""),
+                str(direction.currentData() or ""),
+            )
+        )
+        layout.addRow("Logical signal", signal_to_carrier)
+        layout.addRow("Carrier direction", carrier_direction)
+        layout.addRow(bind_signal)
 
         # Retired/replaced physical carriers remain visible as immutable history.
         # This selector is intentionally read-only: route and binding mutations
