@@ -12253,8 +12253,8 @@ Correction implemented:
 - Added source regression coverage for the first-use region visibility contract.
 
 Verification boundary:
-- Source, test and register changes committed to this branch and require
-  fetch-back reconciliation.
+- Source, test and register changes committed and fetched back from GitHub;
+  static diff reconciliation confirms the intended four-file scope.
 - Regression tests were added but not executed. No imports, CI, Qt runtime,
   packaged launch, GUI walkthrough or screenshot acceptance was performed.
 - This is the first bounded implementation tranche of audit #79, not closure
