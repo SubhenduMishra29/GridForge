@@ -63,6 +63,7 @@ class SLDConnectionItem(QGraphicsPathItem):
         self._instrumentation_route_identity = instrumentation_route_identity
         self._route_points: tuple[tuple[float, float], ...] = ()
         self._route_ownership = "auto"
+        self._routing_mode = "orthogonal"
         self._visual_source = QPointF()
         self._visual_target = QPointF()
         self._visual_state = VisualState.NORMAL
@@ -168,13 +169,17 @@ class SLDConnectionItem(QGraphicsPathItem):
         points: Iterable[tuple[float, float]] = (),
         *,
         ownership: str = "auto",
+        routing_mode: str = "orthogonal",
     ) -> None:
         if ownership not in {"auto", "engineer"}:
             raise ValueError("route ownership must be 'auto' or 'engineer'")
+        if routing_mode not in {"orthogonal", "manual"}:
+            raise ValueError("routing_mode must be 'orthogonal' or 'manual'")
         self._visual_source = QPointF(float(source.x()), float(source.y()))
         self._visual_target = QPointF(float(target.x()), float(target.y()))
         self._route_points = tuple((float(x), float(y)) for x, y in points)
         self._route_ownership = ownership
+        self._routing_mode = routing_mode
         self._rebuild_visual_path()
 
     def visual_endpoints(self) -> tuple[tuple[float, float], tuple[float, float]]:
@@ -302,6 +307,9 @@ class SLDConnectionItem(QGraphicsPathItem):
             "connection_id": self._presentation_id,
             "core_connection_id": self._core_connection_id,
             "points": proposed_route,
+            "routing_mode": self._routing_mode,
+            "source_point": (float(self._visual_source.x()), float(self._visual_source.y())),
+            "target_point": (float(self._visual_target.x()), float(self._visual_target.y())),
         }
         if is_instrumentation:
             kind, carrier_id, segment_index = self._instrumentation_route_identity
@@ -367,6 +375,9 @@ class SLDConnectionItem(QGraphicsPathItem):
             "connection_id": self._presentation_id,
             "core_connection_id": self._core_connection_id,
             "points": points,
+            "routing_mode": self._routing_mode,
+            "source_point": (float(self._visual_source.x()), float(self._visual_source.y())),
+            "target_point": (float(self._visual_target.x()), float(self._visual_target.y())),
         }
         if is_instrumentation:
             kind, carrier_id, segment_index = self._instrumentation_route_identity
