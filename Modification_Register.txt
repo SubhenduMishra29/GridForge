@@ -12231,3 +12231,34 @@ Measurement boundary:
 - Source and regression-test changes only; tests, imports, Qt startup, GUI,
   runtime profiling and CI were not run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Audit #79 first-use SLD workspace composition
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: feat/audit-79-sld-first-use-workspace
+Source audit: madhuri196mishra-cpu/GridForge#79, comments 7435446414 and 7435463023
+
+Correction implemented:
+- SLD first-use workspace defaults now expose the canonical Explorer,
+  Properties Inspector and Messages/Diagnostics regions beside the central
+  canvas. The Explorer hosts the existing Project, Equipment, Elements and
+  Layers tabs; no duplicate panel registry or engineering authority is added.
+- SLDEditor's constructor defaults now retain those three regions as visible
+  unless the engineer explicitly changes visibility. Tool Settings remains
+  contextual and hidden until the active tool has settings.
+- The existing central canvas and compact Tool Shelf remain visible; the
+  first-use workspace definition retains the canvas as the dominant region.
+- Added source regression coverage for the first-use region visibility contract.
+
+Verification boundary:
+- Source, test and register changes committed to this branch and require
+  fetch-back reconciliation.
+- Regression tests were added but not executed. No imports, CI, Qt runtime,
+  packaged launch, GUI walkthrough or screenshot acceptance was performed.
+- This is the first bounded implementation tranche of audit #79, not closure
+  of the full audit. Cross-workspace required-widget enforcement, actionable
+  diagnostics, command palette/Help workflow, contextual actions, workspace
+  presets, and packaged SLD/Control/Protection/Study acceptance remain open.
+======================================================================
