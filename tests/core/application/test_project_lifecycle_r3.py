@@ -7,6 +7,10 @@ from core.application.project_presentation import ProjectPresentationCollection
 from core.application.commands.sld_commands import SetSLDNodePositionCommand
 from core.application.services.sld_service import SLDService
 from core.model.bus import Bus
+from core.model.instrument_wiring import (
+    CableAssembly, CableCore, InstrumentationWiringInventory,
+    SignalCarrierBinding, SignalDefinition, SignalKind, WiringConductorRole,
+)
 from core.network import Network
 from ui.sld.sld_document import SLDDocument
 
@@ -122,3 +126,52 @@ def test_failed_presentation_serialization_does_not_mark_project_clean(tmp_path)
     with pytest.raises(RuntimeError, match="serialization failure"):
         application.save_project()
     assert application.is_dirty is True
+
+
+def test_application_save_close_reopen_preserves_active_instrumentation_inventory(tmp_path):
+    application = create_application(_network())
+    presentation = _presentation(application.project_lifecycle.context.project_id)
+    application.attach_sld_service(SLDService(presentation))
+    application.configure_project_presentation(
+        presentation=presentation,
+        serializer=_serializer,
+        deserializer=_deserializer,
+    )
+    _configure_collection_persistence(application, presentation)
+
+    cable = CableAssembly(
+        id="APP-CABLE-ID-1", tag="APP-C-001", service="Relay current",
+        core_count=1, revision=2,
+    )
+    core = CableCore(
+        id="APP-CORE-ID-1", cable_id=cable.id, core_number=1,
+        role=WiringConductorRole.SIGNAL, core_tag="APP-C-001/1", revision=3,
+    )
+    signal = SignalDefinition(
+        id="APP-SIGNAL-ID-1", tag="APP-IA", description="Phase A current",
+        kind=SignalKind.CURRENT, unit="A", phase="A",
+    )
+    binding = SignalCarrierBinding(
+        id="APP-BINDING-ID-1", signal_id=signal.id,
+        carrier_kind="CABLE_CORE", carrier_id=core.id,
+        direction="SOURCE_TO_SINK",
+    )
+    inventory = InstrumentationWiringInventory(
+        cables=(cable,), cores=(core,), signals=(signal,), signal_bindings=(binding,),
+    )
+    wiring_service = application.instrumentation_wiring_service
+    command = wiring_service.create_replace_command(inventory)
+    result = application.execute(command)
+    assert result.success is True
+    assert wiring_service.inventory == inventory
+
+    path = tmp_path / "application-wiring.gridforge"
+    application.save_project_as(str(path))
+    application.close_project()
+    assert wiring_service.inventory == InstrumentationWiringInventory()
+
+    application.open_project(str(path))
+    assert application.instrumentation_wiring_service.inventory == inventory
+    assert application.instrumentation_wiring_service.project_id == application.project_lifecycle.context.project_id
+    assert application.instrumentation_wiring_service.activation_generation == application.project_lifecycle.activation_generation
+    assert application.is_dirty is False
