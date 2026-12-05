@@ -106,6 +106,9 @@ def _incomplete_reasons(record: Mapping[str, Any]) -> tuple[str, ...]:
         reasons.add("MISSING_CARRIER")
     if record.get("complete") is False:
         reasons.add("INCOMPLETE_ROUTE")
+    for key in ("s1_route", "s2_route", "a_route", "b_route", "physical_route", "terminal_path"):
+        if key in record and not record.get(key):
+            reasons.add("NO_PHYSICAL_ROUTE")
     for key in ("status", "resolution_status"):
         value = record.get(key)
         if value is not None and str(value).upper() not in {"RESOLVED", "COMPLETE", "OK", "CLOSED"}:
