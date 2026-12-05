@@ -625,11 +625,17 @@ class SelectionProjectionCoordinator:
     ) -> None:
         """Clear a terminal selection only when its canonical owner/role is gone."""
         self.clear_projection()
-        if tuple(self.selection_manager.get_selected_ids(domain="terminal")) == (identity,):
-            # Deletion/undo may invalidate the read-model identity while the
-            # transient selection still points at its old marker. Clear that
-            # stale UI identity so it cannot reappear as a ghost inspector target.
-            self.selection_manager.clear()
+        snapshotter = getattr(self.selection_manager, "snapshot_selection", None)
+        restorer = getattr(self.selection_manager, "restore_selection", None)
+        if not callable(snapshotter) or not callable(restorer):
+            return
+        snapshot = snapshotter()
+        if tuple(snapshot.get("terminal", ())) != (identity,):
+            return
+        # Remove only the stale terminal-domain identity. Additive node or
+        # connection selections in other domains must remain untouched.
+        snapshot["terminal"] = ()
+        restorer(snapshot)
 
     def _project_draft_terminal(self, draft_id: str, terminal_role: str) -> None:
         """Project a draft terminal using DraftNetwork identity, not a Core Terminal ID."""
