@@ -182,6 +182,29 @@ class GraphicsView(QGraphicsView):
             strip_layout.addWidget(button)
             button.hide()
             self._group_transform_buttons.append(button)
+        self._alignment_buttons = []
+        for label, tooltip, mode in (
+            ("Align L", "Align selected symbol left bounds", "left"),
+            ("Align R", "Align selected symbol right bounds", "right"),
+            ("Center X", "Align selected symbol horizontal centers", "center_x"),
+            ("Align T", "Align selected symbol top bounds", "top"),
+            ("Align B", "Align selected symbol bottom bounds", "bottom"),
+            ("Center Y", "Align selected symbol vertical centers", "center_y"),
+            ("Distribute H", "Distribute selected symbols with equal horizontal gaps", "distribute_horizontal"),
+            ("Distribute V", "Distribute selected symbols with equal vertical gaps", "distribute_vertical"),
+        ):
+            button = QToolButton(self._contextual_strip)
+            button.setText(label)
+            button.setToolTip(tooltip)
+            button.setAccessibleName(tooltip)
+            button.clicked.connect(
+                lambda _checked=False, operation=mode:
+                    self._apply_contextual_alignment(operation)
+            )
+            strip_layout.addWidget(button)
+            button.hide()
+            self._alignment_buttons.append(button)
+
         self._annotation_quadrant_button = QToolButton(self._contextual_strip)
         self._annotation_quadrant_button.setToolTip(
             "Cycle selected equipment annotations through top-right, top-left, bottom-right, and bottom-left quadrants"
@@ -508,6 +531,8 @@ class GraphicsView(QGraphicsView):
             button.setVisible(not group_mode)
         for button in self._group_transform_buttons:
             button.setVisible(group_mode)
+        for button in self._alignment_buttons:
+            button.setVisible(group_mode)
         self._annotation_quadrant_button.setVisible(not group_mode)
 
         if group_mode:
@@ -622,6 +647,24 @@ class GraphicsView(QGraphicsView):
             mirror_x=mirror_x,
             mirror_y=mirror_y,
         ))
+        self._refresh_contextual_tool_strip()
+        return committed
+
+    def _apply_contextual_alignment(self, mode: str) -> bool:
+        """Route alignment/distribution through the canonical SelectTool."""
+        select_tool = (
+            self.tool_manager.get_tool("select")
+            if self.tool_manager is not None
+            and callable(getattr(self.tool_manager, "get_tool", None))
+            else None
+        )
+        apply_alignment = getattr(select_tool, "apply_alignment", None)
+        if not callable(apply_alignment):
+            self.controller.show_status_message(
+                "Alignment/distribution is unavailable in the active SLD workspace."
+            )
+            return False
+        committed = bool(apply_alignment(mode))
         self._refresh_contextual_tool_strip()
         return committed
 
