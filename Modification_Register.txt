@@ -12858,3 +12858,23 @@ Verification boundary:
   validation executed.
 - Issue #1203 remains OPEN; PR #1554 remains draft and unmerged.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — CT/PT schedule resolver scope correction
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Correction:
+- Moved terminal-point and accessory payload resolvers to the shared schedule
+  builder scope so CT schedule projection does not depend on at least one PT/CVT
+  circuit being present in the project.
+- Both CT and PT/CVT schedules now use the same detached point/accessory
+  projection functions.
+
+Verification boundary:
+- Source fetched back; helper definitions statically confirmed to precede both
+  CT and PT/CVT schedule loops. No Python execution or test run performed.
+======================================================================
