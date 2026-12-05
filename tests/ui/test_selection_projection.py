@@ -415,6 +415,8 @@ def test_selection_projection_fails_closed_when_equipment_owner_is_stale():
     manager.select_single(("bus-stale", "A"), domain=manager.TERMINAL)
 
     assert panel.target is None
+    assert manager.get_selected_ids(domain=manager.TERMINAL) == ()
+    assert manager.get_selected_ids() == ()
     coordinator.dispose()
 
 
@@ -448,6 +450,8 @@ def test_selection_projection_fails_closed_when_selected_terminal_role_is_missin
     manager.select_single(("bus-1", "A"), domain=manager.TERMINAL)
 
     assert panel.target is None
+    assert manager.get_selected_ids(domain=manager.TERMINAL) == ()
+    assert manager.get_selected_ids() == ()
     coordinator.dispose()
 
 
