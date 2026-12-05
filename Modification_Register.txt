@@ -12271,3 +12271,15 @@ Verification boundary:
 - Confirm that the renderer's draft symbol and all draft terminal anchors
   consume DraftSLDCanvasNode.rotation consistently before merging.
 - Issue #1484 remains OPEN pending GUI, persistence and engineering acceptance.
+
+Additional commit-boundary correction:
+- Found that network.commit_draft copied legacy DraftEquipment.presentation.orientation
+  into the committed SLD node when no complete symbol presentation was supplied,
+  but ignored the current canonical presentation.rotation field.
+- This meant the new post-placement rotation command could update and render the
+  draft correctly, yet a subsequent DraftNetwork commit could silently reset the
+  committed SLD symbol to its default angle.
+- Updated the commit projection to prefer presentation.rotation and fall back
+  to legacy presentation.orientation. Electrical topology and equipment state
+  remain unchanged.
+- Source fetched back. No tests/imports/CI/Qt GUI or save/reopen run.
