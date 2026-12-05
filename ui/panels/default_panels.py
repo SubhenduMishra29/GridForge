@@ -11,6 +11,7 @@ import logging
 from typing import Any
 
 from core.application.errors import ExecutionError
+from core.application.errors import ValidationError
 from core.model.instrument_wiring import (
     CarrierKind, CableAssembly, CableCore, PanelWire, PhysicalConnectionHop,
     TerminalBlock, TerminalPoint, WiringConductorRole, WiringTerminalReference,
@@ -2139,22 +2140,42 @@ class PropertiesPanelWidget(QWidget):
             return
         widget.clear()
         for diagnostic in diagnostics or ():
-            if not isinstance(diagnostic, dict):
+            if not isinstance(diagnostic, Mapping):
                 continue
             message = str(diagnostic.get("message", "")).strip()
-            object_id = str(diagnostic.get("object_id", "")).strip()
-            terminal_role = str(diagnostic.get("terminal_role", "")).strip()
             if not message:
                 continue
-            item = QListWidgetItem(message)
-            if object_id and terminal_role and diagnostic.get("domain") == "terminal":
-                item.setData(33, (object_id, "DRAFT_TERMINAL", terminal_role))
-                item.setData(34, "terminal")
-                item.setToolTip("Select to locate this exact draft equipment terminal.")
+            domain = str(diagnostic.get("domain", "default") or "default")
+            object_id = diagnostic.get("object_id")
+            equipment_id = str(diagnostic.get("equipment_id", "") or "").strip()
+            connection_id = str(diagnostic.get("connection_id", "") or "").strip()
+            terminal_role = str(diagnostic.get("terminal_role", "") or "").strip()
+            if domain == "terminal":
+                if not object_id and equipment_id and terminal_role:
+                    object_id = (equipment_id, "DRAFT_TERMINAL", terminal_role)
+                navigable = bool(object_id)
+            elif domain == "connection":
+                object_id = connection_id or object_id
+                navigable = bool(object_id)
+            elif domain == "node":
+                object_id = equipment_id or object_id
+                navigable = bool(object_id)
             else:
-                item.setData(33, "")
-                item.setData(34, "default")
-                item.setToolTip("This diagnostic has no unambiguous navigation target.")
+                object_id = None
+                domain = "default"
+                navigable = False
+            item = QListWidgetItem(message)
+            item.setData(33, object_id if navigable else "")
+            item.setData(34, domain if navigable else "default")
+            corrective_action = str(diagnostic.get("corrective_action", "") or "").strip()
+            if navigable:
+                item.setToolTip(
+                    corrective_action or "Select to locate the affected SLD object."
+                )
+            else:
+                item.setToolTip(
+                    corrective_action or "This diagnostic has no unambiguous navigation target."
+                )
             widget.addItem(item)
         widget.setVisible(widget.count() > 0)
 
@@ -2190,11 +2211,23 @@ class PropertiesPanelWidget(QWidget):
             draft = None
         has_draft = bool(draft and (draft.get("equipment") or draft.get("connections")))
         topology_errors = self._draft_required_connection_errors(draft) if has_draft else ()
-        button.setEnabled(has_draft and not topology_errors)
-        self._show_commit_diagnostics(topology_errors)
-        if topology_errors and self._validation_label is not None:
+        previous_snapshot = getattr(self, "_application_commit_diagnostic_snapshot", None)
+        if previous_snapshot is not None and previous_snapshot != draft:
+            self._application_commit_diagnostics = ()
+            self._application_commit_diagnostic_snapshot = None
+        if not has_draft:
+            self._application_commit_diagnostics = ()
+            self._application_commit_diagnostic_snapshot = None
+        application_diagnostics = tuple(
+            getattr(self, "_application_commit_diagnostics", ()) or ()
+        )
+        diagnostics = (*topology_errors, *application_diagnostics)
+        button.setEnabled(has_draft and not diagnostics)
+        self._show_commit_diagnostics(diagnostics)
+        if diagnostics and self._validation_label is not None:
             self._validation_label.setText(
-                "Connect required terminals before committing. Select a diagnostic to locate the affected terminal."
+                "Resolve the listed DraftNetwork validation findings before committing. "
+                "Select a diagnostic to locate its affected SLD object."
             )
             self._validation_label.setProperty("role", "validationError")
 
@@ -2225,6 +2258,29 @@ class PropertiesPanelWidget(QWidget):
         """Present worker completion on the Qt object's owning thread."""
         try:
             result = future.result()
+        except ValidationError as exc:
+            self._abort_async_commit()
+            details = exc.details if isinstance(exc.details, Mapping) else {}
+            raw_diagnostics = details.get("diagnostics", ())
+            diagnostics = tuple(
+                dict(item) for item in raw_diagnostics
+                if isinstance(item, Mapping)
+            )
+            self._application_commit_diagnostics = diagnostics
+            application = self._application
+            try:
+                self._application_commit_diagnostic_snapshot = (
+                    application.read_draft_network()
+                    if application is not None else None
+                )
+            except (RuntimeError, TypeError, ValueError):
+                self._application_commit_diagnostic_snapshot = None
+            self._show_commit_diagnostics(diagnostics)
+            if self._validation_label is not None:
+                self._validation_label.setText(
+                    exc.message or "DraftNetwork validation failed."
+                )
+                self._validation_label.setProperty("role", "validationError")
         except ExecutionError as exc:
             self._abort_async_commit()
             cause = exc.cause or exc.__cause__
