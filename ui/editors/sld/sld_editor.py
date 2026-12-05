@@ -7,6 +7,7 @@
 """Canonical SLD Area editor composed from explicit presentation Regions."""
 
 from __future__ import annotations
+import logging
 
 import logging
 
@@ -23,6 +24,7 @@ class SLDEditor(QWidget):
     """Professional 2D SLD authoring surface with contextual secondary regions."""
 
     region_visibility_changed = Signal(str, bool)
+    region_recovery_requested = Signal(str)
 
     editor_type = "sld"
     DEFAULT_REGION_ID = "canvas"
@@ -44,7 +46,9 @@ class SLDEditor(QWidget):
     ) -> None:
         super().__init__(parent)
         if not isinstance(canvas, QWidget):
-            raise TypeError("canvas must be QWidget.")
+            raise TypeError("SLDEditor requires a functional SLD canvas surface.")
+        missing = tuple(name for name, widget in (("explorer", explorer), ("inspector", inspector), ("diagnostics", diagnostics)) if widget is None)
+        self._composition_diagnostics = tuple(f"Required SLD region '{name}' provider was not composed." for name in missing)
 
         # Compact editor header: identity plus contextual presentation controls.
         header = EditorRegionFrame("SLD", parent=self)
@@ -224,11 +228,11 @@ class SLDEditor(QWidget):
         canvas_region.setMinimumSize(520, 360)
 
         explorer_region = EditorRegionFrame("Explorer", parent=self)
-        explorer_region.set_widget(explorer or QWidget(self))
+        explorer_region.set_widget(explorer or UnavailableRegionWidget("explorer", "SLD Explorer", "The project/equipment/layer explorer provider was not composed.", parent=self))
         explorer_region.setMinimumWidth(210)
 
         inspector_region = EditorRegionFrame("Inspector", parent=self)
-        inspector_region.set_widget(inspector or QWidget(self))
+        inspector_region.set_widget(inspector or UnavailableRegionWidget("sidebar", "SLD Inspector", "The contextual equipment and connection inspector provider was not composed.", parent=self))
         inspector_region.setMinimumWidth(260)
 
         left = QSplitter(Qt.Orientation.Vertical, self)
@@ -271,8 +275,8 @@ class SLDEditor(QWidget):
         body.setSizes([60, 900, 0])
 
         diagnostics_region = EditorRegionFrame("Messages", parent=self)
-        diagnostics_region.set_widget(diagnostics or QWidget(self))
-        diagnostics_region.setVisible(False)
+        diagnostics_region.set_widget(diagnostics or UnavailableRegionWidget("diagnostics", "SLD Diagnostics", "The workspace messages/diagnostics provider was not composed.", parent=self))
+        diagnostics_region.setVisible(True)
 
         status_region = EditorRegionFrame("Status", parent=self)
         self._status_label = status or QLabel("SLD | Select | Snap ON | Grid ON", status_region)
@@ -300,6 +304,14 @@ class SLDEditor(QWidget):
             "diagnostics": diagnostics_region,
             "status": status_region,
         }
+        for region_id, frame in self._region_widgets.items():
+            contained = getattr(frame, "contained_widget", None)
+            if isinstance(contained, UnavailableRegionWidget):
+                contained.recovery_requested.connect(self.region_recovery_requested.emit)
+        for diagnostic in self._composition_diagnostics:
+            logging.getLogger(__name__).warning(
+                "WORKSPACE_COMPOSITION_INCOMPLETE: %s", diagnostic
+            )
         self._tool_shelf = shelf
         self._document_tabs = document_tabs_widget
         self._tool_settings = settings
@@ -384,6 +396,10 @@ class SLDEditor(QWidget):
         if callback is not None and not callable(callback):
             raise TypeError("callback must be callable or None.")
         self._maximize_callback = callback
+
+    @property
+    def composition_diagnostics(self) -> tuple[str, ...]:
+        return self._composition_diagnostics
 
     def region_widget(self, region_id: str) -> QWidget | None:
         return self._region_widgets.get(region_id)
