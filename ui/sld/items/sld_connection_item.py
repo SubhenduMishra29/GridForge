@@ -173,7 +173,7 @@ class SLDConnectionItem(QGraphicsPathItem):
     ) -> None:
         if ownership not in {"auto", "engineer"}:
             raise ValueError("route ownership must be 'auto' or 'engineer'")
-        if routing_mode not in {"orthogonal", "manual"}:
+        if routing_mode not in {"direct", "orthogonal", "manual"}:
             raise ValueError("routing_mode must be 'orthogonal' or 'manual'")
         self._visual_source = QPointF(float(source.x()), float(source.y()))
         self._visual_target = QPointF(float(target.x()), float(target.y()))
