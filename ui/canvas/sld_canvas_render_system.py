@@ -849,9 +849,6 @@ class SLDCanvasRenderSystem:
                     degraded.setZValue(self._layer_z(node.layer_order, self.EQUIPMENT_Z_VALUE))
                     degraded.setOpacity(float(node.layer_opacity))
                     degraded.setVisible(bool(node.layer_visible))
-                    self._apply_layer_lock_presentation(
-                        degraded, node.layer_id, node.layer_locked
-                    )
                     self._scene.addItem(degraded)
                     if self._selection_manager is not None:
                         register_selection_item = getattr(self._selection_manager, "register_item", None)
@@ -863,6 +860,9 @@ class SLDCanvasRenderSystem:
                         f"Unsupported presentation [{code}]\n"
                         f"node={node.node_id} equipment={getattr(degraded, 'object_id', node.node_id)}\n{message}"
                     )
+                self._apply_layer_lock_presentation(
+                    degraded, node.layer_id, node.layer_locked
+                )
                 self._render_signatures[node.node_id] = signature
                 self._degraded_node_ids.add(node.node_id)
                 realized[node.node_id] = degraded
