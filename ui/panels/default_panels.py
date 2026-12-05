@@ -2331,6 +2331,8 @@ class PropertiesPanelWidget(QWidget):
                 logging.getLogger(__name__).exception("Failed to release asynchronous commit state")
 
     def _render_creation_draft(self, draft: CreationDraft) -> None:
+        if self._revert_button is not None:
+            self._revert_button.setEnabled(False)
         self._transformer_configuration_editor.set_target(None)
         self._ct_secondary_channel_editor.set_target(None)
         self._voltage_transformer_secondary_circuit_panel.set_target(None)
