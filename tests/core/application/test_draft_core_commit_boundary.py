@@ -587,6 +587,22 @@ def test_draft_equipment_persists_presentation_layer_without_changing_core_contr
     ).require_equipment("layered-bus").layer_id == "control"
 
 
+def test_draft_equipment_nested_sequences_have_canonical_command_serialization():
+    equipment = _bus("nested-sequence")
+    payload = equipment.to_dict()
+    payload["engineering_data"] = {
+        "terminal_order": ("bus", "from", "to"),
+        "nested": {"route_indices": (0, 2, 4)},
+    }
+    restored = DraftEquipment.from_dict(payload)
+
+    assert restored.to_dict()["engineering_data"] == {
+        "terminal_order": ["bus", "from", "to"],
+        "nested": {"route_indices": [0, 2, 4]},
+    }
+    assert DraftEquipment.from_dict(restored.to_dict()).to_dict() == restored.to_dict()
+
+
 def test_draft_connection_presentation_layer_round_trips_and_survives_route_update():
     source = DraftEndpointReference.terminal(
         draft_id="layered-source",
