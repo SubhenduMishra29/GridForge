@@ -12275,3 +12275,27 @@ Verification boundary:
 - Static fetch-back from authoritative main.
 - No tests, imports, CI, Qt GUI, high-DPI, multi-zoom or electrical runtime
   acceptance were run. Issue #1402 remains open pending full acceptance.
+
+
+======================================================================
+GridForge V2 — Preserve equipment draft rotation during wire insertion
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: main
+Source PR: #1520
+Issue: #1483
+
+Correction:
+- ModelPlacementTool now reads canonical CreationDraft.orientation when
+  transferring an active placement draft into electrical wire insertion.
+- Rejects non-finite orientation before beginning the insertion interaction.
+- Adds regression source coverage for 0, 90, 180 and 270 degree handoff and
+  non-finite orientation rejection.
+- ElectricalInsertionTool remains the single consumer of the supplied
+  orientation for preview, terminal-anchor rotation and insertion command.
+
+Verification boundary:
+- Source and regression file fetched back from authoritative main.
+- No tests, imports, CI, Qt GUI, cancellation/failure recovery, undo/redo or
+  save/reopen acceptance were run. Issue #1483 remains open pending runtime
+  engineering acceptance.
