@@ -14,7 +14,7 @@ from core.network import TopologyEndpointReference
 from ..creation import CreationCommitIntent, CreationCommandPreparer, validate_creation_contract_metadata
 from ..results import ApplicationResult
 from ..services.simple_wire_service import SimpleWireConnectionService
-from .network import DraftConnection, DraftEquipment, DraftNetwork
+from .network import DraftConnection, DraftEndpointReference, DraftEquipment, DraftNetwork
 
 
 def _thaw_payload(value: Any) -> Any:
@@ -58,6 +58,7 @@ class DraftCommandHandlers:
             "draft.create_connection": self.add_connection,
             "draft.remove_connection": self.remove_connection,
             "draft.update_connection_route": self.update_connection_route,
+            "draft.reconnect_connection": self.reconnect_connection,
             "draft.paste_selection": self.paste_selection,
         }
 
@@ -136,6 +137,90 @@ class DraftCommandHandlers:
         )
         return ApplicationResult.success_result(
             value={"connection_id": updated.connection_id}
+        )
+
+    def reconnect_connection(self, command, context, transaction):
+        """Preflight and replace one endpoint while retaining route/layer/identity."""
+        draft = self._draft(command)
+        payload = command.payload
+        connection_id = str(payload["connection_id"])
+        current = next(
+            (item for item in draft.connections if item.connection_id == connection_id),
+            None,
+        )
+        if current is None:
+            raise KeyError(f"Unknown draft connection: {connection_id}")
+        expected_source = DraftEndpointReference.from_value(_thaw_payload(payload["expected_source"]))
+        expected_target = DraftEndpointReference.from_value(_thaw_payload(payload["expected_target"]))
+        replacement_endpoint = DraftEndpointReference.from_value(_thaw_payload(payload["replacement_endpoint"]))
+        if current.source != expected_source or current.target != expected_target:
+            raise ValueError(
+                f"{connection_id}: reconnect rejected because the selected wire endpoints changed."
+            )
+        expected_project_id = str(payload.get("project_id", "")).strip()
+        expected_generation = payload.get("activation_generation")
+        if (
+            not expected_project_id
+            or expected_project_id != draft.project_id
+            or isinstance(expected_generation, bool)
+            or not isinstance(expected_generation, int)
+            or expected_generation != draft.activation_generation
+        ):
+            raise RuntimeError(
+                "Draft reconnect rejected because the captured project activation generation is stale."
+            )
+        end = str(payload.get("end", ""))
+        if end not in {"source", "target"}:
+            raise ValueError("Draft reconnect end must be 'source' or 'target'.")
+        old_endpoint = current.source if end == "source" else current.target
+        if replacement_endpoint == old_endpoint:
+            raise ValueError("Draft reconnect replacement endpoint must differ from the existing endpoint.")
+        source = replacement_endpoint if end == "source" else current.source
+        target = replacement_endpoint if end == "target" else current.target
+        candidate = DraftConnection(
+            connection_id=current.connection_id,
+            source=source,
+            target=target,
+            connection_kind=current.connection_kind,
+            route=dict(current.route),
+            validation_state={},
+            layer_id=current.layer_id,
+        )
+        network = getattr(context, "network", None)
+        if network is None and any(
+            endpoint.scope == "core"
+            for endpoint in (current.source, current.target, replacement_endpoint)
+        ):
+            raise RuntimeError(
+                "Draft reconnect requires the active Core Network to validate Core endpoint membership."
+            )
+        draft.validate_connection_candidate(
+            candidate,
+            replacing_connection_id=connection_id,
+            network=network,
+            allow_endpoint_replacement=True,
+        )
+        # Replacement is atomic. Register the inverse with the exact new
+        # immutable object as the only permitted occupant of this identity;
+        # rollback must still reject unrelated concurrent identity changes.
+        snapshot = draft.snapshot_state()
+        updated = draft.replace_connection(candidate, network=network)
+        transaction.record_undo(
+            lambda snapshot=snapshot, updated=updated, draft=draft:
+                draft.restore_state(
+                    snapshot,
+                    expected_replacements={updated.connection_id: updated},
+                )
+        )
+        return ApplicationResult.success_result(
+            value={"connection_id": updated.connection_id},
+            message=f"Draft wire {connection_id} reconnected at its {end} end.",
+            metadata={
+                "connection_id": connection_id,
+                "reconnected_end": end,
+                "route_preserved": True,
+                "layer_id": updated.layer_id,
+            },
         )
 
     def remove_connection(self, command, context, transaction):

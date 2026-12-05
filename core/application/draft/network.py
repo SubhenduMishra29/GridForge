@@ -99,8 +99,13 @@ class DraftEndpointReference:
             return TopologyEndpointReference.from_junction(self.object_id)
         if self.is_bus:
             return EndpointReference.bus(self.object_id, self.attachment_id or "")
+        canonical_type = str(self.equipment_type).strip().lower()
+        core_type = {
+            "potential_transformer": "pt",
+            "current_transformer": "ct",
+        }.get(canonical_type, canonical_type)
         return EndpointReference.terminal(
-            equipment_type=EquipmentType(str(self.equipment_type).strip().lower()),
+            equipment_type=EquipmentType(core_type),
             equipment_id=self.object_id,
             terminal_role=self.terminal_role or "",
         )
@@ -476,6 +481,7 @@ class DraftNetwork:
         *,
         replacing_connection_id: str | None = None,
         network: Any | None = None,
+        allow_endpoint_replacement: bool = False,
     ) -> None:
         """Validate a candidate without changing draft state or transaction history.
 
@@ -489,20 +495,46 @@ class DraftNetwork:
         if replacing_connection_id is not None:
             if replacing_connection_id != connection.connection_id or existing is None:
                 raise ValueError("Draft route replacement must target its existing connection identity.")
-            if (
-                existing.source != connection.source
-                or existing.target != connection.target
-                or existing.connection_kind != connection.connection_kind
+            if existing.connection_kind != connection.connection_kind:
+                raise ValueError("Draft connection replacement cannot change connection kind.")
+            if not allow_endpoint_replacement and (
+                existing.source != connection.source or existing.target != connection.target
             ):
-                raise ValueError(
-                    "Draft route replacement cannot change connection endpoints or kind."
-                )
+                raise ValueError("Draft route replacement cannot change connection endpoints.")
         if connection.connection_kind != "simple_wire":
             raise ValueError("Only simple_wire DraftConnection is supported by the canonical authoring contract.")
         self._validate_endpoint(connection.source, connection_id=connection.connection_id, network=network)
         self._validate_endpoint(connection.target, connection_id=connection.connection_id, network=network)
         if connection.source == connection.target:
             raise ValueError(f"{connection.connection_id}: self-connection is invalid.")
+        if (
+            connection.source.is_terminal
+            and connection.target.is_terminal
+            and connection.source.scope == connection.target.scope
+            and connection.source.object_id == connection.target.object_id
+            and connection.source.equipment_type == connection.target.equipment_type
+        ):
+            raise ValueError(
+                f"{connection.connection_id}: a Simple Wire cannot connect two terminals on the same equipment."
+            )
+
+        # Equipment terminals are single-connection endpoints in Core.
+        # Bus attachments and Junctions are shared topology vertices, so only
+        # terminal identities are subject to this occupancy rule. During a
+        # reconnect, ignore the connection being replaced but reject a target
+        # already owned by any other draft wire.
+        for endpoint in (connection.source, connection.target):
+            if not endpoint.is_terminal:
+                continue
+            for existing_connection in self._connections.values():
+                if existing_connection.connection_id == replacing_connection_id:
+                    continue
+                if endpoint in (existing_connection.source, existing_connection.target):
+                    raise ValueError(
+                        f"{connection.connection_id}: terminal endpoint {endpoint!r} "
+                        f"already participates in draft connection "
+                        f"{existing_connection.connection_id!r}."
+                    )
 
         # Reuse the canonical Core electrical-domain policy during draft
         # preflight; never wait until commit to reject measurement-secondary
@@ -537,6 +569,21 @@ class DraftNetwork:
         self._connections[connection.connection_id] = connection
         self.validation_state = {}
         self._mark_changed()
+
+    def replace_connection(self, connection: DraftConnection, *, network: Any | None = None) -> DraftConnection:
+        """Atomically replace an immutable draft connection after complete preflight."""
+        if not isinstance(connection, DraftConnection):
+            raise TypeError("connection must be a DraftConnection.")
+        self.validate_connection_candidate(
+            connection,
+            replacing_connection_id=connection.connection_id,
+            network=network,
+            allow_endpoint_replacement=True,
+        )
+        self._connections[connection.connection_id] = connection
+        self.validation_state = {}
+        self._mark_changed()
+        return connection
 
     def update_connection_route(
         self,
@@ -647,6 +694,8 @@ class DraftNetwork:
             tuple[tuple[str, DraftConnection], ...],
             dict[str, Any],
         ],
+        *,
+        expected_replacements: Mapping[str, DraftConnection] | None = None,
     ) -> None:
         """Restore a transaction snapshot without replacing captured objects or overwriting collisions."""
         if not isinstance(snapshot, tuple) or len(snapshot) != 3:
@@ -675,10 +724,17 @@ class DraftNetwork:
                 raise ValueError(
                     f"Cannot restore DraftNetwork equipment {identity!r}: identity is occupied by a different object."
                 )
+        allowed_replacements = dict(expected_replacements or {})
+        if any(
+            key != item.connection_id or key not in connection_snapshot
+            for key, item in allowed_replacements.items()
+        ):
+            raise ValueError("DraftNetwork rollback replacement identities do not match the captured snapshot.")
         for identity, current in self._connections.items():
-            if connection_snapshot.get(identity) is not current:
+            captured = connection_snapshot.get(identity)
+            if captured is not current and allowed_replacements.get(identity) is not current:
                 raise ValueError(
-                    f"Cannot restore DraftNetwork connection {identity!r}: identity is occupied by a different object."
+                    f"Cannot restore DraftNetwork connection {identity!r}: identity is occupied by an unexpected object."
                 )
 
         self._equipment = equipment_snapshot

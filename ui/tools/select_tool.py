@@ -11,12 +11,16 @@ from typing import Any, Optional, Tuple
 from math import cos, isfinite, radians, sin
 
 from core.application.commands.sld_commands import SetSLDNodePositionsCommand, SetSLDNodeTransformsCommand
-from core.application.commands.draft_commands import UpdateDraftEquipmentCommand
+from core.application.errors import ApplicationError
+from core.application.commands.draft_commands import UpdateDraftEquipmentCommand, ReconnectDraftConnectionCommand
+from core.application.draft.network import DraftEndpointReference
 from core.application.commands.selection_commands import MoveSelectionBatchCommand
 from ui.equipment.symbol.symbol_base import SymbolBase
 from core.application.services.insertion_contract import INSERTION_CONTRACTS
 from .electrical_insertion_tool import ElectricalInsertionTool
+from .wire_tool import WireTool
 from ui.core.qt import QPointF, QRectF, QPainterPath
+from ui.core.snap_system import SnapIntent, SnapType
 from ui.canvas.canvas_hit import CanvasHitKind, CanvasHitTarget
 from ui.sld.items.sld_connection_item import SLDConnectionItem
 from .tool_base import ToolBase
@@ -33,7 +37,7 @@ class SelectTool(ToolBase):
     ALT_MODIFIER = 0x08000000
     DRAG_TOLERANCE = 3.0
 
-    def __init__(self, controller: Any, application: Any, selection_manager: Any, snap_system: Any) -> None:
+    def __init__(self, controller: Any, application: Any, selection_manager: Any, snap_system: Any, preview_layer: Any = None) -> None:
         super().__init__(controller=controller, application=application,
                          selection_manager=selection_manager, snap_system=snap_system)
         self._drag_tolerance = self.DRAG_TOLERANCE
@@ -54,6 +58,11 @@ class SelectTool(ToolBase):
         self._pivot_pick_pending = False
         self._terminal_block_drag_item: Any | None = None
         self._terminal_block_drag_origin: Tuple[float, float] | None = None
+        self._selected_draft_wire_hit: CanvasHitTarget | None = None
+        self._reconnect_armed = False
+        self._reconnect_end: str | None = None
+        self._reconnect_preview_owner = f"draft-wire-reconnect:{id(self)}"
+        self._reconnect_preview_layer = preview_layer or getattr(controller, "preview_layer", None)
 
     @property
     def tool_id(self) -> str:
@@ -72,6 +81,10 @@ class SelectTool(ToolBase):
         self._drag_tolerance = float(settings.get("drag_tolerance", self.DRAG_TOLERANCE))
 
     def on_activate(self) -> None:
+        self._reconnect_armed = False
+        self._reconnect_end = None
+        self._selected_draft_wire_hit = None
+        self._clear_draft_wire_reconnect_preview()
         self._clear_pointer_state()
         self._grab_mode = False
         self._grab_axis = None
@@ -80,6 +93,10 @@ class SelectTool(ToolBase):
 
     def on_deactivate(self) -> None:
         self._cancel_transient_insertion()
+        self._clear_draft_wire_reconnect_preview()
+        self._reconnect_armed = False
+        self._reconnect_end = None
+        self._selected_draft_wire_hit = None
         self._clear_pointer_state()
         self._grab_mode = False
         self._grab_axis = None
@@ -88,7 +105,11 @@ class SelectTool(ToolBase):
 
     def on_mouse_press(self, event: Any) -> bool:
         self._ensure_active()
+        if self._reconnect_end is not None:
+            return self._commit_draft_wire_reconnect(event)
         self._pressed_hit = self._event_presentation_hit(event)
+        if self._pressed_hit.kind != CanvasHitKind.SIMPLE_WIRE_SEGMENT:
+            self._selected_draft_wire_hit = None
         self._pressed_object_id = self._selection_object_id(self._pressed_hit, event)
         self._pressed_scene_position = self._xy(self._event_scene_position(event))
         self._dragging = False
@@ -129,6 +150,8 @@ class SelectTool(ToolBase):
             return True
 
         if self._pressed_hit.kind == CanvasHitKind.SIMPLE_WIRE_SEGMENT:
+            if self._pressed_hit.draft_connection_id is not None:
+                self._selected_draft_wire_hit = self._pressed_hit
             connection_selection_id = (
                 self._pressed_hit.core_connection_id
                 or self._pressed_hit.draft_connection_id
@@ -182,6 +205,8 @@ class SelectTool(ToolBase):
 
     def on_mouse_move(self, event: Any) -> bool:
         self._ensure_active()
+        if self._reconnect_end is not None:
+            return self._update_draft_wire_reconnect_preview(event)
         if self._pressed_scene_position is None:
             return False
         current = self._xy(self._event_scene_position(event))
@@ -310,6 +335,19 @@ class SelectTool(ToolBase):
         key = self._event_key(event)
         if key == 16777216 or key in ("Escape", "escape"):  # Qt.Key_Escape
             return self.on_cancel()
+        if key in (82, "R", "r") and self._selected_draft_wire_hit is not None:
+            self._reconnect_armed = True
+            self._reconnect_end = None
+            self._report_reconnect_status("Reconnect mode: press S to replace the source end or T to replace the target end; Escape cancels.")
+            return True
+        if self._reconnect_armed and key in (83, "S", "s"):
+            self._reconnect_end = "source"
+            self._report_reconnect_status("Reconnect source end: move to a valid electrical endpoint and click to commit.")
+            return True
+        if self._reconnect_armed and key in (84, "T", "t"):
+            self._reconnect_end = "target"
+            self._report_reconnect_status("Reconnect target end: move to a valid electrical endpoint and click to commit.")
+            return True
         if key in (71, "G", "g"):  # Grab: arm the next pointer drag for the selected group.
             self._grab_mode = True
             self._grab_axis = None
@@ -344,14 +382,190 @@ class SelectTool(ToolBase):
             or self._route_edit_bend_index is not None
             or self._grab_mode
             or self._pivot_pick_pending
+            or self._reconnect_armed
         )
         self._cancel_transient_insertion()
         self._grab_mode = False
         self._grab_axis = None
         self._pivot_pick_pending = False
         self._rotation_pivot = None
+        self._clear_draft_wire_reconnect_preview()
+        self._reconnect_armed = False
+        self._reconnect_end = None
         self._clear_pointer_state()
         return had_state
+
+    def _report_reconnect_status(self, message: str) -> None:
+        callback = getattr(self.controller, "show_status_message", None)
+        if callable(callback):
+            callback(message)
+
+    def _reconnect_snap(self, event: Any) -> Any | None:
+        position = self._event_scene_position(event)
+        if position is None:
+            return None
+        if isinstance(position, (tuple, list)):
+            position = QPointF(float(position[0]), float(position[1]))
+        hit = self._event_presentation_hit(event)
+        if hit.kind == CanvasHitKind.AMBIGUOUS_TERMINALS:
+            return None
+        if hit.kind == CanvasHitKind.TERMINAL:
+            snap_system = self.get_snap_system()
+            tolerance = getattr(event, "endpoint_snap_tolerance_scene", None)
+            exact = None
+            arguments = {}
+            if hit.terminal_kind == "equipment_terminal":
+                exact = getattr(snap_system, "snap_equipment_terminal", None)
+                arguments = {
+                    "equipment_id": hit.equipment_id,
+                    "terminal_role": hit.terminal_role,
+                    "terminal_id": hit.terminal_id,
+                    "object_tolerance": tolerance,
+                }
+            elif hit.terminal_kind == "draft_equipment_terminal":
+                exact = getattr(snap_system, "snap_draft_terminal", None)
+                arguments = {
+                    "draft_id": hit.equipment_id,
+                    "equipment_type": hit.draft_equipment_type,
+                    "terminal_role": hit.terminal_role,
+                    "terminal_id": hit.terminal_id,
+                    "object_tolerance": tolerance,
+                }
+            elif hit.terminal_kind == "draft_bus_attachment":
+                exact = getattr(snap_system, "snap_draft_bus_attachment", None)
+                arguments = {
+                    "draft_id": hit.equipment_id,
+                    "attachment_id": hit.attachment_id,
+                    "object_tolerance": tolerance,
+                }
+            if callable(exact):
+                exact_result = exact(position, **arguments)
+                if getattr(exact_result, "snap_type", None) is SnapType.OBJECT:
+                    return exact_result
+                return None
+            # A terminal hit is an explicit semantic selection. If its typed
+            # identity is unsupported or its exact resolver is unavailable,
+            # never fall back to nearest-object snapping: that could silently
+            # reconnect to a neighboring terminal.
+            return None
+        snap = getattr(self.get_snap_system(), "snap", None)
+        if not callable(snap):
+            return None
+        result = snap(
+            position, allow_grid=False, allow_object=True,
+            intent=SnapIntent.WIRE_TARGET,
+            object_tolerance=getattr(event, "endpoint_snap_tolerance_scene", None),
+        )
+        if getattr(result, "snap_type", None) is not SnapType.OBJECT:
+            return None
+        return result
+
+    def _update_draft_wire_reconnect_preview(self, event: Any) -> bool:
+        hit = self._selected_draft_wire_hit
+        if hit is None or self._reconnect_end is None:
+            return False
+        snap_result = self._reconnect_snap(event)
+        if snap_result is None:
+            self._clear_draft_wire_reconnect_preview()
+            return True
+        try:
+            WireTool._authoring_endpoint(snap_result)
+        except (TypeError, ValueError):
+            self._clear_draft_wire_reconnect_preview()
+            return True
+        fixed = hit.target_point if self._reconnect_end == "source" else hit.source_point
+        if fixed is None:
+            self._clear_draft_wire_reconnect_preview()
+            return True
+        cursor = WireTool._position_tuple(snap_result.position)
+        fixed_xy = WireTool._position_tuple(fixed)
+        route_points = tuple(hit.route_points)
+        if route_points:
+            points = (
+                (cursor, *route_points, fixed_xy)
+                if self._reconnect_end == "source"
+                else (fixed_xy, *route_points, cursor)
+            )
+        else:
+            bends = [] if fixed_xy[0] == cursor[0] or fixed_xy[1] == cursor[1] else [(cursor[0], fixed_xy[1])]
+            points = (fixed_xy, *bends, cursor)
+        layer = self._reconnect_preview_layer
+        show = getattr(layer, "show_polyline", None) if layer is not None else None
+        if callable(show):
+            show(self._reconnect_preview_owner, points)
+        return True
+
+    def _clear_draft_wire_reconnect_preview(self) -> None:
+        layer = self._reconnect_preview_layer
+        clear = getattr(layer, "clear_owner", None) if layer is not None else None
+        if callable(clear):
+            clear(self._reconnect_preview_owner)
+
+    def _commit_draft_wire_reconnect(self, event: Any) -> bool:
+        hit = self._selected_draft_wire_hit
+        connection_id = getattr(hit, "draft_connection_id", None) if hit is not None else None
+        if not isinstance(connection_id, str) or not connection_id:
+            self.on_cancel()
+            return False
+        snap_result = self._reconnect_snap(event)
+        if snap_result is None:
+            self._report_reconnect_status("Reconnect rejected: click a valid electrical endpoint.")
+            return False
+        try:
+            replacement = WireTool._as_draft_endpoint(
+                WireTool._authoring_endpoint(snap_result)
+            )
+            reader = getattr(self.application, "read_draft_network", None)
+            if not callable(reader):
+                raise RuntimeError("Application does not expose the active DraftNetwork snapshot.")
+            snapshot = reader()
+            if not isinstance(snapshot, dict):
+                raise RuntimeError("No active DraftNetwork is available.")
+            current = next(
+                (item for item in snapshot.get("connections", ()) if item.get("connection_id") == connection_id),
+                None,
+            )
+            if not isinstance(current, dict):
+                raise KeyError(f"Draft Simple Wire {connection_id!r} no longer exists.")
+            source = DraftEndpointReference.from_value(current["source"])
+            target = DraftEndpointReference.from_value(current["target"])
+            old_endpoint = source if self._reconnect_end == "source" else target
+            if replacement == old_endpoint:
+                raise ValueError("Choose a different endpoint from the existing wire endpoint.")
+            presentation = getattr(self.application, "presentation", None)
+            document_id = getattr(presentation, "document_id", None)
+            project_id = snapshot.get("project_id")
+            activation_generation = snapshot.get("activation_generation")
+            if not isinstance(project_id, str) or not project_id.strip():
+                raise RuntimeError("Reconnect snapshot lacks its canonical project identity.")
+            if (
+                isinstance(activation_generation, bool)
+                or not isinstance(activation_generation, int)
+                or activation_generation < 1
+            ):
+                raise RuntimeError("Reconnect snapshot lacks its active project generation.")
+            command = ReconnectDraftConnectionCommand(
+                connection_id=connection_id,
+                expected_source=source.to_dict(),
+                expected_target=target.to_dict(),
+                end=self._reconnect_end,
+                replacement_endpoint=replacement.to_dict(),
+                project_id=project_id,
+                activation_generation=activation_generation,
+                document_id=document_id,
+            )
+            result = self.execute_command(command)
+            if not getattr(result, "success", False):
+                raise RuntimeError(getattr(result, "message", "Application rejected draft Simple Wire reconnect."))
+        except (ApplicationError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+            self._report_reconnect_status(f"Reconnect not committed: {exc}")
+            return False
+        self._clear_draft_wire_reconnect_preview()
+        self._report_reconnect_status(f"Draft Simple Wire {connection_id} reconnected; the opposite endpoint and route were preserved.")
+        self._reconnect_armed = False
+        self._reconnect_end = None
+        self._selected_draft_wire_hit = None
+        return True
 
     def _selected_transform_nodes(self) -> list[Any]:
         presentation = getattr(self.application, "presentation", None)
