@@ -367,6 +367,7 @@ class PropertiesPanelWidget(QWidget):
         self._parameter_controls: dict[str, QWidget] = {}
         self._parameter_states: dict[str, EngineeringParameterState] = {}
         self._apply_button: QPushButton | None = None
+        self._revert_button: QPushButton | None = None
         self._validation_label: QLabel | None = None
         self._form_layout: QFormLayout | None = None
         self._creation_context: CreationContext | None = None
@@ -439,6 +440,14 @@ class PropertiesPanelWidget(QWidget):
         self._apply_button.setEnabled(False)
         self._apply_button.clicked.connect(self._apply_changes)
         action_row.addWidget(self._apply_button, 1)
+        self._revert_button = QPushButton("Revert Changes", footer)
+        self._revert_button.setObjectName("PropertiesInspectorRevertChanges")
+        self._revert_button.setToolTip(
+            "Discard pending edits and restore values from the current committed Application projection."
+        )
+        self._revert_button.setEnabled(False)
+        self._revert_button.clicked.connect(self._revert_changes)
+        action_row.addWidget(self._revert_button, 1)
         self._commit_network_button = QPushButton("Commit Network", footer)
         self._commit_network_button.setObjectName("PropertiesInspectorCommitNetwork")
         self._commit_network_button.setProperty("role", "commitNetworkAction")
@@ -2039,6 +2048,7 @@ class PropertiesPanelWidget(QWidget):
             for parameter in target.engineering_parameters:
                 control = self._create_parameter_control(parameter)
                 self._parameter_controls[parameter.parameter_id] = control
+                self._bind_revert_tracking(control)
                 assert self._form_layout is not None
                 self._form_layout.addRow(self._parameter_label(parameter), control)
         if self._validation_label is not None:
@@ -2075,7 +2085,48 @@ class PropertiesPanelWidget(QWidget):
                 not terminal_read_only
                 and any(item.editable and not item.derived for item in target.engineering_parameters)
             )
+        self._refresh_revert_state()
         self._refresh_inspector_tab_order()
+
+    def _bind_revert_tracking(self, control: QWidget) -> None:
+        for signal_name in ("textChanged", "toggled", "currentIndexChanged"):
+            signal = getattr(control, signal_name, None)
+            if callable(getattr(signal, "connect", None)):
+                signal.connect(self._refresh_revert_state)
+
+    def _has_pending_parameter_changes(self) -> bool:
+        target = self.logical_panel.target
+        if target is None or target.identity_kind != "element":
+            return False
+        for parameter_id, parameter in self._parameter_states.items():
+            if parameter.derived or not parameter.editable or not parameter.inspectable:
+                continue
+            control = self._parameter_controls.get(parameter_id)
+            if control is None:
+                continue
+            try:
+                if self._current_value(parameter, control) != parameter.value:
+                    return True
+            except (TypeError, ValueError, OverflowError):
+                # Invalid in-progress text is still a pending edit and must be
+                # discardable without submitting an Application command.
+                return True
+        return False
+
+    def _refresh_revert_state(self, *_args: Any) -> None:
+        if self._revert_button is not None:
+            self._revert_button.setEnabled(self._has_pending_parameter_changes())
+
+    def _revert_changes(self) -> None:
+        target = self.logical_panel.target
+        if target is None or target.identity_kind != "element":
+            self._refresh_revert_state()
+            return
+        self._render_projection(target)
+        if self._validation_label is not None:
+            self._validation_label.setText(
+                "Pending edits discarded. Values restored from the current committed Application projection."
+            )
 
     @staticmethod
     def _draft_required_connection_errors(draft: Any) -> tuple[str, ...]:
