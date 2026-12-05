@@ -744,19 +744,37 @@ class WireTool(ToolBase):
         if layer is None or self._start_position is None or self._current_position is None:
             return
         points = self._preview_polyline()
-        show_polyline = getattr(layer, "show_polyline", None)
-        if callable(show_polyline):
-            show_polyline(self._preview_owner, points)
-            items_getter = getattr(layer, "items_for_owner", None)
-            items = tuple(items_getter(self._preview_owner)) if callable(items_getter) else ()
-        else:
-            show_segment = getattr(layer, "show_segment", None)
-            if not callable(show_segment):
-                return
-            show_segment(self._start_position, self._current_position)
-            items_getter = getattr(layer, "items", None)
-            items = tuple(items_getter()) if callable(items_getter) else ()
         reason = self._failure_reason or self._preview.validation_reason
+        show_connection_preview = getattr(layer, "show_connection_preview", None)
+        if callable(show_connection_preview):
+            if self._preview.target_endpoint is None:
+                state = (
+                    "ambiguous" if "ambiguous" in reason.casefold()
+                    else "no_target" if reason
+                    else "pending_source"
+                )
+            else:
+                state = "valid_target" if self._preview.valid else "invalid_target"
+            items = tuple(show_connection_preview(
+                self._preview_owner,
+                points,
+                target_position=self._current_position,
+                state=state,
+                reason=reason,
+            ))
+        else:
+            show_polyline = getattr(layer, "show_polyline", None)
+            if callable(show_polyline):
+                show_polyline(self._preview_owner, points)
+                items_getter = getattr(layer, "items_for_owner", None)
+                items = tuple(items_getter(self._preview_owner)) if callable(items_getter) else ()
+            else:
+                show_segment = getattr(layer, "show_segment", None)
+                if not callable(show_segment):
+                    return
+                show_segment(self._start_position, self._current_position)
+                items_getter = getattr(layer, "items", None)
+                items = tuple(items_getter()) if callable(items_getter) else ()
         if reason and items:
             set_tooltip = getattr(items[-1], "setToolTip", None)
             if callable(set_tooltip):
