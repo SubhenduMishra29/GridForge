@@ -2299,7 +2299,11 @@ class PropertiesPanelWidget(QWidget):
                 known.add(key)
         blocking = tuple(
             item for item in combined
-            if isinstance(item, DraftValidationDiagnostic) and item.severity == "error"
+            if (
+                isinstance(item, DraftValidationDiagnostic) and item.severity == "error"
+            ) or (
+                isinstance(item, dict) and str(item.get("severity", "error")).lower() == "error"
+            )
         )
         button.setEnabled(has_draft and not blocking)
         self._show_commit_diagnostics(combined)
