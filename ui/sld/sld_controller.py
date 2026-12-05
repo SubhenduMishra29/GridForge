@@ -520,7 +520,6 @@ class SLDController:
                     "Unlock the layer or move the object to an editable layer."
                 )
 
-        selected_document_node_ids: set[str] = set()
         for selected_id in node_ids:
             node = document.model.get_node_optional(selected_id)
             if node is None:
@@ -528,7 +527,6 @@ class SLDController:
                 node = by_equipment(selected_id) if callable(by_equipment) else None
             if node is not None:
                 reject_locked(node.layer_id, selected_id)
-                selected_document_node_ids.add(str(node.node_id))
                 for connection in document.model.connections:
                     if (
                         connection.source_node_id == node.node_id
