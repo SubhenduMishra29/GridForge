@@ -262,8 +262,8 @@ def test_application_save_close_reopen_preserves_active_instrumentation_inventor
         id="APP-PT-EARTH-ID", tag="APP-PT-EARTH", terminal_block_id=pt_block.id,
         kind=TerminalAccessoryKind.EARTH_LINK,
         state=TerminalAccessoryState.CLOSED,
-        terminal_point_ids=(pt_a_dest.id, pt_pe.id),
-        conductive_pairs=((pt_a_dest.id, pt_pe.id),),
+        terminal_point_ids=(pt_b_dest.id, pt_pe.id),
+        conductive_pairs=((pt_b_dest.id, pt_pe.id),),
     )
     pt_a = WiringTerminalReference(pt.id, "secondary_a", "secondary_a")
     pt_b = WiringTerminalReference(pt.id, "secondary_b", "secondary_b")
