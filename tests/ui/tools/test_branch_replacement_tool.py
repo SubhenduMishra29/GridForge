@@ -92,9 +92,9 @@ def test_branch_replacement_captures_document_and_draft_version_before_preview()
 @pytest.mark.parametrize(
     ("segment", "expected_first", "expected_second"),
     [
-        (0, ((15.0, 0.0), (-2.0, 0.0)), ((2.0, 0.0), (15.0, 0.0), (10.0, 5.0), (20.0, 0.0))),
-        (1, ((10.0, 5.0), (15.0, 0.0), (-2.0, 0.0)), ((2.0, 0.0), (15.0, 0.0), (20.0, 0.0))),
-        (2, ((10.0, 5.0), (20.0, 0.0), (15.0, 0.0), (-2.0, 0.0)), ((2.0, 0.0), (15.0, 0.0))),
+        (0, ((15.0, 0.0),), ((15.0, 0.0), (10.0, 5.0), (20.0, 0.0))),
+        (1, ((10.0, 5.0), (15.0, 0.0)), ((15.0, 0.0), (20.0, 0.0))),
+        (2, ((10.0, 5.0), (20.0, 0.0), (15.0, 0.0)), ((15.0, 0.0),)),
     ],
 )
 def test_branch_lead_routes_partition_bends_without_routing_through_equipment_center(
@@ -111,8 +111,8 @@ def test_branch_lead_routes_partition_bends_without_routing_through_equipment_ce
     assert second == expected_second
     assert first.count((15.0, 0.0)) == 1
     assert second.count((15.0, 0.0)) == 1
-    assert (-2.0, 0.0) in first
-    assert (2.0, 0.0) in second
+    assert (-2.0, 0.0) not in first
+    assert (2.0, 0.0) not in second
 
 
 def test_branch_lead_routes_rejects_invalid_segment_and_missing_terminal():
