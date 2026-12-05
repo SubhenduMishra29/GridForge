@@ -14,7 +14,6 @@ from core.application.errors import ExecutionError
 from core.application.control_signal_mapping import (
     ControlSignalBinding, ControlSignalDestination, ControlSignalMapping, ControlSignalSource,
 )
-from core.application.commands.control_commands import SetControlSignalMapping
 from core.model.instrument_wiring import (
     CarrierKind, CableAssembly, CableCore, PanelWire, PhysicalConnectionHop,
     SignalCarrierBinding, SignalDefinition, SignalKind,
@@ -1363,36 +1362,18 @@ class PropertiesPanelWidget(QWidget):
                 for item in inventory.endpoint_bindings
             ):
                 raise ValueError("This Control input already has a persisted logical signal endpoint.")
-            # Commit the undoable Control mapping first. Only create the endpoint
-            # record after the mapping command succeeds; the resolver then sees
-            # a real active mapping rather than an invented receiver reference.
-            mapping_result = application.execute(
-                SetControlSignalMapping(mapping=next_mapping.to_dict())
-            )
-            if not bool(getattr(mapping_result, "success", False)):
-                raise RuntimeError(
-                    str(getattr(mapping_result, "message", "Control signal mapping command was rejected."))
-                )
             endpoint_record = SignalEndpointBinding(
                 id=f"signal-endpoint-binding-{uuid4().hex}",
                 signal_id=signal_id,
                 endpoint=endpoint,
                 direction=direction,
             )
-            endpoint_result = application.add_instrumentation_wiring_record(endpoint_record)
+            endpoint_result = application.add_control_signal_endpoint_binding(
+                next_mapping, endpoint_record,
+            )
             if not bool(getattr(endpoint_result, "success", False)):
-                # Compensate the first command through the same Application
-                # command boundary; restore the exact prior immutable mapping.
-                rollback = application.execute(
-                    SetControlSignalMapping(mapping=current_mapping.to_dict())
-                )
-                if not bool(getattr(rollback, "success", False)):
-                    raise RuntimeError(
-                        "Endpoint creation failed and the previous Control mapping could not be restored: "
-                        + str(getattr(rollback, "message", "rollback rejected"))
-                    )
                 raise RuntimeError(
-                    str(getattr(endpoint_result, "message", "Control endpoint record was rejected."))
+                    str(getattr(endpoint_result, "message", "Atomic Control endpoint binding was rejected."))
                 )
         except (AttributeError, KeyError, RuntimeError, TypeError, ValueError) as exc:
             if self._validation_label is not None:
