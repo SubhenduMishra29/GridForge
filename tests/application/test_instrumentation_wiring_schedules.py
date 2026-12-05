@@ -1,5 +1,8 @@
 from core.application.instrumentation_wiring_schedules import build_instrumentation_wiring_schedules
-from core.application.read_models import InstrumentationWiringReadModel
+from core.application.read_models import (
+    InstrumentationWiringReadModel,
+    SignalEndpointResolutionReadModel,
+)
 
 
 def _empty_wiring(**overrides):
@@ -147,3 +150,33 @@ def test_ct_secondary_schedule_preserves_routes_and_shorting_accessory_identity(
     assert circuit["shorting_s1_terminal"]["terminal_point_id"] == "TP-S1"
     assert circuit["shorting_s2_terminal"]["terminal_point_id"] == "TP-S2"
     assert circuit["test_disconnect"] is None
+
+
+def test_endpoint_reconciliation_schedule_retains_orphan_and_ambiguous_resolution():
+    wiring = _empty_wiring()
+    resolution = SignalEndpointResolutionReadModel(
+        project_id="project-1",
+        activation_generation=1,
+        binding_id="ENDPOINT-1",
+        signal_id="MISSING-SIGNAL",
+        endpoint_kind="PROTECTION_INPUT",
+        endpoint_id="RELAY-IN-1",
+        owner_id="RELAY-1",
+        port="I_A",
+        channel_id=None,
+        status="AMBIGUOUS",
+        diagnostics=("SIGNAL_DEFINITION_MISSING", "MULTIPLE_PHYSICAL_ROUTES"),
+        carrier_ids=("CORE-1", "CORE-2"),
+    )
+
+    schedules = build_instrumentation_wiring_schedules(wiring, (resolution,))
+
+    assert len(schedules.endpoint_reconciliation_schedule) == 1
+    endpoint = schedules.endpoint_reconciliation_schedule[0]
+    assert endpoint["binding_id"] == "ENDPOINT-1"
+    assert endpoint["signal_id"] == "MISSING-SIGNAL"
+    assert endpoint["status"] == "AMBIGUOUS"
+    assert endpoint["diagnostics"] == (
+        "SIGNAL_DEFINITION_MISSING", "MULTIPLE_PHYSICAL_ROUTES"
+    )
+    assert endpoint["carrier_ids"] == ("CORE-1", "CORE-2")
