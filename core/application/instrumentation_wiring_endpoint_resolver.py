@@ -142,6 +142,57 @@ def _count_simple_paths(
     return count
 
 
+def _active_carrier_segments(
+    inventory: InstrumentationWiringInventory,
+    carrier_kind: CarrierKind,
+    carrier: Any,
+    path: tuple[tuple, ...],
+) -> tuple[tuple[tuple, tuple, tuple[str, ...]], ...], tuple[str, ...], bool:
+    """Resolve route segments against authoritative hop lifecycle records.
+
+    A carrier with no hop records is a legacy route and remains readable.
+    Once any hop history exists, only PLANNED/INSTALLED hops are conductive;
+    retired/replaced hops cannot be resurrected from the carrier's old path.
+    Every current path segment must have exactly one active hop.
+    """
+    history = tuple(
+        hop for hop in inventory.connection_hops
+        if hop.carrier_kind is carrier_kind and hop.carrier_id == carrier.id
+    )
+    if not history:
+        return tuple((first, second, ()) for first, second in zip(path, path[1:])), (), False
+
+    active = tuple(hop for hop in history if hop.lifecycle_status in {"PLANNED", "INSTALLED"})
+    segments: list[tuple[tuple, tuple, tuple[str, ...]]] = []
+    diagnostics: list[str] = []
+    ambiguous = False
+    expected_pairs = [frozenset((first, second)) for first, second in zip(path, path[1:])]
+    for (first, second), expected in zip(zip(path, path[1:]), expected_pairs):
+        matches = tuple(
+            hop for hop in active
+            if frozenset((hop.from_terminal.canonical_identity, hop.to_terminal.canonical_identity)) == expected
+        )
+        if len(matches) == 1:
+            segments.append((first, second, (matches[0].id,)))
+        elif not matches:
+            diagnostics.append(
+                f"Carrier {carrier.id!r} path segment {first!r} -> {second!r} has no active connection hop; retired/replaced history is not conductive."
+            )
+        else:
+            ambiguous = True
+            diagnostics.append(
+                f"Carrier {carrier.id!r} path segment {first!r} -> {second!r} has multiple active connection hops."
+            )
+    expected_set = set(expected_pairs)
+    for hop in active:
+        pair = frozenset((hop.from_terminal.canonical_identity, hop.to_terminal.canonical_identity))
+        if pair not in expected_set:
+            diagnostics.append(
+                f"Active connection hop {hop.id!r} is outside carrier {carrier.id!r}'s current terminal path."
+            )
+    return tuple(segments), tuple(diagnostics), ambiguous
+
+
 def _resolve_physical_path(
     inventory: InstrumentationWiringInventory,
     signal_id: str,
@@ -204,13 +255,22 @@ def _resolve_physical_path(
                 "which is not permitted to carry a logical signal."
             )
             continue
+        if carrier.lifecycle_status not in {"PLANNED", "INSTALLED"}:
+            diagnostics.append(f"Bound physical carrier {carrier.id!r} is {carrier.lifecycle_status}; it is not an active route.")
+            continue
         path = tuple(item.canonical_identity for item in carrier.terminal_path)
         if len(path) < 2:
             diagnostics.append(f"Physical carrier {carrier.id!r} has no complete terminal-to-terminal path.")
             continue
+        segments, segment_diagnostics, segment_ambiguous = _active_carrier_segments(
+            inventory, binding.carrier_kind, carrier, path
+        )
+        if segment_diagnostics:
+            diagnostics.extend(segment_diagnostics)
+        ambiguous = ambiguous or segment_ambiguous
         carrier_ids.append(carrier.id)
         carrier_paths.append((carrier.id, path))
-        for first, second in zip(path, path[1:]):
+        for first, second, _hop_ids in segments:
             adjacency.setdefault(first, set()).add(second)
             adjacency.setdefault(second, set()).add(first)
             if binding.direction in {"SOURCE_TO_SINK", "BIDIRECTIONAL"}:
@@ -355,16 +415,10 @@ def _build_physical_route(
         }:
             continue
         path = tuple(item.canonical_identity for item in carrier.terminal_path)
-        for first, second in zip(path, path[1:]):
-            matching_hops = tuple(sorted(
-                item.id for item in hops
-                if item.carrier_kind is binding.carrier_kind
-                and item.carrier_id == carrier.id
-                and {
-                    item.from_terminal.canonical_identity,
-                    item.to_terminal.canonical_identity,
-                } == {first, second}
-            ))
+        segments, _segment_diagnostics, _segment_ambiguous = _active_carrier_segments(
+            inventory, binding.carrier_kind, carrier, path
+        )
+        for first, second, matching_hops in segments:
             detail = {
                 "edge_kind": "CARRIER",
                 "carrier_kind": binding.carrier_kind.value,
