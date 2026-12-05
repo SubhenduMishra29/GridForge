@@ -45,6 +45,8 @@ class WireTool(ToolBase):
         self._router = ConnectionRouter()
         self._route_points: tuple[tuple[float, float], ...] = ()
         self._route_valid = False
+        self._candidate_snapshot_id: str | None = None
+        self._candidate_revision: int | None = None
 
     @property
     def tool_id(self) -> str:
@@ -85,6 +87,8 @@ class WireTool(ToolBase):
         endpoint = self._authoring_endpoint(snap_result)
         if self._preview.source_endpoint is None:
             self._failure_reason = ""
+            self._candidate_snapshot_id = None
+            self._candidate_revision = None
             self._preview.begin(endpoint)
             self._wire_layer_id = self._capture_active_layer_id()
             self._start_snap = snap_result
@@ -510,32 +514,37 @@ class WireTool(ToolBase):
         return None
 
     def _preflight_candidate(self, source: Any, target: Any) -> bool:
-        """Use canonical Core and detached DraftNetwork validators before preview acceptance."""
+        """Ask the Application to validate against the active document snapshot."""
+        preflight = getattr(self.application, "preflight_connection_candidate", None)
+        presentation = getattr(self.application, "presentation", None)
+        document_id = getattr(presentation, "document_id", None)
+        if not callable(preflight) or not isinstance(document_id, str) or not document_id:
+            self._failure_reason = (
+                "Connection preview requires the active document-scoped Application preflight service."
+            )
+            return False
         try:
-            from core.network.electrical_boundary import EndpointCompatibility
-            if not (
-                getattr(source, "is_junction", False)
-                or getattr(target, "is_junction", False)
-            ):
-                EndpointCompatibility.validate_pair(
-                    source.to_core_reference() if isinstance(source, DraftEndpointReference) else source,
-                    target.to_core_reference() if isinstance(target, DraftEndpointReference) else target,
-                )
-            draft = getattr(self.application, "draft_network", None)
-            if draft is not None:
-                from uuid import uuid4
-                candidate = DraftConnection(
-                    connection_id=f"wire-preview-{uuid4().hex}",
-                    source=self._as_draft_endpoint(source),
-                    target=self._as_draft_endpoint(target),
-                    connection_kind="simple_wire",
-                    route={},
-                    layer_id=self._wire_layer_id or "default",
-                )
-                draft.validate_connection_candidate(candidate)
+            result = preflight(
+                document_id=document_id,
+                source=self._as_draft_endpoint(source),
+                target=self._as_draft_endpoint(target),
+                expected_snapshot_id=self._candidate_snapshot_id,
+                expected_revision=self._candidate_revision,
+                connection_kind="simple_wire",
+                layer_id=self._wire_layer_id or "default",
+            )
         except (TypeError, ValueError, RuntimeError, KeyError) as exc:
             self._failure_reason = f"Connection not admissible: {exc}"
             return False
+        if not getattr(result, "accepted", False):
+            finding = getattr(result, "reason", "")
+            self._failure_reason = (
+                f"Connection not admissible: {finding}"
+                if finding else "Connection candidate is not admissible."
+            )
+            return False
+        self._candidate_snapshot_id = str(result.draft_snapshot_id)
+        self._candidate_revision = int(result.draft_revision)
         self._failure_reason = ""
         return True
 
@@ -845,6 +854,8 @@ class WireTool(ToolBase):
         self._start_position = None
         self._route_points = ()
         self._route_valid = False
+        self._candidate_snapshot_id = None
+        self._candidate_revision = None
         self._wire_layer_id = None
         self._failure_reason = ""
         self._start_snap = None
