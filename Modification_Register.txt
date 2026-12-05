@@ -12231,3 +12231,22 @@ Measurement boundary:
 - Source and regression-test changes only; tests, imports, Qt startup, GUI,
   runtime profiling and CI were not run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — CT and Breaker insertion feedback correction
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: main
+Source PR: #1495
+
+Correction:
+- CT insertion completion feedback now identifies the P1-P2 series primary path and states that S1/S2 remain separate for measurement wiring.
+- Breaker insertion completion feedback now explains that the original connection becomes two independently addressable connections.
+- Disconnector and transformer insertion feedback also identifies the series operation and relevant engineering follow-up.
+- Added source regressions for CT primary-only preview anchors and CT/Breaker completion feedback.
+
+Verification boundary:
+- Source fetched back from authoritative main after commit.
+- No tests, imports, CI, Qt runtime or GUI workflow were executed, per current instruction.
+- PT/CVT remain on the separate SHUNT_PRIMARY workflow.
