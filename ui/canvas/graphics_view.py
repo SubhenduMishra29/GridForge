@@ -41,7 +41,7 @@ from dataclasses import replace
 from time import perf_counter
 from typing import Any, Optional
 
-from ui.core.qt import QAction, QBrush, QComboBox, QDialog, QDialogButtonBox, QEvent, QFormLayout, QGraphicsScene, QGraphicsView, QMenu, QMessageBox, QPainter, QPointF, QRectF, Qt, Signal, QHBoxLayout, QToolButton, QWidget, QLabel
+from ui.core.qt import QAction, QBrush, QComboBox, QDialog, QDialogButtonBox, QEvent, QFormLayout, QGraphicsScene, QGraphicsView, QLineEdit, QListWidget, QMenu, QMessageBox, QPainter, QPointF, QRectF, Qt, Signal, QHBoxLayout, QToolButton, QVBoxLayout, QWidget, QLabel
 from ui.styling.presentation_style import token_color
 from ui.canvas.interaction_manager import InteractionManager
 from ui.canvas.navigation_controller import NavigationController
@@ -1303,8 +1303,10 @@ class GraphicsView(QGraphicsView):
                 else "Select terminal" if target_kind == "terminal"
                 else "Select and inspect equipment"
             )
+            select_action.setEnabled(selection is not None)
             if target_kind in {"connection", "equipment"}:
                 delete_action = menu.addAction("Delete selected…")
+                delete_action.setEnabled(selection is not None)
             menu.addSeparator()
         manage_layers = menu.addAction("Manage SLD Layers…")
         fit_action = menu.addAction("Fit drawing (0)")
