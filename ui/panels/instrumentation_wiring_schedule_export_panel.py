@@ -15,9 +15,17 @@ def _validate_export_documents(documents: Mapping[str, str]) -> None:
         raise ValueError("Application returned no schedule documents.")
     seen: set[str] = set()
     for filename, document in documents.items():
-        if not isinstance(filename, str) or Path(filename).name != filename:
+        if (
+            not isinstance(filename, str)
+            or Path(filename).name != filename
+            or any(separator in filename for separator in ("/", "\\\\"))
+            or filename in {".", ".."}
+            or ":" in filename
+            or "\\x00" in filename
+        ):
             raise ValueError(f"Unsafe schedule export filename: {filename!r}")
-        if not filename.lower().endswith(".csv") or filename in seen:
+        normalized_name = filename.casefold()
+        if not filename.lower().endswith(".csv") or normalized_name in seen:
             raise ValueError(f"Invalid or duplicate schedule export filename: {filename!r}")
         if not isinstance(document, str) or not document:
             raise ValueError(f"Schedule document {filename!r} is empty or not text.")
@@ -27,7 +35,7 @@ def _validate_export_documents(documents: Mapping[str, str]) -> None:
             raise ValueError(f"Schedule document {filename!r} has no valid CSV header.") from exc
         if header[:2] != ["project_id", "activation_generation"]:
             raise ValueError(f"Schedule document {filename!r} has an invalid project header.")
-        seen.add(filename)
+        seen.add(normalized_name)
     if "schedule_export_report.csv" not in seen:
         raise ValueError("Schedule completeness report is missing.")
 
