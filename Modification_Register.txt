@@ -12878,3 +12878,38 @@ Verification boundary:
 - Source fetched back; helper definitions statically confirmed to precede both
   CT and PT/CVT schedule loops. No Python execution or test run performed.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Instrumentation wiring engineering schedule CSV export
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Added a deterministic CSV serializer for the canonical detached
+  InstrumentationWiringSchedulesReadModel. Each output carries project ID and
+  activation generation; nested terminal, route, accessory and diagnostic
+  structures are retained as stable JSON cells.
+- Exports cable, cable-core, terminal-block/terminal-point, CT secondary,
+  PT/CVT secondary, interconnection, point-to-point, instrument-loop and
+  endpoint-reconciliation schedules as separate CSV documents.
+- Added endpoint_reconciliation_schedule to the schedule read model so every
+  resolver result is exported independently of signal-loop grouping. Orphan,
+  unresolved and ambiguous endpoint rows retain binding/owner/port identity,
+  diagnostics, carrier IDs and resolved physical route details.
+- Exposed Application.export_instrumentation_wiring_schedules(), which reads
+  the canonical schedule snapshot before serialization.
+- Added an SLD Properties export panel with a user-selected destination folder;
+  the panel writes the returned CSV documents and reports export errors.
+- Added tests for stable empty-file headers, nested route/accessory encoding,
+  unresolved loop diagnostics and orphan/ambiguous endpoint reconciliation.
+
+Verification boundary:
+- Updated sources fetched back and static integration anchors inspected.
+- Tests were authored but not executed. No Python imports/compilation, Qt
+  runtime, GUI interaction, filesystem export, persistence round-trip or
+  engineering sign-off executed. PR #1554 remains draft; issue #1203 remains
+  open pending runtime and engineering acceptance.
+======================================================================
