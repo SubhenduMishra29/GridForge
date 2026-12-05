@@ -128,7 +128,17 @@ class WireTool(ToolBase):
             self._report_feedback(reason)
             self._show_preview()
             return False
-        presentation_route = self._route_payload(self._start_position, position)
+        if not self._preflight_candidate(endpoint_pair[0], endpoint_pair[1]):
+            self._preview.update_target(endpoint_pair[1], valid=False, reason=self._failure_reason)
+            self._show_preview()
+            self._report_feedback(self._failure_reason)
+            return False
+        if not self._calculate_auto_route(position, snap_result):
+            self._preview.update_target(endpoint_pair[1], valid=False, reason=self._failure_reason)
+            self._show_preview()
+            self._report_feedback(self._failure_reason)
+            return False
+        presentation_route = self._route_payload_from_points(self._route_points)
         try:
             result = self._execute_connection(
                 endpoint_pair[0],
@@ -219,11 +229,21 @@ class WireTool(ToolBase):
         same_equipment = self._same_equipment_terminals(
             source_endpoint, endpoint
         )
-        self._preview.update_target(endpoint, valid=not same_equipment)
+        admissible = not same_equipment
+        reason = ""
+        if admissible:
+            admissible = self._preflight_candidate(source_endpoint, endpoint)
+            reason = self._failure_reason if not admissible else ""
+        if admissible:
+            admissible = self._calculate_auto_route(position, snap_result)
+            reason = self._failure_reason if not admissible else ""
+        else:
+            reason = "A Simple Wire cannot connect two terminals on the same equipment."
+        self._preview.update_target(endpoint, valid=admissible, reason=reason)
         self._update_terminal_marker_feedback(
             self._start_snap,
             snap_result,
-            target_state="invalid_target" if same_equipment else "valid_target",
+            target_state="invalid_target" if not admissible else "valid_target",
         )
         self._show_preview()
         return True
@@ -656,8 +676,7 @@ class WireTool(ToolBase):
             return ()
         start = self._start_position
         end = self._current_position
-        route = self._route_payload(start, end)
-        points = [start, *(tuple(point) for point in route["points"]), end]
+        points = self._route_points if self._route_valid and len(self._route_points) >= 2 else (start, end)
         # Keep both endpoint entries even when they coincide at wire start;
         # PreviewLayer safely omits zero-length graphics segments.
         return tuple(points)
@@ -833,6 +852,8 @@ class WireTool(ToolBase):
                     if callable(clear):
                         clear()
         self._start_position = None
+        self._route_points = ()
+        self._route_valid = False
         self._wire_layer_id = None
         self._failure_reason = ""
         self._start_snap = None
