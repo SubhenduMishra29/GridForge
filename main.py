@@ -36,6 +36,7 @@ from ui.core.controller import Controller
 from ui.core.action_router import UIActionRouter
 from ui.core.action_definition import ActionDefinition
 from ui.core.action_catalog import build_action_definitions, surface_action_definitions
+from ui.dialogs.command_palette import CommandPaletteDialog, GettingStartedDialog
 from ui.core.tool_manager import ToolManager
 from ui.bootstrap.presentation_bootstrap import PresentationBootstrap
 from ui.core.qt import QApplication, QFileDialog, QMessageBox, QWidget, QGraphicsView, QVBoxLayout, QTabWidget, QTimer
@@ -1379,6 +1380,8 @@ def _build_application_impl(
         "study.cases": _show_study_cases,
         "protection.panel": lambda: _activate_workspace(PROTECTION_WORKSPACE_ID, "protection"),
         "control.panel": lambda: _activate_workspace(CONTROL_WORKSPACE_ID, "control"),
+        "help.command_palette": lambda: CommandPaletteDialog(action_router, parent=window).exec(),
+        "help.getting_started": lambda: GettingStartedDialog(action_router, parent=window).exec(),
         "help.about": lambda: QMessageBox.information(window, "About GridForge", "GridForge V2 — power-system engineering platform."),
     })
 
