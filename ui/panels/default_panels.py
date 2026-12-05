@@ -1383,6 +1383,20 @@ class PropertiesPanelWidget(QWidget):
             endpoint_result, f"Signal {signal_id} to Control input {component_id}.{input_name} binding"
         )
 
+    def _remove_control_signal_endpoint_binding(self, controller: Any, binding_id: str) -> None:
+        """Remove a Control endpoint and its matching canonical mapping atomically."""
+        try:
+            result = controller.application.remove_control_signal_endpoint_binding(
+                binding_id.strip(),
+            )
+        except (AttributeError, RuntimeError, TypeError, ValueError, KeyError) as exc:
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Control endpoint removal rejected: {exc}")
+            return
+        self._apply_instrumentation_wiring_result(
+            result, f"Removed Control endpoint and mapping {binding_id.strip()}"
+        )
+
     def _remove_signal_carrier_binding(self, controller: Any, binding_id: str) -> None:
         """Remove a selected carrier binding only by explicit user action."""
         try:
@@ -2018,6 +2032,54 @@ class PropertiesPanelWidget(QWidget):
         layout.addRow("Physical sink terminal", control_sink)
         layout.addRow("Signal direction", control_direction)
         layout.addRow(bind_control_endpoint)
+
+        # Removal is available only for a persisted Control endpoint. The
+        # Application removes its exact mapping and endpoint in one transaction.
+        control_endpoint_remove = QComboBox(self)
+        control_endpoint_remove.setObjectName("ControlEndpointRemovalSelector")
+        if signal_inventory is not None:
+            for binding in signal_inventory.endpoint_bindings:
+                if binding.endpoint.kind is not SignalEndpointKind.CONTROL_INPUT:
+                    continue
+                control_endpoint_remove.addItem(
+                    f"{binding.endpoint.owner_id} / {binding.endpoint.endpoint_id}."
+                    f"{binding.endpoint.port} · signal {binding.signal_id} · {binding.id}",
+                    binding.id,
+                )
+        if control_endpoint_remove.count() == 0:
+            control_endpoint_remove.addItem("No persisted Control endpoint bindings", None)
+        remove_control_endpoint = QPushButton("Remove Control Endpoint and Mapping Atomically", self)
+        remove_control_endpoint.setObjectName("RemoveControlSignalEndpointBinding")
+        remove_control_endpoint.setEnabled(control_endpoint_remove.currentData() is not None)
+        control_endpoint_remove.currentIndexChanged.connect(
+            lambda _index=0: remove_control_endpoint.setEnabled(
+                control_endpoint_remove.currentData() is not None
+            )
+        )
+        def remove_selected_control_endpoint(_checked: bool = False) -> None:
+            binding_id = str(control_endpoint_remove.currentData() or "")
+            if not binding_id:
+                return
+            self._remove_control_signal_endpoint_binding(controller, binding_id)
+            control_endpoint_remove.clear()
+            try:
+                refreshed = controller.application.read_instrumentation_wiring()
+            except (AttributeError, RuntimeError, TypeError, ValueError):
+                refreshed = None
+            if refreshed is not None:
+                for binding in refreshed.endpoint_bindings:
+                    if binding.endpoint.kind is SignalEndpointKind.CONTROL_INPUT:
+                        control_endpoint_remove.addItem(
+                            f"{binding.endpoint.owner_id} / {binding.endpoint.endpoint_id}."
+                            f"{binding.endpoint.port} · signal {binding.signal_id} · {binding.id}",
+                            binding.id,
+                        )
+            if control_endpoint_remove.count() == 0:
+                control_endpoint_remove.addItem("No persisted Control endpoint bindings", None)
+            remove_control_endpoint.setEnabled(control_endpoint_remove.currentData() is not None)
+        remove_control_endpoint.clicked.connect(remove_selected_control_endpoint)
+        layout.addRow("Persisted Control endpoints", control_endpoint_remove)
+        layout.addRow(remove_control_endpoint)
 
         # Retired/replaced physical carriers remain visible as immutable history.
         # This selector is intentionally read-only: route and binding mutations
