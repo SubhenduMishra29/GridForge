@@ -1,6 +1,7 @@
 """R3 project lifecycle integration tests."""
 
 import pytest
+from dataclasses import replace
 
 from core.application.bootstrap import create_application
 from core.application.project_presentation import ProjectPresentationCollection
