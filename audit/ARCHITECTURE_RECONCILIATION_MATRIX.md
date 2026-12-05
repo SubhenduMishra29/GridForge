@@ -1,6 +1,6 @@
 # GridForge V2 — Architecture Reconciliation Matrix
 
-Historical reconciliation baseline: `main` @ `f27ef42a39333f5fb35522e5839d23f58a427207` (preserved for provenance). Current repository audit baseline: `madhuri196mishra-cpu/GridForge:main` @ `7b96f94182a1c879253cf101326388d0ce20bce6` (inspected 2026-10-21; full repository re-audit not yet established).
+Historical reconciliation baseline: `main` @ `f27ef42a39333f5fb35522e5839d23f58a427207` (preserved for provenance). Historical parallel-repository audit snapshot: `madhuri196mishra-cpu/GridForge:main` @ `7b96f94182a1c879253cf101326388d0ce20bce6` (inspected 2026-10-21; retained as provenance, not current implementation authority). Current implementation and active audit/register authority: `SubhenduMishra29/GridForge:main`, consistent with the repository README and the 2 November 2026 V2 architecture baseline. All new corrections, issue closures and PR completion claims must be reconciled into that `main`.
 
 | Area | Frozen Requirement | Current Implementation Evidence | Status | Finding IDs | Root Cause |
 |---|---|---|---|---|---|
