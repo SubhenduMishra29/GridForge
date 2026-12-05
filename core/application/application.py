@@ -50,6 +50,8 @@ from .dynamic_control_cycle import DynamicControlCycleResult, DynamicControlCycl
 from core.control.dynamic.runtime import DynamicControlRuntime, GlobalStateLayout
 from .control_cycle import ControlCycleResult, ControlCycleService
 from .control_signal_mapping import ControlSignalMapping, ControlSignalResolutionError
+from .control_signal_mapping import ControlSignalDestination
+from core.model.instrument_wiring import SignalEndpointBinding, SignalEndpointKind
 from .control_dispatch import ControlCommandDispatcher
 from .control_execution import ControlExecutionService
 from .control_events import (
@@ -5768,6 +5770,50 @@ class Application:
                 endpoint_command=endpoint_command,
             )
             return self.execute(command)
+
+    def remove_control_signal_endpoint_binding(self, binding_id: str) -> ApplicationResult:
+        """Atomically remove a Control endpoint and its exact canonical signal mapping."""
+        if not isinstance(binding_id, str) or not binding_id.strip() or binding_id != binding_id.strip():
+            raise ValueError("binding_id must be a canonical non-empty string.")
+        with self._execution_lock:
+            service = self._active_instrumentation_wiring_service()
+            inventory = service.read_model()
+            matches = tuple(item for item in inventory.endpoint_bindings if item.id == binding_id)
+            if len(matches) != 1:
+                raise KeyError(f"Control endpoint binding {binding_id!r} does not exist uniquely.")
+            endpoint_record = matches[0]
+            endpoint = endpoint_record.endpoint
+            if endpoint.kind is not SignalEndpointKind.CONTROL_INPUT:
+                raise ValueError("This operation only removes Control input endpoint bindings.")
+            current_mapping = self.control_signal_mapping or ControlSignalMapping()
+            destination = ControlSignalDestination(
+                control_id=endpoint.owner_id,
+                component_id=endpoint.endpoint_id,
+                input_name=endpoint.port,
+            )
+            mapping_matches = tuple(
+                item for item in current_mapping.bindings
+                if item.destination == destination
+            )
+            if len(mapping_matches) != 1:
+                raise ValueError(
+                    "The selected Control endpoint must resolve to exactly one canonical mapping; "
+                    "no partial endpoint-only removal is permitted."
+                )
+            replacement_mapping = ControlSignalMapping(
+                bindings=tuple(
+                    item for item in current_mapping.bindings
+                    if item.destination != destination
+                )
+            )
+            mapping_command = SetControlSignalMapping(mapping=replacement_mapping.to_dict())
+            endpoint_command = service.create_remove_record_command(
+                SignalEndpointBinding, binding_id,
+            )
+            return self.execute(SetControlSignalEndpointBindingCommand(
+                mapping_command=mapping_command,
+                endpoint_command=endpoint_command,
+            ))
 
     def add_instrumentation_wiring_records(
         self, records: tuple[Any, ...] | list[Any], *, tag_policy_inventory: Any | None = None
