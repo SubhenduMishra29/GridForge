@@ -289,6 +289,14 @@ class SelectTool(ToolBase):
         if self._pressed_mutation_blocked is not None:
             if self._dragging:
                 self._report_locked_mutation_once()
+            if (
+                self._terminal_block_drag_item is not None
+                and self._terminal_block_drag_origin is not None
+            ):
+                self._terminal_block_drag_item.setPos(*self._terminal_block_drag_origin)
+            self._cancel_transient_insertion()
+            self._grab_mode = False
+            self._grab_axis = None
             self._clear_pointer_state()
             return True
 
