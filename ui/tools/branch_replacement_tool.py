@@ -102,18 +102,26 @@ class BranchReplacementTool(ElectricalInsertionTool):
     def _branch_lead_routes(
         polyline: list[tuple[float, float]],
         segment_index: int,
+        split_point: tuple[float, float],
         anchors: Mapping[str, tuple[float, float]],
     ) -> tuple[tuple[tuple[float, float], ...], tuple[tuple[float, float], ...]]:
-        """Partition existing bends around the new two-terminal branch."""
+        """Split the original route at the equipment terminals' connection point."""
         if len(polyline) < 2:
             raise ValueError("Branch replacement route requires two endpoint coordinates.")
         if segment_index < 0 or segment_index >= len(polyline) - 1:
             raise ValueError("Selected wire segment is outside the canonical route.")
         if "FROM" not in anchors or "TO" not in anchors:
             raise ValueError("Branch replacement requires FROM and TO terminal anchors.")
-        # The hit point locates the equipment; it is not a lead bend.
-        first = (*polyline[1:segment_index + 1], anchors["FROM"])
-        second = (anchors["TO"], *polyline[segment_index + 1:-1])
+        if len(split_point) != 2 or not all(
+            isinstance(value, (int, float)) and not isinstance(value, bool)
+            and __import__("math").isfinite(float(value))
+            for value in split_point
+        ):
+            raise ValueError("Branch replacement split point must be a finite coordinate pair.")
+        # Preserve the original wire at the selected hit point on both new
+        # leads. The equipment centre is never inserted into either route.
+        first = (*polyline[1:segment_index + 1], split_point, anchors["FROM"])
+        second = (anchors["TO"], split_point, *polyline[segment_index + 1:-1])
         return first, second
 
     def _show_preview(self, target: dict[str, Any]) -> None:
@@ -136,7 +144,7 @@ class BranchReplacementTool(ElectricalInsertionTool):
             return
         try:
             first_route, second_route = self._branch_lead_routes(
-                polyline, segment, anchors
+                polyline, segment, position, anchors
             )
         except ValueError:
             return
@@ -284,7 +292,7 @@ class BranchReplacementTool(ElectricalInsertionTool):
                 raise ValueError("Selected wire segment is stale; select the wire again.")
             point = tuple(target["closest_point"])
             first_route, second_route = self._branch_lead_routes(
-                polyline, segment, anchors
+                polyline, segment, point, anchors
             )
 
             registry = self.application.creation_contract_registry
