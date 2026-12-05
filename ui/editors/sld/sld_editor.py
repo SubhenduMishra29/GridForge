@@ -7,7 +7,6 @@
 """Canonical SLD Area editor composed from explicit presentation Regions."""
 
 from __future__ import annotations
-import logging
 
 import logging
 
@@ -15,6 +14,7 @@ from ui.core.qt import QAction, QComboBox, QEvent, QLabel, QHBoxLayout, QSetting
 from ui.editors.common.editor_host import EditorRegionFrame
 from ui.editors.common.tool_shelf import ToolShelf, ToolSettingsPanel
 from ui.tools.tool_definition import ToolDefinition, contextual_tool_definitions
+from ui.editors.common.unavailable_region import UnavailableRegionWidget
 from ui.editors.sld.sld_document_tabs import SLDDocumentTabs
 
 _LOG = logging.getLogger(__name__)
