@@ -8,6 +8,7 @@ from core.application.commands.sld_commands import SetSLDNodePositionCommand
 from core.application.services.sld_service import SLDService
 from core.model.bus import Bus
 from core.model.ct import CurrentTransformer
+from core.model.cvt import CVT
 from core.model.pt import PT
 from core.model.instrument_wiring import (
     CableAssembly, CableCore, CarrierKind, CTSecondaryCircuit,
@@ -147,6 +148,8 @@ def test_application_save_close_reopen_preserves_active_instrumentation_inventor
     network.add_current_transformer(ct)
     pt = PT("APP-PT-001", name="PT-APP-001", primary_a=bus_1, primary_b=bus_2)
     network.add_potential_transformer(pt)
+    cvt = CVT("APP-CVT-001", name="CVT-APP-001", h1_endpoint=bus_1, h2_endpoint=bus_2)
+    network.add_capacitive_voltage_transformer(cvt)
     application = create_application(network)
     presentation = _presentation(application.project_lifecycle.context.project_id)
     application.attach_sld_service(SLDService(presentation))
@@ -294,18 +297,101 @@ def test_application_save_close_reopen_preserves_active_instrumentation_inventor
         fuse_input_terminal_point_id=pt_fuse_in.id,
         fuse_output_terminal_point_id=pt_fuse_out.id,
         earth_accessory_id=pt_earth.id,
-        earth_secondary_terminal_point_id=pt_a_dest.id,
+        earth_secondary_terminal_point_id=pt_b_dest.id,
         earth_pe_terminal_point_id=pt_pe.id,
         state=VoltageTransformerSecondaryState.IN_SERVICE,
     )
+
+    cvt_cable = CableAssembly(
+        id="APP-CVT-CABLE-ID", tag="APP-CVT-C-001", service="CVT secondary",
+        core_count=3, revision=1,
+    )
+    cvt_block = TerminalBlock(
+        id="APP-CVT-TB-ID", tag="APP-CVT-TB-001", panel_id="PANEL-APP-01",
+        location="CVT metering panel", terminal_count=5,
+    )
+    cvt_fuse_in = TerminalPoint(
+        id="APP-CVT-TP-FUSE-IN", terminal_block_id=cvt_block.id,
+        terminal_number="1", designation="X1:1", function="FUSE_INPUT",
+    )
+    cvt_fuse_out = TerminalPoint(
+        id="APP-CVT-TP-FUSE-OUT", terminal_block_id=cvt_block.id,
+        terminal_number="2", designation="X1:2", function="FUSE_OUTPUT",
+    )
+    cvt_x1_dest = TerminalPoint(
+        id="APP-CVT-TP-X1", terminal_block_id=cvt_block.id,
+        terminal_number="3", designation="X1:3",
+    )
+    cvt_x2_dest = TerminalPoint(
+        id="APP-CVT-TP-X2", terminal_block_id=cvt_block.id,
+        terminal_number="4", designation="X2:4",
+    )
+    cvt_pe = TerminalPoint(
+        id="APP-CVT-TP-PE", terminal_block_id=cvt_block.id,
+        terminal_number="5", designation="PE", function="PE",
+    )
+    cvt_fuse = TerminalAccessory(
+        id="APP-CVT-FUSE-ID", tag="APP-CVT-FUSE", terminal_block_id=cvt_block.id,
+        kind=TerminalAccessoryKind.FUSE_LINK,
+        state=TerminalAccessoryState.CLOSED,
+        terminal_point_ids=(cvt_fuse_in.id, cvt_fuse_out.id),
+        conductive_pairs=((cvt_fuse_in.id, cvt_fuse_out.id),),
+    )
+    # The earthed secondary conductor is X2 (B leg); the fused measuring
+    # conductor is X1 (A leg). Never model the fuse and earth on the same leg.
+    cvt_earth = TerminalAccessory(
+        id="APP-CVT-EARTH-ID", tag="APP-CVT-EARTH", terminal_block_id=cvt_block.id,
+        kind=TerminalAccessoryKind.EARTH_LINK,
+        state=TerminalAccessoryState.CLOSED,
+        terminal_point_ids=(cvt_x2_dest.id, cvt_pe.id),
+        conductive_pairs=((cvt_x2_dest.id, cvt_pe.id),),
+    )
+    cvt_x1 = WiringTerminalReference(cvt.id, "X1", "X1")
+    cvt_x2 = WiringTerminalReference(cvt.id, "X2", "X2")
+    cvt_fuse_in_ref = WiringTerminalReference(cvt_block.id, "1", "X1:1", cvt_fuse_in.id)
+    cvt_fuse_out_ref = WiringTerminalReference(cvt_block.id, "2", "X1:2", cvt_fuse_out.id)
+    cvt_x1_dest_ref = WiringTerminalReference(cvt_block.id, "3", "X1:3", cvt_x1_dest.id)
+    cvt_x2_dest_ref = WiringTerminalReference(cvt_block.id, "4", "X2:4", cvt_x2_dest.id)
+    cvt_core_x1_pre = CableCore(
+        id="APP-CVT-CORE-X1-PRE", cable_id=cvt_cable.id, core_number=1,
+        role=WiringConductorRole.SIGNAL,
+        terminal_path=(cvt_x1, cvt_fuse_in_ref),
+    )
+    cvt_core_x1_post = CableCore(
+        id="APP-CVT-CORE-X1-POST", cable_id=cvt_cable.id, core_number=2,
+        role=WiringConductorRole.SIGNAL,
+        terminal_path=(cvt_fuse_out_ref, cvt_x1_dest_ref),
+    )
+    cvt_core_x2 = CableCore(
+        id="APP-CVT-CORE-X2", cable_id=cvt_cable.id, core_number=3,
+        role=WiringConductorRole.RETURN,
+        terminal_path=(cvt_x2, cvt_x2_dest_ref),
+    )
+    cvt_circuit = VoltageTransformerSecondaryCircuit(
+        id="APP-CVT-CIRCUIT-ID", transformer_kind=VoltageTransformerKind.CVT,
+        transformer_id=cvt.id, phase="A",
+        secondary_a_terminal=cvt_x1, secondary_b_terminal=cvt_x2,
+        a_carrier_ids=(cvt_core_x1_pre.id, cvt_core_x1_post.id),
+        b_carrier_ids=(cvt_core_x2.id,),
+        a_destination_terminal_point_id=cvt_x1_dest.id,
+        b_destination_terminal_point_id=cvt_x2_dest.id,
+        fused_leg="A", fuse_accessory_id=cvt_fuse.id,
+        fuse_input_terminal_point_id=cvt_fuse_in.id,
+        fuse_output_terminal_point_id=cvt_fuse_out.id,
+        earth_accessory_id=cvt_earth.id,
+        earth_secondary_terminal_point_id=cvt_x2_dest.id,
+        earth_pe_terminal_point_id=cvt_pe.id,
+        state=VoltageTransformerSecondaryState.IN_SERVICE,
+    )
+
     inventory = InstrumentationWiringInventory(
-        cables=(cable, ct_cable, pt_cable),
-        cores=(core, ct_core_s1, ct_core_s2, pt_core_a_pre, pt_core_a_post, pt_core_b),
-        terminal_blocks=(ct_block, pt_block),
-        terminal_points=(ct_s1_point, ct_s2_point, pt_fuse_in, pt_fuse_out, pt_a_dest, pt_b_dest, pt_pe),
-        terminal_accessories=(ct_shorting_link, pt_fuse, pt_earth),
+        cables=(cable, ct_cable, pt_cable, cvt_cable),
+        cores=(core, ct_core_s1, ct_core_s2, pt_core_a_pre, pt_core_a_post, pt_core_b, cvt_core_x1_pre, cvt_core_x1_post, cvt_core_x2),
+        terminal_blocks=(ct_block, pt_block, cvt_block),
+        terminal_points=(ct_s1_point, ct_s2_point, pt_fuse_in, pt_fuse_out, pt_a_dest, pt_b_dest, pt_pe, cvt_fuse_in, cvt_fuse_out, cvt_x1_dest, cvt_x2_dest, cvt_pe),
+        terminal_accessories=(ct_shorting_link, pt_fuse, pt_earth, cvt_fuse, cvt_earth),
         ct_secondary_circuits=(ct_circuit,),
-        voltage_transformer_secondary_circuits=(pt_circuit,),
+        voltage_transformer_secondary_circuits=(pt_circuit, cvt_circuit),
         signals=(signal,), signal_bindings=(binding,),
     )
     wiring_service = application.instrumentation_wiring_service
@@ -337,6 +423,19 @@ def test_application_save_close_reopen_preserves_active_instrumentation_inventor
     assert restored_pt.fuse_accessory_id == "APP-PT-FUSE-ID"
     assert restored_pt.earth_accessory_id == "APP-PT-EARTH-ID"
     assert restored_pt.earth_pe_terminal_point_id == "APP-PT-TP-PE"
+    assert restored_pt.earth_secondary_terminal_point_id == "APP-PT-TP-B"
+    restored_cvt = next(item for item in application.instrumentation_wiring_service.inventory.voltage_transformer_secondary_circuits if item.transformer_kind is VoltageTransformerKind.CVT)
+    assert restored_cvt.id == "APP-CVT-CIRCUIT-ID"
+    assert restored_cvt.transformer_id == "APP-CVT-001"
+    assert restored_cvt.secondary_a_terminal.terminal_role == "X1"
+    assert restored_cvt.secondary_b_terminal.terminal_role == "X2"
+    assert restored_cvt.a_carrier_ids == ("APP-CVT-CORE-X1-PRE", "APP-CVT-CORE-X1-POST")
+    assert restored_cvt.b_carrier_ids == ("APP-CVT-CORE-X2",)
+    assert restored_cvt.fuse_accessory_id == "APP-CVT-FUSE-ID"
+    assert restored_cvt.earth_accessory_id == "APP-CVT-EARTH-ID"
+    assert restored_cvt.earth_secondary_terminal_point_id == "APP-CVT-TP-X2"
+    assert restored_cvt.earth_pe_terminal_point_id == "APP-CVT-TP-PE"
+    assert replace(restored_cvt, state=VoltageTransformerSecondaryState.ISOLATED).state is VoltageTransformerSecondaryState.ISOLATED
     assert application.instrumentation_wiring_service.project_id == application.project_lifecycle.context.project_id
     assert application.instrumentation_wiring_service.activation_generation == application.project_lifecycle.activation_generation
     assert application.is_dirty is False
