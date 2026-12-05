@@ -139,7 +139,19 @@ class SLDGraphicsItemFactory:
             projection_source="draft_network",
             core_connection_id=None,
         )
-        item.set_visual_route(source, target, connection.route, ownership="engineer" if connection.route else "auto")
+        route = connection.route if isinstance(connection.route, Mapping) else {}
+        route_points = route.get("points", ())
+        route_ownership = str(
+            route.get("ownership", "engineer" if route_points else "auto")
+        )
+        routing_mode = str(route.get("routing_mode", "orthogonal"))
+        item.set_visual_route(
+            source,
+            target,
+            route_points,
+            ownership=route_ownership,
+            routing_mode=routing_mode,
+        )
         return item
 
     def create_connection(self, connection: SLDCanvasConnection, source: QPointF, target: QPointF) -> SLDConnectionItem:
