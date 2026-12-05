@@ -423,9 +423,14 @@ class SLDRoute:
         index = 1
         while index < len(canonical) - 1:
             before, current, after = canonical[index - 1:index + 2]
-            same_x = before[0] == current[0] == after[0]
-            same_y = before[1] == current[1] == after[1]
-            if same_x or same_y:
+            first_dx = current[0] - before[0]
+            first_dy = current[1] - before[1]
+            second_dx = after[0] - current[0]
+            second_dy = after[1] - current[1]
+            cross = first_dx * second_dy - first_dy * second_dx
+            scale = max(1.0, abs(first_dx * second_dy), abs(first_dy * second_dx))
+            forward = first_dx * second_dx + first_dy * second_dy >= 0.0
+            if abs(cross) <= 1e-9 * scale and forward:
                 canonical.pop(index)
             else:
                 index += 1
