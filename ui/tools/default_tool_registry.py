@@ -41,6 +41,7 @@ from ui.tools.synchronous_machine_tool import SynchronousMachineTool
 from ui.tools.transformer_tool import TransformerTool
 from ui.tools.model_placement_tool import ModelPlacementTool
 from ui.tools.electrical_insertion_tool import ElectricalInsertionTool
+from ui.tools.branch_replacement_tool import BranchReplacementTool
 from ui.equipment.symbol.symbol_registry import SymbolRegistry
 
 
@@ -109,11 +110,24 @@ def create_default_tool_factories(
             symbol_registry=symbol_registry,
         )
 
+    def branch_replacement_factory(**_ignored: Any) -> BranchReplacementTool:
+        if symbol_registry is None:
+            raise ValueError("symbol_registry is required for BranchReplacementTool.")
+        return BranchReplacementTool(
+            controller=controller,
+            application=application,
+            selection_manager=selection_manager,
+            snap_system=snap_system,
+            preview_layer=preview_layer,
+            symbol_registry=symbol_registry,
+        )
+
     def orthogonal_routing_factory(**_ignored: Any) -> OrthogonalRoutingTool:
         return OrthogonalRoutingTool(controller=controller, application=application, selection_manager=selection_manager, snap_system=snap_system, preview_layer=preview_layer)
 
     return {
         "electrical-insertion": insertion_factory,
+        "branch-replacement": branch_replacement_factory,
         "orthogonal-routing": orthogonal_routing_factory,
         "select": factory(SelectTool),
         "bus": factory(BusTool),
