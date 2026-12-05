@@ -607,7 +607,7 @@ SLD_MODEL_FIELDS = frozenset({"nodes", "connections"})
 SLD_LAYER_FIELDS = frozenset({"layer_id", "name", "visible", "locked", "opacity", "order"})
 SLD_NODE_FIELDS = frozenset({"node_id", "equipment_id", "x", "y", "presentation", "properties", "layer_id"})
 SLD_CONNECTION_FIELDS = frozenset({"connection_id", "source_node_id", "target_node_id", "source_endpoint", "target_endpoint", "route", "properties", "layer_id"})
-SLD_ENDPOINT_FIELDS = frozenset({"kind", "node_id", "equipment_id", "terminal_role", "bus_id", "attachment_id"})
+SLD_ENDPOINT_FIELDS = frozenset({"kind", "node_id", "equipment_id", "terminal_role", "bus_id", "attachment_id", "terminal_point_id"})
 SLD_ROUTE_FIELDS = frozenset({"routing_mode", "ownership", "points"})
 SLD_SYMBOL_FIELDS = frozenset({"symbol_id", "definition_id", "symbol_family_id", "standard_id", "variant_id", "standard_reference_id", "representation_id", "scale", "rotation", "visible", "properties"})
 SLD_ENDPOINT_KINDS = frozenset({"equipment", "bus"})
@@ -823,6 +823,8 @@ def validate_canonical_sld(data: Mapping[str, Any], *, project_id: str | None = 
             if endpoint["kind"] not in SLD_ENDPOINT_KINDS:
                 raise SLDMigrationError("Invalid endpoint kind in " + context + ".")
             _sld_string(endpoint["node_id"], "endpoint.node_id", context)
+            if "terminal_point_id" in endpoint:
+                _sld_string(endpoint["terminal_point_id"], "endpoint.terminal_point_id", context, nullable=True)
             if endpoint["node_id"] != expected_node:
                 raise SLDMigrationError("Endpoint node_id does not match connection node in " + context + ".")
             if endpoint["kind"] == "equipment":
