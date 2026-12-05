@@ -5660,7 +5660,7 @@ class Application:
         scope = dict(self._command_history_scope(None))
         if scope_kind == "document":
             if scope["scope_kind"] != "document":
-                raise RuntimeError("There is no active SLD document history scope.")
+                return f"project:{scope['project_id']}:{scope['activation_generation']}"
             return (
                 f"document:{scope['project_id']}:{scope['activation_generation']}:"
                 f"{scope['document_id']}"
