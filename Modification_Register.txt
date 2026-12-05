@@ -12440,3 +12440,16 @@ Branch replacement symbol-anchor transform hardening — 2026-12-05:
 - Added cardinal-angle regression coverage for FROM/TO anchor projection at
   0°, 90°, 180° and 270°, using the same local SymbolDefinition anchor frame.
   The test source was fetched back; tests were not executed.
+
+Route endpoint identity hardening:
+- Branch replacement already fenced rendered route identity and route bends, but
+  did not compare the hit-test descriptor's source_endpoint/target_endpoint
+  identities with the selected DraftNetwork connection's canonical endpoints.
+  A stale projection could therefore retain the same presentation ID and bend
+  list while exposing endpoints that no longer describe the selected wire.
+- Added an explicit ordered endpoint-identity comparison before any route
+  geometry is used to construct replacement leads. Missing, stale, or reversed
+  endpoint descriptors are rejected; electrical endpoints remain sourced only
+  from DraftNetwork.
+- Added regression cases for stale target identity, reversed endpoints, and
+  exact identity acceptance. Tests committed but not executed.
