@@ -1,5 +1,8 @@
 """Structured DraftNetwork commit validation diagnostics remain identity-bearing."""
 
+from core.application.errors import ValidationError
+from core.application.draft.diagnostics import DraftValidationDiagnostic
+from core.application.draft.handlers import _raise_draft_validation
 from core.application.draft.network import (
     DraftConnection,
     DraftEndpointReference,
@@ -77,3 +80,31 @@ def test_draft_validation_reports_duplicate_connection_with_connection_navigatio
     assert duplicate.object_id == "wire-b"
     assert duplicate.domain == "connection"
     assert duplicate.connection_id == "wire-b"
+
+
+def test_commit_preflight_raises_structured_application_validation_error():
+    diagnostic = DraftValidationDiagnostic(
+        code="DRAFT_REQUIRED_TERMINAL_MISSING",
+        message="Breaker 17 terminal A is not connected.",
+        object_id=("draft-breaker-17", "DRAFT_TERMINAL", "A"),
+        domain="terminal",
+        equipment_id="draft-breaker-17",
+        terminal_role="A",
+    )
+
+    try:
+        _raise_draft_validation(
+            (diagnostic,),
+            document_id="sld-1",
+            project_id="project-1",
+            activation_generation=3,
+        )
+    except ValidationError as exc:
+        assert exc.code == "DRAFT_VALIDATION_FAILED"
+        assert exc.details["document_id"] == "sld-1"
+        assert exc.details["diagnostics"][0]["code"] == "DRAFT_REQUIRED_TERMINAL_MISSING"
+        assert exc.details["diagnostics"][0]["object_id"] == (
+            "draft-breaker-17", "DRAFT_TERMINAL", "A"
+        )
+    else:
+        raise AssertionError("structured DraftNetwork preflight must raise ValidationError")
