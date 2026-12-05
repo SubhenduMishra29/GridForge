@@ -13058,3 +13058,45 @@ Status:
 - No merge or issue closure. Full required CI is not green because the separate
   transient-stability regression group still fails.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Application-level CT secondary save/reopen acceptance
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Additional implementation corrections:
+- Terminal.ROLE_CONTRACT_BY_TYPE now exposes CT/PT aliases ("ct"/"pt") matching
+  the canonical EquipmentType values derived from CurrentTransformer.TYPE and
+  PT.TYPE, while retaining descriptive legacy keys. This aligns EndpointReference
+  validation with the actual model identity vocabulary.
+- InstrumentationWiringChanged now recognizes every canonical inventory
+  collection: cables, cores, panel_wires, signals, signal_bindings,
+  endpoint_bindings, connection_hops, terminal_blocks, terminal_points,
+  terminal_accessories, ct_secondary_circuits,
+  voltage_transformer_secondary_circuits and tag_policy. Previously the event
+  rejected changes to the newly modelled terminal/CT/PT collections.
+- Expanded the Application save/close/reopen regression to use a real in-service
+  CurrentTransformer with an explicit P1-P2 primary path, CT S1/S2 physical
+  carrier routes, terminal block/points, closed shorting link and an OPEN
+  secondary circuit state. The same test also preserves the independent signal
+  and carrier binding identities.
+
+Executable verification on commit 85bcb94:
+- draft-commit-boundary: SUCCESS (17 passed).
+- Startup: source integrity/syntax, actual Application startup, runtime
+  engineering workflow smoke and targeted startup regression steps passed.
+- Relevant regression batch: 28 passed, 11 failed. The Application lifecycle
+  CT save/close/reopen test and direct CT project-package round-trip test passed.
+  The remaining 11 failures are confined to transient-stability execution,
+  comparison, presentation, network-coupling and runtime-event tests; they are
+  outside this instrumentation/persistence tranche and remain separate
+  acceptance blockers.
+
+Status:
+- PR #1554 remains OPEN and DRAFT; issue #1203 remains OPEN.
+- No merge or issue closure. Overall CI is not green due to the separate
+  transient-stability regression failures.
+======================================================================
