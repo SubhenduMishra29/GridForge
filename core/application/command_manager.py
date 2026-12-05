@@ -983,6 +983,12 @@ class CommandManager:
 
         return len(self._history.redo_commands(scope_key=scope_key))
 
+    def purge_history_scope(self, scope_key: str) -> None:
+        """Release undo/redo records and captured inverse closures for a retired scope."""
+        if not isinstance(scope_key, str) or not scope_key.strip():
+            raise ValueError("scope_key must be a non-empty string.")
+        self._history.purge_scope(scope_key)
+
     def clear_history(self) -> None:
         """Clear undo and redo history, failing closed if clearing is interrupted."""
 
