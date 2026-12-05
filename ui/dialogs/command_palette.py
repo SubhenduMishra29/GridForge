@@ -173,9 +173,8 @@ class GettingStartedDialog(QDialog):
             "signals traceable to their canonical project objects.\n\n"
             "5. Open Study Cases, configure an applicable study, run it and review "
             "the published results in the Study workspace.\n\n"
-            "6. Save the project package after reviewing diagnostics and results. "
-            "A visible tool or model is not proof that every engineering workflow "
-            "has been runtime-verified.",
+            "6. Review Messages and study results, then use File → Save Project "
+            "to preserve the engineering project package.",
             self,
         )
         guide.setWordWrap(True)
