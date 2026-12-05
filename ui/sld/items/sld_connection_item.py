@@ -399,18 +399,51 @@ class SLDConnectionItem(QGraphicsPathItem):
         return self.insert_bend(best_index, px, py)
 
     def contextMenuEvent(self, event) -> None:
-        """Expose physical route bend and reset actions directly on the SLD path."""
-        if self._projection_source != "instrumentation_wiring" or self._instrumentation_route_identity is None:
+        """Expose supported route editing actions on engineer-owned SLD paths."""
+        can_edit = (
+            self._projection_source == "instrumentation_wiring"
+            and self._instrumentation_route_identity is not None
+        ) or self._core_connection_id is not None or self._projection_source == "draft_network"
+        if not can_edit:
             event.ignore()
             return
         menu = QMenu()
         add_bend_action = menu.addAction("Add bend here")
+        remove_bend_action = None
+        nearest_index = None
+        if self._route_ownership == "engineer" and self._route_points:
+            px, py = float(event.scenePos().x()), float(event.scenePos().y())
+            distances = [
+                math.hypot(px - point[0], py - point[1])
+                for point in self._route_points
+            ]
+            nearest_index = min(range(len(distances)), key=distances.__getitem__)
+            if distances[nearest_index] <= 14.0:
+                remove_bend_action = menu.addAction(
+                    f"Remove bend {nearest_index + 1}"
+                )
         reset_action = None
-        if self._route_ownership == "engineer":
+        if (
+            self._projection_source == "instrumentation_wiring"
+            and self._instrumentation_route_identity is not None
+            and self._route_ownership == "engineer"
+        ):
             reset_action = menu.addAction("Reset to automatic route")
         selected = menu.exec(event.screenPos())
         if selected is add_bend_action:
-            self.insert_instrumentation_bend_at(event.scenePos())
+            position = event.scenePos()
+            if self._projection_source == "instrumentation_wiring":
+                self.insert_instrumentation_bend_at(position)
+            else:
+                self.insert_bend(
+                    len(self._route_points),
+                    float(position.x()),
+                    float(position.y()),
+                )
+            event.accept()
+            return
+        if remove_bend_action is not None and selected is remove_bend_action:
+            self.remove_bend(nearest_index)
             event.accept()
             return
         if reset_action is not None and selected is reset_action:
