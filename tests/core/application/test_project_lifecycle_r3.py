@@ -160,6 +160,9 @@ def test_application_save_close_reopen_preserves_active_instrumentation_inventor
         cables=(cable,), cores=(core,), signals=(signal,), signal_bindings=(binding,),
     )
     wiring_service = application.instrumentation_wiring_service
+    assert wiring_service.project_id == application.project_lifecycle.context.project_id
+    assert wiring_service.activation_generation == application.project_lifecycle.activation_generation
+    assert wiring_service.network is application.project_lifecycle.network
     command = wiring_service.create_replace_command(inventory)
     result = application.execute(command)
     assert result.success is True
