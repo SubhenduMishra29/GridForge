@@ -92,9 +92,9 @@ def test_branch_replacement_captures_document_and_draft_version_before_preview()
 @pytest.mark.parametrize(
     ("segment", "expected_first", "expected_second"),
     [
-        (0, ((-2.0, 0.0),), ((2.0, 0.0), (10.0, 5.0), (20.0, 0.0))),
-        (1, ((10.0, 5.0), (-2.0, 0.0)), ((2.0, 0.0), (20.0, 0.0))),
-        (2, ((10.0, 5.0), (20.0, 0.0), (-2.0, 0.0)), ((2.0, 0.0),)),
+        (0, ((15.0, 0.0), (-2.0, 0.0)), ((2.0, 0.0), (15.0, 0.0), (10.0, 5.0), (20.0, 0.0))),
+        (1, ((10.0, 5.0), (15.0, 0.0), (-2.0, 0.0)), ((2.0, 0.0), (15.0, 0.0), (20.0, 0.0))),
+        (2, ((10.0, 5.0), (20.0, 0.0), (15.0, 0.0), (-2.0, 0.0)), ((2.0, 0.0), (15.0, 0.0))),
     ],
 )
 def test_branch_lead_routes_partition_bends_without_routing_through_equipment_center(
@@ -104,7 +104,7 @@ def test_branch_lead_routes_partition_bends_without_routing_through_equipment_ce
     anchors = {"FROM": (-2.0, 0.0), "TO": (2.0, 0.0)}
 
     first, second = BranchReplacementTool._branch_lead_routes(
-        polyline, segment, anchors
+        polyline, segment, (15.0, 0.0), anchors
     )
 
     assert first == expected_first
@@ -117,9 +117,9 @@ def test_branch_lead_routes_rejects_invalid_segment_and_missing_terminal():
     polyline = [(0.0, 0.0), (10.0, 0.0)]
     with pytest.raises(ValueError, match="outside the canonical route"):
         BranchReplacementTool._branch_lead_routes(
-            polyline, 1, {"FROM": (-2.0, 0.0), "TO": (2.0, 0.0)}
+            polyline, 1, (5.0, 0.0), {"FROM": (-2.0, 0.0), "TO": (2.0, 0.0)}
         )
     with pytest.raises(ValueError, match="FROM and TO"):
         BranchReplacementTool._branch_lead_routes(
-            polyline, 0, {"FROM": (-2.0, 0.0)}
+            polyline, 0, (5.0, 0.0), {"FROM": (-2.0, 0.0)}
         )
