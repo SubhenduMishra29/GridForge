@@ -229,6 +229,7 @@ class SignalEndpointResolutionReadModel:
     direction: str = "SOURCE_TO_SINK"
     carrier_ids: tuple[str, ...] = ()
     physical_sink_terminal: Mapping[str, Any] | None = None
+    physical_route: tuple[Mapping[str, Any], ...] = ()
 
     def __post_init__(self) -> None:
         for name in ("project_id", "binding_id", "signal_id", "endpoint_kind", "endpoint_id", "owner_id", "port"):
@@ -257,6 +258,10 @@ class SignalEndpointResolutionReadModel:
             if not isinstance(self.physical_sink_terminal, Mapping):
                 raise TypeError("physical_sink_terminal must be a mapping or None.")
             object.__setattr__(self, "physical_sink_terminal", _freeze(self.physical_sink_terminal))
+        route = tuple(self.physical_route)
+        if any(not isinstance(item, Mapping) for item in route):
+            raise TypeError("physical_route must contain mapping records.")
+        object.__setattr__(self, "physical_route", tuple(_freeze(item) for item in route))
 
 
 @dataclass(frozen=True, slots=True)
