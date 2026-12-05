@@ -5982,6 +5982,15 @@ class Application:
             resolutions = self.resolve_instrumentation_signal_endpoints()
             return build_instrumentation_wiring_schedules(wiring, resolutions)
 
+    def export_instrumentation_wiring_schedules(self) -> dict[str, str]:
+        """Serialize one canonical active-project schedule snapshot to CSV documents."""
+        from core.application.instrumentation_wiring_schedule_export import (
+            export_instrumentation_wiring_schedules,
+        )
+
+        schedules = self.read_instrumentation_wiring_schedules()
+        return export_instrumentation_wiring_schedules(schedules)
+
     def resolve_instrumentation_signal_endpoints(self) -> tuple[SignalEndpointResolutionReadModel, ...]:
         """Resolve persisted wiring endpoints against one active project snapshot.
 
