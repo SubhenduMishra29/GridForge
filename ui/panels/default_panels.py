@@ -1246,7 +1246,13 @@ class PropertiesPanelWidget(QWidget):
                 physical_terminal=terminal,
             )
             if any(
-                item.endpoint.logical_identity == endpoint.logical_identity
+                item.get("endpoint", {}).get("kind") == endpoint.kind.value
+                and item.get("endpoint", {}).get("owner_id") == endpoint.owner_id
+                and item.get("endpoint", {}).get("port") == endpoint.port
+                and (
+                    endpoint.kind is SignalEndpointKind.PROTECTION_INPUT
+                    or item.get("endpoint", {}).get("endpoint_id") == endpoint.endpoint_id
+                )
                 for item in inventory.endpoint_bindings
             ):
                 raise ValueError("This Protection input already has a persisted logical signal endpoint.")
@@ -1358,7 +1364,13 @@ class PropertiesPanelWidget(QWidget):
                 ),
             )
             if any(
-                item.endpoint.logical_identity == endpoint.logical_identity
+                item.get("endpoint", {}).get("kind") == endpoint.kind.value
+                and item.get("endpoint", {}).get("owner_id") == endpoint.owner_id
+                and item.get("endpoint", {}).get("port") == endpoint.port
+                and (
+                    endpoint.kind is SignalEndpointKind.PROTECTION_INPUT
+                    or item.get("endpoint", {}).get("endpoint_id") == endpoint.endpoint_id
+                )
                 for item in inventory.endpoint_bindings
             ):
                 raise ValueError("This Control input already has a persisted logical signal endpoint.")
@@ -2039,12 +2051,13 @@ class PropertiesPanelWidget(QWidget):
         control_endpoint_remove.setObjectName("ControlEndpointRemovalSelector")
         if signal_inventory is not None:
             for binding in signal_inventory.endpoint_bindings:
-                if binding.endpoint.kind is not SignalEndpointKind.CONTROL_INPUT:
+                endpoint_data = binding.get("endpoint", {})
+                if endpoint_data.get("kind") != SignalEndpointKind.CONTROL_INPUT.value:
                     continue
                 control_endpoint_remove.addItem(
-                    f"{binding.endpoint.owner_id} / {binding.endpoint.endpoint_id}."
-                    f"{binding.endpoint.port} · signal {binding.signal_id} · {binding.id}",
-                    binding.id,
+                    f"{endpoint_data.get('owner_id')} / {endpoint_data.get('endpoint_id')}."
+                    f"{endpoint_data.get('port')} · signal {binding.get('signal_id')} · {binding.get('id')}",
+                    binding.get("id"),
                 )
         if control_endpoint_remove.count() == 0:
             control_endpoint_remove.addItem("No persisted Control endpoint bindings", None)
@@ -2068,11 +2081,12 @@ class PropertiesPanelWidget(QWidget):
                 refreshed = None
             if refreshed is not None:
                 for binding in refreshed.endpoint_bindings:
-                    if binding.endpoint.kind is SignalEndpointKind.CONTROL_INPUT:
+                    endpoint_data = binding.get("endpoint", {})
+                    if endpoint_data.get("kind") == SignalEndpointKind.CONTROL_INPUT.value:
                         control_endpoint_remove.addItem(
-                            f"{binding.endpoint.owner_id} / {binding.endpoint.endpoint_id}."
-                            f"{binding.endpoint.port} · signal {binding.signal_id} · {binding.id}",
-                            binding.id,
+                            f"{endpoint_data.get('owner_id')} / {endpoint_data.get('endpoint_id')}."
+                            f"{endpoint_data.get('port')} · signal {binding.get('signal_id')} · {binding.get('id')}",
+                            binding.get("id"),
                         )
             if control_endpoint_remove.count() == 0:
                 control_endpoint_remove.addItem("No persisted Control endpoint bindings", None)
