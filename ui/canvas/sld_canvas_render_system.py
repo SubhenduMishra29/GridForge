@@ -1610,13 +1610,20 @@ class SLDCanvasRenderSystem:
         tooltip_setter = getattr(item, "setToolTip", None)
         if not callable(tooltip_setter):
             return
+        current_tooltip = str(tooltip_getter()) if callable(tooltip_getter) else ""
+        previous_lock_tooltip = getattr(item, "_gridforge_lock_tooltip", None)
         base_tooltip = getattr(item, "_gridforge_base_tooltip", None)
-        if base_tooltip is None:
-            base_tooltip = str(tooltip_getter()) if callable(tooltip_getter) else ""
+        if base_tooltip is None or (
+            previous_lock_tooltip is not None
+            and current_tooltip != previous_lock_tooltip
+        ):
+            base_tooltip = current_tooltip
             item._gridforge_base_tooltip = base_tooltip
         if locked:
             prefix = f"🔒 Locked SLD layer: {normalized_layer}. Unlock this layer to edit."
-            tooltip_setter(f"{prefix}\n{base_tooltip}" if base_tooltip else prefix)
+            composed_tooltip = f"{prefix}\n{base_tooltip}" if base_tooltip else prefix
+            tooltip_setter(composed_tooltip)
+            item._gridforge_lock_tooltip = composed_tooltip
             badge = getattr(item, "_gridforge_lock_badge", None)
             if badge is None:
                 badge = QGraphicsTextItem("🔒")
@@ -1635,6 +1642,7 @@ class SLDCanvasRenderSystem:
             )
         else:
             tooltip_setter(base_tooltip)
+            item._gridforge_lock_tooltip = None
             badge = getattr(item, "_gridforge_lock_badge", None)
             if badge is not None:
                 scene_getter = getattr(badge, "scene", None)
