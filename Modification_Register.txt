@@ -12385,3 +12385,14 @@ Branch replacement test-fixture correction — 2026-12-05:
 - This is a test-source correction only; no test execution, imports, CI, Qt
   runtime, Core commit, undo/redo, or save/reopen was performed.
 - Issue #1491 remains OPEN; PR #1494 remains draft and unmerged.
+
+
+Line/Cable route split correction — 2026-12-05:
+- Corrected branch lead geometry so the selected hit point is used only as the
+  equipment placement location, not inserted as a bend in either lead.
+- The canonical route is partitioned at the selected segment: prior bends feed
+  source→FROM, subsequent bends continue TO→target. This prevents both preview
+  and committed lead routes from detouring back through the equipment centre.
+- Added parametrized source-level coverage for first, middle, and last segments,
+  plus invalid segment and missing terminal-anchor cases. Tests were not run.
+- Issue #1491 remains OPEN; PR #1494 remains draft and unmerged.
