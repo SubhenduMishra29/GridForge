@@ -90,6 +90,14 @@ class SLDConnectionItem(QGraphicsPathItem):
         return self._core_connection_id
 
     @property
+    def draft_connection_id(self) -> str | None:
+        return self._presentation_id if self._projection_source == "draft_network" else None
+
+    @property
+    def projection_source(self) -> str | None:
+        return self._projection_source
+
+    @property
     def source_object_id(self) -> str:
         return self._source_object_id
 
