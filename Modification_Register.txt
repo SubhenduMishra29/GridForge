@@ -12678,3 +12678,37 @@ Verification boundary:
   or run.
 - Issue #1203 remains OPEN; PR #1554 remains draft and unmerged.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Cross-canvas endpoint reconciliation in Control/Protection
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Existing composition-root InstrumentationWiringNavigator, SLD route labels,
+  Control/Protection locate actions and exact route highlighting were audited
+  and retained; they already provide resolved-path navigation in both
+  directions between SLD and consumer editors.
+- Extended the Control Inspector wiring provenance list with the navigator's
+  endpoint reconciliation projection. It now displays persisted endpoint
+  identity and resolver status/diagnostics, including unresolved or ambiguous
+  routes that are intentionally excluded from physical highlighting.
+- Added a corresponding Protection Inspector reconciliation list filtered by
+  the selected Protection element IDs.
+- Reconciliation lists are refreshed on navigator binding and editor refresh;
+  stale Protection rows are cleared before rebuilding the selected scope.
+- These additions are read-only presentation projections. No new wiring
+  registry, Core mutation or inferred continuity is introduced.
+
+Verification boundary:
+- Updated Control/Protection UI sources fetched back for static inspection.
+- Static checks cover use of endpoint_reconciliation_targets(), endpoint-kind
+  and consumer-ID filtering, resolver status/diagnostic display, and refresh
+  on navigator binding.
+- No tests, imports, compilation, Qt runtime, GUI interaction, save/reopen,
+  or engineering validation executed. No CI workflow changed or run.
+- Issue #1203 remains OPEN; PR #1554 remains draft and unmerged.
+======================================================================
