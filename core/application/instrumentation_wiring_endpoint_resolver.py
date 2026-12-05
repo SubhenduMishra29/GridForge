@@ -623,6 +623,23 @@ def resolve_signal_endpoint_bindings(
                     status = "AMBIGUOUS"
                     diagnostics.append("More than one distinct physical route exists, including parallel carrier or terminal-accessory edges.")
                     physical_route = ()
+                else:
+                    route_carrier_ids = {
+                        str(segment.get("carrier_id"))
+                        for segment in physical_route
+                        if segment.get("edge_kind") == "CARRIER" and segment.get("carrier_id")
+                    }
+                    declared_carrier_ids = set(carrier_ids)
+                    unused_carriers = declared_carrier_ids - route_carrier_ids
+                    if unused_carriers:
+                        status = "AMBIGUOUS"
+                        diagnostics.append(
+                            "Signal has bound physical carrier(s) outside the unique source-to-sink route: "
+                            + ", ".join(sorted(unused_carriers)) + "."
+                        )
+                        physical_route = ()
+                    else:
+                        carrier_ids = tuple(sorted(route_carrier_ids))
 
         terminal = endpoint.physical_terminal
         sink_payload = {
