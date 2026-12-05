@@ -638,8 +638,8 @@ class SLDEditor(QWidget):
             "Full Authoring": (True, True),
         }
         overlay_visible, tool_settings_visible = states.get(preset, states["Balanced"])
-        self.set_region_visible("overlay", overlay_visible, user=True)
-        self.set_region_visible("tool_settings", tool_settings_visible, user=True)
+        self.set_region_visible("overlay", overlay_visible, user=False)
+        self.set_region_visible("tool_settings", tool_settings_visible, user=False)
         self._canvas_preferences.setValue("workspace/preset", preset)
 
     def set_region_visible(self, region_id: str, visible: bool, *, user: bool = True) -> None:
