@@ -1079,6 +1079,9 @@ class SelectTool(ToolBase):
             path = QPainterPath(QPointF(*points[0]))
             for x, y in points[1:]:
                 path.lineTo(QPointF(float(x), float(y)))
+            # A visible circular handle marks the proposed bend independently
+            # of the dashed adjacent-segment preview.
+            path.addEllipse(QPointF(float(position[0]), float(position[1])), 5.0, 5.0)
             self._clear_route_drag_preview()
             preview = QGraphicsPathItem(path)
             preview.setPen(QPen(QColor("#2f80ed"), 2.0, Qt.PenStyle.DashLine))
