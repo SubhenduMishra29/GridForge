@@ -77,12 +77,37 @@ class WireTool(ToolBase):
             return False
         if getattr(snap_result, "snap_type", None) is not SnapType.OBJECT:
             return False
-        position = self._position_tuple(snap_result.position)
-        endpoint = self._authoring_endpoint(snap_result)
+        try:
+            position = self._position_tuple(snap_result.position)
+            endpoint = self._authoring_endpoint(snap_result)
+            # Resolve the active layer before mutating preview state. If the
+            # document/layer context is invalid, the user must not be left
+            # with a half-started wire whose source cannot be committed.
+            layer_id = (
+                self._capture_active_layer_id()
+                if self._preview.source_endpoint is None
+                else None
+            )
+        except (TypeError, ValueError) as exc:
+            detail = str(exc).strip() or "The snapped endpoint identity is invalid."
+            self._failure_reason = f"Cannot use this electrical endpoint: {detail}"
+            if self._preview.source_endpoint is not None:
+                self._preview.update_target(
+                    None,
+                    valid=False,
+                    reason=self._failure_reason,
+                )
+                self._update_terminal_marker_feedback(
+                    self._start_snap, snap_result, target_state="invalid_target"
+                )
+                self._show_preview()
+            self._report_feedback(self._failure_reason)
+            return False
+
         if self._preview.source_endpoint is None:
             self._failure_reason = ""
             self._preview.begin(endpoint)
-            self._wire_layer_id = self._capture_active_layer_id()
+            self._wire_layer_id = layer_id
             self._start_snap = snap_result
             self._start_position = position
             self._current_position = position
@@ -210,7 +235,23 @@ class WireTool(ToolBase):
             self._show_preview()
             return True
 
-        endpoint = self._authoring_endpoint(snap_result)
+        try:
+            endpoint = self._authoring_endpoint(snap_result)
+        except (TypeError, ValueError) as exc:
+            detail = str(exc).strip() or "The snapped endpoint identity is invalid."
+            self._failure_reason = f"Cannot use this electrical endpoint: {detail}"
+            self._preview.update_target(
+                None,
+                valid=False,
+                reason=self._failure_reason,
+            )
+            self._update_terminal_marker_feedback(
+                self._start_snap, snap_result, target_state="invalid_target"
+            )
+            self._report_feedback(self._failure_reason)
+            self._show_preview()
+            return True
+
         source_endpoint = self._preview.source_endpoint
         same_equipment = self._same_equipment_terminals(
             source_endpoint, endpoint
