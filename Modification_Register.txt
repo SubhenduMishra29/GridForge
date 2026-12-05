@@ -12487,3 +12487,44 @@ Verification boundary:
   across all four workspaces, and live validation of the new context-menu,
   alignment, route-edit and command-palette interactions remain deferred.
 - PR #1528 remains draft/open; issue #79 remains open.
+
+
+GridForge V2 — Audit #79 explicit wire preview and late region reconciliation
+Date: 2026-12-05
+Issue: #79; PR #1528
+Branch: feat/audit-79-sld-first-use-workspace
+
+- PreviewLayer.show_connection_preview now draws the Simple Wire preview with
+  distinct, zoom-compensated target glyphs and route styling for pending source,
+  valid target, invalid target, ambiguous target and no electrical target.
+  Valid uses a filled circle, invalid a square, ambiguous a diamond and free
+  cursor/no target a crosshair. Tooltip text carries the current rejection or
+  acquisition reason. WireTool supplies the typed state and the current cursor
+  position; no glyph creates or mutates electrical connectivity.
+- Route bend drag preview now includes an explicit bend handle as well as the
+  dashed adjacent-segment path. Bend removal is restricted to engineer-owned
+  routes and continues through the existing route-edit command request.
+- Workspace composition readiness is now reconciled after late widget
+  injection by ControlSurfaceHost.set_region_widgets(). The active
+  EngineeringEditorHost refreshes its degraded/ready state after injection,
+  avoiding stale "incomplete" diagnostics when the real Explorer/Inspector/
+  Diagnostics widgets arrive after editor construction.
+- Shared Control/Protection/Study workspace definitions now include the
+  Explorer region and keep Tool Settings contextual.
+- SLD layout presets apply without overriding Tool Settings' contextual
+  visibility behavior.
+- Draft equipment Properties Inspector derives FROM/TO terminal connectivity
+  from the active DraftNetwork and does not infer a connection from geometry.
+
+Verification:
+- Source fetch-back/static inspection only. No tests, imports, CI, Qt runtime,
+  screenshots, packaged launch or interactive acceptance executed.
+- Main composition currently injects the SLD Explorer/Inspector/Diagnostics,
+  Control Inspector/Diagnostics/Status, Protection Explorer/Inspector/
+  Diagnostics and Study Explorer/Inspector/Diagnostics. Control Explorer,
+  Protection Status and Study Status remain explicit degraded requirements
+  until real providers are injected. The SLD fallback status label remains a
+  minimal status surface.
+- Recovery signals are exposed by editors; composition-root automatic retry
+  remains an integration task.
+- PR #1528 remains draft/open; issue #79 remains open.
