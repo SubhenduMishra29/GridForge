@@ -331,6 +331,9 @@ def _resolve_physical_path(
             directed.setdefault(first, set()).add(second)
             directed.setdefault(second, set()).add(first)
 
+    if diagnostics:
+        return "UNRESOLVED", tuple(diagnostics), tuple(sorted(carrier_ids))
+
     if source not in adjacency:
         return "UNRESOLVED", (
             "No bound physical carrier begins at the active MeasurementChannel source terminal.",
