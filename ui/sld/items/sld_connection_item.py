@@ -305,7 +305,7 @@ class SLDConnectionItem(QGraphicsPathItem):
             "connection_id": self._presentation_id,
             "core_connection_id": self._core_connection_id,
             "points": proposed_route,
-            "routing_mode": self._routing_mode,
+            "routing_mode": "manual" if self._routing_mode == "direct" else self._routing_mode,
             "source_point": (float(self._visual_source.x()), float(self._visual_source.y())),
             "target_point": (float(self._visual_target.x()), float(self._visual_target.y())),
         }
@@ -394,6 +394,35 @@ class SLDConnectionItem(QGraphicsPathItem):
         self.route_edit_requested.emit(request)
         return points
 
+    def insert_bend_at(self, position: QPointF) -> tuple[tuple[float, float], ...]:
+        """Insert a bend at the closest projected point on any supported route."""
+        px, py = float(position.x()), float(position.y())
+        polyline = [
+            (float(self._visual_source.x()), float(self._visual_source.y())),
+            *self._route_points,
+            (float(self._visual_target.x()), float(self._visual_target.y())),
+        ]
+        best_distance = float("inf")
+        best_index = 0
+        best_point = None
+        for index, (start, end) in enumerate(zip(polyline, polyline[1:])):
+            ax, ay = start
+            bx, by = end
+            dx, dy = bx - ax, by - ay
+            length_sq = dx * dx + dy * dy
+            if length_sq <= 0.0:
+                continue
+            ratio = max(0.0, min(1.0, ((px - ax) * dx + (py - ay) * dy) / length_sq))
+            nearest = (ax + ratio * dx, ay + ratio * dy)
+            distance = math.hypot(px - nearest[0], py - nearest[1])
+            if distance < best_distance:
+                best_distance = distance
+                best_index = index
+                best_point = nearest
+        if best_point is None:
+            raise ValueError("SLD connection has no non-zero route segment.")
+        return self.insert_bend(best_index, best_point[0], best_point[1])
+
     def insert_instrumentation_bend_at(self, position: QPointF) -> tuple[tuple[float, float], ...]:
         """Insert a bend at a scene position near this physical conductor path."""
         if self._projection_source != "instrumentation_wiring" or self._instrumentation_route_identity is None:
@@ -458,11 +487,7 @@ class SLDConnectionItem(QGraphicsPathItem):
             if self._projection_source == "instrumentation_wiring":
                 self.insert_instrumentation_bend_at(position)
             else:
-                self.insert_bend(
-                    len(self._route_points),
-                    float(position.x()),
-                    float(position.y()),
-                )
+                self.insert_bend_at(position)
             event.accept()
             return
         if remove_bend_action is not None and selected is remove_bend_action:
