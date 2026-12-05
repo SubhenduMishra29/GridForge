@@ -190,6 +190,13 @@ class EquipmentPanelWidget(QWidget):
         self._category_filter.setObjectName("EquipmentCategoryFilter")
         self._category_filter.addItem("All categories", "")
         self._category_filter.setToolTip("Limit the equipment library to one catalogue category.")
+        self._catalogue_state_label = QLabel(
+            "Equipment catalogue is not connected. Recompose the workspace with the canonical EquipmentRegistry and SymbolRegistry.",
+            self,
+        )
+        self._catalogue_state_label.setObjectName("EquipmentCatalogueState")
+        self._catalogue_state_label.setWordWrap(True)
+        self._catalogue_state_label.setProperty("role", "validationInfo")
         self._list = EquipmentPaletteListWidget(self)
         self._list.setDragEnabled(True)
         self._list.setViewMode(QListWidget.ViewMode.IconMode)
@@ -204,6 +211,7 @@ class EquipmentPanelWidget(QWidget):
         layout.addWidget(QLabel("Equipment Library", self))
         layout.addWidget(self._search)
         layout.addWidget(self._category_filter)
+        layout.addWidget(self._catalogue_state_label)
         layout.addWidget(self._list, 1)
         self._search.textChanged.connect(self._filter_equipment)
         self._category_filter.currentIndexChanged.connect(self._filter_equipment)
@@ -280,6 +288,27 @@ class EquipmentPanelWidget(QWidget):
                 f"Symbol: {definition.symbol_id}"
             )
             item.setData(32, definition.equipment_type)
+        if self._equipment_registry is None:
+            self._catalogue_state_label.setText(
+                "Equipment catalogue unavailable: canonical EquipmentRegistry is not connected."
+            )
+            self._catalogue_state_label.show()
+            self._list.setEnabled(False)
+        elif not self._definitions:
+            self._catalogue_state_label.setText(
+                "No equipment definitions were returned by the canonical catalogue. Check catalogue registration, then retry workspace composition."
+            )
+            self._catalogue_state_label.show()
+            self._list.setEnabled(False)
+        elif not self._visible_definitions:
+            self._catalogue_state_label.setText(
+                "No equipment matches this search/filter. Clear the search or choose All categories."
+            )
+            self._catalogue_state_label.show()
+            self._list.setEnabled(True)
+        else:
+            self._catalogue_state_label.hide()
+            self._list.setEnabled(True)
 
     def _filter_equipment(self, _value: Any = None) -> None:
         if self._equipment_registry is not None:
@@ -346,7 +375,13 @@ class EquipmentPanelWidget(QWidget):
         equipment_type = item.data(32)
         if not equipment_type:
             return
-        self.activate_equipment(str(equipment_type))
+        try:
+            self.activate_equipment(str(equipment_type))
+        except (KeyError, RuntimeError, TypeError, ValueError) as exc:
+            self._catalogue_state_label.setText(
+                f"Equipment activation unavailable: {exc}. Verify the canonical ToolManager and symbol registry composition."
+            )
+            self._catalogue_state_label.show()
 
 
 class PropertiesPanelWidget(QWidget):
