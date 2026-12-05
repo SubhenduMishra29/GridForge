@@ -425,6 +425,10 @@ def test_application_save_close_reopen_preserves_active_instrumentation_inventor
     assert restored_pt.earth_accessory_id == "APP-PT-EARTH-ID"
     assert restored_pt.earth_pe_terminal_point_id == "APP-PT-TP-PE"
     assert restored_pt.earth_secondary_terminal_point_id == "APP-PT-TP-B"
+    restored_cvt_equipment = application.project_lifecycle.network.get_by_identity("APP-CVT-001")
+    assert restored_cvt_equipment.element_type == "CVT"
+    assert restored_cvt_equipment.x1_terminal.role == "X1"
+    assert restored_cvt_equipment.x2_terminal.role == "X2"
     restored_cvt = next(item for item in application.instrumentation_wiring_service.inventory.voltage_transformer_secondary_circuits if item.transformer_kind is VoltageTransformerKind.CVT)
     assert restored_cvt.id == "APP-CVT-CIRCUIT-ID"
     assert restored_cvt.transformer_id == "APP-CVT-001"
