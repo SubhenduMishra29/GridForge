@@ -5818,6 +5818,17 @@ class Application:
                 endpoint_command=endpoint_command,
             ))
 
+    def revise_control_signal_endpoint_binding(
+        self, binding_id: str, terminal_point_id: str, direction: str
+    ) -> ApplicationResult:
+        """Revise a Control endpoint's physical sink/direction without changing its logical identity."""
+        with self._execution_lock:
+            service = self._active_instrumentation_wiring_service()
+            command = service.create_revise_control_endpoint_binding_command(
+                binding_id, terminal_point_id, direction,
+            )
+            return self.execute(command)
+
     def add_instrumentation_wiring_records(
         self, records: tuple[Any, ...] | list[Any], *, tag_policy_inventory: Any | None = None
     ) -> ApplicationResult:
