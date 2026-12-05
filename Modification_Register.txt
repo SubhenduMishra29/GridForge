@@ -12283,3 +12283,12 @@ Additional commit-boundary correction:
   to legacy presentation.orientation. Electrical topology and equipment state
   remain unchanged.
 - Source fetched back. No tests/imports/CI/Qt GUI or save/reopen run.
+
+
+Regression coverage added — 2026-12-05:
+- Added focused GraphicsView command-boundary coverage for clockwise and
+  counter-clockwise 90-degree rotations, including wraparound at 0/360.
+- Verified source-level preservation of unrelated presentation metadata and
+  compatibility fallback from legacy presentation.orientation.
+- Added rejection coverage for non-finite current orientation and Application
+  command failure feedback. These tests have not been executed.
