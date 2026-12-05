@@ -12231,3 +12231,122 @@ Measurement boundary:
 - Source and regression-test changes only; tests, imports, Qt startup, GUI,
   runtime profiling and CI were not run.
 ======================================================================
+
+======================================================================
+
+GridForge V2 — Atomic Line/Cable Simple Wire branch replacement (partial)
+Date: 2026-12-03
+Issue: #1491
+Branch: sld/atomic-line-cable-branch-replacement
+
+Correction implemented (Application/DraftNetwork boundary):
+- Added ReplaceDraftConnectionWithBranchCommand with captured document ID,
+  DraftNetwork snapshot identity and revision, selected connection identity,
+  canonical DraftEquipment payload and exactly two replacement leads.
+- Registered a dedicated DraftCommandHandlers operation. It accepts only a
+  selected Simple Wire and modeled Line/Cable equipment with canonical FROM/TO
+  terminal contract and endpoint mapping.
+- Requires explicit FROM/TO required-connection cardinality and verifies
+  source→FROM and TO→target direction without deriving electrical endpoints
+  from route coordinates.
+- Requires the replacement equipment presentation payload to retain the
+  selected connection ID, original route and presentation layer; both new
+  leads retain the original layer.
+- Builds a candidate DraftNetwork, removes the original wire, adds the branch
+  equipment and both leads, and validates the full candidate graph before
+  mutating the live draft. A single immutable transaction snapshot is used
+  for rollback/undo.
+- Rejects stale snapshot/revision, wrong connection kind, non-Line/Cable
+  equipment, invalid terminal mappings, missing presentation snapshot,
+  mismatched endpoints, duplicate lead IDs and invalid candidate topology.
+
+Remaining before acceptance:
+- Latest exact-head CI run 47116680746 exposed a real undo defect: the
+  replacement inverse now removes only its own newly-created leads/equipment
+  before restoring the original immutable DraftNetwork snapshot. The inverse
+  is registered before mutation so partial transaction failure is reversible.
+- A subsequent exact-head run exposed a second fixture-only boundary issue:
+  activating a new test project advances its lifecycle generation. The test
+  helper now aligns its detached DraftNetwork fixture to that active generation
+  before installing it; production generation fencing remains unchanged.
+- Corrected the DraftNetwork commit regression fixtures and runtime engineering
+  smoke to capture/pass the active SLD document ID, rather than weakening the
+  Application document-scope contract. Added the two missing breaker fixtures
+  referenced by the layered-wire endpoint test.
+- Preserved the CreationDraft's configured orientation when handing a Line or
+  Cable replacement gesture to the interaction tool; the preview and branch
+  terminal anchors now use the same user-selected rotation.
+- Corrected the canvas palette-drag integration: Line/Cable Shift insertion
+  preflight and release now use BranchReplacementTool and fence against the
+  exact draft_connection_id; breaker/CT insertion remains Core-ID based.
+  The palette handler requires the explicit Shift insertion-intent flag before
+  starting an insertion interaction. Added canvas routing, identity-fence and
+  Shift-gating regression source.
+- Added the explicit generic BR icon glyph for the internal branch-replacement
+  interaction; it is not an equipment symbol or palette item.
+- Fixed canonical SLD migration validation for optional symbol-family, standard,
+  variant and standard-reference identity fields: explicit null remains valid,
+  while non-null values must still be non-empty strings.
+- Kept Core/SLD association validation focused on electrical endpoint identity:
+  optional terminal_point_id anchors are presentation references and no longer
+  cause a false Core Simple-Wire mismatch during save/reopen validation.
+- Corrected the SLD endpoint persistence contract to accept the optional
+  canonical terminal_point_id already defined by SLDEndpoint. SLD connection
+  undo now permits a previously unresolved presentation anchor to be enriched
+  after creation, while retaining exact node, endpoint identity, route, layer
+  and explicitly captured terminal-point checks.
+- Canonicalized nested DraftEquipment creation-contract, conditional-requirement,
+  engineering and presentation payloads recursively. This removes tuple/list
+  drift when immutable command payloads are thawed and reconstructed, preserving
+  exact active-graph comparisons and stable save/commit serialization.
+- Test commit helpers now submit the exact serialized graph returned by
+  Application.read_draft_network_snapshot(document_id), rather than reusing a
+  caller-owned draft object after installation. The Core-identity-collision
+  fixture now creates its collision after activating the target project so the
+  test actually checks the same active Network that commit will mutate.
+- Added Application-handler regressions proving both Line and Cable replacements
+  reject missing required engineering values before registering an undo action
+  or mutating the original Simple Wire.
+- Extended the branch replacement command with the captured complete authored
+  DraftNetwork graph. The handler now permits a higher monotonic revision only
+  when the graph (equipment engineering data, terminal contracts, endpoint
+  identities, route and layer) exactly matches the captured state. This makes
+  command-history redo safe after undo while still rejecting intervening edits;
+  derived validation and canonical command-registry metadata are excluded.
+- Added Application-executor coverage for stale graph rejection after a real
+  DraftNetwork edit, alongside the undo/redo round-trip.
+- Added an Application-executor regression that executes Line replacement and
+  exercises command-history undo/redo against the active document-scoped draft;
+  it checks the original wire is restored and the branch is reapplied.
+- Execute the new core/application and UI pytest regressions on this exact head;
+  source presence is not evidence of passing tests.
+- Exercise both Line and Cable with full canonical creation preparation,
+  including line sequence/rating and cable length/conductor/sequence fields;
+  no guessed engineering values are permitted.
+- Add stale-revision, crossing ambiguity, occupied endpoint, second-lead
+  transaction failure, and Application executor rollback regressions.
+- Verify undo/redo, draft projection, commit to Core, and save/reopen preserve
+  both branch terminal connections and the original endpoint identities.
+- Run application startup, UI package import, Qt event-loop interaction and
+  an actual SLD authoring smoke for the Shift/insertion-intent gesture,
+  preview, successful commit and Escape cancellation.
+- Review the full diff for architecture compliance, imports/exports, Qt
+  abstraction use, and unintended changes before requesting review.
+- Issue #1491 remains OPEN; PR #1494 remains draft and unmerged.
+
+Verification status (2026-12-03):
+- GitHub Actions run 47122546048: focused DraftNetwork-to-Core commit boundary
+  suite PASS, 24 tests. This included branch replacement Line/Cable handler
+  validation, Application executor undo/redo, stale graph rejection, nested
+  DraftEquipment serialization, and SLD route save/reload.
+- The same run passed source integrity/syntax, actual application startup, and
+  runtime engineering smoke. Its broader startup regression suite reported
+  25 passed and 12 failed; one failure was nullable SLD symbol-reference
+  migration validation and has since been corrected. The other 11 failures
+  are in transient-stability tests outside this SLD scope.
+- Follow-up run 47122973122 is testing the nullable symbol-reference correction;
+  startup job remains in progress at the time of this register update.
+- No local test run or actual Qt palette-drag → preview → branch commit/cancel
+  runtime acceptance has been performed. UI test source is present but remains
+  to be verified in CI.
+- PR #1494 remains draft and unmerged; issue #1491 remains OPEN.
