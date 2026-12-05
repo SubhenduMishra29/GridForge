@@ -30,6 +30,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
+from core.model.endpoint_reference import is_canonical_bus_attachment_id
 from ui.core.qt import (
     QBrush,
     QGraphicsItem,
@@ -154,14 +155,11 @@ class BusItem(BaseItem):
         self.setRotation(float(angle_deg))
 
     def attachment_position(self, attachment_id: str) -> QPointF:
-        if not isinstance(attachment_id, str) or not attachment_id:
-            raise ValueError("attachment_id must be a non-empty string")
-        try:
-            index = int(attachment_id.rsplit("-", 1)[1])
-        except (ValueError, IndexError) as exc:
-            raise ValueError("attachment_id must use the canonical 'attachment-N' form") from exc
-        if index < 0:
-            raise ValueError("attachment index must be non-negative")
+        if not is_canonical_bus_attachment_id(attachment_id):
+            raise ValueError(
+                "attachment_id must use the canonical non-negative 'attachment-N' form"
+            )
+        index = int(attachment_id.removeprefix("attachment-"))
         if index >= self._attachment_count:
             raise ValueError(f"attachment index {index} is outside the configured range")
         span = self._end - self._start
