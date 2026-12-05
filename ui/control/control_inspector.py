@@ -325,6 +325,7 @@ class ControlInspector(QWidget):
             raise TypeError("navigator must expose locate_control_component().")
         self._instrumentation_navigator = navigator
         self._update_locate_wiring_state()
+        self.refresh_wiring_provenance(self._selected_id)
 
     def _update_locate_wiring_state(self) -> None:
         enabled = self._instrumentation_navigator is not None and self._selected_id is not None
@@ -354,6 +355,28 @@ class ControlInspector(QWidget):
             endpoint_ids=(component_id,),
         ):
             self._wiring_provenance.addItem(line)
+        navigator = self._instrumentation_navigator
+        targets_reader = getattr(navigator, "endpoint_reconciliation_targets", None)
+        if callable(targets_reader):
+            try:
+                targets = tuple(
+                    item for item in targets_reader()
+                    if item.get("endpoint_kind") == "CONTROL_INPUT"
+                    and item.get("endpoint_id") == component_id
+                )
+            except Exception as exc:
+                self._wiring_provenance.addItem(
+                    f"Endpoint reconciliation unavailable: {type(exc).__name__}: {exc}"
+                )
+            else:
+                for item in targets:
+                    status = str(item.get("route_status", "UNKNOWN")).upper()
+                    diagnostics = "; ".join(item.get("diagnostics", ()))
+                    self._wiring_provenance.addItem(
+                        f"{status} | signal {item.get('signal_id')} | "
+                        f"binding {item.get('binding_id')} | input {item.get('port')}"
+                        + (f" | {diagnostics}" if diagnostics else "")
+                    )
 
     def _refresh_signal_mapping_lists(self, read_model: Any, component: Any | None) -> None:
         self._signal_sources.clear()

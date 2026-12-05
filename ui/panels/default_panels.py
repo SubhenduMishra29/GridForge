@@ -11,8 +11,13 @@ import logging
 from typing import Any
 
 from core.application.errors import ExecutionError
+from core.application.control_signal_mapping import (
+    ControlSignalBinding, ControlSignalDestination, ControlSignalMapping, ControlSignalSource,
+)
 from core.model.instrument_wiring import (
     CarrierKind, CableAssembly, CableCore, PanelWire, PhysicalConnectionHop,
+    SignalCarrierBinding, SignalDefinition, SignalKind,
+    SignalEndpointBinding, SignalEndpointKind, SignalEndpointReference,
     TerminalBlock, TerminalPoint, WiringConductorRole, WiringTerminalReference,
 )
 
@@ -1087,6 +1092,369 @@ class PropertiesPanelWidget(QWidget):
             result, f"Panel wire {tag.strip()} route ({len(path)} terminals)"
         )
 
+    def _add_instrumentation_signal_definition(
+        self, controller: Any, channel_id: str, description: str,
+    ) -> None:
+        """Create one logical signal from an explicitly sourced MeasurementChannel."""
+        try:
+            channel_id = channel_id.strip()
+            description = description.strip()
+            if not channel_id or not description:
+                raise ValueError("MeasurementChannel and signal description are required.")
+            application = controller.application
+            configurations = tuple(application.read_measurement_channel_configurations())
+            matches = tuple(item for item in configurations if item.channel_id == channel_id)
+            if len(matches) != 1:
+                raise ValueError("Selected MeasurementChannel is missing or ambiguous.")
+            channel = matches[0]
+            signal_kinds = {
+                "CURRENT": SignalKind.CURRENT,
+                "VOLTAGE": SignalKind.VOLTAGE,
+                "DIGITAL": SignalKind.DIGITAL,
+                "TEMPERATURE": SignalKind.TEMPERATURE,
+            }
+            kind = signal_kinds.get(str(channel.signal_type).strip().upper())
+            if kind is None:
+                raise ValueError(
+                    f"MeasurementChannel type {channel.signal_type!r} has no supported "
+                    "instrumentation SignalKind mapping; no signal was created."
+                )
+            source = channel.source_terminal_reference
+            if (
+                not isinstance(channel.source_id, str) or not channel.source_id.strip()
+                or not isinstance(source, Mapping)
+                or str(source.get("kind", "")).casefold() != "terminal"
+                or source.get("object_id") != channel.source_id
+                or not isinstance(source.get("terminal_role"), str)
+                or not str(source.get("terminal_role")).strip()
+            ):
+                raise ValueError(
+                    "MeasurementChannel must declare one canonical source equipment and terminal."
+                )
+            inventory = application.read_instrumentation_wiring()
+            if any(item.get("measurement_channel_id") == channel_id for item in inventory.signals):
+                raise ValueError(
+                    f"MeasurementChannel {channel_id!r} is already assigned to an instrumentation signal."
+                )
+            tag, tag_policy_inventory = application.allocate_instrumentation_wiring_tag("SIGNAL")
+            record = SignalDefinition(
+                id=f"signal-{uuid4().hex}",
+                tag=tag,
+                description=description,
+                kind=kind,
+                unit=channel.unit,
+                phase=channel.phase,
+                measurement_channel_id=channel_id,
+            )
+            result = application.add_instrumentation_wiring_record(
+                record, tag_policy_inventory=tag_policy_inventory,
+            )
+        except (AttributeError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Signal creation rejected: {exc}")
+            return
+        self._apply_instrumentation_wiring_result(result, f"Signal {tag} creation")
+
+    def _bind_instrumentation_signal_carrier(
+        self, controller: Any, signal_id: str, carrier_kind: str,
+        carrier_id: str, direction: str,
+    ) -> None:
+        """Bind an existing signal to one existing physical carrier by stable IDs."""
+        try:
+            inventory = controller.application.read_instrumentation_wiring()
+            signals = tuple(item for item in inventory.signals if item.get("id") == signal_id)
+            if len(signals) != 1:
+                raise ValueError("Selected signal is missing or ambiguous.")
+            kind = CarrierKind(carrier_kind)
+            if kind is CarrierKind.CABLE_CORE:
+                carriers = tuple(item for item in inventory.cores if item.get("id") == carrier_id)
+            elif kind is CarrierKind.PANEL_WIRE:
+                carriers = tuple(item for item in inventory.panel_wires if item.get("id") == carrier_id)
+            else:
+                raise ValueError("Only physical cable cores and panel wires can carry this route.")
+            if len(carriers) != 1:
+                raise ValueError("Selected physical carrier is missing or ambiguous.")
+            if carriers[0].get("lifecycle_status", "PLANNED") not in {"PLANNED", "INSTALLED"}:
+                raise ValueError("Retired or replaced carriers cannot receive new signal bindings.")
+            if any(
+                item.get("signal_id") == signal_id
+                and item.get("carrier_kind") == kind.value
+                and item.get("carrier_id") == carrier_id
+                for item in inventory.signal_bindings
+            ):
+                raise ValueError("This signal is already bound to the selected physical carrier.")
+            record = SignalCarrierBinding(
+                id=f"signal-carrier-binding-{uuid4().hex}",
+                signal_id=signal_id,
+                carrier_kind=kind,
+                carrier_id=carrier_id,
+                direction=direction,
+            )
+            result = controller.application.add_instrumentation_wiring_record(record)
+        except (AttributeError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Signal/carrier binding rejected: {exc}")
+            return
+        self._apply_instrumentation_wiring_result(
+            result, f"Signal {signal_id} to {carrier_id} binding"
+        )
+
+    def _bind_signal_to_protection_input(
+        self, controller: Any, signal_id: str, protection_binding_id: str,
+        terminal_point_id: str, direction: str,
+    ) -> None:
+        """Persist an exact Protection RelayInput endpoint and physical sink terminal."""
+        try:
+            application = controller.application
+            inventory = application.read_instrumentation_wiring()
+            signals = tuple(item for item in inventory.signals if item.get("id") == signal_id)
+            if len(signals) != 1:
+                raise ValueError("Selected logical signal is missing or ambiguous.")
+            protection_bindings = tuple(
+                item for item in application.read_protection_measurement_bindings()
+                if item.binding_id == protection_binding_id
+            )
+            if len(protection_bindings) != 1:
+                raise ValueError("Selected Protection measurement binding is missing or ambiguous.")
+            protection_binding = protection_bindings[0]
+            points = tuple(
+                item for item in inventory.terminal_points
+                if item.get("id") == terminal_point_id
+                and item.get("lifecycle_status", "PLANNED") in {"PLANNED", "INSTALLED"}
+            )
+            if len(points) != 1:
+                raise ValueError("Selected physical sink terminal is missing, ambiguous or inactive.")
+            point = points[0]
+            blocks = tuple(
+                item for item in inventory.terminal_blocks
+                if item.get("id") == point.get("terminal_block_id")
+                and item.get("lifecycle_status", "PLANNED") in {"PLANNED", "INSTALLED"}
+            )
+            if len(blocks) != 1:
+                raise ValueError("Sink terminal must belong to one active terminal block.")
+            terminal = WiringTerminalReference(
+                equipment_id=str(point["terminal_block_id"]),
+                terminal_role=str(point["terminal_number"]),
+                designation=str(point["designation"]),
+                terminal_point_id=str(point["id"]),
+            )
+            endpoint = SignalEndpointReference(
+                kind=SignalEndpointKind.PROTECTION_INPUT,
+                endpoint_id=str(protection_binding.binding_id),
+                owner_id=str(protection_binding.protection_element_id),
+                port=str(protection_binding.relay_input_id),
+                physical_terminal=terminal,
+            )
+            if any(
+                item.get("endpoint", {}).get("kind") == endpoint.kind.value
+                and item.get("endpoint", {}).get("owner_id") == endpoint.owner_id
+                and item.get("endpoint", {}).get("port") == endpoint.port
+                and (
+                    endpoint.kind is SignalEndpointKind.PROTECTION_INPUT
+                    or item.get("endpoint", {}).get("endpoint_id") == endpoint.endpoint_id
+                )
+                for item in inventory.endpoint_bindings
+            ):
+                raise ValueError("This Protection input already has a persisted logical signal endpoint.")
+            record = SignalEndpointBinding(
+                id=f"signal-endpoint-binding-{uuid4().hex}",
+                signal_id=signal_id,
+                endpoint=endpoint,
+                direction=direction,
+            )
+            result = application.add_instrumentation_wiring_record(record)
+        except (AttributeError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Protection endpoint binding rejected: {exc}")
+            return
+        self._apply_instrumentation_wiring_result(
+            result, f"Signal {signal_id} to Protection input {protection_binding_id} binding"
+        )
+
+    def _bind_signal_to_control_input(
+        self, controller: Any, signal_id: str, control_id: str,
+        component_id: str, input_name: str, terminal_point_id: str,
+        direction: str,
+    ) -> None:
+        """Create the canonical Control mapping and exact physical endpoint binding."""
+        try:
+            application = controller.application
+            inventory = application.read_instrumentation_wiring()
+            signals = tuple(item for item in inventory.signals if item.get("id") == signal_id)
+            if len(signals) != 1:
+                raise ValueError("Selected logical signal is missing or ambiguous.")
+            signal = signals[0]
+            channel_id = str(signal.get("measurement_channel_id") or "")
+            if not channel_id:
+                raise ValueError("Logical signal has no canonical MeasurementChannel association.")
+            control_read = application.read_control()
+            action_matches = tuple(
+                item for item in control_read.action_bindings
+                if item.control_id == control_id
+            )
+            if len(action_matches) != 1:
+                raise ValueError("Selected Control action identity is missing or ambiguous.")
+            components = tuple(
+                item for item in control_read.components
+                if item.component_id == component_id
+            )
+            if len(components) != 1 or input_name not in components[0].inputs:
+                raise ValueError("Selected Control component/input is missing or ambiguous.")
+            component = components[0]
+            input_type_name = str(component.input_signal_types.get(input_name, "")).strip()
+            signal_kind = str(signal.get("kind", "")).strip().upper()
+            source_types = {
+                "CURRENT": float, "VOLTAGE": float, "TEMPERATURE": float,
+                "DIGITAL": bool,
+            }
+            source_type = source_types.get(signal_kind)
+            if source_type is None:
+                raise ValueError(
+                    f"Signal kind {signal_kind!r} has no declared Control source value type."
+                )
+            if input_type_name != source_type.__name__:
+                raise TypeError(
+                    f"Signal kind {signal_kind!r} resolves to {source_type.__name__}, but "
+                    f"Control input {component_id}.{input_name} requires {input_type_name!r}; "
+                    "no implicit conversion is allowed."
+                )
+            destination = ControlSignalDestination(
+                control_id=control_id,
+                component_id=component_id,
+                input_name=input_name,
+            )
+            source = ControlSignalSource(
+                domain="measurement",
+                element_type="measurement_channel",
+                object_id=channel_id,
+                signal="value",
+                expected_type=source_type,
+            )
+            current_mapping = application.control_signal_mapping or ControlSignalMapping()
+            if any(item.destination == destination for item in current_mapping.bindings):
+                raise ValueError("Selected Control input already has a canonical signal mapping.")
+            next_mapping = ControlSignalMapping(
+                bindings=current_mapping.bindings + (ControlSignalBinding(source, destination),)
+            )
+            points = tuple(
+                item for item in inventory.terminal_points
+                if item.get("id") == terminal_point_id
+                and item.get("lifecycle_status", "PLANNED") in {"PLANNED", "INSTALLED"}
+            )
+            if len(points) != 1:
+                raise ValueError("Selected physical sink terminal is missing, ambiguous or inactive.")
+            point = points[0]
+            blocks = tuple(
+                item for item in inventory.terminal_blocks
+                if item.get("id") == point.get("terminal_block_id")
+                and item.get("lifecycle_status", "PLANNED") in {"PLANNED", "INSTALLED"}
+            )
+            if len(blocks) != 1:
+                raise ValueError("Sink terminal must belong to one active terminal block.")
+            endpoint = SignalEndpointReference(
+                kind=SignalEndpointKind.CONTROL_INPUT,
+                endpoint_id=component_id,
+                owner_id=control_id,
+                port=input_name,
+                physical_terminal=WiringTerminalReference(
+                    equipment_id=str(point["terminal_block_id"]),
+                    terminal_role=str(point["terminal_number"]),
+                    designation=str(point["designation"]),
+                    terminal_point_id=str(point["id"]),
+                ),
+            )
+            if any(
+                item.get("endpoint", {}).get("kind") == endpoint.kind.value
+                and item.get("endpoint", {}).get("owner_id") == endpoint.owner_id
+                and item.get("endpoint", {}).get("port") == endpoint.port
+                and (
+                    endpoint.kind is SignalEndpointKind.PROTECTION_INPUT
+                    or item.get("endpoint", {}).get("endpoint_id") == endpoint.endpoint_id
+                )
+                for item in inventory.endpoint_bindings
+            ):
+                raise ValueError("This Control input already has a persisted logical signal endpoint.")
+            endpoint_record = SignalEndpointBinding(
+                id=f"signal-endpoint-binding-{uuid4().hex}",
+                signal_id=signal_id,
+                endpoint=endpoint,
+                direction=direction,
+            )
+            endpoint_result = application.add_control_signal_endpoint_binding(
+                next_mapping, endpoint_record,
+            )
+            if not bool(getattr(endpoint_result, "success", False)):
+                raise RuntimeError(
+                    str(getattr(endpoint_result, "message", "Atomic Control endpoint binding was rejected."))
+                )
+        except (AttributeError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Control endpoint binding rejected: {exc}")
+            return
+        self._apply_instrumentation_wiring_result(
+            endpoint_result, f"Signal {signal_id} to Control input {component_id}.{input_name} binding"
+        )
+
+    def _revise_control_signal_endpoint_binding(
+        self, controller: Any, binding_id: str, terminal_point_id: str, direction: str,
+    ) -> None:
+        """Revise a Control endpoint's physical sink/direction through Application."""
+        try:
+            result = controller.application.revise_control_signal_endpoint_binding(
+                binding_id.strip(), terminal_point_id.strip(), direction,
+            )
+        except (AttributeError, RuntimeError, TypeError, ValueError, KeyError) as exc:
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Control endpoint revision rejected: {exc}")
+            return
+        self._apply_instrumentation_wiring_result(
+            result, f"Revised Control endpoint binding {binding_id.strip()}"
+        )
+
+    def _remove_control_signal_endpoint_binding(self, controller: Any, binding_id: str) -> None:
+        """Remove a Control endpoint and its matching canonical mapping atomically."""
+        try:
+            result = controller.application.remove_control_signal_endpoint_binding(
+                binding_id.strip(),
+            )
+        except (AttributeError, RuntimeError, TypeError, ValueError, KeyError) as exc:
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Control endpoint removal rejected: {exc}")
+            return
+        self._apply_instrumentation_wiring_result(
+            result, f"Removed Control endpoint and mapping {binding_id.strip()}"
+        )
+
+    def _revise_protection_signal_endpoint_binding(
+        self, controller: Any, binding_id: str, terminal_point_id: str, direction: str,
+    ) -> None:
+        """Revise only the physical sink of an exact Protection endpoint."""
+        try:
+            result = controller.application.revise_protection_signal_endpoint_binding(
+                binding_id.strip(), terminal_point_id.strip(), direction,
+            )
+        except (AttributeError, RuntimeError, TypeError, ValueError, KeyError) as exc:
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Protection endpoint revision rejected: {exc}")
+            return
+        self._apply_instrumentation_wiring_result(
+            result, f"Revised Protection endpoint binding {binding_id.strip()}"
+        )
+
+    def _remove_protection_signal_endpoint_binding(self, controller: Any, binding_id: str) -> None:
+        """Remove a physical Protection endpoint while retaining its source binding."""
+        try:
+            result = controller.application.remove_protection_signal_endpoint_binding(
+                binding_id.strip(),
+            )
+        except (AttributeError, RuntimeError, TypeError, ValueError, KeyError) as exc:
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Protection endpoint removal rejected: {exc}")
+            return
+        self._apply_instrumentation_wiring_result(
+            result, f"Removed Protection physical endpoint {binding_id.strip()}"
+        )
+
     def _remove_signal_carrier_binding(self, controller: Any, binding_id: str) -> None:
         """Remove a selected carrier binding only by explicit user action."""
         try:
@@ -1327,6 +1695,42 @@ class PropertiesPanelWidget(QWidget):
         )
         layout.addRow(add_jumper)
 
+        # Logical signal identity is created only from an existing configured
+        # MeasurementChannel. The physical source terminal and channel type,
+        # phase and unit are copied exactly; no ratio or unit conversion occurs.
+        layout.addRow(QLabel("Create logical signal from MeasurementChannel", self))
+        channel_selector = QComboBox(self)
+        channel_selector.setObjectName("InstrumentationSignalChannelSelector")
+        channel_description = QLineEdit("", self)
+        try:
+            channel_configurations = controller.application.read_measurement_channel_configurations()
+        except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
+            channel_configurations = ()
+            channel_selector.addItem(f"MeasurementChannel configuration unavailable: {exc}", None)
+        for channel in channel_configurations:
+            source_label = str(channel.source_id or "source not configured")
+            channel_selector.addItem(
+                f"{channel.name or channel.channel_id} / {channel.channel_id} — "
+                f"{channel.signal_type} · {channel.phase} · {channel.unit} · {source_label}",
+                channel.channel_id,
+            )
+        if channel_selector.count() == 0:
+            channel_selector.addItem("No configured MeasurementChannels", None)
+        layout.addRow("MeasurementChannel", channel_selector)
+        layout.addRow(QLabel("Signal tag is allocated by the active project tag policy.", self))
+        layout.addRow("Signal description", channel_description)
+        add_signal = QPushButton("Create Signal Definition", self)
+        add_signal.setObjectName("CreateInstrumentationSignalDefinition")
+        add_signal.setEnabled(channel_selector.currentData() is not None)
+        add_signal.clicked.connect(
+            lambda _=False, ch=channel_selector, desc=channel_description:
+            self._add_instrumentation_signal_definition(
+                controller, str(ch.currentData() or ""), desc.text(),
+            )
+        )
+        layout.addRow(add_signal)
+
+
         layout.addRow(QLabel("Revise an existing physical carrier route", self))
         revise_kind = QComboBox(self)
         revise_kind.addItem("Cable core", CarrierKind.CABLE_CORE.value)
@@ -1458,6 +1862,451 @@ class PropertiesPanelWidget(QWidget):
         remove_binding.clicked.connect(remove_selected_binding)
         layout.addRow("Signal carrier bindings (explicit reconciliation)", binding_selector)
         layout.addRow(remove_binding)
+
+        signal_to_carrier = QComboBox(self)
+        signal_to_carrier.setObjectName("InstrumentationSignalForCarrierSelector")
+        try:
+            signal_inventory = controller.application.read_instrumentation_wiring()
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            signal_inventory = None
+        if signal_inventory is not None:
+            for signal in signal_inventory.signals:
+                signal_to_carrier.addItem(
+                    f"{signal.get('tag', signal.get('id'))} / {signal.get('id')} — "
+                    f"{signal.get('description', '')}", signal.get("id")
+                )
+        if signal_to_carrier.count() == 0:
+            signal_to_carrier.addItem("No logical signal definitions", None)
+        carrier_direction = QComboBox(self)
+        carrier_direction.setObjectName("InstrumentationCarrierDirection")
+        for direction in ("SOURCE_TO_SINK", "SINK_TO_SOURCE", "BIDIRECTIONAL"):
+            carrier_direction.addItem(direction, direction)
+        bind_signal = QPushButton("Bind Signal to Selected Physical Carrier", self)
+        bind_signal.setObjectName("BindInstrumentationSignalCarrier")
+        bind_signal.setEnabled(
+            signal_to_carrier.currentData() is not None and revise_id.currentData() is not None
+        )
+        def refresh_signal_binding_enabled(_index: int = 0) -> None:
+            bind_signal.setEnabled(
+                signal_to_carrier.currentData() is not None
+                and revise_id.currentData() is not None
+            )
+        signal_to_carrier.currentIndexChanged.connect(refresh_signal_binding_enabled)
+        revise_id.currentIndexChanged.connect(refresh_signal_binding_enabled)
+        revise_kind.currentIndexChanged.connect(refresh_signal_binding_enabled)
+        bind_signal.clicked.connect(
+            lambda _=False, signal=signal_to_carrier, kind=revise_kind,
+            carrier=revise_id, direction=carrier_direction:
+            self._bind_instrumentation_signal_carrier(
+                controller, str(signal.currentData() or ""),
+                str(kind.currentData() or ""), str(carrier.currentData() or ""),
+                str(direction.currentData() or ""),
+            )
+        )
+        layout.addRow("Logical signal", signal_to_carrier)
+        layout.addRow("Carrier direction", carrier_direction)
+        layout.addRow(bind_signal)
+
+        # A Protection consumer is selected from the active project binding
+        # authority; the physical sink is independently selected from the
+        # canonical terminal-point inventory.
+        layout.addRow(QLabel("Bind logical signal to Protection input", self))
+        protection_signal = QComboBox(self)
+        protection_signal.setObjectName("ProtectionEndpointSignalSelector")
+        for signal in (() if signal_inventory is None else signal_inventory.signals):
+            protection_signal.addItem(
+                f"{signal.get('tag', signal.get('id'))} / {signal.get('id')}",
+                signal.get("id"),
+            )
+        if protection_signal.count() == 0:
+            protection_signal.addItem("No logical signal definitions", None)
+        protection_input = QComboBox(self)
+        protection_input.setObjectName("ProtectionMeasurementBindingSelector")
+        try:
+            protection_bindings = controller.application.read_protection_measurement_bindings()
+        except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
+            protection_bindings = ()
+            protection_input.addItem(f"Protection input inventory unavailable: {exc}", None)
+        for item in protection_bindings:
+            protection_input.addItem(
+                f"{item.protection_element_id} / {item.relay_input_id} "
+                f"· channel {item.channel_id} · binding {item.binding_id}",
+                item.binding_id,
+            )
+        if protection_input.count() == 0:
+            protection_input.addItem("No configured Protection measurement inputs", None)
+        protection_sink = QComboBox(self)
+        protection_sink.setObjectName("ProtectionPhysicalSinkTerminalSelector")
+        if signal_inventory is not None:
+            blocks_by_id = {str(item.get("id")): item for item in signal_inventory.terminal_blocks}
+            for point in signal_inventory.terminal_points:
+                if point.get("lifecycle_status", "PLANNED") not in {"PLANNED", "INSTALLED"}:
+                    continue
+                block = blocks_by_id.get(str(point.get("terminal_block_id")), {})
+                if block.get("lifecycle_status", "PLANNED") not in {"PLANNED", "INSTALLED"}:
+                    continue
+                protection_sink.addItem(
+                    f"{block.get('tag', block.get('id'))} / {point.get('terminal_number')} "
+                    f"({point.get('designation')}) · {point.get('id')}",
+                    point.get("id"),
+                )
+        if protection_sink.count() == 0:
+            protection_sink.addItem("No active terminal points", None)
+        protection_direction = QComboBox(self)
+        protection_direction.setObjectName("ProtectionEndpointDirection")
+        for direction in ("SOURCE_TO_SINK", "SINK_TO_SOURCE", "BIDIRECTIONAL"):
+            protection_direction.addItem(direction, direction)
+        bind_protection_endpoint = QPushButton("Create Protection Signal Endpoint Binding", self)
+        bind_protection_endpoint.setObjectName("CreateProtectionSignalEndpointBinding")
+        bind_protection_endpoint.setEnabled(
+            protection_signal.currentData() is not None
+            and protection_input.currentData() is not None
+            and protection_sink.currentData() is not None
+        )
+        def refresh_protection_endpoint_enabled(_index: int = 0) -> None:
+            bind_protection_endpoint.setEnabled(
+                protection_signal.currentData() is not None
+                and protection_input.currentData() is not None
+                and protection_sink.currentData() is not None
+            )
+        protection_signal.currentIndexChanged.connect(refresh_protection_endpoint_enabled)
+        protection_input.currentIndexChanged.connect(refresh_protection_endpoint_enabled)
+        protection_sink.currentIndexChanged.connect(refresh_protection_endpoint_enabled)
+        bind_protection_endpoint.clicked.connect(
+            lambda _=False, signal=protection_signal, consumer=protection_input,
+            sink=protection_sink, direction=protection_direction:
+            self._bind_signal_to_protection_input(
+                controller, str(signal.currentData() or ""),
+                str(consumer.currentData() or ""), str(sink.currentData() or ""),
+                str(direction.currentData() or ""),
+            )
+        )
+        layout.addRow("Logical signal", protection_signal)
+        layout.addRow("Configured Protection input", protection_input)
+        layout.addRow("Physical sink terminal", protection_sink)
+        layout.addRow("Signal direction", protection_direction)
+        layout.addRow(bind_protection_endpoint)
+
+        # Control destinations come only from the active Control read model:
+        # action identity, component identity and declared input name.
+        layout.addRow(QLabel("Bind logical signal to Control input", self))
+        control_signal = QComboBox(self)
+        control_signal.setObjectName("ControlEndpointSignalSelector")
+        for signal in (() if signal_inventory is None else signal_inventory.signals):
+            control_signal.addItem(
+                f"{signal.get('tag', signal.get('id'))} / {signal.get('id')}",
+                signal.get("id"),
+            )
+        if control_signal.count() == 0:
+            control_signal.addItem("No logical signal definitions", None)
+        control_action = QComboBox(self)
+        control_action.setObjectName("ControlEndpointActionSelector")
+        control_component = QComboBox(self)
+        control_component.setObjectName("ControlEndpointComponentSelector")
+        control_input = QComboBox(self)
+        control_input.setObjectName("ControlEndpointInputSelector")
+        control_control_read = None
+        try:
+            control_control_read = controller.application.read_control()
+        except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
+            control_action.addItem(f"Control read model unavailable: {exc}", None)
+        if control_control_read is not None:
+            for action in control_control_read.action_bindings:
+                control_action.addItem(
+                    f"{action.control_id} · {action.target_type}/{action.target_id} · {action.action}",
+                    action.control_id,
+                )
+        if control_action.count() == 0:
+            control_action.addItem("No configured Control action bindings", None)
+        control_components = () if control_control_read is None else control_control_read.components
+        for component in control_components:
+            control_component.addItem(
+                f"{component.component_type} / {component.component_id}",
+                component.component_id,
+            )
+        if control_component.count() == 0:
+            control_component.addItem("No Control components", None)
+        def populate_control_inputs(_index: int = 0) -> None:
+            control_input.clear()
+            selected_component = str(control_component.currentData() or "")
+            selected = tuple(item for item in control_components if item.component_id == selected_component)
+            if len(selected) == 1:
+                for name in selected[0].inputs:
+                    value_type = selected[0].input_signal_types.get(name, "unknown")
+                    control_input.addItem(f"{name} · {value_type}", name)
+            if control_input.count() == 0:
+                control_input.addItem("No declared inputs for selected component", None)
+        control_component.currentIndexChanged.connect(populate_control_inputs)
+        populate_control_inputs()
+        control_sink = QComboBox(self)
+        control_sink.setObjectName("ControlPhysicalSinkTerminalSelector")
+        if signal_inventory is not None:
+            blocks_by_id = {str(item.get("id")): item for item in signal_inventory.terminal_blocks}
+            for point in signal_inventory.terminal_points:
+                if point.get("lifecycle_status", "PLANNED") not in {"PLANNED", "INSTALLED"}:
+                    continue
+                block = blocks_by_id.get(str(point.get("terminal_block_id")), {})
+                if block.get("lifecycle_status", "PLANNED") not in {"PLANNED", "INSTALLED"}:
+                    continue
+                control_sink.addItem(
+                    f"{block.get('tag', block.get('id'))} / {point.get('terminal_number')} "
+                    f"({point.get('designation')}) · {point.get('id')}",
+                    point.get("id"),
+                )
+        if control_sink.count() == 0:
+            control_sink.addItem("No active terminal points", None)
+        control_direction = QComboBox(self)
+        control_direction.setObjectName("ControlEndpointDirection")
+        for direction in ("SOURCE_TO_SINK", "SINK_TO_SOURCE", "BIDIRECTIONAL"):
+            control_direction.addItem(direction, direction)
+        bind_control_endpoint = QPushButton("Create Control Signal Endpoint Binding", self)
+        bind_control_endpoint.setObjectName("CreateControlSignalEndpointBinding")
+        def refresh_control_endpoint_enabled(_index: int = 0) -> None:
+            bind_control_endpoint.setEnabled(
+                control_signal.currentData() is not None
+                and control_action.currentData() is not None
+                and control_component.currentData() is not None
+                and control_input.currentData() is not None
+                and control_sink.currentData() is not None
+            )
+        for selector in (control_signal, control_action, control_component, control_input, control_sink):
+            selector.currentIndexChanged.connect(refresh_control_endpoint_enabled)
+        refresh_control_endpoint_enabled()
+        bind_control_endpoint.clicked.connect(
+            lambda _=False, signal=control_signal, action=control_action,
+            component=control_component, input_selector=control_input,
+            sink=control_sink, direction=control_direction:
+            self._bind_signal_to_control_input(
+                controller, str(signal.currentData() or ""),
+                str(action.currentData() or ""), str(component.currentData() or ""),
+                str(input_selector.currentData() or ""), str(sink.currentData() or ""),
+                str(direction.currentData() or ""),
+            )
+        )
+        layout.addRow("Logical signal", control_signal)
+        layout.addRow("Control action identity", control_action)
+        layout.addRow("Control component", control_component)
+        layout.addRow("Declared component input", control_input)
+        layout.addRow("Physical sink terminal", control_sink)
+        layout.addRow("Signal direction", control_direction)
+        layout.addRow(bind_control_endpoint)
+
+        # Removal is available only for a persisted Control endpoint. The
+        # Application removes its exact mapping and endpoint in one transaction.
+        control_endpoint_remove = QComboBox(self)
+        control_endpoint_remove.setObjectName("ControlEndpointRemovalSelector")
+        if signal_inventory is not None:
+            for binding in signal_inventory.endpoint_bindings:
+                endpoint_data = binding.get("endpoint", {})
+                if endpoint_data.get("kind") != SignalEndpointKind.CONTROL_INPUT.value:
+                    continue
+                control_endpoint_remove.addItem(
+                    f"{endpoint_data.get('owner_id')} / {endpoint_data.get('endpoint_id')}."
+                    f"{endpoint_data.get('port')} · signal {binding.get('signal_id')} · {binding.get('id')}",
+                    binding.get("id"),
+                )
+        if control_endpoint_remove.count() == 0:
+            control_endpoint_remove.addItem("No persisted Control endpoint bindings", None)
+        remove_control_endpoint = QPushButton("Remove Control Endpoint and Mapping Atomically", self)
+        remove_control_endpoint.setObjectName("RemoveControlSignalEndpointBinding")
+        remove_control_endpoint.setEnabled(control_endpoint_remove.currentData() is not None)
+        control_endpoint_remove.currentIndexChanged.connect(
+            lambda _index=0: remove_control_endpoint.setEnabled(
+                control_endpoint_remove.currentData() is not None
+            )
+        )
+        def remove_selected_control_endpoint(_checked: bool = False) -> None:
+            binding_id = str(control_endpoint_remove.currentData() or "")
+            if not binding_id:
+                return
+            self._remove_control_signal_endpoint_binding(controller, binding_id)
+            control_endpoint_remove.clear()
+            try:
+                refreshed = controller.application.read_instrumentation_wiring()
+            except (AttributeError, RuntimeError, TypeError, ValueError):
+                refreshed = None
+            if refreshed is not None:
+                for binding in refreshed.endpoint_bindings:
+                    endpoint_data = binding.get("endpoint", {})
+                    if endpoint_data.get("kind") == SignalEndpointKind.CONTROL_INPUT.value:
+                        control_endpoint_remove.addItem(
+                            f"{endpoint_data.get('owner_id')} / {endpoint_data.get('endpoint_id')}."
+                            f"{endpoint_data.get('port')} · signal {binding.get('signal_id')} · {binding.get('id')}",
+                            binding.get("id"),
+                        )
+            if control_endpoint_remove.count() == 0:
+                control_endpoint_remove.addItem("No persisted Control endpoint bindings", None)
+            remove_control_endpoint.setEnabled(control_endpoint_remove.currentData() is not None)
+        remove_control_endpoint.clicked.connect(remove_selected_control_endpoint)
+        layout.addRow("Persisted Control endpoints", control_endpoint_remove)
+        layout.addRow(remove_control_endpoint)
+
+        control_endpoint_revision = QComboBox(self)
+        control_endpoint_revision.setObjectName("ControlEndpointRevisionSelector")
+        if signal_inventory is not None:
+            for binding in signal_inventory.endpoint_bindings:
+                endpoint_data = binding.get("endpoint", {})
+                if endpoint_data.get("kind") == SignalEndpointKind.CONTROL_INPUT.value:
+                    control_endpoint_revision.addItem(
+                        f"{endpoint_data.get('owner_id')} / {endpoint_data.get('endpoint_id')}."
+                        f"{endpoint_data.get('port')} · {binding.get('id')}",
+                        binding.get("id"),
+                    )
+        if control_endpoint_revision.count() == 0:
+            control_endpoint_revision.addItem("No Control endpoints available to revise", None)
+        replacement_sink = QComboBox(self)
+        replacement_sink.setObjectName("ControlEndpointReplacementTerminalSelector")
+        if signal_inventory is not None:
+            blocks_by_id = {str(item.get("id")): item for item in signal_inventory.terminal_blocks}
+            for point in signal_inventory.terminal_points:
+                if point.get("lifecycle_status", "PLANNED") not in {"PLANNED", "INSTALLED"}:
+                    continue
+                block = blocks_by_id.get(str(point.get("terminal_block_id")))
+                if block is None or block.get("lifecycle_status", "PLANNED") not in {"PLANNED", "INSTALLED"}:
+                    continue
+                replacement_sink.addItem(
+                    f"{block.get('tag', block.get('id'))} / {point.get('terminal_number')} "
+                    f"({point.get('designation')})",
+                    point.get("id"),
+                )
+        if replacement_sink.count() == 0:
+            replacement_sink.addItem("No active terminal points", None)
+        revised_direction = QComboBox(self)
+        revised_direction.setObjectName("ControlEndpointRevisedDirection")
+        for direction in ("SOURCE_TO_SINK", "SINK_TO_SOURCE", "BIDIRECTIONAL"):
+            revised_direction.addItem(direction, direction)
+        revise_control_endpoint = QPushButton("Revise Control Endpoint Sink / Direction", self)
+        revise_control_endpoint.setObjectName("ReviseControlSignalEndpointBinding")
+        revise_control_endpoint.setEnabled(
+            control_endpoint_revision.currentData() is not None
+            and replacement_sink.currentData() is not None
+        )
+        def refresh_control_endpoint_revision(_index: int = 0) -> None:
+            revise_control_endpoint.setEnabled(
+                control_endpoint_revision.currentData() is not None
+                and replacement_sink.currentData() is not None
+            )
+        control_endpoint_revision.currentIndexChanged.connect(refresh_control_endpoint_revision)
+        replacement_sink.currentIndexChanged.connect(refresh_control_endpoint_revision)
+        revise_control_endpoint.clicked.connect(
+            lambda _=False, binding=control_endpoint_revision, sink=replacement_sink,
+            direction=revised_direction:
+            self._revise_control_signal_endpoint_binding(
+                controller, str(binding.currentData() or ""),
+                str(sink.currentData() or ""), str(direction.currentData() or ""),
+            )
+        )
+        layout.addRow("Control endpoint to revise", control_endpoint_revision)
+        layout.addRow("Replacement physical sink terminal", replacement_sink)
+        layout.addRow("Revised signal direction", revised_direction)
+        layout.addRow(revise_control_endpoint)
+
+        # Protection endpoint lifecycle controls are backed by exact active
+        # ProtectionMeasurementBinding identities; endpoint ID is never free text.
+        protection_endpoint_rows = []
+        try:
+            active_protection_bindings = controller.application.read_protection_measurement_bindings()
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            active_protection_bindings = ()
+        active_protection_keys = {
+            (item.protection_element_id, item.binding_id, item.relay_input_id)
+            for item in active_protection_bindings
+        }
+        if signal_inventory is not None:
+            for binding in signal_inventory.endpoint_bindings:
+                endpoint_data = binding.get("endpoint", {})
+                if endpoint_data.get("kind") != SignalEndpointKind.PROTECTION_INPUT.value:
+                    continue
+                key = (
+                    str(endpoint_data.get("owner_id", "")),
+                    str(endpoint_data.get("endpoint_id", "")),
+                    str(endpoint_data.get("port", "")),
+                )
+                if key in active_protection_keys:
+                    protection_endpoint_rows.append((binding, endpoint_data))
+
+        protection_endpoint_remove = QComboBox(self)
+        protection_endpoint_remove.setObjectName("ProtectionEndpointRemovalSelector")
+        for binding, endpoint_data in protection_endpoint_rows:
+            protection_endpoint_remove.addItem(
+                f"{endpoint_data.get('owner_id')} / {endpoint_data.get('port')} "
+                f"· binding {endpoint_data.get('endpoint_id')} · {binding.get('id')}",
+                binding.get("id"),
+            )
+        if protection_endpoint_remove.count() == 0:
+            protection_endpoint_remove.addItem("No reconciled Protection endpoint bindings", None)
+        remove_protection_endpoint = QPushButton("Remove Protection Physical Endpoint", self)
+        remove_protection_endpoint.setObjectName("RemoveProtectionSignalEndpointBinding")
+        remove_protection_endpoint.setEnabled(protection_endpoint_remove.currentData() is not None)
+        protection_endpoint_remove.currentIndexChanged.connect(
+            lambda _index=0: remove_protection_endpoint.setEnabled(
+                protection_endpoint_remove.currentData() is not None
+            )
+        )
+        remove_protection_endpoint.clicked.connect(
+            lambda _=False, selector=protection_endpoint_remove:
+            self._remove_protection_signal_endpoint_binding(
+                controller, str(selector.currentData() or "")
+            )
+        )
+        layout.addRow("Reconciled Protection endpoints", protection_endpoint_remove)
+        layout.addRow(remove_protection_endpoint)
+
+        protection_endpoint_revision = QComboBox(self)
+        protection_endpoint_revision.setObjectName("ProtectionEndpointRevisionSelector")
+        for binding, endpoint_data in protection_endpoint_rows:
+            protection_endpoint_revision.addItem(
+                f"{endpoint_data.get('owner_id')} / {endpoint_data.get('port')} "
+                f"· binding {endpoint_data.get('endpoint_id')} · {binding.get('id')}",
+                binding.get("id"),
+            )
+        if protection_endpoint_revision.count() == 0:
+            protection_endpoint_revision.addItem("No reconciled Protection endpoints to revise", None)
+        protection_replacement_sink = QComboBox(self)
+        protection_replacement_sink.setObjectName("ProtectionEndpointReplacementTerminalSelector")
+        if signal_inventory is not None:
+            blocks_by_id = {str(item.get("id")): item for item in signal_inventory.terminal_blocks}
+            for point in signal_inventory.terminal_points:
+                if point.get("lifecycle_status", "PLANNED") not in {"PLANNED", "INSTALLED"}:
+                    continue
+                block = blocks_by_id.get(str(point.get("terminal_block_id")))
+                if block is None or block.get("lifecycle_status", "PLANNED") not in {"PLANNED", "INSTALLED"}:
+                    continue
+                protection_replacement_sink.addItem(
+                    f"{block.get('tag', block.get('id'))} / {point.get('terminal_number')} "
+                    f"({point.get('designation')})", point.get("id"),
+                )
+        if protection_replacement_sink.count() == 0:
+            protection_replacement_sink.addItem("No active terminal points", None)
+        protection_revised_direction = QComboBox(self)
+        protection_revised_direction.setObjectName("ProtectionEndpointRevisedDirection")
+        for direction in ("SOURCE_TO_SINK", "SINK_TO_SOURCE", "BIDIRECTIONAL"):
+            protection_revised_direction.addItem(direction, direction)
+        revise_protection_endpoint = QPushButton("Revise Protection Endpoint Sink / Direction", self)
+        revise_protection_endpoint.setObjectName("ReviseProtectionSignalEndpointBinding")
+        revise_protection_endpoint.setEnabled(
+            protection_endpoint_revision.currentData() is not None
+            and protection_replacement_sink.currentData() is not None
+        )
+        def refresh_protection_endpoint_revision(_index: int = 0) -> None:
+            revise_protection_endpoint.setEnabled(
+                protection_endpoint_revision.currentData() is not None
+                and protection_replacement_sink.currentData() is not None
+            )
+        protection_endpoint_revision.currentIndexChanged.connect(refresh_protection_endpoint_revision)
+        protection_replacement_sink.currentIndexChanged.connect(refresh_protection_endpoint_revision)
+        revise_protection_endpoint.clicked.connect(
+            lambda _=False, binding=protection_endpoint_revision,
+            sink=protection_replacement_sink, direction=protection_revised_direction:
+            self._revise_protection_signal_endpoint_binding(
+                controller, str(binding.currentData() or ""),
+                str(sink.currentData() or ""), str(direction.currentData() or ""),
+            )
+        )
+        layout.addRow("Protection endpoint to revise", protection_endpoint_revision)
+        layout.addRow("Replacement physical sink terminal", protection_replacement_sink)
+        layout.addRow("Revised signal direction", protection_revised_direction)
+        layout.addRow(revise_protection_endpoint)
 
         # Retired/replaced physical carriers remain visible as immutable history.
         # This selector is intentionally read-only: route and binding mutations

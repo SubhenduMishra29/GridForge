@@ -12374,3 +12374,341 @@ Verification boundary:
   was performed in this pass.
 - No CI workflow was changed or run.
 ======================================================================
+
+======================================================================
+GridForge V2 — MeasurementChannel signal and physical carrier authoring
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Source PR: #1386 (reconciled as a focused current-main implementation tranche)
+Issue: #1203
+
+Implementation:
+- Added SLD terminal-block Properties authoring to create a logical
+  SignalDefinition only from one explicitly configured MeasurementChannel.
+- Requires canonical source equipment and terminal identity; unsupported
+  MeasurementChannel signal types fail closed.
+- Preserves the configured phase and engineering unit without duplicating
+  CT/PT ratio transformations or applying implicit unit conversions.
+- Allocates SIGNAL tags through the active project's tag policy and submits
+  the tag-policy candidate with the signal record through the Application
+  command boundary.
+- Added explicit SignalCarrierBinding authoring to an existing active
+  CableCore or PanelWire using stable IDs and an explicit direction.
+- Retained the current-main terminal-point, cable/core route, panel-wire
+  route, carrier revision/removal and receiver-reconciliation workflows.
+- No direct Core mutation, parallel signal registry, or inferred
+  physical/logical relationship was introduced.
+
+Outstanding:
+- Exact SignalEndpointBinding authoring to selected Control/Protection
+  consumer inputs and physical sink terminals.
+- Complete multi-hop instrument-to-terminal-block-to-panel-to-relay/PLC
+  route lifecycle and cross-canvas trace/highlight.
+- Save/reopen, GUI interaction, schedules/export and engineering sign-off.
+- Issue #1203 remains OPEN; this tranche is not milestone completion.
+
+Verification boundary:
+- Reconciled against current authoritative main and committed the focused
+  UI authoring tranche to a new branch based on main.
+- Source fetch-back and patch-anchor checks only. No tests, imports,
+  compilation, Qt runtime, GUI, undo/redo or save/reopen execution performed.
+- No CI workflow was changed or run.
+======================================================================
+
+======================================================================
+GridForge V2 — Exact Protection input endpoint authoring
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Added a dedicated SLD Properties workflow to select an existing
+  SignalDefinition, an active project ProtectionMeasurementBinding, and
+  an independently selected active physical terminal point.
+- Constructs SignalEndpointReference with the exact Protection element
+  owner ID, Protection measurement binding ID, relay input ID and
+  canonical terminal-block/terminal-number/terminal-point identity.
+- Rejects missing or ambiguous signal/input/terminal selections, inactive
+  terminal points/blocks, and duplicate logical Protection endpoint use.
+- Persists SignalEndpointBinding through Application.add_instrumentation_wiring_record;
+  no direct Core mutation and no duplicate Protection or signal registry.
+- Direction is explicit and selected by the engineer; no direction is inferred.
+
+Outstanding:
+- Equivalent exact Control component/input authoring using canonical
+  Control input identities.
+- Endpoint binding removal/revision UI and trace/highlight navigation.
+- Validate CT/PT polarity/phase and receiver engineering compatibility
+  in the end-to-end GUI authoring workflow.
+- Full instrument-to-relay/PLC route lifecycle, save/reopen, schedules,
+  cross-canvas trace and engineering sign-off remain outstanding.
+
+Verification boundary:
+- UI source and Modification_Register updated on a branch created from
+  current main; source fetch-back and insertion-anchor checks only.
+- No tests, imports, compilation, Qt runtime, GUI, undo/redo, save/reopen
+  or engineering validation executed. No CI workflow changed or run.
+- Issue #1203 remains OPEN; PR remains draft pending focused acceptance.
+======================================================================
+
+======================================================================
+GridForge V2 — Exact Control input endpoint authoring
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Added SLD Properties authoring selectors backed by the active
+  Application.read_control() read model: existing Control action identity,
+  component ID, and declared input name. No free-text endpoint IDs.
+- Builds the canonical ControlSignalDestination from the selected
+  action/component/input identities and a ControlSignalSource referencing
+  the SignalDefinition's exact MeasurementChannel ID.
+- Enforces explicit source value typing: CURRENT/VOLTAGE/TEMPERATURE map
+  to float and DIGITAL maps to bool; mismatched Control input types fail
+  closed. No implicit conversion is applied.
+- Adds the mapping through SetControlSignalMapping and Application.execute,
+  preserving the existing undoable command boundary and mapping validation.
+- Creates SignalEndpointReference(CONTROL_INPUT) with exact Control ID,
+  component ID, input name and independently selected active physical sink
+  terminal; persists SignalEndpointBinding through the instrumentation
+  Application service.
+- If endpoint-record creation fails after the Control mapping command,
+  attempts a compensating SetControlSignalMapping command restoring the
+  previous immutable mapping; reports rollback failure explicitly.
+- Rejects absent/ambiguous action/component/input/signal/terminal records,
+  inactive terminal points/blocks, duplicate input mapping/endpoint and
+  unsupported signal types.
+- Modification_Register tracks the full signal/carrier/Control/Protection
+  authoring work on this branch.
+
+Outstanding:
+- Cross-domain mapping + endpoint write is not one shared transaction;
+  compensation is explicit but can leave command-history entries. A
+  dedicated Application orchestration command is needed for atomicity.
+- Endpoint binding revision/removal UI and SLD–Control–Protection
+  cross-canvas trace/highlight navigation.
+- Add receiver-specific signal type/phase/unit contracts to the Control
+  input read model if/where canonical Control inputs expose them; currently
+  Control input type validation is bool/float and no extra unit conversion
+  is inferred.
+- Full instrument-to-relay/PLC route lifecycle, save/reopen, schedules,
+  cross-canvas trace and engineering sign-off remain outstanding.
+
+Verification boundary:
+- Source and register fetched back from branch; imports, Control read-model
+  selector, SetControlSignalMapping command path, explicit type guard,
+  endpoint construction and register entry checked statically.
+- No tests, imports, compilation, Qt runtime, GUI, undo/redo, save/reopen
+  or engineering validation executed. No CI workflow changed or run.
+- Issue #1203 remains OPEN; PR #1554 remains draft pending focused
+  acceptance and reconciliation.
+======================================================================
+
+======================================================================
+GridForge V2 — Atomic Control signal endpoint transaction
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Added SetControlSignalEndpointBindingCommand as a dedicated Application
+  orchestration command carrying exactly two typed child commands:
+  canonical Control signal mapping update, followed by instrumentation
+  inventory replacement containing the exact SignalEndpointBinding.
+- Registered the orchestration handler in bootstrap. Both child handlers
+  execute through CommandManager.execute_in_transaction using the same
+  active Transaction and therefore one command-history entry.
+- Control mapping is applied first so the instrumentation receiver validator
+  sees the new canonical MeasurementChannel mapping while validating the
+  endpoint inventory. If endpoint validation/persistence fails, the shared
+  transaction rolls back the Control mapping as well.
+- Added Application.add_control_signal_endpoint_binding(mapping, record)
+  to prepare both child commands under the Application execution lock and
+  execute the aggregate command through the public Application boundary.
+- Replaced the UI's separate Control mapping and endpoint commits plus
+  manual compensation with the single atomic Application API.
+- No direct service/Core mutation from UI; existing child service validation,
+  stale inventory preconditions and undo journals remain authoritative.
+
+Outstanding:
+- This aggregate currently covers Control endpoint creation. Equivalent
+  atomic workflows for future edits/removals and combined Control/Protection
+  cross-domain operations must use an explicitly designed orchestration
+  command where multiple authorities change.
+- Endpoint binding revision/removal UI and SLD–Control–Protection
+  cross-canvas trace/highlight navigation.
+- Control receiver read model currently exposes bool/float value types;
+  richer input-specific signal type/phase/unit contracts are not inferred.
+- Full multi-hop instrument-to-terminal-block-to-panel-to-relay/PLC workflow,
+  save/reopen, schedules/export and engineering sign-off remain outstanding.
+
+Verification boundary:
+- Command, bootstrap, Application facade, UI and register source fetched
+  back from branch; static anchors confirm the exact two-child contract,
+  shared transaction execution, Application API and UI call site.
+- No tests, imports, compilation, Qt runtime, GUI, undo/redo, save/reopen
+  or engineering validation executed. No CI workflow changed or run.
+- Issue #1203 remains OPEN; PR #1554 remains draft pending focused
+  acceptance and reconciliation.
+======================================================================
+
+======================================================================
+GridForge V2 — Control endpoint revision and atomic removal
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Added Application.remove_control_signal_endpoint_binding(binding_id).
+  It resolves the exact persisted endpoint, requires exactly one matching
+  canonical ControlSignalMapping destination, then removes the mapping and
+  endpoint inventory record through the existing two-child orchestration
+  command in one CommandManager transaction/history entry.
+- Removal is refused for Protection endpoints, missing/ambiguous endpoints,
+  or endpoint records without exactly one matching Control mapping. No
+  endpoint-only deletion can orphan a Control mapping.
+- Added service preparation for Control endpoint revision. It preserves
+  endpoint binding ID, signal ID and logical Control consumer identity,
+  while replacing only the active physical sink terminal and explicit
+  direction. Retired/missing terminal points and terminal blocks are rejected.
+- Added Application.revise_control_signal_endpoint_binding() and UI controls
+  to select the existing Control endpoint, choose a replacement active sink
+  terminal and direction, and submit the stable-ID update through Application.
+- Added UI controls for explicit atomic removal of a Control endpoint and
+  its matching mapping.
+- Corrected endpoint UI comparisons/selectors to consume the detached
+  dictionary-shaped InstrumentationWiringReadModel instead of treating its
+  nested records as live Core dataclass objects.
+
+Outstanding:
+- Protection endpoint revision/removal orchestration remains separate; its
+  lifecycle must reconcile ProtectionMeasurementBinding ownership before
+  physical endpoint deletion.
+- SLD–Control–Protection cross-canvas trace/highlight navigation, complete
+  multi-hop wiring lifecycle, save/reopen and engineering sign-off remain.
+
+Verification boundary:
+- Updated Application, instrumentation service, UI and register fetched
+  back from the active branch; static inspection confirms exact endpoint
+  identity resolution, Control mapping cardinality check, shared transaction
+  command for removal, active terminal/block validation for revision and
+  Application-only UI mutation paths.
+- No tests, imports, compilation, Qt runtime, GUI, undo/redo, save/reopen
+  or engineering validation executed. No CI workflow changed or run.
+- Issue #1203 remains OPEN; PR #1554 remains draft.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Protection endpoint revision and removal APIs
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Added Application.remove_protection_signal_endpoint_binding() and
+  Application.revise_protection_signal_endpoint_binding() as explicit
+  Protection-only mutation boundaries.
+- Both operations require the persisted endpoint to identify exactly one
+  active ProtectionMeasurementBinding by protection element ID, binding ID
+  and relay-input ID. Missing, stale or ambiguous ownership is rejected.
+- Revision preserves endpoint record ID, signal ID, Protection element,
+  ProtectionMeasurementBinding ID and relay-input ID; only the physical
+  sink terminal and explicit direction may change.
+- Replacement terminal point and terminal block must each resolve uniquely
+  and be PLANNED or INSTALLED. The inventory command remains authoritative
+  for receiver reconciliation and transaction validation.
+- Removal deletes only the physical SignalEndpointBinding. The canonical
+  ProtectionMeasurementBinding is retained as the source-to-relay input
+  association; this avoids silently deleting the Protection configuration.
+- No Control mapping or Protection source-binding mutation is bundled into
+  these physical endpoint operations.
+
+Outstanding:
+- Add SLD Properties selectors/actions for Protection endpoint revision
+  and removal; these Application APIs are implemented but not yet exposed
+  through the UI.
+- Cross-canvas SLD–Control–Protection trace/highlight navigation.
+- Full multi-hop wiring workflow and save/reopen/GUI engineering acceptance.
+
+Verification boundary:
+- Application and instrumentation service source changes committed to the
+  existing PR branch and fetched back for static inspection.
+- No tests, imports, compilation, Qt runtime, GUI, undo/redo, save/reopen
+  or engineering validation executed. No CI workflow changed or run.
+- Issue #1203 remains OPEN; PR #1554 remains draft pending acceptance.
+======================================================================
+
+
+======================================================================
+GridForge V2 — SLD Properties Protection endpoint lifecycle controls
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Added SLD Properties selectors and actions for Protection physical
+  endpoint revision and removal.
+- Candidate endpoint rows are shown only when their exact
+  (Protection element ID, ProtectionMeasurementBinding ID, relay-input ID)
+  tuple matches one active Application.read_protection_measurement_bindings()
+  record. Stale/orphaned endpoint records are not offered as valid actions.
+- Replacement terminal choices are sourced from the detached instrumentation
+  inventory and include only active terminal points whose parent terminal
+  blocks are also active.
+- UI actions call the Application revision/removal APIs; no direct Core
+  mutation and no free-text Protection or relay-input identities.
+- Removal is labelled as physical endpoint removal; canonical Protection
+  source-to-relay measurement binding remains intact.
+
+Verification boundary:
+- Updated UI source fetched back; static checks confirm both selectors,
+  both actions, active binding reconciliation, exact tuple matching and
+  Application-only mutation calls.
+- No tests, imports, compilation, Qt runtime, GUI interaction, undo/redo,
+  save/reopen or engineering validation executed. No CI workflow changed
+  or run.
+- Issue #1203 remains OPEN; PR #1554 remains draft and unmerged.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Cross-canvas endpoint reconciliation in Control/Protection
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Existing composition-root InstrumentationWiringNavigator, SLD route labels,
+  Control/Protection locate actions and exact route highlighting were audited
+  and retained; they already provide resolved-path navigation in both
+  directions between SLD and consumer editors.
+- Extended the Control Inspector wiring provenance list with the navigator's
+  endpoint reconciliation projection. It now displays persisted endpoint
+  identity and resolver status/diagnostics, including unresolved or ambiguous
+  routes that are intentionally excluded from physical highlighting.
+- Added a corresponding Protection Inspector reconciliation list filtered by
+  the selected Protection element IDs.
+- Reconciliation lists are refreshed on navigator binding and editor refresh;
+  stale Protection rows are cleared before rebuilding the selected scope.
+- These additions are read-only presentation projections. No new wiring
+  registry, Core mutation or inferred continuity is introduced.
+
+Verification boundary:
+- Updated Control/Protection UI sources fetched back for static inspection.
+- Static checks cover use of endpoint_reconciliation_targets(), endpoint-kind
+  and consumer-ID filtering, resolver status/diagnostic display, and refresh
+  on navigator binding.
+- No tests, imports, compilation, Qt runtime, GUI interaction, save/reopen,
+  or engineering validation executed. No CI workflow changed or run.
+- Issue #1203 remains OPEN; PR #1554 remains draft and unmerged.
+======================================================================
