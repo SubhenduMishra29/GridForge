@@ -164,7 +164,11 @@ class SLDGraphicsItemFactory:
             ) if connection.projection_source == "instrumentation_wiring" else None,
         )
         route = connection.route
-        item.set_visual_route(source, target, route.points, ownership=route.ownership)
+        item.set_visual_route(
+            source, target, route.points,
+            ownership=route.ownership,
+            routing_mode=route.routing_mode,
+        )
         if connection.projection_source == "instrumentation_wiring":
             properties = connection.properties
             carrier_tag = str(properties.get("carrier_tag") or properties.get("cable_tag") or "Unlabelled carrier")
