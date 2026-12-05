@@ -437,6 +437,12 @@ class Application:
             self._reject_during_async_commit()
             if self._draft_network_collection is not None:
                 self._draft_network_collection.remove_document(document_id.strip())
+            lifecycle = self._project_lifecycle
+            context = lifecycle.context if lifecycle is not None else None
+            project_id = getattr(context, "project_id", None) or "legacy"
+            generation = int(lifecycle.activation_generation) if lifecycle is not None else 0
+            scope_key = f"document:{project_id}:{generation}:{document_id.strip()}"
+            self._command_manager.purge_history_scope(scope_key)
 
     def set_draft_network(self, draft_network: DraftNetwork | None) -> None:
         """Install a detached draft snapshot for the active document or pre-document activation."""
