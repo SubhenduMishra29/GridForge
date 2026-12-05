@@ -731,6 +731,8 @@ class DraftNetwork:
             for role in item.required_connection_terminals:
                 matches: list[tuple[str, str]] = []
                 for connection in self._connections.values():
+                    if connection.connection_kind != "simple_wire":
+                        continue
                     for side, endpoint in (("source", connection.source), ("target", connection.target)):
                         if (
                             endpoint.is_terminal
