@@ -507,7 +507,14 @@ class SelectTool(ToolBase):
             "x": float(row["node"].x) + row["dx"],
             "y": float(row["node"].y) + row["dy"],
         } for row in records]
-        result = self.application.execute(SetSLDNodePositionsCommand(positions=positions))
+        try:
+            command = SetSLDNodePositionsCommand(positions=positions)
+            result = self.application.execute(command)
+        except (RuntimeError, TypeError, ValueError, OverflowError) as exc:
+            self.controller.show_status_message(
+                f"Alignment/distribution rejected: {exc}"
+            )
+            return False
         if not getattr(result, "success", False):
             self.controller.show_status_message(
                 f"Alignment/distribution rejected: {getattr(result, 'message', 'Application command failed.')}"
