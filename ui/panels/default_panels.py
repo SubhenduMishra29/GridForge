@@ -2002,6 +2002,8 @@ class PropertiesPanelWidget(QWidget):
             if self._validation_label is not None:
                 self._validation_label.setText("Select an element to inspect.")
                 self._validation_label.setProperty("role", "validationInfo")
+            if self._revert_button is not None:
+                self._revert_button.setEnabled(False)
             if self._apply_button is not None:
                 if not self._apply_changes_connected:
                     try:
