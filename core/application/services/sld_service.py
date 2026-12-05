@@ -2740,7 +2740,11 @@ class SLDService:
             if changed_fields:
                 raise ValueError(
                     "Cannot undo added SLD connection; its structure or ownership "
-                    f"changed after creation: {connection_id!r}; fields={changed_fields!r}."
+                    f"changed after creation: {connection_id!r}; fields={changed_fields!r}; "
+                    f"expected_source={endpoint_topology_signature(source_endpoint)!r}; "
+                    f"current_source={endpoint_topology_signature(current.source_endpoint)!r}; "
+                    f"expected_target={endpoint_topology_signature(target_endpoint)!r}; "
+                    f"current_target={endpoint_topology_signature(current.target_endpoint)!r}."
                 )
             self.document.model.remove_connection(connection_id)
             self.document.mark_modified()
