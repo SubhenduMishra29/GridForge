@@ -426,6 +426,7 @@ class ControlSurfaceHost(QWidget):
             if region is None:
                 raise KeyError(f"Editor {editor_id!r} does not realize Region {region_id!r}.")
             region.set_widget(widget)
+            region.setVisible(True)
         if tool_settings is not None:
             # The settings widget is also used by EditorContext propagation.
             setattr(editor, "_tool_settings", tool_settings)
