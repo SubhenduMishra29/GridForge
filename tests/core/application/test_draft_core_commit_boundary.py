@@ -144,13 +144,37 @@ def _breaker(draft_id: str) -> DraftEquipment:
     )
 
 
+def _ensure_active_document(app):
+    document = app.presentation
+    if document is not None:
+        return document
+    context = app.project_lifecycle.context
+    document = SLDDocument(f"{context.project_id}:sld", project_id=context.project_id)
+    app.attach_sld_service(SLDService(document))
+    app.configure_project_presentation(
+        presentation=document,
+        serializer=lambda value: value.to_dict(),
+        deserializer=SLDDocument.from_dict,
+    )
+    return document
+
+
+def _add_equipment(app, equipment):
+    document = _ensure_active_document(app)
+    return app.execute(
+        AddDraftEquipmentCommand(equipment=equipment.to_dict(), document_id=document.document_id)
+    )
+
+
 def _commit(app, draft: DraftNetwork):
+    document = _ensure_active_document(app)
     app.set_draft_network(draft)
     return app.execute(
         CommitNetworkCommand(
             project_id=draft.project_id,
             activation_generation=draft.activation_generation,
             draft_network=draft.to_dict(),
+            document_id=document.document_id,
         )
     )
 
@@ -379,11 +403,17 @@ def _commit_with_sld(draft: DraftNetwork):
             "definition_id": f"test-definition-{element_type}",
         },
     ))
+    app.configure_project_presentation(
+        presentation=document,
+        serializer=lambda value: value.to_dict(),
+        deserializer=SLDDocument.from_dict,
+    )
     app.set_draft_network(draft)
     result = app.execute(CommitNetworkCommand(
         project_id=draft.project_id,
         activation_generation=draft.activation_generation,
         draft_network=draft.to_dict(),
+        document_id=document.document_id,
     ))
     return app, result, document
 
@@ -491,7 +521,7 @@ def test_commit_rejects_stale_snapshot_without_discarding_newer_draft_changes():
 
     # Model a later, valid Application-owned authoring command after the
     # original commit snapshot was captured.
-    app.execute(AddDraftEquipmentCommand(equipment=_bus("b2").to_dict()))
+    _add_equipment(app, _bus("b2"))
 
     with pytest.raises(ValueError, match="current active DraftNetwork snapshot"):
         app.execute(
@@ -499,6 +529,7 @@ def test_commit_rejects_stale_snapshot_without_discarding_newer_draft_changes():
                 project_id=draft.project_id,
                 activation_generation=draft.activation_generation,
                 draft_network=stale_payload,
+                document_id=_ensure_active_document(app).document_id,
             )
         )
 
