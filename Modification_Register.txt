@@ -12342,3 +12342,41 @@ Verification boundary:
   diagnostics, command palette/Help workflow, contextual actions, workspace
   presets, and packaged SLD/Control/Protection/Study acceptance remain open.
 ======================================================================
+
+
+GridForge V2 — Shared document-scoped Simple Wire candidate preflight
+Date: 2026-12-05
+Issue: Audit #79
+Branch: feat/audit-79-sld-first-use-workspace
+PR: #1528
+
+Correction:
+- Added a public Application.preflight_connection_candidate API bound to the
+  currently active SLD document and project activation generation.
+- The API reads the active DraftNetwork without creating or mutating draft
+  state, validates canonical source/target identities through the shared
+  Application draft validator, and returns a typed result with stable finding
+  codes plus the draft snapshot identity/revision.
+- A preview carrying an older draft snapshot is rejected as stale; a changed
+  active SLD document is rejected rather than silently resolving against a
+  different document.
+- Added a shared no-mutation validation function used by both the public
+  preview API and the final AddDraftConnection command handler.
+- The shared contract reuses DraftNetwork endpoint existence, pair
+  compatibility and duplicate-pair checks; it additionally validates Core
+  endpoint membership and rejects an already occupied Core equipment terminal.
+  Bus attachment and Junction multi-connection semantics remain governed by
+  the existing Core ConnectivityStore contract.
+- WireTool now consumes the typed Application result instead of invoking
+  Core EndpointCompatibility and a detached DraftNetwork validator itself.
+  It carries the returned snapshot token through preview and rechecks before
+  accepting the target. Final command execution repeats the same validator
+  under the Application transaction.
+
+Verification boundary:
+- Source changes committed and fetched back for static inspection.
+- No tests, imports, CI, Qt runtime, GUI pointer interactions, concurrent
+  document-switch race exercise, or save/reopen acceptance were run.
+- The command transaction remains the final mutation authority. PR #1528 and
+  issue #79 remain open pending the remaining audit requirements and runtime
+  engineering acceptance.
