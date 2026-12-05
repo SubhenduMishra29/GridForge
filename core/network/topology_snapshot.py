@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
-
-from core.model.endpoint_reference import is_canonical_bus_attachment_id
 import hashlib
 import json
+from dataclasses import dataclass
 from types import MappingProxyType
+
+from core.model.endpoint_reference import is_canonical_bus_attachment_id
 from typing import Mapping
 
 from core.model.endpoint_reference import EquipmentType
