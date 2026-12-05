@@ -71,10 +71,7 @@ def _configure_collection_persistence(application, presentation: SLDDocument) ->
 
 
 def test_save_open_restores_sld_and_reopens_clean(tmp_path):
-    network = _network()
-    ct = CurrentTransformer("APP-CT-001", name="CT-APP-001")
-    network.add_current_transformer(ct)
-    application = create_application(network)
+    application = create_application(_network())
     presentation = _presentation(application.project_lifecycle.context.project_id)
     application.attach_sld_service(SLDService(presentation))
     application.configure_project_presentation(
@@ -136,7 +133,10 @@ def test_failed_presentation_serialization_does_not_mark_project_clean(tmp_path)
 
 
 def test_application_save_close_reopen_preserves_active_instrumentation_inventory(tmp_path):
-    application = create_application(_network())
+    network = _network()
+    ct = CurrentTransformer("APP-CT-001", name="CT-APP-001")
+    network.add_current_transformer(ct)
+    application = create_application(network)
     presentation = _presentation(application.project_lifecycle.context.project_id)
     application.attach_sld_service(SLDService(presentation))
     application.configure_project_presentation(
