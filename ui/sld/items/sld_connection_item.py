@@ -350,6 +350,9 @@ class SLDConnectionItem(QGraphicsPathItem):
             "connection_id": self._presentation_id,
             "core_connection_id": self._core_connection_id,
             "points": proposed_route,
+            "routing_mode": self._routing_mode,
+            "source_point": (float(self._visual_source.x()), float(self._visual_source.y())),
+            "target_point": (float(self._visual_target.x()), float(self._visual_target.y())),
         }
         if is_instrumentation:
             kind, carrier_id, segment_index = self._instrumentation_route_identity
@@ -368,6 +371,8 @@ class SLDConnectionItem(QGraphicsPathItem):
         )
         if self._core_connection_id is None and not is_draft and not is_instrumentation:
             raise RuntimeError("Cannot edit route without an explicit Core, DraftNetwork or physical carrier identity.")
+        if self._route_ownership != "engineer":
+            raise RuntimeError("Only engineer-owned routes can be edited.")
         if isinstance(index, bool) or not isinstance(index, int) or index < 0 or index >= len(self._route_points):
             raise IndexError(index)
         points = tuple(point for position, point in enumerate(self._route_points) if position != index)
