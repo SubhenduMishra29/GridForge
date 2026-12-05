@@ -98,6 +98,24 @@ class BranchReplacementTool(ElectricalInsertionTool):
         resolved["_graphics_item"] = item
         return resolved
 
+    @staticmethod
+    def _branch_lead_routes(
+        polyline: list[tuple[float, float]],
+        segment_index: int,
+        anchors: Mapping[str, tuple[float, float]],
+    ) -> tuple[tuple[tuple[float, float], ...], tuple[tuple[float, float], ...]]:
+        """Partition existing bends around the new two-terminal branch."""
+        if len(polyline) < 2:
+            raise ValueError("Branch replacement route requires two endpoint coordinates.")
+        if segment_index < 0 or segment_index >= len(polyline) - 1:
+            raise ValueError("Selected wire segment is outside the canonical route.")
+        if "FROM" not in anchors or "TO" not in anchors:
+            raise ValueError("Branch replacement requires FROM and TO terminal anchors.")
+        # The hit point locates the equipment; it is not a lead bend.
+        first = (*polyline[1:segment_index + 1], anchors["FROM"])
+        second = (anchors["TO"], *polyline[segment_index + 1:-1])
+        return first, second
+
     def _show_preview(self, target: dict[str, Any]) -> None:
         if self._preview_layer is None or self._equipment_type is None:
             return
@@ -116,8 +134,14 @@ class BranchReplacementTool(ElectricalInsertionTool):
         polyline = [tuple(source), *route, tuple(destination)]
         if segment < 0 or segment >= len(polyline) - 1:
             return
-        from_points = [*polyline[:segment + 1], position, anchors["FROM"]]
-        to_points = [anchors["TO"], position, *polyline[segment + 1:]]
+        try:
+            first_route, second_route = self._branch_lead_routes(
+                polyline, segment, anchors
+            )
+        except ValueError:
+            return
+        from_points = [polyline[0], *first_route]
+        to_points = [*second_route, polyline[-1]]
         items = []
         pen = visual_pen("connection", VisualState.PREVIEW, width=2.6)
         pen.setStyle(Qt.PenStyle.SolidLine)
@@ -259,8 +283,9 @@ class BranchReplacementTool(ElectricalInsertionTool):
             if segment < 0 or segment >= len(polyline) - 1:
                 raise ValueError("Selected wire segment is stale; select the wire again.")
             point = tuple(target["closest_point"])
-            first_route = (*polyline[1:segment + 1], point, anchors["FROM"])
-            second_route = (anchors["TO"], point, *polyline[segment + 1:-1])
+            first_route, second_route = self._branch_lead_routes(
+                polyline, segment, anchors
+            )
 
             registry = self.application.creation_contract_registry
             contract = registry.resolve(self._equipment_type)
