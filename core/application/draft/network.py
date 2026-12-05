@@ -9,10 +9,11 @@ from __future__ import annotations
 from copy import deepcopy
 from dataclasses import dataclass, field
 from math import isfinite
-import re
 from types import MappingProxyType
 from typing import Any, Mapping
 from uuid import uuid4
+
+from core.model.endpoint_reference import is_canonical_bus_attachment_id
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,10 +49,9 @@ class DraftEndpointReference:
             if self.terminal_role is not None or self.equipment_type is not None:
                 raise ValueError("Draft Bus endpoint cannot carry terminal identity.")
             attachment_id = self.attachment_id.strip()
-            if not re.fullmatch(r"attachment-(?:[0-8])", attachment_id):
+            if not is_canonical_bus_attachment_id(attachment_id):
                 raise ValueError(
-                    "Bus attachment_id must use canonical 'attachment-N' form "
-                    "with an index in the supported range 0..8."
+                    "Bus attachment_id must use canonical non-negative 'attachment-N' form."
                 )
             object.__setattr__(self, "attachment_id", attachment_id)
         else:
@@ -434,8 +434,8 @@ class DraftNetwork:
                         f"{prefix}draft Bus endpoint {endpoint.object_id!r} "
                         "does not identify DraftEquipment(type='bus')."
                     )
-                # DraftEndpointReference validates the full canonical
-                # identifier and the established 0..8 index range.
+                # DraftEndpointReference validates the canonical unbounded
+                # non-negative attachment index before draft membership is checked.
                 return
             if endpoint.scope == "core":
                 if network is None:
