@@ -419,6 +419,101 @@ class SelectTool(ToolBase):
         """Return the number of fully resolvable selected SLD nodes."""
         return len(self.selected_transform_nodes())
 
+    def apply_alignment(self, mode: str) -> bool:
+        """Align/distribute selected symbol bounds through one Application command."""
+        allowed = {
+            "left", "right", "center_x", "top", "bottom", "center_y",
+            "distribute_horizontal", "distribute_vertical",
+        }
+        if mode not in allowed:
+            raise ValueError(f"Unsupported alignment operation: {mode!r}")
+        selected = self._selected_transform_nodes()
+        if len(selected) < (3 if mode.startswith("distribute_") else 2):
+            self.controller.show_status_message(
+                "Alignment requires at least two symbols; distribution requires at least three."
+            )
+            return False
+        scene = self._scene()
+        items = tuple(scene.items()) if scene is not None and callable(getattr(scene, "items", None)) else ()
+        records = []
+        for node, _symbol in selected:
+            accepted = {str(node.node_id), str(node.equipment_id or ""), f"presentation:{node.node_id}"}
+            item = next((
+                candidate for candidate in items
+                if str(getattr(candidate, "object_id", "")) in accepted
+                and getattr(candidate, "symbol_instance", None) is not None
+            ), None)
+            if item is None:
+                self.controller.show_status_message(
+                    "Alignment rejected: one or more selected symbols have no live presentation bounds."
+                )
+                return False
+            bounds = item.mapRectToScene(item.boundingRect())
+            records.append({
+                "node": node,
+                "left": float(bounds.left()),
+                "right": float(bounds.right()),
+                "top": float(bounds.top()),
+                "bottom": float(bounds.bottom()),
+                "center_x": float(bounds.center().x()),
+                "center_y": float(bounds.center().y()),
+            })
+
+        if mode == "left":
+            target = min(row["left"] for row in records)
+            for row in records: row["dx"] = target - row["left"]; row["dy"] = 0.0
+        elif mode == "right":
+            target = max(row["right"] for row in records)
+            for row in records: row["dx"] = target - row["right"]; row["dy"] = 0.0
+        elif mode == "center_x":
+            target = (min(row["left"] for row in records) + max(row["right"] for row in records)) / 2.0
+            for row in records: row["dx"] = target - row["center_x"]; row["dy"] = 0.0
+        elif mode == "top":
+            target = min(row["top"] for row in records)
+            for row in records: row["dx"] = 0.0; row["dy"] = target - row["top"]
+        elif mode == "bottom":
+            target = max(row["bottom"] for row in records)
+            for row in records: row["dx"] = 0.0; row["dy"] = target - row["bottom"]
+        elif mode == "center_y":
+            target = (min(row["top"] for row in records) + max(row["bottom"] for row in records)) / 2.0
+            for row in records: row["dx"] = 0.0; row["dy"] = target - row["center_y"]
+        else:
+            horizontal = mode == "distribute_horizontal"
+            key = "center_x" if horizontal else "center_y"
+            start_key = "left" if horizontal else "top"
+            end_key = "right" if horizontal else "bottom"
+            size_key = "width" if horizontal else "height"
+            ordered = sorted(records, key=lambda row: row[key])
+            for row in ordered:
+                row[size_key] = row[end_key] - row[start_key]
+            start = ordered[0][start_key]
+            end = ordered[-1][end_key]
+            gap = (end - start - sum(row[size_key] for row in ordered)) / (len(ordered) - 1)
+            if gap < -1e-9:
+                self.controller.show_status_message(
+                    "Distribution rejected: selected symbol bounds overlap beyond the available outer span."
+                )
+                return False
+            cursor = start
+            for row in ordered:
+                delta = cursor - row[start_key]
+                row["dx"] = delta if horizontal else 0.0
+                row["dy"] = 0.0 if horizontal else delta
+                cursor += row[size_key] + gap
+
+        positions = [{
+            "node_id": str(row["node"].node_id),
+            "x": float(row["node"].x) + row["dx"],
+            "y": float(row["node"].y) + row["dy"],
+        } for row in records]
+        result = self.application.execute(SetSLDNodePositionsCommand(positions=positions))
+        if not getattr(result, "success", False):
+            self.controller.show_status_message(
+                f"Alignment/distribution rejected: {getattr(result, 'message', 'Application command failed.')}"
+            )
+            return False
+        return True
+
     def apply_group_transform(
         self,
         *,
