@@ -223,9 +223,11 @@ class CommitNetworkCommand(_DraftCommand):
 __all__ = [
     "ADD_DRAFT_EQUIPMENT", "UPDATE_DRAFT_EQUIPMENT", "REMOVE_DRAFT_EQUIPMENT",
     "ADD_DRAFT_CONNECTION", "CREATE_DRAFT_CONNECTION", "REMOVE_DRAFT_CONNECTION",
-    "UPDATE_DRAFT_CONNECTION_ROUTE", "COMMIT_NETWORK", "PASTE_DRAFT_SELECTION", "PasteDraftSelectionCommand", "AddDraftEquipmentCommand",
-    "UpdateDraftEquipmentCommand", "RemoveDraftEquipmentCommand",
-    "CreateDraftConnectionCommand", "AddDraftConnectionCommand",
-    "RemoveDraftConnectionCommand", "UpdateDraftConnectionRouteCommand",
+    "UPDATE_DRAFT_CONNECTION_ROUTE", "RECONNECT_DRAFT_CONNECTION",
+    "COMMIT_NETWORK", "PASTE_DRAFT_SELECTION", "PasteDraftSelectionCommand",
+    "AddDraftEquipmentCommand", "UpdateDraftEquipmentCommand",
+    "RemoveDraftEquipmentCommand", "CreateDraftConnectionCommand",
+    "AddDraftConnectionCommand", "RemoveDraftConnectionCommand",
+    "ReconnectDraftConnectionCommand", "UpdateDraftConnectionRouteCommand",
     "CommitNetworkCommand",
 ]
