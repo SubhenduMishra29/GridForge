@@ -60,6 +60,37 @@ def test_draft_equipment_markers_share_transformed_snap_anchors_and_exact_identi
     assert result.draft_equipment_type == "breaker"
 
 
+def test_new_draft_markers_inherit_scene_visibility_and_zoom_policy():
+    scene = QGraphicsScene()
+    scene.setProperty("gridforge_terminal_visibility_mode", "auto")
+    scene.setProperty("gridforge_terminal_zoom_level", 0.5)
+    item = SymbolPreviewItem(
+        _symbol(),
+        position=(0.0, 0.0),
+        draft_id="draft-breaker-zoom",
+        terminal_names=("A", "B"),
+        element_type="breaker",
+    )
+
+    # The item is attached after the editor has already applied its canvas
+    # preferences. Its markers must inherit the current scene policy.
+    scene.addItem(item)
+    marker = next(
+        value for value in item.terminal_markers
+        if value.terminal_role == "A"
+    )
+    assert not marker.isVisible()
+
+    item.set_terminal_zoom_level(1.5)
+    assert marker.isVisible()
+
+    item.set_terminal_zoom_level(0.8)
+    assert not marker.isVisible()
+
+    item.set_terminal_visibility_mode("always")
+    assert marker.isVisible()
+
+
 def test_draft_bus_attachment_markers_resolve_exact_attachment_identity():
     scene = QGraphicsScene()
     item = SymbolPreviewItem(
