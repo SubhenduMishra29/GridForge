@@ -12712,3 +12712,43 @@ Verification boundary:
   or engineering validation executed. No CI workflow changed or run.
 - Issue #1203 remains OPEN; PR #1554 remains draft and unmerged.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Ordered multi-hop physical instrumentation route projection
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Extended Application endpoint resolution with an ordered physical route
+  projection from the exact MeasurementChannel source terminal to the exact
+  declared Control/Protection sink terminal.
+- Each route segment retains exact from/to terminal identities and identifies
+  either the cable-core/panel-wire carrier plus any stable PhysicalConnectionHop
+  IDs, or the exact closed continuity terminal accessory.
+- Directional carrier bindings determine route traversal; terminal accessories
+  contribute continuity only under the existing closed/accessory-kind rules.
+- Distinct parallel carrier/accessory edges are counted as distinct physical
+  routes. Multiple valid routes are reported AMBIGUOUS rather than collapsed
+  into a set of neighboring terminals and incorrectly accepted as one route.
+- Added the ordered route as detached Mapping data on
+  SignalEndpointResolutionReadModel. Control/Protection provenance now renders
+  each resolved route segment in order, including hop IDs and explicit notice
+  when a legacy terminal-path segment has no stable hop ID.
+- Existing endpoint resolution still validates the active MeasurementChannel,
+  Control/Protection receiver identity, project activation generation, carrier
+  lifecycle, terminal-block/point lifecycle and signal-conductor role.
+
+Verification boundary:
+- Resolver, read model and provenance sources fetched back.
+- Static checks confirm directional route materialization, exact terminal
+  identities, carrier/hop/accessory identity retention, detached read-model
+  storage, ordered provenance display and fail-closed ambiguity for parallel
+  routes.
+- No tests, imports, compilation, Qt runtime, GUI interaction, save/reopen,
+  schedules/export or engineering validation executed. No CI workflow changed
+  or run.
+- Issue #1203 remains OPEN; PR #1554 remains draft and unmerged.
+======================================================================
