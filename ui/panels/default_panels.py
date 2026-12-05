@@ -2257,9 +2257,14 @@ class PropertiesPanelWidget(QWidget):
         application = self._application
         try:
             draft = application.read_draft_network() if application is not None else None
+            read_diagnostics = (
+                getattr(application, "read_draft_validation_diagnostics", None)
+                if application is not None else None
+            )
             diagnostics = (
-                application.read_draft_validation_diagnostics()
-                if application is not None else ()
+                read_diagnostics()
+                if callable(read_diagnostics)
+                else self._draft_required_connection_errors(draft or {})
             )
             current_draft = getattr(application, "draft_network", None) if application is not None else None
         except (RuntimeError, TypeError, ValueError):
