@@ -34,11 +34,15 @@ class SLDRouteEditController:
 
     @staticmethod
     def _validate_route_geometry(points: Any, *, source_point: Any, target_point: Any, routing_mode: str) -> tuple[tuple[float, float], ...]:
-        if routing_mode not in {"orthogonal", "manual"}:
+        if routing_mode not in {"direct", "orthogonal", "manual"}:
             raise ValueError(f"Unsupported route mode: {routing_mode!r}")
         if not isinstance(points, (tuple, list)):
             raise TypeError("route points must be a sequence.")
         normalized = tuple((float(point[0]), float(point[1])) for point in points)
+        if routing_mode == "direct":
+            if normalized:
+                raise ValueError("Direct routes cannot contain intermediate bends.")
+            return normalized
         if routing_mode != "orthogonal":
             return normalized
         if source_point is None or target_point is None:
