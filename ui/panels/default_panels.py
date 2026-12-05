@@ -1425,6 +1425,36 @@ class PropertiesPanelWidget(QWidget):
             result, f"Removed Control endpoint and mapping {binding_id.strip()}"
         )
 
+    def _revise_protection_signal_endpoint_binding(
+        self, controller: Any, binding_id: str, terminal_point_id: str, direction: str,
+    ) -> None:
+        """Revise only the physical sink of an exact Protection endpoint."""
+        try:
+            result = controller.application.revise_protection_signal_endpoint_binding(
+                binding_id.strip(), terminal_point_id.strip(), direction,
+            )
+        except (AttributeError, RuntimeError, TypeError, ValueError, KeyError) as exc:
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Protection endpoint revision rejected: {exc}")
+            return
+        self._apply_instrumentation_wiring_result(
+            result, f"Revised Protection endpoint binding {binding_id.strip()}"
+        )
+
+    def _remove_protection_signal_endpoint_binding(self, controller: Any, binding_id: str) -> None:
+        """Remove a physical Protection endpoint while retaining its source binding."""
+        try:
+            result = controller.application.remove_protection_signal_endpoint_binding(
+                binding_id.strip(),
+            )
+        except (AttributeError, RuntimeError, TypeError, ValueError, KeyError) as exc:
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Protection endpoint removal rejected: {exc}")
+            return
+        self._apply_instrumentation_wiring_result(
+            result, f"Removed Protection physical endpoint {binding_id.strip()}"
+        )
+
     def _remove_signal_carrier_binding(self, controller: Any, binding_id: str) -> None:
         """Remove a selected carrier binding only by explicit user action."""
         try:
@@ -2170,6 +2200,113 @@ class PropertiesPanelWidget(QWidget):
         layout.addRow("Replacement physical sink terminal", replacement_sink)
         layout.addRow("Revised signal direction", revised_direction)
         layout.addRow(revise_control_endpoint)
+
+        # Protection endpoint lifecycle controls are backed by exact active
+        # ProtectionMeasurementBinding identities; endpoint ID is never free text.
+        protection_endpoint_rows = []
+        try:
+            active_protection_bindings = controller.application.read_protection_measurement_bindings()
+        except (AttributeError, RuntimeError, TypeError, ValueError):
+            active_protection_bindings = ()
+        active_protection_keys = {
+            (item.protection_element_id, item.binding_id, item.relay_input_id)
+            for item in active_protection_bindings
+        }
+        if signal_inventory is not None:
+            for binding in signal_inventory.endpoint_bindings:
+                endpoint_data = binding.get("endpoint", {})
+                if endpoint_data.get("kind") != SignalEndpointKind.PROTECTION_INPUT.value:
+                    continue
+                key = (
+                    str(endpoint_data.get("owner_id", "")),
+                    str(endpoint_data.get("endpoint_id", "")),
+                    str(endpoint_data.get("port", "")),
+                )
+                if key in active_protection_keys:
+                    protection_endpoint_rows.append((binding, endpoint_data))
+
+        protection_endpoint_remove = QComboBox(self)
+        protection_endpoint_remove.setObjectName("ProtectionEndpointRemovalSelector")
+        for binding, endpoint_data in protection_endpoint_rows:
+            protection_endpoint_remove.addItem(
+                f"{endpoint_data.get('owner_id')} / {endpoint_data.get('port')} "
+                f"· binding {endpoint_data.get('endpoint_id')} · {binding.get('id')}",
+                binding.get("id"),
+            )
+        if protection_endpoint_remove.count() == 0:
+            protection_endpoint_remove.addItem("No reconciled Protection endpoint bindings", None)
+        remove_protection_endpoint = QPushButton("Remove Protection Physical Endpoint", self)
+        remove_protection_endpoint.setObjectName("RemoveProtectionSignalEndpointBinding")
+        remove_protection_endpoint.setEnabled(protection_endpoint_remove.currentData() is not None)
+        protection_endpoint_remove.currentIndexChanged.connect(
+            lambda _index=0: remove_protection_endpoint.setEnabled(
+                protection_endpoint_remove.currentData() is not None
+            )
+        )
+        remove_protection_endpoint.clicked.connect(
+            lambda _=False, selector=protection_endpoint_remove:
+            self._remove_protection_signal_endpoint_binding(
+                controller, str(selector.currentData() or "")
+            )
+        )
+        layout.addRow("Reconciled Protection endpoints", protection_endpoint_remove)
+        layout.addRow(remove_protection_endpoint)
+
+        protection_endpoint_revision = QComboBox(self)
+        protection_endpoint_revision.setObjectName("ProtectionEndpointRevisionSelector")
+        for binding, endpoint_data in protection_endpoint_rows:
+            protection_endpoint_revision.addItem(
+                f"{endpoint_data.get('owner_id')} / {endpoint_data.get('port')} "
+                f"· binding {endpoint_data.get('endpoint_id')} · {binding.get('id')}",
+                binding.get("id"),
+            )
+        if protection_endpoint_revision.count() == 0:
+            protection_endpoint_revision.addItem("No reconciled Protection endpoints to revise", None)
+        protection_replacement_sink = QComboBox(self)
+        protection_replacement_sink.setObjectName("ProtectionEndpointReplacementTerminalSelector")
+        if signal_inventory is not None:
+            blocks_by_id = {str(item.get("id")): item for item in signal_inventory.terminal_blocks}
+            for point in signal_inventory.terminal_points:
+                if point.get("lifecycle_status", "PLANNED") not in {"PLANNED", "INSTALLED"}:
+                    continue
+                block = blocks_by_id.get(str(point.get("terminal_block_id")))
+                if block is None or block.get("lifecycle_status", "PLANNED") not in {"PLANNED", "INSTALLED"}:
+                    continue
+                protection_replacement_sink.addItem(
+                    f"{block.get('tag', block.get('id'))} / {point.get('terminal_number')} "
+                    f"({point.get('designation')})", point.get("id"),
+                )
+        if protection_replacement_sink.count() == 0:
+            protection_replacement_sink.addItem("No active terminal points", None)
+        protection_revised_direction = QComboBox(self)
+        protection_revised_direction.setObjectName("ProtectionEndpointRevisedDirection")
+        for direction in ("SOURCE_TO_SINK", "SINK_TO_SOURCE", "BIDIRECTIONAL"):
+            protection_revised_direction.addItem(direction, direction)
+        revise_protection_endpoint = QPushButton("Revise Protection Endpoint Sink / Direction", self)
+        revise_protection_endpoint.setObjectName("ReviseProtectionSignalEndpointBinding")
+        revise_protection_endpoint.setEnabled(
+            protection_endpoint_revision.currentData() is not None
+            and protection_replacement_sink.currentData() is not None
+        )
+        def refresh_protection_endpoint_revision(_index: int = 0) -> None:
+            revise_protection_endpoint.setEnabled(
+                protection_endpoint_revision.currentData() is not None
+                and protection_replacement_sink.currentData() is not None
+            )
+        protection_endpoint_revision.currentIndexChanged.connect(refresh_protection_endpoint_revision)
+        protection_replacement_sink.currentIndexChanged.connect(refresh_protection_endpoint_revision)
+        revise_protection_endpoint.clicked.connect(
+            lambda _=False, binding=protection_endpoint_revision,
+            sink=protection_replacement_sink, direction=protection_revised_direction:
+            self._revise_protection_signal_endpoint_binding(
+                controller, str(binding.currentData() or ""),
+                str(sink.currentData() or ""), str(direction.currentData() or ""),
+            )
+        )
+        layout.addRow("Protection endpoint to revise", protection_endpoint_revision)
+        layout.addRow("Replacement physical sink terminal", protection_replacement_sink)
+        layout.addRow("Revised signal direction", protection_revised_direction)
+        layout.addRow(revise_protection_endpoint)
 
         # Retired/replaced physical carriers remain visible as immutable history.
         # This selector is intentionally read-only: route and binding mutations
