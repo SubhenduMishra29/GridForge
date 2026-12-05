@@ -211,14 +211,50 @@ class BranchReplacementTool(ElectricalInsertionTool):
                 raise ValueError("Selected Draft Simple Wire no longer exists; select it again.")
             if str(original.get("connection_kind", "")).lower() != "simple_wire":
                 raise ValueError("Only a Simple Wire can be replaced by a Line or Cable.")
-            geometry = target["route_geometry"]
-            # The Application snapshot owns canonical electrical endpoint
-            # identities. SLDEndpoint descriptors are presentation projections
-            # and must never be promoted directly into DraftEndpointReference.
+            geometry = target.get("route_geometry")
+            if not isinstance(geometry, Mapping):
+                raise ValueError("Selected SLD route has no immutable geometry descriptor.")
+            # The rendered path is a presentation projection. Fence it to the
+            # selected DraftNetwork connection and require its route bends to
+            # match the canonical authored route before using scene coordinates.
+            if geometry.get("presentation_id") != original_id:
+                raise ValueError("Rendered route identity does not match the selected DraftNetwork connection.")
+            if geometry.get("core_connection_id") is not None:
+                raise ValueError("Draft branch replacement cannot target a Core-owned connection.")
             source = DraftEndpointReference.from_value(original["source"])
             destination = DraftEndpointReference.from_value(original["target"])
-            route_points = tuple(tuple(point) for point in original.get("route", {}).get("points", ()))
-            polyline = [tuple(geometry["source"]), *route_points, tuple(geometry["target"])]
+            canonical_route = original.get("route", {})
+            if not isinstance(canonical_route, Mapping):
+                raise ValueError("Canonical DraftNetwork route metadata is invalid.")
+            route_points = tuple(
+                (float(point[0]), float(point[1]))
+                for point in canonical_route.get("points", ())
+            )
+            projected_points = tuple(
+                (float(point[0]), float(point[1]))
+                for point in geometry.get("points", ())
+            )
+            target_points = tuple(
+                (float(point[0]), float(point[1]))
+                for point in target.get("route", ())
+            )
+            if projected_points != route_points or target_points != route_points:
+                raise ValueError(
+                    "Rendered route bends differ from the canonical DraftNetwork route; refresh the SLD projection."
+                )
+            visual_source = tuple(float(value) for value in geometry.get("source", ()))
+            visual_target = tuple(float(value) for value in geometry.get("target", ()))
+            if len(visual_source) != 2 or len(visual_target) != 2:
+                raise ValueError("Rendered route must expose exactly two endpoint coordinates.")
+            if (
+                tuple(target.get("source", ())) != visual_source
+                or tuple(target.get("target", ())) != visual_target
+            ):
+                raise ValueError("Resolved hit geometry differs from the rendered route endpoint orientation.")
+            import math
+            if not all(math.isfinite(value) for value in (*visual_source, *visual_target, *(v for point in route_points for v in point))):
+                raise ValueError("Rendered route contains non-finite coordinates.")
+            polyline = [visual_source, *route_points, visual_target]
             segment = int(target["segment_index"])
             if segment < 0 or segment >= len(polyline) - 1:
                 raise ValueError("Selected wire segment is stale; select the wire again.")
