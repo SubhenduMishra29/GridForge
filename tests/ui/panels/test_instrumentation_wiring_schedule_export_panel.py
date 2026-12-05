@@ -64,3 +64,25 @@ def test_export_rolls_back_published_files_when_publication_fails(tmp_path: Path
     assert not (tmp_path / "cable_schedule.csv").exists()
     assert not (tmp_path / "schedule_export_report.csv").exists()
     assert not list(tmp_path.glob(".gridforge-*.tmp"))
+
+
+@pytest.mark.parametrize(
+    "unsafe_name",
+    ["../escape.csv", "subdir\\\\escape.csv", "C:escape.csv", "bad\\x00name.csv"],
+)
+def test_export_rejects_path_traversal_and_platform_specific_names(tmp_path: Path, unsafe_name: str):
+    documents = _documents()
+    documents[unsafe_name] = "project_id,activation_generation\\nP1,1\\n"
+
+    with pytest.raises(ValueError, match="Unsafe schedule export filename"):
+        _write_new_documents(documents, tmp_path)
+
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_export_rejects_case_insensitive_filename_collisions(tmp_path: Path):
+    documents = _documents()
+    documents["CABLE_SCHEDULE.csv"] = "project_id,activation_generation\\nP1,1\\n"
+
+    with pytest.raises(ValueError, match="duplicate schedule export filename"):
+        _write_new_documents(documents, tmp_path)
