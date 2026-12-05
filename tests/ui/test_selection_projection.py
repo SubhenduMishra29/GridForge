@@ -420,6 +420,31 @@ def test_selection_projection_fails_closed_when_equipment_owner_is_stale():
     coordinator.dispose()
 
 
+def test_selection_projection_removes_only_stale_terminal_from_mixed_selection():
+    manager = SelectionManager()
+    manager.select_single("node-1")
+    manager.add_to_selection(("bus-stale", "A"), domain=manager.TERMINAL)
+    app = SimpleNamespace(
+        read_network=lambda: NetworkReadModel(elements=()),
+        read_element=lambda element_type, object_id: None,
+        read_simple_wire=lambda connection_id: (_ for _ in ()).throw(KeyError(connection_id)),
+        read_draft_network=lambda: {"equipment": (), "connections": ()},
+    )
+    panel = _FakePanel()
+    coordinator = SelectionProjectionCoordinator(
+        selection_manager=manager,
+        application=app,
+        properties_panel=panel,
+    )
+
+    coordinator.refresh()
+
+    assert panel.target is None
+    assert manager.get_selected_ids(domain=manager.TERMINAL) == ()
+    assert manager.get_selected_ids() == ("node-1",)
+    coordinator.dispose()
+
+
 def test_selection_projection_fails_closed_when_selected_terminal_role_is_missing():
     manager = SelectionManager()
     bus = ElementReadModel(
