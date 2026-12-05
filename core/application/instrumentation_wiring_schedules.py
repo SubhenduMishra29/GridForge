@@ -318,6 +318,40 @@ def build_instrumentation_wiring_schedules(
         })
 
     accessories = {str(item["id"]): item for item in wiring.terminal_accessories}
+
+    def carrier_route(carrier_ids: Any) -> tuple[dict[str, Any], ...]:
+        route = []
+        for carrier_id in carrier_ids:
+            kind = "CABLE_CORE" if str(carrier_id) in cores else "PANEL_WIRE"
+            route.append(carrier_summary(kind, str(carrier_id)))
+        return tuple(route)
+
+    ct_secondary_circuit_schedule = []
+    for circuit in sorted(
+        wiring.ct_secondary_circuits,
+        key=lambda item: (str(item.get("ct_id")), str(item.get("phase")), str(item.get("id"))),
+    ):
+        shorting = accessories.get(str(circuit.get("shorting_accessory_id")))
+        test_disconnect = accessories.get(str(circuit.get("test_disconnect_accessory_id")))
+        ct_secondary_circuit_schedule.append({
+            "circuit_id": circuit.get("id"),
+            "ct_id": circuit.get("ct_id"),
+            "phase": circuit.get("phase"),
+            "secondary_state": circuit.get("secondary_state"),
+            "s1_terminal": _terminal_payload(circuit.get("s1_terminal", {})),
+            "s2_terminal": _terminal_payload(circuit.get("s2_terminal", {})),
+            "s1_route": carrier_route(circuit.get("s1_carrier_ids", ())),
+            "s2_route": carrier_route(circuit.get("s2_carrier_ids", ())),
+            "shorting_link": accessory_payload(shorting),
+            "shorting_s1_terminal": point_payload(circuit.get("shorting_s1_terminal_point_id")),
+            "shorting_s2_terminal": point_payload(circuit.get("shorting_s2_terminal_point_id")),
+            "test_disconnect": accessory_payload(test_disconnect),
+            "test_disconnect_ct_s1": point_payload(circuit.get("test_disconnect_ct_s1_terminal_point_id")),
+            "test_disconnect_ct_s2": point_payload(circuit.get("test_disconnect_ct_s2_terminal_point_id")),
+            "test_disconnect_burden_s1": point_payload(circuit.get("test_disconnect_burden_s1_terminal_point_id")),
+            "test_disconnect_burden_s2": point_payload(circuit.get("test_disconnect_burden_s2_terminal_point_id")),
+        })
+
     voltage_transformer_secondary_schedule = []
     for circuit in sorted(
         wiring.voltage_transformer_secondary_circuits,
@@ -470,6 +504,7 @@ def build_instrumentation_wiring_schedules(
             point_to_point_list,
             key=lambda item: (item["carrier_kind"], item["carrier_id"]),
         )),
+        ct_secondary_circuit_schedule=tuple(ct_secondary_circuit_schedule),
         voltage_transformer_secondary_schedule=tuple(voltage_transformer_secondary_schedule),
     )
 
