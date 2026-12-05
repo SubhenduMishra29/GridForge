@@ -12328,3 +12328,49 @@ Verification boundary:
   diagnostic contract and full error taxonomy are still outstanding.
 - Issue #1486 remains open pending runtime and full diagnostic acceptance.
 ======================================================================
+
+======================================================================
+GridForge V2 — SLD first-run workspace, navigation, context menu and lifecycle follow-up
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: main
+Source PRs: #1540, #1543, #1547, #1548, #1549, #1550, #1551
+Issues: #1539, #1541, #1545, #1482, #1399, #1401, #1485
+
+Corrections merged to authoritative main:
+- #1540: First-run SLD workspace now exposes the populated Explorer,
+  Properties Inspector and Messages regions. Production composition validates
+  required region widgets instead of silently accepting empty QWidget
+  placeholders. Issue #1539 remains open for interactive acceptance.
+- #1543: Added Help -> Command Palette (Ctrl+K) and Getting Started. Search
+  uses canonical UIActionRouter definitions, live enabled state and router
+  dispatch; no parallel action registry was introduced. Issue #1541 remains
+  open for keyboard and GUI acceptance.
+- #1547: SLD canvas context menu now exposes Copy, Cut, Delete, Rotate, Mirror
+  and Paste through UIActionRouter while preserving Manage SLD Layers. Issue
+  #1545 remains open for GUI acceptance.
+- #1548: Confirmed stale equipment-terminal owner/role identities are removed
+  from SelectionManager while unrelated additive selection domains are
+  preserved. Issue #1482 closed after fetch-back from main.
+- #1549: Added MOTOR, SYNCHRONOUS_MACHINE, REACTOR and SOLAR to the shared
+  Application-owned typed equipment-delete capability registry, reusing
+  existing commands and transactional model services. Issue #1399 closed
+  after fetch-back from main.
+- #1550: Draft SymbolPreviewItem now inherits the active scene terminal-marker
+  visibility mode and zoom level when attached after editor preferences have
+  already been applied. Issue #1401 remains open for visual collision
+  decluttering and interactive acceptance.
+- #1551: Exported ReconnectDraftConnectionCommand and its constant from the
+  draft_commands module public API; added focused Application, SelectTool and
+  canvas-hit regression coverage for the reconnect implementation already
+  present on main. Issue #1485 remains open for full GUI reconnect, undo/redo,
+  commit and save/reopen acceptance.
+
+Verification boundary:
+- All source changes and the public command export were fetched back from
+  authoritative main after merge.
+- Regression tests were added but not executed. No imports/compilation, CI,
+  Qt startup, GUI, interactive acceptance, undo/redo or save/reopen execution
+  was performed in this pass.
+- No CI workflow was changed or run.
+======================================================================
