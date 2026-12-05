@@ -326,6 +326,39 @@ def build_instrumentation_wiring_schedules(
             route.append(carrier_summary(kind, str(carrier_id)))
         return tuple(route)
 
+    def point_payload(point_id: Any) -> dict[str, Any] | None:
+        point = terminal_points.get(str(point_id)) if point_id is not None else None
+        if point is None:
+            return None
+        block = terminal_blocks.get(str(point.get("terminal_block_id")))
+        return {
+            "terminal_point_id": point.get("id"),
+            "terminal_block_id": point.get("terminal_block_id"),
+            "terminal_block_tag": block.get("tag") if block is not None else None,
+            "terminal_number": point.get("terminal_number"),
+            "designation": point.get("designation"),
+            "function": point.get("function"),
+            "lifecycle_status": point.get("lifecycle_status"),
+        }
+
+    def accessory_payload(item: Mapping[str, Any] | None) -> dict[str, Any] | None:
+        if item is None:
+            return None
+        return {
+            "accessory_id": item.get("id"),
+            "tag": item.get("tag"),
+            "kind": item.get("kind"),
+            "state": item.get("state"),
+            "conductive": str(item.get("state")) == "CLOSED",
+            "conductive_pairs": tuple(tuple(pair) for pair in item.get("conductive_pairs", ())),
+            "terminal_point_ids": tuple(item.get("terminal_point_ids", ())),
+            "manufacturer": item.get("manufacturer"),
+            "part_number": item.get("part_number"),
+            "rated_voltage_v": item.get("rated_voltage_v"),
+            "rated_current_a": item.get("rated_current_a"),
+        }
+
+
     ct_secondary_circuit_schedule = []
     for circuit in sorted(
         wiring.ct_secondary_circuits,
@@ -372,38 +405,6 @@ def build_instrumentation_wiring_schedules(
             )
             for carrier_id in circuit.get("b_carrier_ids", ())
         )
-
-        def point_payload(point_id: Any) -> dict[str, Any] | None:
-            point = terminal_points.get(str(point_id)) if point_id is not None else None
-            if point is None:
-                return None
-            block = terminal_blocks.get(str(point.get("terminal_block_id")))
-            return {
-                "terminal_point_id": point.get("id"),
-                "terminal_block_id": point.get("terminal_block_id"),
-                "terminal_block_tag": block.get("tag") if block is not None else None,
-                "terminal_number": point.get("terminal_number"),
-                "designation": point.get("designation"),
-                "function": point.get("function"),
-                "lifecycle_status": point.get("lifecycle_status"),
-            }
-
-        def accessory_payload(item: Mapping[str, Any] | None) -> dict[str, Any] | None:
-            if item is None:
-                return None
-            return {
-                "accessory_id": item.get("id"),
-                "tag": item.get("tag"),
-                "kind": item.get("kind"),
-                "state": item.get("state"),
-                "conductive": str(item.get("state")) == "CLOSED",
-                "conductive_pairs": tuple(tuple(pair) for pair in item.get("conductive_pairs", ())),
-                "terminal_point_ids": tuple(item.get("terminal_point_ids", ())),
-                "manufacturer": item.get("manufacturer"),
-                "part_number": item.get("part_number"),
-                "rated_voltage_v": item.get("rated_voltage_v"),
-                "rated_current_a": item.get("rated_current_a"),
-            }
 
         voltage_transformer_secondary_schedule.append({
             "circuit_id": circuit.get("id"),
