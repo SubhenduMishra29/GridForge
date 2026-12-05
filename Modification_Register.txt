@@ -12231,3 +12231,64 @@ Measurement boundary:
 - Source and regression-test changes only; tests, imports, Qt startup, GUI,
   runtime profiling and CI were not run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Post-placement rotation for DraftNetwork equipment
+Date: 2026-12-04
+Issue: #1484
+Branch: fix/issue-1484-post-placement-draft-rotation
+
+Finding:
+- DraftNetwork already stores renderer-neutral DraftEquipment.presentation
+  and UpdateDraftEquipmentCommand can update it transactionally.
+- DraftSLDProjection reads presentation.rotation (or legacy orientation)
+  into DraftSLDCanvasNode.rotation.
+- Selection drag already resolves DraftNetwork equipment separately from
+  committed Core SLD nodes, but GraphicsView's rotation resolver and
+  contextual strip accepted only committed SLD symbols.
+
+Correction:
+- GraphicsView now resolves an exactly-one selected DraftNetwork equipment
+  identity against the active document's Application DraftNetwork snapshot
+  and the corresponding scene item. It rejects stale/cross-document or
+  unresolved selections.
+- Q/E and the visible contextual clockwise/counter-clockwise controls now
+  update DraftEquipment.presentation through UpdateDraftEquipmentCommand.
+- Rotation is normalized in 90-degree increments and rejects invalid or
+  non-finite existing orientation values.
+- The contextual strip is anchored to the selected draft symbol and exposes
+  rotation controls only. Mirror and annotation controls remain hidden for
+  DraftNetwork items; mixed Core + Draft group transforms are not advertised
+  or partially applied.
+- Draft projection remains the source of preview rotation; no direct
+  QGraphicsItem transform or Core electrical topology mutation is introduced.
+
+Verification boundary:
+- GraphicsView source and this register entry fetched back from the branch.
+- No tests, imports, CI, Qt GUI, terminal-anchor runtime, connected-wire route
+  refresh, undo/redo, save/reopen or failed-command recovery were run.
+- Confirm that the renderer's draft symbol and all draft terminal anchors
+  consume DraftSLDCanvasNode.rotation consistently before merging.
+- Issue #1484 remains OPEN pending GUI, persistence and engineering acceptance.
+
+Additional commit-boundary correction:
+- Found that network.commit_draft copied legacy DraftEquipment.presentation.orientation
+  into the committed SLD node when no complete symbol presentation was supplied,
+  but ignored the current canonical presentation.rotation field.
+- This meant the new post-placement rotation command could update and render the
+  draft correctly, yet a subsequent DraftNetwork commit could silently reset the
+  committed SLD symbol to its default angle.
+- Updated the commit projection to prefer presentation.rotation and fall back
+  to legacy presentation.orientation. Electrical topology and equipment state
+  remain unchanged.
+- Source fetched back. No tests/imports/CI/Qt GUI or save/reopen run.
+
+
+Regression coverage added — 2026-12-05:
+- Added focused GraphicsView command-boundary coverage for clockwise and
+  counter-clockwise 90-degree rotations, including wraparound at 0/360.
+- Verified source-level preservation of unrelated presentation metadata and
+  compatibility fallback from legacy presentation.orientation.
+- Added rejection coverage for non-finite current orientation and Application
+  command failure feedback. These tests have not been executed.
