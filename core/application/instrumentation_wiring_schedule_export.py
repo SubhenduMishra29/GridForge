@@ -98,6 +98,45 @@ def _cell(value: Any) -> Any:
     return normalized
 
 
+
+
+def _incomplete_reasons(record: Mapping[str, Any]) -> tuple[str, ...]:
+    reasons: set[str] = set()
+    if record.get("missing") is True:
+        reasons.add("MISSING_CARRIER")
+    if record.get("complete") is False:
+        reasons.add("INCOMPLETE_ROUTE")
+    for key in ("status", "resolution_status"):
+        value = record.get(key)
+        if value is not None and str(value).upper() not in {"RESOLVED", "COMPLETE", "OK", "CLOSED"}:
+            reasons.add(f"{key.upper()}={value}")
+    diagnostics = record.get("diagnostics", ())
+    if isinstance(diagnostics, (tuple, list, set, frozenset)):
+        reasons.update(str(item) for item in diagnostics if item)
+    elif diagnostics:
+        reasons.add(str(diagnostics))
+    return tuple(sorted(reasons))
+
+
+def _export_report(schedules: InstrumentationWiringSchedulesReadModel) -> str:
+    stream = io.StringIO(newline="")
+    fields = ("schedule", "row_count", "incomplete_row_count", "incomplete_reasons")
+    writer = csv.DictWriter(stream, fieldnames=("project_id", "activation_generation", *fields), lineterminator="\\n")
+    writer.writeheader()
+    for attribute, filename, _ in _SCHEDULES:
+        records = tuple(getattr(schedules, attribute))
+        incomplete = [_incomplete_reasons(item) for item in records]
+        reasons = sorted({reason for row in incomplete for reason in row})
+        writer.writerow({
+            "project_id": schedules.project_id,
+            "activation_generation": schedules.activation_generation,
+            "schedule": filename,
+            "row_count": len(records),
+            "incomplete_row_count": sum(bool(row) for row in incomplete),
+            "incomplete_reasons": json.dumps(reasons, ensure_ascii=False, separators=(",", ":")),
+        })
+    return stream.getvalue()
+
 def export_instrumentation_wiring_schedules(
     schedules: InstrumentationWiringSchedulesReadModel,
 ) -> dict[str, str]:
@@ -128,6 +167,7 @@ def export_instrumentation_wiring_schedules(
             row.update({field: _cell(record.get(field)) for field in fields})
             writer.writerow(row)
         exports[filename] = stream.getvalue()
+    exports["schedule_export_report.csv"] = _export_report(schedules)
     return exports
 
 
