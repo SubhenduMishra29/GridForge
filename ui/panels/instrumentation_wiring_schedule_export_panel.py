@@ -18,10 +18,10 @@ def _validate_export_documents(documents: Mapping[str, str]) -> None:
         if (
             not isinstance(filename, str)
             or Path(filename).name != filename
-            or any(separator in filename for separator in ("/", "\\\\"))
+            or any(separator in filename for separator in ("/", chr(92)))
             or filename in {".", ".."}
             or ":" in filename
-            or "\\x00" in filename
+            or chr(0) in filename
         ):
             raise ValueError(f"Unsafe schedule export filename: {filename!r}")
         normalized_name = filename.casefold()
