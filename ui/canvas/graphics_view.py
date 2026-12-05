@@ -193,6 +193,7 @@ class GraphicsView(QGraphicsView):
 
         self._symbol_rotation_actions = []
         self._routed_shortcut_actions = []
+        self._action_router = None
 
         if sld_controller is not None:
             self.bind_sld_controller(sld_controller)
@@ -289,6 +290,11 @@ class GraphicsView(QGraphicsView):
         """
         if action_router is None or not callable(getattr(action_router, "dispatch", None)):
             raise TypeError("action_router must provide dispatch().")
+        if not callable(getattr(action_router, "is_enabled", None)):
+            raise TypeError("action_router must provide is_enabled().")
+        if not hasattr(action_router, "definitions"):
+            raise TypeError("action_router must expose canonical definitions.")
+        self._action_router = action_router
         for action in tuple(self._routed_shortcut_actions):
             self.removeAction(action)
             action.deleteLater()
@@ -1220,12 +1226,54 @@ class GraphicsView(QGraphicsView):
         self._refresh_contextual_tool_strip()
 
     def contextMenuEvent(self, event: Any) -> None:
-        """Expose the canonical Layer Manager from the SLD canvas context menu."""
+        """Expose selection-aware canonical commands and the SLD layer manager."""
         if self.sld_controller is None:
             super().contextMenuEvent(event)
             return
+
         menu = QMenu(self)
+        menu.setObjectName("SLDCanvasContextMenu")
+        menu.setTitle("SLD Canvas")
+        router = self._action_router
+        if router is not None:
+            # The menu is a projection of the canonical action router. Keep
+            # unavailable commands visible, but let its live enabled provider
+            # decide whether the current complete selection can use them.
+            groups = (
+                (
+                    ("copy", "Copy"),
+                    ("edit.cut", "Cut"),
+                    ("delete", "Delete"),
+                ),
+                (
+                    ("edit.rotate", "Rotate 90° clockwise"),
+                    ("edit.rotate_ccw", "Rotate 90° counter-clockwise"),
+                    ("sld.rotate_symbol_cw", "Rotate symbol clockwise"),
+                    ("sld.rotate_symbol_ccw", "Rotate symbol counter-clockwise"),
+                ),
+                (
+                    ("edit.mirror_horizontal", "Mirror horizontally"),
+                    ("edit.mirror_vertical", "Mirror vertically"),
+                    ("paste", "Paste"),
+                ),
+            )
+            for group_index, group in enumerate(groups):
+                if group_index:
+                    menu.addSeparator()
+                for action_id, label in group:
+                    if action_id not in router.definitions:
+                        continue
+                    action = menu.addAction(label)
+                    action.setObjectName(f"context.action.{action_id}")
+                    action.setEnabled(bool(router.is_enabled(action_id)))
+                    action.triggered.connect(
+                        lambda _checked=False, selected_id=action_id, bound_router=router:
+                            bound_router.dispatch(selected_id)
+                    )
+            menu.addSeparator()
+
         manage_layers = menu.addAction("Manage SLD Layers…")
+        manage_layers.setObjectName("context.manage_sld_layers")
         selected = menu.exec(event.globalPos())
         if selected == manage_layers:
             self.layers_requested.emit()
