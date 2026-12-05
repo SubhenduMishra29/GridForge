@@ -14,6 +14,7 @@ from typing import Any, Mapping
 from uuid import uuid4
 
 from core.model.endpoint_reference import is_canonical_bus_attachment_id
+from .diagnostics import DraftValidationDiagnostic
 
 
 @dataclass(frozen=True, slots=True)
@@ -616,62 +617,199 @@ class DraftNetwork:
         self._mark_changed()
         return connection
 
-    def validate(self, network: Any | None = None) -> tuple[str, ...]:
-        errors: list[str] = []
+    @staticmethod
+    def _diagnostic_for_endpoint(
+        connection: DraftConnection,
+        endpoint: DraftEndpointReference,
+        side: str,
+        code: str,
+        message: str,
+    ) -> DraftValidationDiagnostic:
+        if endpoint.is_terminal and endpoint.scope == "draft":
+            identity = (endpoint.object_id, "DRAFT_TERMINAL", endpoint.terminal_role)
+            return DraftValidationDiagnostic(
+                code=code,
+                message=message,
+                object_id=identity,
+                domain="terminal",
+                equipment_id=endpoint.object_id,
+                connection_id=connection.connection_id,
+                endpoint_side=side,
+                terminal_role=endpoint.terminal_role,
+                corrective_action="Reconnect this wire to a terminal in the equipment's current terminal contract.",
+            )
+        if endpoint.is_bus and endpoint.scope == "draft":
+            identity = (endpoint.object_id, "DRAFT_BUS_ATTACHMENT", endpoint.attachment_id)
+            return DraftValidationDiagnostic(
+                code=code,
+                message=message,
+                object_id=identity,
+                domain="terminal",
+                equipment_id=endpoint.object_id,
+                connection_id=connection.connection_id,
+                endpoint_side=side,
+                corrective_action="Reconnect this wire to a configured Bus attachment.",
+            )
+        return DraftValidationDiagnostic(
+            code=code,
+            message=message,
+            object_id=connection.connection_id,
+            domain="connection",
+            connection_id=connection.connection_id,
+            endpoint_side=side,
+            corrective_action="Select the connection and replace the invalid endpoint.",
+        )
+
+    def validate_diagnostics(
+        self,
+        network: Any | None = None,
+    ) -> tuple[DraftValidationDiagnostic, ...]:
+        """Return stable, navigable diagnostics without mutating the draft."""
+        diagnostics: list[DraftValidationDiagnostic] = []
         seen_pairs: set[tuple[DraftEndpointReference, DraftEndpointReference]] = set()
+        terminal_owners: dict[DraftEndpointReference, str] = {}
+
         for item in self._equipment.values():
             if item.placement is None:
-                errors.append(f"{item.draft_id}: placement is required.")
+                diagnostics.append(DraftValidationDiagnostic(
+                    code="DRAFT_PLACEMENT_REQUIRED",
+                    message=f"{item.display_name or item.draft_id}: placement is required.",
+                    object_id=item.draft_id,
+                    domain="node",
+                    equipment_id=item.draft_id,
+                    corrective_action="Place the equipment on the SLD canvas before committing.",
+                ))
             if len(set(item.terminal_contract)) != len(item.terminal_contract):
-                errors.append(f"{item.draft_id}: duplicate terminal role in contract.")
-            # DraftEquipment.endpoints is legacy acquisition metadata, not
-            # topology. Only DraftConnection endpoints are validated as wiring.
-        for item in self._connections.values():
-            try:
-                self._validate_endpoint(
-                    item.source, connection_id=item.connection_id, network=network
-                )
-                self._validate_endpoint(
-                    item.target, connection_id=item.connection_id, network=network
-                )
-            except (KeyError, TypeError, ValueError) as exc:
-                errors.append(str(exc))
-                continue
-            pair = self._endpoint_pair_key(item.source, item.target)
-            if pair in seen_pairs:
-                errors.append(f"{item.connection_id}: duplicate endpoint pair.")
-            seen_pairs.add(pair)
-            if item.source == item.target:
-                errors.append(f"{item.connection_id}: self-connection is invalid.")
-        self.validation_state = {"errors": tuple(errors), "valid": not errors}
-        return tuple(errors)
+                diagnostics.append(DraftValidationDiagnostic(
+                    code="DRAFT_DUPLICATE_TERMINAL_ROLE",
+                    message=f"{item.display_name or item.draft_id}: duplicate terminal role in its equipment contract.",
+                    object_id=item.draft_id,
+                    domain="node",
+                    equipment_id=item.draft_id,
+                    corrective_action="Correct the equipment terminal contract before committing.",
+                ))
 
-    def validate_required_connections(self) -> tuple[str, ...]:
-        """Validate explicitly required terminal connectivity at commit time."""
-        errors: list[str] = []
+        for connection in self._connections.values():
+            endpoint_errors = False
+            for side, endpoint in (("source", connection.source), ("target", connection.target)):
+                try:
+                    self._validate_endpoint(
+                        endpoint,
+                        connection_id=connection.connection_id,
+                        network=network,
+                    )
+                except (KeyError, TypeError, ValueError) as exc:
+                    diagnostics.append(self._diagnostic_for_endpoint(
+                        connection,
+                        endpoint,
+                        side,
+                        "DRAFT_ENDPOINT_INVALID",
+                        str(exc),
+                    ))
+                    endpoint_errors = True
+                if endpoint.is_terminal:
+                    previous = terminal_owners.get(endpoint)
+                    if previous is not None and previous != connection.connection_id:
+                        diagnostics.append(self._diagnostic_for_endpoint(
+                            connection,
+                            endpoint,
+                            side,
+                            "DRAFT_TERMINAL_MULTIPLE_CONNECTIONS",
+                            f"{connection.connection_id}: terminal endpoint {endpoint!r} is already connected by {previous!r}.",
+                        ))
+                    else:
+                        terminal_owners[endpoint] = connection.connection_id
+            if endpoint_errors:
+                continue
+
+            pair = self._endpoint_pair_key(connection.source, connection.target)
+            if pair in seen_pairs:
+                diagnostics.append(DraftValidationDiagnostic(
+                    code="DRAFT_DUPLICATE_CONNECTION_PAIR",
+                    message=f"{connection.connection_id}: duplicate endpoint pair.",
+                    object_id=connection.connection_id,
+                    domain="connection",
+                    connection_id=connection.connection_id,
+                    corrective_action="Remove the duplicate wire or reconnect one of its endpoints.",
+                ))
+            seen_pairs.add(pair)
+            if connection.source == connection.target:
+                diagnostics.append(DraftValidationDiagnostic(
+                    code="DRAFT_SELF_CONNECTION",
+                    message=f"{connection.connection_id}: self-connection is invalid.",
+                    object_id=connection.connection_id,
+                    domain="connection",
+                    connection_id=connection.connection_id,
+                    corrective_action="Choose a different source or target endpoint.",
+                ))
+            if (
+                connection.source.is_terminal
+                and connection.target.is_terminal
+                and connection.source.scope == connection.target.scope
+                and connection.source.object_id == connection.target.object_id
+                and connection.source.equipment_type == connection.target.equipment_type
+            ):
+                diagnostics.append(DraftValidationDiagnostic(
+                    code="DRAFT_SAME_EQUIPMENT_CONNECTION",
+                    message=f"{connection.connection_id}: a Simple Wire cannot connect two terminals on the same equipment.",
+                    object_id=connection.connection_id,
+                    domain="connection",
+                    connection_id=connection.connection_id,
+                    corrective_action="Connect to a different equipment item or Bus/Junction endpoint.",
+                ))
+
+        messages = tuple(item.message for item in diagnostics)
+        self.validation_state = {"errors": messages, "valid": not diagnostics}
+        return tuple(diagnostics)
+
+    def validate(self, network: Any | None = None) -> tuple[str, ...]:
+        """Compatibility string view over the structured validation contract."""
+        return tuple(item.message for item in self.validate_diagnostics(network))
+
+    def validate_required_connection_diagnostics(self) -> tuple[DraftValidationDiagnostic, ...]:
+        """Return stable terminal-identity diagnostics for required connectivity."""
+        diagnostics: list[DraftValidationDiagnostic] = []
         for item in self._equipment.values():
             for role in item.required_connection_terminals:
-                matches = 0
-                for connection in self._connections.values():
-                    for endpoint in (connection.source, connection.target):
-                        if (
-                            endpoint.is_terminal
-                            and endpoint.scope == "draft"
-                            and endpoint.object_id == item.draft_id
-                            and endpoint.equipment_type == item.equipment_type.strip().lower()
-                            and endpoint.terminal_role == role
-                        ):
-                            matches += 1
+                matches = sum(
+                    1
+                    for connection in self._connections.values()
+                    for endpoint in (connection.source, connection.target)
+                    if (
+                        endpoint.is_terminal
+                        and endpoint.scope == "draft"
+                        and endpoint.object_id == item.draft_id
+                        and endpoint.equipment_type == item.equipment_type.strip().lower()
+                        and endpoint.terminal_role == role
+                    )
+                )
+                if matches == 1:
+                    continue
                 if matches == 0:
-                    errors.append(
-                        f"{item.draft_id}: required terminal {role!r} is not connected."
-                    )
-                elif matches > 1:
-                    errors.append(
-                        f"{item.draft_id}: required terminal {role!r} has "
-                        f"{matches} connections; exactly one is allowed."
-                    )
-        return tuple(errors)
+                    code = "DRAFT_REQUIRED_TERMINAL_MISSING"
+                    message = f"{item.display_name or item.draft_id}: required terminal {role!r} is not connected."
+                    action = "Create a Simple Wire from this terminal to a compatible endpoint."
+                else:
+                    code = "DRAFT_REQUIRED_TERMINAL_MULTIPLE"
+                    message = f"{item.display_name or item.draft_id}: required terminal {role!r} has {matches} connections; exactly one is allowed."
+                    action = "Remove or reconnect the extra wire so this terminal has exactly one connection."
+                diagnostics.append(DraftValidationDiagnostic(
+                    code=code,
+                    message=message,
+                    object_id=(item.draft_id, "DRAFT_TERMINAL", role),
+                    domain="terminal",
+                    equipment_id=item.draft_id,
+                    terminal_role=role,
+                    corrective_action=action,
+                ))
+        return tuple(diagnostics)
+
+    def validate_required_connections(self) -> tuple[str, ...]:
+        """Compatibility string view over required-terminal diagnostics."""
+        return tuple(
+            item.message
+            for item in self.validate_required_connection_diagnostics()
+        )
 
     def clear_after_commit(self) -> None:
         if self._equipment or self._connections:
