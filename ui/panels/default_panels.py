@@ -2305,9 +2305,14 @@ class PropertiesPanelWidget(QWidget):
         try:
             future = commit()
         except (RuntimeError, TypeError, ValueError) as exc:
+            diagnostics = getattr(exc, "diagnostics", ())
+            if diagnostics:
+                self._last_commit_diagnostics = tuple(diagnostics)
+                self._show_commit_diagnostics(self._last_commit_diagnostics)
             if self._validation_label is not None:
                 self._validation_label.setText(str(exc))
                 self._validation_label.setProperty("role", "validationError")
+            self._refresh_commit_network_action()
             return
         if self._commit_network_button is not None:
             self._commit_network_button.setEnabled(False)
@@ -2326,14 +2331,21 @@ class PropertiesPanelWidget(QWidget):
             cause = exc.cause or exc.__cause__
             reason = str(cause).strip() if cause is not None else ""
             normalized_reason = reason.lower()
+            diagnostics = getattr(cause, "diagnostics", ())
             is_expected_draft_validation = (
-                exc.code == "COMMAND_EXECUTION_FAILED"
-                and isinstance(cause, ValueError)
-                and (
-                    "draft validation failed:" in normalized_reason
-                    or ("empty" in normalized_reason and ("draft" in normalized_reason or "network" in normalized_reason))
+                isinstance(cause, DraftNetworkValidationError)
+                or (
+                    exc.code == "COMMAND_EXECUTION_FAILED"
+                    and isinstance(cause, ValueError)
+                    and (
+                        "draft validation failed:" in normalized_reason
+                        or ("empty" in normalized_reason and ("draft" in normalized_reason or "network" in normalized_reason))
+                    )
                 )
             )
+            if diagnostics:
+                self._last_commit_diagnostics = tuple(diagnostics)
+                self._show_commit_diagnostics(self._last_commit_diagnostics)
             if not is_expected_draft_validation:
                 logging.getLogger(__name__).error(
                     "Unexpected DraftNetwork commit execution failure",
@@ -2347,6 +2359,10 @@ class PropertiesPanelWidget(QWidget):
                 self._validation_label.setProperty("role", "validationError")
         except (RuntimeError, TypeError, ValueError) as exc:
             self._abort_async_commit()
+            diagnostics = getattr(exc, "diagnostics", ())
+            if diagnostics:
+                self._last_commit_diagnostics = tuple(diagnostics)
+                self._show_commit_diagnostics(self._last_commit_diagnostics)
             if self._validation_label is not None:
                 self._validation_label.setText(str(exc))
                 self._validation_label.setProperty("role", "validationError")
@@ -2357,6 +2373,7 @@ class PropertiesPanelWidget(QWidget):
                 self._validation_label.setText(f"Network commit failed: {exc}")
                 self._validation_label.setProperty("role", "validationError")
         else:
+            self._last_commit_diagnostics = ()
             controller = self._creation_controller
             complete = getattr(controller, "complete_network_commit", None) if controller is not None else None
             if callable(complete):
