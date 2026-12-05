@@ -10,6 +10,7 @@ from ui.core.qt import QLabel, QHBoxLayout, QSplitter, QVBoxLayout, QWidget, Qt
 from ui.editors.common.editor_host import EditorRegionFrame
 from ui.editors.common.tool_shelf import ToolShelf, ToolSettingsPanel
 from ui.tools.tool_definition import contextual_tool_definitions
+from ui.editors.common.unavailable_region import UnavailableRegionWidget
 
 
 class ProtectionEditor(QWidget):
@@ -30,6 +31,10 @@ class ProtectionEditor(QWidget):
         parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
+        if not isinstance(surface, QWidget):
+            raise TypeError("ProtectionEditor requires a functional Protection scheme canvas surface.")
+        missing = tuple(name for name, widget in (("explorer", explorer), ("inspector", inspector), ("diagnostics", diagnostics), ("status", status)) if widget is None)
+        self._composition_diagnostics = tuple(f"Required Protection region '{name}' provider was not composed." for name in missing)
         header = EditorRegionFrame("Protection Header", parent=self); header.set_widget(QLabel("Protection Editor", header))
         canvas = EditorRegionFrame("Canvas", parent=self); canvas.set_widget(surface)
         shelf = EditorRegionFrame("Tool Shelf", parent=self)
@@ -37,8 +42,8 @@ class ProtectionEditor(QWidget):
         shelf.set_widget(shelf_widget)
         tool_settings_widget = tool_settings or ToolSettingsPanel(parent=self)
         settings = EditorRegionFrame("Tool Settings", parent=self); settings.set_widget(tool_settings_widget); settings.setVisible(False)
-        explorer_region = EditorRegionFrame("Explorer", parent=self); explorer_region.set_widget(explorer or QLabel("Protection Explorer", self))
-        inspector_region = EditorRegionFrame("Inspector", parent=self); inspector_region.set_widget(inspector or QLabel("Select a protection object.", self))
+        explorer_region = EditorRegionFrame("Explorer", parent=self); explorer_region.set_widget(explorer or UnavailableRegionWidget("explorer", "Protection Explorer", "The relay/device navigator provider was not composed.", parent=self))
+        inspector_region = EditorRegionFrame("Inspector", parent=self); inspector_region.set_widget(inspector or UnavailableRegionWidget("inspector", "Protection Inspector", "The contextual relay/device inspector provider was not composed.", parent=self))
 
         left = QSplitter(Qt.Orientation.Vertical, self)
         left.addWidget(explorer_region)
@@ -77,12 +82,12 @@ class ProtectionEditor(QWidget):
 
         bottom = QSplitter(Qt.Orientation.Vertical, self)
         diagnostics_region = EditorRegionFrame("Diagnostics", parent=self)
-        diagnostics_region.set_widget(diagnostics or QLabel("Diagnostics unavailable until a workspace diagnostics provider is composed.", self))
-        diagnostics_region.setVisible(diagnostics is not None)
+        diagnostics_region.set_widget(diagnostics or UnavailableRegionWidget("diagnostics", "Protection Diagnostics", "The workspace diagnostics provider was not composed.", parent=self))
+        diagnostics_region.setVisible(True)
         bottom.addWidget(diagnostics_region)
         status_region = EditorRegionFrame("Status", parent=self)
-        status_region.set_widget(status or QLabel("Status unavailable until a workspace status provider is composed.", self))
-        status_region.setVisible(status is not None)
+        status_region.set_widget(status or UnavailableRegionWidget("status", "Protection Status", "The workspace status provider was not composed.", parent=self))
+        status_region.setVisible(True)
         bottom.addWidget(status_region)
         bottom.setStretchFactor(0, 1)
         bottom.setStretchFactor(1, 0)
@@ -97,6 +102,10 @@ class ProtectionEditor(QWidget):
         self._tool_settings = tool_settings_widget
         self._editor_context = None
         self._region_splitters = {"body": body, "left": left, "center": center, "sidebar": sidebar, "bottom": bottom}
+
+    @property
+    def composition_diagnostics(self) -> tuple[str, ...]:
+        return self._composition_diagnostics
 
     def region_widget(self, region_id: str) -> QWidget | None:
         return self._region_widgets.get(region_id)
