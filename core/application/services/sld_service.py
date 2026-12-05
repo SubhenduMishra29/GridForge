@@ -2691,6 +2691,7 @@ class SLDService:
             # node's own undo guard; compare the stable endpoint topology here.
             signature.pop("equipment_id", None)
             signature.pop("bus_id", None)
+            signature.setdefault("terminal_point_id", None)
             return signature
 
         if route is None:
