@@ -424,9 +424,17 @@ def test_selection_projection_removes_only_stale_terminal_from_mixed_selection()
     manager = SelectionManager()
     manager.select_single("node-1")
     manager.add_to_selection(("bus-stale", "A"), domain=manager.TERMINAL)
+    node = ElementReadModel(
+        object_id="node-1",
+        element_type="BUS",
+        labels={"name": "Bus 1"},
+        attributes={"terminal_inventory": ()},
+    )
     app = SimpleNamespace(
-        read_network=lambda: NetworkReadModel(elements=()),
-        read_element=lambda element_type, object_id: None,
+        read_network=lambda: NetworkReadModel(elements=(node,)),
+        read_element=lambda element_type, object_id: (
+            node if (element_type, object_id) == ("BUS", "node-1") else None
+        ),
         read_simple_wire=lambda connection_id: (_ for _ in ()).throw(KeyError(connection_id)),
         read_draft_network=lambda: {"equipment": (), "connections": ()},
     )
@@ -439,7 +447,9 @@ def test_selection_projection_removes_only_stale_terminal_from_mixed_selection()
 
     coordinator.refresh()
 
-    assert panel.target is None
+    assert panel.target is not None
+    assert panel.target.identity_kind == "element"
+    assert panel.target.object_id == "node-1"
     assert manager.get_selected_ids(domain=manager.TERMINAL) == ()
     assert manager.get_selected_ids() == ("node-1",)
     coordinator.dispose()
