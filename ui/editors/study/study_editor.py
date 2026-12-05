@@ -97,7 +97,26 @@ class StudyEditor(QWidget):
         self._tool_settings = tool_settings_widget
         self._editor_context = None
         self._region_splitters = {"body": body, "left": left, "center": center, "sidebar": sidebar, "bottom": bottom}
+        self.reconcile_composition()
 
+
+    def reconcile_composition(self) -> tuple[str, ...]:
+        """Recompute required-region readiness after composition-root injection."""
+        required = ("canvas", "explorer", "sidebar", "diagnostics", "status")
+        missing = []
+        for region_id in required:
+            frame = self._region_widgets.get(region_id)
+            widget = getattr(frame, "contained_widget", None) if frame is not None else None
+            if widget is None or isinstance(widget, UnavailableRegionWidget):
+                missing.append(
+                    f"Required {self.editor_type.upper()} region '{region_id}' has no functional provider."
+                )
+        self._composition_diagnostics = tuple(missing)
+        for diagnostic in self._composition_diagnostics:
+            logging.getLogger(__name__).warning(
+                "WORKSPACE_COMPOSITION_INCOMPLETE: %s", diagnostic
+            )
+        return self._composition_diagnostics
 
     @property
     def composition_diagnostics(self) -> tuple[str, ...]:
