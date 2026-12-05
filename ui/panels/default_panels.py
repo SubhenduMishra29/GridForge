@@ -2211,8 +2211,13 @@ class PropertiesPanelWidget(QWidget):
             draft = None
         has_draft = bool(draft and (draft.get("equipment") or draft.get("connections")))
         topology_errors = self._draft_required_connection_errors(draft) if has_draft else ()
+        presentation = getattr(application, "presentation", None)
+        current_snapshot = (
+            getattr(presentation, "document_id", None),
+            draft,
+        )
         previous_snapshot = getattr(self, "_application_commit_diagnostic_snapshot", None)
-        if previous_snapshot is not None and previous_snapshot != draft:
+        if previous_snapshot is not None and previous_snapshot != current_snapshot:
             self._application_commit_diagnostics = ()
             self._application_commit_diagnostic_snapshot = None
         if not has_draft:
@@ -2269,9 +2274,14 @@ class PropertiesPanelWidget(QWidget):
             self._application_commit_diagnostics = diagnostics
             application = self._application
             try:
-                self._application_commit_diagnostic_snapshot = (
+                current_draft = (
                     application.read_draft_network()
                     if application is not None else None
+                )
+                presentation = getattr(application, "presentation", None)
+                self._application_commit_diagnostic_snapshot = (
+                    getattr(presentation, "document_id", None),
+                    current_draft,
                 )
             except (RuntimeError, TypeError, ValueError):
                 self._application_commit_diagnostic_snapshot = None
