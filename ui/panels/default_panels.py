@@ -1395,6 +1395,22 @@ class PropertiesPanelWidget(QWidget):
             endpoint_result, f"Signal {signal_id} to Control input {component_id}.{input_name} binding"
         )
 
+    def _revise_control_signal_endpoint_binding(
+        self, controller: Any, binding_id: str, terminal_point_id: str, direction: str,
+    ) -> None:
+        """Revise a Control endpoint's physical sink/direction through Application."""
+        try:
+            result = controller.application.revise_control_signal_endpoint_binding(
+                binding_id.strip(), terminal_point_id.strip(), direction,
+            )
+        except (AttributeError, RuntimeError, TypeError, ValueError, KeyError) as exc:
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Control endpoint revision rejected: {exc}")
+            return
+        self._apply_instrumentation_wiring_result(
+            result, f"Revised Control endpoint binding {binding_id.strip()}"
+        )
+
     def _remove_control_signal_endpoint_binding(self, controller: Any, binding_id: str) -> None:
         """Remove a Control endpoint and its matching canonical mapping atomically."""
         try:
@@ -2094,6 +2110,66 @@ class PropertiesPanelWidget(QWidget):
         remove_control_endpoint.clicked.connect(remove_selected_control_endpoint)
         layout.addRow("Persisted Control endpoints", control_endpoint_remove)
         layout.addRow(remove_control_endpoint)
+
+        control_endpoint_revision = QComboBox(self)
+        control_endpoint_revision.setObjectName("ControlEndpointRevisionSelector")
+        if signal_inventory is not None:
+            for binding in signal_inventory.endpoint_bindings:
+                endpoint_data = binding.get("endpoint", {})
+                if endpoint_data.get("kind") == SignalEndpointKind.CONTROL_INPUT.value:
+                    control_endpoint_revision.addItem(
+                        f"{endpoint_data.get('owner_id')} / {endpoint_data.get('endpoint_id')}."
+                        f"{endpoint_data.get('port')} · {binding.get('id')}",
+                        binding.get("id"),
+                    )
+        if control_endpoint_revision.count() == 0:
+            control_endpoint_revision.addItem("No Control endpoints available to revise", None)
+        replacement_sink = QComboBox(self)
+        replacement_sink.setObjectName("ControlEndpointReplacementTerminalSelector")
+        if signal_inventory is not None:
+            blocks_by_id = {str(item.get("id")): item for item in signal_inventory.terminal_blocks}
+            for point in signal_inventory.terminal_points:
+                if point.get("lifecycle_status", "PLANNED") not in {"PLANNED", "INSTALLED"}:
+                    continue
+                block = blocks_by_id.get(str(point.get("terminal_block_id")))
+                if block is None or block.get("lifecycle_status", "PLANNED") not in {"PLANNED", "INSTALLED"}:
+                    continue
+                replacement_sink.addItem(
+                    f"{block.get('tag', block.get('id'))} / {point.get('terminal_number')} "
+                    f"({point.get('designation')})",
+                    point.get("id"),
+                )
+        if replacement_sink.count() == 0:
+            replacement_sink.addItem("No active terminal points", None)
+        revised_direction = QComboBox(self)
+        revised_direction.setObjectName("ControlEndpointRevisedDirection")
+        for direction in ("SOURCE_TO_SINK", "SINK_TO_SOURCE", "BIDIRECTIONAL"):
+            revised_direction.addItem(direction, direction)
+        revise_control_endpoint = QPushButton("Revise Control Endpoint Sink / Direction", self)
+        revise_control_endpoint.setObjectName("ReviseControlSignalEndpointBinding")
+        revise_control_endpoint.setEnabled(
+            control_endpoint_revision.currentData() is not None
+            and replacement_sink.currentData() is not None
+        )
+        def refresh_control_endpoint_revision(_index: int = 0) -> None:
+            revise_control_endpoint.setEnabled(
+                control_endpoint_revision.currentData() is not None
+                and replacement_sink.currentData() is not None
+            )
+        control_endpoint_revision.currentIndexChanged.connect(refresh_control_endpoint_revision)
+        replacement_sink.currentIndexChanged.connect(refresh_control_endpoint_revision)
+        revise_control_endpoint.clicked.connect(
+            lambda _=False, binding=control_endpoint_revision, sink=replacement_sink,
+            direction=revised_direction:
+            self._revise_control_signal_endpoint_binding(
+                controller, str(binding.currentData() or ""),
+                str(sink.currentData() or ""), str(direction.currentData() or ""),
+            )
+        )
+        layout.addRow("Control endpoint to revise", control_endpoint_revision)
+        layout.addRow("Replacement physical sink terminal", replacement_sink)
+        layout.addRow("Revised signal direction", revised_direction)
+        layout.addRow(revise_control_endpoint)
 
         # Retired/replaced physical carriers remain visible as immutable history.
         # This selector is intentionally read-only: route and binding mutations
