@@ -12528,3 +12528,32 @@ Verification:
 - Recovery signals are exposed by editors; composition-root automatic retry
   remains an integration task.
 - PR #1528 remains draft/open; issue #79 remains open.
+
+
+GridForge V2 — Audit #79 complete-path orthogonal route edit validation
+Date: 2026-12-05
+Issue: #79; PR #1528
+
+- SLDConnectionItem now carries canonical routing_mode plus resolved source and
+  target scene anchors in bend-edit requests.
+- SLDGraphicsItemFactory and SLDCanvasRenderSystem preserve the route mode from
+  the SLD projection into the graphics item.
+- SLDRouteEditController validates the complete proposed polyline
+  (source → intermediate bends → target) before committing orthogonal route
+  edits for Core-backed SLD connections, DraftNetwork connections and
+  physical instrumentation wiring.
+- Direct routes reject intermediate bends; manual routes retain arbitrary
+  authored geometry; orthogonal routes reject every diagonal segment.
+- Core-backed edits pass the existing routing_mode into
+  SLDController.set_connection_route; DraftNetwork edits persist the same
+  mode in UpdateDraftConnectionRouteCommand. Failed route proposals are
+  reported through the SelectTool status surface and do not update the
+  accepted projection.
+- SLDRoute continues to reject diagonal intermediate segments for orthogonal
+  routes and canonicalizes redundant collinear bends, including diagonal
+  collinearity.
+
+Verification boundary:
+- Source fetch-back/static inspection only. No tests, imports, CI, Qt runtime,
+  GUI route editing, persistence or save/reopen acceptance executed.
+- PR #1528 remains draft/open and issue #79 remains open.
