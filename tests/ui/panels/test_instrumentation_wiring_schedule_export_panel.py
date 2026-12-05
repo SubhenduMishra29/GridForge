@@ -68,11 +68,16 @@ def test_export_rolls_back_published_files_when_publication_fails(tmp_path: Path
 
 @pytest.mark.parametrize(
     "unsafe_name",
-    ["../escape.csv", "subdir\\\\escape.csv", "C:escape.csv", "bad\\x00name.csv"],
+    [
+        "../escape.csv",
+        "subdir" + chr(92) + "escape.csv",
+        "C:escape.csv",
+        "bad" + chr(0) + "name.csv",
+    ],
 )
 def test_export_rejects_path_traversal_and_platform_specific_names(tmp_path: Path, unsafe_name: str):
     documents = _documents()
-    documents[unsafe_name] = "project_id,activation_generation\\nP1,1\\n"
+    documents[unsafe_name] = chr(10).join(("project_id,activation_generation", "P1,1", ""))
 
     with pytest.raises(ValueError, match="Unsafe schedule export filename"):
         _write_new_documents(documents, tmp_path)
@@ -82,7 +87,7 @@ def test_export_rejects_path_traversal_and_platform_specific_names(tmp_path: Pat
 
 def test_export_rejects_case_insensitive_filename_collisions(tmp_path: Path):
     documents = _documents()
-    documents["CABLE_SCHEDULE.csv"] = "project_id,activation_generation\\nP1,1\\n"
+    documents["CABLE_SCHEDULE.csv"] = chr(10).join(("project_id,activation_generation", "P1,1", ""))
 
     with pytest.raises(ValueError, match="duplicate schedule export filename"):
         _write_new_documents(documents, tmp_path)
