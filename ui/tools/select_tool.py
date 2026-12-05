@@ -82,6 +82,7 @@ class SelectTool(ToolBase):
 
     def on_deactivate(self) -> None:
         self._cancel_transient_insertion()
+        self._selected_route_bend = None
         self._clear_pointer_state()
         self._grab_mode = False
         self._grab_axis = None
@@ -975,9 +976,9 @@ class SelectTool(ToolBase):
                 return
             route_points[index] = position
             points = [
-                (float(endpoints[0].x()), float(endpoints[0].y())),
+                (float(endpoints[0][0]), float(endpoints[0][1])),
                 *route_points,
-                (float(endpoints[1].x()), float(endpoints[1].y())),
+                (float(endpoints[1][0]), float(endpoints[1][1])),
             ]
             path = QPainterPath(QPointF(*points[0]))
             for x, y in points[1:]:
