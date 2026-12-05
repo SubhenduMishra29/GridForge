@@ -413,27 +413,23 @@ class SLDRoute:
             if not normalized or point_value != normalized[-1]:
                 normalized.append(point_value)
         if self.routing_mode == "orthogonal":
-            canonical: list[tuple[float, float]] = []
-            for point in normalized:
-                if canonical:
-                    previous = canonical[-1]
-                    if previous[0] != point[0] and previous[1] != point[1]:
-                        raise ValueError(
-                            "Orthogonal SLD routes cannot contain diagonal intermediate segments."
-                        )
-                canonical.append(point)
-            # Remove only redundant collinear intermediate bends. Preserve
-            # every direction change and the authored endpoint order.
-            index = 1
-            while index < len(canonical) - 1:
-                before, current, after = canonical[index - 1:index + 2]
-                same_x = before[0] == current[0] == after[0]
-                same_y = before[1] == current[1] == after[1]
-                if same_x or same_y:
-                    canonical.pop(index)
-                else:
-                    index += 1
-            normalized = canonical
+            for previous, point in zip(normalized, normalized[1:]):
+                if previous[0] != point[0] and previous[1] != point[1]:
+                    raise ValueError(
+                        "Orthogonal SLD routes cannot contain diagonal intermediate segments."
+                    )
+        # Collinear intermediate bends are redundant in every routing mode.
+        canonical = list(normalized)
+        index = 1
+        while index < len(canonical) - 1:
+            before, current, after = canonical[index - 1:index + 2]
+            same_x = before[0] == current[0] == after[0]
+            same_y = before[1] == current[1] == after[1]
+            if same_x or same_y:
+                canonical.pop(index)
+            else:
+                index += 1
+        normalized = canonical
         object.__setattr__(self, "points", tuple(normalized))
 
     def to_dict(self) -> Dict[str, Any]:
