@@ -71,8 +71,8 @@ class SLDRouteEditController:
         self._connection_id = connection_id
         self._core_connection_id = core_connection_id
         self._points = [(float(x), float(y)) for x, y in points]
-        if routing_mode not in {"orthogonal", "manual"}:
-            raise ValueError("routing_mode must be 'orthogonal' or 'manual'.")
+        if routing_mode not in {"direct", "orthogonal", "manual"}:
+            raise ValueError("Unsupported route mode.")
         self._routing_mode = routing_mode
 
     def move_bend(self, index: int, x: float, y: float) -> None:
