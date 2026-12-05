@@ -12913,3 +12913,38 @@ Verification boundary:
   engineering sign-off executed. PR #1554 remains draft; issue #1203 remains
   open pending runtime and engineering acceptance.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Hardened engineering schedule export
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Added schedule_export_report.csv with one row per exported schedule,
+  recording project/generation identity, row count, incomplete row count and
+  aggregated incomplete reasons.
+- Incomplete classification retains missing carriers, incomplete physical
+  routes, unresolved/non-resolved endpoint statuses and resolver diagnostics.
+  Original schedule rows remain unchanged; this report is supplemental and
+  does not declare an engineering circuit safe or acceptable.
+- Export UI now validates filename safety, duplicate names, non-empty CSV
+  documents, project identity headers and mandatory completeness report before
+  writing anything.
+- Export stages all files in the selected destination, flushes staged data,
+  then publishes with atomic no-overwrite hard links. If publication fails,
+  files already published by this attempt are rolled back and temporary files
+  are removed. Existing output files cause a clear refusal; no overwrite prompt
+  or destructive replacement is performed.
+- Added tests for completeness counts, missing report rejection, collision
+  protection, staging cleanup and rollback after a simulated publication error.
+
+Verification boundary:
+- Source files fetched back and statically inspected. Tests authored but not
+  executed. No Python imports/compilation, Qt runtime, Windows filesystem or
+  network-share hard-link behavior, real export, persistence round-trip or
+  engineering acceptance executed. PR #1554 remains draft; issue #1203 remains
+  open.
+======================================================================
