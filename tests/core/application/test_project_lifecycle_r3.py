@@ -437,6 +437,21 @@ def test_application_save_close_reopen_preserves_active_instrumentation_inventor
     assert restored_cvt.earth_secondary_terminal_point_id == "APP-CVT-TP-X2"
     assert restored_cvt.earth_pe_terminal_point_id == "APP-CVT-TP-PE"
     assert replace(restored_cvt, state=VoltageTransformerSecondaryState.ISOLATED).state is VoltageTransformerSecondaryState.ISOLATED
+    schedules = application.read_instrumentation_wiring_schedules()
+    cvt_schedule = next(
+        row for row in schedules.voltage_transformer_secondary_schedule
+        if row["transformer_kind"] == "CVT" and row["transformer_id"] == "APP-CVT-001"
+    )
+    assert cvt_schedule["secondary_a_terminal"]["terminal_role"] == "X1"
+    assert cvt_schedule["secondary_b_terminal"]["terminal_role"] == "X2"
+    assert tuple(item["carrier_id"] for item in cvt_schedule["a_route"]) == (
+        "APP-CVT-CORE-X1-PRE", "APP-CVT-CORE-X1-POST",
+    )
+    assert tuple(item["carrier_id"] for item in cvt_schedule["b_route"]) == ("APP-CVT-CORE-X2",)
+    assert cvt_schedule["fuse"]["id"] == "APP-CVT-FUSE-ID"
+    assert cvt_schedule["earth"]["id"] == "APP-CVT-EARTH-ID"
+    assert cvt_schedule["earth_secondary"]["id"] == "APP-CVT-TP-X2"
+    assert cvt_schedule["earth_pe"]["id"] == "APP-CVT-TP-PE"
     assert application.instrumentation_wiring_service.project_id == application.project_lifecycle.context.project_id
     assert application.instrumentation_wiring_service.activation_generation == application.project_lifecycle.activation_generation
     assert application.is_dirty is False
