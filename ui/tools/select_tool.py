@@ -98,6 +98,7 @@ class SelectTool(ToolBase):
         self._route_edit_item = None
         self._route_edit_bend_index = None
         self._route_edit_position = None
+        self._selected_route_bend = None
         self._terminal_block_drag_item = None
         self._terminal_block_drag_origin = None
         if (
@@ -486,8 +487,8 @@ class SelectTool(ToolBase):
             ordered = sorted(records, key=lambda row: row[key])
             for row in ordered:
                 row[size_key] = row[end_key] - row[start_key]
-            start = ordered[0][start_key]
-            end = ordered[-1][end_key]
+            start = min(row[start_key] for row in ordered)
+            end = max(row[end_key] for row in ordered)
             gap = (end - start - sum(row[size_key] for row in ordered)) / (len(ordered) - 1)
             if gap < -1e-9:
                 self.controller.show_status_message(
