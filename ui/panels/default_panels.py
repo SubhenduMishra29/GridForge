@@ -272,6 +272,10 @@ class EquipmentPanelWidget(QWidget):
                 or query in str(definition.category).casefold()
                 or query in str(definition.equipment_type).casefold()
                 or query in str(definition.tool_id).casefold()
+                or query in str(getattr(definition, "family", "")).casefold()
+                or query in str(getattr(definition, "symbol_standard", "")).casefold()
+                or query in str(getattr(definition, "voltage_class", "")).casefold()
+                or query in str(getattr(definition, "rating_summary", "")).casefold()
             )
         )
         self._list.clear()
@@ -281,13 +285,22 @@ class EquipmentPanelWidget(QWidget):
             if self._palette_symbol_adapter is None:
                 raise RuntimeError("Equipment palette symbol adapter is not configured.")
             item.setIcon(self._palette_symbol_adapter.icon_for(definition.symbol_id))
-            item.setToolTip(
-                f"{definition.display_name}\\n"
-                f"Category: {definition.category}\\n"
-                f"Equipment type: {definition.equipment_type}\\n"
-                f"Tool: {definition.tool_id}\\n"
-                f"Symbol: {definition.symbol_id}"
-            )
+            metadata_lines = [
+                f"Category: {definition.category}",
+                f"Equipment type: {definition.equipment_type}",
+                f"Tool: {definition.tool_id}",
+                f"Symbol: {definition.symbol_id}",
+            ]
+            for label, attribute in (
+                ("Family", "family"),
+                ("Standard", "symbol_standard"),
+                ("Voltage class", "voltage_class"),
+                ("Rating", "rating_summary"),
+            ):
+                value = getattr(definition, attribute, None)
+                if value is not None and str(value).strip():
+                    metadata_lines.append(f"{label}: {value}")
+            item.setToolTip(f"{definition.display_name}\\n" + "\\n".join(metadata_lines))
             item.setData(32, definition.equipment_type)
         if self._equipment_registry is None:
             self._catalogue_state_label.setText(
