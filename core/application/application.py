@@ -404,7 +404,10 @@ class Application:
                     "",
                     -1,
                 )
-            draft = self._draft_network_for_command(document_id)
+            if self._draft_network_collection is not None:
+                draft = self._draft_network_collection.get(document_id)
+            else:
+                draft = self._draft_network
             if draft is None:
                 return ConnectionCandidatePreflightResult(
                     False,
