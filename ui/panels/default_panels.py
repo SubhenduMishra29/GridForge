@@ -2118,6 +2118,8 @@ class PropertiesPanelWidget(QWidget):
                 for connection in connections:
                     if not isinstance(connection, dict):
                         continue
+                    if connection.get("connection_kind", "simple_wire") != "simple_wire":
+                        continue
                     for endpoint_name in ("source", "target"):
                         endpoint = connection.get(endpoint_name, {})
                         if (
