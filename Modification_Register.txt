@@ -12791,3 +12791,38 @@ Verification boundary:
   changed or run.
 - Issue #1203 remains OPEN; PR #1554 remains draft and unmerged.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — CT physical secondary circuit Properties editor
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Added CTSecondaryCircuitPanel to the selected-equipment Properties workflow.
+- CT selection is resolved from the committed equipment projection; the panel
+  does not accept a free-text CT owner identity.
+- S1 and S2 routes are assembled from registered active CableCore/PanelWire
+  identities. The first carrier must declare the exact selected CT terminal
+  role; the two routes cannot reuse the same carrier under Core validation.
+- Shorting-link accessory and its two terminal points are selected from the
+  active registered inventory. Optional test-disconnect accessory selection
+  requires four distinct registered CT-side/burden-side terminal points.
+- Circuit identity, phase and declared secondary state are persisted through
+  Application add/update/remove APIs. Core inventory validation remains the
+  authority for terminal, accessory, carrier and cross-record consistency.
+- OPEN/UNKNOWN/ISOLATED/CLOSED are displayed as declared circuit states only.
+  The editor performs no hardware operation and does not imply that a declared
+  state has been independently verified.
+- Physical carrier and accessory records are retained when a circuit record is
+  removed. No direct Core mutation or duplicate wiring registry is introduced.
+
+Verification boundary:
+- New panel and Properties integration were committed to the existing #1203
+  work branch; source fetch-back and API/field-anchor inspection performed.
+- No tests, imports, compilation, Qt runtime, GUI interaction, undo/redo,
+  save/reopen, electrical safety validation or engineering sign-off executed.
+- Issue #1203 remains OPEN; PR #1554 remains draft and unmerged.
+======================================================================
