@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+from math import isfinite, radians, cos, sin
 from typing import Any, Mapping
 from uuid import uuid4
 
@@ -56,6 +57,8 @@ class BranchReplacementTool(ElectricalInsertionTool):
                 + "; ".join(errors)
             )
         self._orientation = float(orientation)
+        if not isfinite(self._orientation):
+            raise ValueError("Branch replacement orientation must be finite.")
         self._clear_target()
         self._captured_document_id = getattr(
             getattr(self.application, "presentation", None), "document_id", None
@@ -189,17 +192,28 @@ class BranchReplacementTool(ElectricalInsertionTool):
         definition = self._symbol_definition()
         if definition is None:
             return None
+        if (
+            len(position) != 2
+            or not all(isinstance(value, (int, float)) and isfinite(float(value)) for value in position)
+            or not isfinite(self._orientation)
+        ):
+            return None
         result = {}
-        import math
-        angle = math.radians(self._orientation)
+        angle = radians(self._orientation)
+        cosine, sine = cos(angle), sin(angle)
         for role in ("FROM", "TO"):
             if not definition.has_terminal_anchor(role):
                 return None
             x, y = definition.get_terminal_anchor(role)
-            result[role] = (
-                position[0] + float(x) * math.cos(angle) - float(y) * math.sin(angle),
-                position[1] + float(x) * math.sin(angle) + float(y) * math.cos(angle),
+            # Match SymbolPreviewItem's QGraphicsItem.setRotation() transform:
+            # local symbol anchors rotate about the equipment placement origin.
+            anchor = (
+                float(position[0]) + float(x) * cosine - float(y) * sine,
+                float(position[1]) + float(x) * sine + float(y) * cosine,
             )
+            if not all(isfinite(value) for value in anchor):
+                return None
+            result[role] = anchor
         return result
 
     def on_mouse_release(self, event: Any) -> bool:
