@@ -150,7 +150,14 @@ def _ensure_active_document(app):
         return document
     context = app.project_lifecycle.context
     document = SLDDocument(f"{context.project_id}:sld", project_id=context.project_id)
-    app.attach_sld_service(SLDService(document))
+    app.attach_sld_service(SLDService(
+        document,
+        symbol_presentation_factory=lambda element_type: {
+            "symbol_id": f"test-symbol-{element_type}",
+            "definition_id": f"test-definition-{element_type}",
+            "standard_reference_id": f"test:{element_type}",
+        },
+    ))
     app.configure_project_presentation(
         presentation=document,
         serializer=lambda value: value.to_dict(),
@@ -401,6 +408,7 @@ def _commit_with_sld(draft: DraftNetwork):
         symbol_presentation_factory=lambda element_type: {
             "symbol_id": f"test-symbol-{element_type}",
             "definition_id": f"test-definition-{element_type}",
+            "standard_reference_id": f"test:{element_type}",
         },
     ))
     app.configure_project_presentation(
