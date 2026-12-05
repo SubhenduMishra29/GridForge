@@ -12507,3 +12507,52 @@ Verification boundary:
 - Issue #1203 remains OPEN; PR #1554 remains draft pending focused
   acceptance and reconciliation.
 ======================================================================
+
+======================================================================
+GridForge V2 — Atomic Control signal endpoint transaction
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Added SetControlSignalEndpointBindingCommand as a dedicated Application
+  orchestration command carrying exactly two typed child commands:
+  canonical Control signal mapping update, followed by instrumentation
+  inventory replacement containing the exact SignalEndpointBinding.
+- Registered the orchestration handler in bootstrap. Both child handlers
+  execute through CommandManager.execute_in_transaction using the same
+  active Transaction and therefore one command-history entry.
+- Control mapping is applied first so the instrumentation receiver validator
+  sees the new canonical MeasurementChannel mapping while validating the
+  endpoint inventory. If endpoint validation/persistence fails, the shared
+  transaction rolls back the Control mapping as well.
+- Added Application.add_control_signal_endpoint_binding(mapping, record)
+  to prepare both child commands under the Application execution lock and
+  execute the aggregate command through the public Application boundary.
+- Replaced the UI's separate Control mapping and endpoint commits plus
+  manual compensation with the single atomic Application API.
+- No direct service/Core mutation from UI; existing child service validation,
+  stale inventory preconditions and undo journals remain authoritative.
+
+Outstanding:
+- This aggregate currently covers Control endpoint creation. Equivalent
+  atomic workflows for future edits/removals and combined Control/Protection
+  cross-domain operations must use an explicitly designed orchestration
+  command where multiple authorities change.
+- Endpoint binding revision/removal UI and SLD–Control–Protection
+  cross-canvas trace/highlight navigation.
+- Control receiver read model currently exposes bool/float value types;
+  richer input-specific signal type/phase/unit contracts are not inferred.
+- Full multi-hop instrument-to-terminal-block-to-panel-to-relay/PLC workflow,
+  save/reopen, schedules/export and engineering sign-off remain outstanding.
+
+Verification boundary:
+- Command, bootstrap, Application facade, UI and register source fetched
+  back from branch; static anchors confirm the exact two-child contract,
+  shared transaction execution, Application API and UI call site.
+- No tests, imports, compilation, Qt runtime, GUI, undo/redo, save/reopen
+  or engineering validation executed. No CI workflow changed or run.
+- Issue #1203 remains OPEN; PR #1554 remains draft pending focused
+  acceptance and reconciliation.
+======================================================================
