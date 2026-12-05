@@ -12231,3 +12231,53 @@ Measurement boundary:
 - Source and regression-test changes only; tests, imports, Qt startup, GUI,
   runtime profiling and CI were not run.
 ======================================================================
+
+======================================================================
+GridForge V2 — Multi-document command-history scope isolation
+Date: 2026-12-05
+Issue: #1489 — OPEN
+Branch: fix/issue-1489-document-scoped-history
+
+Correction:
+- CommandRecord now captures immutable history scope metadata: scope kind/key,
+  project ID, project activation generation and SLD document ID where
+  applicable.
+- Application classifies SLD presentation and DraftNetwork commands into the
+  active document scope. Other Core/Application commands use the explicit
+  project scope.
+- CommandHistory retains chronological order within each scope while exposing
+  scoped undo/redo selection. A new document command invalidates redo only for
+  that document. A project-level Core command invalidates redo across every
+  scope in the same project activation, preventing stale document redo after
+  shared Core state changes.
+- Application.undo()/redo() operate only on the active document scope when an
+  SLD document is active. Explicit undo_project()/redo_project() APIs preserve
+  project-level Core history as a separate deliberate operation.
+- CommandManager rejects redo when the record's captured project/document/
+  activation scope no longer matches the current scope.
+- Closing an SLD document purges its history records and inverse closures.
+  Project replacement/activation-generation changes make prior scope keys
+  unreachable; bounded history retention remains in force.
+- UI Controller exposes the separate project-scoped operations and state
+  without exposing CommandManager or Core authority.
+- No Qt, Core topology, or SLD presentation ownership moved across the
+  Application boundary.
+
+Remaining acceptance:
+- Verify interleaved A/B edits, switch-before-undo/redo, redo after switching
+  back, close-document history purge, and project replacement.
+- Verify project Core undo/redo remains available through the explicit
+  project-scoped Controller/Application API and project mutations invalidate
+  redo in all same-activation document scopes.
+- Verify SLD presentation projection is refreshed after reactivating a
+  document whose scoped inverse operations were applied.
+- Existing GUI shortcut/menu affordances must be reviewed to ensure users can
+  deliberately invoke project-scoped history separately from active-document
+  history; no claim of full UI affordance completion until accepted.
+
+Verification:
+- Source and Modification_Register.txt fetched back from the dedicated branch
+  for static inspection.
+- No tests, imports, CI, Qt GUI, multi-document runtime, project replacement,
+  or persistence acceptance performed. Issue #1489 remains OPEN.
+======================================================================
