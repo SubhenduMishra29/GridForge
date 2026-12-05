@@ -490,6 +490,28 @@ def build_instrumentation_wiring_schedules(
             ),
         })
 
+    endpoint_reconciliation_schedule = tuple(
+        {
+            "binding_id": item.binding_id,
+            "signal_id": item.signal_id,
+            "endpoint_kind": item.endpoint_kind,
+            "endpoint_id": item.endpoint_id,
+            "owner_id": item.owner_id,
+            "port": item.port,
+            "channel_id": item.channel_id,
+            "direction": item.direction,
+            "status": item.status,
+            "diagnostics": tuple(item.diagnostics),
+            "carrier_ids": tuple(item.carrier_ids),
+            "physical_sink_terminal": item.physical_sink_terminal,
+            "physical_route": tuple(item.physical_route),
+        }
+        for item in sorted(
+            endpoint_resolutions,
+            key=lambda value: (value.endpoint_kind, value.owner_id, value.endpoint_id, value.binding_id),
+        )
+    )
+
     return InstrumentationWiringSchedulesReadModel(
         project_id=wiring.project_id,
         activation_generation=wiring.activation_generation,
@@ -505,6 +527,7 @@ def build_instrumentation_wiring_schedules(
             point_to_point_list,
             key=lambda item: (item["carrier_kind"], item["carrier_id"]),
         )),
+        endpoint_reconciliation_schedule=endpoint_reconciliation_schedule,
         ct_secondary_circuit_schedule=tuple(ct_secondary_circuit_schedule),
         voltage_transformer_secondary_schedule=tuple(voltage_transformer_secondary_schedule),
     )
