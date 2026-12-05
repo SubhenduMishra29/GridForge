@@ -1617,8 +1617,32 @@ class SLDCanvasRenderSystem:
         if locked:
             prefix = f"🔒 Locked SLD layer: {normalized_layer}. Unlock this layer to edit."
             tooltip_setter(f"{prefix}\n{base_tooltip}" if base_tooltip else prefix)
+            badge = getattr(item, "_gridforge_lock_badge", None)
+            if badge is None:
+                badge = QGraphicsTextItem("🔒")
+                badge.setParentItem(item)
+                badge.setAcceptedMouseButtons(Qt.NoButton)
+                badge.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, False)
+                badge.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, False)
+                badge.setZValue(1000.0)
+                badge.setToolTip(prefix)
+                item._gridforge_lock_badge = badge
+            bounds = item.boundingRect()
+            badge_bounds = badge.boundingRect()
+            badge.setPos(
+                float(bounds.right()) - float(badge_bounds.width()),
+                float(bounds.top()),
+            )
         else:
             tooltip_setter(base_tooltip)
+            badge = getattr(item, "_gridforge_lock_badge", None)
+            if badge is not None:
+                scene_getter = getattr(badge, "scene", None)
+                scene = scene_getter() if callable(scene_getter) else None
+                if scene is not None:
+                    scene.removeItem(badge)
+                badge.setParentItem(None)
+                delattr(item, "_gridforge_lock_badge")
 
         # Terminal-block labels are selectable for inspection but must not
         # retain Qt's independent drag path when their owning layer is locked.
