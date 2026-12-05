@@ -12375,3 +12375,13 @@ Route projection identity hardening — 2026-12-05:
 - Verification boundary: source fetch-back/static review only. No tests,
   imports, CI, Qt interaction, Core commit, undo/redo, or save/reopen were run.
   Issue #1491 remains OPEN; PR #1494 remains draft and unmerged.
+
+
+Branch replacement test-fixture correction — 2026-12-05:
+- Corrected the document/snapshot capture regression fixture to compare against
+  the FakeApplication owned by the tool. The prior assertion referenced an
+  undefined local name and would fail before validating captured DraftNetwork
+  state.
+- This is a test-source correction only; no test execution, imports, CI, Qt
+  runtime, Core commit, undo/redo, or save/reopen was performed.
+- Issue #1491 remains OPEN; PR #1494 remains draft and unmerged.
