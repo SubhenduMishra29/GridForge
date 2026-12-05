@@ -12,9 +12,34 @@ from typing import Any, Mapping
 from core.model import EndpointReference, EquipmentType
 from core.network import TopologyEndpointReference
 from ..creation import CreationCommitIntent, CreationCommandPreparer, validate_creation_contract_metadata
+from ..errors import ValidationError
 from ..results import ApplicationResult
 from ..services.simple_wire_service import SimpleWireConnectionService
 from .network import DraftConnection, DraftEndpointReference, DraftEquipment, DraftNetwork
+from .diagnostics import DraftValidationDiagnostic
+
+
+def _raise_draft_validation(
+    diagnostics: tuple[DraftValidationDiagnostic, ...] | list[DraftValidationDiagnostic],
+    *,
+    document_id: str,
+    project_id: str,
+    activation_generation: int,
+) -> None:
+    records = tuple(diagnostic.to_dict() for diagnostic in diagnostics)
+    if not records:
+        return
+    messages = tuple(str(item["message"]) for item in records)
+    raise ValidationError(
+        code="DRAFT_VALIDATION_FAILED",
+        message="Draft validation failed: " + "; ".join(messages),
+        details={
+            "document_id": document_id,
+            "project_id": project_id,
+            "activation_generation": activation_generation,
+            "diagnostics": records,
+        },
+    )
 
 
 def _thaw_payload(value: Any) -> Any:
@@ -456,10 +481,26 @@ class CommitNetworkHandler:
         project_id = str(payload["project_id"])
         activation_generation = int(payload["activation_generation"])
         if project_id != active_draft.project_id:
-            raise ValueError("CommitNetworkCommand project_id does not match the active project.")
+            _raise_draft_validation(
+                [DraftValidationDiagnostic(
+                    code="DRAFT_PROJECT_MISMATCH",
+                    message="CommitNetworkCommand project_id does not match the active project.",
+                    corrective_action="Reopen the intended project and retry the network commit.",
+                )],
+                document_id=document_id,
+                project_id=project_id,
+                activation_generation=activation_generation,
+            )
         if activation_generation != active_draft.activation_generation:
-            raise ValueError(
-                "CommitNetworkCommand activation_generation does not match the active project."
+            _raise_draft_validation(
+                [DraftValidationDiagnostic(
+                    code="DRAFT_PROJECT_GENERATION_STALE",
+                    message="CommitNetworkCommand activation_generation does not match the active project.",
+                    corrective_action="Refresh the SLD draft from the active project before retrying.",
+                )],
+                document_id=document_id,
+                project_id=project_id,
+                activation_generation=activation_generation,
             )
 
         draft_payload = _thaw_payload(payload["draft_network"])
@@ -469,19 +510,41 @@ class CommitNetworkHandler:
             activation_generation=activation_generation,
         )
         if snapshot.to_dict() != draft_payload:
-            raise ValueError("CommitNetworkCommand draft_network payload is not canonical.")
+            _raise_draft_validation(
+                [DraftValidationDiagnostic(
+                    code="DRAFT_SNAPSHOT_NONCANONICAL",
+                    message="CommitNetworkCommand draft_network payload is not canonical.",
+                    corrective_action="Refresh the draft snapshot and retry the commit.",
+                )],
+                document_id=document_id,
+                project_id=project_id,
+                activation_generation=activation_generation,
+            )
         # The command payload may have been captured before a later draft edit.
         # Project/generation equality alone does not prove that the payload still
         # represents the active authoring state. Refuse stale commits before any
         # Core mutation or draft clearing can discard newer engineer edits.
         if snapshot.to_dict() != active_draft.to_dict():
-            raise ValueError(
-                "CommitNetworkCommand draft_network does not match "
-                "the current active DraftNetwork snapshot."
+            _raise_draft_validation(
+                [DraftValidationDiagnostic(
+                    code="DRAFT_SNAPSHOT_STALE",
+                    message="CommitNetworkCommand draft_network does not match the current active DraftNetwork snapshot.",
+                    corrective_action="Refresh the current SLD draft and retry; no Core changes were applied.",
+                )],
+                document_id=document_id,
+                project_id=project_id,
+                activation_generation=activation_generation,
             )
         if not snapshot.equipment and not snapshot.connections:
-            raise ValueError(
-                "DraftNetwork commit is empty; add equipment or connections before committing."
+            _raise_draft_validation(
+                [DraftValidationDiagnostic(
+                    code="DRAFT_EMPTY",
+                    message="DraftNetwork commit is empty; add equipment or connections before committing.",
+                    corrective_action="Place equipment or create a connection before committing.",
+                )],
+                document_id=document_id,
+                project_id=project_id,
+                activation_generation=activation_generation,
             )
 
         registry = self._creation_contract_provider() if self._creation_contract_provider is not None else None
@@ -491,30 +554,75 @@ class CommitNetworkHandler:
             )
         canonical_contracts = {}
         for item in snapshot.equipment:
-            canonical_contract = registry.resolve(item.equipment_type)
-            validate_creation_contract_metadata(
-                equipment_type=item.equipment_type,
-                command_type=item.command_type,
-                id_field=item.id_field,
-                parameter_mapping=item.parameter_mapping,
-                endpoint_mapping=item.endpoint_mapping,
-                terminal_contract=item.terminal_contract,
-                required_connection_terminals=item.required_connection_terminals,
-                parameter_contract=item.parameter_contract,
-                conditional_requirements=item.conditional_requirements,
-                canonical_contract=canonical_contract,
-                command_field_dispositions=item.command_field_dispositions,
-            )
+            try:
+                canonical_contract = registry.resolve(item.equipment_type)
+                validate_creation_contract_metadata(
+                    equipment_type=item.equipment_type,
+                    command_type=item.command_type,
+                    id_field=item.id_field,
+                    parameter_mapping=item.parameter_mapping,
+                    endpoint_mapping=item.endpoint_mapping,
+                    terminal_contract=item.terminal_contract,
+                    required_connection_terminals=item.required_connection_terminals,
+                    parameter_contract=item.parameter_contract,
+                    conditional_requirements=item.conditional_requirements,
+                    canonical_contract=canonical_contract,
+                    command_field_dispositions=item.command_field_dispositions,
+                )
+            except (KeyError, RuntimeError, TypeError, ValueError) as exc:
+                _raise_draft_validation(
+                    [DraftValidationDiagnostic(
+                        code="DRAFT_CREATION_CONTRACT_INVALID",
+                        message=str(exc),
+                        object_id=item.draft_id,
+                        domain="node",
+                        equipment_id=item.draft_id,
+                        corrective_action="Reconfigure this draft equipment using its canonical Properties Inspector contract.",
+                    )],
+                    document_id=document_id,
+                    project_id=project_id,
+                    activation_generation=activation_generation,
+                )
             canonical_contracts[item.draft_id] = canonical_contract
 
-        self._validate_connection_terminal_compatibility(
-            snapshot, canonical_contracts, registry
-        )
+        try:
+            self._validate_connection_terminal_compatibility(
+                snapshot, canonical_contracts, registry
+            )
+        except (KeyError, RuntimeError, TypeError, ValueError) as exc:
+            connection_id = next(
+                (
+                    item.connection_id
+                    for item in snapshot.connections
+                    if str(exc).startswith(f"{item.connection_id}:")
+                ),
+                None,
+            )
+            _raise_draft_validation(
+                [DraftValidationDiagnostic(
+                    code="DRAFT_TERMINAL_INCOMPATIBLE",
+                    message=str(exc),
+                    object_id=connection_id,
+                    domain="connection" if connection_id else "default",
+                    connection_id=connection_id,
+                    corrective_action="Reconnect this wire to a terminal that permits ordinary electrical Simple Wire connections.",
+                )],
+                document_id=document_id,
+                project_id=project_id,
+                activation_generation=activation_generation,
+            )
 
-        errors = snapshot.validate(getattr(context, "network", None))
-        errors += snapshot.validate_required_connections()
-        if errors:
-            raise ValueError("Draft validation failed: " + "; ".join(errors))
+        network = getattr(context, "network", None)
+        diagnostics = (
+            *snapshot.validate_diagnostics(network),
+            *snapshot.validate_required_connection_diagnostics(),
+        )
+        _raise_draft_validation(
+            diagnostics,
+            document_id=document_id,
+            project_id=project_id,
+            activation_generation=activation_generation,
+        )
 
         network = getattr(context, "network", None)
         if network is None:
@@ -527,16 +635,41 @@ class CommitNetworkHandler:
             for item in sorted(snapshot.equipment, key=lambda item: item.draft_id)
         }
         if len(set(core_ids.values())) != len(core_ids):
-            raise ValueError("Draft equipment maps to duplicate Core identities.")
+            duplicate_ids = {
+                draft_id for draft_id, core_id in core_ids.items()
+                if sum(value == core_id for value in core_ids.values()) > 1
+            }
+            _raise_draft_validation(
+                [DraftValidationDiagnostic(
+                    code="CORE_IDENTITY_COLLISION",
+                    message=f"Draft equipment {draft_id!r} maps to a duplicate Core identity {core_ids[draft_id]!r}.",
+                    object_id=draft_id,
+                    domain="node",
+                    equipment_id=draft_id,
+                    corrective_action="Resolve the conflicting draft equipment identity before committing.",
+                ) for draft_id in sorted(duplicate_ids)],
+                document_id=document_id,
+                project_id=project_id,
+                activation_generation=activation_generation,
+            )
 
         for draft_id, core_id in core_ids.items():
             try:
                 network.get_by_identity(core_id)
             except KeyError:
                 continue
-            raise ValueError(
-                f"Core identity collision: draft equipment {draft_id!r} "
-                f"maps to existing Core identity {core_id!r}."
+            _raise_draft_validation(
+                [DraftValidationDiagnostic(
+                    code="CORE_IDENTITY_COLLISION",
+                    message=f"Core identity collision: draft equipment {draft_id!r} maps to existing Core identity {core_id!r}.",
+                    object_id=draft_id,
+                    domain="node",
+                    equipment_id=draft_id,
+                    corrective_action="Rename or remove the conflicting Core object before committing this draft equipment.",
+                )],
+                document_id=document_id,
+                project_id=project_id,
+                activation_generation=activation_generation,
             )
 
         # Prepare every Core equipment command before the first transaction
