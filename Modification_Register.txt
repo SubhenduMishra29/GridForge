@@ -13162,3 +13162,34 @@ Verification boundary:
   are authored but unexecuted.
 - No PR merge or issue closure is claimed. PR #1554 remains draft/open.
 
+
+
+======================================================================
+GridForge V2 — Terminal accessory state reconciliation for signal routes
+Date: 2026-12-05
+Issue: #1203
+PR: #1554 (draft; remains open)
+Branch: work/1203-signal-carrier-authoring-reconciled
+
+Correction:
+- Signal-route resolution now inspects continuity accessories that touch
+  terminal points on the bound carrier path.
+- OPEN accessories explicitly interrupt the series signal path.
+- UNKNOWN accessory state is unresolved; it is never treated as closed or
+  field-verified.
+- REMOVED accessories cannot be reused as conductive bridges.
+- Earth links and other non-signal accessories remain outside the series
+  signal graph; screen, drain, armour and PE conductors remain distinct from
+  logical signal cores.
+- Added endpoint-resolver regressions for OPEN, UNKNOWN and REMOVED accessory
+  states. Existing CLOSED, earth-link exclusion and discontinuity coverage is
+  retained.
+
+Verification boundary:
+- Resolver and regression source were committed to the PR branch and fetched
+  back successfully.
+- Tests, imports, CI, Qt runtime, save/reopen and field-engineering acceptance
+  have not been executed for this tranche.
+- PR #1554 remains OPEN and DRAFT; issue #1203 remains OPEN. No merge or issue
+  closure is claimed.
+======================================================================
