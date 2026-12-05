@@ -32,6 +32,11 @@ _SCHEDULES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
         "terminal_count", "terminal_type", "manufacturer", "part_number",
         "revision", "lifecycle_status", "terminals", "accessories",
     )),
+    ("endpoint_reconciliation_schedule", "endpoint_reconciliation_schedule.csv", (
+        "binding_id", "signal_id", "endpoint_kind", "endpoint_id", "owner_id",
+        "port", "channel_id", "direction", "status", "diagnostics", "carrier_ids",
+        "physical_sink_terminal", "physical_route",
+    )),
     ("ct_secondary_circuit_schedule", "ct_secondary_circuit_schedule.csv", (
         "circuit_id", "ct_id", "phase", "secondary_state", "s1_terminal",
         "s2_terminal", "s1_route", "s2_route", "shorting_link",
@@ -43,7 +48,7 @@ _SCHEDULES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
         "circuit_id", "transformer_kind", "transformer_id", "phase", "state",
         "secondary_a_terminal", "secondary_b_terminal", "a_route", "b_route",
         "a_destination", "b_destination", "fused_leg", "fuse", "fuse_input",
-        "fuse_output",
+        "fuse_output", "b_destination", "earth", "earth_secondary", "earth_pe",
     )),
     ("interconnection_list", "interconnection_schedule.csv", (
         "carrier_kind", "carrier_id", "carrier_tag", "cable_id", "cable_tag",
