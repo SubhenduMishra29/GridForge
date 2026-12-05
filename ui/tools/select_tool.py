@@ -63,6 +63,8 @@ class SelectTool(ToolBase):
         self._reconnect_end: str | None = None
         self._reconnect_preview_owner = f"draft-wire-reconnect:{id(self)}"
         self._reconnect_preview_layer = preview_layer or getattr(controller, "preview_layer", None)
+        self._pressed_mutation_blocked: tuple[str, str] | None = None
+        self._lock_feedback_reported = False
 
     @property
     def tool_id(self) -> str:
@@ -108,6 +110,8 @@ class SelectTool(ToolBase):
         if self._reconnect_end is not None:
             return self._commit_draft_wire_reconnect(event)
         self._pressed_hit = self._event_presentation_hit(event)
+        self._pressed_mutation_blocked = self._locked_layer_for_hit(self._pressed_hit)
+        self._lock_feedback_reported = False
         if self._pressed_hit.kind != CanvasHitKind.SIMPLE_WIRE_SEGMENT:
             self._selected_draft_wire_hit = None
         self._pressed_object_id = self._selection_object_id(self._pressed_hit, event)
@@ -185,6 +189,10 @@ class SelectTool(ToolBase):
         hit = self._event_presentation_hit(event)
         if hit.kind != CanvasHitKind.SIMPLE_WIRE_SEGMENT or hit.closest_point is None:
             return False
+        locked = self._locked_layer_for_hit(hit)
+        if locked is not None:
+            self._report_locked_mutation(*locked)
+            return True
         is_draft = hit.draft_connection_id is not None
         if not is_draft and hit.route_ownership != "engineer":
             return False
@@ -214,6 +222,15 @@ class SelectTool(ToolBase):
             self._distance(self._pressed_scene_position, current) >= self._drag_tolerance
         )
 
+        if self._pressed_mutation_blocked is None and self._dragging:
+            current_lock = self._locked_layer_for_hit(self._pressed_hit)
+            if current_lock is not None:
+                self._pressed_mutation_blocked = current_lock
+        if self._pressed_mutation_blocked is not None:
+            if self._dragging:
+                self._report_locked_mutation_once()
+            return True
+
         if self._grab_mode:
             return True
 
@@ -230,6 +247,11 @@ class SelectTool(ToolBase):
             and self._terminal_block_drag_item is not None
             and self._terminal_block_drag_origin is not None
         ):
+            current_lock = self._locked_layer_for_hit(self._pressed_hit)
+            if current_lock is not None:
+                self._pressed_mutation_blocked = current_lock
+                self._report_locked_mutation_once()
+                return True
             origin_x, origin_y = self._terminal_block_drag_origin
             start_x, start_y = self._pressed_scene_position
             self._terminal_block_drag_item.setPos(
@@ -262,6 +284,22 @@ class SelectTool(ToolBase):
             self._clear_pointer_state()
             return False
         end = self._xy(self._event_scene_position(event))
+        if self._pressed_mutation_blocked is None and self._dragging:
+            self._pressed_mutation_blocked = self._locked_layer_for_hit(self._pressed_hit)
+        if self._pressed_mutation_blocked is not None:
+            if self._dragging:
+                self._report_locked_mutation_once()
+            if (
+                self._terminal_block_drag_item is not None
+                and self._terminal_block_drag_origin is not None
+            ):
+                self._terminal_block_drag_item.setPos(*self._terminal_block_drag_origin)
+            self._cancel_transient_insertion()
+            self._grab_mode = False
+            self._grab_axis = None
+            self._clear_pointer_state()
+            return True
+
         if self._grab_mode:
             try:
                 if self._dragging:
@@ -290,6 +328,10 @@ class SelectTool(ToolBase):
 
         if self._route_edit_bend_index is not None and self._route_edit_item is not None:
             try:
+                locked = self._locked_layer_for_hit(self._pressed_hit)
+                if locked is not None:
+                    self._report_locked_mutation(*locked)
+                    return True
                 if self._dragging and self._route_edit_position is not None:
                     item = self._route_edit_item
                     item.set_bend(
@@ -309,11 +351,15 @@ class SelectTool(ToolBase):
                 and self._pressed_hit.terminal_kind == "terminal_block"
                 and self._terminal_block_drag_item is not None
             ):
-                commit = getattr(
-                    self._terminal_block_drag_item, "commit_drag_position", None
-                )
-                if callable(commit):
-                    commit()
+                locked = self._locked_layer_for_hit(self._pressed_hit)
+                if locked is not None:
+                    self._report_locked_mutation(*locked)
+                else:
+                    commit = getattr(
+                        self._terminal_block_drag_item, "commit_drag_position", None
+                    )
+                    if callable(commit):
+                        commit()
             elif self._pressed_hit.kind == CanvasHitKind.NONE and self._pressed_object_id is None:
                 self._box_select(self._pressed_scene_position, end, self._event_modifiers(event))
             elif self._pressed_hit.kind == CanvasHitKind.NODE and self._is_selected(self._pressed_object_id):
@@ -336,6 +382,10 @@ class SelectTool(ToolBase):
         if key == 16777216 or key in ("Escape", "escape"):  # Qt.Key_Escape
             return self.on_cancel()
         if key in (82, "R", "r") and self._selected_draft_wire_hit is not None:
+            locked = self._locked_layer_for_hit(self._selected_draft_wire_hit)
+            if locked is not None:
+                self._report_locked_mutation(*locked)
+                return True
             self._reconnect_armed = True
             self._reconnect_end = None
             self._report_reconnect_status("Reconnect mode: press S to replace the source end or T to replace the target end; Escape cancels.")
@@ -349,6 +399,10 @@ class SelectTool(ToolBase):
             self._report_reconnect_status("Reconnect target end: move to a valid electrical endpoint and click to commit.")
             return True
         if key in (71, "G", "g"):  # Grab: arm the next pointer drag for the selected group.
+            locked = self._locked_layer_for_transform_selection()
+            if locked is not None:
+                self._report_locked_mutation(*locked)
+                return True
             self._grab_mode = True
             self._grab_axis = None
             self._clear_pointer_state()
@@ -671,6 +725,10 @@ class SelectTool(ToolBase):
         if mirror_x and mirror_y:
             raise ValueError("apply one group mirror axis per operation")
         nodes = [node for node, _symbol in selected]
+        locked = self._locked_layer_for_transform_selection()
+        if locked is not None:
+            self._report_locked_mutation(*locked)
+            return False
         if self._rotation_pivot is None:
             scene = self._scene()
             items = tuple(scene.items()) if scene is not None and callable(getattr(scene, "items", None)) else ()
@@ -884,6 +942,11 @@ class SelectTool(ToolBase):
         if object_id not in selected_ids:
             selected_ids = (object_id,)
         selected_ids = tuple(dict.fromkeys(str(value) for value in selected_ids))
+        for selected_id in selected_ids:
+            locked = self._locked_layer_for_node(selected_id)
+            if locked is not None:
+                self._report_locked_mutation(*locked)
+                return
 
         draft_snapshot = None
         if isinstance(document_id, str) and document_id.strip():
@@ -1140,6 +1203,140 @@ class SelectTool(ToolBase):
         else:
             manager.select_single(terminal_id, domain=manager.TERMINAL)
 
+    def _active_sld_document(self) -> Any | None:
+        """Return the Application-bound active SLD document, if available."""
+        try:
+            service = getattr(self.application, "sld_service", None)
+            document = getattr(service, "document", None)
+        except (RuntimeError, AttributeError):
+            return None
+        presentation = getattr(self.application, "presentation", None)
+        if document is None or document is not presentation:
+            return None
+        return document
+
+    def _locked_layer_id(self, layer_id: Any) -> str | None:
+        if not isinstance(layer_id, str) or not layer_id.strip():
+            return None
+        document = self._active_sld_document()
+        if document is None:
+            return None
+        for layer in getattr(document, "layers", ()):
+            if str(getattr(layer, "layer_id", "")) == layer_id and bool(getattr(layer, "locked", False)):
+                return layer_id
+        return None
+
+    def _locked_layer_for_node(self, identity: str) -> tuple[str, str] | None:
+        document = self._active_sld_document()
+        if document is None:
+            return None
+        model = getattr(document, "model", None)
+        candidates = (identity[len("presentation:") :],) if identity.startswith("presentation:") else (identity,)
+        node = None
+        for candidate_id in candidates:
+            for getter_name in ("get_node_optional", "get_node_by_equipment_id_optional"):
+                getter = getattr(model, getter_name, None)
+                if callable(getter):
+                    node = getter(candidate_id)
+                    if node is not None:
+                        break
+            if node is not None:
+                break
+        if node is not None:
+            layer_id = self._locked_layer_id(getattr(node, "layer_id", None))
+            return (layer_id, identity) if layer_id is not None else None
+
+        reader = getattr(self.application, "read_draft_network", None)
+        if callable(reader):
+            snapshot = reader(document_id=getattr(document, "document_id", None))
+            if isinstance(snapshot, dict):
+                for item in snapshot.get("equipment", ()):
+                    if not isinstance(item, dict) or str(item.get("draft_id", "")) != identity:
+                        continue
+                    layer_id = self._locked_layer_id(item.get("layer_id", "default"))
+                    return (layer_id, identity) if layer_id is not None else None
+        return None
+
+    def _locked_layer_for_connection(self, identity: str) -> tuple[str, str] | None:
+        document = self._active_sld_document()
+        if document is None:
+            return None
+        model = getattr(document, "model", None)
+        connection = None
+        getter = getattr(model, "get_connection_optional", None)
+        if callable(getter):
+            connection = getter(identity)
+        if connection is None:
+            for candidate in getattr(model, "connections", ()):
+                properties = getattr(candidate, "properties", {})
+                if identity in {
+                    str(getattr(candidate, "connection_id", "")),
+                    str(properties.get("core_connection_id", "")),
+                    str(properties.get("draft_connection_id", "")),
+                }:
+                    connection = candidate
+                    break
+        if connection is not None:
+            layer_id = self._locked_layer_id(getattr(connection, "layer_id", None))
+            return (layer_id, identity) if layer_id is not None else None
+
+        reader = getattr(self.application, "read_draft_network", None)
+        if callable(reader):
+            snapshot = reader(document_id=getattr(document, "document_id", None))
+            if isinstance(snapshot, dict):
+                for item in snapshot.get("connections", ()):
+                    if not isinstance(item, dict) or str(item.get("connection_id", "")) != identity:
+                        continue
+                    layer_id = self._locked_layer_id(item.get("layer_id", "default"))
+                    return (layer_id, identity) if layer_id is not None else None
+        return None
+
+    def _locked_layer_for_hit(self, hit: CanvasHitTarget) -> tuple[str, str] | None:
+        if hit.kind == CanvasHitKind.TERMINAL and hit.terminal_kind == "terminal_block":
+            item = self._terminal_block_annotation_item(hit.object_id)
+            if item is not None and bool(getattr(item, "gridforge_layer_locked", False)):
+                return (
+                    str(getattr(item, "gridforge_layer_id", "default")),
+                    str(hit.object_id),
+                )
+        if hit.kind in {CanvasHitKind.CONNECTION, CanvasHitKind.SIMPLE_WIRE_SEGMENT}:
+            identity = (
+                hit.core_connection_id or hit.draft_connection_id
+                or hit.presentation_id or hit.object_id
+            )
+            return self._locked_layer_for_connection(str(identity)) if identity is not None else None
+        if hit.kind == CanvasHitKind.TERMINAL and hit.terminal_kind in {
+            "equipment_terminal", "draft_equipment_terminal", "draft_bus_attachment",
+        }:
+            return (
+                self._locked_layer_for_node(str(hit.equipment_id))
+                if hit.equipment_id is not None else None
+            )
+        if hit.kind in {CanvasHitKind.NODE, CanvasHitKind.TERMINAL} and isinstance(hit.object_id, str):
+            return self._locked_layer_for_node(hit.object_id)
+        return None
+
+    def _locked_layer_for_transform_selection(self) -> tuple[str, str] | None:
+        for node, _symbol in self._selected_transform_nodes():
+            locked = self._locked_layer_for_node(str(node.node_id))
+            if locked is not None:
+                return locked
+        return None
+
+    def _report_locked_mutation(self, layer_id: str, identity: str) -> None:
+        callback = getattr(self.controller, "show_status_message", None)
+        if callable(callback):
+            callback(
+                f"Cannot edit {identity!r}: SLD layer {layer_id!r} is locked. "
+                "Unlock the layer or move the object to an editable layer."
+            )
+
+    def _report_locked_mutation_once(self) -> None:
+        if self._pressed_mutation_blocked is None or self._lock_feedback_reported:
+            return
+        self._report_locked_mutation(*self._pressed_mutation_blocked)
+        self._lock_feedback_reported = True
+
     def _capture_route_edit_target(self, hit: CanvasHitTarget) -> None:
         if hit.kind != CanvasHitKind.SIMPLE_WIRE_SEGMENT:
             return
@@ -1262,6 +1459,8 @@ class SelectTool(ToolBase):
         self._route_edit_position = None
         self._terminal_block_drag_item = None
         self._terminal_block_drag_origin = None
+        self._pressed_mutation_blocked = None
+        self._lock_feedback_reported = False
 
     def _terminal_block_annotation_item(self, object_id: Any) -> Any | None:
         """Resolve the selected terminal-block annotation by its stable presentation identity."""
