@@ -2213,6 +2213,14 @@ class PropertiesPanelWidget(QWidget):
                 current_draft is None
                 or current_draft.snapshot_id != diagnostic.snapshot_id
                 or current_draft.revision != diagnostic.draft_revision
+                or (
+                    diagnostic.project_id is not None
+                    and current_draft.project_id != diagnostic.project_id
+                )
+                or (
+                    diagnostic.activation_generation is not None
+                    and current_draft.activation_generation != diagnostic.activation_generation
+                )
             ):
                 if self._validation_label is not None:
                     self._validation_label.setText(
@@ -2282,6 +2290,14 @@ class PropertiesPanelWidget(QWidget):
                 current_draft is None
                 or first.snapshot_id != current_draft.snapshot_id
                 or first.draft_revision != current_draft.revision
+                or (
+                    first.project_id is not None
+                    and first.project_id != current_draft.project_id
+                )
+                or (
+                    first.activation_generation is not None
+                    and first.activation_generation != current_draft.activation_generation
+                )
                 or (
                     first.document_id is not None
                     and first.document_id != active_document_id
