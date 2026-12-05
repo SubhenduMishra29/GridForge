@@ -235,6 +235,14 @@ class ControlSurfaceHost(QWidget):
     def editor_host(self) -> EngineeringEditorHost:
         return self._host
 
+    @property
+    def composition_ready(self) -> bool:
+        return self._host.composition_ready
+
+    @property
+    def composition_diagnostics(self) -> tuple[str, ...]:
+        return self._host.composition_diagnostics
+
     def set_action_router(self, router: UIActionRouter | None) -> None:
         if router is not None and not isinstance(router, UIActionRouter):
             raise TypeError("router must be a UIActionRouter or None.")
