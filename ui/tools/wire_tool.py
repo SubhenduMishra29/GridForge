@@ -96,6 +96,7 @@ class WireTool(ToolBase):
             self._current_position = position
             self._preview.update_cursor(position)
             self._update_terminal_marker_feedback(snap_result)
+            self._report_snap_state(snap_result, state="source")
             self._show_preview()
             return True
         self._current_position = position
@@ -201,12 +202,16 @@ class WireTool(ToolBase):
             position = self._position_tuple(self.event_position(event))
             self._current_position = position
             self._preview.update_cursor(position)
-            self._preview.update_target(
-                None,
-                valid=False,
-                reason="Move the cursor onto a stable electrical object endpoint.",
+            hit = getattr(event, "presentation_hit", None)
+            ambiguous = getattr(hit, "kind", None) is CanvasHitKind.AMBIGUOUS_TERMINALS
+            reason = (
+                "Ambiguous terminal hit: zoom in or select the intended terminal explicitly."
+                if ambiguous else
+                "Move the cursor onto a stable electrical object endpoint."
             )
+            self._preview.update_target(None, valid=False, reason=reason)
             self._update_terminal_marker_feedback(self._start_snap)
+            self._report_snap_state(None, state="ambiguous" if ambiguous else "no target", reason=reason, event=event)
             self._show_preview()
             return True
 
@@ -225,6 +230,8 @@ class WireTool(ToolBase):
                 reason="Move the cursor onto a stable electrical object endpoint.",
             )
             self._update_terminal_marker_feedback(self._start_snap)
+            reason = "Grid snap is geometric only; an electrical terminal or bus attachment is required."
+            self._report_snap_state(snap_result, state="geometric snap", reason=reason, event=event)
             self._show_preview()
             return True
 
@@ -248,6 +255,13 @@ class WireTool(ToolBase):
             self._start_snap,
             snap_result,
             target_state="invalid_target" if not admissible else "valid_target",
+        )
+        self._report_snap_state(
+            snap_result,
+            state="valid target" if admissible else "invalid target",
+            reason=reason,
+            event=event,
+            endpoint=endpoint,
         )
         self._show_preview()
         return True
@@ -680,6 +694,43 @@ class WireTool(ToolBase):
         # Keep both endpoint entries even when they coincide at wire start;
         # PreviewLayer safely omits zero-length graphics segments.
         return tuple(points)
+
+    def _report_snap_state(
+        self,
+        snap_result: Any,
+        *,
+        state: str,
+        reason: str = "",
+        event: Any = None,
+        endpoint: Any = None,
+    ) -> None:
+        """Expose active electrical snap mode, scene tolerance and target identity."""
+        snap_system = self.get_snap_system()
+        tolerance = getattr(event, "endpoint_snap_tolerance_scene", None) if event is not None else None
+        if tolerance is None:
+            tolerance = getattr(snap_system, "tolerance", None)
+        try:
+            tolerance_text = f"{float(tolerance):g} scene units" if tolerance is not None else "configured"
+        except (TypeError, ValueError):
+            tolerance_text = "configured"
+        identity = ""
+        if endpoint is not None:
+            owner = getattr(endpoint, "object_id", None)
+            role = getattr(endpoint, "terminal_role", None)
+            attachment = getattr(endpoint, "attachment_id", None)
+            if attachment:
+                identity = f" • bus attachment {attachment}"
+            elif owner is not None and role is not None:
+                identity = f" • {owner}:{role}"
+        elif snap_result is not None:
+            owner = getattr(snap_result, "object_id", None) or getattr(snap_result, "draft_id", None)
+            role = getattr(snap_result, "terminal_name", None) or getattr(snap_result, "draft_terminal_role", None)
+            if owner is not None:
+                identity = f" • {owner}" + (f":{role}" if role else "")
+        message = f"Electrical endpoint snap: {state} • tolerance {tolerance_text}{identity}"
+        if reason:
+            message += f" • {reason}"
+        self._report_feedback(message)
 
     def _report_feedback(self, message: str) -> None:
         for name in ("show_status_message", "set_status_message", "notify_user"):
