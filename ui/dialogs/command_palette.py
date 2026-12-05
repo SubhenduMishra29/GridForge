@@ -95,6 +95,8 @@ class CommandPaletteDialog(QDialog):
         terms = tuple(part for part in str(query).casefold().split() if part)
         ranked: list[tuple[int, str, Any]] = []
         for definition in self._router.definitions.values():
+            if definition.action_id == "help.command_palette":
+                continue
             corpus = " ".join(
                 (
                     definition.title,
@@ -115,7 +117,14 @@ class CommandPaletteDialog(QDialog):
             )
             ranked.append((score, title, definition))
 
-        ranked.sort(key=lambda value: (value[0], value[2].category.casefold(), value[1], value[2].action_id))
+        ranked.sort(
+            key=lambda value: (
+                value[0],
+                value[2].category.casefold(),
+                value[1],
+                value[2].action_id,
+            )
+        )
         self._results.clear()
         first_enabled_row: int | None = None
         for _score, _title, definition in ranked:
@@ -125,7 +134,9 @@ class CommandPaletteDialog(QDialog):
                 details.append(definition.shortcut)
             if not enabled:
                 details.append("Unavailable here")
-            item = QListWidgetItem(f"{definition.title}    ·    {'  ·  '.join(details)}")
+            item = QListWidgetItem(
+                f"{definition.title}    ·    {'  ·  '.join(details)}"
+            )
             item.setData(Qt.ItemDataRole.UserRole, definition.action_id)
             item.setToolTip(
                 f"{definition.description}\nAction: {definition.action_id}"
