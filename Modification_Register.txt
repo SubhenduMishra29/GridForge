@@ -12231,3 +12231,35 @@ Measurement boundary:
 - Source and regression-test changes only; tests, imports, Qt startup, GUI,
   runtime profiling and CI were not run.
 ======================================================================
+
+======================================================================
+GridForge V2 — Identity-bearing and navigable SLD commit diagnostics
+Date: 2026-12-05
+Issue: #1486 — OPEN
+Branch: fix/issue-1486-navigable-commit-diagnostics
+
+Correction:
+- DraftNetwork required-terminal preflight diagnostics now retain the stable
+  draft equipment ID and terminal role instead of flattening the finding to
+  display text.
+- Properties Inspector exposes a selectable commit-diagnostics list. Selecting
+  a required-terminal finding routes the canonical SelectionManager through
+  its typed terminal domain using (draft_id, terminal_role), allowing the
+  existing SelectionProjectionCoordinator and canvas graphics registry to
+  reveal the exact draft terminal marker.
+- Application preflight failures are associated with a draft equipment or
+  connection only when exactly one stable identity occurs in the diagnostic.
+  Ambiguous/unattributable errors remain visible and explicitly non-navigable.
+- No parallel selection authority, canvas object, Core mutation, or duplicate
+  validation service was introduced.
+- Commit Network remains disabled while required-terminal preflight blockers
+  exist. Failed Application commits preserve the DraftNetwork; the existing
+  asynchronous abort/release path is retained.
+
+Verification boundary:
+- Source and Modification_Register.txt committed to a dedicated branch and
+  fetched back for static review.
+- No tests, imports, CI, Qt GUI, focus/scroll behavior, selection projection,
+  commit failure runtime, undo/redo, or save/reopen acceptance performed.
+- PR is draft; issue #1486 remains OPEN pending runtime acceptance and review.
+======================================================================
