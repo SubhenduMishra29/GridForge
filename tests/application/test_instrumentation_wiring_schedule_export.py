@@ -25,6 +25,7 @@ def test_export_writes_all_schedules_with_stable_headers_even_when_empty():
         "interconnection_schedule.csv",
         "point_to_point_schedule.csv",
         "instrument_loop_schedule.csv",
+        "schedule_export_report.csv",
     }
     for filename, document in exports.items():
         rows = list(csv.DictReader(io.StringIO(document)))
@@ -85,3 +86,31 @@ def test_export_preserves_nested_routes_and_unresolved_diagnostics():
     assert endpoint_rows[0]["signal_id"] == "ORPHAN-SIGNAL"
     assert endpoint_rows[0]["status"] == "AMBIGUOUS"
     assert "SIGNAL_DEFINITION_MISSING" in endpoint_rows[0]["diagnostics"]
+
+
+def test_export_report_counts_incomplete_routes_and_resolution_diagnostics():
+    schedules = InstrumentationWiringSchedulesReadModel(
+        project_id="project-3",
+        activation_generation=10,
+        point_to_point_list=(
+            {"carrier_id": "CORE-OPEN", "complete": False},
+            {"carrier_id": "CORE-OK", "complete": True},
+        ),
+        endpoint_reconciliation_schedule=(
+            {
+                "binding_id": "BIND-1",
+                "status": "UNRESOLVED",
+                "diagnostics": ("NO_PHYSICAL_ROUTE",),
+            },
+        ),
+    )
+
+    report = export_instrumentation_wiring_schedules(schedules)[
+        "schedule_export_report.csv"
+    ]
+    rows = {row["schedule"]: row for row in csv.DictReader(io.StringIO(report))}
+
+    assert rows["point_to_point_schedule.csv"]["row_count"] == "2"
+    assert rows["point_to_point_schedule.csv"]["incomplete_row_count"] == "1"
+    assert rows["endpoint_reconciliation_schedule.csv"]["incomplete_row_count"] == "1"
+    assert "NO_PHYSICAL_ROUTE" in rows["endpoint_reconciliation_schedule.csv"]["incomplete_reasons"]
