@@ -2082,6 +2082,12 @@ class PropertiesPanelWidget(QWidget):
         if target.identity_kind == "draft":
             self._form_layout.addRow(QLabel("Placement", self), QLabel(str(target.placement), self))
             self._form_layout.addRow(QLabel("Terminals", self), QLabel(", ".join(target.terminal_contract), self))
+            terminal_status = self._draft_terminal_connection_status(target)
+            if terminal_status:
+                self._form_layout.addRow(
+                    QLabel("Terminal connectivity", self),
+                    QLabel(" | ".join(terminal_status), self),
+                )
             if target.endpoint_references:
                 self._form_layout.addRow(
                     QLabel("Acquired Endpoints", self),
@@ -2178,6 +2184,54 @@ class PropertiesPanelWidget(QWidget):
             self._validation_label.setText(
                 "Pending edits discarded. Values restored from the current committed Application projection."
             )
+
+    def _draft_terminal_connection_status(self, target: ProjectionState) -> tuple[str, ...]:
+        """Show FROM/TO terminal connectivity from the active DraftNetwork snapshot."""
+        if self._application is None or not target.terminal_contract:
+            return ()
+        presentation = getattr(self._application, "presentation", None)
+        document_id = getattr(presentation, "document_id", None)
+        reader = getattr(self._application, "read_draft_network", None)
+        if not callable(reader):
+            return ("Status unavailable — Application DraftNetwork reader is not composed",)
+        try:
+            snapshot = reader(document_id)
+        except (RuntimeError, TypeError, ValueError):
+            return ("Status unavailable — active DraftNetwork could not be read",)
+        if not isinstance(snapshot, Mapping):
+            return ("Status unavailable — no active DraftNetwork snapshot",)
+        equipment = next(
+            (
+                item for item in snapshot.get("equipment", ())
+                if isinstance(item, Mapping)
+                and str(item.get("draft_id", "")) == str(target.object_id)
+            ),
+            None,
+        )
+        if equipment is None:
+            return ("Status unavailable — draft equipment is no longer in the active document",)
+        equipment_type = str(equipment.get("equipment_type", "")).strip().lower()
+        connections = tuple(snapshot.get("connections", ()) or ())
+        result = []
+        for role in target.terminal_contract:
+            count = 0
+            for connection in connections:
+                if not isinstance(connection, Mapping):
+                    continue
+                for endpoint_name in ("source", "target"):
+                    endpoint = connection.get(endpoint_name)
+                    if (
+                        isinstance(endpoint, Mapping)
+                        and endpoint.get("kind") == "terminal"
+                        and endpoint.get("scope", "draft") == "draft"
+                        and str(endpoint.get("object_id", "")) == str(target.object_id)
+                        and str(endpoint.get("equipment_type", "")).strip().lower() == equipment_type
+                        and str(endpoint.get("terminal_role", "")) == str(role)
+                    ):
+                        count += 1
+            state = "PENDING" if count == 0 else "CONNECTED" if count == 1 else f"INVALID — {count} connections"
+            result.append(f"{role}: {state}")
+        return tuple(result)
 
     @staticmethod
     def _draft_required_connection_errors(draft: Any) -> tuple[str, ...]:
