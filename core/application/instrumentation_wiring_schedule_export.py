@@ -48,7 +48,7 @@ _SCHEDULES: tuple[tuple[str, str, tuple[str, ...]], ...] = (
         "circuit_id", "transformer_kind", "transformer_id", "phase", "state",
         "secondary_a_terminal", "secondary_b_terminal", "a_route", "b_route",
         "a_destination", "b_destination", "fused_leg", "fuse", "fuse_input",
-        "fuse_output", "b_destination", "earth", "earth_secondary", "earth_pe",
+        "fuse_output", "earth", "earth_secondary", "earth_pe",
     )),
     ("interconnection_list", "interconnection_schedule.csv", (
         "carrier_kind", "carrier_id", "carrier_tag", "cable_id", "cable_tag",
@@ -117,7 +117,7 @@ def export_instrumentation_wiring_schedules(
             stream,
             fieldnames=("project_id", "activation_generation", *fields),
             extrasaction="ignore",
-            lineterminator="\\n",
+            lineterminator="\n",
         )
         writer.writeheader()
         for record in getattr(schedules, attribute):
