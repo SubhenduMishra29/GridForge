@@ -14,7 +14,7 @@ from typing import Any, Mapping
 from ui.core.qt import QBrush, QGraphicsEllipseItem, QGraphicsItem, QLineF, QPainter, QPen, QRectF, QTransform, Qt
 from ui.equipment.symbol.symbol_definition import SymbolDefinition
 from ui.styling.presentation_style import VisualState, visual_brush, visual_pen, visual_font
-from ui.sld.bus_presentation import DEFAULT_SLD_BUS_PRESENTATION
+from ui.sld.bus_presentation import SLDBusPresentationDefinition
 
 
 
@@ -206,9 +206,12 @@ class SymbolPreviewItem(QGraphicsItem):
     def _create_endpoint_markers(self) -> tuple[DraftEndpointMarkerItem, ...]:
         markers = []
         if self._element_type.strip().lower() == "bus":
-            for index in range(DEFAULT_SLD_BUS_PRESENTATION.attachment_count):
+            bus_definition = SLDBusPresentationDefinition.from_mapping(
+                self._presentation_state
+            )
+            for index in range(bus_definition.attachment_count):
                 attachment_id = f"attachment-{index}"
-                anchor = DEFAULT_SLD_BUS_PRESENTATION.attachment_position(attachment_id)
+                anchor = bus_definition.attachment_position(attachment_id)
                 markers.append(DraftEndpointMarkerItem(
                     draft_id=str(self._draft_id),
                     equipment_type=self._element_type,
@@ -279,8 +282,11 @@ class SymbolPreviewItem(QGraphicsItem):
 
         if self._element_type.strip().lower() == "bus":
             # Bus placement is represented by electrical attachment
-            # boundaries, not by the Core Bus terminal role "bus".
-            definition = DEFAULT_SLD_BUS_PRESENTATION
+            # boundaries, not by the Core Bus terminal role "bus". Use the
+            # same presentation state as the visible endpoint markers.
+            definition = SLDBusPresentationDefinition.from_mapping(
+                self._presentation_state
+            )
             points = []
             for index in range(definition.attachment_count):
                 attachment_id = f"attachment-{index}"
