@@ -12424,3 +12424,15 @@ DraftConnection interior-route contract correction — 2026-12-05:
   exactly once per lead.
 - Source fetch-back/static inspection only; tests, imports, CI, Qt interaction,
   Core commit, undo/redo and save/reopen were not run. Issue #1491 remains OPEN.
+
+
+Branch replacement symbol-anchor transform hardening — 2026-12-05:
+- Confirmed the preview symbol uses SymbolPreviewItem.setRotation() and the
+  branch terminal anchors are derived from the same SymbolDefinition local
+  coordinates with the equivalent QGraphicsItem rotation transform.
+- Added finite-value validation for insertion orientation, placement point,
+  and transformed FROM/TO anchors. Non-finite orientations now fail before
+  preview or command construction rather than reaching Qt geometry.
+- Added regression cases for NaN and positive/negative infinity orientation.
+- No tests, imports, CI or Qt runtime were run. Issue #1491 remains OPEN;
+  PR #1494 remains draft and unmerged.
