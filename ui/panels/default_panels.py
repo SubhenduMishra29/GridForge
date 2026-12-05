@@ -1297,11 +1297,21 @@ class PropertiesPanelWidget(QWidget):
                 raise ValueError("Selected Control component/input is missing or ambiguous.")
             component = components[0]
             input_type_name = str(component.input_signal_types.get(input_name, "")).strip()
-            supported_types = {"bool": bool, "float": float, "int": int, "str": str}
-            if input_type_name not in supported_types:
+            signal_kind = str(signal.get("kind", "")).strip().upper()
+            source_types = {
+                "CURRENT": float, "VOLTAGE": float, "TEMPERATURE": float,
+                "DIGITAL": bool,
+            }
+            source_type = source_types.get(signal_kind)
+            if source_type is None:
                 raise ValueError(
-                    f"Control input {component_id}.{input_name} has unsupported or unavailable value type "
-                    f"{input_type_name!r}; no implicit type conversion is allowed."
+                    f"Signal kind {signal_kind!r} has no declared Control source value type."
+                )
+            if input_type_name != source_type.__name__:
+                raise TypeError(
+                    f"Signal kind {signal_kind!r} resolves to {source_type.__name__}, but "
+                    f"Control input {component_id}.{input_name} requires {input_type_name!r}; "
+                    "no implicit conversion is allowed."
                 )
             destination = ControlSignalDestination(
                 control_id=control_id,
@@ -1313,7 +1323,7 @@ class PropertiesPanelWidget(QWidget):
                 element_type="measurement_channel",
                 object_id=channel_id,
                 signal="value",
-                expected_type=supported_types[input_type_name],
+                expected_type=source_type,
             )
             current_mapping = application.control_signal_mapping or ControlSignalMapping()
             if any(item.destination == destination for item in current_mapping.bindings):
