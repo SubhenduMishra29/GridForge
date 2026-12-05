@@ -12328,3 +12328,42 @@ Verification boundary:
   diagnostic contract and full error taxonomy are still outstanding.
 - Issue #1486 remains open pending runtime and full diagnostic acceptance.
 ======================================================================
+
+GridForge V2 — typed DraftNetwork commit diagnostics and canvas focus
+Date: 2026-12-05
+Issue: #1486
+Branch: fix/1486-typed-draft-validation-diagnostics
+
+Correction:
+- Add immutable DraftValidationDiagnostic records with stable code, severity,
+  corrective action, document/project/activation-generation scope, draft
+  revision and snapshot identity.
+- Add a typed DraftNetworkValidationError carrying the complete diagnostic
+  tuple without changing the existing string validation compatibility APIs.
+- Use the same DraftNetwork structural and required-terminal diagnostic
+  contract for Application fast preflight and CommitNetworkHandler commit
+  preflight; add Core creation-contract, terminal-compatibility, identity
+  collision and command-preparation diagnostics at the Application boundary.
+- Preserve exact equipment, terminal and connection selection identities.
+- Render severity, code, message and corrective action in the Properties
+  Inspector; keep Application-only diagnostics visible until the draft
+  revision/snapshot changes.
+- Reject navigation when document, project, activation generation, revision
+  or snapshot identity is stale.
+- Select through the canonical SelectionManager and center/focus the SLD
+  viewport on the corresponding realized presentation item.
+- Preserve the existing required-terminal diagnostic compatibility roles and
+  the legacy string APIs.
+
+Verification boundary:
+- Current mainline source was fetched and reconciled; the stale draft PR #1522
+  was closed because its initial terminal diagnostic implementation was
+  already present in main.
+- Static source review only. No tests, imports/compilation, Qt startup, GUI
+  focus/scroll, Application preflight execution, rollback, undo/redo or
+  save/reopen workflow was run.
+- No CI workflow was changed or run.
+- Issue #1486 remains open pending interactive acceptance and full lifecycle
+  verification.
+======================================================================
+
