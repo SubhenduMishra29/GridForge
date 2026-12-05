@@ -673,7 +673,7 @@ class DraftNetwork:
             if item.placement is None:
                 diagnostics.append(DraftValidationDiagnostic(
                     code="DRAFT_PLACEMENT_REQUIRED",
-                    message=f"{item.display_name or item.draft_id}: placement is required.",
+                    message=f"{item.draft_id}: placement is required.",
                     object_id=item.draft_id,
                     domain="node",
                     equipment_id=item.draft_id,
@@ -682,7 +682,7 @@ class DraftNetwork:
             if len(set(item.terminal_contract)) != len(item.terminal_contract):
                 diagnostics.append(DraftValidationDiagnostic(
                     code="DRAFT_DUPLICATE_TERMINAL_ROLE",
-                    message=f"{item.display_name or item.draft_id}: duplicate terminal role in its equipment contract.",
+                    message=f"{item.draft_id}: duplicate terminal role in contract.",
                     object_id=item.draft_id,
                     domain="node",
                     equipment_id=item.draft_id,
@@ -815,11 +815,11 @@ class DraftNetwork:
                     continue
                 if matches == 0:
                     code = "DRAFT_REQUIRED_TERMINAL_MISSING"
-                    message = f"{item.display_name or item.draft_id}: required terminal {role!r} is not connected."
+                    message = f"{item.draft_id}: required terminal {role!r} is not connected."
                     action = "Create a Simple Wire from this terminal to a compatible endpoint."
                 else:
                     code = "DRAFT_REQUIRED_TERMINAL_MULTIPLE"
-                    message = f"{item.display_name or item.draft_id}: required terminal {role!r} has {matches} connections; exactly one is allowed."
+                    message = f"{item.draft_id}: required terminal {role!r} has {matches} connections; exactly one is allowed."
                     action = "Remove or reconnect the extra wire so this terminal has exactly one connection."
                 diagnostics.append(DraftValidationDiagnostic(
                     code=code,
