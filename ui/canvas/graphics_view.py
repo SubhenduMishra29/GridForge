@@ -41,7 +41,7 @@ from dataclasses import replace
 from time import perf_counter
 from typing import Any, Optional
 
-from ui.core.qt import QAction, QBrush, QComboBox, QDialog, QDialogButtonBox, QEvent, QFormLayout, QGraphicsScene, QGraphicsView, QMenu, QPainter, QPointF, QRectF, Qt, Signal, QHBoxLayout, QToolButton, QWidget, QLabel
+from ui.core.qt import QAction, QBrush, QComboBox, QDialog, QDialogButtonBox, QEvent, QFormLayout, QGraphicsScene, QGraphicsView, QMenu, QMessageBox, QPainter, QPointF, QRectF, Qt, Signal, QHBoxLayout, QToolButton, QWidget, QLabel
 from ui.styling.presentation_style import token_color
 from ui.canvas.interaction_manager import InteractionManager
 from ui.canvas.navigation_controller import NavigationController
@@ -1220,16 +1220,103 @@ class GraphicsView(QGraphicsView):
         self._refresh_contextual_tool_strip()
 
     def contextMenuEvent(self, event: Any) -> None:
-        """Expose the canonical Layer Manager from the SLD canvas context menu."""
+        """Expose hit-target and selection-aware SLD actions without mutating graphics directly."""
         if self.sld_controller is None:
             super().contextMenuEvent(event)
             return
         menu = QMenu(self)
+        target = self._context_target_item(event.pos())
+        selection = getattr(self.interaction_manager, "selection_manager", None)
+        target_kind = "canvas"
+        target_identity = None
+        selection_domain = None
+        if target is not None:
+            core_connection_id = getattr(target, "core_connection_id", None)
+            draft_connection_id = getattr(target, "draft_connection_id", None)
+            terminal_id = getattr(target, "terminal_id", None)
+            object_id = getattr(target, "object_id", None)
+            if core_connection_id is not None:
+                target_kind = "connection"
+                target_identity = str(core_connection_id)
+                selection_domain = getattr(selection, "CONNECTION", "connection")
+            elif draft_connection_id is not None:
+                target_kind = "connection"
+                target_identity = str(draft_connection_id)
+                selection_domain = getattr(selection, "CONNECTION", "connection")
+            elif terminal_id is not None:
+                target_kind = "terminal"
+                target_identity = str(terminal_id)
+                selection_domain = getattr(selection, "TERMINAL", "terminal")
+            elif object_id is not None:
+                target_kind = "equipment"
+                target_identity = str(object_id)
+                selection_domain = getattr(selection, "NODE", "node")
+
+        select_action = None
+        delete_action = None
+        if target_identity is not None:
+            select_action = menu.addAction(
+                "Select connection" if target_kind == "connection"
+                else "Select terminal" if target_kind == "terminal"
+                else "Select and inspect equipment"
+            )
+            if target_kind in {"connection", "equipment"}:
+                delete_action = menu.addAction("Delete selected…")
+            menu.addSeparator()
         manage_layers = menu.addAction("Manage SLD Layers…")
-        selected = menu.exec(event.globalPos())
-        if selected == manage_layers:
+        fit_action = menu.addAction("Fit drawing (0)")
+        reset_action = menu.addAction("Reset view (Home)")
+        clear_action = None
+        if selection is not None and callable(getattr(selection, "clear", None)):
+            clear_action = menu.addAction("Clear selection")
+        chosen = menu.exec(event.globalPos())
+        if chosen is select_action and selection is not None:
+            selection.select_single(target_identity, domain=selection_domain)
+            event.accept()
+            return
+        if chosen is delete_action and selection is not None:
+            selection.select_single(target_identity, domain=selection_domain)
+            answer = QMessageBox.question(
+                self,
+                "Delete SLD selection",
+                "Delete the selected equipment or connection and its dependent authored connections?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if answer == QMessageBox.StandardButton.Yes:
+                try:
+                    self.sld_controller.delete_selection()
+                except (KeyError, RuntimeError, TypeError, ValueError) as exc:
+                    reporter = getattr(self.controller, "show_status_message", None)
+                    if callable(reporter):
+                        reporter(f"Delete rejected: {exc}")
+            event.accept()
+            return
+        if chosen == manage_layers:
             self.layers_requested.emit()
+        elif chosen == fit_action and self.navigation_controller is not None:
+            self.navigation_controller.fit_content()
+        elif chosen == reset_action and self.navigation_controller is not None:
+            self.navigation_controller.reset_view()
+        elif chosen == clear_action and selection is not None:
+            selection.clear()
         event.accept()
+
+    def _context_target_item(self, viewport_position: Any) -> Any | None:
+        """Resolve a semantic hit through graphics wrappers without creating identities."""
+        item = self.itemAt(viewport_position)
+        while item is not None:
+            if any(
+                getattr(item, name, None) is not None
+                for name in (
+                    "core_connection_id", "draft_connection_id",
+                    "terminal_id", "object_id",
+                )
+            ):
+                return item
+            parent_getter = getattr(item, "parentItem", None)
+            item = parent_getter() if callable(parent_getter) else None
+        return None
 
     def keyPressEvent(self, event: Any) -> None:
         key = event.key()
