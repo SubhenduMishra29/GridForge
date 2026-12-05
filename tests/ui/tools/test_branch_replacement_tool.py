@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from core.application.draft.network import DraftEndpointReference
 from ui.tools.branch_replacement_tool import BranchReplacementTool
 
 
@@ -173,3 +174,50 @@ def test_branch_terminal_anchors_follow_symbol_rotation(
     anchors = tool._branch_terminal_anchors((100.0, 200.0))
 
     assert anchors == {"FROM": expected_from, "TO": expected_to}
+
+
+
+def _route_endpoint_pair():
+    source = DraftEndpointReference.bus(bus_id="bus-source", attachment_id="attachment-0")
+    destination = DraftEndpointReference.bus(bus_id="bus-target", attachment_id="attachment-1")
+    return source, destination
+
+
+def test_branch_replacement_rejects_stale_rendered_endpoint_identity():
+    source, destination = _route_endpoint_pair()
+    geometry = {
+        "source_endpoint": source.to_dict(),
+        "target_endpoint": DraftEndpointReference.bus(
+            bus_id="bus-wrong", attachment_id="attachment-1"
+        ).to_dict(),
+    }
+
+    with pytest.raises(ValueError, match="target endpoint identity is stale or reversed"):
+        BranchReplacementTool._validate_route_endpoint_identity(
+            geometry, source, destination
+        )
+
+
+def test_branch_replacement_rejects_reversed_rendered_endpoint_identity():
+    source, destination = _route_endpoint_pair()
+    geometry = {
+        "source_endpoint": destination.to_dict(),
+        "target_endpoint": source.to_dict(),
+    }
+
+    with pytest.raises(ValueError, match="source endpoint identity is stale or reversed"):
+        BranchReplacementTool._validate_route_endpoint_identity(
+            geometry, source, destination
+        )
+
+
+def test_branch_replacement_accepts_exact_canonical_rendered_endpoint_identity():
+    source, destination = _route_endpoint_pair()
+    geometry = {
+        "source_endpoint": source.to_dict(),
+        "target_endpoint": destination.to_dict(),
+    }
+
+    BranchReplacementTool._validate_route_endpoint_identity(
+        geometry, source, destination
+    )
