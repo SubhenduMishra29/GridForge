@@ -13008,3 +13008,53 @@ Verification boundary:
   Windows filesystem, actual save/reopen execution or engineering acceptance
   has been performed. PR #1554 remains draft and issue #1203 remains open.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Save/reopen lifecycle and CI-reconciled SLD identity corrections
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Additional corrections from executable CI evidence:
+- Added the missing PT/CVT shunt method forwarder on
+  ElectricalInsertionCommandHandlers; the registry had referenced a method
+  implemented on ElectricalInsertionService but not exposed by its handler.
+- DraftNetwork equipment serialization now recursively canonicalizes nested
+  mappings/sequences, including parameter/conditional contracts. This avoids
+  false stale-snapshot rejection when immutable Command freezing converts
+  tuples to lists. Added a nested-sequence regression.
+- Draft authoring/commit regression fixtures now capture the active SLD
+  document_id and Application-owned DraftNetwork snapshot. The runtime
+  engineering smoke passes the active document identity on commit.
+- SLD canonical persistence validation now accepts the optional
+  terminal_point_id endpoint field and validates it as nullable text.
+  Core/SLD endpoint reconciliation emits an explicit null terminal point for
+  ordinary Core Simple-Wire endpoints.
+- SLD connection undo now permits the controlled Draft-to-Core owner-ID
+  remapping while retaining node, terminal/attachment, route, property and
+  layer guards. Missing terminal_point_id is normalized to null for exact
+  comparison.
+- Corrected persistence regression fixtures to provide explicit symbol
+  standard-reference identities and to create draft equipment before its
+  terminal connections.
+
+Executable verification on commit 6f4c7f9:
+- GitHub Actions draft-commit-boundary job: SUCCESS (17 passed).
+- Startup verification passed source integrity/syntax, actual application
+  startup, runtime engineering workflow smoke and targeted startup regressions.
+- The broader relevant-regression step remains RED: 28 passed, 11 failed.
+  All 11 reported failures are in transient-stability execution/coupling/event
+  tests (not instrumentation wiring or project persistence). These are
+  recorded as separate acceptance blockers and were not modified in this
+  instrumentation tranche.
+- The newly added Application save/close/reopen and CT S1/S2 package round-trip
+  regressions passed in the startup regression batch (no failures reported in
+  either test file).
+
+Status:
+- PR #1554 remains OPEN and DRAFT; issue #1203 remains OPEN.
+- No merge or issue closure. Full required CI is not green because the separate
+  transient-stability regression group still fails.
+======================================================================
