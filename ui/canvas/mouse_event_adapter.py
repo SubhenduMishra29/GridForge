@@ -97,6 +97,16 @@ class MouseEventAdapter:
     def scene(self) -> Any:
         return self._scene
 
+    def hit_test_at(self, viewport_position: Any) -> CanvasHitTarget:
+        """Resolve a semantic hit at a viewport point without fabricating a mouse event.
+
+        Context menus and other non-mouse-press UI entry points use the same
+        candidate ordering, terminal ambiguity and wire-segment policy as
+        ordinary canvas input.
+        """
+        scene_position = self._map_to_scene(self._point(viewport_position))
+        return self._hit_test(scene_position)
+
     def adapt(self, event: Any) -> CanvasMouseEvent:
         if event is None:
             raise ValueError("event must not be None.")
