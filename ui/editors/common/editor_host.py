@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+import logging
+
 from typing import Any
 
 from ui.core.qt import QFrame, QGraphicsView, QHBoxLayout, QLabel, QStackedWidget, QVBoxLayout, QWidget
@@ -24,6 +26,7 @@ class EngineeringEditorHost(QWidget):
         self._active_editor_id: str | None = None
         self._active_region_id: str | None = None
         self._maximized_area_id: str | None = None
+        self._composition_diagnostics: tuple[str, ...] = ()
         self._stack = QStackedWidget(self)
         self._stack.setObjectName("GridForgeEditorStack")
         layout = QVBoxLayout(self)
@@ -33,6 +36,15 @@ class EngineeringEditorHost(QWidget):
     @property
     def editor_ids(self) -> tuple[str, ...]:
         return tuple(self._editors)
+
+    @property
+    def composition_diagnostics(self) -> tuple[str, ...]:
+        return self._composition_diagnostics
+
+    @property
+    def composition_ready(self) -> bool:
+        """False when the active editor is visible in an explicit degraded state."""
+        return not self._composition_diagnostics
 
     @property
     def active_editor_id(self) -> str | None:
@@ -140,6 +152,16 @@ class EngineeringEditorHost(QWidget):
         apply_context = getattr(widget, "set_editor_context", None)
         if callable(apply_context):
             apply_context(context)
+        diagnostics = getattr(widget, "composition_diagnostics", ())
+        self._composition_diagnostics = tuple(
+            str(item) for item in (diagnostics or ()) if str(item).strip()
+        )
+        if self._composition_diagnostics:
+            logging.getLogger(__name__).warning(
+                "WORKSPACE_ACTIVATED_DEGRADED: editor=%s diagnostics=%s",
+                editor_id,
+                "; ".join(self._composition_diagnostics),
+            )
 
     @staticmethod
     def _read_view_state(widget: QWidget) -> dict[str, object]:
