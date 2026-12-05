@@ -341,6 +341,36 @@ class SLDConnectionItem(QGraphicsPathItem):
         self.route_edit_requested.emit(request)
         return proposed_route
 
+    def remove_bend(self, index: int) -> tuple[tuple[float, float], ...]:
+        """Request removal of one engineer-authored intermediate route bend."""
+        is_draft = self._projection_source == "draft_network"
+        is_instrumentation = (
+            self._projection_source == "instrumentation_wiring"
+            and self._instrumentation_route_identity is not None
+        )
+        if self._core_connection_id is None and not is_draft and not is_instrumentation:
+            raise RuntimeError("Cannot edit route without an explicit Core, DraftNetwork or physical carrier identity.")
+        if isinstance(index, bool) or not isinstance(index, int) or index < 0 or index >= len(self._route_points):
+            raise IndexError(index)
+        points = tuple(point for position, point in enumerate(self._route_points) if position != index)
+        request = {
+            "connection_id": self._presentation_id,
+            "core_connection_id": self._core_connection_id,
+            "points": points,
+        }
+        if is_instrumentation:
+            kind, carrier_id, segment_index = self._instrumentation_route_identity
+            request.update({
+                "instrumentation_wiring": True,
+                "carrier_kind": kind,
+                "carrier_id": carrier_id,
+                "segment_index": segment_index,
+            })
+        if is_draft:
+            request["draft_connection_id"] = self._presentation_id
+        self.route_edit_requested.emit(request)
+        return points
+
     def insert_instrumentation_bend_at(self, position: QPointF) -> tuple[tuple[float, float], ...]:
         """Insert a bend at a scene position near this physical conductor path."""
         if self._projection_source != "instrumentation_wiring" or self._instrumentation_route_identity is None:
