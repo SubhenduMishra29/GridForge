@@ -2148,7 +2148,13 @@ class PropertiesPanelWidget(QWidget):
             terminal_role = diagnostic.get("terminal_role")
             domain = str(diagnostic.get("domain", "default") or "default")
             if object_id and terminal_role:
-                item.setData(33, (str(object_id), str(terminal_role)))
+                # SelectionProjectionCoordinator reserves the two-part
+                # terminal identity for committed Core equipment. Draft
+                # terminals require the explicit DRAFT_TERMINAL discriminator.
+                item.setData(
+                    33,
+                    (str(object_id), "DRAFT_TERMINAL", str(terminal_role)),
+                )
                 domain = "terminal"
             else:
                 item.setData(33, str(object_id) if object_id else "")
