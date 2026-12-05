@@ -12359,3 +12359,19 @@ Reconciliation follow-up — 2026-12-05:
 - Corrected shared dispatcher compatibility: ToolManager passes the optional PT/CVT primary configuration fields to every insertion tool; BranchReplacementTool now accepts those optional fields and explicitly rejects non-null shunt-primary settings, preventing a dispatcher keyword mismatch from aborting Line/Cable insertion.
 - Archived the pre-reconciliation branch head as archive/issue-1491-pre-mainline-reconcile; the authoritative PR branch now descends from current main. PR #1494 is mergeable at the time of reconciliation and remains draft/open.
 - Verification boundary: source fetch-back and static reconciliation only. No tests, imports, CI, Qt GUI gesture, Core commit, undo/redo, project save/reopen, or runtime engineering acceptance were run on the reconciled head. Issue #1491 remains open.
+
+
+Route projection identity hardening — 2026-12-05:
+- BranchReplacementTool now fences the selected SLD graphics route to the exact
+  DraftNetwork presentation connection identity and rejects Core-owned route
+  descriptors in the draft-only replacement workflow.
+- The tool verifies that projected route bends and hit-test route bends exactly
+  match the canonical DraftNetwork route before constructing replacement leads.
+  It also verifies the hit-test source/target coordinates preserve the rendered
+  source/target orientation and rejects malformed/non-finite route geometry.
+- Electrical endpoint identities continue to come only from the captured
+  DraftNetwork source/target references; visual coordinates are used solely
+  for route presentation and lead geometry.
+- Verification boundary: source fetch-back/static review only. No tests,
+  imports, CI, Qt interaction, Core commit, undo/redo, or save/reopen were run.
+  Issue #1491 remains OPEN; PR #1494 remains draft and unmerged.
