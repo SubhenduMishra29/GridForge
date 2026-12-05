@@ -8,7 +8,7 @@ from core.application.commands.sld_commands import SetSLDNodePositionCommand
 from core.application.services.sld_service import SLDService
 from core.model.bus import Bus
 from core.model.instrument_wiring import (
-    CableAssembly, CableCore, InstrumentationWiringInventory,
+    CableAssembly, CableCore, CarrierKind, InstrumentationWiringInventory,
     SignalCarrierBinding, SignalDefinition, SignalKind, WiringConductorRole,
 )
 from core.network import Network
@@ -153,7 +153,7 @@ def test_application_save_close_reopen_preserves_active_instrumentation_inventor
     )
     binding = SignalCarrierBinding(
         id="APP-BINDING-ID-1", signal_id=signal.id,
-        carrier_kind="CABLE_CORE", carrier_id=core.id,
+        carrier_kind=CarrierKind.CABLE_CORE, carrier_id=core.id,
         direction="SOURCE_TO_SINK",
     )
     inventory = InstrumentationWiringInventory(
