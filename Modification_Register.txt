@@ -13100,3 +13100,11 @@ Status:
 - No merge or issue closure. Overall CI is not green due to the separate
   transient-stability regression failures.
 ======================================================================
+
+
+## PT secondary circuit Application persistence acceptance (2026-12-05)
+- Expanded the Application save → close → reopen regression with a registered Core PT and a complete secondary circuit.
+- The A leg is represented by two physical cable cores on opposite sides of an explicitly bridged fuse accessory; the B leg has its own return core and destination terminal.
+- The secondary earth is an explicit single-point EARTH_LINK from the A destination to a separately designated PE terminal. The circuit is IN_SERVICE only with both fuse and earth links declared CLOSED.
+- The regression asserts stable transformer, winding-terminal, carrier, fuse, earth and PE terminal identities after reopening the canonical project package.
+- This is inventory/configuration persistence evidence, not proof of physical installation, protection coordination, fuse rating, or earth-system adequacy. No unspecified electrical ratings or field conditions are inferred.
