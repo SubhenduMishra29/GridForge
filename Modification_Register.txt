@@ -12380,3 +12380,58 @@ Verification boundary:
 - The command transaction remains the final mutation authority. PR #1528 and
   issue #79 remain open pending the remaining audit requirements and runtime
   engineering acceptance.
+
+
+GridForge V2 — Audit #79 SLD interaction and workspace recovery tranche
+Date: 2026-12-05
+Issue: #79 (parallel audit source); authoritative implementation PR #1528
+Branch: feat/audit-79-sld-first-use-workspace
+
+Implemented:
+- SLDConnectionItem now emits an explicit route-bend removal proposal for Core,
+  DraftNetwork and physical instrumentation routes. Context menus expose
+  Add bend here and Remove nearest bend where a nearby engineer-owned bend is
+  available; instrumentation retains its automatic-route reset action.
+- SelectTool now renders a transient dashed proposed route while an engineer
+  drags a bend. The accepted route remains unchanged until the existing
+  route-edit request reaches SLDController/Application. Escape, release,
+  pointer cleanup and tool deactivation clear the transient overlay.
+- SelectTool retains a selected bend handle after a segment click and maps
+  Delete/Backspace to the explicit remove-bend request. It does not mutate the
+  realized route itself.
+- SLDRoute now rejects diagonal consecutive intermediate segments when the
+  route is declared orthogonal and removes redundant collinear intermediate
+  points while preserving direction changes and point order.
+- WireTool now reports electrical endpoint snap mode, effective scene-space
+  tolerance, target identity, and valid/invalid/ambiguous/no-target state
+  through the existing controller status feedback. Ambiguous terminal hits
+  are described explicitly; grid/geometric snapping is distinguished from
+  electrical endpoint snapping. Existing terminal markers continue to carry
+  source/valid/invalid/ambiguous interaction states.
+- Added UnavailableRegionWidget with a visible reason and a retry-composition
+  signal. Control, Protection and Study editors no longer silently display
+  static labels for missing required Explorer, Inspector, Diagnostics, Status
+  and Study Results dependencies. Missing required providers are exposed as
+  composition_diagnostics; required unavailable regions remain visible.
+- Equipment Library now exposes explicit unavailable, empty-catalogue,
+  no-search-results and activation-error states instead of an empty or
+  inert list.
+- Properties Inspector now exposes Revert Changes for committed equipment
+  edits. It restores the controls from the current committed Application
+  projection without submitting a mutation, and enables only when pending
+  editable values differ (including invalid in-progress text).
+
+Verification boundary:
+- Changed source files fetched back for static inspection and commits recorded
+  on the PR branch.
+- No tests, imports, CI, Qt runtime, packaged GUI launch, screenshots or
+  task-based acceptance were run.
+- The retry signal is a composition recovery hook; automatic provider
+  reconstruction still requires the composition root to subscribe and rebuild.
+- Study/Protection/Control real engineering navigator/result/scheme/coordination
+  providers must still be injected by the composition root; unavailable-state
+  presentation is not a substitute for those engineering facilities.
+- Alignment/distribution, full selection-aware object context actions, command
+  palette/Getting Started, workspace presets, complete equipment catalogue
+  metadata/favourites, and packaged four-workspace acceptance remain open.
+- PR #1528 remains draft/open and issue #79 remains open.
