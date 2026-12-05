@@ -1168,6 +1168,7 @@ class InstrumentationWiringSchedulesReadModel:
     instrument_loop_schedule: tuple[Mapping[str, Any], ...] = ()
     interconnection_list: tuple[Mapping[str, Any], ...] = ()
     point_to_point_list: tuple[Mapping[str, Any], ...] = ()
+    endpoint_reconciliation_schedule: tuple[Mapping[str, Any], ...] = ()
     ct_secondary_circuit_schedule: tuple[Mapping[str, Any], ...] = ()
     voltage_transformer_secondary_schedule: tuple[Mapping[str, Any], ...] = ()
 
@@ -1179,7 +1180,8 @@ class InstrumentationWiringSchedulesReadModel:
         for name in (
             "cable_schedule", "core_schedule", "terminal_plan",
             "instrument_loop_schedule", "interconnection_list",
-            "point_to_point_list", "ct_secondary_circuit_schedule",
+            "point_to_point_list", "endpoint_reconciliation_schedule",
+            "ct_secondary_circuit_schedule",
             "voltage_transformer_secondary_schedule",
         ):
             values = tuple(getattr(self, name))
