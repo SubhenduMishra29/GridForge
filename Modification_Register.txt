@@ -12263,3 +12263,14 @@ Verification boundary:
   commit failure runtime, undo/redo, or save/reopen acceptance performed.
 - PR is draft; issue #1486 remains OPEN pending runtime acceptance and review.
 ======================================================================
+
+Additional identity correction:
+- The first diagnostic navigation implementation emitted a two-part
+  (draft_id, terminal_role) selection tuple. SelectionProjectionCoordinator
+  reserves that shape for committed Core equipment terminals; DraftNetwork
+  terminal markers use the canonical three-part
+  (draft_id, "DRAFT_TERMINAL", terminal_role) identity.
+- Corrected the Properties Inspector diagnostic payload to match the exact
+  DraftEndpointMarkerItem.object_id contract and added focused regression
+  coverage for both stored identity and SelectionManager terminal-domain
+  dispatch. Tests are committed but were not executed.
