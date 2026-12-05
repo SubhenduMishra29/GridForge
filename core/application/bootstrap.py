@@ -1321,6 +1321,16 @@ def create_application(
 
     lifecycle.configure_protection_snapshot_provider(protection_snapshot_for_project)
     application.attach_project_lifecycle(lifecycle)
+    # The bootstrap-created project is already active at generation 1. Install
+    # the same project-scoped wiring authorities that later lifecycle
+    # transitions install, rather than leaving these services project-less
+    # until the first open/new-project operation.
+    instrumentation_wiring_service.activate(
+        initial_context, network=network, generation=lifecycle.activation_generation,
+    )
+    temperature_instrument_service.activate(
+        initial_context, network=network, generation=lifecycle.activation_generation,
+    )
     # Draft initialization reads Application.presentation, which is lifecycle-owned.
     # Attach the lifecycle first so initial composition does not access an unconfigured service.
     application.set_draft_network(DraftNetwork.empty(initial_context.project_id, lifecycle.activation_generation))
