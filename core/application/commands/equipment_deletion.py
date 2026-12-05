@@ -23,6 +23,10 @@ from .measurement_commands import (
 )
 from .pt_commands import DeletePTCommand
 from .relay_commands import DeleteRelayCommand
+from .motor_commands import DeleteMotorCommand
+from .synchronous_machine_commands import DeleteSynchronousMachineCommand
+from .reactor_commands import DeleteReactorCommand
+from .solar_commands import DeleteSolarCommand
 
 
 # element_type -> (typed command constructor, payload identity keyword)
@@ -46,6 +50,13 @@ _DELETE_CAPABILITIES: dict[str, tuple[Callable[..., object], str]] = {
     "PT": (DeletePTCommand, "pt_id"),
     "CAPACITIVE_VOLTAGE_TRANSFORMER": (DeleteCapacitiveVoltageTransformerCommand, "transformer_id"),
     "CVT": (DeleteCapacitiveVoltageTransformerCommand, "transformer_id"),
+    "MOTOR": (DeleteMotorCommand, "motor_id"),
+    "SYNCHRONOUS_MACHINE": (
+        DeleteSynchronousMachineCommand,
+        "synchronous_machine_id",
+    ),
+    "REACTOR": (DeleteReactorCommand, "reactor_id"),
+    "SOLAR": (DeleteSolarCommand, "solar_id"),
     "RELAY": (DeleteRelayCommand, "relay_id"),
 }
 
