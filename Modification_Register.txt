@@ -12971,3 +12971,40 @@ Verification boundary:
   No Windows or POSIX runtime/filesystem test performed. PR #1554 remains
   draft; issue #1203 remains open.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Instrumentation wiring project save/reopen traceability
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Audit findings and corrections:
+- Confirmed that the canonical project package already serializes and loads the
+  instrumentation wiring inventory using the strict schema-versioned codec.
+  The bootstrap save callback already passes the active inventory, and the
+  project-state activation transaction already restores it on open and clears
+  it on close.
+- Found a lifecycle gap: the bootstrap-created initial project (generation 1)
+  did not activate InstrumentationWiringService or TemperatureInstrumentService
+  until a later new/open project transition. This left initial-project wiring
+  operations without project/generation-bound service authority.
+- Corrected bootstrap to activate both services against the initial ProjectContext,
+  canonical Network and lifecycle activation generation immediately after the
+  lifecycle is attached. Later project transitions retain the existing
+  transactional activation/rollback path.
+- Added an Application lifecycle regression covering initial service authority,
+  canonical cable/core/signal/carrier-binding creation, save-as, close/deactivation,
+  reopen/reactivation, stable IDs and clean revision state.
+- Added a direct .gridforge package round-trip regression containing a CT S1/S2
+  secondary circuit, shorting accessory, terminal points, cable/core identities,
+  revisions and an engineer-authored SLD physical route. The test performs two
+  save/load cycles to check repeatability.
+
+Verification boundary:
+- Changes and tests were committed to the PR branch and fetched back for static
+  inspection. Tests have not been executed; no Python import/compile, Qt runtime,
+  Windows filesystem, actual save/reopen execution or engineering acceptance
+  has been performed. PR #1554 remains draft and issue #1203 remains open.
+======================================================================
