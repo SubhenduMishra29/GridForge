@@ -148,7 +148,11 @@ class Terminal:
         "solar": (SINGLE_ROLE,),
         "battery": (SINGLE_ROLE,),
         "grid": (SINGLE_ROLE,),
+        # EndpointReference EquipmentType values use model TYPE codes
+        # (CT/PT), while these descriptive keys remain for legacy callers.
+        "ct": (CT_PRIMARY_1_ROLE, CT_PRIMARY_2_ROLE, CT_SECONDARY_1_ROLE, CT_SECONDARY_2_ROLE),
         "current_transformer": (CT_PRIMARY_1_ROLE, CT_PRIMARY_2_ROLE, CT_SECONDARY_1_ROLE, CT_SECONDARY_2_ROLE),
+        "pt": (PT_PRIMARY_A_ROLE, PT_PRIMARY_B_ROLE, PT_SECONDARY_A_ROLE, PT_SECONDARY_B_ROLE),
         "potential_transformer": (PT_PRIMARY_A_ROLE, PT_PRIMARY_B_ROLE, PT_SECONDARY_A_ROLE, PT_SECONDARY_B_ROLE),
         "cvt": (CVT_PRIMARY_1_ROLE, CVT_PRIMARY_2_ROLE, CVT_SECONDARY_1_ROLE, CVT_SECONDARY_2_ROLE),
         "rtd": ("A", "B", "B1", "B2", "A1", "A2"),
