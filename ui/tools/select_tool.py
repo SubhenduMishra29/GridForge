@@ -16,7 +16,7 @@ from core.application.commands.selection_commands import MoveSelectionBatchComma
 from ui.equipment.symbol.symbol_base import SymbolBase
 from core.application.services.insertion_contract import INSERTION_CONTRACTS
 from .electrical_insertion_tool import ElectricalInsertionTool
-from ui.core.qt import QPointF, QRectF, QPainterPath
+from ui.core.qt import QColor, QGraphicsPathItem, QPainterPath, QPen, QPointF, QRectF, Qt
 from ui.canvas.canvas_hit import CanvasHitKind, CanvasHitTarget
 from ui.sld.items.sld_connection_item import SLDConnectionItem
 from .tool_base import ToolBase
@@ -48,6 +48,8 @@ class SelectTool(ToolBase):
         self._route_edit_item: Any | None = None
         self._route_edit_bend_index: int | None = None
         self._route_edit_position: Tuple[float, float] | None = None
+        self._route_preview_item: Any | None = None
+        self._selected_route_bend: tuple[Any, int] | None = None
         self._grab_mode = False
         self._grab_axis: str | None = None
         self._rotation_pivot: Tuple[float, float] | None = None
@@ -195,6 +197,7 @@ class SelectTool(ToolBase):
         if self._route_edit_bend_index is not None and self._route_edit_item is not None:
             if self._dragging:
                 self._route_edit_position = current
+                self._update_route_drag_preview()
             return True
 
         if not self._dragging or self._pressed_object_id is None:
@@ -272,9 +275,14 @@ class SelectTool(ToolBase):
                         self._route_edit_position[0],
                         self._route_edit_position[1],
                     )
+                elif self._route_edit_item is not None and self._route_edit_bend_index is not None:
+                    self._selected_route_bend = (
+                        self._route_edit_item, self._route_edit_bend_index
+                    )
             finally:
                 # Route-edit interaction state is transient even when the
                 # Application rejects the proposed presentation command.
+                self._clear_route_drag_preview()
                 self._clear_pointer_state()
             return True
 
@@ -310,6 +318,8 @@ class SelectTool(ToolBase):
         key = self._event_key(event)
         if key == 16777216 or key in ("Escape", "escape"):  # Qt.Key_Escape
             return self.on_cancel()
+        if key in (16777223, 16777219, "Delete", "Backspace", "delete", "backspace"):
+            return self._delete_selected_route_bend()
         if key in (71, "G", "g"):  # Grab: arm the next pointer drag for the selected group.
             self._grab_mode = True
             self._grab_axis = None
@@ -946,6 +956,74 @@ class SelectTool(ToolBase):
             return
         self._route_edit_bend_index = bend_index
         self._route_edit_position = hit.closest_point
+        self._selected_route_bend = (self._route_edit_item, bend_index)
+
+    def _update_route_drag_preview(self) -> None:
+        """Render a transient dashed route proposal while a bend is dragged."""
+        item = self._route_edit_item
+        index = self._route_edit_bend_index
+        position = self._route_edit_position
+        if item is None or index is None or position is None:
+            return
+        scene = self._scene()
+        if scene is None:
+            return
+        try:
+            endpoints = item.visual_endpoints()
+            route_points = list(item.route_points())
+            if index < 0 or index >= len(route_points):
+                return
+            route_points[index] = position
+            points = [
+                (float(endpoints[0].x()), float(endpoints[0].y())),
+                *route_points,
+                (float(endpoints[1].x()), float(endpoints[1].y())),
+            ]
+            path = QPainterPath(QPointF(*points[0]))
+            for x, y in points[1:]:
+                path.lineTo(QPointF(float(x), float(y)))
+            self._clear_route_drag_preview()
+            preview = QGraphicsPathItem(path)
+            preview.setPen(QPen(QColor("#2f80ed"), 2.0, Qt.PenStyle.DashLine))
+            preview.setZValue(100000.0)
+            preview.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
+            scene.addItem(preview)
+            self._route_preview_item = preview
+        except (AttributeError, IndexError, RuntimeError, TypeError, ValueError):
+            self._clear_route_drag_preview()
+
+    def _clear_route_drag_preview(self) -> None:
+        preview = self._route_preview_item
+        self._route_preview_item = None
+        if preview is None:
+            return
+        try:
+            scene = preview.scene()
+            if scene is not None:
+                scene.removeItem(preview)
+        except (RuntimeError, ReferenceError):
+            return
+
+    def _delete_selected_route_bend(self) -> bool:
+        selected = self._selected_route_bend
+        if selected is None:
+            return False
+        item, index = selected
+        remover = getattr(item, "remove_bend", None)
+        if not callable(remover):
+            self.controller.show_status_message(
+                "The selected connection does not support bend removal."
+            )
+            return True
+        try:
+            remover(index)
+            self._selected_route_bend = None
+            self.controller.show_status_message(
+                "Route bend removal requested; the accepted route will refresh from the Application."
+            )
+        except (IndexError, RuntimeError, TypeError, ValueError) as exc:
+            self.controller.show_status_message(f"Route bend was not removed: {exc}")
+        return True
 
     def _connection_item_for_hit(self, hit: CanvasHitTarget) -> Any | None:
         manager = self.get_selection_manager()
@@ -1039,6 +1117,7 @@ class SelectTool(ToolBase):
         return (dx * dx + dy * dy) ** 0.5
 
     def _clear_pointer_state(self) -> None:
+        self._clear_route_drag_preview()
         self._pressed_object_id = None
         self._pressed_scene_position = None
         self._dragging = False
