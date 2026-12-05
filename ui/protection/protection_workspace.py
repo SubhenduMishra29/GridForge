@@ -544,6 +544,7 @@ class ProtectionInspector(QGroupBox):
         ):
             raise TypeError("navigator must expose locate_protection_elements().")
         self._instrumentation_navigator = navigator
+        self._refresh_wiring_reconciliation()
         self._update_locate_wiring_state()
 
     def _update_locate_wiring_state(self) -> None:
@@ -805,6 +806,7 @@ class ProtectionInspector(QGroupBox):
     def refresh(self) -> None:
         self._clear_editor()
         self._locate_wiring_status.setText("")
+        self._wiring_provenance.clear()
         self._visible_element_ids = ()
         self._update_locate_wiring_state()
         selected = self._selection_manager.selected_ids
