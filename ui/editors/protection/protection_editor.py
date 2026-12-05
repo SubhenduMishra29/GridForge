@@ -76,21 +76,17 @@ class ProtectionEditor(QWidget):
         root.addWidget(body, 1)
 
         bottom = QSplitter(Qt.Orientation.Vertical, self)
-        diagnostics_region = None
-        status_region = None
-        if diagnostics is not None:
-            diagnostics_region = EditorRegionFrame("Diagnostics", parent=self)
-            diagnostics_region.set_widget(diagnostics)
-            bottom.addWidget(diagnostics_region)
-        if status is not None:
-            status_region = EditorRegionFrame("Status", parent=self)
-            status_region.set_widget(status)
-            bottom.addWidget(status_region)
-        if bottom.count():
-            bottom.setStretchFactor(0, 1)
-            if bottom.count() > 1:
-                bottom.setStretchFactor(1, 0)
-            root.addWidget(bottom, 0)
+        diagnostics_region = EditorRegionFrame("Diagnostics", parent=self)
+        diagnostics_region.set_widget(diagnostics or QLabel("Diagnostics unavailable until a workspace diagnostics provider is composed.", self))
+        diagnostics_region.setVisible(diagnostics is not None)
+        bottom.addWidget(diagnostics_region)
+        status_region = EditorRegionFrame("Status", parent=self)
+        status_region.set_widget(status or QLabel("Status unavailable until a workspace status provider is composed.", self))
+        status_region.setVisible(status is not None)
+        bottom.addWidget(status_region)
+        bottom.setStretchFactor(0, 1)
+        bottom.setStretchFactor(1, 0)
+        root.addWidget(bottom, 0)
 
         self.setObjectName("ProtectionEditor")
         self._region_widgets = {"header": header, "explorer": explorer_region, "tool_shelf": shelf, "tool_settings": settings, "canvas": canvas, "sidebar": inspector_region, "overlay": overlay_region, "diagnostics": diagnostics_region, "status": status_region}
