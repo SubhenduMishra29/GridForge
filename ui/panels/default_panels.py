@@ -2146,7 +2146,7 @@ class PropertiesPanelWidget(QWidget):
         self._refresh_inspector_tab_order()
 
     def _bind_revert_tracking(self, control: QWidget) -> None:
-        for signal_name in ("textChanged", "toggled", "currentIndexChanged"):
+        for signal_name in ("textChanged", "toggled", "currentIndexChanged", "valueChanged"):
             signal = getattr(control, signal_name, None)
             if callable(getattr(signal, "connect", None)):
                 signal.connect(self._refresh_revert_state)
