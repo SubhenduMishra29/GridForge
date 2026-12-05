@@ -118,10 +118,12 @@ class BranchReplacementTool(ElectricalInsertionTool):
             for value in split_point
         ):
             raise ValueError("Branch replacement split point must be a finite coordinate pair.")
-        # Preserve the original wire at the selected hit point on both new
-        # leads. The equipment centre is never inserted into either route.
-        first = (*polyline[1:segment_index + 1], split_point, anchors["FROM"])
-        second = (anchors["TO"], split_point, *polyline[segment_index + 1:-1])
+        # DraftConnection.route.points are interior bends only: endpoint
+        # anchors are resolved from the canonical DraftEndpointReferences.
+        # Preserve the split point and original bends, but never serialize
+        # terminal coordinates as route bends.
+        first = (*polyline[1:segment_index + 1], split_point)
+        second = (split_point, *polyline[segment_index + 1:-1])
         return first, second
 
     def _show_preview(self, target: dict[str, Any]) -> None:
@@ -148,8 +150,8 @@ class BranchReplacementTool(ElectricalInsertionTool):
             )
         except ValueError:
             return
-        from_points = [polyline[0], *first_route]
-        to_points = [*second_route, polyline[-1]]
+        from_points = [polyline[0], *first_route, anchors["FROM"]]
+        to_points = [anchors["TO"], *second_route, polyline[-1]]
         items = []
         pen = visual_pen("connection", VisualState.PREVIEW, width=2.6)
         pen.setStyle(Qt.PenStyle.SolidLine)
