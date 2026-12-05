@@ -12826,3 +12826,35 @@ Verification boundary:
   save/reopen, electrical safety validation or engineering sign-off executed.
 - Issue #1203 remains OPEN; PR #1554 remains draft and unmerged.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — CT secondary circuit engineering schedule projection
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Extended InstrumentationWiringSchedulesReadModel with a dedicated
+  ct_secondary_circuit_schedule collection.
+- Schedule builder now projects CT identity, phase, declared secondary state,
+  exact S1/S2 terminal references, ordered carrier routes, shorting-link
+  accessory identity/state/bridges and optional test-disconnect accessory plus
+  all four CT-side/burden-side terminal points.
+- Carrier and terminal/accessory details are resolved only from the same
+  detached canonical InstrumentationWiringReadModel snapshot. No missing route,
+  accessory, point, state or destination is inferred.
+- Reuses the existing Application.read_instrumentation_wiring_schedules()
+  operation, which captures wiring and endpoint resolutions under the
+  Application execution lock.
+- Added focused application schedule tests for empty CT schedules and a
+  populated CT circuit retaining route/accessory/terminal identities.
+
+Verification boundary:
+- Updated schema, builder and test sources committed and fetched back for
+  static inspection. Tests were authored but not executed; no imports,
+  compilation, Qt runtime, GUI, CSV/PDF export, save/reopen or engineering
+  validation executed.
+- Issue #1203 remains OPEN; PR #1554 remains draft and unmerged.
+======================================================================
