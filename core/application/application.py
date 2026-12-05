@@ -5491,6 +5491,43 @@ class Application:
                 return None
             return deepcopy(draft.to_dict())
 
+    def read_draft_validation_diagnostics(
+        self,
+        document_id: str | None = None,
+    ) -> tuple[Any, ...]:
+        """Return immutable, document-scoped DraftNetwork diagnostics for fast UI preflight.
+
+        This read path and CommitNetworkHandler share the same DraftNetwork
+        diagnostic contract. Core-network-dependent checks remain authoritative
+        in the commit handler and may add further diagnostics at commit time.
+        """
+        with self._execution_lock:
+            active = self.presentation
+            active_id = getattr(active, "document_id", None) if active is not None else None
+            if document_id is not None and document_id != active_id:
+                raise RuntimeError(
+                    f"Draft diagnostics target SLD document {document_id!r}, "
+                    f"but active document is {active_id!r}."
+                )
+            draft = (
+                self._draft_network_collection.get(active_id)
+                if self._draft_network_collection is not None and active_id
+                else self._draft_network
+            )
+            if draft is None:
+                return ()
+            snapshot = DraftNetwork.from_dict(
+                draft.to_dict(),
+                project_id=draft.project_id,
+                activation_generation=draft.activation_generation,
+                revision=draft.revision,
+                snapshot_id=draft.snapshot_id,
+            )
+            return (
+                *snapshot.validation_diagnostics(document_id=active_id),
+                *snapshot.required_connection_diagnostics(document_id=active_id),
+            )
+
     def execute(self, command: Command) -> ApplicationResult:
         if not isinstance(command, Command):
             raise TypeError("Application.execute requires a Command.")
