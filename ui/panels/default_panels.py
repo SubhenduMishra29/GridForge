@@ -2269,10 +2269,16 @@ class PropertiesPanelWidget(QWidget):
         has_draft = bool(draft and (draft.get("equipment") or draft.get("connections")))
         if self._last_commit_diagnostics:
             first = self._last_commit_diagnostics[0]
+            active_presentation = getattr(application, "presentation", None)
+            active_document_id = getattr(active_presentation, "document_id", None)
             if (
                 current_draft is None
                 or first.snapshot_id != current_draft.snapshot_id
                 or first.draft_revision != current_draft.revision
+                or (
+                    first.document_id is not None
+                    and first.document_id != active_document_id
+                )
             ):
                 self._last_commit_diagnostics = ()
         combined = list(diagnostics or ())
