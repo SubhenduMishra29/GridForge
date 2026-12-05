@@ -474,10 +474,17 @@ class CommitNetworkHandler:
         # Project/generation equality alone does not prove that the payload still
         # represents the active authoring state. Refuse stale commits before any
         # Core mutation or draft clearing can discard newer engineer edits.
-        if snapshot.to_dict() != active_draft.to_dict():
+        captured_payload = snapshot.to_dict()
+        active_payload = active_draft.to_dict()
+        if captured_payload != active_payload:
+            differing_fields = tuple(
+                key for key in sorted(set(captured_payload) | set(active_payload))
+                if captured_payload.get(key) != active_payload.get(key)
+            )
             raise ValueError(
                 "CommitNetworkCommand draft_network does not match "
-                "the current active DraftNetwork snapshot."
+                "the current active DraftNetwork snapshot; differing fields: "
+                + ", ".join(differing_fields)
             )
         if not snapshot.equipment and not snapshot.connections:
             raise ValueError(
