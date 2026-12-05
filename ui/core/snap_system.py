@@ -515,6 +515,31 @@ class SnapSystem:
             # descriptor or the underlying C++ scene object.
             return False
 
+    @staticmethod
+    def _is_effectively_visible(item: Any) -> bool:
+        """Return whether a registered graphics item is visible in the active scene.
+
+        Layer visibility is presentation state. Keep hidden items registered so
+        they can become eligible again when a layer is shown, but never allow
+        invisible geometry to participate in electrical endpoint snapping.
+        """
+        visible_to = getattr(item, "isVisibleTo", None)
+        if callable(visible_to):
+            try:
+                return bool(visible_to(None))
+            except TypeError:
+                # Some Qt bindings expose isVisibleTo with a stricter overload.
+                pass
+            except (ReferenceError, RuntimeError):
+                return False
+        is_visible = getattr(item, "isVisible", None)
+        if callable(is_visible):
+            try:
+                return bool(is_visible())
+            except (ReferenceError, RuntimeError):
+                return False
+        return True
+
     def unregister_item(self, item: Any) -> None:
         """Remove one realized item from the canonical snap candidate registry."""
         self._ensure_active()
@@ -593,7 +618,11 @@ class SnapSystem:
                 set(self._registered_items).difference(self._spatial_indexed_keys)
             )
         ordered_keys = sorted(
-            (key for key in candidate_keys if key in self._registered_items),
+            (
+                key for key in candidate_keys
+                if key in self._registered_items
+                and self._is_effectively_visible(self._registered_items[key])
+            ),
             key=self._registration_order.__getitem__,
         )
         return tuple(self._registered_items[key] for key in ordered_keys)
@@ -646,6 +675,8 @@ class SnapSystem:
                 continue
             if not self._is_attached_to_active_scene(item):
                 self.unregister_item(item)
+                continue
+            if not self._is_effectively_visible(item):
                 continue
             for candidate in self._get_item_snap_points(item):
                 (
@@ -708,6 +739,8 @@ class SnapSystem:
             if not self._is_attached_to_active_scene(item):
                 self.unregister_item(item)
                 continue
+            if not self._is_effectively_visible(item):
+                continue
             for candidate in self._get_item_snap_points(item):
                 normalized = self._normalize_candidate(candidate, item)
                 position, object_id, candidate_id, candidate_role, _bus_id, _attachment_id, candidate_draft, draft_role, draft_type = normalized
@@ -767,6 +800,8 @@ class SnapSystem:
                 continue
             if not self._is_attached_to_active_scene(item):
                 self.unregister_item(item)
+                continue
+            if not self._is_effectively_visible(item):
                 continue
             for candidate in self._get_item_snap_points(item):
                 normalized = self._normalize_candidate(candidate, item)
@@ -1009,6 +1044,8 @@ class SnapSystem:
         if not self._is_attached_to_active_scene(source):
             self.unregister_item(source)
             return None
+        if not self._is_effectively_visible(source):
+            return None
         for candidate in self._get_item_snap_points(source):
             values = self._normalize_candidate(candidate, source)
             position, object_id, terminal_id, terminal_name, bus_id, attachment_id, draft_id, draft_role, draft_type = values
@@ -1188,6 +1225,8 @@ class SnapSystem:
                 # Do not merely skip stale snap anchors: retaining the item
                 # also retains its movement callback and terminal identity.
                 self.unregister_item(item)
+                continue
+            if not self._is_effectively_visible(item):
                 continue
 
             item_candidates: list[tuple[float, int, SnapResult]] = []
