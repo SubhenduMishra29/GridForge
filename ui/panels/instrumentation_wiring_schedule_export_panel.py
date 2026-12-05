@@ -74,7 +74,7 @@ class InstrumentationWiringScheduleExportPanel(QGroupBox):
         QMessageBox.information(
             self,
             "Engineering Schedule Export",
-            f"Exported {len(written)} CSV files to:\\n{directory}",
+            f"Exported {len(written)} CSV files to:\n{directory}",
         )
 
 
