@@ -613,6 +613,8 @@ class CommitNetworkHandler:
             )
 
         network = getattr(context, "network", None)
+        if network is None:
+            raise RuntimeError("CommitNetworkHandler requires the canonical Core Network.")
         diagnostics = (
             *snapshot.validate_diagnostics(network),
             *snapshot.validate_required_connection_diagnostics(),
@@ -623,10 +625,6 @@ class CommitNetworkHandler:
             project_id=project_id,
             activation_generation=activation_generation,
         )
-
-        network = getattr(context, "network", None)
-        if network is None:
-            raise RuntimeError("CommitNetworkHandler requires the canonical Core Network.")
 
         # Allocate deterministic identities and detect global Core collisions
         # before any Core mutation is permitted.
@@ -690,21 +688,21 @@ class CommitNetworkHandler:
                         break
 
             canonical_contract = canonical_contracts[item.draft_id]
-            intent = CreationCommitIntent(
-                command_type=canonical_contract["command_type"],
-                id_field=canonical_contract["id_field"],
-                object_id=core_ids[item.draft_id],
-                parameter_mapping=canonical_contract["parameter_mapping"],
-                endpoint_mapping=canonical_contract["endpoint_mapping"],
-                values=values,
-                endpoints=self._resolve_equipment_endpoints(item, core_ids, snapshot.connections),
-                position=item.placement,
-                parameter_contract=canonical_contract["parameter_contract"],
-                conditional_requirements=canonical_contract["conditional_requirements"],
-                equipment_type=canonical_contract["equipment_type"],
-                command_field_dispositions=canonical_contract.get("command_field_dispositions", {}),
-            )
             try:
+                intent = CreationCommitIntent(
+                    command_type=canonical_contract["command_type"],
+                    id_field=canonical_contract["id_field"],
+                    object_id=core_ids[item.draft_id],
+                    parameter_mapping=canonical_contract["parameter_mapping"],
+                    endpoint_mapping=canonical_contract["endpoint_mapping"],
+                    values=values,
+                    endpoints=self._resolve_equipment_endpoints(item, core_ids, snapshot.connections),
+                    position=item.placement,
+                    parameter_contract=canonical_contract["parameter_contract"],
+                    conditional_requirements=canonical_contract["conditional_requirements"],
+                    equipment_type=canonical_contract["equipment_type"],
+                    command_field_dispositions=canonical_contract.get("command_field_dispositions", {}),
+                )
                 prepared = preparer.prepare(intent, canonical_contract=canonical_contract)
             except (KeyError, RuntimeError, TypeError, ValueError) as exc:
                 _raise_draft_validation(
