@@ -102,6 +102,20 @@ class SLDEditor(QWidget):
             self._set_terminal_visibility_mode
         )
         header_layout.addWidget(self._terminal_visibility_combo)
+
+        self._workspace_preset_combo = QComboBox(header)
+        self._workspace_preset_combo.setObjectName("SLDWorkspacePreset")
+        self._workspace_preset_combo.setAccessibleName("SLD workspace layout preset")
+        self._workspace_preset_combo.setToolTip(
+            "Apply a saved SLD layout preset. Required Explorer, Inspector, Diagnostics and Status regions remain available."
+        )
+        for label in ("Balanced", "Diagnostics Focus", "Tool Setup", "Full Authoring"):
+            self._workspace_preset_combo.addItem(label, label)
+        saved_preset = str(self._canvas_preferences.value("workspace/preset", "Balanced"))
+        saved_index = self._workspace_preset_combo.findData(saved_preset)
+        self._workspace_preset_combo.setCurrentIndex(saved_index if saved_index >= 0 else 0)
+        self._workspace_preset_combo.currentIndexChanged.connect(self._apply_workspace_preset)
+        header_layout.addWidget(self._workspace_preset_combo)
         for key, label, tooltip, shortcut in (
             ("grid_visible", "Grid", "Show/hide the background grid; grid snapping is independent.", "G"),
             ("grid_snap", "Grid Snap", "Enable/disable snapping to grid coordinates.", "Ctrl+G"),
@@ -589,6 +603,23 @@ class SLDEditor(QWidget):
                 if inspector_visible else 0
             )
             sidebar_splitter.setSizes([inspector_size, overlay_size])
+
+    def _apply_workspace_preset(self, _index: int = -1) -> None:
+        """Apply a user-level SLD layout preset without hiding required regions."""
+        combo = getattr(self, "_workspace_preset_combo", None)
+        if combo is None:
+            return
+        preset = str(combo.currentData() or "Balanced")
+        states = {
+            "Balanced": (False, False),
+            "Diagnostics Focus": (True, False),
+            "Tool Setup": (False, True),
+            "Full Authoring": (True, True),
+        }
+        overlay_visible, tool_settings_visible = states.get(preset, states["Balanced"])
+        self.set_region_visible("overlay", overlay_visible, user=True)
+        self.set_region_visible("tool_settings", tool_settings_visible, user=True)
+        self._canvas_preferences.setValue("workspace/preset", preset)
 
     def set_region_visible(self, region_id: str, visible: bool, *, user: bool = True) -> None:
         if region_id not in self._region_widgets:
