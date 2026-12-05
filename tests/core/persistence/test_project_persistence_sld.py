@@ -123,7 +123,6 @@ def test_project_round_trip_preserves_symbol_transforms_terminal_identity_and_en
         symbol_family_id="busbar",
         standard_id="unspecified",
         variant_id="default",
-        standard_reference_id="test:busbar-symbol-002",
         standard_reference_id="test:busbar-symbol-001",
     )
     target_symbol = SymbolBase(
@@ -135,6 +134,7 @@ def test_project_round_trip_preserves_symbol_transforms_terminal_identity_and_en
         symbol_family_id="busbar",
         standard_id="unspecified",
         variant_id="default",
+        standard_reference_id="test:busbar-symbol-002",
     )
     document.model.create_node(
         "SLD-BREAKER-001", "BUS-001", 125.0, 240.0,
