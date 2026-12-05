@@ -317,10 +317,12 @@ class SLDEditor(QWidget):
         self._presentation_maximized = False
         self._maximize_callback = None
 
-        # Defaults: only the engineering surface, compact tool shelf and status
-        # remain permanently visible. Secondary regions are contextual.
-        for region_id in ("explorer", "sidebar", "diagnostics", "tool_settings"):
-            self.set_region_visible(region_id, False, user=False)
+        # The first-run SLD workspace must expose the real engineering
+        # navigation, Properties and Messages panels. Tool Settings remains
+        # contextual until the active tool contributes editable settings.
+        for region_id in ("explorer", "sidebar", "diagnostics"):
+            self.set_region_visible(region_id, True, user=False)
+        self.set_region_visible("tool_settings", False, user=False)
 
     def deactivate_workspace(self) -> None:
         """Release transient editor focus without clearing the mounted project canvas.

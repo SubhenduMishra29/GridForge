@@ -1978,6 +1978,10 @@ def _build_application_impl(
         inspector=detached.get("properties"),
         diagnostics=detached.get("messages"),
     )
+    workspace_surface_host.validate_required_region_widgets(
+        "sld",
+        ("explorer", "sidebar", "diagnostics"),
+    )
     workspace_surface_host.set_region_widgets(
         "control",
         inspector=control_workspace.editor_inspector,
