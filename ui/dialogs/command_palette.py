@@ -18,8 +18,31 @@ from ui.core.qt import (
     QPushButton,
     QVBoxLayout,
     Qt,
+    Signal,
     QWidget,
 )
+
+
+class _CommandSearchLineEdit(QLineEdit):
+    """Keep arrow navigation and Escape predictable while the query has focus."""
+
+    navigate = Signal(int)
+    dismiss = Signal()
+
+    def keyPressEvent(self, event: Any) -> None:
+        if event.key() == Qt.Key.Key_Down:
+            self.navigate.emit(1)
+            event.accept()
+            return
+        if event.key() == Qt.Key.Key_Up:
+            self.navigate.emit(-1)
+            event.accept()
+            return
+        if event.key() == Qt.Key.Key_Escape:
+            self.dismiss.emit()
+            event.accept()
+            return
+        super().keyPressEvent(event)
 
 
 class CommandPaletteDialog(QDialog):
@@ -42,7 +65,7 @@ class CommandPaletteDialog(QDialog):
         self.setModal(True)
 
         title = QLabel("Search commands, tools and workspaces", self)
-        self._search = QLineEdit(self)
+        self._search = _CommandSearchLineEdit(self)
         self._search.setObjectName("GridForgeCommandSearch")
         self._search.setAccessibleName("Search commands")
         self._search.setPlaceholderText("Type an action, tool, category or shortcut…")
@@ -52,6 +75,8 @@ class CommandPaletteDialog(QDialog):
         self._empty = QLabel("No matching actions.", self)
         self._empty.setVisible(False)
         hint = QLabel("Enter: run selected action    ↑/↓: navigate    Esc: close", self)
+        self._search.navigate.connect(self._move_selection)
+        self._search.dismiss.connect(self.reject)
 
         layout = QVBoxLayout(self)
         layout.addWidget(title)
@@ -123,6 +148,19 @@ class CommandPaletteDialog(QDialog):
             self._results.setCurrentRow(
                 first_enabled_row if first_enabled_row is not None else 0
             )
+
+    def _move_selection(self, direction: int) -> None:
+        count = self._results.count()
+        if count <= 0:
+            return
+        current = self._results.currentRow()
+        start = current if current >= 0 else (-1 if direction > 0 else count)
+        for offset in range(1, count + 1):
+            row = (start + direction * offset) % count
+            item = self._results.item(row)
+            if item is not None and item.flags() & Qt.ItemFlag.ItemIsEnabled:
+                self._results.setCurrentRow(row)
+                return
 
     def _dispatch_current(self) -> None:
         self._dispatch_item(self._results.currentItem())
