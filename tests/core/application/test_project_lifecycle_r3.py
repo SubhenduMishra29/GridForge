@@ -133,8 +133,14 @@ def test_failed_presentation_serialization_does_not_mark_project_clean(tmp_path)
 
 
 def test_application_save_close_reopen_preserves_active_instrumentation_inventory(tmp_path):
-    network = _network()
-    ct = CurrentTransformer("APP-CT-001", name="CT-APP-001")
+    network = Network()
+    bus_1 = Bus("BUS-001", name="Bus 1", nominal_voltage_kv=132.0)
+    bus_2 = Bus("BUS-002", name="Bus 2", nominal_voltage_kv=33.0)
+    network.add_bus(bus_1)
+    network.add_bus(bus_2)
+    ct = CurrentTransformer(
+        "APP-CT-001", name="CT-APP-001", p1_endpoint=bus_1, p2_endpoint=bus_2,
+    )
     network.add_current_transformer(ct)
     application = create_application(network)
     presentation = _presentation(application.project_lifecycle.context.project_id)
