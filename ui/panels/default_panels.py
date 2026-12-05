@@ -11,6 +11,10 @@ import logging
 from typing import Any
 
 from core.application.errors import ExecutionError
+from core.application.control_signal_mapping import (
+    ControlSignalBinding, ControlSignalDestination, ControlSignalMapping, ControlSignalSource,
+)
+from core.application.commands.control_commands import SetControlSignalMapping
 from core.model.instrument_wiring import (
     CarrierKind, CableAssembly, CableCore, PanelWire, PhysicalConnectionHop,
     SignalCarrierBinding, SignalDefinition, SignalKind,
@@ -1262,6 +1266,132 @@ class PropertiesPanelWidget(QWidget):
             result, f"Signal {signal_id} to Protection input {protection_binding_id} binding"
         )
 
+    def _bind_signal_to_control_input(
+        self, controller: Any, signal_id: str, control_id: str,
+        component_id: str, input_name: str, terminal_point_id: str,
+        direction: str,
+    ) -> None:
+        """Create the canonical Control mapping and exact physical endpoint binding."""
+        try:
+            application = controller.application
+            inventory = application.read_instrumentation_wiring()
+            signals = tuple(item for item in inventory.signals if item.get("id") == signal_id)
+            if len(signals) != 1:
+                raise ValueError("Selected logical signal is missing or ambiguous.")
+            signal = signals[0]
+            channel_id = str(signal.get("measurement_channel_id") or "")
+            if not channel_id:
+                raise ValueError("Logical signal has no canonical MeasurementChannel association.")
+            control_read = application.read_control()
+            action_matches = tuple(
+                item for item in control_read.action_bindings
+                if item.control_id == control_id
+            )
+            if len(action_matches) != 1:
+                raise ValueError("Selected Control action identity is missing or ambiguous.")
+            components = tuple(
+                item for item in control_read.components
+                if item.component_id == component_id
+            )
+            if len(components) != 1 or input_name not in components[0].inputs:
+                raise ValueError("Selected Control component/input is missing or ambiguous.")
+            component = components[0]
+            input_type_name = str(component.input_signal_types.get(input_name, "")).strip()
+            supported_types = {"bool": bool, "float": float, "int": int, "str": str}
+            if input_type_name not in supported_types:
+                raise ValueError(
+                    f"Control input {component_id}.{input_name} has unsupported or unavailable value type "
+                    f"{input_type_name!r}; no implicit type conversion is allowed."
+                )
+            destination = ControlSignalDestination(
+                control_id=control_id,
+                component_id=component_id,
+                input_name=input_name,
+            )
+            source = ControlSignalSource(
+                domain="measurement",
+                element_type="measurement_channel",
+                object_id=channel_id,
+                signal="value",
+                expected_type=supported_types[input_type_name],
+            )
+            current_mapping = application.control_signal_mapping or ControlSignalMapping()
+            if any(item.destination == destination for item in current_mapping.bindings):
+                raise ValueError("Selected Control input already has a canonical signal mapping.")
+            next_mapping = ControlSignalMapping(
+                bindings=current_mapping.bindings + (ControlSignalBinding(source, destination),)
+            )
+            points = tuple(
+                item for item in inventory.terminal_points
+                if item.get("id") == terminal_point_id
+                and item.get("lifecycle_status", "PLANNED") in {"PLANNED", "INSTALLED"}
+            )
+            if len(points) != 1:
+                raise ValueError("Selected physical sink terminal is missing, ambiguous or inactive.")
+            point = points[0]
+            blocks = tuple(
+                item for item in inventory.terminal_blocks
+                if item.get("id") == point.get("terminal_block_id")
+                and item.get("lifecycle_status", "PLANNED") in {"PLANNED", "INSTALLED"}
+            )
+            if len(blocks) != 1:
+                raise ValueError("Sink terminal must belong to one active terminal block.")
+            endpoint = SignalEndpointReference(
+                kind=SignalEndpointKind.CONTROL_INPUT,
+                endpoint_id=component_id,
+                owner_id=control_id,
+                port=input_name,
+                physical_terminal=WiringTerminalReference(
+                    equipment_id=str(point["terminal_block_id"]),
+                    terminal_role=str(point["terminal_number"]),
+                    designation=str(point["designation"]),
+                    terminal_point_id=str(point["id"]),
+                ),
+            )
+            if any(
+                item.endpoint.logical_identity == endpoint.logical_identity
+                for item in inventory.endpoint_bindings
+            ):
+                raise ValueError("This Control input already has a persisted logical signal endpoint.")
+            # Commit the undoable Control mapping first. Only create the endpoint
+            # record after the mapping command succeeds; the resolver then sees
+            # a real active mapping rather than an invented receiver reference.
+            mapping_result = application.execute(
+                SetControlSignalMapping(mapping=next_mapping.to_dict())
+            )
+            if not bool(getattr(mapping_result, "success", False)):
+                raise RuntimeError(
+                    str(getattr(mapping_result, "message", "Control signal mapping command was rejected."))
+                )
+            endpoint_record = SignalEndpointBinding(
+                id=f"signal-endpoint-binding-{uuid4().hex}",
+                signal_id=signal_id,
+                endpoint=endpoint,
+                direction=direction,
+            )
+            endpoint_result = application.add_instrumentation_wiring_record(endpoint_record)
+            if not bool(getattr(endpoint_result, "success", False)):
+                # Compensate the first command through the same Application
+                # command boundary; restore the exact prior immutable mapping.
+                rollback = application.execute(
+                    SetControlSignalMapping(mapping=current_mapping.to_dict())
+                )
+                if not bool(getattr(rollback, "success", False)):
+                    raise RuntimeError(
+                        "Endpoint creation failed and the previous Control mapping could not be restored: "
+                        + str(getattr(rollback, "message", "rollback rejected"))
+                    )
+                raise RuntimeError(
+                    str(getattr(endpoint_result, "message", "Control endpoint record was rejected."))
+                )
+        except (AttributeError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Control endpoint binding rejected: {exc}")
+            return
+        self._apply_instrumentation_wiring_result(
+            endpoint_result, f"Signal {signal_id} to Control input {component_id}.{input_name} binding"
+        )
+
     def _remove_signal_carrier_binding(self, controller: Any, binding_id: str) -> None:
         """Remove a selected carrier binding only by explicit user action."""
         try:
@@ -1793,6 +1923,110 @@ class PropertiesPanelWidget(QWidget):
         layout.addRow("Physical sink terminal", protection_sink)
         layout.addRow("Signal direction", protection_direction)
         layout.addRow(bind_protection_endpoint)
+
+        # Control destinations come only from the active Control read model:
+        # action identity, component identity and declared input name.
+        layout.addRow(QLabel("Bind logical signal to Control input", self))
+        control_signal = QComboBox(self)
+        control_signal.setObjectName("ControlEndpointSignalSelector")
+        for signal in (() if signal_inventory is None else signal_inventory.signals):
+            control_signal.addItem(
+                f"{signal.get('tag', signal.get('id'))} / {signal.get('id')}",
+                signal.get("id"),
+            )
+        if control_signal.count() == 0:
+            control_signal.addItem("No logical signal definitions", None)
+        control_action = QComboBox(self)
+        control_action.setObjectName("ControlEndpointActionSelector")
+        control_component = QComboBox(self)
+        control_component.setObjectName("ControlEndpointComponentSelector")
+        control_input = QComboBox(self)
+        control_input.setObjectName("ControlEndpointInputSelector")
+        control_control_read = None
+        try:
+            control_control_read = controller.application.read_control()
+        except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
+            control_action.addItem(f"Control read model unavailable: {exc}", None)
+        if control_control_read is not None:
+            for action in control_control_read.action_bindings:
+                control_action.addItem(
+                    f"{action.control_id} · {action.target_type}/{action.target_id} · {action.action}",
+                    action.control_id,
+                )
+        if control_action.count() == 0:
+            control_action.addItem("No configured Control action bindings", None)
+        control_components = () if control_control_read is None else control_control_read.components
+        for component in control_components:
+            control_component.addItem(
+                f"{component.component_type} / {component.component_id}",
+                component.component_id,
+            )
+        if control_component.count() == 0:
+            control_component.addItem("No Control components", None)
+        def populate_control_inputs(_index: int = 0) -> None:
+            control_input.clear()
+            selected_component = str(control_component.currentData() or "")
+            selected = tuple(item for item in control_components if item.component_id == selected_component)
+            if len(selected) == 1:
+                for name in selected[0].inputs:
+                    value_type = selected[0].input_signal_types.get(name, "unknown")
+                    control_input.addItem(f"{name} · {value_type}", name)
+            if control_input.count() == 0:
+                control_input.addItem("No declared inputs for selected component", None)
+        control_component.currentIndexChanged.connect(populate_control_inputs)
+        populate_control_inputs()
+        control_sink = QComboBox(self)
+        control_sink.setObjectName("ControlPhysicalSinkTerminalSelector")
+        if signal_inventory is not None:
+            blocks_by_id = {str(item.get("id")): item for item in signal_inventory.terminal_blocks}
+            for point in signal_inventory.terminal_points:
+                if point.get("lifecycle_status", "PLANNED") not in {"PLANNED", "INSTALLED"}:
+                    continue
+                block = blocks_by_id.get(str(point.get("terminal_block_id")), {})
+                if block.get("lifecycle_status", "PLANNED") not in {"PLANNED", "INSTALLED"}:
+                    continue
+                control_sink.addItem(
+                    f"{block.get('tag', block.get('id'))} / {point.get('terminal_number')} "
+                    f"({point.get('designation')}) · {point.get('id')}",
+                    point.get("id"),
+                )
+        if control_sink.count() == 0:
+            control_sink.addItem("No active terminal points", None)
+        control_direction = QComboBox(self)
+        control_direction.setObjectName("ControlEndpointDirection")
+        for direction in ("SOURCE_TO_SINK", "SINK_TO_SOURCE", "BIDIRECTIONAL"):
+            control_direction.addItem(direction, direction)
+        bind_control_endpoint = QPushButton("Create Control Signal Endpoint Binding", self)
+        bind_control_endpoint.setObjectName("CreateControlSignalEndpointBinding")
+        def refresh_control_endpoint_enabled(_index: int = 0) -> None:
+            bind_control_endpoint.setEnabled(
+                control_signal.currentData() is not None
+                and control_action.currentData() is not None
+                and control_component.currentData() is not None
+                and control_input.currentData() is not None
+                and control_sink.currentData() is not None
+            )
+        for selector in (control_signal, control_action, control_component, control_input, control_sink):
+            selector.currentIndexChanged.connect(refresh_control_endpoint_enabled)
+        refresh_control_endpoint_enabled()
+        bind_control_endpoint.clicked.connect(
+            lambda _=False, signal=control_signal, action=control_action,
+            component=control_component, input_selector=control_input,
+            sink=control_sink, direction=control_direction:
+            self._bind_signal_to_control_input(
+                controller, str(signal.currentData() or ""),
+                str(action.currentData() or ""), str(component.currentData() or ""),
+                str(input_selector.currentData() or ""), str(sink.currentData() or ""),
+                str(direction.currentData() or ""),
+            )
+        )
+        layout.addRow("Logical signal", control_signal)
+        layout.addRow("Control action identity", control_action)
+        layout.addRow("Control component", control_component)
+        layout.addRow("Declared component input", control_input)
+        layout.addRow("Physical sink terminal", control_sink)
+        layout.addRow("Signal direction", control_direction)
+        layout.addRow(bind_control_endpoint)
 
         # Retired/replaced physical carriers remain visible as immutable history.
         # This selector is intentionally read-only: route and binding mutations
