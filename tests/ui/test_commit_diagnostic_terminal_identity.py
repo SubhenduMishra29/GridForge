@@ -1,6 +1,6 @@
 """Regression coverage for identity-bearing DraftNetwork commit diagnostics."""
 
-from types import SimpleNamespace
+from types import SimpleNamespace, MappingProxyType
 
 import ui.panels.default_panels as default_panels
 
@@ -120,3 +120,107 @@ def test_required_terminal_diagnostic_selects_through_terminal_domain(monkeypatc
     assert selected == [(
         ("draft-breaker-17", "DRAFT_TERMINAL", "B"), "terminal"
     )]
+
+class _DiagnosticButton:
+    def __init__(self):
+        self.enabled = None
+
+    def setEnabled(self, value):
+        self.enabled = bool(value)
+
+
+class _DiagnosticLabel:
+    def __init__(self):
+        self.text = ""
+        self.properties = {}
+
+    def setText(self, value):
+        self.text = str(value)
+
+    def setProperty(self, key, value):
+        self.properties[key] = value
+
+
+def test_application_connection_diagnostic_navigates_connection_domain(monkeypatch):
+    monkeypatch.setattr(default_panels, "QListWidgetItem", _DiagnosticItem)
+    selected = []
+    diagnostic_list = _DiagnosticList()
+    panel = SimpleNamespace(
+        _commit_diagnostics=diagnostic_list,
+        _sld_selection_manager=SimpleNamespace(
+            select_single=lambda identity, domain="default": selected.append((identity, domain))
+        ),
+        _validation_label=None,
+    )
+    diagnostic = MappingProxyType({
+        "code": "DRAFT_DUPLICATE_CONNECTION_PAIR",
+        "severity": "error",
+        "message": "Draft wire wire-17 duplicates an existing endpoint pair.",
+        "object_id": "wire-17",
+        "domain": "connection",
+        "connection_id": "wire-17",
+        "corrective_action": "Remove the duplicate wire or reconnect one endpoint.",
+    })
+
+    default_panels.PropertiesPanelWidget._show_commit_diagnostics(panel, (diagnostic,))
+    default_panels.PropertiesPanelWidget._navigate_commit_diagnostic(
+        panel, diagnostic_list.items[0]
+    )
+
+    assert diagnostic_list.items[0].data(33) == "wire-17"
+    assert diagnostic_list.items[0].data(34) == "connection"
+    assert selected == [("wire-17", "connection")]
+    assert "reconnect" in diagnostic_list.items[0].tooltip.lower()
+
+
+def test_application_diagnostics_persist_only_for_the_same_document_snapshot(monkeypatch):
+    monkeypatch.setattr(default_panels, "QListWidgetItem", _DiagnosticItem)
+    first_draft = {
+        "project_id": "project-1",
+        "activation_generation": 3,
+        "equipment": [{"draft_id": "draft-breaker-1", "required_connection_terminals": ()}],
+        "connections": [{"connection_id": "wire-17"}],
+    }
+    application = SimpleNamespace(
+        presentation=SimpleNamespace(document_id="sld-1"),
+        read_draft_network=lambda: application.current_draft,
+        current_draft=first_draft,
+    )
+    diagnostic = MappingProxyType({
+        "code": "DRAFT_DUPLICATE_CONNECTION_PAIR",
+        "severity": "error",
+        "message": "Duplicate endpoint pair.",
+        "object_id": "wire-17",
+        "domain": "connection",
+        "connection_id": "wire-17",
+    })
+    button = _DiagnosticButton()
+    label = _DiagnosticLabel()
+    diagnostic_list = _DiagnosticList()
+    panel = SimpleNamespace(
+        _commit_network_button=button,
+        _engineering_editor=object(),
+        _application=application,
+        _application_commit_diagnostics=(diagnostic,),
+        _application_commit_diagnostic_snapshot=("sld-1", first_draft),
+        _commit_diagnostics=diagnostic_list,
+        _validation_label=label,
+    )
+
+    default_panels.PropertiesPanelWidget._refresh_commit_network_action(panel)
+    assert button.enabled is False
+    assert diagnostic_list.count() == 1
+
+    application.current_draft = {
+        "project_id": "project-1",
+        "activation_generation": 3,
+        "equipment": [{"draft_id": "draft-breaker-1", "required_connection_terminals": ()}],
+        "connections": [],
+    }
+    default_panels.PropertiesPanelWidget._refresh_commit_network_action(panel)
+
+    assert button.enabled is True
+    assert diagnostic_list.count() == 0
+    assert panel._application_commit_diagnostics == ()
+
+
