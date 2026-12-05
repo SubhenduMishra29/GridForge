@@ -1373,9 +1373,100 @@ class GraphicsView(QGraphicsView):
             item = parent_getter() if callable(parent_getter) else None
         return None
 
+    def _open_command_palette(self) -> None:
+        """Search the active ToolManager catalogue and common canvas commands."""
+        dialog = QDialog(self)
+        dialog.setWindowTitle("GridForge Command Palette")
+        dialog.setObjectName("GridForgeCommandPalette")
+        dialog.resize(520, 420)
+        layout = QVBoxLayout(dialog)
+        search = QLineEdit(dialog)
+        search.setPlaceholderText("Search tools and canvas commands…")
+        search.setObjectName("CommandPaletteSearch")
+        listing = QListWidget(dialog)
+        listing.setObjectName("CommandPaletteResults")
+        layout.addWidget(search)
+        layout.addWidget(listing, 1)
+
+        commands: list[tuple[str, str, str]] = []
+        get_ids = getattr(self.tool_manager, "get_tool_ids", None)
+        if callable(get_ids):
+            for tool_id in get_ids():
+                getter = getattr(self.tool_manager, "get_tool", None)
+                tool = getter(tool_id) if callable(getter) else None
+                title = str(getattr(tool, "name", tool_id) or tool_id)
+                description = str(getattr(tool, "description", "") or "")
+                commands.append((title, description, f"tool:{tool_id}"))
+        commands.extend((
+            ("Fit drawing", "Fit all visible SLD content to the viewport", "canvas:fit"),
+            ("Reset view", "Restore the default canvas view", "canvas:reset"),
+            ("Manage SLD Layers", "Open the canonical layer manager", "canvas:layers"),
+            ("Getting Started / Keyboard Help", "Show SLD navigation and authoring shortcuts", "help:sld"),
+        ))
+
+        def populate(query: str = "") -> None:
+            listing.clear()
+            normalized = query.strip().casefold()
+            for title, description, command_id in commands:
+                searchable = f"{title} {description} {command_id}".casefold()
+                if normalized and normalized not in searchable:
+                    continue
+                from ui.core.qt import QListWidgetItem
+                item = QListWidgetItem(title)
+                item.setToolTip(description)
+                item.setData(32, command_id)
+                listing.addItem(item)
+            if listing.count():
+                listing.setCurrentRow(0)
+
+        def execute_selected(item: Any = None) -> None:
+            selected = item or listing.currentItem()
+            if selected is None:
+                return
+            command_id = selected.data(32)
+            if not isinstance(command_id, str):
+                return
+            if command_id.startswith("tool:"):
+                tool_id = command_id.split(":", 1)[1]
+                try:
+                    self.tool_manager.activate(tool_id)
+                except (KeyError, RuntimeError, TypeError, ValueError) as exc:
+                    self.controller.show_status_message(f"Tool activation rejected: {exc}")
+                    return
+            elif command_id == "canvas:fit" and self.navigation_controller is not None:
+                self.navigation_controller.fit_content()
+            elif command_id == "canvas:reset" and self.navigation_controller is not None:
+                self.navigation_controller.reset_view()
+            elif command_id == "canvas:layers":
+                self.layers_requested.emit()
+            elif command_id == "help:sld":
+                QMessageBox.information(
+                    self,
+                    "SLD Getting Started",
+                    "Navigation: Space+drag or middle-drag pans; + / - zoom; 0 fits drawing; Home resets view.\n"
+                    "Authoring: choose a tool from the Tool Shelf or Ctrl+K; Escape cancels the active interaction.\n"
+                    "Selection: drag to move; double-click a supported connection segment to insert a bend; "
+                    "select a bend and press Delete/Backspace to remove it.\n"
+                    "Electrical wiring: select a source terminal, then a compatible target terminal or Bus attachment. "
+                    "A valid preview is not a commit; the Application command performs final validation."
+                )
+            dialog.accept()
+
+        search.textChanged.connect(populate)
+        listing.itemActivated.connect(execute_selected)
+        search.returnPressed.connect(lambda: execute_selected())
+        populate()
+        search.setFocus()
+        dialog.exec()
+
     def keyPressEvent(self, event: Any) -> None:
         key = event.key()
         modifiers = self._event_flag_value(event, "modifiers")
+        control = int(Qt.KeyboardModifier.ControlModifier.value)
+        if key == Qt.Key.Key_K and modifiers & control:
+            self._open_command_palette()
+            event.accept()
+            return
         shift = int(Qt.KeyboardModifier.ShiftModifier.value)
         no_modifiers = modifiers == 0
         navigation = self.navigation_controller
