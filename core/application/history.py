@@ -201,7 +201,10 @@ class CommandHistory:
         self._append_undo_record(record)
 
         if clear_redo:
-            self.clear_redo(scope_key=record.scope_key)
+            if record.scope_kind == "project":
+                self.clear_redo_for_project(record.project_id, record.activation_generation)
+            else:
+                self.clear_redo(scope_key=record.scope_key)
 
         return record
 
@@ -447,6 +450,16 @@ class CommandHistory:
             self._redo_stack.clear()
         else:
             self._redo_stack[:] = [record for record in self._redo_stack if record.scope_key != scope_key]
+
+    def clear_redo_for_project(self, project_id: str | None, activation_generation: int) -> None:
+        """Invalidate redo across every scope after a project-level Core mutation."""
+        self._redo_stack[:] = [
+            record for record in self._redo_stack
+            if not (
+                record.project_id == project_id
+                and record.activation_generation == activation_generation
+            )
+        ]
 
     def purge_scope(self, scope_key: str) -> None:
         """Release all undo/redo references owned by a closed document or retired scope."""
