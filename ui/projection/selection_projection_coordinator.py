@@ -556,18 +556,19 @@ class SelectionProjectionCoordinator:
                 if str(getattr(item, "object_id", "")) == equipment_id
             )
             if len(owners) != 1:
-                self.clear_projection()
+                self._clear_stale_equipment_terminal_selection(identity)
                 return
             element_type = str(getattr(owners[0], "element_type", "")).strip()
             if not element_type:
-                self.clear_projection()
+                self._clear_stale_equipment_terminal_selection(identity)
                 return
             element = self.application.read_element(element_type, equipment_id)
         except (KeyError, RuntimeError, TypeError, ValueError):
+            # A failed read is not proof that the selected identity is stale.
             self.clear_projection()
             return
         if element is None or str(getattr(element, "object_id", "")) != equipment_id:
-            self.clear_projection()
+            self._clear_stale_equipment_terminal_selection(identity)
             return
         attributes = getattr(element, "attributes", {})
         terminal_inventory = attributes.get("terminal_inventory", ()) if hasattr(attributes, "get") else ()
@@ -577,13 +578,13 @@ class SelectionProjectionCoordinator:
             and str(item.get("terminal_role", "")) == terminal_role
         )
         if len(matches) != 1:
-            self.clear_projection()
+            self._clear_stale_equipment_terminal_selection(identity)
             return
         terminal = matches[0]
         owner_name = getattr(element, "labels", {}).get("name") or equipment_id
         terminal_id = str(terminal.get("terminal_id", ""))
         if not terminal_id:
-            self.clear_projection()
+            self._clear_stale_equipment_terminal_selection(identity)
             return
         terminal_attributes = {
             "equipment_id": equipment_id,
@@ -617,6 +618,24 @@ class SelectionProjectionCoordinator:
             identity_kind="equipment_terminal",
             attributes=terminal_attributes,
         ))
+
+    def _clear_stale_equipment_terminal_selection(
+        self,
+        identity: tuple[str, str],
+    ) -> None:
+        """Clear a terminal selection only when its canonical owner/role is gone."""
+        self.clear_projection()
+        snapshotter = getattr(self.selection_manager, "snapshot_selection", None)
+        restorer = getattr(self.selection_manager, "restore_selection", None)
+        if not callable(snapshotter) or not callable(restorer):
+            return
+        snapshot = snapshotter()
+        if tuple(snapshot.get("terminal", ())) != (identity,):
+            return
+        # Remove only the stale terminal-domain identity. Additive node or
+        # connection selections in other domains must remain untouched.
+        snapshot["terminal"] = ()
+        restorer(snapshot)
 
     def _project_draft_terminal(self, draft_id: str, terminal_role: str) -> None:
         """Project a draft terminal using DraftNetwork identity, not a Core Terminal ID."""
