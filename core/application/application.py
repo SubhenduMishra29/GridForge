@@ -34,7 +34,7 @@ from .commands.selection_commands import EngineeringUpdateBatchCommand
 from .draft.network import DraftNetwork
 from .draft.collection import DraftNetworkCollection
 from .draft.study_snapshot import DraftStudyNetworkBuilder
-from .commands.insertion_commands import INSERT_EQUIPMENT_INTO_CONNECTION, ATTACH_VOLTAGE_INSTRUMENT_SHUNT
+from .commands.insertion_commands import INSERT_EQUIPMENT_INTO_CONNECTION
 from .commands.instrumentation_wiring_commands import SET_INSTRUMENTATION_WIRING_INVENTORY
 from .commands.control_commands import (
     ADD_CONTROL_COMPONENT, REMOVE_CONTROL_COMPONENT,
@@ -4546,46 +4546,6 @@ class Application:
                     transaction=transaction,
                 )
             return
-        if command_type == ATTACH_VOLTAGE_INSTRUMENT_SHUNT:
-            if self._sld_service is not None:
-                metadata = result.metadata
-                equipment_id = str(metadata["equipment_id"])
-                node_id = str(metadata["sld_node_id"])
-                if self._sld_service.document.model.get_node_by_equipment_id_optional(equipment_id) is not None:
-                    raise ValueError(f"SLD node already exists for shunt instrument {equipment_id!r}.")
-                self._sld_service.execute(
-                    AddSLDNodeCommand(
-                        node_id=node_id, equipment_id=equipment_id,
-                        x=float(metadata["insertion_position"][0]), y=float(metadata["insertion_position"][1]),
-                        presentation_owner="projection", projection_source="voltage_instrument_shunt",
-                        element_type=str(metadata["equipment_type"]),
-                        presentation_rotation=float(metadata["orientation"]),
-                        presentation_properties={"position_owner": "engineer"},
-                        layer_id=str(metadata["layer_id"]),
-                        correlation_id=command.correlation_id, causation_id=command.command_id,
-                    ),
-                    transaction,
-                    authoritative_value=context.network.get_by_identity(equipment_id),
-                )
-                for item in tuple(metadata["connections"]):
-                    connection_id = str(item["sld_connection_id"])
-                    if self._sld_service.document.model.get_connection_optional(connection_id) is not None:
-                        raise ValueError(f"SLD connection identity collision for shunt lead {connection_id!r}.")
-                    source_endpoint = self._sld_endpoint_for_committed_mapping(item["endpoint_a"])
-                    target_endpoint = self._sld_endpoint_for_committed_mapping(item["endpoint_b"])
-                    self._sld_service.execute(
-                        AddSLDConnectionCommand(
-                            connection_id=connection_id,
-                            source_node_id=source_endpoint["node_id"], target_node_id=target_endpoint["node_id"],
-                            source_endpoint=source_endpoint, target_endpoint=target_endpoint,
-                            connection_kind="SIMPLE_WIRE", presentation_owner="projection",
-                            projection_source="voltage_instrument_shunt",
-                            core_connection_id=str(item["connection_id"]), layer_id=str(item["layer_id"]),
-                            correlation_id=command.correlation_id, causation_id=command.command_id,
-                        ),
-                        transaction,
-                    )
-            return
         if command_type == "network.commit_draft":
             if self._sld_service is not None:
                 # Draft presentation is authoring state. A successful commit
@@ -5490,6 +5450,39 @@ class Application:
             if draft is None:
                 return None
             return deepcopy(draft.to_dict())
+
+    def read_draft_network_snapshot(self, document_id: str) -> Mapping[str, Any] | None:
+        """Return a lock-consistent draft graph plus its runtime snapshot fence.
+
+        UI authoring interactions that prepare multi-object mutations must
+        capture both the serialized graph and its in-memory identity/revision.
+        The ordinary read_draft_network() remains a detached graph-only view
+        for projections that do not perform version-fenced mutations.
+        """
+        if not isinstance(document_id, str) or not document_id.strip():
+            raise ValueError("Versioned DraftNetwork reads require a captured document_id.")
+        with self._execution_lock:
+            active = self.presentation
+            active_id = getattr(active, "document_id", None) if active is not None else None
+            if active_id != document_id:
+                raise RuntimeError(
+                    f"Draft snapshot read targets SLD document {document_id!r}, "
+                    f"but active document is {active_id!r}."
+                )
+            draft = (
+                self._draft_network_collection.get(document_id)
+                if self._draft_network_collection is not None
+                else self._draft_network
+            )
+            if draft is None:
+                return None
+            from copy import deepcopy
+            return {
+                "document_id": document_id,
+                "snapshot_id": draft.snapshot_id,
+                "revision": draft.revision,
+                "draft_network": deepcopy(draft.to_dict()),
+            }
 
     def execute(self, command: Command) -> ApplicationResult:
         if not isinstance(command, Command):
