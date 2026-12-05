@@ -13122,3 +13122,7 @@ Status:
 ## CVT schedule and Core equipment round-trip assertions (2026-12-05)
 
 - CVT round-trip acceptance extension: the same Application lifecycle regression now includes an actual registered Core CVT with H1/H2 primary bus endpoints and exact X1/X2 secondary identities; separate pre-/post-fuse X1 cores; X2 return core; explicit fuse and X2-to-PE earth accessories; schedule projection checks for the restored ordered routes and accessory/terminal IDs; and Core CVT equipment restoration checks. The PT fixture's earth accessory bridge was aligned with its declared B/S2 return-leg earth point. Test execution remains pending; no physical isolation or protection performance is inferred.
+
+
+## CVT/PT Application lifecycle regression result (2026-12-05)
+- Workflow run `47529919855` on commit `27496428d9bf62b644b83cc1da64b98b5c7b6de7`: draft-commit-boundary passed; source integrity/syntax, actual startup, runtime engineering smoke and targeted startup regressions passed. The selected broader regression batch completed 28 passed / 11 failed; the 11 failures remain in transient-stability execution/comparison/presentation, machine-network coupling and switching-event tests. The `tests/core/application/test_project_lifecycle_r3.py` file containing CT/PT/CVT save-close-reopen and CVT schedule assertions was included and had no reported failure. Full suite skipped after the broader regression failure. Overall workflow remains red; no merge or issue closure.
