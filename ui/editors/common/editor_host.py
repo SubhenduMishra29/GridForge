@@ -62,7 +62,7 @@ class EngineeringEditorHost(QWidget):
     @property
     def composition_ready(self) -> bool:
         """False when the active editor is visible in an explicit degraded state."""
-        return not self._composition_diagnostics
+        return self._active_editor_id is not None and not self._composition_diagnostics
 
     @property
     def active_editor_id(self) -> str | None:
