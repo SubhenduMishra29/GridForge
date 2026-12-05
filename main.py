@@ -45,6 +45,7 @@ from ui.lifecycle import UILifecycle
 from ui.lifecycle.project_close_controller import ProjectCloseController
 from ui.main_window import MainWindow
 from ui.panels.panel_presentation_bridge import PanelPresentationBridge
+from ui.panels.messages_panel import MessagesPanelWidget
 from ui.plugins.plugin_context import PluginContext
 from ui.styling.style_manager import StyleManager
 from ui.plugins.plugin_manager import PluginManager
@@ -1934,6 +1935,19 @@ def _build_application_impl(
     for panel_id, panel in (("properties", properties_panel), ("project", project_panel), ("equipment", equipment_panel), ("element_list", element_list_panel), ("messages", messages_panel), ("study_cases", study_cases_panel)):
         if panel is None: raise RuntimeError(f"PanelsPlugin did not create required {panel_id!r} presentation.")
 
+    # Each editor owns a separate diagnostics widget instance. All instances
+    # receive the same Application event/validation projections below; a single
+    # QWidget must never be reparented between simultaneously mounted editors.
+    control_messages_panel = MessagesPanelWidget()
+    protection_messages_panel = MessagesPanelWidget()
+    study_messages_panel = MessagesPanelWidget()
+    workspace_messages_panels = (
+        messages_panel,
+        control_messages_panel,
+        protection_messages_panel,
+        study_messages_panel,
+    )
+
     properties_panel.bind_instrumentation_wiring_navigator(instrumentation_wiring_navigator)
 
     def _report_action_failure(action_id: str, error: Exception) -> None:
@@ -1947,7 +1961,8 @@ def _build_application_impl(
         cause = getattr(error, "cause", None)
         if cause is not None:
             diagnostic += f" | Cause: {cause}"
-        messages_panel.append_message(diagnostic)
+        for panel in workspace_messages_panels:
+            panel.append_message(diagnostic)
 
     action_router.set_error_handler(_report_action_failure)
     # Utility panels are physically re-homed into editor Regions. Their
@@ -1981,27 +1996,32 @@ def _build_application_impl(
     workspace_surface_host.set_region_widgets(
         "control",
         inspector=control_workspace.editor_inspector,
+        diagnostics=control_messages_panel,
         status=control_workspace.editor_status,
     )
     workspace_surface_host.set_region_widgets(
         "protection",
         explorer=protection_workspace.editor_explorer,
         inspector=protection_workspace.editor_inspector,
+        diagnostics=protection_messages_panel,
     )
     workspace_surface_host.set_region_widgets(
         "study",
         explorer=detached.get("study_cases"),
         inspector=motor_dynamics_dashboard,
+        diagnostics=study_messages_panel,
     )
 
     def _on_render_diagnostic(diagnostic: object) -> None:
-        messages_panel.append_message(
+        message = (
             "SLD rendering failure: "
             f"node={getattr(diagnostic, 'node_id', '<unknown>')} "
             f"equipment={getattr(diagnostic, 'equipment_id', None) or '<none>'} "
             f"symbol={getattr(diagnostic, 'symbol_id', None) or '<none>'} "
             f"{getattr(diagnostic, 'message', diagnostic)}"
         )
+        for panel in workspace_messages_panels:
+            panel.append_message(message)
 
     sld_canvas_render_system.bind_diagnostic_sink(_on_render_diagnostic)
     for diagnostic in sld_canvas_render_system.render_diagnostics:        _on_render_diagnostic(diagnostic)
@@ -2088,12 +2108,31 @@ def _build_application_impl(
         if sld_canvas_projection.set_study_result(result):
             synchronize_canvas()
 
-    element_list_projection = ElementListProjection(application=gridforge_application, panel=element_list_panel); event_messages_projection = ApplicationEventMessagesProjection(panel=messages_panel); project_hierarchy_projection = ProjectHierarchyProjection(adapter=project_workspace_adapter, panel=project_panel, application=gridforge_application); validation_projection = ValidationProjection(application=gridforge_application, panel=messages_panel); study_projection = StudyProjection(application=gridforge_application, panel=study_cases_panel, result_changed=_update_study_result_overlay)
-    projection_coordinator = UIProjectionCoordinator(projections=(sld_update_coordinator, control_update_coordinator, selection_projection, element_list_projection, event_messages_projection, project_hierarchy_projection, validation_projection, study_projection)); resources["ui_projection_coordinator"] = projection_coordinator
+    element_list_projection = ElementListProjection(application=gridforge_application, panel=element_list_panel)
+    event_messages_projections = tuple(
+        ApplicationEventMessagesProjection(panel=panel)
+        for panel in workspace_messages_panels
+    )
+    project_hierarchy_projection = ProjectHierarchyProjection(adapter=project_workspace_adapter, panel=project_panel, application=gridforge_application)
+    validation_projections = tuple(
+        ValidationProjection(application=gridforge_application, panel=panel)
+        for panel in workspace_messages_panels
+    )
+    study_projection = StudyProjection(application=gridforge_application, panel=study_cases_panel, result_changed=_update_study_result_overlay)
+    projection_coordinator = UIProjectionCoordinator(projections=(
+        sld_update_coordinator, control_update_coordinator, selection_projection,
+        element_list_projection, *event_messages_projections, project_hierarchy_projection,
+        *validation_projections, study_projection,
+    )); resources["ui_projection_coordinator"] = projection_coordinator
     ui_update_boundary = UIUpdateBoundary(event_bus=gridforge_application.event_bus, projection_coordinator=projection_coordinator, queued=True); resources["ui_update_boundary"] = ui_update_boundary; ui_update_boundary.subscribe()
     sld_update_coordinator.reconcile_current_state()
     control_workspace.refresh()
-    element_list_projection.refresh(ProjectLoaded(metadata={"project_id": project_context.project_id, "operation": "initial"})); event_messages_projection.refresh(ProjectLoaded(metadata={"project_id": project_context.project_id, "operation": "initial"})); validation_projection.refresh_from_application(); selection_projection.refresh()
+    element_list_projection.refresh(ProjectLoaded(metadata={"project_id": project_context.project_id, "operation": "initial"}))
+    for projection in event_messages_projections:
+        projection.refresh(ProjectLoaded(metadata={"project_id": project_context.project_id, "operation": "initial"}))
+    for projection in validation_projections:
+        projection.refresh_from_application()
+    selection_projection.refresh()
     # Project close is already completed by MainWindow.closeEvent before
     # UILifecycle.shutdown. Shutdown must only release remaining presentation
     # document state; it must never re-run the Application project transition
