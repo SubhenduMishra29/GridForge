@@ -8,6 +8,16 @@ from core.application.draft.network import DraftConnection, DraftEndpointReferen
 from core.application.transaction import Transaction
 
 
+def test_reconnect_command_is_exported_from_public_command_package():
+    from core.application.commands import (
+        RECONNECT_DRAFT_CONNECTION,
+        ReconnectDraftConnectionCommand as PublicReconnectDraftConnectionCommand,
+    )
+
+    assert RECONNECT_DRAFT_CONNECTION == "draft.reconnect_connection"
+    assert PublicReconnectDraftConnectionCommand is ReconnectDraftConnectionCommand
+
+
 def _junction(name: str) -> DraftEndpointReference:
     return DraftEndpointReference("junction", name, scope="core")
 
