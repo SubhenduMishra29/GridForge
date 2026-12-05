@@ -434,8 +434,8 @@ class DraftNetwork:
                         f"{prefix}draft Bus endpoint {endpoint.object_id!r} "
                         "does not identify DraftEquipment(type='bus')."
                     )
-                # DraftEndpointReference validates the full canonical
-                # identifier and the established 0..8 index range.
+                # DraftEndpointReference validates the canonical unbounded
+                # non-negative attachment index before draft membership is checked.
                 return
             if endpoint.scope == "core":
                 if network is None:
