@@ -513,10 +513,14 @@ class WireTool(ToolBase):
         """Use canonical Core and detached DraftNetwork validators before preview acceptance."""
         try:
             from core.network.electrical_boundary import EndpointCompatibility
-            EndpointCompatibility.validate_pair(
-                source.to_core_reference() if isinstance(source, DraftEndpointReference) else source,
-                target.to_core_reference() if isinstance(target, DraftEndpointReference) else target,
-            )
+            if not (
+                getattr(source, "is_junction", False)
+                or getattr(target, "is_junction", False)
+            ):
+                EndpointCompatibility.validate_pair(
+                    source.to_core_reference() if isinstance(source, DraftEndpointReference) else source,
+                    target.to_core_reference() if isinstance(target, DraftEndpointReference) else target,
+                )
             draft = getattr(self.application, "draft_network", None)
             if draft is not None:
                 from uuid import uuid4
