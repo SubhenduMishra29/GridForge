@@ -234,7 +234,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         properties = getattr(matches[0], "properties", {})
         try:
             return DEFAULT_SLD_BUS_PRESENTATION.from_mapping(properties).attachment_count
-        except (TypeError, ValueError):
+        except (TypeError, ValueError, OverflowError):
             # A malformed presentation must not make the entire protection
             # editor unavailable. The renderer uses the same canonical default.
             return DEFAULT_SLD_BUS_PRESENTATION.attachment_count
