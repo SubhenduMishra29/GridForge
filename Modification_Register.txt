@@ -12452,3 +12452,58 @@ Verification boundary:
   or engineering validation executed. No CI workflow changed or run.
 - Issue #1203 remains OPEN; PR remains draft pending focused acceptance.
 ======================================================================
+
+======================================================================
+GridForge V2 — Exact Control input endpoint authoring
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Added SLD Properties authoring selectors backed by the active
+  Application.read_control() read model: existing Control action identity,
+  component ID, and declared input name. No free-text endpoint IDs.
+- Builds the canonical ControlSignalDestination from the selected
+  action/component/input identities and a ControlSignalSource referencing
+  the SignalDefinition's exact MeasurementChannel ID.
+- Enforces explicit source value typing: CURRENT/VOLTAGE/TEMPERATURE map
+  to float and DIGITAL maps to bool; mismatched Control input types fail
+  closed. No implicit conversion is applied.
+- Adds the mapping through SetControlSignalMapping and Application.execute,
+  preserving the existing undoable command boundary and mapping validation.
+- Creates SignalEndpointReference(CONTROL_INPUT) with exact Control ID,
+  component ID, input name and independently selected active physical sink
+  terminal; persists SignalEndpointBinding through the instrumentation
+  Application service.
+- If endpoint-record creation fails after the Control mapping command,
+  attempts a compensating SetControlSignalMapping command restoring the
+  previous immutable mapping; reports rollback failure explicitly.
+- Rejects absent/ambiguous action/component/input/signal/terminal records,
+  inactive terminal points/blocks, duplicate input mapping/endpoint and
+  unsupported signal types.
+- Modification_Register tracks the full signal/carrier/Control/Protection
+  authoring work on this branch.
+
+Outstanding:
+- Cross-domain mapping + endpoint write is not one shared transaction;
+  compensation is explicit but can leave command-history entries. A
+  dedicated Application orchestration command is needed for atomicity.
+- Endpoint binding revision/removal UI and SLD–Control–Protection
+  cross-canvas trace/highlight navigation.
+- Add receiver-specific signal type/phase/unit contracts to the Control
+  input read model if/where canonical Control inputs expose them; currently
+  Control input type validation is bool/float and no extra unit conversion
+  is inferred.
+- Full instrument-to-relay/PLC route lifecycle, save/reopen, schedules,
+  cross-canvas trace and engineering sign-off remain outstanding.
+
+Verification boundary:
+- Source and register fetched back from branch; imports, Control read-model
+  selector, SetControlSignalMapping command path, explicit type guard,
+  endpoint construction and register entry checked statically.
+- No tests, imports, compilation, Qt runtime, GUI, undo/redo, save/reopen
+  or engineering validation executed. No CI workflow changed or run.
+- Issue #1203 remains OPEN; PR #1554 remains draft pending focused
+  acceptance and reconciliation.
+======================================================================
