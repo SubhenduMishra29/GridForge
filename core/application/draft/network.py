@@ -757,6 +757,34 @@ class DraftNetwork:
                     connection_id=connection.connection_id,
                     corrective_action="Connect to a different equipment item or Bus/Junction endpoint.",
                 ))
+            if connection.connection_kind != "simple_wire":
+                diagnostics.append(DraftValidationDiagnostic(
+                    code="DRAFT_CONNECTION_KIND_UNSUPPORTED",
+                    message=f"{connection.connection_id}: unsupported DraftConnection kind {connection.connection_kind!r}.",
+                    object_id=connection.connection_id,
+                    domain="connection",
+                    connection_id=connection.connection_id,
+                    corrective_action="Replace this draft edge with a canonical Simple Wire connection.",
+                ))
+            elif not (connection.source.is_junction or connection.target.is_junction):
+                from core.network.electrical_boundary import (
+                    EndpointCompatibility,
+                    EndpointCompatibilityError,
+                )
+                try:
+                    EndpointCompatibility.validate_pair(
+                        connection.source.to_core_reference(),
+                        connection.target.to_core_reference(),
+                    )
+                except EndpointCompatibilityError as exc:
+                    diagnostics.append(DraftValidationDiagnostic(
+                        code="DRAFT_ENDPOINT_PAIR_INCOMPATIBLE",
+                        message=f"{connection.connection_id}: {exc}",
+                        object_id=connection.connection_id,
+                        domain="connection",
+                        connection_id=connection.connection_id,
+                        corrective_action="Reconnect this wire to an endpoint pair permitted by the electrical terminal compatibility rules.",
+                    ))
 
         messages = tuple(item.message for item in diagnostics)
         self.validation_state = {"errors": messages, "valid": not diagnostics}
