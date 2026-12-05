@@ -448,10 +448,10 @@ def test_application_save_close_reopen_preserves_active_instrumentation_inventor
         "APP-CVT-CORE-X1-PRE", "APP-CVT-CORE-X1-POST",
     )
     assert tuple(item["carrier_id"] for item in cvt_schedule["b_route"]) == ("APP-CVT-CORE-X2",)
-    assert cvt_schedule["fuse"]["id"] == "APP-CVT-FUSE-ID"
-    assert cvt_schedule["earth"]["id"] == "APP-CVT-EARTH-ID"
-    assert cvt_schedule["earth_secondary"]["id"] == "APP-CVT-TP-X2"
-    assert cvt_schedule["earth_pe"]["id"] == "APP-CVT-TP-PE"
+    assert cvt_schedule["fuse"]["accessory_id"] == "APP-CVT-FUSE-ID"
+    assert cvt_schedule["earth"]["accessory_id"] == "APP-CVT-EARTH-ID"
+    assert cvt_schedule["earth_secondary"]["terminal_point_id"] == "APP-CVT-TP-X2"
+    assert cvt_schedule["earth_pe"]["terminal_point_id"] == "APP-CVT-TP-PE"
     assert application.instrumentation_wiring_service.project_id == application.project_lifecycle.context.project_id
     assert application.instrumentation_wiring_service.activation_generation == application.project_lifecycle.activation_generation
     assert application.is_dirty is False
