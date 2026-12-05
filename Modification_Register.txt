@@ -12415,3 +12415,40 @@ Verification boundary:
   compilation, Qt runtime, GUI, undo/redo or save/reopen execution performed.
 - No CI workflow was changed or run.
 ======================================================================
+
+======================================================================
+GridForge V2 — Exact Protection input endpoint authoring
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Added a dedicated SLD Properties workflow to select an existing
+  SignalDefinition, an active project ProtectionMeasurementBinding, and
+  an independently selected active physical terminal point.
+- Constructs SignalEndpointReference with the exact Protection element
+  owner ID, Protection measurement binding ID, relay input ID and
+  canonical terminal-block/terminal-number/terminal-point identity.
+- Rejects missing or ambiguous signal/input/terminal selections, inactive
+  terminal points/blocks, and duplicate logical Protection endpoint use.
+- Persists SignalEndpointBinding through Application.add_instrumentation_wiring_record;
+  no direct Core mutation and no duplicate Protection or signal registry.
+- Direction is explicit and selected by the engineer; no direction is inferred.
+
+Outstanding:
+- Equivalent exact Control component/input authoring using canonical
+  Control input identities.
+- Endpoint binding removal/revision UI and trace/highlight navigation.
+- Validate CT/PT polarity/phase and receiver engineering compatibility
+  in the end-to-end GUI authoring workflow.
+- Full instrument-to-relay/PLC route lifecycle, save/reopen, schedules,
+  cross-canvas trace and engineering sign-off remain outstanding.
+
+Verification boundary:
+- UI source and Modification_Register updated on a branch created from
+  current main; source fetch-back and insertion-anchor checks only.
+- No tests, imports, compilation, Qt runtime, GUI, undo/redo, save/reopen
+  or engineering validation executed. No CI workflow changed or run.
+- Issue #1203 remains OPEN; PR remains draft pending focused acceptance.
+======================================================================
