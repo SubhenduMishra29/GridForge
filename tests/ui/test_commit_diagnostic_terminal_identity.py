@@ -124,9 +124,13 @@ def test_required_terminal_diagnostic_selects_through_terminal_domain(monkeypatc
 class _DiagnosticButton:
     def __init__(self):
         self.enabled = None
+        self.text = ""
 
     def setEnabled(self, value):
         self.enabled = bool(value)
+
+    def setText(self, value):
+        self.text = str(value)
 
 
 class _DiagnosticLabel:
@@ -224,3 +228,60 @@ def test_application_diagnostics_persist_only_for_the_same_document_snapshot(mon
     assert panel._application_commit_diagnostics == ()
 
 
+
+
+def test_validation_error_from_application_is_projected_as_navigable_diagnostics(monkeypatch):
+    from core.application.errors import ValidationError
+
+    monkeypatch.setattr(default_panels, "QListWidgetItem", _DiagnosticItem)
+    draft = {
+        "project_id": "project-1",
+        "activation_generation": 3,
+        "equipment": [{"draft_id": "draft-breaker-1", "required_connection_terminals": ()}],
+        "connections": [{"connection_id": "wire-17"}],
+    }
+    application = SimpleNamespace(
+        presentation=SimpleNamespace(document_id="sld-1"),
+        read_draft_network=lambda: draft,
+    )
+    diagnostic = {
+        "code": "DRAFT_DUPLICATE_CONNECTION_PAIR",
+        "severity": "error",
+        "message": "Draft wire wire-17 duplicates an endpoint pair.",
+        "object_id": "wire-17",
+        "domain": "connection",
+        "connection_id": "wire-17",
+        "corrective_action": "Reconnect one endpoint.",
+    }
+    error = ValidationError(
+        "DRAFT_VALIDATION_FAILED",
+        "Draft validation failed: duplicate endpoint pair.",
+        details={"diagnostics": (diagnostic,)},
+    )
+
+    def fail():
+        raise error
+
+    button = _DiagnosticButton()
+    label = _DiagnosticLabel()
+    diagnostic_list = _DiagnosticList()
+    panel = SimpleNamespace(
+        _abort_async_commit=lambda: None,
+        _creation_controller=None,
+        _commit_network_button=button,
+        _engineering_editor=object(),
+        _application=application,
+        _validation_label=label,
+        _commit_diagnostics=diagnostic_list,
+    )
+
+    default_panels.PropertiesPanelWidget._on_commit_future_completed(
+        panel, SimpleNamespace(result=fail)
+    )
+
+    assert "duplicate endpoint pair" in label.text
+    assert button.text == "Commit Network"
+    assert button.enabled is False
+    assert diagnostic_list.count() == 1
+    assert diagnostic_list.items[0].data(33) == "wire-17"
+    assert diagnostic_list.items[0].data(34) == "connection"
