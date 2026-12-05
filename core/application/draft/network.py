@@ -15,6 +15,28 @@ from typing import Any, Mapping
 from uuid import uuid4
 
 
+def _freeze_nested(value: Any) -> Any:
+    """Recursively freeze nested authoring payloads into one stable representation."""
+    if isinstance(value, Mapping):
+        return MappingProxyType({key: _freeze_nested(item) for key, item in value.items()})
+    if isinstance(value, (tuple, list)):
+        return tuple(_freeze_nested(item) for item in value)
+    if isinstance(value, (set, frozenset)):
+        return frozenset(_freeze_nested(item) for item in value)
+    return value
+
+
+def _thaw_nested(value: Any) -> Any:
+    """Serialize recursively frozen authoring payloads with canonical JSON containers."""
+    if isinstance(value, Mapping):
+        return {key: _thaw_nested(item) for key, item in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [_thaw_nested(item) for item in value]
+    if isinstance(value, (set, frozenset)):
+        return sorted((_thaw_nested(item) for item in value), key=repr)
+    return deepcopy(value)
+
+
 @dataclass(frozen=True, slots=True)
 class DraftEndpointReference:
     """Stable authoring identity for a draft terminal or a Bus attachment."""
@@ -155,10 +177,10 @@ class DraftEquipment:
             if not all(isfinite(value) for value in placement):
                 raise ValueError("Draft equipment placement coordinates must be finite.")
             object.__setattr__(self, "placement", placement)
-        object.__setattr__(self, "engineering_data", MappingProxyType(dict(self.engineering_data)))
+        object.__setattr__(self, "engineering_data", _freeze_nested(dict(self.engineering_data)))
         object.__setattr__(self, "endpoints", MappingProxyType({str(k): DraftEndpointReference.from_value(v) for k, v in self.endpoints.items()}))
-        object.__setattr__(self, "presentation", MappingProxyType(dict(self.presentation)))
-        object.__setattr__(self, "validation_state", MappingProxyType(dict(self.validation_state)))
+        object.__setattr__(self, "presentation", _freeze_nested(dict(self.presentation)))
+        object.__setattr__(self, "validation_state", _freeze_nested(dict(self.validation_state)))
         object.__setattr__(self, "parameter_mapping", MappingProxyType(dict(self.parameter_mapping)))
         object.__setattr__(self, "endpoint_mapping", MappingProxyType(dict(self.endpoint_mapping)))
         required_terminals = tuple(str(role).strip() for role in self.required_connection_terminals)
@@ -169,8 +191,8 @@ class DraftEquipment:
         if not set(required_terminals).issubset(set(self.terminal_contract)):
             raise ValueError("Required connection terminals must belong to the canonical terminal contract.")
         object.__setattr__(self, "required_connection_terminals", required_terminals)
-        object.__setattr__(self, "parameter_contract", tuple(MappingProxyType(dict(x)) for x in self.parameter_contract))
-        object.__setattr__(self, "conditional_requirements", tuple(MappingProxyType(dict(x)) for x in self.conditional_requirements))
+        object.__setattr__(self, "parameter_contract", tuple(_freeze_nested(dict(x)) for x in self.parameter_contract))
+        object.__setattr__(self, "conditional_requirements", tuple(_freeze_nested(dict(x)) for x in self.conditional_requirements))
         if not isinstance(self.command_field_dispositions, Mapping):
             raise TypeError("Draft command-field dispositions must be a mapping.")
         allowed_dispositions = {
@@ -199,20 +221,20 @@ class DraftEquipment:
             if isinstance(workflow, str) and workflow.strip():
                 normalized["workflow"] = workflow.strip()
             dispositions[field_name.strip()] = MappingProxyType(normalized)
-        object.__setattr__(self, "command_field_dispositions", MappingProxyType(dispositions))
+        object.__setattr__(self, "command_field_dispositions", _freeze_nested(dispositions))
 
     def to_dict(self) -> dict[str, Any]:
         return {"draft_id": self.draft_id, "equipment_type": self.equipment_type, "display_name": self.display_name,
-                "terminal_contract": list(self.terminal_contract), "engineering_data": deepcopy(dict(self.engineering_data)),
+                "terminal_contract": list(self.terminal_contract), "engineering_data": _thaw_nested(self.engineering_data),
                 "endpoints": {k: v.to_dict() for k, v in self.endpoints.items()},
                 "placement": None if self.placement is None else list(self.placement),
-                "presentation": deepcopy(dict(self.presentation)), "validation_state": deepcopy(dict(self.validation_state)),
+                "presentation": _thaw_nested(self.presentation), "validation_state": _thaw_nested(self.validation_state),
                 "command_type": self.command_type, "id_field": self.id_field,
                 "parameter_mapping": dict(self.parameter_mapping), "endpoint_mapping": dict(self.endpoint_mapping),
                 "required_connection_terminals": list(self.required_connection_terminals),
-                "parameter_contract": [dict(x) for x in self.parameter_contract],
-                "conditional_requirements": [dict(x) for x in self.conditional_requirements],
-                "command_field_dispositions": {k: dict(v) for k, v in self.command_field_dispositions.items()}, "layer_id": self.layer_id}
+                "parameter_contract": _thaw_nested(self.parameter_contract),
+                "conditional_requirements": _thaw_nested(self.conditional_requirements),
+                "command_field_dispositions": _thaw_nested(self.command_field_dispositions), "layer_id": self.layer_id}
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "DraftEquipment":
