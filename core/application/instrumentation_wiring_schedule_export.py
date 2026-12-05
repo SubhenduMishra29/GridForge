@@ -121,7 +121,7 @@ def _incomplete_reasons(record: Mapping[str, Any]) -> tuple[str, ...]:
 def _export_report(schedules: InstrumentationWiringSchedulesReadModel) -> str:
     stream = io.StringIO(newline="")
     fields = ("schedule", "row_count", "incomplete_row_count", "incomplete_reasons")
-    writer = csv.DictWriter(stream, fieldnames=("project_id", "activation_generation", *fields), lineterminator="\\n")
+    writer = csv.DictWriter(stream, fieldnames=("project_id", "activation_generation", *fields), lineterminator="\n")
     writer.writeheader()
     for attribute, filename, _ in _SCHEDULES:
         records = tuple(getattr(schedules, attribute))
