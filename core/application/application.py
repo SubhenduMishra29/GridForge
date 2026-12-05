@@ -5663,13 +5663,13 @@ class Application:
             return f"project:{scope['project_id']}:{scope['activation_generation']}"
         raise ValueError("scope_kind must be 'document' or 'project'.")
 
-    def undo(self) -> ApplicationResult | None:
+    def undo(self, *, scope_kind: str = "document") -> ApplicationResult | None:
         # Fail fast while an asynchronous DraftNetwork commit owns the
         # execution lock; retain the in-lock check for race-safe serialization.
         self._reject_during_async_commit()
         with self._execution_lock:
             self._reject_during_async_commit()
-            scope_key = self._history_scope_key("document")
+            scope_key = self._history_scope_key(scope_kind)
             records = self._command_manager.undo_commands(scope_key=scope_key)
             command = records[-1].command if records else None
             result = self._command_manager.undo(scope_key=scope_key)
@@ -5704,13 +5704,13 @@ class Application:
             return result
 
 
-    def redo(self) -> ApplicationResult | None:
+    def redo(self, *, scope_kind: str = "document") -> ApplicationResult | None:
         # Fail fast while an asynchronous DraftNetwork commit owns the
         # execution lock; retain the in-lock check for race-safe serialization.
         self._reject_during_async_commit()
         with self._execution_lock:
             self._reject_during_async_commit()
-            scope_key = self._history_scope_key("document")
+            scope_key = self._history_scope_key(scope_kind)
             records = self._command_manager.redo_commands(scope_key=scope_key)
             command = records[-1].command if records else None
             result = self._command_manager.redo(scope_key=scope_key)
@@ -5747,38 +5747,12 @@ class Application:
 
 
     def undo_project(self) -> ApplicationResult | None:
-        """Undo only project-scoped Core/Application mutations, independent of the active SLD tab."""
-        with self._execution_lock:
-            scope_key = self._history_scope_key("project")
-            records = self._command_manager.undo_commands(scope_key=scope_key)
-            command = records[-1].command if records else None
-            result = self._command_manager.undo(scope_key=scope_key)
-            if result is not None and result.success and command is not None:
-                network = getattr(self._command_manager.context, "network", None)
-                if self._revision_service.has_undo_transition_for(command):
-                    self._revision_service.record_undo(
-                        topology_revision=int(network.state.topology_revision) if network is not None else None
-                    )
-                self._publish_history_events(command, result, operation="undo")
-            return result
+        """Undo only project-scoped Core/Application mutations."""
+        return self.undo(scope_kind="project")
 
     def redo_project(self) -> ApplicationResult | None:
         """Redo only project-scoped Core/Application mutations."""
-        with self._execution_lock:
-            scope_key = self._history_scope_key("project")
-            records = self._command_manager.redo_commands(scope_key=scope_key)
-            command = records[-1].command if records else None
-            result = self._command_manager.redo(scope_key=scope_key)
-            if result is not None and result.success and command is not None:
-                network = getattr(self._command_manager.context, "network", None)
-                if self._revision_service.has_redo_transition_for(command):
-                    self._revision_service.record_redo(
-                        topology_revision=int(network.state.topology_revision)
-                        if network is not None and self._revision_service.is_topology_command(command)
-                        else None
-                    )
-                self._publish_semantic_events(command, result, operation="redo")
-            return result
+        return self.redo(scope_kind="project")
 
     def can_undo(self) -> bool:
         try:
