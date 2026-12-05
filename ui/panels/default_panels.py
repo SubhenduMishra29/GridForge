@@ -2172,6 +2172,10 @@ class PropertiesPanelWidget(QWidget):
                 lines.append(f"Next: {diagnostic.corrective_action}")
             item = QListWidgetItem("\n".join(lines))
             item.setData(Qt.ItemDataRole.UserRole, diagnostic)
+            # Retain the previous identity/domain roles for existing panel
+            # integrations while the typed diagnostic becomes the source of truth.
+            item.setData(33, diagnostic.target_identity)
+            item.setData(34, diagnostic.target_domain)
             target = diagnostic.target_identity
             if target is not None:
                 item.setToolTip(
@@ -2190,7 +2194,7 @@ class PropertiesPanelWidget(QWidget):
         diagnostic = item.data(Qt.ItemDataRole.UserRole)
         if not isinstance(diagnostic, DraftValidationDiagnostic):
             return
-        application = self._application
+        application = getattr(self, "_application", None)
         active_presentation = getattr(application, "presentation", None) if application is not None else None
         active_document_id = getattr(active_presentation, "document_id", None)
         if diagnostic.document_id and diagnostic.document_id != active_document_id:
@@ -2232,7 +2236,7 @@ class PropertiesPanelWidget(QWidget):
                 self._validation_label.setProperty("role", "validationError")
             return
         select(identity, domain=domain)
-        locator = self._diagnostic_locator
+        locator = getattr(self, "_diagnostic_locator", None)
         if callable(locator):
             try:
                 located = bool(locator(identity, domain))
