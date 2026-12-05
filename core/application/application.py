@@ -349,7 +349,10 @@ class Application:
     def capture_draft_network_snapshot(self, document_id: str) -> DraftNetwork:
         """Capture a detached DraftNetwork copy for one active SLD document."""
         with self._execution_lock:
-            draft = self._draft_network_for_command(document_id)
+            if self._draft_network_collection is not None:
+                draft = self._draft_network_collection.get(document_id)
+            else:
+                draft = self._draft_network
             if draft is None:
                 raise RuntimeError("The active SLD document has no Application DraftNetwork.")
             return DraftNetwork.from_dict(
