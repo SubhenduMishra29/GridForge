@@ -849,6 +849,9 @@ class SLDCanvasRenderSystem:
                     degraded.setZValue(self._layer_z(node.layer_order, self.EQUIPMENT_Z_VALUE))
                     degraded.setOpacity(float(node.layer_opacity))
                     degraded.setVisible(bool(node.layer_visible))
+                    self._apply_layer_lock_presentation(
+                        degraded, node.layer_id, node.layer_locked
+                    )
                     self._scene.addItem(degraded)
                     if self._selection_manager is not None:
                         register_selection_item = getattr(self._selection_manager, "register_item", None)
@@ -868,6 +871,9 @@ class SLDCanvasRenderSystem:
             item.setZValue(self._layer_z(node.layer_order, self.EQUIPMENT_Z_VALUE))
             item.setOpacity(float(node.layer_opacity))
             item.setVisible(bool(node.layer_visible))
+            self._apply_layer_lock_presentation(
+                item, node.layer_id, node.layer_locked
+            )
             if callable(getattr(item, "set_visual_state", None)):
                 item.set_visual_state(VisualState.NORMAL)
             self._attach_realized_item(item, register_snap=True)
@@ -915,6 +921,7 @@ class SLDCanvasRenderSystem:
                 item.setZValue(self._layer_z(layer.order, self.EQUIPMENT_Z_VALUE))
                 item.setOpacity(float(layer.opacity))
                 item.setVisible(bool(layer.visible))
+                self._apply_layer_lock_presentation(item, layer.layer_id, layer.locked)
                 self._attach_realized_item(item, register_snap=True)
                 if previous_degraded is not None:
                     self._remove_realized(render_id)
@@ -1140,6 +1147,9 @@ class SLDCanvasRenderSystem:
                 item.setOpacity(float(connection.layer_opacity))
                 item.setVisible(bool(connection.layer_visible))
                 item.set_visual_route(source, target, route_points, ownership=connection.route.ownership)
+                self._apply_layer_lock_presentation(
+                    item, connection.layer_id, connection.layer_locked
+                )
                 self._bind_route_edit_item(item)
                 if callable(getattr(item, "set_visual_state", None)):
                     item.set_visual_state(VisualState.NORMAL)
@@ -1201,6 +1211,7 @@ class SLDCanvasRenderSystem:
                 item.setZValue(self._layer_z(layer.order, self.CONNECTION_Z_VALUE))
                 item.setOpacity(float(layer.opacity))
                 item.setVisible(bool(layer.visible))
+                self._apply_layer_lock_presentation(item, layer.layer_id, layer.locked)
                 if callable(getattr(item, "set_visual_state", None)):
                     # Draft wires are authoring previews, not committed Core
                     # connectivity. Keep them visibly distinct until commit.
@@ -1266,6 +1277,9 @@ class SLDCanvasRenderSystem:
             item.setOpacity(float(annotation.layer_opacity))
             item.setVisible(bool(annotation.visible) and bool(annotation.layer_visible) and self._zoom_level >= self._annotation_min_zoom)
             item.setZValue(self._layer_z(annotation.layer_order, self.ANNOTATION_Z_VALUE))
+            self._apply_layer_lock_presentation(
+                item, annotation.layer_id, annotation.layer_locked
+            )
             self._attach_realized_item(item)
             if previous_item is not None:
                 self._remove_realized(render_id)
@@ -1583,6 +1597,34 @@ class SLDCanvasRenderSystem:
             connection.layer_id, connection.layer_visible, connection.layer_opacity,
             connection.layer_order, connection.layer_locked,
         ))
+
+    @staticmethod
+    def _apply_layer_lock_presentation(item: Any, layer_id: str, locked: bool) -> None:
+        """Expose lock identity on realized graphics without disabling inspection."""
+        normalized_layer = str(layer_id).strip()
+        if not normalized_layer:
+            raise ValueError("SLD graphics lock metadata requires a layer identity.")
+        item.gridforge_layer_id = normalized_layer
+        item.gridforge_layer_locked = bool(locked)
+        tooltip_getter = getattr(item, "toolTip", None)
+        tooltip_setter = getattr(item, "setToolTip", None)
+        if not callable(tooltip_setter):
+            return
+        base_tooltip = getattr(item, "_gridforge_base_tooltip", None)
+        if base_tooltip is None:
+            base_tooltip = str(tooltip_getter()) if callable(tooltip_getter) else ""
+            item._gridforge_base_tooltip = base_tooltip
+        if locked:
+            prefix = f"🔒 Locked SLD layer: {normalized_layer}. Unlock this layer to edit."
+            tooltip_setter(f"{prefix}\n{base_tooltip}" if base_tooltip else prefix)
+        else:
+            tooltip_setter(base_tooltip)
+
+        # Terminal-block labels are selectable for inspection but must not
+        # retain Qt's independent drag path when their owning layer is locked.
+        set_flag = getattr(item, "setFlag", None)
+        if callable(set_flag) and hasattr(item, "_layout_identity"):
+            set_flag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, not bool(locked))
 
     def _attach_realized_item(self, item: Any, *, register_snap: bool = False) -> None:
         """Attach a transient item atomically with its optional snap registration.
