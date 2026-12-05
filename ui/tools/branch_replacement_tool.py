@@ -129,6 +129,28 @@ class BranchReplacementTool(ElectricalInsertionTool):
         second = (split_point, *polyline[segment_index + 1:-1])
         return first, second
 
+    @staticmethod
+    def _validate_route_endpoint_identity(
+        geometry: Mapping[str, Any],
+        source: DraftEndpointReference,
+        destination: DraftEndpointReference,
+    ) -> None:
+        """Reject a rendered route whose endpoint identities are stale or reversed.
+
+        Matching a presentation ID and bend list is insufficient: a stale SLD
+        projection can retain both while the DraftNetwork endpoint references
+        have changed. Coordinates must never silently stand in for electrical
+        endpoint identity.
+        """
+        rendered_source = geometry.get("source_endpoint")
+        rendered_target = geometry.get("target_endpoint")
+        if not isinstance(rendered_source, Mapping) or not isinstance(rendered_target, Mapping):
+            raise ValueError("Rendered route is missing canonical source/target endpoint identities.")
+        if dict(rendered_source) != source.to_dict():
+            raise ValueError("Rendered route source endpoint identity is stale or reversed; refresh the SLD projection.")
+        if dict(rendered_target) != destination.to_dict():
+            raise ValueError("Rendered route target endpoint identity is stale or reversed; refresh the SLD projection.")
+
     def _show_preview(self, target: dict[str, Any]) -> None:
         if self._preview_layer is None or self._equipment_type is None:
             return
@@ -271,6 +293,7 @@ class BranchReplacementTool(ElectricalInsertionTool):
                 raise ValueError("Draft branch replacement cannot target a Core-owned connection.")
             source = DraftEndpointReference.from_value(original["source"])
             destination = DraftEndpointReference.from_value(original["target"])
+            self._validate_route_endpoint_identity(geometry, source, destination)
             canonical_route = original.get("route", {})
             if not isinstance(canonical_route, Mapping):
                 raise ValueError("Canonical DraftNetwork route metadata is invalid.")
