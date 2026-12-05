@@ -382,10 +382,6 @@ def _build_physical_route(
     sink = sink_terminal.canonical_identity
     cores = {item.id: item for item in inventory.cores}
     wires = {item.id: item for item in inventory.panel_wires}
-    hops = tuple(
-        item for item in inventory.connection_hops
-        if item.lifecycle_status in {"PLANNED", "INSTALLED"}
-    )
     edges: dict[tuple, list[dict[str, Any]]] = {}
 
     def add_edge(first: tuple, second: tuple, detail: dict[str, Any]) -> None:
