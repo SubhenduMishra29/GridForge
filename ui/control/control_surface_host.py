@@ -427,6 +427,12 @@ class ControlSurfaceHost(QWidget):
                 raise KeyError(f"Editor {editor_id!r} does not realize Region {region_id!r}.")
             region.set_widget(widget)
             region.setVisible(True)
+        reconcile = getattr(editor, "reconcile_composition", None)
+        if callable(reconcile):
+            reconcile()
+        refresh_host_state = getattr(self._host, "refresh_composition_state", None)
+        if callable(refresh_host_state):
+            refresh_host_state(editor_id)
         if tool_settings is not None:
             # The settings widget is also used by EditorContext propagation.
             setattr(editor, "_tool_settings", tool_settings)
