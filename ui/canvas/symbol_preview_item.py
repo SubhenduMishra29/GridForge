@@ -273,6 +273,18 @@ class SymbolPreviewItem(QGraphicsItem):
         if change == QGraphicsItem.GraphicsItemChange.ItemSelectedHasChanged:
             self._terminal_parent_active = bool(value)
             self._refresh_terminal_marker_visibility()
+        elif change == QGraphicsItem.GraphicsItemChange.ItemSceneHasChanged:
+            # Draft symbols can be realized after the SLD editor's saved
+            # visibility/zoom preferences have already been applied. Inherit
+            # the scene policy on attachment just like committed EquipmentItem
+            # projections, rather than silently reverting to on-hover/1.0.
+            scene = self.scene()
+            mode = scene.property("gridforge_terminal_visibility_mode") if scene is not None else None
+            if mode in {"always", "on_hover", "hidden", "auto"}:
+                self.set_terminal_visibility_mode(mode)
+            zoom_level = scene.property("gridforge_terminal_zoom_level") if scene is not None else None
+            if isinstance(zoom_level, (int, float)) and not isinstance(zoom_level, bool):
+                self.set_terminal_zoom_level(float(zoom_level))
         return result
 
     def snap_points(self):
