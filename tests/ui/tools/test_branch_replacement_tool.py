@@ -125,3 +125,20 @@ def test_branch_lead_routes_rejects_invalid_segment_and_missing_terminal():
         BranchReplacementTool._branch_lead_routes(
             polyline, 0, (5.0, 0.0), {"FROM": (-2.0, 0.0)}
         )
+
+
+
+@pytest.mark.parametrize("orientation", [float("nan"), float("inf"), -float("inf")])
+def test_branch_replacement_rejects_non_finite_orientation(orientation):
+    tool = make_tool()
+    with pytest.raises(ValueError, match="orientation must be finite"):
+        tool.begin(
+            "line",
+            creation_parameters={
+                "resistance_ohm": 0.1,
+                "reactance_ohm": 0.2,
+                "rate_mva": 100.0,
+                "shunt_susceptance_siemens": 0.0,
+            },
+            orientation=orientation,
+        )
