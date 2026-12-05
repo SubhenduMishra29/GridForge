@@ -12250,3 +12250,28 @@ Verification boundary:
 - Source fetched back from authoritative main after commit.
 - No tests, imports, CI, Qt runtime or GUI workflow were executed, per current instruction.
 - PT/CVT remain on the separate SHUNT_PRIMARY workflow.
+
+
+======================================================================
+GridForge V2 — Reject ambiguous equidistant Bus attachment snaps
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: main
+Source PR: #1519
+Issue: #1402
+
+Correction:
+- Preserve all equally-near Bus attachment candidates in normal in-tolerance
+  snapping; do not collapse distinct attachment IDs by discovery order.
+- Preserve all equally-near Bus attachment candidates in symbol-body fallback.
+- The shared endpoint identity resolver now rejects a tie between distinct
+  canonical endpoints while still allowing duplicate representations of the
+  same endpoint.
+- Unique nearest endpoints and strictly closer candidates retain existing
+  behavior. Snap tolerance conversion and insertion-corridor policy are
+  unchanged.
+
+Verification boundary:
+- Static fetch-back from authoritative main.
+- No tests, imports, CI, Qt GUI, high-DPI, multi-zoom or electrical runtime
+  acceptance were run. Issue #1402 remains open pending full acceptance.
