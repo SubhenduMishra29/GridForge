@@ -658,19 +658,6 @@ class WireTool(ToolBase):
             "points": [list(point) for point in points[1:-1]],
         }
 
-    @staticmethod
-    def _route_payload(
-        start: Tuple[float, float] | None,
-        end: Tuple[float, float],
-    ) -> dict[str, Any]:
-        """Build canonical orthogonal presentation metadata (bend points only)."""
-        if start is None:
-            raise ValueError("A source position is required to route a wire.")
-        sx, sy = float(start[0]), float(start[1])
-        ex, ey = float(end[0]), float(end[1])
-        bends = [] if sx == ex or sy == ey else [[ex, sy]]
-        return {"routing_mode": "orthogonal", "ownership": "auto", "points": bends}
-
     def _preview_polyline(self) -> tuple[Tuple[float, float], ...]:
         if self._start_position is None or self._current_position is None:
             return ()
