@@ -339,6 +339,7 @@ class SLDEditor(QWidget):
         for region_id in ("explorer", "sidebar", "diagnostics"):
             self.set_region_visible(region_id, True, user=False)
         self.set_region_visible("tool_settings", False, user=False)
+        self._apply_workspace_preset()
 
     def deactivate_workspace(self) -> None:
         """Release transient editor focus without clearing the mounted project canvas.
