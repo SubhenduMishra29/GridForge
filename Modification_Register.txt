@@ -12752,3 +12752,42 @@ Verification boundary:
   or run.
 - Issue #1203 remains OPEN; PR #1554 remains draft and unmerged.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Control receiver signal type/phase/unit contract authoring
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Implementation:
+- Control endpoint authoring now reads exactly one canonical
+  MeasurementChannelConfigurationReadModel for the SignalDefinition's persisted
+  measurement_channel_id.
+- Before creating the Control mapping, it requires SignalDefinition kind, phase
+  and engineering unit to exactly match the active channel configuration.
+- The persisted ControlSignalDestination now carries explicit accepted signal
+  type, phase/basis and engineering unit values instead of empty compatibility
+  contracts. Runtime compatibility validation therefore has concrete metadata
+  to compare; empty receiver contracts remain fail-closed.
+- The Control input's declared bool/float value type is still checked separately
+  against the signal kind. DIGITAL remains Boolean-only.
+- UndervoltageComparator authoring additionally requires VOLTAGE, a positive
+  configured pickup, and exact equality between channel unit and pickup unit.
+- No unit conversion, phase inference, ratio transformation or signal scaling
+  is introduced. MeasurementChannel nominal value, scale and polarity remain
+  authoritative at the measurement producer/configuration boundary; this
+  Control mapping transports the canonical engineering value and does not
+  reapply those factors.
+
+Verification boundary:
+- Updated default_panels.py fetched back for static inspection.
+- Static checks confirm unique canonical channel lookup, exact kind/phase/unit
+  equality, non-empty Control destination contracts, value-type compatibility,
+  and comparator pickup-unit equality.
+- No tests, imports, compilation, Qt runtime, GUI interaction, save/reopen,
+  dynamic signal simulation or engineering validation executed. No CI workflow
+  changed or run.
+- Issue #1203 remains OPEN; PR #1554 remains draft and unmerged.
+======================================================================
