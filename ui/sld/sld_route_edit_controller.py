@@ -68,11 +68,12 @@ class SLDRouteEditController:
             not isinstance(core_connection_id, str) or not core_connection_id
         ):
             raise ValueError("core_connection_id must be a non-empty string when provided")
-        self._connection_id = connection_id
-        self._core_connection_id = core_connection_id
-        self._points = [(float(x), float(y)) for x, y in points]
         if routing_mode not in {"direct", "orthogonal", "manual"}:
             raise ValueError("Unsupported route mode.")
+        normalized_points = [(float(x), float(y)) for x, y in points]
+        self._connection_id = connection_id
+        self._core_connection_id = core_connection_id
+        self._points = normalized_points
         self._routing_mode = routing_mode
 
     def move_bend(self, index: int, x: float, y: float) -> None:
