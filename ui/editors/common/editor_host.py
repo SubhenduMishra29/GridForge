@@ -37,6 +37,24 @@ class EngineeringEditorHost(QWidget):
     def editor_ids(self) -> tuple[str, ...]:
         return tuple(self._editors)
 
+    def refresh_composition_state(self, editor_id: str | None = None) -> tuple[str, ...]:
+        """Refresh degraded/ready state after late composition-root widget injection."""
+        target_id = editor_id or self._active_editor_id
+        if target_id is None or target_id != self._active_editor_id:
+            return self._composition_diagnostics
+        widget = self._editors.get(target_id)
+        diagnostics = getattr(widget, "composition_diagnostics", ()) if widget is not None else ()
+        self._composition_diagnostics = tuple(
+            str(item) for item in (diagnostics or ()) if str(item).strip()
+        )
+        if self._composition_diagnostics:
+            logging.getLogger(__name__).warning(
+                "WORKSPACE_ACTIVATED_DEGRADED: editor=%s diagnostics=%s",
+                target_id,
+                "; ".join(self._composition_diagnostics),
+            )
+        return self._composition_diagnostics
+
     @property
     def composition_diagnostics(self) -> tuple[str, ...]:
         return self._composition_diagnostics
