@@ -1287,6 +1287,32 @@ class PropertiesPanelWidget(QWidget):
             channel_id = str(signal.get("measurement_channel_id") or "")
             if not channel_id:
                 raise ValueError("Logical signal has no canonical MeasurementChannel association.")
+            channel_matches = tuple(
+                item for item in application.read_measurement_channel_configurations()
+                if item.channel_id == channel_id
+            )
+            if len(channel_matches) != 1:
+                raise ValueError("Canonical MeasurementChannel configuration is missing or ambiguous.")
+            channel = channel_matches[0]
+            signal_unit = signal.get("unit")
+            signal_phase = signal.get("phase")
+            if (
+                not isinstance(signal_unit, str) or not signal_unit.strip()
+                or not isinstance(signal_phase, str) or not signal_phase.strip()
+            ):
+                raise ValueError(
+                    "Control binding requires an explicit engineering unit and phase/basis on SignalDefinition."
+                )
+            if (
+                signal.get("kind") is None
+                or str(signal.get("kind")).strip().upper() != channel.signal_type.strip().upper()
+                or signal_unit.strip().casefold() != channel.unit.strip().casefold()
+                or signal_phase.strip().upper() != channel.phase.strip().upper()
+            ):
+                raise ValueError(
+                    "SignalDefinition type, phase and unit must exactly match its canonical MeasurementChannel; "
+                    "no scaling or unit conversion is inferred."
+                )
             control_read = application.read_control()
             action_matches = tuple(
                 item for item in control_read.action_bindings
@@ -1318,10 +1344,29 @@ class PropertiesPanelWidget(QWidget):
                     f"Control input {component_id}.{input_name} requires {input_type_name!r}; "
                     "no implicit conversion is allowed."
                 )
+            expected_signal_types = (channel.signal_type.strip().upper(),)
+            expected_phases = (channel.phase.strip().upper(),)
+            accepted_units = (channel.unit.strip(),)
+            if component.component_type == "undervoltage_comparator":
+                configured_pickup = float(component.configuration.get("pickup", 0.0))
+                pickup_unit = str(component.configuration.get("pickup_unit", "")).strip()
+                if configured_pickup <= 0.0:
+                    raise ValueError("Configure a positive undervoltage pickup before binding a source.")
+                if expected_signal_types != ("VOLTAGE",):
+                    raise ValueError("UndervoltageComparator VALUE accepts VOLTAGE signals only.")
+                if not pickup_unit or pickup_unit.casefold() != channel.unit.strip().casefold():
+                    raise ValueError(
+                        f"Measurement unit {channel.unit!r} must exactly match comparator pickup unit "
+                        f"{pickup_unit!r}; no conversion is permitted."
+                    )
+                accepted_units = (pickup_unit,)
             destination = ControlSignalDestination(
                 control_id=control_id,
                 component_id=component_id,
                 input_name=input_name,
+                expected_signal_types=expected_signal_types,
+                expected_phases=expected_phases,
+                accepted_units=accepted_units,
             )
             source = ControlSignalSource(
                 domain="measurement",
