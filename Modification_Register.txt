@@ -12396,3 +12396,16 @@ Line/Cable route split correction — 2026-12-05:
 - Added parametrized source-level coverage for first, middle, and last segments,
   plus invalid segment and missing terminal-anchor cases. Tests were not run.
 - Issue #1491 remains OPEN; PR #1494 remains draft and unmerged.
+
+
+Branch replacement route split-point preservation — 2026-12-05:
+- Corrected the route partition so the selected point on the original Simple
+  Wire is retained as the common split location for both replacement leads:
+  source→split point→FROM and TO→split point→destination.
+- The selected point is not treated as an equipment-centre waypoint; the
+  terminal anchors remain separate and the original bends on either side of
+  the selected segment retain their direction/order.
+- Updated first, middle and last segment regression expectations and invalid
+  input calls. Source changes were fetched back for review; tests, imports,
+  Qt interaction, Core commit, undo/redo and save/reopen were not run.
+- Issue #1491 remains OPEN; PR #1494 remains draft and unmerged.
