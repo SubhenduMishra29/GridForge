@@ -401,6 +401,10 @@ class SLDEditor(QWidget):
     def composition_diagnostics(self) -> tuple[str, ...]:
         return self._composition_diagnostics
 
+    @property
+    def composition_ready(self) -> bool:
+        return not self._composition_diagnostics
+
     def region_widget(self, region_id: str) -> QWidget | None:
         return self._region_widgets.get(region_id)
 
