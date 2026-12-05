@@ -12262,3 +12262,7 @@ Verification boundary:
 - No tests, imports, CI, Qt GUI, insertion preview, 0/90/180/270 degree terminal
   alignment, cancellation/failure recovery, undo/redo or project save/reopen
   were run. Issue #1483 remains OPEN pending those acceptance checks.
+
+- Added focused handoff regression coverage for live CreationDraft orientations
+  0°, 90°, 180° and 270°, including rejection of non-finite orientation before
+  ToolManager starts an insertion interaction. Source and test remain unexecuted.
