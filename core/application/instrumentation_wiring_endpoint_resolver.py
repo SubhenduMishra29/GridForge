@@ -284,13 +284,38 @@ def _resolve_physical_path(
         return "UNRESOLVED", ("Signal has no supported physical cable-core or panel-wire route.",), ()
 
     terminal_points = {item.id: item for item in inventory.terminal_points}
+    route_point_ids = {
+        identity[2]
+        for _carrier_id, path in carrier_paths
+        for identity in path
+        if identity[2] is not None
+    }
     for accessory in inventory.terminal_accessories:
-        if (
-            accessory.state is not TerminalAccessoryState.CLOSED
-            or accessory.kind not in _SIGNAL_CONTINUITY_ACCESSORY_KINDS
-        ):
-            # Earth links and unclassified accessories are not series signal
-            # continuity. Only declared, closed, signal-path link types bridge.
+        if accessory.kind not in _SIGNAL_CONTINUITY_ACCESSORY_KINDS:
+            # Earth links, screen/drain/armour bonds and unclassified
+            # accessories are not series signal continuity.
+            continue
+        if not route_point_ids.intersection(accessory.terminal_point_ids):
+            continue
+        if accessory.state is TerminalAccessoryState.UNKNOWN:
+            diagnostics.append(
+                f"Signal route intersects terminal accessory {accessory.id!r} with UNKNOWN state; continuity is unverified."
+            )
+            continue
+        if accessory.state is TerminalAccessoryState.OPEN:
+            diagnostics.append(
+                f"Signal route intersects OPEN terminal accessory {accessory.id!r}; the series path is interrupted."
+            )
+            continue
+        if accessory.state is TerminalAccessoryState.REMOVED:
+            diagnostics.append(
+                f"Signal route references REMOVED terminal accessory {accessory.id!r}; its former bridge is not conductive."
+            )
+            continue
+        if accessory.state is not TerminalAccessoryState.CLOSED:
+            diagnostics.append(
+                f"Signal route accessory {accessory.id!r} has unsupported state {accessory.state!r}."
+            )
             continue
         for first_id, second_id in accessory.active_conductive_pairs:
             first_point = terminal_points.get(first_id)
