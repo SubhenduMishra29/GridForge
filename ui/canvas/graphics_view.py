@@ -832,23 +832,49 @@ class GraphicsView(QGraphicsView):
             "primary_conductor_role_b": str(role_b.currentData()),
         }
 
+    def _palette_insertion_tool_id(self) -> str:
+        """Select the insertion interaction from the explicit palette equipment intent."""
+        equipment_type = str(self._palette_drag_equipment_type or "").strip().lower()
+        return (
+            "branch-replacement"
+            if equipment_type in {"line", "cable"}
+            else "electrical-insertion"
+        )
+
+    @staticmethod
+    def _palette_insertion_hit_matches(
+        hit: Any,
+        candidate: Any,
+        *,
+        branch_replacement: bool,
+    ) -> bool:
+        """Fence a replacement preview to the exact typed connection identity."""
+        if getattr(getattr(hit, "kind", None), "value", None) != "simple_wire_segment":
+            return True
+        if branch_replacement:
+            expected = getattr(hit, "draft_connection_id", None)
+            actual = candidate.get("draft_connection_id") if isinstance(candidate, dict) else None
+        else:
+            expected = getattr(hit, "core_connection_id", None)
+            actual = candidate.get("connection_id") if isinstance(candidate, dict) else None
+        return bool(expected and actual and str(actual) == str(expected))
+
     def _begin_palette_insertion(self, event: Any) -> bool:
         semantic = self._adapt_palette_event(event)
-        if semantic is None:
+        if semantic is None or not bool(getattr(semantic, "insertion_intent", False)):
             return False
         hit = semantic.hit_target
         # Resolve against the full 15-pixel viewport corridor. The semantic
-        # point hit may be empty when the pointer is close to, but not directly
-        # on, the routed wire.
+        # point hit may be empty when the pointer is close to the routed wire.
         creation_context = self.tool_manager.creation_context
         if not creation_context.active:
             return False
         draft = creation_context.require_draft()
         contract = INSERTION_CONTRACTS.get(self._palette_drag_equipment_type)
         shunt_primary = contract is not None and contract.insertion_mode == "SHUNT_PRIMARY"
-        if shunt_primary and not bool(getattr(semantic, "insertion_intent", False)):
-            return False
-        insertion_tool = self.tool_manager.get_tool("electrical-insertion")
+        tool_id = self._palette_insertion_tool_id()
+        branch_replacement = tool_id == "branch-replacement"
+        insertion_tool = self.tool_manager.get_tool(tool_id)
         parameters = dict(draft.snapshot_values())
         orientation = float(draft.orientation)
         try:
@@ -860,12 +886,8 @@ class GraphicsView(QGraphicsView):
             candidate = insertion_tool.insertion_target(semantic)
             if candidate is None:
                 return False
-            hit_connection_id = getattr(hit, "core_connection_id", None)
-            if (
-                not shunt_primary
-                and getattr(getattr(hit, "kind", None), "value", None) == "simple_wire_segment"
-                and hit_connection_id
-                and str(candidate.get("connection_id", "")) != str(hit_connection_id)
+            if not self._palette_insertion_hit_matches(
+                hit, candidate, branch_replacement=branch_replacement
             ):
                 return False
             primary_configuration: dict[str, str] = {}
