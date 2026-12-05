@@ -518,6 +518,24 @@ class DraftNetwork:
                 f"{connection.connection_id}: a Simple Wire cannot connect two terminals on the same equipment."
             )
 
+        # Equipment terminals are single-connection endpoints in Core.
+        # Bus attachments and Junctions are shared topology vertices, so only
+        # terminal identities are subject to this occupancy rule. During a
+        # reconnect, ignore the connection being replaced but reject a target
+        # already owned by any other draft wire.
+        for endpoint in (connection.source, connection.target):
+            if not endpoint.is_terminal:
+                continue
+            for existing_connection in self._connections.values():
+                if existing_connection.connection_id == replacing_connection_id:
+                    continue
+                if endpoint in (existing_connection.source, existing_connection.target):
+                    raise ValueError(
+                        f"{connection.connection_id}: terminal endpoint {endpoint!r} "
+                        f"already participates in draft connection "
+                        f"{existing_connection.connection_id!r}."
+                    )
+
         # Reuse the canonical Core electrical-domain policy during draft
         # preflight; never wait until commit to reject measurement-secondary
         # terminals or other incompatible Simple Wire endpoint pairs.
