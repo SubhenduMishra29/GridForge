@@ -1272,10 +1272,20 @@ class GraphicsView(QGraphicsView):
         chosen = menu.exec(event.globalPos())
         if chosen is select_action and selection is not None:
             selection.select_single(target_identity, domain=selection_domain)
+            state = getattr(self.sld_controller, "state", None)
+            if target_kind == "connection" and callable(getattr(state, "select_connection", None)):
+                state.select_connection(target_identity)
+            elif target_kind == "equipment" and callable(getattr(state, "select_node", None)):
+                state.select_node(target_identity)
             event.accept()
             return
         if chosen is delete_action and selection is not None:
             selection.select_single(target_identity, domain=selection_domain)
+            state = getattr(self.sld_controller, "state", None)
+            if target_kind == "connection" and callable(getattr(state, "select_connection", None)):
+                state.select_connection(target_identity)
+            elif target_kind == "equipment" and callable(getattr(state, "select_node", None)):
+                state.select_node(target_identity)
             answer = QMessageBox.question(
                 self,
                 "Delete SLD selection",
@@ -1285,7 +1295,9 @@ class GraphicsView(QGraphicsView):
             )
             if answer == QMessageBox.StandardButton.Yes:
                 try:
-                    self.sld_controller.delete_selection()
+                    deleted = self.sld_controller.delete_selection()
+                    if deleted:
+                        selection.clear()
                 except (KeyError, RuntimeError, TypeError, ValueError) as exc:
                     reporter = getattr(self.controller, "show_status_message", None)
                     if callable(reporter):
