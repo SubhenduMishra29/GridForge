@@ -485,6 +485,10 @@ class CommitNetworkHandler:
                 "CommitNetworkCommand draft_network does not match "
                 "the current active DraftNetwork snapshot; differing fields: "
                 + ", ".join(differing_fields)
+                + f"; captured equipment IDs={tuple(item.draft_id for item in snapshot.equipment)!r}"
+                + f"; active equipment IDs={tuple(item.draft_id for item in active_draft.equipment)!r}"
+                + f"; captured connection IDs={tuple(item.connection_id for item in snapshot.connections)!r}"
+                + f"; active connection IDs={tuple(item.connection_id for item in active_draft.connections)!r}"
             )
         if not snapshot.equipment and not snapshot.connections:
             raise ValueError(
