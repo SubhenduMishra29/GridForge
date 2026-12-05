@@ -12299,3 +12299,32 @@ Verification boundary:
 - No tests, imports, CI, Qt GUI, cancellation/failure recovery, undo/redo or
   save/reopen acceptance were run. Issue #1483 remains open pending runtime
   engineering acceptance.
+
+
+======================================================================
+GridForge V2 — Navigable DraftNetwork required-terminal commit diagnostics
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: main
+Source PR: #1522
+Issue: #1486
+
+Correction:
+- Required-terminal preflight findings now retain stable DraftNetwork
+  equipment identity and terminal role instead of plain display strings.
+- Properties Inspector presents each finding as a selectable diagnostic.
+- Navigation emits the exact DraftEndpointMarkerItem identity
+  (draft_id, "DRAFT_TERMINAL", terminal_role) through the terminal selection
+  domain; committed Core terminal identity is not reused.
+- Ambiguous or missing navigation identity is non-navigable and reports why.
+- Commit remains disabled while required-terminal cardinality blockers exist.
+
+Verification boundary:
+- Production source, focused regression source and this register entry
+  fetched back from authoritative main.
+- No tests, imports, CI, Qt GUI, canvas focus/scroll, stale-target, Application
+  preflight, rollback, undo/redo or save/reopen acceptance were run.
+- Application-only diagnostics remain text-only; a unified structured
+  diagnostic contract and full error taxonomy are still outstanding.
+- Issue #1486 remains open pending runtime and full diagnostic acceptance.
+======================================================================
