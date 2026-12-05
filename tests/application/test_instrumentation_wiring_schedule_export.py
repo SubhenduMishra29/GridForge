@@ -1,0 +1,69 @@
+import csv
+import io
+
+from core.application.instrumentation_wiring_schedule_export import (
+    export_instrumentation_wiring_schedules,
+)
+from core.application.read_models import InstrumentationWiringSchedulesReadModel
+
+
+def test_export_writes_all_schedules_with_stable_headers_even_when_empty():
+    schedules = InstrumentationWiringSchedulesReadModel(
+        project_id="project-1",
+        activation_generation=4,
+    )
+
+    exports = export_instrumentation_wiring_schedules(schedules)
+
+    assert set(exports) == {
+        "cable_schedule.csv",
+        "core_schedule.csv",
+        "terminal_block_schedule.csv",
+        "ct_secondary_circuit_schedule.csv",
+        "voltage_transformer_secondary_schedule.csv",
+        "interconnection_schedule.csv",
+        "point_to_point_schedule.csv",
+        "instrument_loop_schedule.csv",
+    }
+    for filename, document in exports.items():
+        rows = list(csv.DictReader(io.StringIO(document)))
+        assert rows == []
+        assert document.startswith("project_id,activation_generation,")
+
+
+def test_export_preserves_nested_routes_and_unresolved_diagnostics():
+    schedules = InstrumentationWiringSchedulesReadModel(
+        project_id="project-2",
+        activation_generation=9,
+        ct_secondary_circuit_schedule=(
+            {
+                "circuit_id": "CTSEC-1",
+                "ct_id": "CT-1",
+                "phase": "A",
+                "secondary_state": "OPEN",
+                "s1_route": ({"carrier_id": "CORE-1", "carrier_kind": "CABLE_CORE"},),
+                "s2_route": (),
+                "shorting_link": {"accessory_id": "LINK-1", "state": "CLOSED"},
+            },
+        ),
+        instrument_loop_schedule=(
+            {
+                "signal_id": "SIG-1",
+                "signal_tag": "I_A",
+                "resolution_status": "UNRESOLVED",
+                "diagnostics": ("NO_ACTIVE_SINK", "AMBIGUOUS_ROUTE"),
+            },
+        ),
+    )
+
+    exports = export_instrumentation_wiring_schedules(schedules)
+    ct_rows = list(csv.DictReader(io.StringIO(exports["ct_secondary_circuit_schedule.csv"])))
+    loop_rows = list(csv.DictReader(io.StringIO(exports["instrument_loop_schedule.csv"])))
+
+    assert ct_rows[0]["project_id"] == "project-2"
+    assert ct_rows[0]["activation_generation"] == "9"
+    assert '"carrier_id":"CORE-1"' in ct_rows[0]["s1_route"]
+    assert '"accessory_id":"LINK-1"' in ct_rows[0]["shorting_link"]
+    assert loop_rows[0]["resolution_status"] == "UNRESOLVED"
+    assert "NO_ACTIVE_SINK" in loop_rows[0]["diagnostics"]
+    assert "AMBIGUOUS_ROUTE" in loop_rows[0]["diagnostics"]
