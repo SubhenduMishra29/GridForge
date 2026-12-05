@@ -142,3 +142,34 @@ def test_branch_replacement_rejects_non_finite_orientation(orientation):
             },
             orientation=orientation,
         )
+
+
+
+@pytest.mark.parametrize(
+    ("orientation", "expected_from", "expected_to"),
+    [
+        (0.0, (90.0, 200.0), (110.0, 200.0)),
+        (90.0, (100.0, 190.0), (100.0, 210.0)),
+        (180.0, (110.0, 200.0), (90.0, 200.0)),
+        (270.0, (100.0, 210.0), (100.0, 190.0)),
+    ],
+)
+def test_branch_terminal_anchors_follow_symbol_rotation(
+    monkeypatch, orientation, expected_from, expected_to
+):
+    class Definition:
+        @staticmethod
+        def has_terminal_anchor(role):
+            return role in {"FROM", "TO"}
+
+        @staticmethod
+        def get_terminal_anchor(role):
+            return {"FROM": (-10.0, 0.0), "TO": (10.0, 0.0)}[role]
+
+    tool = make_tool()
+    tool._orientation = orientation
+    monkeypatch.setattr(tool, "_symbol_definition", lambda: Definition())
+
+    anchors = tool._branch_terminal_anchors((100.0, 200.0))
+
+    assert anchors == {"FROM": expected_from, "TO": expected_to}
