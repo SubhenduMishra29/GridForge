@@ -1,3 +1,39 @@
+GridForge V2 — Cross-workspace diagnostics region composition
+Date: 2026-12-05
+Audit: madhuri196mishra-cpu/GridForge#79 (implementation-gap audit)
+Branch: feat/audit-79-sld-first-use-workspace
+
+Correction:
+- Give Control, Protection and Study stable Diagnostics and Status region
+  identities even when optional widgets have not yet been injected.
+- Keep unbound diagnostics/status placeholders hidden instead of presenting
+  static labels as completed engineering facilities.
+- Reveal a region when ControlSurfaceHost injects its actual widget.
+- Compose a separate MessagesPanelWidget instance into each workspace;
+  never reparent one QWidget across simultaneously mounted editors.
+- Fan out the same Application event-message and validation projections to
+  each workspace diagnostics panel. Routed action failures and SLD render
+  diagnostics are also mirrored to all four panels.
+- Preserve the existing SLD Messages panel and canonical projection sources;
+  no duplicate diagnostics state or Core/Application authority is introduced.
+- Add editor-region regression coverage for Control, Protection and Study.
+
+Remaining:
+- Protection and Study still require meaningful status providers; Control
+  retains its ControlStatusBar. Diagnostics severity/navigation/acknowledge
+  workflows, searchable command entry/Help, contextual SLD actions, panel
+  presets, and remaining audit #79 requirements are not complete.
+- Packaged GUI acceptance across SLD, Control, Protection and Study remains
+  outstanding. Keep PR draft and audit issue open until implementation and
+  runtime acceptance are complete.
+
+Verification:
+- Source/test/register changes committed and fetched back for static review.
+- Tests added but not executed. No imports, CI, Qt runtime, packaged launch,
+  GUI walkthrough or screenshots were performed.
+
+======================================================================
+
 GridForge V2 — CT phase/channel isolation with internal CBCT exception
 Date: 2026-12-04
 Issue: #839
