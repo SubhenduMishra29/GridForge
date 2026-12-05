@@ -12557,3 +12557,24 @@ Verification boundary:
 - Source fetch-back/static inspection only. No tests, imports, CI, Qt runtime,
   GUI route editing, persistence or save/reopen acceptance executed.
 - PR #1528 remains draft/open and issue #79 remains open.
+
+
+GridForge V2 — Audit #79 DraftNetwork route metadata projection correction
+Date: 2026-12-05
+Issue: #79; PR #1528
+
+- DraftConnection.route is a mapping containing points/routing_mode/ownership.
+  SLDGraphicsItemFactory now projects those fields explicitly instead of
+  passing the mapping itself as an iterable of coordinates.
+- Core SLD route rendering preserves SLDRoute.routing_mode into
+  SLDConnectionItem. Direct, orthogonal and manual modes are represented
+  explicitly; direct mode cannot acquire intermediate bends.
+- Bend insertion, movement and deletion require engineer-owned route geometry.
+  Requests carry route mode and resolved source/target scene anchors.
+- SLDRouteEditController validates complete source-to-target geometry before
+  accepting orthogonal Core, DraftNetwork and physical instrumentation edits.
+
+Verification boundary:
+- Static source fetch-back only; no imports, tests, CI, Qt runtime, GUI,
+  persistence or save/reopen acceptance.
+- PR #1528 remains draft/open; issue #79 remains open.
