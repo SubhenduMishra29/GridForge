@@ -12948,3 +12948,26 @@ Verification boundary:
   engineering acceptance executed. PR #1554 remains draft; issue #1203 remains
   open.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Cross-platform export filename hardening
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Issue: #1203
+
+Correction:
+- Export preflight now rejects both POSIX and Windows path separators,
+  drive-qualified names, dot path components and NUL characters independent
+  of the host OS.
+- Filename collision checks are case-insensitive to prevent two output names
+  from colliding on case-insensitive filesystems.
+- Added tests for traversal, Windows-style paths, drive-qualified names, NUL
+  bytes and case-only duplicate filenames.
+
+Verification boundary:
+- Sources fetched back and inspected; tests authored but not executed.
+  No Windows or POSIX runtime/filesystem test performed. PR #1554 remains
+  draft; issue #1203 remains open.
+======================================================================
