@@ -36,6 +36,7 @@ from .draft.collection import DraftNetworkCollection
 from .draft.study_snapshot import DraftStudyNetworkBuilder
 from .commands.insertion_commands import INSERT_EQUIPMENT_INTO_CONNECTION, ATTACH_VOLTAGE_INSTRUMENT_SHUNT
 from .commands.instrumentation_wiring_commands import SET_INSTRUMENTATION_WIRING_INVENTORY
+from .commands.instrumentation_wiring_commands import SetControlSignalEndpointBindingCommand
 from .commands.control_commands import (
     ADD_CONTROL_COMPONENT, REMOVE_CONTROL_COMPONENT,
     CONNECT_CONTROL_SIGNALS, DISCONNECT_CONTROL_SIGNALS,
@@ -43,6 +44,7 @@ from .commands.control_commands import (
     ADD_LOGIC_DEPENDENCY, REMOVE_LOGIC_DEPENDENCY,
     ADD_CONTROL_ACTION_BINDING, REMOVE_CONTROL_ACTION_BINDING, ADD_CONTROL_INTERLOCK, REMOVE_CONTROL_INTERLOCK,
     ADD_DYNAMIC_CONTROL_ASSOCIATION, REMOVE_DYNAMIC_CONTROL_ASSOCIATION,
+    SetControlSignalMapping,
 )
 from .dynamic_control_cycle import DynamicControlCycleResult, DynamicControlCycleService
 from core.control.dynamic.runtime import DynamicControlRuntime, GlobalStateLayout
@@ -5748,6 +5750,22 @@ class Application:
             service = self._active_instrumentation_wiring_service()
             command = service.create_add_record_command(
                 record, tag_policy_inventory=tag_policy_inventory,
+            )
+            return self.execute(command)
+
+    def add_control_signal_endpoint_binding(
+        self, mapping: ControlSignalMapping, endpoint_record: Any
+    ) -> ApplicationResult:
+        """Atomically commit a Control measurement mapping and its physical endpoint."""
+        if not isinstance(mapping, ControlSignalMapping):
+            raise TypeError("mapping must be a ControlSignalMapping.")
+        with self._execution_lock:
+            service = self._active_instrumentation_wiring_service()
+            mapping_command = SetControlSignalMapping(mapping=mapping.to_dict())
+            endpoint_command = service.create_add_record_command(endpoint_record)
+            command = SetControlSignalEndpointBindingCommand(
+                mapping_command=mapping_command,
+                endpoint_command=endpoint_command,
             )
             return self.execute(command)
 
