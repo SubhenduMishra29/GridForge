@@ -7,4 +7,17 @@ from .network import DraftConnection, DraftEndpointReference, DraftEquipment, Dr
 from .collection import DraftNetworkCollection
 from .handlers import CommitNetworkHandler, DraftCommandHandlers
 from .study_snapshot import DraftStudyNetworkBuilder, DraftStudySnapshotError
-__all__=["DraftEndpointReference","DraftConnection","DraftEquipment","DraftNetwork","DraftNetworkCollection","CommitNetworkHandler","DraftCommandHandlers","DraftStudyNetworkBuilder","DraftStudySnapshotError"]
+from .diagnostics import DraftValidationDiagnostic
+
+__all__ = [
+    "DraftEndpointReference",
+    "DraftConnection",
+    "DraftEquipment",
+    "DraftNetwork",
+    "DraftNetworkCollection",
+    "DraftValidationDiagnostic",
+    "CommitNetworkHandler",
+    "DraftCommandHandlers",
+    "DraftStudyNetworkBuilder",
+    "DraftStudySnapshotError",
+]
