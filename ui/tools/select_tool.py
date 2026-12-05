@@ -281,6 +281,8 @@ class SelectTool(ToolBase):
                     self._selected_route_bend = (
                         self._route_edit_item, self._route_edit_bend_index
                     )
+            except (IndexError, RuntimeError, TypeError, ValueError) as exc:
+                self.controller.show_status_message(f"Route edit rejected: {exc}")
             finally:
                 # Route-edit interaction state is transient even when the
                 # Application rejects the proposed presentation command.
