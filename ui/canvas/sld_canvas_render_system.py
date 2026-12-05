@@ -1139,7 +1139,13 @@ class SLDCanvasRenderSystem:
                 item.setZValue(self._layer_z(connection.layer_order, self.CONNECTION_Z_VALUE))
                 item.setOpacity(float(connection.layer_opacity))
                 item.setVisible(bool(connection.layer_visible))
-                item.set_visual_route(source, target, route_points, ownership=connection.route.ownership)
+                item.set_visual_route(
+                    source,
+                    target,
+                    route_points,
+                    ownership=connection.route.ownership,
+                    routing_mode=connection.route.routing_mode,
+                )
                 self._bind_route_edit_item(item)
                 if callable(getattr(item, "set_visual_state", None)):
                     item.set_visual_state(VisualState.NORMAL)
