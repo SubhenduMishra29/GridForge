@@ -25,7 +25,7 @@ def normalize_tool_id(tool_id: str) -> str:
 GENERIC_TOOL_GLYPHS: Mapping[str, str] = {
     "select": "↖", "move": "✥", "pan": "✋", "wire": "⌁", "orthogonal-routing": "⌁",
     "snap": "⊙", "delete": "×", "zoom_in": "+", "zoom_out": "−", "fit": "□",
-    "electrical-insertion": "EI", "connect_measurement": "CM",
+    "electrical-insertion": "EI", "branch-replacement": "BR", "connect_measurement": "CM",
     "inspect": "I", "diagnostics": "!", "run": "▶", "run_study": "▶",
     "inspect_result": "IR", "compare_results": "⇄", "cancel": "×",
     "compare": "⇄", "plot": "∿", "filter": "▽", "export": "↓",
