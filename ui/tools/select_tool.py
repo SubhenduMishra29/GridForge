@@ -222,6 +222,10 @@ class SelectTool(ToolBase):
             self._distance(self._pressed_scene_position, current) >= self._drag_tolerance
         )
 
+        if self._pressed_mutation_blocked is None and self._dragging:
+            current_lock = self._locked_layer_for_hit(self._pressed_hit)
+            if current_lock is not None:
+                self._pressed_mutation_blocked = current_lock
         if self._pressed_mutation_blocked is not None:
             if self._dragging:
                 self._report_locked_mutation_once()
@@ -243,6 +247,11 @@ class SelectTool(ToolBase):
             and self._terminal_block_drag_item is not None
             and self._terminal_block_drag_origin is not None
         ):
+            current_lock = self._locked_layer_for_hit(self._pressed_hit)
+            if current_lock is not None:
+                self._pressed_mutation_blocked = current_lock
+                self._report_locked_mutation_once()
+                return True
             origin_x, origin_y = self._terminal_block_drag_origin
             start_x, start_y = self._pressed_scene_position
             self._terminal_block_drag_item.setPos(
@@ -275,6 +284,8 @@ class SelectTool(ToolBase):
             self._clear_pointer_state()
             return False
         end = self._xy(self._event_scene_position(event))
+        if self._pressed_mutation_blocked is None and self._dragging:
+            self._pressed_mutation_blocked = self._locked_layer_for_hit(self._pressed_hit)
         if self._pressed_mutation_blocked is not None:
             if self._dragging:
                 self._report_locked_mutation_once()
@@ -1281,10 +1292,20 @@ class SelectTool(ToolBase):
                     str(hit.object_id),
                 )
         if hit.kind in {CanvasHitKind.CONNECTION, CanvasHitKind.SIMPLE_WIRE_SEGMENT}:
-            identity = hit.core_connection_id or hit.draft_connection_id
+            identity = (
+                hit.core_connection_id or hit.draft_connection_id
+                or hit.presentation_id or hit.object_id
+            )
             return self._locked_layer_for_connection(str(identity)) if identity is not None else None
-        if hit.kind in {CanvasHitKind.NODE, CanvasHitKind.TERMINAL} and hit.object_id is not None:
-            return self._locked_layer_for_node(str(hit.object_id))
+        if hit.kind == CanvasHitKind.TERMINAL and hit.terminal_kind in {
+            "equipment_terminal", "draft_equipment_terminal", "draft_bus_attachment",
+        }:
+            return (
+                self._locked_layer_for_node(str(hit.equipment_id))
+                if hit.equipment_id is not None else None
+            )
+        if hit.kind in {CanvasHitKind.NODE, CanvasHitKind.TERMINAL} and isinstance(hit.object_id, str):
+            return self._locked_layer_for_node(hit.object_id)
         return None
 
     def _locked_layer_for_transform_selection(self) -> tuple[str, str] | None:
