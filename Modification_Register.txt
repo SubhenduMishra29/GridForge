@@ -12374,3 +12374,44 @@ Verification boundary:
   was performed in this pass.
 - No CI workflow was changed or run.
 ======================================================================
+
+======================================================================
+GridForge V2 — MeasurementChannel signal and physical carrier authoring
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: work/1203-signal-carrier-authoring-reconciled
+Source PR: #1386 (reconciled as a focused current-main implementation tranche)
+Issue: #1203
+
+Implementation:
+- Added SLD terminal-block Properties authoring to create a logical
+  SignalDefinition only from one explicitly configured MeasurementChannel.
+- Requires canonical source equipment and terminal identity; unsupported
+  MeasurementChannel signal types fail closed.
+- Preserves the configured phase and engineering unit without duplicating
+  CT/PT ratio transformations or applying implicit unit conversions.
+- Allocates SIGNAL tags through the active project's tag policy and submits
+  the tag-policy candidate with the signal record through the Application
+  command boundary.
+- Added explicit SignalCarrierBinding authoring to an existing active
+  CableCore or PanelWire using stable IDs and an explicit direction.
+- Retained the current-main terminal-point, cable/core route, panel-wire
+  route, carrier revision/removal and receiver-reconciliation workflows.
+- No direct Core mutation, parallel signal registry, or inferred
+  physical/logical relationship was introduced.
+
+Outstanding:
+- Exact SignalEndpointBinding authoring to selected Control/Protection
+  consumer inputs and physical sink terminals.
+- Complete multi-hop instrument-to-terminal-block-to-panel-to-relay/PLC
+  route lifecycle and cross-canvas trace/highlight.
+- Save/reopen, GUI interaction, schedules/export and engineering sign-off.
+- Issue #1203 remains OPEN; this tranche is not milestone completion.
+
+Verification boundary:
+- Reconciled against current authoritative main and committed the focused
+  UI authoring tranche to a new branch based on main.
+- Source fetch-back and patch-anchor checks only. No tests, imports,
+  compilation, Qt runtime, GUI, undo/redo or save/reopen execution performed.
+- No CI workflow was changed or run.
+======================================================================
