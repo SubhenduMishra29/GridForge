@@ -5778,18 +5778,21 @@ class Application:
         with self._execution_lock:
             service = self._active_instrumentation_wiring_service()
             inventory = service.read_model()
-            matches = tuple(item for item in inventory.endpoint_bindings if item.id == binding_id)
+            matches = tuple(
+                item for item in inventory.endpoint_bindings
+                if item.get("id") == binding_id
+            )
             if len(matches) != 1:
                 raise KeyError(f"Control endpoint binding {binding_id!r} does not exist uniquely.")
             endpoint_record = matches[0]
-            endpoint = endpoint_record.endpoint
-            if endpoint.kind is not SignalEndpointKind.CONTROL_INPUT:
+            endpoint = endpoint_record.get("endpoint", {})
+            if endpoint.get("kind") != SignalEndpointKind.CONTROL_INPUT.value:
                 raise ValueError("This operation only removes Control input endpoint bindings.")
             current_mapping = self.control_signal_mapping or ControlSignalMapping()
             destination = ControlSignalDestination(
-                control_id=endpoint.owner_id,
-                component_id=endpoint.endpoint_id,
-                input_name=endpoint.port,
+                control_id=str(endpoint.get("owner_id", "")),
+                component_id=str(endpoint.get("endpoint_id", "")),
+                input_name=str(endpoint.get("port", "")),
             )
             mapping_matches = tuple(
                 item for item in current_mapping.bindings
