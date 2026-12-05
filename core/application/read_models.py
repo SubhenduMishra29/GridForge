@@ -1168,6 +1168,7 @@ class InstrumentationWiringSchedulesReadModel:
     instrument_loop_schedule: tuple[Mapping[str, Any], ...] = ()
     interconnection_list: tuple[Mapping[str, Any], ...] = ()
     point_to_point_list: tuple[Mapping[str, Any], ...] = ()
+    ct_secondary_circuit_schedule: tuple[Mapping[str, Any], ...] = ()
     voltage_transformer_secondary_schedule: tuple[Mapping[str, Any], ...] = ()
 
     def __post_init__(self) -> None:
@@ -1178,7 +1179,8 @@ class InstrumentationWiringSchedulesReadModel:
         for name in (
             "cable_schedule", "core_schedule", "terminal_plan",
             "instrument_loop_schedule", "interconnection_list",
-            "point_to_point_list", "voltage_transformer_secondary_schedule",
+            "point_to_point_list", "ct_secondary_circuit_schedule",
+            "voltage_transformer_secondary_schedule",
         ):
             values = tuple(getattr(self, name))
             if any(not isinstance(item, Mapping) for item in values):
