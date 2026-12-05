@@ -366,6 +366,8 @@ class SLDConnectionItem(QGraphicsPathItem):
                 "carrier_id": carrier_id,
                 "segment_index": segment_index,
             })
+            if not points:
+                request["clear_route"] = True
         if is_draft:
             request["draft_connection_id"] = self._presentation_id
         self.route_edit_requested.emit(request)
