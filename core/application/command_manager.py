@@ -146,6 +146,7 @@ class CommandManager:
         self._recovery_snapshot_provider: RecoverySnapshotProvider | None = None
         self._recovery_directory: Path | None = None
         self._recovery_record: Mapping[str, Any] | None = None
+        self._history_scope_provider: Callable[[Command | None], Mapping[str, Any]] | None = None
 
     # ========================================================
     # PROPERTIES
@@ -201,6 +202,44 @@ class CommandManager:
         self._recovery_directory = (
             None if recovery_directory is None else Path(recovery_directory).expanduser()
         )
+
+    def set_history_scope_provider(
+        self,
+        provider: Callable[[Command | None], Mapping[str, Any]] | None,
+    ) -> None:
+        """Install the Application-owned immutable command history scope resolver."""
+        if provider is not None and not callable(provider):
+            raise TypeError("history scope provider must be callable or None.")
+        self._history_scope_provider = provider
+
+    def _history_scope(self, command: Command | None = None) -> dict[str, Any]:
+        scope = (
+            dict(self._history_scope_provider(command))
+            if self._history_scope_provider is not None
+            else {}
+        )
+        kind = str(scope.get("scope_kind", "project"))
+        project_id = scope.get("project_id")
+        generation = int(scope.get("activation_generation", 0))
+        document_id = scope.get("document_id")
+        if kind not in {"project", "document"}:
+            raise ValueError("History scope_kind must be 'project' or 'document'.")
+        if not isinstance(project_id, str) or not project_id.strip():
+            project_id = "legacy"
+        if kind == "document" and (not isinstance(document_id, str) or not document_id.strip()):
+            raise RuntimeError("Document-scoped history requires a persistent document_id.")
+        scope_key = (
+            f"document:{project_id}:{generation}:{document_id}"
+            if kind == "document"
+            else f"project:{project_id}:{generation}"
+        )
+        return {
+            "scope_key": scope_key,
+            "scope_kind": kind,
+            "project_id": project_id,
+            "activation_generation": generation,
+            "document_id": document_id if kind == "document" else None,
+        }
 
     def set_pre_commit_hook(self, hook: PreCommitHook | None) -> None:
         """Install the Application-owned coordinated mutation hook."""
@@ -564,6 +603,7 @@ class CommandManager:
                 result=result,
                 undo_journal=undo_journal,
                 clear_redo=clear_redo,
+                history_scope=self._history_scope(command),
             )
 
         except BaseException as exc:
@@ -610,6 +650,7 @@ class CommandManager:
         result: ApplicationResult[Any],
         undo_journal: UndoJournal,
         clear_redo: bool,
+        history_scope: Mapping[str, Any] | None = None,
     ) -> CommandRecord:
         """
         Record a successfully committed command.
@@ -627,6 +668,7 @@ class CommandManager:
             description=description,
             undo_operations=undo_journal,
             clear_redo=clear_redo,
+            **dict(history_scope or self._history_scope(command)),
         )
 
     # ========================================================
@@ -635,6 +677,7 @@ class CommandManager:
 
     def undo(
         self,
+        scope_key: str | None = None,
     ) -> ApplicationResult[Any] | None:
         """
         Undo the most recent reversible command.
@@ -644,7 +687,7 @@ class CommandManager:
         """
 
         self._require_healthy()
-        record = self._history.peek_undo()
+        record = self._history.peek_undo(scope_key=scope_key)
 
         if record is None:
             return None
@@ -663,7 +706,7 @@ class CommandManager:
                 },
             )
 
-        record = self._history.pop_undo()
+        record = self._history.pop_undo(scope_key=scope_key)
 
         if record is None:
             error = ExecutionError(
@@ -797,6 +840,7 @@ class CommandManager:
 
     def redo(
         self,
+        scope_key: str | None = None,
     ) -> ApplicationResult[Any] | None:
         """
         Redo the most recent command.
@@ -807,12 +851,24 @@ class CommandManager:
         """
 
         self._require_healthy()
-        record = self._history.pop_redo()
+        record = self._history.pop_redo(scope_key=scope_key)
 
         if record is None:
             return None
 
         try:
+            current_scope = self._history_scope(record.command)
+            if current_scope["scope_key"] != record.scope_key:
+                raise ExecutionError(
+                    code="HISTORY_SCOPE_STALE",
+                    message="Redo record belongs to a different or retired project/document activation scope.",
+                    details={
+                        "record_scope": record.scope_key,
+                        "active_scope": current_scope["scope_key"],
+                        "command_type": record.command_type,
+                        "command_id": record.command_id,
+                    },
+                )
             return self._execute_command(
                 record.command,
                 clear_redo=False,
@@ -901,31 +957,31 @@ class CommandManager:
     # HISTORY STATE
     # ========================================================
 
-    def can_undo(self) -> bool:
+    def can_undo(self, scope_key: str | None = None) -> bool:
         """Return whether an undo operation is available."""
 
         return (
             self._integrity_state == "CLEAN"
-            and self._history.can_undo()
+            and self._history.can_undo(scope_key=scope_key)
         )
 
-    def can_redo(self) -> bool:
+    def can_redo(self, scope_key: str | None = None) -> bool:
         """Return whether a redo operation is available."""
 
         return (
             self._integrity_state == "CLEAN"
-            and self._history.can_redo()
+            and self._history.can_redo(scope_key=scope_key)
         )
 
-    def undo_count(self) -> int:
+    def undo_count(self, scope_key: str | None = None) -> int:
         """Return the number of undo records."""
 
-        return self._history.undo_count()
+        return len(self._history.undo_commands(scope_key=scope_key))
 
-    def redo_count(self) -> int:
+    def redo_count(self, scope_key: str | None = None) -> int:
         """Return the number of redo records."""
 
-        return self._history.redo_count()
+        return len(self._history.redo_commands(scope_key=scope_key))
 
     def clear_history(self) -> None:
         """Clear undo and redo history, failing closed if clearing is interrupted."""
@@ -941,17 +997,19 @@ class CommandManager:
 
     def undo_commands(
         self,
+        scope_key: str | None = None,
     ) -> tuple[CommandRecord, ...]:
         """Return an immutable undo-history snapshot."""
 
-        return self._history.undo_commands()
+        return self._history.undo_commands(scope_key=scope_key)
 
     def redo_commands(
         self,
+        scope_key: str | None = None,
     ) -> tuple[CommandRecord, ...]:
         """Return an immutable redo-history snapshot."""
 
-        return self._history.redo_commands()
+        return self._history.redo_commands(scope_key=scope_key)
 
     # ========================================================
     # VALIDATION
