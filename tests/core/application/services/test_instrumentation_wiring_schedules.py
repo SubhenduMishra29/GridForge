@@ -2,6 +2,7 @@ from core.application.services.instrumentation_wiring_schedules import (
     build_cable_core_schedule,
     build_panel_wire_schedule,
     build_signal_loop_schedule,
+    build_terminal_accessory_schedule,
 )
 from core.model.instrument_wiring import (
     CableAssembly,
@@ -13,6 +14,11 @@ from core.model.instrument_wiring import (
     SignalCarrierBinding,
     SignalDefinition,
     SignalKind,
+    TerminalAccessory,
+    TerminalAccessoryKind,
+    TerminalAccessoryState,
+    TerminalBlock,
+    TerminalPoint,
     WiringConductorRole,
     WiringTerminalReference,
 )
@@ -152,3 +158,72 @@ def test_signal_loop_schedule_reports_only_current_hops_after_route_revision():
     row = build_signal_loop_schedule(revised)[0]
     assert row.hop_ids == ("hop-current",)
     assert row.physical_route_status == "MAPPED"
+
+
+def test_terminal_accessory_schedule_preserves_declared_state_and_terminal_lifecycle():
+    block = TerminalBlock(
+        id="tb-schedule", tag="TB-SCHEDULE", panel_id="PANEL-1",
+        location="MCC-1", terminal_count=2, lifecycle_status="INSTALLED",
+    )
+    points = (
+        TerminalPoint(
+            id="tp-schedule-1", terminal_block_id=block.id,
+            terminal_number="1", designation="X1:1", lifecycle_status="INSTALLED",
+        ),
+        TerminalPoint(
+            id="tp-schedule-2", terminal_block_id=block.id,
+            terminal_number="2", designation="X1:2", lifecycle_status="INSTALLED",
+        ),
+    )
+    accessories = tuple(
+        TerminalAccessory(
+            id=f"acc-{state.value.lower()}", tag=f"ACC-{state.value}",
+            terminal_block_id=block.id, kind=TerminalAccessoryKind.FUSE_LINK,
+            state=state, terminal_point_ids=tuple(point.id for point in points),
+            conductive_pairs=((points[0].id, points[1].id),),
+        )
+        for state in (
+            TerminalAccessoryState.CLOSED,
+            TerminalAccessoryState.OPEN,
+            TerminalAccessoryState.UNKNOWN,
+            TerminalAccessoryState.REMOVED,
+        )
+    )
+    inventory = InstrumentationWiringInventory(
+        terminal_blocks=(block,), terminal_points=points,
+        terminal_accessories=accessories,
+    )
+
+    rows = build_terminal_accessory_schedule(inventory)
+
+    assert [row.continuity_status for row in rows] == [
+        "DECLARED_CLOSED", "OPEN_INTERRUPTED", "REMOVED", "UNKNOWN_UNVERIFIED",
+    ]
+    assert all(row.terminal_point_lifecycle == (
+        ("tp-schedule-1", "INSTALLED"), ("tp-schedule-2", "INSTALLED"),
+    ) for row in rows)
+
+
+def test_terminal_accessory_schedule_does_not_classify_earth_link_as_series_signal():
+    block = TerminalBlock(
+        id="tb-earth-schedule", tag="TB-EARTH-SCHEDULE", panel_id="PANEL-1",
+        location="MCC-1", terminal_count=2,
+    )
+    points = (
+        TerminalPoint(id="tp-earth-1", terminal_block_id=block.id, terminal_number="1", designation="1"),
+        TerminalPoint(id="tp-earth-2", terminal_block_id=block.id, terminal_number="2", designation="2"),
+    )
+    earth = TerminalAccessory(
+        id="earth-schedule", tag="EARTH-SCHEDULE", terminal_block_id=block.id,
+        kind=TerminalAccessoryKind.EARTH_LINK, state=TerminalAccessoryState.CLOSED,
+        terminal_point_ids=("tp-earth-1", "tp-earth-2"),
+        conductive_pairs=(("tp-earth-1", "tp-earth-2"),),
+    )
+    inventory = InstrumentationWiringInventory(
+        terminal_blocks=(block,), terminal_points=points, terminal_accessories=(earth,),
+    )
+
+    row = build_terminal_accessory_schedule(inventory)[0]
+
+    assert row.continuity_status == "NON_SIGNAL_ACCESSORY"
+    assert row.declared_state == "CLOSED"
