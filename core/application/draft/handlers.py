@@ -489,6 +489,7 @@ class CommitNetworkHandler:
                 + f"; active equipment IDs={tuple(item.draft_id for item in active_draft.equipment)!r}"
                 + f"; captured connection IDs={tuple(item.connection_id for item in snapshot.connections)!r}"
                 + f"; active connection IDs={tuple(item.connection_id for item in active_draft.connections)!r}"
+                + f"; equipment field differences={tuple((left.draft_id, tuple(key for key in sorted(set(left.to_dict()) | set(right.to_dict())) if left.to_dict().get(key) != right.to_dict().get(key))) for left, right in zip(snapshot.equipment, active_draft.equipment) if left.draft_id == right.draft_id and left.to_dict() != right.to_dict())!r}"
             )
         if not snapshot.equipment and not snapshot.connections:
             raise ValueError(
