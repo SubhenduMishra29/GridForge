@@ -36,7 +36,7 @@ class UnavailableRegionWidget(QWidget):
         layout.addWidget(recovery)
         retry = QPushButton("Retry workspace composition", self)
         retry.setObjectName(f"RetryRegion_{region_id}")
-        retry.clicked.connect(lambda: self.recovery_requested.emit(self.region_id))
+        retry.clicked.connect(lambda _checked=False: self.recovery_requested.emit(self.region_id))
         layout.addWidget(retry)
         layout.addStretch(1)
 
