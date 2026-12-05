@@ -1529,6 +1529,8 @@ def _build_application_impl(
                          "study.cases", "view.sld_workspace", "view.control_workspace",
                          "view.protection_workspace", "view.study_workspace",
                          "view.topology", "view.map", "view.reports",
+                         "view.equipment_browser", "view.layers",
+                         "control.panel", "protection.panel",
                          "view.maximize_editor"}:
             return project_active and (
                 action_id != "view.maximize_editor" or _active_workspace_area_id() is not None
