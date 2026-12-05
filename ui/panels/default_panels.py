@@ -206,6 +206,7 @@ class EquipmentPanelWidget(QWidget):
         self._list.setObjectName("EquipmentPalette")
         self._list.setGridSize(QSize(112, 88))
         self._list.setWordWrap(True)
+        self._list.setEnabled(False)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(6, 6, 6, 6)
         layout.addWidget(QLabel("Equipment Library", self))
@@ -2470,8 +2471,28 @@ class PropertiesPanelWidget(QWidget):
         value = parameter.value
         tooltip = self._parameter_tooltip(parameter)
         if not parameter.inspectable:
-            control = QLabel("Not available in the Application read model", self)
-            control.setToolTip("This canonical creation parameter is not exposed by the committed equipment read model.")
+            classification = (
+                parameter.validation.get("availability")
+                or parameter.validation.get("availability_status")
+                or parameter.validation.get("status")
+            )
+            reason = (
+                parameter.validation.get("unavailable_reason")
+                or parameter.validation.get("reason")
+            )
+            detail = (
+                f"Availability: {classification}. " if classification else
+                "The Application projection did not classify why this parameter is unavailable. "
+            )
+            if reason:
+                detail += str(reason).strip()
+            else:
+                detail += (
+                    "Inspect the equipment catalogue/read-model contract to determine whether "
+                    "the parameter is unsupported, not applicable, not projected, or temporarily unavailable."
+                )
+            control = QLabel("Unavailable — inspect availability details", self)
+            control.setToolTip(detail)
             return control
         if parameter.derived or not parameter.editable:
             control = QLabel(self._display_value(value), self)
