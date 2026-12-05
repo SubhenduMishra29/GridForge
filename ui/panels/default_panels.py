@@ -21,7 +21,7 @@ from ui.creation.creation_context import CreationContext, CreationDraft
 
 from ui.core.qt import (
     QCheckBox, QComboBox, QDoubleSpinBox, QDoubleValidator, QIntValidator, QFormLayout, QLabel, QLineEdit, Signal,
-    QListWidget, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QHBoxLayout, QScrollArea, QWidget, QSize, Qt, QDrag, QMimeData,
+    QListWidget, QListWidgetItem, QPushButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QHBoxLayout, QScrollArea, QWidget, QSize, Qt, QDrag, QMimeData,
     QTableWidget, QTableWidgetItem,
 )
 from ui.plugins.panels_plugin import PanelSpec
@@ -432,6 +432,15 @@ class PropertiesPanelWidget(QWidget):
         self._validation_label.setProperty("role", "validationInfo")
         self._validation_label.setWordWrap(True)
         footer_layout.addWidget(self._validation_label)
+        self._commit_diagnostics = QListWidget(footer)
+        self._commit_diagnostics.setObjectName("CommitNetworkDiagnostics")
+        self._commit_diagnostics.setMaximumHeight(132)
+        self._commit_diagnostics.setToolTip(
+            "Select a commit diagnostic to navigate to its draft equipment terminal."
+        )
+        self._commit_diagnostics.itemClicked.connect(self._navigate_commit_diagnostic)
+        self._commit_diagnostics.hide()
+        footer_layout.addWidget(self._commit_diagnostics)
         action_row = QHBoxLayout()
         self._apply_button = QPushButton("Apply / Commit", footer)
         self._apply_button.setObjectName("PropertiesInspectorApplyCommit")
@@ -2078,18 +2087,19 @@ class PropertiesPanelWidget(QWidget):
         self._refresh_inspector_tab_order()
 
     @staticmethod
-    def _draft_required_connection_errors(draft: Any) -> tuple[str, ...]:
-        """Return commit-blocking terminal gaps from a serialized DraftNetwork snapshot."""
+    def _draft_required_connection_errors(draft: Any) -> tuple[dict[str, str], ...]:
+        """Return identity-bearing commit blockers from a serialized DraftNetwork snapshot."""
         if not isinstance(draft, dict):
             return ()
         equipment = draft.get("equipment", ())
         connections = draft.get("connections", ())
-        errors: list[str] = []
+        errors: list[dict[str, str]] = []
         for item in equipment:
             if not isinstance(item, dict):
                 continue
-            draft_id = str(item.get("draft_id", ""))
+            draft_id = str(item.get("draft_id", "")).strip()
             equipment_type = str(item.get("equipment_type", "")).strip().lower()
+            display_name = str(item.get("display_name") or equipment_type or draft_id)
             for role in item.get("required_connection_terminals", ()):
                 matches = 0
                 for connection in connections:
@@ -2106,15 +2116,67 @@ class PropertiesPanelWidget(QWidget):
                             and endpoint.get("terminal_role") == role
                         ):
                             matches += 1
-                if matches == 0:
-                    errors.append(
-                        f"{item.get('display_name') or equipment_type} — terminal {role!r} is not connected"
+                if matches in (0, 1):
+                    message = (
+                        f"{display_name} — terminal {role!r} is not connected"
+                        if matches == 0
+                        else ""
                     )
-                elif matches > 1:
-                    errors.append(
-                        f"{item.get('display_name') or equipment_type} — terminal {role!r} has multiple connections"
-                    )
+                else:
+                    message = f"{display_name} — terminal {role!r} has multiple connections"
+                if message:
+                    errors.append({
+                        "message": message,
+                        "object_id": draft_id,
+                        "domain": "terminal",
+                        "terminal_role": str(role),
+                    })
         return tuple(errors)
+
+    def _show_commit_diagnostics(self, diagnostics: Any) -> None:
+        widget = getattr(self, "_commit_diagnostics", None)
+        if widget is None:
+            return
+        widget.clear()
+        for diagnostic in diagnostics or ():
+            if not isinstance(diagnostic, dict):
+                continue
+            message = str(diagnostic.get("message", "")).strip()
+            object_id = str(diagnostic.get("object_id", "")).strip()
+            terminal_role = str(diagnostic.get("terminal_role", "")).strip()
+            if not message:
+                continue
+            item = QListWidgetItem(message)
+            if object_id and terminal_role and diagnostic.get("domain") == "terminal":
+                item.setData(33, (object_id, "DRAFT_TERMINAL", terminal_role))
+                item.setData(34, "terminal")
+                item.setToolTip("Select to locate this exact draft equipment terminal.")
+            else:
+                item.setData(33, "")
+                item.setData(34, "default")
+                item.setToolTip("This diagnostic has no unambiguous navigation target.")
+            widget.addItem(item)
+        widget.setVisible(widget.count() > 0)
+
+    def _navigate_commit_diagnostic(self, item: Any) -> None:
+        if item is None:
+            return
+        identity = item.data(33)
+        if not identity:
+            if self._validation_label is not None:
+                self._validation_label.setText(
+                    "This validation message has no unambiguous draft object to navigate to."
+                )
+                self._validation_label.setProperty("role", "validationInfo")
+            return
+        manager = self._sld_selection_manager
+        select = getattr(manager, "select_single", None) if manager is not None else None
+        if not callable(select):
+            if self._validation_label is not None:
+                self._validation_label.setText("SLD selection navigation is not currently bound.")
+                self._validation_label.setProperty("role", "validationError")
+            return
+        select(identity, domain=str(item.data(34) or "default"))
 
     def _refresh_commit_network_action(self, *args: Any) -> None:
         del args
@@ -2129,9 +2191,10 @@ class PropertiesPanelWidget(QWidget):
         has_draft = bool(draft and (draft.get("equipment") or draft.get("connections")))
         topology_errors = self._draft_required_connection_errors(draft) if has_draft else ()
         button.setEnabled(has_draft and not topology_errors)
+        self._show_commit_diagnostics(topology_errors)
         if topology_errors and self._validation_label is not None:
             self._validation_label.setText(
-                "Connect required terminals before committing: " + "; ".join(topology_errors)
+                "Connect required terminals before committing. Select a diagnostic to locate the affected terminal."
             )
             self._validation_label.setProperty("role", "validationError")
 
