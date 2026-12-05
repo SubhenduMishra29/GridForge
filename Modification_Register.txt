@@ -13126,3 +13126,39 @@ Status:
 
 ## CVT/PT Application lifecycle regression result (2026-12-05)
 - Workflow run `47529919855` on commit `27496428d9bf62b644b83cc1da64b98b5c7b6de7`: draft-commit-boundary passed; source integrity/syntax, actual startup, runtime engineering smoke and targeted startup regressions passed. The selected broader regression batch completed 28 passed / 11 failed; the 11 failures remain in transient-stability execution/comparison/presentation, machine-network coupling and switching-event tests. The `tests/core/application/test_project_lifecycle_r3.py` file containing CT/PT/CVT save-close-reopen and CVT schedule assertions was included and had no reported failure. Full suite skipped after the broader regression failure. Overall workflow remains red; no merge or issue closure.
+
+======================================================================
+
+GridForge V2 — Physical route resolution honours connection-hop lifecycle
+Date: 2026-12-05
+Issue: #1203
+PR: #1554 (draft; remains open)
+Branch: work/1203-signal-carrier-authoring-reconciled
+
+Correction:
+- Added one Application-side carrier-segment resolver shared by endpoint
+  reachability and ordered physical-route projection.
+- A carrier with no connection-hop history retains its legacy terminal-path
+  interpretation for backward compatibility.
+- Once explicit hop history exists for a carrier, only PLANNED/INSTALLED
+  hops are conductive. RETIRED/REPLACED hops can no longer be resurrected
+  as conductive edges merely because the carrier's historical terminal_path
+  still contains those terminals.
+- Require exactly one active hop for every segment in the current carrier
+  terminal path. Missing segments are unresolved; duplicate active hops are
+  ambiguous; active hops outside the current path are rejected.
+- Reject a bound carrier whose own lifecycle is not PLANNED/INSTALLED.
+- Ordered physical-route segments now carry the exact active hop IDs rather
+  than silently emitting empty hop provenance for a path segment.
+- Added regression coverage for retired-hop non-conductivity and legacy
+  carriers without hop history.
+
+Verification boundary:
+- Both modified files were fetched back from the target branch and the
+  intended changes were confirmed present.
+- GitHub compare reports the branch is 120 commits ahead of main and 0 behind.
+- Tests, imports, CI, Qt runtime, project save/reopen and engineering
+  acceptance were not executed in this session. The two new regressions
+  are authored but unexecuted.
+- No PR merge or issue closure is claimed. PR #1554 remains draft/open.
+
