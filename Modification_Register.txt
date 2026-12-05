@@ -13193,3 +13193,34 @@ Verification boundary:
 - PR #1554 remains OPEN and DRAFT; issue #1203 remains OPEN. No merge or issue
   closure is claimed.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Terminal accessory schedule projection
+Date: 2026-12-05
+Issue: #1203
+PR: #1554 (draft; remains open)
+Branch: work/1203-signal-carrier-authoring-reconciled
+
+Implementation:
+- Added TerminalAccessoryScheduleRow and build_terminal_accessory_schedule().
+- Schedule rows retain accessory ID/tag, terminal-block ID, kind, declared
+  state, terminal-point IDs, conductive pairs and each terminal point's
+  lifecycle status.
+- Continuity projection distinguishes DECLARED_CLOSED, OPEN_INTERRUPTED,
+  UNKNOWN_UNVERIFIED, REMOVED, NON_SIGNAL_ACCESSORY, and inactive terminal
+  block/point states.
+- Earth links and other non-series accessories are not labelled as signal
+  continuity. A declared CLOSED state is explicitly not described as
+  field-verified.
+- Exported the schedule API from core.application.services.
+- Added regression coverage for all four accessory states and earth-link
+  classification.
+
+Verification boundary:
+- Implementation, exports, tests and this register entry are committed to
+  the PR branch and fetched back.
+- Tests, imports, CI, UI export integration, save/reopen and engineering
+  acceptance have not yet been executed for this tranche.
+- PR #1554 and issue #1203 remain OPEN; no merge or issue closure is claimed.
+======================================================================
