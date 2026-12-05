@@ -325,6 +325,7 @@ class ControlInspector(QWidget):
             raise TypeError("navigator must expose locate_control_component().")
         self._instrumentation_navigator = navigator
         self._update_locate_wiring_state()
+        self.refresh_wiring_provenance(self._selected_id)
 
     def _update_locate_wiring_state(self) -> None:
         enabled = self._instrumentation_navigator is not None and self._selected_id is not None
