@@ -12409,3 +12409,18 @@ Branch replacement route split-point preservation — 2026-12-05:
   input calls. Source changes were fetched back for review; tests, imports,
   Qt interaction, Core commit, undo/redo and save/reopen were not run.
 - Issue #1491 remains OPEN; PR #1494 remains draft and unmerged.
+
+
+DraftConnection interior-route contract correction — 2026-12-05:
+- Confirmed DraftConnection.route.points are intermediate bends only; terminal
+  coordinates are resolved from canonical endpoint identities and must not be
+  duplicated in the route payload.
+- Corrected branch replacement to serialize original bends plus the split
+  point only. Preview explicitly adds the FROM/TO terminal anchors at the ends
+  of the two rendered polylines; committed DraftConnection route metadata does
+  not include terminal anchors.
+- Updated first, middle and last segment regression expectations to enforce
+  interior-bend-only route arrays and ensure the selected split point occurs
+  exactly once per lead.
+- Source fetch-back/static inspection only; tests, imports, CI, Qt interaction,
+  Core commit, undo/redo and save/reopen were not run. Issue #1491 remains OPEN.
