@@ -21,6 +21,7 @@ class SLDRouteEditController:
         self._connection_id: str | None = None
         self._core_connection_id: str | None = None
         self._points: list[tuple[float, float]] = []
+        self._routing_mode = "manual"
 
     def bind_refresh_callback(self, callback: Any) -> None:
         if not callable(callback):
@@ -31,12 +32,35 @@ class SLDRouteEditController:
         if self._refresh_callback is not None:
             self._refresh_callback()
 
+    @staticmethod
+    def _validate_route_geometry(points: Any, *, source_point: Any, target_point: Any, routing_mode: str) -> tuple[tuple[float, float], ...]:
+        if routing_mode not in {"direct", "orthogonal", "manual"}:
+            raise ValueError(f"Unsupported route mode: {routing_mode!r}")
+        if not isinstance(points, (tuple, list)):
+            raise TypeError("route points must be a sequence.")
+        normalized = tuple((float(point[0]), float(point[1])) for point in points)
+        if routing_mode == "direct":
+            if normalized:
+                raise ValueError("Direct routes cannot contain intermediate bends.")
+            return normalized
+        if routing_mode != "orthogonal":
+            return normalized
+        if source_point is None or target_point is None:
+            raise ValueError("Orthogonal route editing requires resolved source and target anchors.")
+        source = (float(source_point[0]), float(source_point[1]))
+        target = (float(target_point[0]), float(target_point[1]))
+        polyline = (source, *normalized, target)
+        for start, end in zip(polyline, polyline[1:]):
+            if start[0] != end[0] and start[1] != end[1]:
+                raise ValueError("Orthogonal route rejected: every source, bend and target segment must be horizontal or vertical.")
+        return normalized
     def begin(
         self,
         connection_id: str,
         points: tuple[tuple[float, float], ...] | list[tuple[float, float]],
         *,
         core_connection_id: str | None = None,
+        routing_mode: str = "manual",
     ) -> None:
         if not isinstance(connection_id, str) or not connection_id:
             raise ValueError("connection_id must be a non-empty presentation identity")
@@ -44,9 +68,13 @@ class SLDRouteEditController:
             not isinstance(core_connection_id, str) or not core_connection_id
         ):
             raise ValueError("core_connection_id must be a non-empty string when provided")
+        if routing_mode not in {"direct", "orthogonal", "manual"}:
+            raise ValueError("Unsupported route mode.")
+        normalized_points = [(float(x), float(y)) for x, y in points]
         self._connection_id = connection_id
         self._core_connection_id = core_connection_id
-        self._points = [(float(x), float(y)) for x, y in points]
+        self._points = normalized_points
+        self._routing_mode = routing_mode
 
     def move_bend(self, index: int, x: float, y: float) -> None:
         if self._connection_id is None:
@@ -81,6 +109,13 @@ class SLDRouteEditController:
                 clearer(carrier_kind, carrier_id, segment_index)
                 self._refresh_after_edit()
                 return
+            routing_mode = str(request.get("routing_mode", "manual"))
+            points = self._validate_route_geometry(
+                points,
+                source_point=request.get("source_point"),
+                target_point=request.get("target_point"),
+                routing_mode=routing_mode,
+            )
             setter = getattr(self._controller, "set_instrumentation_wiring_route", None)
             if not callable(setter):
                 raise RuntimeError("SLDController does not expose physical wiring route persistence.")
@@ -98,13 +133,18 @@ class SLDRouteEditController:
             if not isinstance(snapshot, Mapping):
                 raise RuntimeError("No active DraftNetwork is available for route editing.")
             points = request.get("points")
-            if not isinstance(points, (tuple, list)):
-                raise TypeError("draft route edit request requires route points")
+            routing_mode = str(request.get("routing_mode", "manual"))
+            points = self._validate_route_geometry(
+                points,
+                source_point=request.get("source_point"),
+                target_point=request.get("target_point"),
+                routing_mode=routing_mode,
+            )
             result = executor(UpdateDraftConnectionRouteCommand(
                 project_id=str(snapshot.get("project_id", "")),
                 activation_generation=snapshot.get("activation_generation"),
                 connection_id=draft_connection_id,
-                route={"routing_mode": "manual", "ownership": "engineer", "points": [list(point) for point in points]},
+                route={"routing_mode": routing_mode, "ownership": "engineer", "points": [list(point) for point in points]},
                 document_id=getattr(
                     getattr(self._controller, "active_document", None),
                     "document_id",
@@ -125,10 +165,18 @@ class SLDRouteEditController:
             raise ValueError("route edit request requires explicit core_connection_id")
         if not isinstance(points, (tuple, list)):
             raise TypeError("route edit request requires route points")
+        routing_mode = str(request.get("routing_mode", "manual"))
+        points = self._validate_route_geometry(
+            points,
+            source_point=request.get("source_point"),
+            target_point=request.get("target_point"),
+            routing_mode=routing_mode,
+        )
         self.begin(
             presentation_connection_id,
             points,
             core_connection_id=core_connection_id,
+            routing_mode=routing_mode,
         )
         self.commit()
 
@@ -142,7 +190,7 @@ class SLDRouteEditController:
             self._controller.set_connection_route(
                 self._connection_id,
                 tuple(self._points),
-                routing_mode="manual",
+                routing_mode=self._routing_mode,
                 core_connection_id=self._core_connection_id,
             )
         finally:
@@ -154,6 +202,7 @@ class SLDRouteEditController:
         self._connection_id = None
         self._core_connection_id = None
         self._points = []
+        self._routing_mode = "manual"
 
 
 __all__ = ["SLDRouteEditController"]

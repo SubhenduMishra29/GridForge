@@ -412,6 +412,29 @@ class SLDRoute:
             # define electrical endpoints or Core connectivity.
             if not normalized or point_value != normalized[-1]:
                 normalized.append(point_value)
+        if self.routing_mode == "orthogonal":
+            for previous, point in zip(normalized, normalized[1:]):
+                if previous[0] != point[0] and previous[1] != point[1]:
+                    raise ValueError(
+                        "Orthogonal SLD routes cannot contain diagonal intermediate segments."
+                    )
+        # Collinear intermediate bends are redundant in every routing mode.
+        canonical = list(normalized)
+        index = 1
+        while index < len(canonical) - 1:
+            before, current, after = canonical[index - 1:index + 2]
+            first_dx = current[0] - before[0]
+            first_dy = current[1] - before[1]
+            second_dx = after[0] - current[0]
+            second_dy = after[1] - current[1]
+            cross = first_dx * second_dy - first_dy * second_dx
+            scale = max(1.0, abs(first_dx * second_dy), abs(first_dy * second_dx))
+            forward = first_dx * second_dx + first_dy * second_dy >= 0.0
+            if abs(cross) <= 1e-9 * scale and forward:
+                canonical.pop(index)
+            else:
+                index += 1
+        normalized = canonical
         object.__setattr__(self, "points", tuple(normalized))
 
     def to_dict(self) -> Dict[str, Any]:

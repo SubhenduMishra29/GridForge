@@ -41,7 +41,7 @@ from dataclasses import replace
 from time import perf_counter
 from typing import Any, Optional
 
-from ui.core.qt import QAction, QBrush, QComboBox, QDialog, QDialogButtonBox, QEvent, QFormLayout, QGraphicsScene, QGraphicsView, QMenu, QPainter, QPointF, QRectF, Qt, Signal, QHBoxLayout, QToolButton, QWidget, QLabel
+from ui.core.qt import QAction, QBrush, QComboBox, QDialog, QDialogButtonBox, QEvent, QFormLayout, QGraphicsScene, QGraphicsView, QLineEdit, QListWidget, QMenu, QMessageBox, QPainter, QPointF, QRectF, Qt, Signal, QHBoxLayout, QToolButton, QVBoxLayout, QWidget, QLabel
 from ui.styling.presentation_style import token_color
 from ui.canvas.interaction_manager import InteractionManager
 from ui.canvas.navigation_controller import NavigationController
@@ -182,6 +182,29 @@ class GraphicsView(QGraphicsView):
             strip_layout.addWidget(button)
             button.hide()
             self._group_transform_buttons.append(button)
+        self._alignment_buttons = []
+        for label, tooltip, mode in (
+            ("Align L", "Align selected symbol left bounds", "left"),
+            ("Align R", "Align selected symbol right bounds", "right"),
+            ("Center X", "Align selected symbol horizontal centers", "center_x"),
+            ("Align T", "Align selected symbol top bounds", "top"),
+            ("Align B", "Align selected symbol bottom bounds", "bottom"),
+            ("Center Y", "Align selected symbol vertical centers", "center_y"),
+            ("Distribute H", "Distribute selected symbols with equal horizontal gaps", "distribute_horizontal"),
+            ("Distribute V", "Distribute selected symbols with equal vertical gaps", "distribute_vertical"),
+        ):
+            button = QToolButton(self._contextual_strip)
+            button.setText(label)
+            button.setToolTip(tooltip)
+            button.setAccessibleName(tooltip)
+            button.clicked.connect(
+                lambda _checked=False, operation=mode:
+                    self._apply_contextual_alignment(operation)
+            )
+            strip_layout.addWidget(button)
+            button.hide()
+            self._alignment_buttons.append(button)
+
         self._annotation_quadrant_button = QToolButton(self._contextual_strip)
         self._annotation_quadrant_button.setToolTip(
             "Cycle selected equipment annotations through top-right, top-left, bottom-right, and bottom-left quadrants"
@@ -508,6 +531,8 @@ class GraphicsView(QGraphicsView):
             button.setVisible(not group_mode)
         for button in self._group_transform_buttons:
             button.setVisible(group_mode)
+        for button in self._alignment_buttons:
+            button.setVisible(group_mode)
         self._annotation_quadrant_button.setVisible(not group_mode)
 
         if group_mode:
@@ -622,6 +647,24 @@ class GraphicsView(QGraphicsView):
             mirror_x=mirror_x,
             mirror_y=mirror_y,
         ))
+        self._refresh_contextual_tool_strip()
+        return committed
+
+    def _apply_contextual_alignment(self, mode: str) -> bool:
+        """Route alignment/distribution through the canonical SelectTool."""
+        select_tool = (
+            self.tool_manager.get_tool("select")
+            if self.tool_manager is not None
+            and callable(getattr(self.tool_manager, "get_tool", None))
+            else None
+        )
+        apply_alignment = getattr(select_tool, "apply_alignment", None)
+        if not callable(apply_alignment):
+            self.controller.show_status_message(
+                "Alignment/distribution is unavailable in the active SLD workspace."
+            )
+            return False
+        committed = bool(apply_alignment(mode))
         self._refresh_contextual_tool_strip()
         return committed
 
@@ -1220,20 +1263,212 @@ class GraphicsView(QGraphicsView):
         self._refresh_contextual_tool_strip()
 
     def contextMenuEvent(self, event: Any) -> None:
-        """Expose the canonical Layer Manager from the SLD canvas context menu."""
+        """Expose hit-target and selection-aware SLD actions without mutating graphics directly."""
         if self.sld_controller is None:
             super().contextMenuEvent(event)
             return
         menu = QMenu(self)
+        target = self._context_target_item(event.pos())
+        selection = getattr(self.interaction_manager, "selection_manager", None)
+        target_kind = "canvas"
+        target_identity = None
+        selection_domain = None
+        if target is not None:
+            core_connection_id = getattr(target, "core_connection_id", None)
+            draft_connection_id = getattr(target, "draft_connection_id", None)
+            terminal_id = getattr(target, "terminal_id", None)
+            object_id = getattr(target, "object_id", None)
+            if core_connection_id is not None:
+                target_kind = "connection"
+                target_identity = str(core_connection_id)
+                selection_domain = getattr(selection, "CONNECTION", "connection")
+            elif draft_connection_id is not None:
+                target_kind = "connection"
+                target_identity = str(draft_connection_id)
+                selection_domain = getattr(selection, "CONNECTION", "connection")
+            elif terminal_id is not None:
+                target_kind = "terminal"
+                target_identity = str(terminal_id)
+                selection_domain = getattr(selection, "TERMINAL", "terminal")
+            elif object_id is not None:
+                target_kind = "equipment"
+                target_identity = str(object_id)
+                selection_domain = getattr(selection, "NODE", "node")
+
+        select_action = None
+        delete_action = None
+        if target_identity is not None:
+            select_action = menu.addAction(
+                "Select connection" if target_kind == "connection"
+                else "Select terminal" if target_kind == "terminal"
+                else "Select and inspect equipment"
+            )
+            select_action.setEnabled(selection is not None)
+            if target_kind in {"connection", "equipment"}:
+                delete_action = menu.addAction("Delete selected…")
+                delete_action.setEnabled(selection is not None)
+            menu.addSeparator()
         manage_layers = menu.addAction("Manage SLD Layers…")
-        selected = menu.exec(event.globalPos())
-        if selected == manage_layers:
+        fit_action = menu.addAction("Fit drawing (0)")
+        reset_action = menu.addAction("Reset view (Home)")
+        clear_action = None
+        if selection is not None and callable(getattr(selection, "clear", None)):
+            clear_action = menu.addAction("Clear selection")
+        chosen = menu.exec(event.globalPos())
+        if chosen is select_action and selection is not None:
+            selection.select_single(target_identity, domain=selection_domain)
+            state = getattr(self.sld_controller, "state", None)
+            if target_kind == "connection" and callable(getattr(state, "select_connection", None)):
+                state.select_connection(target_identity)
+            elif target_kind == "equipment" and callable(getattr(state, "select_node", None)):
+                state.select_node(target_identity)
+            event.accept()
+            return
+        if chosen is delete_action and selection is not None:
+            selection.select_single(target_identity, domain=selection_domain)
+            state = getattr(self.sld_controller, "state", None)
+            if target_kind == "connection" and callable(getattr(state, "select_connection", None)):
+                state.select_connection(target_identity)
+            elif target_kind == "equipment" and callable(getattr(state, "select_node", None)):
+                state.select_node(target_identity)
+            answer = QMessageBox.question(
+                self,
+                "Delete SLD selection",
+                "Delete the selected equipment or connection and its dependent authored connections?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if answer == QMessageBox.StandardButton.Yes:
+                try:
+                    deleted = self.sld_controller.delete_selection()
+                    if deleted:
+                        selection.clear()
+                except (KeyError, RuntimeError, TypeError, ValueError) as exc:
+                    reporter = getattr(self.controller, "show_status_message", None)
+                    if callable(reporter):
+                        reporter(f"Delete rejected: {exc}")
+            event.accept()
+            return
+        if chosen == manage_layers:
             self.layers_requested.emit()
+        elif chosen == fit_action and self.navigation_controller is not None:
+            self.navigation_controller.fit_content()
+        elif chosen == reset_action and self.navigation_controller is not None:
+            self.navigation_controller.reset_view()
+        elif chosen == clear_action and selection is not None:
+            selection.clear()
         event.accept()
+
+    def _context_target_item(self, viewport_position: Any) -> Any | None:
+        """Resolve a semantic hit through graphics wrappers without creating identities."""
+        item = self.itemAt(viewport_position)
+        while item is not None:
+            if any(
+                getattr(item, name, None) is not None
+                for name in (
+                    "core_connection_id", "draft_connection_id",
+                    "terminal_id", "object_id",
+                )
+            ):
+                return item
+            parent_getter = getattr(item, "parentItem", None)
+            item = parent_getter() if callable(parent_getter) else None
+        return None
+
+    def _open_command_palette(self) -> None:
+        """Search the active ToolManager catalogue and common canvas commands."""
+        dialog = QDialog(self)
+        dialog.setWindowTitle("GridForge Command Palette")
+        dialog.setObjectName("GridForgeCommandPalette")
+        dialog.resize(520, 420)
+        layout = QVBoxLayout(dialog)
+        search = QLineEdit(dialog)
+        search.setPlaceholderText("Search tools and canvas commands…")
+        search.setObjectName("CommandPaletteSearch")
+        listing = QListWidget(dialog)
+        listing.setObjectName("CommandPaletteResults")
+        layout.addWidget(search)
+        layout.addWidget(listing, 1)
+
+        commands: list[tuple[str, str, str]] = []
+        get_ids = getattr(self.tool_manager, "get_tool_ids", None)
+        if callable(get_ids):
+            for tool_id in get_ids():
+                getter = getattr(self.tool_manager, "get_tool", None)
+                tool = getter(tool_id) if callable(getter) else None
+                title = str(getattr(tool, "name", tool_id) or tool_id)
+                description = str(getattr(tool, "description", "") or "")
+                commands.append((title, description, f"tool:{tool_id}"))
+        commands.extend((
+            ("Fit drawing", "Fit all visible SLD content to the viewport", "canvas:fit"),
+            ("Reset view", "Restore the default canvas view", "canvas:reset"),
+            ("Manage SLD Layers", "Open the canonical layer manager", "canvas:layers"),
+            ("Getting Started / Keyboard Help", "Show SLD navigation and authoring shortcuts", "help:sld"),
+        ))
+
+        def populate(query: str = "") -> None:
+            listing.clear()
+            normalized = query.strip().casefold()
+            for title, description, command_id in commands:
+                searchable = f"{title} {description} {command_id}".casefold()
+                if normalized and normalized not in searchable:
+                    continue
+                from ui.core.qt import QListWidgetItem
+                item = QListWidgetItem(title)
+                item.setToolTip(description)
+                item.setData(32, command_id)
+                listing.addItem(item)
+            if listing.count():
+                listing.setCurrentRow(0)
+
+        def execute_selected(item: Any = None) -> None:
+            selected = item or listing.currentItem()
+            if selected is None:
+                return
+            command_id = selected.data(32)
+            if not isinstance(command_id, str):
+                return
+            if command_id.startswith("tool:"):
+                tool_id = command_id.split(":", 1)[1]
+                try:
+                    self.tool_manager.activate(tool_id)
+                except (KeyError, RuntimeError, TypeError, ValueError) as exc:
+                    self.controller.show_status_message(f"Tool activation rejected: {exc}")
+                    return
+            elif command_id == "canvas:fit" and self.navigation_controller is not None:
+                self.navigation_controller.fit_content()
+            elif command_id == "canvas:reset" and self.navigation_controller is not None:
+                self.navigation_controller.reset_view()
+            elif command_id == "canvas:layers":
+                self.layers_requested.emit()
+            elif command_id == "help:sld":
+                QMessageBox.information(
+                    self,
+                    "SLD Getting Started",
+                    "Navigation: Space+drag or middle-drag pans; + / - zoom; 0 fits drawing; Home resets view.\n"
+                    "Authoring: choose a tool from the Tool Shelf or Ctrl+K; Escape cancels the active interaction.\n"
+                    "Selection: drag to move; double-click a supported connection segment to insert a bend; "
+                    "select a bend and press Delete/Backspace to remove it.\n"
+                    "Electrical wiring: select a source terminal, then a compatible target terminal or Bus attachment. "
+                    "A valid preview is not a commit; the Application command performs final validation."
+                )
+            dialog.accept()
+
+        search.textChanged.connect(populate)
+        listing.itemActivated.connect(execute_selected)
+        search.returnPressed.connect(lambda: execute_selected())
+        populate()
+        search.setFocus()
+        dialog.exec()
 
     def keyPressEvent(self, event: Any) -> None:
         key = event.key()
         modifiers = self._event_flag_value(event, "modifiers")
+        control = int(Qt.KeyboardModifier.ControlModifier.value)
+        if key == Qt.Key.Key_K and modifiers & control:
+            self._open_command_palette()
+            event.accept()
+            return
         shift = int(Qt.KeyboardModifier.ShiftModifier.value)
         no_modifiers = modifiers == 0
         navigation = self.navigation_controller

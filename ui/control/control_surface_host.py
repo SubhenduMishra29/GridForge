@@ -235,6 +235,14 @@ class ControlSurfaceHost(QWidget):
     def editor_host(self) -> EngineeringEditorHost:
         return self._host
 
+    @property
+    def composition_ready(self) -> bool:
+        return self._host.composition_ready
+
+    @property
+    def composition_diagnostics(self) -> tuple[str, ...]:
+        return self._host.composition_diagnostics
+
     def set_action_router(self, router: UIActionRouter | None) -> None:
         if router is not None and not isinstance(router, UIActionRouter):
             raise TypeError("router must be a UIActionRouter or None.")
@@ -426,6 +434,13 @@ class ControlSurfaceHost(QWidget):
             if region is None:
                 raise KeyError(f"Editor {editor_id!r} does not realize Region {region_id!r}.")
             region.set_widget(widget)
+            region.setVisible(True)
+        reconcile = getattr(editor, "reconcile_composition", None)
+        if callable(reconcile):
+            reconcile()
+        refresh_host_state = getattr(self._host, "refresh_composition_state", None)
+        if callable(refresh_host_state):
+            refresh_host_state(editor_id)
         if tool_settings is not None:
             # The settings widget is also used by EditorContext propagation.
             setattr(editor, "_tool_settings", tool_settings)

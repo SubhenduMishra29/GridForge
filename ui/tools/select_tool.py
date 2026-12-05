@@ -16,7 +16,7 @@ from core.application.commands.selection_commands import MoveSelectionBatchComma
 from ui.equipment.symbol.symbol_base import SymbolBase
 from core.application.services.insertion_contract import INSERTION_CONTRACTS
 from .electrical_insertion_tool import ElectricalInsertionTool
-from ui.core.qt import QPointF, QRectF, QPainterPath
+from ui.core.qt import QColor, QGraphicsPathItem, QPainterPath, QPen, QPointF, QRectF, Qt
 from ui.canvas.canvas_hit import CanvasHitKind, CanvasHitTarget
 from ui.sld.items.sld_connection_item import SLDConnectionItem
 from .tool_base import ToolBase
@@ -48,6 +48,8 @@ class SelectTool(ToolBase):
         self._route_edit_item: Any | None = None
         self._route_edit_bend_index: int | None = None
         self._route_edit_position: Tuple[float, float] | None = None
+        self._route_preview_item: Any | None = None
+        self._selected_route_bend: tuple[Any, int] | None = None
         self._grab_mode = False
         self._grab_axis: str | None = None
         self._rotation_pivot: Tuple[float, float] | None = None
@@ -80,6 +82,7 @@ class SelectTool(ToolBase):
 
     def on_deactivate(self) -> None:
         self._cancel_transient_insertion()
+        self._selected_route_bend = None
         self._clear_pointer_state()
         self._grab_mode = False
         self._grab_axis = None
@@ -95,6 +98,7 @@ class SelectTool(ToolBase):
         self._route_edit_item = None
         self._route_edit_bend_index = None
         self._route_edit_position = None
+        self._selected_route_bend = None
         self._terminal_block_drag_item = None
         self._terminal_block_drag_origin = None
         if (
@@ -195,6 +199,7 @@ class SelectTool(ToolBase):
         if self._route_edit_bend_index is not None and self._route_edit_item is not None:
             if self._dragging:
                 self._route_edit_position = current
+                self._update_route_drag_preview()
             return True
 
         if not self._dragging or self._pressed_object_id is None:
@@ -272,9 +277,16 @@ class SelectTool(ToolBase):
                         self._route_edit_position[0],
                         self._route_edit_position[1],
                     )
+                elif self._route_edit_item is not None and self._route_edit_bend_index is not None:
+                    self._selected_route_bend = (
+                        self._route_edit_item, self._route_edit_bend_index
+                    )
+            except (IndexError, RuntimeError, TypeError, ValueError) as exc:
+                self.controller.show_status_message(f"Route edit rejected: {exc}")
             finally:
                 # Route-edit interaction state is transient even when the
                 # Application rejects the proposed presentation command.
+                self._clear_route_drag_preview()
                 self._clear_pointer_state()
             return True
 
@@ -310,6 +322,8 @@ class SelectTool(ToolBase):
         key = self._event_key(event)
         if key == 16777216 or key in ("Escape", "escape"):  # Qt.Key_Escape
             return self.on_cancel()
+        if key in (16777223, 16777219, "Delete", "Backspace", "delete", "backspace"):
+            return self._delete_selected_route_bend()
         if key in (71, "G", "g"):  # Grab: arm the next pointer drag for the selected group.
             self._grab_mode = True
             self._grab_axis = None
@@ -407,6 +421,108 @@ class SelectTool(ToolBase):
     def selected_transform_count(self) -> int:
         """Return the number of fully resolvable selected SLD nodes."""
         return len(self.selected_transform_nodes())
+
+    def apply_alignment(self, mode: str) -> bool:
+        """Align/distribute selected symbol bounds through one Application command."""
+        allowed = {
+            "left", "right", "center_x", "top", "bottom", "center_y",
+            "distribute_horizontal", "distribute_vertical",
+        }
+        if mode not in allowed:
+            raise ValueError(f"Unsupported alignment operation: {mode!r}")
+        selected = self._selected_transform_nodes()
+        if len(selected) < (3 if mode.startswith("distribute_") else 2):
+            self.controller.show_status_message(
+                "Alignment requires at least two symbols; distribution requires at least three."
+            )
+            return False
+        scene = self._scene()
+        items = tuple(scene.items()) if scene is not None and callable(getattr(scene, "items", None)) else ()
+        records = []
+        for node, _symbol in selected:
+            accepted = {str(node.node_id), str(node.equipment_id or ""), f"presentation:{node.node_id}"}
+            item = next((
+                candidate for candidate in items
+                if str(getattr(candidate, "object_id", "")) in accepted
+                and getattr(candidate, "symbol_instance", None) is not None
+            ), None)
+            if item is None:
+                self.controller.show_status_message(
+                    "Alignment rejected: one or more selected symbols have no live presentation bounds."
+                )
+                return False
+            bounds = item.mapRectToScene(item.boundingRect())
+            records.append({
+                "node": node,
+                "left": float(bounds.left()),
+                "right": float(bounds.right()),
+                "top": float(bounds.top()),
+                "bottom": float(bounds.bottom()),
+                "center_x": float(bounds.center().x()),
+                "center_y": float(bounds.center().y()),
+            })
+
+        if mode == "left":
+            target = min(row["left"] for row in records)
+            for row in records: row["dx"] = target - row["left"]; row["dy"] = 0.0
+        elif mode == "right":
+            target = max(row["right"] for row in records)
+            for row in records: row["dx"] = target - row["right"]; row["dy"] = 0.0
+        elif mode == "center_x":
+            target = (min(row["left"] for row in records) + max(row["right"] for row in records)) / 2.0
+            for row in records: row["dx"] = target - row["center_x"]; row["dy"] = 0.0
+        elif mode == "top":
+            target = min(row["top"] for row in records)
+            for row in records: row["dx"] = 0.0; row["dy"] = target - row["top"]
+        elif mode == "bottom":
+            target = max(row["bottom"] for row in records)
+            for row in records: row["dx"] = 0.0; row["dy"] = target - row["bottom"]
+        elif mode == "center_y":
+            target = (min(row["top"] for row in records) + max(row["bottom"] for row in records)) / 2.0
+            for row in records: row["dx"] = 0.0; row["dy"] = target - row["center_y"]
+        else:
+            horizontal = mode == "distribute_horizontal"
+            key = "center_x" if horizontal else "center_y"
+            start_key = "left" if horizontal else "top"
+            end_key = "right" if horizontal else "bottom"
+            size_key = "width" if horizontal else "height"
+            ordered = sorted(records, key=lambda row: row[key])
+            for row in ordered:
+                row[size_key] = row[end_key] - row[start_key]
+            start = min(row[start_key] for row in ordered)
+            end = max(row[end_key] for row in ordered)
+            gap = (end - start - sum(row[size_key] for row in ordered)) / (len(ordered) - 1)
+            if gap < -1e-9:
+                self.controller.show_status_message(
+                    "Distribution rejected: selected symbol bounds overlap beyond the available outer span."
+                )
+                return False
+            cursor = start
+            for row in ordered:
+                delta = cursor - row[start_key]
+                row["dx"] = delta if horizontal else 0.0
+                row["dy"] = 0.0 if horizontal else delta
+                cursor += row[size_key] + gap
+
+        positions = [{
+            "node_id": str(row["node"].node_id),
+            "x": float(row["node"].x) + row["dx"],
+            "y": float(row["node"].y) + row["dy"],
+        } for row in records]
+        try:
+            command = SetSLDNodePositionsCommand(positions=positions)
+            result = self.application.execute(command)
+        except (RuntimeError, TypeError, ValueError, OverflowError) as exc:
+            self.controller.show_status_message(
+                f"Alignment/distribution rejected: {exc}"
+            )
+            return False
+        if not getattr(result, "success", False):
+            self.controller.show_status_message(
+                f"Alignment/distribution rejected: {getattr(result, 'message', 'Application command failed.')}"
+            )
+            return False
+        return True
 
     def apply_group_transform(
         self,
@@ -946,6 +1062,77 @@ class SelectTool(ToolBase):
             return
         self._route_edit_bend_index = bend_index
         self._route_edit_position = hit.closest_point
+        self._selected_route_bend = (self._route_edit_item, bend_index)
+
+    def _update_route_drag_preview(self) -> None:
+        """Render a transient dashed route proposal while a bend is dragged."""
+        item = self._route_edit_item
+        index = self._route_edit_bend_index
+        position = self._route_edit_position
+        if item is None or index is None or position is None:
+            return
+        scene = self._scene()
+        if scene is None:
+            return
+        try:
+            endpoints = item.visual_endpoints()
+            route_points = list(item.route_points())
+            if index < 0 or index >= len(route_points):
+                return
+            route_points[index] = position
+            points = [
+                (float(endpoints[0][0]), float(endpoints[0][1])),
+                *route_points,
+                (float(endpoints[1][0]), float(endpoints[1][1])),
+            ]
+            path = QPainterPath(QPointF(*points[0]))
+            for x, y in points[1:]:
+                path.lineTo(QPointF(float(x), float(y)))
+            # A visible circular handle marks the proposed bend independently
+            # of the dashed adjacent-segment preview.
+            path.addEllipse(QPointF(float(position[0]), float(position[1])), 5.0, 5.0)
+            self._clear_route_drag_preview()
+            preview = QGraphicsPathItem(path)
+            preview.setPen(QPen(QColor("#2f80ed"), 2.0, Qt.PenStyle.DashLine))
+            preview.setZValue(100000.0)
+            preview.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
+            scene.addItem(preview)
+            self._route_preview_item = preview
+        except (AttributeError, IndexError, RuntimeError, TypeError, ValueError):
+            self._clear_route_drag_preview()
+
+    def _clear_route_drag_preview(self) -> None:
+        preview = self._route_preview_item
+        self._route_preview_item = None
+        if preview is None:
+            return
+        try:
+            scene = preview.scene()
+            if scene is not None:
+                scene.removeItem(preview)
+        except (RuntimeError, ReferenceError):
+            return
+
+    def _delete_selected_route_bend(self) -> bool:
+        selected = self._selected_route_bend
+        if selected is None:
+            return False
+        item, index = selected
+        remover = getattr(item, "remove_bend", None)
+        if not callable(remover):
+            self.controller.show_status_message(
+                "The selected connection does not support bend removal."
+            )
+            return True
+        try:
+            remover(index)
+            self._selected_route_bend = None
+            self.controller.show_status_message(
+                "Route bend removal requested; the accepted route will refresh from the Application."
+            )
+        except (IndexError, RuntimeError, TypeError, ValueError) as exc:
+            self.controller.show_status_message(f"Route bend was not removed: {exc}")
+        return True
 
     def _connection_item_for_hit(self, hit: CanvasHitTarget) -> Any | None:
         manager = self.get_selection_manager()
@@ -1039,6 +1226,7 @@ class SelectTool(ToolBase):
         return (dx * dx + dy * dy) ** 0.5
 
     def _clear_pointer_state(self) -> None:
+        self._clear_route_drag_preview()
         self._pressed_object_id = None
         self._pressed_scene_position = None
         self._dragging = False

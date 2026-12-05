@@ -81,11 +81,20 @@ from typing import Any, Iterable
 import logging
 
 from ui.core.qt import (
+    QBrush,
+    QColor,
+    QGraphicsEllipseItem,
     QGraphicsItem,
     QGraphicsLineItem,
+    QGraphicsPathItem,
+    QGraphicsRectItem,
     QGraphicsScene,
     QLineF,
+    QPainterPath,
+    QPen,
     QPointF,
+    QRectF,
+    Qt,
 )
 
 
@@ -282,6 +291,98 @@ class PreviewLayer:
             item = QGraphicsLineItem(QLineF(start, end))
             self.add(item)
             created.append(item)
+        self._owner_items[owner] = created
+        return tuple(created)
+
+    def show_connection_preview(
+        self,
+        owner: str,
+        points: Iterable[Any],
+        *,
+        target_position: Any,
+        state: str,
+        reason: str = "",
+    ) -> tuple[QGraphicsItem, ...]:
+        """Render an accessible electrical preview state and explicit target glyph."""
+        if state not in {"pending_source", "valid_target", "invalid_target", "ambiguous", "no_target"}:
+            raise ValueError(f"Unsupported connection preview state: {state!r}")
+        normalized = tuple(self._point(point) for point in points)
+        if len(normalized) < 2:
+            raise ValueError("A connection preview requires at least two route points.")
+        target = self._point(target_position)
+        palette = {
+            "pending_source": "#2f80ed",
+            "valid_target": "#16834a",
+            "invalid_target": "#c0392b",
+            "ambiguous": "#b7791f",
+            "no_target": "#718096",
+        }
+        color = QColor(palette[state])
+        scene = self.get_scene()
+        scale = 1.0
+        views_getter = getattr(scene, "views", None)
+        if callable(views_getter):
+            views = tuple(views_getter())
+            if views:
+                try:
+                    candidate = abs(float(views[0].transform().m11()))
+                    if candidate > 1e-9:
+                        scale = candidate
+                except (AttributeError, TypeError, ValueError, RuntimeError):
+                    pass
+        radius = 6.0 / scale
+        self.clear_owner(owner)
+        created: list[QGraphicsItem] = []
+        line_pen = QPen(color, 2.2 / scale, Qt.PenStyle.DashLine)
+        for start, end in zip(normalized, normalized[1:]):
+            if start == end:
+                continue
+            line = QGraphicsLineItem(QLineF(QPointF(*start), QPointF(*end)))
+            line.setPen(line_pen)
+            line.setZValue(100000.0)
+            line.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
+            if reason:
+                line.setToolTip(reason)
+            self.add(line)
+            created.append(line)
+
+        marker_rect = QRectF(
+            target[0] - radius,
+            target[1] - radius,
+            radius * 2.0,
+            radius * 2.0,
+        )
+        marker_pen = QPen(color, 2.0 / scale)
+        marker_brush = QBrush(color if state == "valid_target" else Qt.BrushStyle.NoBrush)
+        if state in {"pending_source", "valid_target"}:
+            marker: QGraphicsItem = QGraphicsEllipseItem(marker_rect)
+            marker.setBrush(marker_brush)
+        elif state == "invalid_target":
+            marker = QGraphicsRectItem(marker_rect)
+            marker.setBrush(QBrush(Qt.BrushStyle.NoBrush))
+        elif state == "ambiguous":
+            diamond = QPainterPath()
+            diamond.moveTo(target[0], target[1] - radius * 1.35)
+            diamond.lineTo(target[0] + radius * 1.35, target[1])
+            diamond.lineTo(target[0], target[1] + radius * 1.35)
+            diamond.lineTo(target[0] - radius * 1.35, target[1])
+            diamond.closeSubpath()
+            marker = QGraphicsPathItem(diamond)
+            marker.setBrush(QBrush(Qt.BrushStyle.NoBrush))
+        else:
+            cross = QPainterPath()
+            cross.moveTo(target[0] - radius, target[1])
+            cross.lineTo(target[0] + radius, target[1])
+            cross.moveTo(target[0], target[1] - radius)
+            cross.lineTo(target[0], target[1] + radius)
+            marker = QGraphicsPathItem(cross)
+            marker.setBrush(QBrush(Qt.BrushStyle.NoBrush))
+        marker.setPen(marker_pen)
+        marker.setZValue(100001.0)
+        marker.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
+        marker.setToolTip(reason or state.replace("_", " ").title())
+        self.add(marker)
+        created.append(marker)
         self._owner_items[owner] = created
         return tuple(created)
 

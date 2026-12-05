@@ -190,6 +190,13 @@ class EquipmentPanelWidget(QWidget):
         self._category_filter.setObjectName("EquipmentCategoryFilter")
         self._category_filter.addItem("All categories", "")
         self._category_filter.setToolTip("Limit the equipment library to one catalogue category.")
+        self._catalogue_state_label = QLabel(
+            "Equipment catalogue is not connected. Recompose the workspace with the canonical EquipmentRegistry and SymbolRegistry.",
+            self,
+        )
+        self._catalogue_state_label.setObjectName("EquipmentCatalogueState")
+        self._catalogue_state_label.setWordWrap(True)
+        self._catalogue_state_label.setProperty("role", "validationInfo")
         self._list = EquipmentPaletteListWidget(self)
         self._list.setDragEnabled(True)
         self._list.setViewMode(QListWidget.ViewMode.IconMode)
@@ -199,11 +206,13 @@ class EquipmentPanelWidget(QWidget):
         self._list.setObjectName("EquipmentPalette")
         self._list.setGridSize(QSize(112, 88))
         self._list.setWordWrap(True)
+        self._list.setEnabled(False)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(6, 6, 6, 6)
         layout.addWidget(QLabel("Equipment Library", self))
         layout.addWidget(self._search)
         layout.addWidget(self._category_filter)
+        layout.addWidget(self._catalogue_state_label)
         layout.addWidget(self._list, 1)
         self._search.textChanged.connect(self._filter_equipment)
         self._category_filter.currentIndexChanged.connect(self._filter_equipment)
@@ -263,6 +272,10 @@ class EquipmentPanelWidget(QWidget):
                 or query in str(definition.category).casefold()
                 or query in str(definition.equipment_type).casefold()
                 or query in str(definition.tool_id).casefold()
+                or query in str(getattr(definition, "family", "")).casefold()
+                or query in str(getattr(definition, "symbol_standard", "")).casefold()
+                or query in str(getattr(definition, "voltage_class", "")).casefold()
+                or query in str(getattr(definition, "rating_summary", "")).casefold()
             )
         )
         self._list.clear()
@@ -272,14 +285,44 @@ class EquipmentPanelWidget(QWidget):
             if self._palette_symbol_adapter is None:
                 raise RuntimeError("Equipment palette symbol adapter is not configured.")
             item.setIcon(self._palette_symbol_adapter.icon_for(definition.symbol_id))
-            item.setToolTip(
-                f"{definition.display_name}\\n"
-                f"Category: {definition.category}\\n"
-                f"Equipment type: {definition.equipment_type}\\n"
-                f"Tool: {definition.tool_id}\\n"
-                f"Symbol: {definition.symbol_id}"
-            )
+            metadata_lines = [
+                f"Category: {definition.category}",
+                f"Equipment type: {definition.equipment_type}",
+                f"Tool: {definition.tool_id}",
+                f"Symbol: {definition.symbol_id}",
+            ]
+            for label, attribute in (
+                ("Family", "family"),
+                ("Standard", "symbol_standard"),
+                ("Voltage class", "voltage_class"),
+                ("Rating", "rating_summary"),
+            ):
+                value = getattr(definition, attribute, None)
+                if value is not None and str(value).strip():
+                    metadata_lines.append(f"{label}: {value}")
+            item.setToolTip(f"{definition.display_name}\\n" + "\\n".join(metadata_lines))
             item.setData(32, definition.equipment_type)
+        if self._equipment_registry is None:
+            self._catalogue_state_label.setText(
+                "Equipment catalogue unavailable: canonical EquipmentRegistry is not connected."
+            )
+            self._catalogue_state_label.show()
+            self._list.setEnabled(False)
+        elif not self._definitions:
+            self._catalogue_state_label.setText(
+                "No equipment definitions were returned by the canonical catalogue. Check catalogue registration, then retry workspace composition."
+            )
+            self._catalogue_state_label.show()
+            self._list.setEnabled(False)
+        elif not self._visible_definitions:
+            self._catalogue_state_label.setText(
+                "No equipment matches this search/filter. Clear the search or choose All categories."
+            )
+            self._catalogue_state_label.show()
+            self._list.setEnabled(True)
+        else:
+            self._catalogue_state_label.hide()
+            self._list.setEnabled(True)
 
     def _filter_equipment(self, _value: Any = None) -> None:
         if self._equipment_registry is not None:
@@ -346,7 +389,13 @@ class EquipmentPanelWidget(QWidget):
         equipment_type = item.data(32)
         if not equipment_type:
             return
-        self.activate_equipment(str(equipment_type))
+        try:
+            self.activate_equipment(str(equipment_type))
+        except (KeyError, RuntimeError, TypeError, ValueError) as exc:
+            self._catalogue_state_label.setText(
+                f"Equipment activation unavailable: {exc}. Verify the canonical ToolManager and symbol registry composition."
+            )
+            self._catalogue_state_label.show()
 
 
 class PropertiesPanelWidget(QWidget):
@@ -367,6 +416,7 @@ class PropertiesPanelWidget(QWidget):
         self._parameter_controls: dict[str, QWidget] = {}
         self._parameter_states: dict[str, EngineeringParameterState] = {}
         self._apply_button: QPushButton | None = None
+        self._revert_button: QPushButton | None = None
         self._validation_label: QLabel | None = None
         self._form_layout: QFormLayout | None = None
         self._creation_context: CreationContext | None = None
@@ -439,6 +489,14 @@ class PropertiesPanelWidget(QWidget):
         self._apply_button.setEnabled(False)
         self._apply_button.clicked.connect(self._apply_changes)
         action_row.addWidget(self._apply_button, 1)
+        self._revert_button = QPushButton("Revert Changes", footer)
+        self._revert_button.setObjectName("PropertiesInspectorRevertChanges")
+        self._revert_button.setToolTip(
+            "Discard pending edits and restore values from the current committed Application projection."
+        )
+        self._revert_button.setEnabled(False)
+        self._revert_button.clicked.connect(self._revert_changes)
+        action_row.addWidget(self._revert_button, 1)
         self._commit_network_button = QPushButton("Commit Network", footer)
         self._commit_network_button.setObjectName("PropertiesInspectorCommitNetwork")
         self._commit_network_button.setProperty("role", "commitNetworkAction")
@@ -1944,6 +2002,8 @@ class PropertiesPanelWidget(QWidget):
             if self._validation_label is not None:
                 self._validation_label.setText("Select an element to inspect.")
                 self._validation_label.setProperty("role", "validationInfo")
+            if self._revert_button is not None:
+                self._revert_button.setEnabled(False)
             if self._apply_button is not None:
                 if not self._apply_changes_connected:
                     try:
@@ -2022,6 +2082,12 @@ class PropertiesPanelWidget(QWidget):
         if target.identity_kind == "draft":
             self._form_layout.addRow(QLabel("Placement", self), QLabel(str(target.placement), self))
             self._form_layout.addRow(QLabel("Terminals", self), QLabel(", ".join(target.terminal_contract), self))
+            terminal_status = self._draft_terminal_connection_status(target)
+            if terminal_status:
+                self._form_layout.addRow(
+                    QLabel("Terminal connectivity", self),
+                    QLabel(" | ".join(terminal_status), self),
+                )
             if target.endpoint_references:
                 self._form_layout.addRow(
                     QLabel("Acquired Endpoints", self),
@@ -2039,6 +2105,7 @@ class PropertiesPanelWidget(QWidget):
             for parameter in target.engineering_parameters:
                 control = self._create_parameter_control(parameter)
                 self._parameter_controls[parameter.parameter_id] = control
+                self._bind_revert_tracking(control)
                 assert self._form_layout is not None
                 self._form_layout.addRow(self._parameter_label(parameter), control)
         if self._validation_label is not None:
@@ -2075,7 +2142,96 @@ class PropertiesPanelWidget(QWidget):
                 not terminal_read_only
                 and any(item.editable and not item.derived for item in target.engineering_parameters)
             )
+        self._refresh_revert_state()
         self._refresh_inspector_tab_order()
+
+    def _bind_revert_tracking(self, control: QWidget) -> None:
+        for signal_name in ("textChanged", "toggled", "currentIndexChanged", "valueChanged"):
+            signal = getattr(control, signal_name, None)
+            if callable(getattr(signal, "connect", None)):
+                signal.connect(self._refresh_revert_state)
+
+    def _has_pending_parameter_changes(self) -> bool:
+        target = self.logical_panel.target
+        if target is None or target.identity_kind != "element":
+            return False
+        for parameter_id, parameter in self._parameter_states.items():
+            if parameter.derived or not parameter.editable or not parameter.inspectable:
+                continue
+            control = self._parameter_controls.get(parameter_id)
+            if control is None:
+                continue
+            try:
+                if self._current_value(parameter, control) != parameter.value:
+                    return True
+            except (TypeError, ValueError, OverflowError):
+                # Invalid in-progress text is still a pending edit and must be
+                # discardable without submitting an Application command.
+                return True
+        return False
+
+    def _refresh_revert_state(self, *_args: Any) -> None:
+        if self._revert_button is not None:
+            self._revert_button.setEnabled(self._has_pending_parameter_changes())
+
+    def _revert_changes(self) -> None:
+        target = self.logical_panel.target
+        if target is None or target.identity_kind != "element":
+            self._refresh_revert_state()
+            return
+        self._render_projection(target)
+        if self._validation_label is not None:
+            self._validation_label.setText(
+                "Pending edits discarded. Values restored from the current committed Application projection."
+            )
+
+    def _draft_terminal_connection_status(self, target: ProjectionState) -> tuple[str, ...]:
+        """Show FROM/TO terminal connectivity from the active DraftNetwork snapshot."""
+        if self._application is None or not target.terminal_contract:
+            return ()
+        presentation = getattr(self._application, "presentation", None)
+        document_id = getattr(presentation, "document_id", None)
+        reader = getattr(self._application, "read_draft_network", None)
+        if not callable(reader):
+            return ("Status unavailable — Application DraftNetwork reader is not composed",)
+        try:
+            snapshot = reader(document_id)
+        except (RuntimeError, TypeError, ValueError):
+            return ("Status unavailable — active DraftNetwork could not be read",)
+        if not isinstance(snapshot, Mapping):
+            return ("Status unavailable — no active DraftNetwork snapshot",)
+        equipment = next(
+            (
+                item for item in snapshot.get("equipment", ())
+                if isinstance(item, Mapping)
+                and str(item.get("draft_id", "")) == str(target.object_id)
+            ),
+            None,
+        )
+        if equipment is None:
+            return ("Status unavailable — draft equipment is no longer in the active document",)
+        equipment_type = str(equipment.get("equipment_type", "")).strip().lower()
+        connections = tuple(snapshot.get("connections", ()) or ())
+        result = []
+        for role in target.terminal_contract:
+            count = 0
+            for connection in connections:
+                if not isinstance(connection, Mapping):
+                    continue
+                for endpoint_name in ("source", "target"):
+                    endpoint = connection.get(endpoint_name)
+                    if (
+                        isinstance(endpoint, Mapping)
+                        and endpoint.get("kind") == "terminal"
+                        and endpoint.get("scope", "draft") == "draft"
+                        and str(endpoint.get("object_id", "")) == str(target.object_id)
+                        and str(endpoint.get("equipment_type", "")).strip().lower() == equipment_type
+                        and str(endpoint.get("terminal_role", "")) == str(role)
+                    ):
+                        count += 1
+            state = "PENDING" if count == 0 else "CONNECTED" if count == 1 else f"INVALID — {count} connections"
+            result.append(f"{role}: {state}")
+        return tuple(result)
 
     @staticmethod
     def _draft_required_connection_errors(draft: Any) -> tuple[str, ...]:
@@ -2229,6 +2385,8 @@ class PropertiesPanelWidget(QWidget):
                 logging.getLogger(__name__).exception("Failed to release asynchronous commit state")
 
     def _render_creation_draft(self, draft: CreationDraft) -> None:
+        if self._revert_button is not None:
+            self._revert_button.setEnabled(False)
         self._transformer_configuration_editor.set_target(None)
         self._ct_secondary_channel_editor.set_target(None)
         self._voltage_transformer_secondary_circuit_panel.set_target(None)
@@ -2384,8 +2542,28 @@ class PropertiesPanelWidget(QWidget):
         value = parameter.value
         tooltip = self._parameter_tooltip(parameter)
         if not parameter.inspectable:
-            control = QLabel("Not available in the Application read model", self)
-            control.setToolTip("This canonical creation parameter is not exposed by the committed equipment read model.")
+            classification = (
+                parameter.validation.get("availability")
+                or parameter.validation.get("availability_status")
+                or parameter.validation.get("status")
+            )
+            reason = (
+                parameter.validation.get("unavailable_reason")
+                or parameter.validation.get("reason")
+            )
+            detail = (
+                f"Availability: {classification}. " if classification else
+                "The Application projection did not classify why this parameter is unavailable. "
+            )
+            if reason:
+                detail += str(reason).strip()
+            else:
+                detail += (
+                    "Inspect the equipment catalogue/read-model contract to determine whether "
+                    "the parameter is unsupported, not applicable, not projected, or temporarily unavailable."
+                )
+            control = QLabel("Unavailable — inspect availability details", self)
+            control.setToolTip(detail)
             return control
         if parameter.derived or not parameter.editable:
             control = QLabel(self._display_value(value), self)

@@ -1,3 +1,83 @@
+GridForge V2 — Simple Wire obstacle-aware authoring and candidate preflight
+Date: 2026-12-05
+Audit: madhuri196mishra-cpu/GridForge#79, comments 7435504979, 7435520131, 7435528733
+Branch: feat/audit-79-sld-first-use-workspace
+
+Correction:
+- Normal WireTool now uses the renderer-neutral ConnectionRouter for
+  candidate routes instead of relying on a fixed single-elbow geometry.
+- Scene-space equipment bounds are collected as obstacles; the source and
+  target owning objects are excluded. Existing rendered connection routes
+  are collected with their canonical endpoint identities.
+- Uninspectable existing routes fail closed rather than being omitted.
+- Router clearance and parallel-route clearance are scaled against the
+  current scene view.
+- Preview bends and the committed automatic route payload derive from the
+  same computed ConnectionPath. Route geometry remains presentation-only.
+- Before marking a snapped endpoint valid, WireTool invokes Core
+  EndpointCompatibility and the detached Application DraftNetwork's
+  validate_connection_candidate API. The final immutable Application
+  command still revalidates at execution.
+- Blocked routes and inadmissible endpoint pairs retain a failure reason
+  and cannot be committed through this preview path.
+
+Remaining:
+- Application-level preflight still needs a public, document-scoped,
+  read-only facade that includes the active Core network, committed endpoint
+  occupancy/cardinality and stale document/snapshot fencing. The current UI
+  preflight checks Core pair compatibility and the detached DraftNetwork
+  candidate rules; final command remains authoritative.
+- Explicit valid/invalid/ambiguous target glyphs, visible endpoint-role
+  feedback and active snap-mode/tolerance feedback remain incomplete.
+- Runtime tests and GUI acceptance for dense diagrams, buses, transformer/
+  switchgear obstacles, route crossings, narrow corridors, zoom/pan, draft
+  and committed endpoints remain outstanding.
+- Automatic route ownership must remain automatic; manual/engineer-owned
+  bends are not overwritten by later editing/reopening.
+
+Verification:
+- Source changes committed and fetched back for static review.
+- No tests, imports, CI, Qt runtime, GUI interactions or screenshots run.
+- Audit #79 remains open; PR remains draft.
+
+======================================================================
+
+GridForge V2 — Cross-workspace diagnostics region composition
+Date: 2026-12-05
+Audit: madhuri196mishra-cpu/GridForge#79 (implementation-gap audit)
+Branch: feat/audit-79-sld-first-use-workspace
+
+Correction:
+- Give Control, Protection and Study stable Diagnostics and Status region
+  identities even when optional widgets have not yet been injected.
+- Keep unbound diagnostics/status placeholders hidden instead of presenting
+  static labels as completed engineering facilities.
+- Reveal a region when ControlSurfaceHost injects its actual widget.
+- Compose a separate MessagesPanelWidget instance into each workspace;
+  never reparent one QWidget across simultaneously mounted editors.
+- Fan out the same Application event-message and validation projections to
+  each workspace diagnostics panel. Routed action failures and SLD render
+  diagnostics are also mirrored to all four panels.
+- Preserve the existing SLD Messages panel and canonical projection sources;
+  no duplicate diagnostics state or Core/Application authority is introduced.
+- Add editor-region regression coverage for Control, Protection and Study.
+
+Remaining:
+- Protection and Study still require meaningful status providers; Control
+  retains its ControlStatusBar. Diagnostics severity/navigation/acknowledge
+  workflows, searchable command entry/Help, contextual SLD actions, panel
+  presets, and remaining audit #79 requirements are not complete.
+- Packaged GUI acceptance across SLD, Control, Protection and Study remains
+  outstanding. Keep PR draft and audit issue open until implementation and
+  runtime acceptance are complete.
+
+Verification:
+- Source/test/register changes committed and fetched back for static review.
+- Tests added but not executed. No imports, CI, Qt runtime, packaged launch,
+  GUI walkthrough or screenshots were performed.
+
+======================================================================
+
 GridForge V2 — CT phase/channel isolation with internal CBCT exception
 Date: 2026-12-04
 Issue: #839
@@ -12231,3 +12311,270 @@ Measurement boundary:
 - Source and regression-test changes only; tests, imports, Qt startup, GUI,
   runtime profiling and CI were not run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Audit #79 first-use SLD workspace composition
+Date: 2026-12-05
+Repository: SubhenduMishra29/GridForge
+Branch: feat/audit-79-sld-first-use-workspace
+Source audit: madhuri196mishra-cpu/GridForge#79, comments 7435446414 and 7435463023
+
+Correction implemented:
+- SLD first-use workspace defaults now expose the canonical Explorer,
+  Properties Inspector and Messages/Diagnostics regions beside the central
+  canvas. The Explorer hosts the existing Project, Equipment, Elements and
+  Layers tabs; no duplicate panel registry or engineering authority is added.
+- SLDEditor's constructor defaults now retain those three regions as visible
+  unless the engineer explicitly changes visibility. Tool Settings remains
+  contextual and hidden until the active tool has settings.
+- The existing central canvas and compact Tool Shelf remain visible; the
+  first-use workspace definition retains the canvas as the dominant region.
+- Added source regression coverage for the first-use region visibility contract.
+
+Verification boundary:
+- Source, test and register changes committed and fetched back from GitHub;
+  static diff reconciliation confirms the intended four-file scope.
+- Regression tests were added but not executed. No imports, CI, Qt runtime,
+  packaged launch, GUI walkthrough or screenshot acceptance was performed.
+- This is the first bounded implementation tranche of audit #79, not closure
+  of the full audit. Cross-workspace required-widget enforcement, actionable
+  diagnostics, command palette/Help workflow, contextual actions, workspace
+  presets, and packaged SLD/Control/Protection/Study acceptance remain open.
+======================================================================
+
+
+GridForge V2 — Shared document-scoped Simple Wire candidate preflight
+Date: 2026-12-05
+Issue: Audit #79
+Branch: feat/audit-79-sld-first-use-workspace
+PR: #1528
+
+Correction:
+- Added a public Application.preflight_connection_candidate API bound to the
+  currently active SLD document and project activation generation.
+- The API reads the active DraftNetwork without creating or mutating draft
+  state, validates canonical source/target identities through the shared
+  Application draft validator, and returns a typed result with stable finding
+  codes plus the draft snapshot identity/revision.
+- A preview carrying an older draft snapshot is rejected as stale; a changed
+  active SLD document is rejected rather than silently resolving against a
+  different document.
+- Added a shared no-mutation validation function used by both the public
+  preview API and the final AddDraftConnection command handler.
+- The shared contract reuses DraftNetwork endpoint existence, pair
+  compatibility and duplicate-pair checks; it additionally validates Core
+  endpoint membership and rejects an already occupied Core equipment terminal.
+  Bus attachment and Junction multi-connection semantics remain governed by
+  the existing Core ConnectivityStore contract.
+- WireTool now consumes the typed Application result instead of invoking
+  Core EndpointCompatibility and a detached DraftNetwork validator itself.
+  It carries the returned snapshot token through preview and rechecks before
+  accepting the target. Final command execution repeats the same validator
+  under the Application transaction.
+
+Verification boundary:
+- Source changes committed and fetched back for static inspection.
+- No tests, imports, CI, Qt runtime, GUI pointer interactions, concurrent
+  document-switch race exercise, or save/reopen acceptance were run.
+- The command transaction remains the final mutation authority. PR #1528 and
+  issue #79 remain open pending the remaining audit requirements and runtime
+  engineering acceptance.
+
+
+GridForge V2 — Audit #79 SLD interaction and workspace recovery tranche
+Date: 2026-12-05
+Issue: #79 (parallel audit source); authoritative implementation PR #1528
+Branch: feat/audit-79-sld-first-use-workspace
+
+Implemented:
+- SLDConnectionItem now emits an explicit route-bend removal proposal for Core,
+  DraftNetwork and physical instrumentation routes. Context menus expose
+  Add bend here and Remove nearest bend where a nearby engineer-owned bend is
+  available; instrumentation retains its automatic-route reset action.
+- SelectTool now renders a transient dashed proposed route while an engineer
+  drags a bend. The accepted route remains unchanged until the existing
+  route-edit request reaches SLDController/Application. Escape, release,
+  pointer cleanup and tool deactivation clear the transient overlay.
+- SelectTool retains a selected bend handle after a segment click and maps
+  Delete/Backspace to the explicit remove-bend request. It does not mutate the
+  realized route itself.
+- SLDRoute now rejects diagonal consecutive intermediate segments when the
+  route is declared orthogonal and removes redundant collinear intermediate
+  points while preserving direction changes and point order.
+- WireTool now reports electrical endpoint snap mode, effective scene-space
+  tolerance, target identity, and valid/invalid/ambiguous/no-target state
+  through the existing controller status feedback. Ambiguous terminal hits
+  are described explicitly; grid/geometric snapping is distinguished from
+  electrical endpoint snapping. Existing terminal markers continue to carry
+  source/valid/invalid/ambiguous interaction states.
+- Added UnavailableRegionWidget with a visible reason and a retry-composition
+  signal. Control, Protection and Study editors no longer silently display
+  static labels for missing required Explorer, Inspector, Diagnostics, Status
+  and Study Results dependencies. Missing required providers are exposed as
+  composition_diagnostics; required unavailable regions remain visible.
+- Equipment Library now exposes explicit unavailable, empty-catalogue,
+  no-search-results and activation-error states instead of an empty or
+  inert list.
+- Properties Inspector now exposes Revert Changes for committed equipment
+  edits. It restores the controls from the current committed Application
+  projection without submitting a mutation, and enables only when pending
+  editable values differ (including invalid in-progress text).
+
+Verification boundary:
+- Changed source files fetched back for static inspection and commits recorded
+  on the PR branch.
+- No tests, imports, CI, Qt runtime, packaged GUI launch, screenshots or
+  task-based acceptance were run.
+- The retry signal is a composition recovery hook; automatic provider
+  reconstruction still requires the composition root to subscribe and rebuild.
+- Study/Protection/Control real engineering navigator/result/scheme/coordination
+  providers must still be injected by the composition root; unavailable-state
+  presentation is not a substitute for those engineering facilities.
+- Alignment/distribution, full selection-aware object context actions, command
+  palette/Getting Started, workspace presets, complete equipment catalogue
+  metadata/favourites, and packaged four-workspace acceptance remain open.
+- PR #1528 remains draft/open and issue #79 remains open.
+
+
+GridForge V2 — Audit #79 remaining authoring / discoverability / composition tranche
+Date: 2026-12-05
+Issue: #79 (parallel audit source); authoritative implementation PR #1528
+Branch: feat/audit-79-sld-first-use-workspace
+
+Additional implementation:
+- GraphicsView right-click now resolves semantic connection, terminal and equipment
+  targets. It offers selection/inspection, confirmed deletion for equipment or
+  connections, clear selection, layer management, fit drawing and reset view.
+  Selection is synchronized with SelectionManager and SLDState; deletion still
+  runs through SLDController.delete_selection() and the Application batch
+  command boundary.
+- Added multi-selection alignment to left/right/top/bottom/center bounds and
+  horizontal/vertical equal-gap distribution. Geometry is derived from live
+  symbol scene bounds; all position changes are submitted atomically through
+  SetSLDNodePositionsCommand.
+- Added Ctrl+K searchable command palette backed by the active ToolManager
+  registry plus fit/reset/layer commands. Added Getting Started / Keyboard Help
+  with the currently implemented SLD navigation, selection, route and wiring
+  interactions.
+- Added persistent SLD workspace layout presets (Balanced, Diagnostics Focus,
+  Tool Setup, Full Authoring). Presets adjust optional Overlay and Tool Settings
+  only; Explorer, Inspector, Diagnostics and Status remain available.
+- Required-region recovery and composition diagnostics now cover SLD as well
+  as Control, Protection and Study. Editor widgets expose composition_ready;
+  EngineeringEditorHost records the active editor's degraded composition state
+  and logs WORKSPACE_ACTIVATED_DEGRADED rather than representing missing
+  engineering providers as a complete composition.
+- Properties Inspector now reports per-terminal FROM/TO connected, pending or
+  multiple-connection state from the active DraftNetwork for draft equipment.
+- Equipment catalogue search and tooltips surface optional family, symbol
+  standard, voltage class and rating metadata only when supplied by the
+  canonical catalogue definition; no metadata is fabricated.
+- Revert Changes is disabled when the inspector target is cleared or when
+  creation-draft mode is active.
+
+Verification boundary:
+- Changed files fetched back and statically reconciled. No automated tests,
+  imports, CI, Qt runtime, packaged launch, screenshots or pointer/keyboard
+  acceptance were executed, consistent with the current no-CI instruction.
+- The retry signal is exposed from each editor, but automatic reconstruction
+  requires a composition-root subscriber. The real Control, Protection and
+  Study engineering explorer/inspector/results/coordination facilities must
+  still be injected; explicit unavailable-state UI does not replace them.
+- Workspace presets currently govern optional SLD overlay/tool-settings
+  regions. Persistent presets for Control, Protection and Study remain open.
+- Full equipment catalogue favourites/recent grouping, packaged acceptance
+  across all four workspaces, and live validation of the new context-menu,
+  alignment, route-edit and command-palette interactions remain deferred.
+- PR #1528 remains draft/open; issue #79 remains open.
+
+
+GridForge V2 — Audit #79 explicit wire preview and late region reconciliation
+Date: 2026-12-05
+Issue: #79; PR #1528
+Branch: feat/audit-79-sld-first-use-workspace
+
+- PreviewLayer.show_connection_preview now draws the Simple Wire preview with
+  distinct, zoom-compensated target glyphs and route styling for pending source,
+  valid target, invalid target, ambiguous target and no electrical target.
+  Valid uses a filled circle, invalid a square, ambiguous a diamond and free
+  cursor/no target a crosshair. Tooltip text carries the current rejection or
+  acquisition reason. WireTool supplies the typed state and the current cursor
+  position; no glyph creates or mutates electrical connectivity.
+- Route bend drag preview now includes an explicit bend handle as well as the
+  dashed adjacent-segment path. Bend removal is restricted to engineer-owned
+  routes and continues through the existing route-edit command request.
+- Workspace composition readiness is now reconciled after late widget
+  injection by ControlSurfaceHost.set_region_widgets(). The active
+  EngineeringEditorHost refreshes its degraded/ready state after injection,
+  avoiding stale "incomplete" diagnostics when the real Explorer/Inspector/
+  Diagnostics widgets arrive after editor construction.
+- Shared Control/Protection/Study workspace definitions now include the
+  Explorer region and keep Tool Settings contextual.
+- SLD layout presets apply without overriding Tool Settings' contextual
+  visibility behavior.
+- Draft equipment Properties Inspector derives FROM/TO terminal connectivity
+  from the active DraftNetwork and does not infer a connection from geometry.
+
+Verification:
+- Source fetch-back/static inspection only. No tests, imports, CI, Qt runtime,
+  screenshots, packaged launch or interactive acceptance executed.
+- Main composition currently injects the SLD Explorer/Inspector/Diagnostics,
+  Control Inspector/Diagnostics/Status, Protection Explorer/Inspector/
+  Diagnostics and Study Explorer/Inspector/Diagnostics. Control Explorer,
+  Protection Status and Study Status remain explicit degraded requirements
+  until real providers are injected. The SLD fallback status label remains a
+  minimal status surface.
+- Recovery signals are exposed by editors; composition-root automatic retry
+  remains an integration task.
+- PR #1528 remains draft/open; issue #79 remains open.
+
+
+GridForge V2 — Audit #79 complete-path orthogonal route edit validation
+Date: 2026-12-05
+Issue: #79; PR #1528
+
+- SLDConnectionItem now carries canonical routing_mode plus resolved source and
+  target scene anchors in bend-edit requests.
+- SLDGraphicsItemFactory and SLDCanvasRenderSystem preserve the route mode from
+  the SLD projection into the graphics item.
+- SLDRouteEditController validates the complete proposed polyline
+  (source → intermediate bends → target) before committing orthogonal route
+  edits for Core-backed SLD connections, DraftNetwork connections and
+  physical instrumentation wiring.
+- Direct routes reject intermediate bends; manual routes retain arbitrary
+  authored geometry; orthogonal routes reject every diagonal segment.
+- Core-backed edits pass the existing routing_mode into
+  SLDController.set_connection_route; DraftNetwork edits persist the same
+  mode in UpdateDraftConnectionRouteCommand. Failed route proposals are
+  reported through the SelectTool status surface and do not update the
+  accepted projection.
+- SLDRoute continues to reject diagonal intermediate segments for orthogonal
+  routes and canonicalizes redundant collinear bends, including diagonal
+  collinearity.
+
+Verification boundary:
+- Source fetch-back/static inspection only. No tests, imports, CI, Qt runtime,
+  GUI route editing, persistence or save/reopen acceptance executed.
+- PR #1528 remains draft/open and issue #79 remains open.
+
+
+GridForge V2 — Audit #79 DraftNetwork route metadata projection correction
+Date: 2026-12-05
+Issue: #79; PR #1528
+
+- DraftConnection.route is a mapping containing points/routing_mode/ownership.
+  SLDGraphicsItemFactory now projects those fields explicitly instead of
+  passing the mapping itself as an iterable of coordinates.
+- Core SLD route rendering preserves SLDRoute.routing_mode into
+  SLDConnectionItem. Direct, orthogonal and manual modes are represented
+  explicitly; direct mode cannot acquire intermediate bends.
+- Bend insertion, movement and deletion require engineer-owned route geometry.
+  Requests carry route mode and resolved source/target scene anchors.
+- SLDRouteEditController validates complete source-to-target geometry before
+  accepting orthogonal Core, DraftNetwork and physical instrumentation edits.
+
+Verification boundary:
+- Static source fetch-back only; no imports, tests, CI, Qt runtime, GUI,
+  persistence or save/reopen acceptance.
+- PR #1528 remains draft/open; issue #79 remains open.

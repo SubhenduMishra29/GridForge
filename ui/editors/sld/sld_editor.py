@@ -14,6 +14,7 @@ from ui.core.qt import QAction, QComboBox, QEvent, QLabel, QHBoxLayout, QSetting
 from ui.editors.common.editor_host import EditorRegionFrame
 from ui.editors.common.tool_shelf import ToolShelf, ToolSettingsPanel
 from ui.tools.tool_definition import ToolDefinition, contextual_tool_definitions
+from ui.editors.common.unavailable_region import UnavailableRegionWidget
 from ui.editors.sld.sld_document_tabs import SLDDocumentTabs
 
 _LOG = logging.getLogger(__name__)
@@ -23,6 +24,7 @@ class SLDEditor(QWidget):
     """Professional 2D SLD authoring surface with contextual secondary regions."""
 
     region_visibility_changed = Signal(str, bool)
+    region_recovery_requested = Signal(str)
 
     editor_type = "sld"
     DEFAULT_REGION_ID = "canvas"
@@ -44,7 +46,9 @@ class SLDEditor(QWidget):
     ) -> None:
         super().__init__(parent)
         if not isinstance(canvas, QWidget):
-            raise TypeError("canvas must be QWidget.")
+            raise TypeError("SLDEditor requires a functional SLD canvas surface.")
+        missing = tuple(name for name, widget in (("explorer", explorer), ("inspector", inspector), ("diagnostics", diagnostics)) if widget is None)
+        self._composition_diagnostics = tuple(f"Required SLD region '{name}' provider was not composed." for name in missing)
 
         # Compact editor header: identity plus contextual presentation controls.
         header = EditorRegionFrame("SLD", parent=self)
@@ -102,6 +106,20 @@ class SLDEditor(QWidget):
             self._set_terminal_visibility_mode
         )
         header_layout.addWidget(self._terminal_visibility_combo)
+
+        self._workspace_preset_combo = QComboBox(header)
+        self._workspace_preset_combo.setObjectName("SLDWorkspacePreset")
+        self._workspace_preset_combo.setAccessibleName("SLD workspace layout preset")
+        self._workspace_preset_combo.setToolTip(
+            "Apply a saved SLD layout preset. Required Explorer, Inspector, Diagnostics and Status regions remain available."
+        )
+        for label in ("Balanced", "Diagnostics Focus", "Tool Setup", "Full Authoring"):
+            self._workspace_preset_combo.addItem(label, label)
+        saved_preset = str(self._canvas_preferences.value("workspace/preset", "Balanced"))
+        saved_index = self._workspace_preset_combo.findData(saved_preset)
+        self._workspace_preset_combo.setCurrentIndex(saved_index if saved_index >= 0 else 0)
+        self._workspace_preset_combo.currentIndexChanged.connect(self._apply_workspace_preset)
+        header_layout.addWidget(self._workspace_preset_combo)
         for key, label, tooltip, shortcut in (
             ("grid_visible", "Grid", "Show/hide the background grid; grid snapping is independent.", "G"),
             ("grid_snap", "Grid Snap", "Enable/disable snapping to grid coordinates.", "Ctrl+G"),
@@ -210,11 +228,11 @@ class SLDEditor(QWidget):
         canvas_region.setMinimumSize(520, 360)
 
         explorer_region = EditorRegionFrame("Explorer", parent=self)
-        explorer_region.set_widget(explorer or QWidget(self))
+        explorer_region.set_widget(explorer or UnavailableRegionWidget("explorer", "SLD Explorer", "The project/equipment/layer explorer provider was not composed.", parent=self))
         explorer_region.setMinimumWidth(210)
 
         inspector_region = EditorRegionFrame("Inspector", parent=self)
-        inspector_region.set_widget(inspector or QWidget(self))
+        inspector_region.set_widget(inspector or UnavailableRegionWidget("sidebar", "SLD Inspector", "The contextual equipment and connection inspector provider was not composed.", parent=self))
         inspector_region.setMinimumWidth(260)
 
         left = QSplitter(Qt.Orientation.Vertical, self)
@@ -257,8 +275,8 @@ class SLDEditor(QWidget):
         body.setSizes([60, 900, 0])
 
         diagnostics_region = EditorRegionFrame("Messages", parent=self)
-        diagnostics_region.set_widget(diagnostics or QWidget(self))
-        diagnostics_region.setVisible(False)
+        diagnostics_region.set_widget(diagnostics or UnavailableRegionWidget("diagnostics", "SLD Diagnostics", "The workspace messages/diagnostics provider was not composed.", parent=self))
+        diagnostics_region.setVisible(True)
 
         status_region = EditorRegionFrame("Status", parent=self)
         self._status_label = status or QLabel("SLD | Select | Snap ON | Grid ON", status_region)
@@ -286,6 +304,14 @@ class SLDEditor(QWidget):
             "diagnostics": diagnostics_region,
             "status": status_region,
         }
+        for region_id, frame in self._region_widgets.items():
+            contained = getattr(frame, "contained_widget", None)
+            if isinstance(contained, UnavailableRegionWidget):
+                contained.recovery_requested.connect(self.region_recovery_requested.emit)
+        for diagnostic in self._composition_diagnostics:
+            logging.getLogger(__name__).warning(
+                "WORKSPACE_COMPOSITION_INCOMPLETE: %s", diagnostic
+            )
         self._tool_shelf = shelf
         self._document_tabs = document_tabs_widget
         self._tool_settings = settings
@@ -317,10 +343,16 @@ class SLDEditor(QWidget):
         self._presentation_maximized = False
         self._maximize_callback = None
 
-        # Defaults: only the engineering surface, compact tool shelf and status
-        # remain permanently visible. Secondary regions are contextual.
-        for region_id in ("explorer", "sidebar", "diagnostics", "tool_settings"):
-            self.set_region_visible(region_id, False, user=False)
+        # Keep essential authoring/navigation regions discoverable on first
+        # activation. Explorer (Project/Equipment/Layers), Inspector and Messages
+        # are part of the usable SLD workstation, not optional hidden utilities.
+        # Tool Settings remains contextual to avoid consuming canvas height when
+        # no tool-specific configuration is active.
+        for region_id in ("explorer", "sidebar", "diagnostics"):
+            self.set_region_visible(region_id, True, user=False)
+        self.set_region_visible("tool_settings", False, user=False)
+        self._apply_workspace_preset()
+        self.reconcile_composition()
 
     def deactivate_workspace(self) -> None:
         """Release transient editor focus without clearing the mounted project canvas.
@@ -365,6 +397,32 @@ class SLDEditor(QWidget):
         if callback is not None and not callable(callback):
             raise TypeError("callback must be callable or None.")
         self._maximize_callback = callback
+
+    def reconcile_composition(self) -> tuple[str, ...]:
+        """Recompute required-region readiness after composition-root injection."""
+        required = ("canvas", "explorer", "sidebar", "diagnostics", "status")
+        missing = []
+        for region_id in required:
+            frame = self._region_widgets.get(region_id)
+            widget = getattr(frame, "contained_widget", None) if frame is not None else None
+            if widget is None or isinstance(widget, UnavailableRegionWidget):
+                missing.append(
+                    f"Required {self.editor_type.upper()} region '{region_id}' has no functional provider."
+                )
+        self._composition_diagnostics = tuple(missing)
+        for diagnostic in self._composition_diagnostics:
+            logging.getLogger(__name__).warning(
+                "WORKSPACE_COMPOSITION_INCOMPLETE: %s", diagnostic
+            )
+        return self._composition_diagnostics
+
+    @property
+    def composition_diagnostics(self) -> tuple[str, ...]:
+        return self._composition_diagnostics
+
+    @property
+    def composition_ready(self) -> bool:
+        return not self._composition_diagnostics
 
     def region_widget(self, region_id: str) -> QWidget | None:
         return self._region_widgets.get(region_id)
@@ -585,6 +643,23 @@ class SLDEditor(QWidget):
                 if inspector_visible else 0
             )
             sidebar_splitter.setSizes([inspector_size, overlay_size])
+
+    def _apply_workspace_preset(self, _index: int = -1) -> None:
+        """Apply a user-level SLD layout preset without hiding required regions."""
+        combo = getattr(self, "_workspace_preset_combo", None)
+        if combo is None:
+            return
+        preset = str(combo.currentData() or "Balanced")
+        states = {
+            "Balanced": (False, False),
+            "Diagnostics Focus": (True, False),
+            "Tool Setup": (False, True),
+            "Full Authoring": (True, True),
+        }
+        overlay_visible, tool_settings_visible = states.get(preset, states["Balanced"])
+        self.set_region_visible("overlay", overlay_visible, user=False)
+        self.set_region_visible("tool_settings", tool_settings_visible, user=False)
+        self._canvas_preferences.setValue("workspace/preset", preset)
 
     def set_region_visible(self, region_id: str, visible: bool, *, user: bool = True) -> None:
         if region_id not in self._region_widgets:
