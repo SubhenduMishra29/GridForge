@@ -78,17 +78,18 @@ class ControlEditor(QWidget):
 
         self.setObjectName("ControlEditor")
         self._region_widgets = {
-
+            "header": header, "explorer": explorer_region, "tool_shelf": shelf,
+            "tool_settings": settings, "canvas": canvas, "sidebar": inspector_region,
+            "overlay": overlay_region, "diagnostics": diagnostics_region, "status": status_region,
+        }
         for region_id, frame in self._region_widgets.items():
             contained = getattr(frame, "contained_widget", None)
             if isinstance(contained, UnavailableRegionWidget):
                 contained.recovery_requested.connect(self.region_recovery_requested.emit)
         for diagnostic in self._composition_diagnostics:
-            logging.getLogger(__name__).warning("WORKSPACE_COMPOSITION_INCOMPLETE: %s", diagnostic)
-            "header": header, "explorer": explorer_region, "tool_shelf": shelf,
-            "tool_settings": settings, "canvas": canvas, "sidebar": inspector_region,
-            "overlay": overlay_region, "diagnostics": diagnostics_region, "status": status_region,
-        }
+            logging.getLogger(__name__).warning(
+                "WORKSPACE_COMPOSITION_INCOMPLETE: %s", diagnostic
+            )
         resolved_tool_shelf = shelf.contained_widget
         if not isinstance(resolved_tool_shelf, ToolShelf):
             raise TypeError("tool_shelf region must contain a ToolShelf instance.")
