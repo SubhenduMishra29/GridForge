@@ -47,6 +47,26 @@ def validate_connection_candidate(
     """Run the same no-mutation electrical checks for preview and command commit."""
     try:
         draft.validate_connection_candidate(connection, network=network)
+        for endpoint in (connection.source, connection.target):
+            if not endpoint.is_terminal:
+                continue
+            occupied_draft = next(
+                (
+                    existing
+                    for existing in draft.connections
+                    if any(
+                        existing_endpoint == endpoint
+                        for existing_endpoint in (existing.source, existing.target)
+                    )
+                ),
+                None,
+            )
+            if occupied_draft is not None:
+                raise ValueError(
+                    f"Draft terminal {endpoint.terminal_role!r} on "
+                    f"{endpoint.object_id!r} is already connected by "
+                    f"{occupied_draft.connection_id!r}."
+                )
         if network is not None:
             for endpoint in (connection.source, connection.target):
                 if endpoint.scope != "core" or endpoint.is_junction or not endpoint.is_terminal:
