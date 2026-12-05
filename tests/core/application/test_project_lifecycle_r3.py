@@ -7,9 +7,13 @@ from core.application.project_presentation import ProjectPresentationCollection
 from core.application.commands.sld_commands import SetSLDNodePositionCommand
 from core.application.services.sld_service import SLDService
 from core.model.bus import Bus
+from core.model.ct import CurrentTransformer
 from core.model.instrument_wiring import (
-    CableAssembly, CableCore, CarrierKind, InstrumentationWiringInventory,
-    SignalCarrierBinding, SignalDefinition, SignalKind, WiringConductorRole,
+    CableAssembly, CableCore, CarrierKind, CTSecondaryCircuit,
+    CTSecondaryCircuitState, InstrumentationWiringInventory, SignalCarrierBinding,
+    SignalDefinition, SignalKind, TerminalAccessory, TerminalAccessoryKind,
+    TerminalAccessoryState, TerminalBlock, TerminalPoint, WiringConductorRole,
+    WiringTerminalReference,
 )
 from core.network import Network
 from ui.sld.sld_document import SLDDocument
@@ -67,7 +71,10 @@ def _configure_collection_persistence(application, presentation: SLDDocument) ->
 
 
 def test_save_open_restores_sld_and_reopens_clean(tmp_path):
-    application = create_application(_network())
+    network = _network()
+    ct = CurrentTransformer("APP-CT-001", name="CT-APP-001")
+    network.add_current_transformer(ct)
+    application = create_application(network)
     presentation = _presentation(application.project_lifecycle.context.project_id)
     application.attach_sld_service(SLDService(presentation))
     application.configure_project_presentation(
@@ -156,8 +163,57 @@ def test_application_save_close_reopen_preserves_active_instrumentation_inventor
         carrier_kind=CarrierKind.CABLE_CORE, carrier_id=core.id,
         direction="SOURCE_TO_SINK",
     )
+    ct_cable = CableAssembly(
+        id="APP-CT-CABLE-ID", tag="APP-CT-C-001", service="CT secondary",
+        core_count=2, revision=1,
+    )
+    ct_block = TerminalBlock(
+        id="APP-CT-TB-ID", tag="APP-CT-TB-001", panel_id="PANEL-APP-01",
+        location="Protection panel", terminal_count=2,
+    )
+    ct_s1_point = TerminalPoint(
+        id="APP-CT-TP-S1", terminal_block_id=ct_block.id,
+        terminal_number="1", designation="S1",
+    )
+    ct_s2_point = TerminalPoint(
+        id="APP-CT-TP-S2", terminal_block_id=ct_block.id,
+        terminal_number="2", designation="S2",
+    )
+    ct_shorting_link = TerminalAccessory(
+        id="APP-CT-SHORT-ID", tag="APP-CT-SHORT", terminal_block_id=ct_block.id,
+        kind=TerminalAccessoryKind.SHORTING_LINK,
+        state=TerminalAccessoryState.CLOSED,
+        terminal_point_ids=(ct_s1_point.id, ct_s2_point.id),
+        conductive_pairs=((ct_s1_point.id, ct_s2_point.id),),
+    )
+    ct_s1 = WiringTerminalReference(ct.id, "S1", "S1")
+    ct_s2 = WiringTerminalReference(ct.id, "S2", "S2")
+    ct_core_s1 = CableCore(
+        id="APP-CT-CORE-S1", cable_id=ct_cable.id, core_number=1,
+        role=WiringConductorRole.SIGNAL,
+        terminal_path=(ct_s1, WiringTerminalReference(ct_block.id, "1", "S1", ct_s1_point.id)),
+    )
+    ct_core_s2 = CableCore(
+        id="APP-CT-CORE-S2", cable_id=ct_cable.id, core_number=2,
+        role=WiringConductorRole.RETURN,
+        terminal_path=(ct_s2, WiringTerminalReference(ct_block.id, "2", "S2", ct_s2_point.id)),
+    )
+    ct_circuit = CTSecondaryCircuit(
+        id="APP-CT-CIRCUIT-ID", ct_id=ct.id, phase="A",
+        s1_terminal=ct_s1, s2_terminal=ct_s2,
+        s1_carrier_ids=(ct_core_s1.id,), s2_carrier_ids=(ct_core_s2.id,),
+        shorting_accessory_id=ct_shorting_link.id,
+        shorting_s1_terminal_point_id=ct_s1_point.id,
+        shorting_s2_terminal_point_id=ct_s2_point.id,
+        secondary_state=CTSecondaryCircuitState.OPEN,
+    )
     inventory = InstrumentationWiringInventory(
-        cables=(cable,), cores=(core,), signals=(signal,), signal_bindings=(binding,),
+        cables=(cable, ct_cable), cores=(core, ct_core_s1, ct_core_s2),
+        terminal_blocks=(ct_block,),
+        terminal_points=(ct_s1_point, ct_s2_point),
+        terminal_accessories=(ct_shorting_link,),
+        ct_secondary_circuits=(ct_circuit,),
+        signals=(signal,), signal_bindings=(binding,),
     )
     wiring_service = application.instrumentation_wiring_service
     assert wiring_service.project_id == application.project_lifecycle.context.project_id
@@ -175,6 +231,11 @@ def test_application_save_close_reopen_preserves_active_instrumentation_inventor
 
     application.open_project(str(path))
     assert application.instrumentation_wiring_service.inventory == inventory
+    restored_ct = application.instrumentation_wiring_service.inventory.ct_secondary_circuits[0]
+    assert restored_ct.id == "APP-CT-CIRCUIT-ID"
+    assert restored_ct.s1_carrier_ids == ("APP-CT-CORE-S1",)
+    assert restored_ct.s2_carrier_ids == ("APP-CT-CORE-S2",)
+    assert restored_ct.shorting_accessory_id == "APP-CT-SHORT-ID"
     assert application.instrumentation_wiring_service.project_id == application.project_lifecycle.context.project_id
     assert application.instrumentation_wiring_service.activation_generation == application.project_lifecycle.activation_generation
     assert application.is_dirty is False
