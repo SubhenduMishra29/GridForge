@@ -457,7 +457,9 @@ class NetworkReadService(ReadService):
                 metadata["validation"] = {**dict(metadata.get("validation", {})), "nullable": True}
             if element_type in {"loads", "generators"} and parameter_id == "in_service":
                 metadata["editable"] = True
-            if element_type == "lines" and parameter_id == "in_service":
+            if element_type in {"lines", "cables"} and parameter_id == "in_service":
+                # Line and Cable both expose typed Application update commands.
+                # Keep service-state editing symmetric in the engineering inspector.
                 metadata["editable"] = True
             if element_type == "cables" and parameter_id == "conductor_count" and attributes.get("conductor_system_summary") is not None:
                 metadata["editable"] = False
