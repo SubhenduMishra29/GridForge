@@ -5829,6 +5829,68 @@ class Application:
             )
             return self.execute(command)
 
+    def remove_protection_signal_endpoint_binding(self, binding_id: str) -> ApplicationResult:
+        """Remove only the physical endpoint after reconciling its exact Protection source binding."""
+        if not isinstance(binding_id, str) or not binding_id.strip() or binding_id != binding_id.strip():
+            raise ValueError("binding_id must be a canonical non-empty string.")
+        with self._execution_lock:
+            service = self._active_instrumentation_wiring_service()
+            inventory = service.read_model()
+            matches = tuple(item for item in inventory.endpoint_bindings if item.get("id") == binding_id)
+            if len(matches) != 1:
+                raise KeyError(f"Protection endpoint binding {binding_id!r} does not exist uniquely.")
+            endpoint = matches[0].get("endpoint", {})
+            if endpoint.get("kind") != SignalEndpointKind.PROTECTION_INPUT.value:
+                raise ValueError("This operation only removes Protection input endpoint bindings.")
+            owner_id = str(endpoint.get("owner_id", ""))
+            protection_binding_id = str(endpoint.get("endpoint_id", ""))
+            relay_input_id = str(endpoint.get("port", ""))
+            canonical = tuple(
+                item for item in self.read_protection_measurement_bindings(protection_element_id=owner_id)
+                if item.binding_id == protection_binding_id and item.relay_input_id == relay_input_id
+            )
+            if len(canonical) != 1:
+                raise ValueError(
+                    "Protection endpoint must resolve to exactly one active ProtectionMeasurementBinding "
+                    "with the same element and relay-input identity; no partial removal is permitted."
+                )
+            # The source-side ProtectionMeasurementBinding is deliberately retained.
+            # This operation removes only its physical terminal endpoint association.
+            command = service.create_remove_record_command(SignalEndpointBinding, binding_id)
+            return self.execute(command)
+
+    def revise_protection_signal_endpoint_binding(
+        self, binding_id: str, terminal_point_id: str, direction: str
+    ) -> ApplicationResult:
+        """Revise a Protection endpoint's physical sink while preserving exact relay-input identity."""
+        if not isinstance(binding_id, str) or not binding_id.strip() or binding_id != binding_id.strip():
+            raise ValueError("binding_id must be a canonical non-empty string.")
+        with self._execution_lock:
+            service = self._active_instrumentation_wiring_service()
+            inventory = service.read_model()
+            matches = tuple(item for item in inventory.endpoint_bindings if item.get("id") == binding_id)
+            if len(matches) != 1:
+                raise KeyError(f"Protection endpoint binding {binding_id!r} does not exist uniquely.")
+            endpoint = matches[0].get("endpoint", {})
+            if endpoint.get("kind") != SignalEndpointKind.PROTECTION_INPUT.value:
+                raise ValueError("This operation only revises Protection input endpoint bindings.")
+            owner_id = str(endpoint.get("owner_id", ""))
+            protection_binding_id = str(endpoint.get("endpoint_id", ""))
+            relay_input_id = str(endpoint.get("port", ""))
+            canonical = tuple(
+                item for item in self.read_protection_measurement_bindings(protection_element_id=owner_id)
+                if item.binding_id == protection_binding_id and item.relay_input_id == relay_input_id
+            )
+            if len(canonical) != 1:
+                raise ValueError(
+                    "Protection endpoint must resolve to exactly one active ProtectionMeasurementBinding "
+                    "with the same element and relay-input identity."
+                )
+            command = service.create_revise_protection_endpoint_binding_command(
+                binding_id, terminal_point_id, direction,
+            )
+            return self.execute(command)
+
     def add_instrumentation_wiring_records(
         self, records: tuple[Any, ...] | list[Any], *, tag_policy_inventory: Any | None = None
     ) -> ApplicationResult:
