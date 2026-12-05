@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 from core.application.bootstrap import create_application
+from core.application.errors import ExecutionError
 from core.application.commands.draft_commands import (
     AddDraftEquipmentCommand,
     CommitNetworkCommand,
@@ -531,7 +532,7 @@ def test_commit_rejects_stale_snapshot_without_discarding_newer_draft_changes():
     # original commit snapshot was captured.
     _add_equipment(app, _bus("b2"))
 
-    with pytest.raises(ValueError, match="current active DraftNetwork snapshot"):
+    with pytest.raises(ExecutionError) as error:
         app.execute(
             CommitNetworkCommand(
                 project_id=draft.project_id,
@@ -540,6 +541,7 @@ def test_commit_rejects_stale_snapshot_without_discarding_newer_draft_changes():
                 document_id=_ensure_active_document(app).document_id,
             )
         )
+    assert "current active DraftNetwork snapshot" in str(error.value.__cause__)
 
     assert app.read_network().elements == ()
     assert {item.draft_id for item in app.draft_network.equipment} == {"b1", "b2"}
