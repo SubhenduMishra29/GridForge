@@ -96,6 +96,13 @@ def test_export_report_counts_incomplete_routes_and_resolution_diagnostics():
             {"carrier_id": "CORE-OPEN", "complete": False},
             {"carrier_id": "CORE-OK", "complete": True},
         ),
+        ct_secondary_circuit_schedule=(
+            {
+                "circuit_id": "CTSEC-OPEN",
+                "s1_route": ({"carrier_id": "CORE-S1"},),
+                "s2_route": (),
+            },
+        ),
         endpoint_reconciliation_schedule=(
             {
                 "binding_id": "BIND-1",
@@ -114,3 +121,5 @@ def test_export_report_counts_incomplete_routes_and_resolution_diagnostics():
     assert rows["point_to_point_schedule.csv"]["incomplete_row_count"] == "1"
     assert rows["endpoint_reconciliation_schedule.csv"]["incomplete_row_count"] == "1"
     assert "NO_PHYSICAL_ROUTE" in rows["endpoint_reconciliation_schedule.csv"]["incomplete_reasons"]
+    assert rows["ct_secondary_circuit_schedule.csv"]["incomplete_row_count"] == "1"
+    assert "NO_PHYSICAL_ROUTE" in rows["ct_secondary_circuit_schedule.csv"]["incomplete_reasons"]
