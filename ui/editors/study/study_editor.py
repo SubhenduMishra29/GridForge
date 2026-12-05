@@ -10,6 +10,7 @@ from ui.core.qt import QLabel, QHBoxLayout, QSplitter, QVBoxLayout, QWidget, Qt
 from ui.editors.common.editor_host import EditorRegionFrame
 from ui.editors.common.tool_shelf import ToolShelf, ToolSettingsPanel
 from ui.tools.tool_definition import contextual_tool_definitions
+from ui.editors.common.unavailable_region import UnavailableRegionWidget
 
 
 class StudyEditor(QWidget):
@@ -18,15 +19,17 @@ class StudyEditor(QWidget):
 
     def __init__(self, *, surface: QWidget | None = None, explorer: QWidget | None = None, tool_shelf: QWidget | None = None, inspector: QWidget | None = None, tool_settings: QWidget | None = None, diagnostics: QWidget | None = None, status: QWidget | None = None, overlay: QWidget | None = None, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        missing = tuple(name for name, widget in (("results_surface", surface), ("explorer", explorer), ("inspector", inspector), ("diagnostics", diagnostics), ("status", status)) if widget is None)
+        self._composition_diagnostics = tuple(f"Required Study region '{name}' provider was not composed." for name in missing)
         header = EditorRegionFrame("Study Header", parent=self); header.set_widget(QLabel("Study Editor", header))
-        canvas = EditorRegionFrame("Study Canvas", parent=self); canvas.set_widget(surface or QLabel("Study / Simulation results", self))
+        canvas = EditorRegionFrame("Study Canvas", parent=self); canvas.set_widget(surface or UnavailableRegionWidget("canvas", "Study Results", "The study result viewer (result table, plot and SLD projection) was not composed.", parent=self))
         shelf = EditorRegionFrame("Tool Shelf", parent=self)
         shelf_widget = tool_shelf or ToolShelf(definitions=contextual_tool_definitions(("select", "run", "inspect", "fit", "diagnostics"), editor_type="study"), editor_type="study", parent=self)
         shelf.set_widget(shelf_widget)
         tool_settings_widget = tool_settings or ToolSettingsPanel(parent=self)
         settings = EditorRegionFrame("Tool Settings", parent=self); settings.set_widget(tool_settings_widget); settings.setVisible(False)
-        explorer_region = EditorRegionFrame("Explorer", parent=self); explorer_region.set_widget(explorer or QLabel("Study Cases", self))
-        inspector_region = EditorRegionFrame("Inspector", parent=self); inspector_region.set_widget(inspector or QLabel("Select a study result.", self))
+        explorer_region = EditorRegionFrame("Explorer", parent=self); explorer_region.set_widget(explorer or UnavailableRegionWidget("explorer", "Study Case Explorer", "The study-case and result navigator provider was not composed.", parent=self))
+        inspector_region = EditorRegionFrame("Inspector", parent=self); inspector_region.set_widget(inspector or UnavailableRegionWidget("inspector", "Study Inspector", "The contextual study/result inspector provider was not composed.", parent=self))
 
         left = QSplitter(Qt.Orientation.Vertical, self)
         left.addWidget(explorer_region)
@@ -65,12 +68,12 @@ class StudyEditor(QWidget):
 
         bottom = QSplitter(Qt.Orientation.Vertical, self)
         diagnostics_region = EditorRegionFrame("Diagnostics", parent=self)
-        diagnostics_region.set_widget(diagnostics or QLabel("Diagnostics unavailable until a workspace diagnostics provider is composed.", self))
-        diagnostics_region.setVisible(diagnostics is not None)
+        diagnostics_region.set_widget(diagnostics or UnavailableRegionWidget("diagnostics", "Study Diagnostics", "The workspace diagnostics provider was not composed.", parent=self))
+        diagnostics_region.setVisible(True)
         bottom.addWidget(diagnostics_region)
         status_region = EditorRegionFrame("Status", parent=self)
-        status_region.set_widget(status or QLabel("Status unavailable until a workspace status provider is composed.", self))
-        status_region.setVisible(status is not None)
+        status_region.set_widget(status or UnavailableRegionWidget("status", "Study Status", "The study run-state/status provider was not composed.", parent=self))
+        status_region.setVisible(True)
         bottom.addWidget(status_region)
         bottom.setStretchFactor(0, 1)
         bottom.setStretchFactor(1, 0)
@@ -86,6 +89,10 @@ class StudyEditor(QWidget):
         self._editor_context = None
         self._region_splitters = {"body": body, "left": left, "center": center, "sidebar": sidebar, "bottom": bottom}
 
+
+    @property
+    def composition_diagnostics(self) -> tuple[str, ...]:
+        return self._composition_diagnostics
 
     def region_widget(self, region_id: str) -> QWidget | None:
         return self._region_widgets.get(region_id)
