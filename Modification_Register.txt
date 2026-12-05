@@ -12435,3 +12435,55 @@ Verification boundary:
   palette/Getting Started, workspace presets, complete equipment catalogue
   metadata/favourites, and packaged four-workspace acceptance remain open.
 - PR #1528 remains draft/open and issue #79 remains open.
+
+
+GridForge V2 — Audit #79 remaining authoring / discoverability / composition tranche
+Date: 2026-12-05
+Issue: #79 (parallel audit source); authoritative implementation PR #1528
+Branch: feat/audit-79-sld-first-use-workspace
+
+Additional implementation:
+- GraphicsView right-click now resolves semantic connection, terminal and equipment
+  targets. It offers selection/inspection, confirmed deletion for equipment or
+  connections, clear selection, layer management, fit drawing and reset view.
+  Selection is synchronized with SelectionManager and SLDState; deletion still
+  runs through SLDController.delete_selection() and the Application batch
+  command boundary.
+- Added multi-selection alignment to left/right/top/bottom/center bounds and
+  horizontal/vertical equal-gap distribution. Geometry is derived from live
+  symbol scene bounds; all position changes are submitted atomically through
+  SetSLDNodePositionsCommand.
+- Added Ctrl+K searchable command palette backed by the active ToolManager
+  registry plus fit/reset/layer commands. Added Getting Started / Keyboard Help
+  with the currently implemented SLD navigation, selection, route and wiring
+  interactions.
+- Added persistent SLD workspace layout presets (Balanced, Diagnostics Focus,
+  Tool Setup, Full Authoring). Presets adjust optional Overlay and Tool Settings
+  only; Explorer, Inspector, Diagnostics and Status remain available.
+- Required-region recovery and composition diagnostics now cover SLD as well
+  as Control, Protection and Study. Editor widgets expose composition_ready;
+  EngineeringEditorHost records the active editor's degraded composition state
+  and logs WORKSPACE_ACTIVATED_DEGRADED rather than representing missing
+  engineering providers as a complete composition.
+- Properties Inspector now reports per-terminal FROM/TO connected, pending or
+  multiple-connection state from the active DraftNetwork for draft equipment.
+- Equipment catalogue search and tooltips surface optional family, symbol
+  standard, voltage class and rating metadata only when supplied by the
+  canonical catalogue definition; no metadata is fabricated.
+- Revert Changes is disabled when the inspector target is cleared or when
+  creation-draft mode is active.
+
+Verification boundary:
+- Changed files fetched back and statically reconciled. No automated tests,
+  imports, CI, Qt runtime, packaged launch, screenshots or pointer/keyboard
+  acceptance were executed, consistent with the current no-CI instruction.
+- The retry signal is exposed from each editor, but automatic reconstruction
+  requires a composition-root subscriber. The real Control, Protection and
+  Study engineering explorer/inspector/results/coordination facilities must
+  still be injected; explicit unavailable-state UI does not replace them.
+- Workspace presets currently govern optional SLD overlay/tool-settings
+  regions. Persistent presets for Control, Protection and Study remain open.
+- Full equipment catalogue favourites/recent grouping, packaged acceptance
+  across all four workspaces, and live validation of the new context-menu,
+  alignment, route-edit and command-palette interactions remain deferred.
+- PR #1528 remains draft/open; issue #79 remains open.
