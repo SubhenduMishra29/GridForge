@@ -360,6 +360,111 @@ class Application:
                 snapshot_id=draft.snapshot_id,
             )
 
+    def preflight_connection_candidate(
+        self,
+        *,
+        document_id: str,
+        source: Any,
+        target: Any,
+        expected_snapshot_id: str | None = None,
+        expected_revision: int | None = None,
+        connection_kind: str = "simple_wire",
+        layer_id: str = "default",
+    ):
+        """Validate a connection against one active document without mutation.
+
+        The returned snapshot token fences subsequent pointer-preview checks.
+        The final draft command repeats this validator under the command
+        transaction, so a preview can never authorize stale electrical state.
+        """
+        from .draft.network import DraftConnection, DraftEndpointReference
+        from .draft.connection_preflight import (
+            ConnectionCandidateFinding,
+            ConnectionCandidatePreflightResult,
+            validate_connection_candidate,
+        )
+
+        with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            presentation = lifecycle.presentation
+            active_id = getattr(presentation, "document_id", None)
+            if not isinstance(document_id, str) or not document_id.strip() or active_id != document_id:
+                return ConnectionCandidatePreflightResult(
+                    False,
+                    (ConnectionCandidateFinding(
+                        "stale_document",
+                        "The connection preview belongs to an inactive or changed SLD document.",
+                    ),),
+                    str(document_id or ""),
+                    str(getattr(lifecycle.context, "project_id", "")),
+                    int(lifecycle.activation_generation),
+                    "",
+                    -1,
+                )
+            draft = self._draft_network_for_command(document_id)
+            if draft is None:
+                return ConnectionCandidatePreflightResult(
+                    False,
+                    (ConnectionCandidateFinding(
+                        "draft_unavailable",
+                        "The active SLD document has no Application DraftNetwork.",
+                    ),),
+                    document_id,
+                    str(getattr(lifecycle.context, "project_id", "")),
+                    int(lifecycle.activation_generation),
+                    "",
+                    -1,
+                )
+            if (
+                expected_snapshot_id is not None
+                and expected_snapshot_id != draft.snapshot_id
+            ) or (
+                expected_revision is not None
+                and expected_revision != draft.revision
+            ):
+                return ConnectionCandidatePreflightResult(
+                    False,
+                    (ConnectionCandidateFinding(
+                        "stale_draft_snapshot",
+                        "The draft network changed while this connection preview was active. Move away and reselect the target.",
+                    ),),
+                    document_id,
+                    draft.project_id,
+                    draft.activation_generation,
+                    draft.snapshot_id,
+                    draft.revision,
+                )
+            try:
+                source_ref = DraftEndpointReference.from_value(source)
+                target_ref = DraftEndpointReference.from_value(target)
+                candidate = DraftConnection(
+                    connection_id=f"preflight-{uuid4().hex}",
+                    source=source_ref,
+                    target=target_ref,
+                    connection_kind=connection_kind,
+                    route={},
+                    layer_id=layer_id or "default",
+                )
+                findings = validate_connection_candidate(
+                    draft,
+                    candidate,
+                    network=lifecycle.network,
+                )
+            except (TypeError, ValueError, RuntimeError, KeyError) as exc:
+                findings = (ConnectionCandidateFinding(
+                    "invalid_candidate",
+                    str(exc).strip() or "Connection candidate is invalid.",
+                ),)
+            return ConnectionCandidatePreflightResult(
+                not findings,
+                tuple(findings),
+                document_id,
+                draft.project_id,
+                draft.activation_generation,
+                draft.snapshot_id,
+                draft.revision,
+            )
+
     def _draft_version_token_for_document(self, document_id: str) -> tuple[str, int] | None:
         """Return the active SLD document's draft token; inactive documents are not projectable."""
         if not isinstance(document_id, str) or not document_id.strip():
