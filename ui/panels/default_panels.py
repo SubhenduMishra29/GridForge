@@ -2145,9 +2145,14 @@ class PropertiesPanelWidget(QWidget):
                 continue
             item = QListWidgetItem(message)
             object_id = diagnostic.get("object_id")
-            domain = diagnostic.get("domain", "default")
-            item.setData(33, str(object_id) if object_id else "")
-            item.setData(34, str(domain or "default"))
+            terminal_role = diagnostic.get("terminal_role")
+            domain = str(diagnostic.get("domain", "default") or "default")
+            if object_id and terminal_role:
+                item.setData(33, (str(object_id), str(terminal_role)))
+                domain = "terminal"
+            else:
+                item.setData(33, str(object_id) if object_id else "")
+            item.setData(34, domain)
             if not object_id:
                 item.setToolTip("No unambiguous draft object identity is available for navigation.")
             widget.addItem(item)
@@ -2156,8 +2161,8 @@ class PropertiesPanelWidget(QWidget):
     def _navigate_commit_diagnostic(self, item: Any) -> None:
         if item is None:
             return
-        object_id = str(item.data(33) or "").strip()
-        if not object_id:
+        selected_identity = item.data(33)
+        if not selected_identity:
             if self._validation_label is not None:
                 self._validation_label.setText(
                     "This validation message has no unambiguous draft object to navigate to."
@@ -2172,7 +2177,7 @@ class PropertiesPanelWidget(QWidget):
                 self._validation_label.setProperty("role", "validationError")
             return
         domain = str(item.data(34) or "default")
-        select(object_id, domain=domain)
+        select(selected_identity, domain=domain)
 
     def _application_commit_diagnostic(self, message: str) -> dict[str, str]:
         """Associate an Application preflight message only with an explicit unique draft ID."""
