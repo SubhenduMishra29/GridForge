@@ -1,3 +1,47 @@
+GridForge V2 — Simple Wire obstacle-aware authoring and candidate preflight
+Date: 2026-12-05
+Audit: madhuri196mishra-cpu/GridForge#79, comments 7435504979, 7435520131, 7435528733
+Branch: feat/audit-79-sld-first-use-workspace
+
+Correction:
+- Normal WireTool now uses the renderer-neutral ConnectionRouter for
+  candidate routes instead of relying on a fixed single-elbow geometry.
+- Scene-space equipment bounds are collected as obstacles; the source and
+  target owning objects are excluded. Existing rendered connection routes
+  are collected with their canonical endpoint identities.
+- Uninspectable existing routes fail closed rather than being omitted.
+- Router clearance and parallel-route clearance are scaled against the
+  current scene view.
+- Preview bends and the committed automatic route payload derive from the
+  same computed ConnectionPath. Route geometry remains presentation-only.
+- Before marking a snapped endpoint valid, WireTool invokes Core
+  EndpointCompatibility and the detached Application DraftNetwork's
+  validate_connection_candidate API. The final immutable Application
+  command still revalidates at execution.
+- Blocked routes and inadmissible endpoint pairs retain a failure reason
+  and cannot be committed through this preview path.
+
+Remaining:
+- Application-level preflight still needs a public, document-scoped,
+  read-only facade that includes the active Core network, committed endpoint
+  occupancy/cardinality and stale document/snapshot fencing. The current UI
+  preflight checks Core pair compatibility and the detached DraftNetwork
+  candidate rules; final command remains authoritative.
+- Explicit valid/invalid/ambiguous target glyphs, visible endpoint-role
+  feedback and active snap-mode/tolerance feedback remain incomplete.
+- Runtime tests and GUI acceptance for dense diagrams, buses, transformer/
+  switchgear obstacles, route crossings, narrow corridors, zoom/pan, draft
+  and committed endpoints remain outstanding.
+- Automatic route ownership must remain automatic; manual/engineer-owned
+  bends are not overwritten by later editing/reopening.
+
+Verification:
+- Source changes committed and fetched back for static review.
+- No tests, imports, CI, Qt runtime, GUI interactions or screenshots run.
+- Audit #79 remains open; PR remains draft.
+
+======================================================================
+
 GridForge V2 — Cross-workspace diagnostics region composition
 Date: 2026-12-05
 Audit: madhuri196mishra-cpu/GridForge#79 (implementation-gap audit)
