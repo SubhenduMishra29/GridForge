@@ -77,6 +77,7 @@ class GraphicsView(QGraphicsView):
         super().__init__(parent)
         self.controller = controller
         self.sld_controller: Any | None = None
+        self._action_router: Any | None = None
         self.tool_manager = tool_manager
         self._scene = scene
         self._last_cursor_scene_position: tuple[float, float] | None = None
@@ -289,6 +290,7 @@ class GraphicsView(QGraphicsView):
         """
         if action_router is None or not callable(getattr(action_router, "dispatch", None)):
             raise TypeError("action_router must provide dispatch().")
+        self._action_router = action_router
         for action in tuple(self._routed_shortcut_actions):
             self.removeAction(action)
             action.deleteLater()
@@ -1220,16 +1222,128 @@ class GraphicsView(QGraphicsView):
         self._refresh_contextual_tool_strip()
 
     def contextMenuEvent(self, event: Any) -> None:
-        """Expose the canonical Layer Manager from the SLD canvas context menu."""
-        if self.sld_controller is None:
-            super().contextMenuEvent(event)
+        """Show selection-aware actions from the canonical UIActionRouter."""
+        router = self._action_router
+        if self.sld_controller is None or router is None:
+            if self.sld_controller is None:
+                super().contextMenuEvent(event)
+                return
+            menu = QMenu(self)
+            manage_layers = menu.addAction("Manage SLD Layers…")
+            selected = menu.exec(event.globalPos())
+            if selected == manage_layers:
+                self.layers_requested.emit()
+            event.accept()
             return
+
+        adapter = getattr(self.interaction_manager, "input_adapter", None)
+        hit_test = getattr(adapter, "hit_test_at", None)
+        if callable(hit_test):
+            viewport_position = self.viewport().mapFromGlobal(event.globalPos())
+            self._select_context_target(hit_test(viewport_position))
+
         menu = QMenu(self)
-        manage_layers = menu.addAction("Manage SLD Layers…")
-        selected = menu.exec(event.globalPos())
-        if selected == manage_layers:
-            self.layers_requested.emit()
+        layers_action = menu.addAction("Manage SLD Layers…")
+        layers_action.setEnabled(router.is_enabled("view.layers"))
+        layers_action.setToolTip("Open the canonical SLD Layers manager.")
+        layers_action.triggered.connect(
+            lambda _checked=False: router.dispatch("view.layers")
+        )
+        menu.addSeparator()
+
+        category_titles = {
+            "edit": "Edit",
+            "history": "History",
+            "file": "Project",
+            "project": "Network",
+            "view": "View",
+            "workspace": "Workspaces",
+            "study": "Studies",
+            "help": "Help",
+        }
+        excluded_actions = {
+            "view.layers",
+            "project.new",
+            "project.open",
+            "project.close",
+            "application.exit",
+            "help.about",
+        }
+        for category, title in category_titles.items():
+            definitions = sorted(
+                (
+                    definition for definition in router.definitions.values()
+                    if definition.category == category
+                    and definition.action_id not in excluded_actions
+                    and (
+                        category != "file"
+                        or definition.action_id in {"project.save", "project.save_as"}
+                    )
+                    and (
+                        category != "project"
+                        or definition.action_id == "network.commit_draft"
+                    )
+                    and (
+                        category != "help"
+                        or definition.action_id in {
+                            "help.command_palette", "help.getting_started"
+                        }
+                    )
+                ),
+                key=lambda definition: (definition.title.casefold(), definition.action_id),
+            )
+            if not definitions:
+                continue
+            submenu = menu.addMenu(title)
+            for definition in definitions:
+                label = definition.title
+                if definition.shortcut:
+                    label = f"{label}    {definition.shortcut}"
+                action = submenu.addAction(label)
+                action.setToolTip(definition.description)
+                action.setEnabled(router.is_enabled(definition.action_id))
+                if definition.checkable:
+                    action.setCheckable(True)
+                    action.setChecked(router.is_checked(definition.action_id))
+                action.triggered.connect(
+                    lambda _checked=False, action_id=definition.action_id, bound_router=router:
+                        bound_router.dispatch(action_id)
+                        if bound_router.is_enabled(action_id) else None
+                )
+
+        menu.exec(event.globalPos())
         event.accept()
+
+    def _select_context_target(self, hit: Any) -> None:
+        """Select a right-click target without collapsing an existing multi-selection."""
+        selection_manager = getattr(self.tool_manager, "selection_manager", None)
+        if selection_manager is None:
+            selection_manager = getattr(self.interaction_manager, "selection_manager", None)
+        if selection_manager is None or hit is None:
+            return
+
+        identity = None
+        domain = None
+        if hit.kind == CanvasHitKind.NODE:
+            identity = hit.object_id
+            domain = getattr(selection_manager, "NODE", "node")
+        elif hit.kind == CanvasHitKind.CONNECTION:
+            identity = hit.core_connection_id
+            domain = getattr(selection_manager, "CONNECTION", "connection")
+        elif hit.kind == CanvasHitKind.SIMPLE_WIRE_SEGMENT:
+            identity = hit.core_connection_id or hit.draft_connection_id
+            domain = getattr(selection_manager, "CONNECTION", "connection")
+        elif hit.kind == CanvasHitKind.TERMINAL:
+            identity = hit.object_id
+            domain = getattr(selection_manager, "TERMINAL", "terminal")
+
+        if identity is None or domain is None:
+            # Ambiguous terminals deliberately do not manufacture an endpoint
+            # identity; empty-canvas context menus preserve the current selection.
+            return
+        if selection_manager.is_selected(identity, domain=domain):
+            return
+        selection_manager.select_single(identity, domain=domain)
 
     def keyPressEvent(self, event: Any) -> None:
         key = event.key()
@@ -1306,6 +1420,7 @@ class GraphicsView(QGraphicsView):
         self.navigation_controller = None
         self._contextual_strip.hide()
         self.sld_controller = None
+        self._action_router = None
         self.controller = None
         self.tool_manager = None
 
