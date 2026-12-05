@@ -704,7 +704,22 @@ class CommitNetworkHandler:
                 equipment_type=canonical_contract["equipment_type"],
                 command_field_dispositions=canonical_contract.get("command_field_dispositions", {}),
             )
-            prepared = preparer.prepare(intent, canonical_contract=canonical_contract)
+            try:
+                prepared = preparer.prepare(intent, canonical_contract=canonical_contract)
+            except (KeyError, RuntimeError, TypeError, ValueError) as exc:
+                _raise_draft_validation(
+                    [DraftValidationDiagnostic(
+                        code="DRAFT_EQUIPMENT_CONFIGURATION_INVALID",
+                        message=str(exc),
+                        object_id=item.draft_id,
+                        domain="node",
+                        equipment_id=item.draft_id,
+                        corrective_action="Open this equipment's Properties Inspector and correct the required engineering parameters.",
+                    )],
+                    document_id=document_id,
+                    project_id=project_id,
+                    activation_generation=activation_generation,
+                )
             prepared_commands.append(prepared)
             x, y = item.placement if item.placement is not None else (None, None)
             created_elements.append({
@@ -732,13 +747,27 @@ class CommitNetworkHandler:
         for connection in sorted(snapshot.connections, key=lambda value: value.connection_id):
             source = self._resolver._to_core_connection_endpoint(connection.source, core_ids)
             target = self._resolver._to_core_connection_endpoint(connection.target, core_ids)
-            prepared_connections.append(
-                connection_service.create_command(
+            try:
+                prepared_connection = connection_service.create_command(
                     connection_id=connection.connection_id,
                     source=source,
                     target=target,
                 )
-            )
+            except (KeyError, RuntimeError, TypeError, ValueError) as exc:
+                _raise_draft_validation(
+                    [DraftValidationDiagnostic(
+                        code="DRAFT_CONNECTION_PREPARATION_INVALID",
+                        message=str(exc),
+                        object_id=connection.connection_id,
+                        domain="connection",
+                        connection_id=connection.connection_id,
+                        corrective_action="Reconnect this wire to a compatible pair of canonical electrical endpoints.",
+                    )],
+                    document_id=document_id,
+                    project_id=project_id,
+                    activation_generation=activation_generation,
+                )
+            prepared_connections.append(prepared_connection)
             committed_connections.append({
                 "connection_id": connection.connection_id,
                 "endpoint_a": dict(source.to_mapping()),
