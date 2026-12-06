@@ -147,6 +147,34 @@ class BranchReplacementTool(ElectricalInsertionTool):
         return first, second
 
     @staticmethod
+    def _rendered_endpoint_matches_draft(
+        rendered: Mapping[str, Any],
+        canonical: DraftEndpointReference,
+    ) -> bool:
+        """Compare the shared semantic identity across SLD and DraftNetwork schemas.
+
+        SLD endpoints intentionally carry presentation fields (node_id and
+        terminal_point_id), while DraftEndpointReference carries authority
+        fields (scope and equipment_type). Their serialized dictionaries are
+        not interchangeable. Compare only the identity fields represented by
+        both contracts; unsupported endpoint kinds fail closed.
+        """
+        kind = rendered.get("kind")
+        if canonical.is_terminal:
+            return (
+                kind == "equipment"
+                and rendered.get("equipment_id") == canonical.object_id
+                and rendered.get("terminal_role") == canonical.terminal_role
+            )
+        if canonical.is_bus:
+            return (
+                kind == "bus"
+                and rendered.get("bus_id") == canonical.object_id
+                and rendered.get("attachment_id") == canonical.attachment_id
+            )
+        return False
+
+    @staticmethod
     def _validate_route_endpoint_identity(
         geometry: Mapping[str, Any],
         source: DraftEndpointReference,
@@ -157,15 +185,15 @@ class BranchReplacementTool(ElectricalInsertionTool):
         Matching a presentation ID and bend list is insufficient: a stale SLD
         projection can retain both while the DraftNetwork endpoint references
         have changed. Coordinates must never silently stand in for electrical
-        endpoint identity.
+        endpoint identity. Compare semantic fields, not incompatible DTO shapes.
         """
         rendered_source = geometry.get("source_endpoint")
         rendered_target = geometry.get("target_endpoint")
         if not isinstance(rendered_source, Mapping) or not isinstance(rendered_target, Mapping):
             raise ValueError("Rendered route is missing canonical source/target endpoint identities.")
-        if dict(rendered_source) != source.to_dict():
+        if not BranchReplacementTool._rendered_endpoint_matches_draft(rendered_source, source):
             raise ValueError("Rendered route source endpoint identity is stale or reversed; refresh the SLD projection.")
-        if dict(rendered_target) != destination.to_dict():
+        if not BranchReplacementTool._rendered_endpoint_matches_draft(rendered_target, destination):
             raise ValueError("Rendered route target endpoint identity is stale or reversed; refresh the SLD projection.")
 
     def _show_preview(self, target: dict[str, Any]) -> None:
