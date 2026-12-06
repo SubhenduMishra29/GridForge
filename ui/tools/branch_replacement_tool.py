@@ -392,7 +392,10 @@ class BranchReplacementTool(ElectricalInsertionTool):
                 "endpoints": {},
                 "placement": point,
                 "presentation": {
+                    # Draft projection accepts either key; Commit Network's
+                    # canonical SLD node boundary reads orientation.
                     "rotation": self._orientation,
+                    "orientation": self._orientation,
                     "branch_replacement": {
                         "connection_id": original_id,
                         "route": dict(original.get("route", {})),
