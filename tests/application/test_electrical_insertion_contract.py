@@ -3,10 +3,17 @@ from types import SimpleNamespace
 import pytest
 
 from core.application.errors import ValidationError
-from core.application.services.electrical_insertion_service import ElectricalInsertionService
+from core.application.services.electrical_insertion_service import (
+    ElectricalInsertionCommandHandlers,
+    ElectricalInsertionService,
+)
 from core.application.services.insertion_contract import INSERTION_CONTRACTS
 from core.application.transaction import Transaction
-from core.application.commands.insertion_commands import AttachVoltageInstrumentShuntCommand, PrimaryConnectionArrangement
+from core.application.commands.insertion_commands import (
+    ATTACH_VOLTAGE_INSTRUMENT_SHUNT,
+    AttachVoltageInstrumentShuntCommand,
+    PrimaryConnectionArrangement,
+)
 from core.model.endpoint_reference import EndpointReference
 
 
@@ -249,3 +256,28 @@ def test_pt_cvt_primary_mapping_rejects_wrong_bus_attachment_even_when_bus_has_p
             conductor_role_b="B",
         )
     assert error.value.code == "SHUNT_PRIMARY_PHASE_MAPPING_INVALID"
+
+
+def test_electrical_insertion_handlers_register_and_delegate_pt_cvt_shunt():
+    service = ElectricalInsertionService(
+        command_executor=lambda *_: pytest.fail("Series insertion must not be dispatched.")
+    )
+    handler = ElectricalInsertionCommandHandlers(service)
+    calls = []
+    expected = object()
+
+    def delegate(command, context, transaction):
+        calls.append((command, context, transaction))
+        return expected
+
+    service.attach_voltage_instrument_shunt = delegate
+    registered = handler.handlers()
+
+    assert all(callable(callback) for callback in registered.values())
+    callback = registered[ATTACH_VOLTAGE_INSTRUMENT_SHUNT]
+    assert callback.__self__ is handler
+    assert callback.__func__ is ElectricalInsertionCommandHandlers.attach_voltage_instrument_shunt
+
+    command, context, transaction = object(), object(), Transaction()
+    assert callback(command, context, transaction) is expected
+    assert calls == [(command, context, transaction)]
