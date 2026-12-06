@@ -41,7 +41,7 @@ from dataclasses import replace
 from time import perf_counter
 from typing import Any, Optional
 
-from ui.core.qt import QAction, QBrush, QComboBox, QDialog, QDialogButtonBox, QEvent, QFormLayout, QGraphicsScene, QGraphicsView, QMenu, QPainter, QPointF, QRectF, Qt, Signal, QHBoxLayout, QToolButton, QWidget, QLabel
+from ui.core.qt import QAction, QBrush, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QEvent, QFormLayout, QGraphicsScene, QGraphicsView, QLineEdit, QMenu, QPainter, QPointF, QRectF, Qt, Signal, QHBoxLayout, QToolButton, QWidget, QLabel
 from ui.styling.presentation_style import token_color
 from ui.canvas.interaction_manager import InteractionManager
 from ui.canvas.navigation_controller import NavigationController
@@ -189,6 +189,17 @@ class GraphicsView(QGraphicsView):
         self._annotation_quadrant_button.setAccessibleName("Change annotation quadrant")
         self._annotation_quadrant_button.clicked.connect(self._cycle_contextual_annotation_quadrant)
         strip_layout.addWidget(self._annotation_quadrant_button)
+        self._branch_replacement_button = QToolButton(self._contextual_strip)
+        self._branch_replacement_button.setText("Replace Wire")
+        self._branch_replacement_button.setToolTip(
+            "Replace the selected draft Simple Wire with a Line or Cable"
+        )
+        self._branch_replacement_button.setAccessibleName(
+            "Replace selected Simple Wire with Line or Cable"
+        )
+        self._branch_replacement_button.clicked.connect(self._start_branch_replacement)
+        strip_layout.addWidget(self._branch_replacement_button)
+        self._branch_replacement_button.hide()
         self._contextual_strip.hide()
 
         self._symbol_rotation_actions = []
@@ -499,6 +510,32 @@ class GraphicsView(QGraphicsView):
         if document is None:
             self._contextual_strip.hide()
             return
+        branch_selection = self._selected_draft_wire_item()
+        if branch_selection is not None:
+            branch_item, _selected_connection_id = branch_selection
+            for button in self._single_symbol_buttons:
+                button.hide()
+            for button in self._group_transform_buttons:
+                button.hide()
+            self._annotation_quadrant_button.hide()
+            self._branch_replacement_button.show()
+            viewport_bounds = self.mapFromScene(
+                branch_item.mapRectToScene(branch_item.boundingRect())
+            ).boundingRect()
+            viewport_rect = self.viewport().rect()
+            if not viewport_bounds.intersects(viewport_rect):
+                self._contextual_strip.hide()
+                return
+            self._contextual_strip.adjustSize()
+            width = self._contextual_strip.sizeHint().width()
+            height = self._contextual_strip.sizeHint().height()
+            x = min(max(4, viewport_bounds.right() + 8), max(4, viewport_rect.width() - width - 4))
+            y = min(max(4, viewport_bounds.top() - height - 8), max(4, viewport_rect.height() - height - 4))
+            self._contextual_strip.move(x, y)
+            self._contextual_strip.show()
+            self._contextual_strip.raise_()
+            return
+        self._branch_replacement_button.hide()
         rotation_mode = self._rotation_selection_mode()
         if rotation_mode is None:
             self._contextual_strip.hide()
@@ -602,6 +639,153 @@ class GraphicsView(QGraphicsView):
         self._contextual_strip.move(x, y)
         self._contextual_strip.show()
         self._contextual_strip.raise_()
+
+
+    def _selected_draft_wire_item(self) -> tuple[Any, str] | None:
+        """Resolve one selected, editable DraftNetwork Simple Wire for contextual actions."""
+        if self.tool_manager is None:
+            return None
+        try:
+            select_tool = self.tool_manager.get_tool("select")
+        except (KeyError, RuntimeError, TypeError):
+            return None
+        hit = getattr(select_tool, "_selected_draft_wire_hit", None)
+        if hit is None or getattr(hit, "kind", None) != CanvasHitKind.SIMPLE_WIRE_SEGMENT:
+            return None
+        draft_connection_id = getattr(hit, "draft_connection_id", None)
+        if not draft_connection_id:
+            return None
+        selection_manager = getattr(self.tool_manager, "selection_manager", None)
+        if selection_manager is None:
+            return None
+        selected_connections = tuple(
+            selection_manager.get_selected_ids(
+                domain=getattr(selection_manager, "CONNECTION", "connection")
+            )
+        )
+        if selected_connections != (draft_connection_id,):
+            return None
+        locked = getattr(select_tool, "_locked_layer_for_hit", lambda _hit: None)(hit)
+        if locked is not None:
+            return None
+        resolver = getattr(select_tool, "_connection_item_for_hit", None)
+        if not callable(resolver):
+            return None
+        item = resolver(hit)
+        return (item, draft_connection_id) if item is not None else None
+
+    def _start_branch_replacement(self) -> None:
+        """Collect canonical Line/Cable parameters, then activate the draft-only interaction."""
+        from core.application.creation_schema import creation_definition_for
+
+        branch_selection = self._selected_draft_wire_item()
+        if branch_selection is None:
+            self.controller.show_status_message(
+                "Select exactly one editable DraftNetwork Simple Wire before replacing it."
+            )
+            return
+        _branch_item, selected_connection_id = branch_selection
+
+        kind_dialog = QDialog(self)
+        kind_dialog.setWindowTitle("Replace Simple Wire")
+        kind_dialog.setModal(True)
+        kind_form = QFormLayout(kind_dialog)
+        kind_combo = QComboBox(kind_dialog)
+        kind_combo.addItem("Line", "line")
+        kind_combo.addItem("Cable", "cable")
+        kind_form.addRow("Replacement equipment", kind_combo)
+        kind_buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel,
+            parent=kind_dialog,
+        )
+        kind_buttons.accepted.connect(kind_dialog.accept)
+        kind_buttons.rejected.connect(kind_dialog.reject)
+        kind_form.addRow(kind_buttons)
+        if kind_dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        equipment_type = str(kind_combo.currentData())
+        definition = creation_definition_for(equipment_type)
+
+        parameter_dialog = QDialog(self)
+        parameter_dialog.setWindowTitle(f"{equipment_type.title()} Engineering Parameters")
+        parameter_dialog.setModal(True)
+        parameter_form = QFormLayout(parameter_dialog)
+        editors: dict[str, tuple[Any, str]] = {}
+        for parameter in definition.parameter_definitions:
+            datatype = parameter.datatype.lower()
+            label = parameter.display_name
+            if parameter.unit:
+                label = f"{label} ({parameter.unit})"
+            if datatype in {"bool", "boolean"}:
+                editor = QCheckBox(parameter_dialog)
+                editor.setChecked(bool(parameter.default_value) if parameter.default_value is not None else False)
+                editor_kind = "bool"
+            elif datatype == "enum":
+                editor = QComboBox(parameter_dialog)
+                for choice in parameter.choices:
+                    editor.addItem(str(choice), choice)
+                if parameter.default_value is not None:
+                    index = editor.findData(parameter.default_value)
+                    if index >= 0:
+                        editor.setCurrentIndex(index)
+                editor_kind = "enum"
+            else:
+                editor = QLineEdit(parameter_dialog)
+                editor.setPlaceholderText("Required" if parameter.required_before_create else "Optional")
+                if parameter.default_value is not None:
+                    editor.setText(str(parameter.default_value))
+                editor_kind = datatype
+            parameter_form.addRow(label, editor)
+            editors[parameter.parameter_id] = (editor, editor_kind)
+
+        parameter_buttons = QDialogButtonBox(
+            QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel,
+            parent=parameter_dialog,
+        )
+        parameter_buttons.accepted.connect(parameter_dialog.accept)
+        parameter_buttons.rejected.connect(parameter_dialog.reject)
+        parameter_form.addRow(parameter_buttons)
+        if parameter_dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+
+        values: dict[str, Any] = {}
+        try:
+            for parameter_id, (editor, editor_kind) in editors.items():
+                if editor_kind == "bool":
+                    value = bool(editor.isChecked())
+                elif editor_kind == "enum":
+                    value = editor.currentData()
+                else:
+                    raw = str(editor.text()).strip()
+                    if not raw:
+                        value = None
+                    elif editor_kind in {"int", "integer"}:
+                        value = int(raw)
+                    elif editor_kind in {"float", "number"}:
+                        value = float(raw)
+                    else:
+                        value = raw
+                if value is not None:
+                    values[parameter_id] = value
+            errors = definition.validate_values(values)
+            if errors:
+                self.controller.show_status_message(
+                    "Branch replacement parameters are invalid: " + "; ".join(errors)
+                )
+                return
+            branch_tool = self.tool_manager.get_tool("branch-replacement")
+            branch_tool.begin(
+                equipment_type,
+                connection_id=selected_connection_id,
+                creation_parameters=values,
+            )
+            self.tool_manager.activate("branch-replacement")
+        except (KeyError, TypeError, ValueError, RuntimeError, OverflowError) as exc:
+            self.controller.show_status_message(f"Branch replacement could not start: {exc}")
+            return
+        self.controller.show_status_message(
+            f"{equipment_type.title()} branch replacement is armed for the selected wire. Click and release on that wire to continue."
+        )
 
     def _apply_contextual_group_action(
         self,

@@ -1,3 +1,51 @@
+GridForge V2 — Engineer-facing Simple Wire to Line/Cable branch replacement
+Date: 2026-12-06
+Issue: #1491
+Branch: sld/issue-1491-mainline-reconciliation
+
+Correction:
+- Corrected route endpoint identity validation to compare the shared semantic
+  identity fields across SLD's presentation endpoint DTO and DraftNetwork's
+  authoritative endpoint reference; their serialized schemas are intentionally
+  different and must not be compared as raw dictionaries.
+- Added fail-closed handling for unsupported endpoint kinds; equipment
+  terminal identity checks equipment ID and terminal role, while Bus identity
+  checks Bus ID and attachment ID.
+- Both replacement leads now inherit the original route's routing mode and
+  ownership metadata while carrying their respective split bend sequences;
+  the original complete route is also retained in branch-replacement metadata.
+- Commit Network metadata now carries each DraftEquipment.layer_id into the committed SLD node, rather than silently placing committed equipment on the default layer. Branch replacement stores the angle in both Draft projection's `rotation` field and the committed-node boundary's `orientation` field so the authored orientation survives the transition.
+- Registered `draft.replace_connection_with_branch` in Application semantic
+  event publication so execute, undo and redo each publish `DraftChanged`; the
+  SLDUpdateCoordinator then reprojects the DraftNetwork and refreshes the canvas.
+- Added a contextual Replace Wire action when one editable DraftNetwork
+  Simple Wire is selected in the SLD.
+- The action collects Line/Cable engineering parameters from the canonical
+  framework-neutral creation schema; it does not invent electrical values.
+- Validated parameters and the exact selected DraftNetwork connection ID
+  are passed to BranchReplacementTool. It verifies that identity in the
+  captured snapshot and enforces the same ID during target resolution,
+  preview and release; a click on another wire cannot redirect the operation.
+- The tool also captures the DraftNetwork snapshot/revision; the Application
+  command retains its stale-state and route-identity guards.
+- Locked-layer wires and non-draft/Core connections are not offered as
+  branch-replacement targets.
+- The action remains a draft workflow; Commit Network is still required to
+  apply the electrical model.
+
+Remaining:
+- Full UI interaction, parameter-entry ergonomics, selection refresh,
+  preview/commit and project save/reopen acceptance remain unverified.
+- The branch is not merged; #1491 remains OPEN. PR #1555 remains a draft
+  pending full compatibility review.
+
+Verification:
+- Static source inspection and GitHub fetch-back only.
+- No tests, imports, CI, Qt GUI, draft mutation execution, project
+  save/reopen or electrical-study acceptance performed.
+
+======================================================================
+
 GridForge V2 — CT phase/channel isolation with internal CBCT exception
 Date: 2026-12-04
 Issue: #839
@@ -12373,4 +12421,108 @@ Verification boundary:
   Qt startup, GUI, interactive acceptance, undo/redo or save/reopen execution
   was performed in this pass.
 - No CI workflow was changed or run.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Atomic Simple Wire to Line/Cable branch replacement
+Date: 2026-12-06
+Repository: SubhenduMishra29/GridForge
+Branch: sld/issue-1491-mainline-reconciliation
+Issue: #1491
+
+Correction:
+- Added an immutable Application command for replacing one selected Simple Wire
+  with one canonical Line/Cable DraftEquipment object and exactly two Simple Wire
+  terminal leads.
+- Added document-scoped handler registration through the existing DraftCommandHandlers
+  registry, which is already installed by the Application bootstrap.
+- Handler fences the captured DraftNetwork snapshot identity/revision and compares
+  the complete authoring graph before accepting the edit.
+- Handler validates canonical Line/Cable creation requirements, FROM/TO terminal
+  mappings, lead direction, layer preservation, endpoint compatibility and the
+  complete candidate graph before mutating the live draft.
+- One transaction inverse covers removal of the original wire, addition of the
+  modeled equipment and both leads; failed preflight leaves the original graph intact.
+- Core remains untouched until the existing Commit Network command; no Qt or
+  QGraphics dependencies were introduced into Core.
+
+- Added the dedicated UI BranchReplacementTool and default ToolManager factory
+  registration, with the same Application, selection, snapping, preview and
+  symbol-registry dependencies as ElectricalInsertionTool.
+- Added the SLD selected-wire contextual action, canonical Line/Cable parameter
+  entry and explicit captured DraftNetwork connection identity. The replacement
+  tool rejects hits on any wire other than the exact selected wire throughout
+  target resolution, preview and release.
+
+Verification boundary:
+- Ported only the command and handler contract into a fresh branch from main;
+  current-main bootstrap already registers all DraftCommandHandlers dynamically.
+- Fetched source on main and the source contribution branch before transplant.
+- No tests/CI, Python imports, GUI, undo/redo runtime or save/reopen acceptance run.
+- UI tool/palette integration and fetch-back review remain pending. Issue #1491
+  remains OPEN; no merge performed.
+======================================================================
+
+======================================================================
+GridForge V2 — Branch replacement rejection-boundary hardening
+Date: 2026-12-06
+Repository: SubhenduMishra29/GridForge
+Branch: sld/issue-1491-mainline-reconciliation
+Issue: #1491
+PR: #1555
+
+Correction:
+- Added OverflowError to the guarded branch-replacement rejection boundary so
+  malformed or out-of-range coordinate conversions are reported as a rejected
+  draft operation rather than escaping the interaction handler.
+- Separated post-commit selection refresh failure from command rejection. Once
+  the Application reports a successful atomic DraftNetwork replacement, a UI
+  selection failure is now reported as a committed replacement with a selection
+  warning; it no longer falsely claims that the original wire was preserved.
+
+Verification:
+- Source updated through GitHub and fetched back from the PR branch.
+- GitHub Actions startup and DraftNetwork-to-Core workflow started automatically;
+  results are pending and are not treated as engineer acceptance.
+- No local Qt GUI interaction, undo/redo, save/reopen, or electrical-study
+  acceptance has been performed.
+- PR #1555 remains draft and issue #1491 remains open.
+======================================================================
+
+======================================================================
+GridForge V2 — Issue #1491 branch route, selection and transaction boundary audit
+Date: 2026-12-06
+Repository: SubhenduMishra29/GridForge
+Branch: sld/issue-1491-mainline-reconciliation
+PR: #1555
+Issue: #1491
+
+Audit findings:
+- Re-fetched the branch replacement tool, canonical DraftNetwork handler,
+  inherited ElectricalInsertionTool lifecycle and Modification_Register.txt.
+- The branch tool captures one exact DraftNetwork connection ID at begin;
+  target resolution rejects any other wire ID, and release independently
+  rechecks the captured DraftNetwork snapshot and selected route identity.
+- Rendered endpoint identities are compared semantically against canonical
+  DraftEndpointReference values. Rendered bend coordinates must equal the
+  canonical authored route before route splitting is accepted.
+- The original route metadata is copied to both replacement leads, with only
+  the interior bend list split at the selected point. The FROM/TO terminal
+  anchors are used as the replacement equipment endpoints in the preview and
+  are resolved from canonical terminal references in the DraftNetwork model.
+- The handler validates the complete candidate graph before live mutation;
+  its single inverse removes only unchanged replacement leads/equipment and
+  restores the captured original draft snapshot.
+- The inherited insertion-tool constructor initializes the interaction state;
+  the dedicated begin method sets the branch-specific fields and clears the
+  inherited target. No conflicting shunt workflow state is enabled.
+
+Verification boundary:
+- Source review only; no route-geometry runtime checks, Qt interaction,
+  command failure injection, undo/redo, Commit Network, save/reopen or
+  electrical-study acceptance performed.
+- No additional code defect was confirmed in this pass; no speculative code
+  change made.
+- PR #1555 remains draft; issue #1491 remains OPEN pending engineer acceptance.
 ======================================================================

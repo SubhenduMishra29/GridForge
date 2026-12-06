@@ -4633,6 +4633,7 @@ class Application:
                                 presentation=symbol_presentation,
                                 presentation_rotation=draft_rotation,
                                 presentation_properties={"position_owner": "engineer"},
+                                layer_id=str(item.get("layer_id") or "default"),
                                 correlation_id=command.correlation_id,
                                 causation_id=command.command_id,
                             ),
@@ -6356,6 +6357,7 @@ class Application:
             "draft.add_equipment", "draft.update_equipment", "draft.remove_equipment",
             "draft.add_connection", "draft.create_connection", "draft.remove_connection",
             "draft.reconnect_connection", "draft.paste_selection",
+            "draft.replace_connection_with_branch",
         }:
             self._event_bus.publish(DraftChanged(
                 operation=operation,
