@@ -807,6 +807,7 @@ class CommitNetworkHandler:
                 "x": x,
                 "y": y,
                 "presentation": dict(item.presentation),
+                "layer_id": item.layer_id,
                 "sld_node_id": f"sld-core-{core_ids[item.draft_id]}",
                 "command_field_dispositions": {
                     field_name: dict(disposition)
