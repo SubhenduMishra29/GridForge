@@ -17,7 +17,7 @@ re-interpret instrument ratios.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import sqrt
+from math import isfinite, sqrt
 from typing import Any, Mapping, TypeAlias
 
 from core.analysis.line_flow import LineFlowResult
@@ -259,11 +259,11 @@ class MeasurementGeneration:
                 raise UnsupportedMeasurementQuantity(
                     f"Post-fault voltage base or sequence phasors are invalid for Bus {bus_id!r}."
                 ) from exc
-            if not math.isfinite(base_kv) or base_kv <= 0.0:
+            if not isfinite(base_kv) or base_kv <= 0.0:
                 raise UnsupportedMeasurementQuantity(
                     f"Post-fault voltage base is not positive and finite for Bus {bus_id!r}."
                 )
-            if not all(math.isfinite(item.real) and math.isfinite(item.imag) for item in (v0, v1, v2)):
+            if not all(isfinite(item.real) and isfinite(item.imag) for item in (v0, v1, v2)):
                 raise UnsupportedMeasurementQuantity(
                     f"Post-fault sequence voltage contains a non-finite phasor for Bus {bus_id!r}."
                 )
