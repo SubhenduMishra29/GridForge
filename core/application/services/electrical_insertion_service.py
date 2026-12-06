@@ -995,6 +995,10 @@ class ElectricalInsertionCommandHandlers:
         from ..commands.insertion_commands import (INSERT_EQUIPMENT_INTO_CONNECTION, ATTACH_VOLTAGE_INSTRUMENT_SHUNT)
         return {INSERT_EQUIPMENT_INTO_CONNECTION: self.execute, ATTACH_VOLTAGE_INSTRUMENT_SHUNT: self.attach_voltage_instrument_shunt}
 
+    def attach_voltage_instrument_shunt(self, command: Command, context: Any, transaction: Transaction) -> ApplicationResult[Any]:
+        """Delegate PT/CVT shunt attachment to the insertion service."""
+        return self._service.attach_voltage_instrument_shunt(command, context, transaction)
+
     def execute(self, command: Command, context: Any, transaction: Transaction) -> ApplicationResult:
         return self._service.execute(command, context, transaction)
 
