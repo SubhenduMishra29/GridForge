@@ -12489,3 +12489,40 @@ Verification:
   acceptance has been performed.
 - PR #1555 remains draft and issue #1491 remains open.
 ======================================================================
+
+======================================================================
+GridForge V2 — Issue #1491 branch route, selection and transaction boundary audit
+Date: 2026-12-06
+Repository: SubhenduMishra29/GridForge
+Branch: sld/issue-1491-mainline-reconciliation
+PR: #1555
+Issue: #1491
+
+Audit findings:
+- Re-fetched the branch replacement tool, canonical DraftNetwork handler,
+  inherited ElectricalInsertionTool lifecycle and Modification_Register.txt.
+- The branch tool captures one exact DraftNetwork connection ID at begin;
+  target resolution rejects any other wire ID, and release independently
+  rechecks the captured DraftNetwork snapshot and selected route identity.
+- Rendered endpoint identities are compared semantically against canonical
+  DraftEndpointReference values. Rendered bend coordinates must equal the
+  canonical authored route before route splitting is accepted.
+- The original route metadata is copied to both replacement leads, with only
+  the interior bend list split at the selected point. The FROM/TO terminal
+  anchors are used as the replacement equipment endpoints in the preview and
+  are resolved from canonical terminal references in the DraftNetwork model.
+- The handler validates the complete candidate graph before live mutation;
+  its single inverse removes only unchanged replacement leads/equipment and
+  restores the captured original draft snapshot.
+- The inherited insertion-tool constructor initializes the interaction state;
+  the dedicated begin method sets the branch-specific fields and clears the
+  inherited target. No conflicting shunt workflow state is enabled.
+
+Verification boundary:
+- Source review only; no route-geometry runtime checks, Qt interaction,
+  command failure injection, undo/redo, Commit Network, save/reopen or
+  electrical-study acceptance performed.
+- No additional code defect was confirmed in this pass; no speculative code
+  change made.
+- PR #1555 remains draft; issue #1491 remains OPEN pending engineer acceptance.
+======================================================================
