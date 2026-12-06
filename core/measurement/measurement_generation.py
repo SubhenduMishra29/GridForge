@@ -631,6 +631,16 @@ class MeasurementGeneration:
                 f"source {getattr(source, 'id', None)!r}: {exc}"
             ) from exc
 
+        expected_equipment_type = "pt" if association.instrument_type == "PT" else "cvt"
+        declared_equipment_type = str(
+            getattr(context.source_terminal.equipment_type, "value", "")
+        ).strip().lower()
+        if declared_equipment_type != expected_equipment_type:
+            raise UnsupportedMeasurementQuantity(
+                f"Prepared source terminal declares equipment type {declared_equipment_type!r}; "
+                f"expected {expected_equipment_type!r} for source {source.id!r}."
+            )
+
         primary_components = {
             "primary_a" if association.instrument_type == "PT" else "H1":
                 association.primary_a_component,
