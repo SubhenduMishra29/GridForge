@@ -212,6 +212,25 @@ def test_power_flow_voltage_uses_bus_id_and_physical_voltage_base() -> None:
     assert value != result.voltage_magnitudes[0] / source.voltage_ratio
 
 
+def test_voltage_generation_rejects_bus_on_opposite_pt_primary_side() -> None:
+    prepared = _prepared_power_flow()
+    result = _power_flow_result()
+    source = PT("PT-TOPOLOGY", primary_voltage_kv=11, secondary_voltage_v=110)
+    channel = _channel(MeasurementSignalType.VOLTAGE)
+    context = PreparedMeasurementContext(
+        "PT-TOPOLOGY",
+        _terminal(EquipmentType.PT, "PT-TOPOLOGY", "primary_a"),
+        "BUS-2",
+        None,
+        result,
+    )
+    with pytest.raises(UnsupportedMeasurementQuantity, match="not connected"):
+        MeasurementGeneration().generate_voltage(
+            context, source, channel, prepared,
+            network=_voltage_network(source, "PT"),
+        )
+
+
 def test_cvt_voltage_uses_existing_power_flow_quantity() -> None:
     prepared = _prepared_power_flow()
     result = _power_flow_result()
