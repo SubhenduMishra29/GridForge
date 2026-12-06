@@ -651,7 +651,18 @@ class GraphicsView(QGraphicsView):
         hit = getattr(select_tool, "_selected_draft_wire_hit", None)
         if hit is None or getattr(hit, "kind", None) != CanvasHitKind.SIMPLE_WIRE_SEGMENT:
             return None
-        if not getattr(hit, "draft_connection_id", None):
+        draft_connection_id = getattr(hit, "draft_connection_id", None)
+        if not draft_connection_id:
+            return None
+        selection_manager = getattr(self.tool_manager, "selection_manager", None)
+        if selection_manager is None:
+            return None
+        selected_connections = tuple(
+            selection_manager.get_selected_ids(
+                domain=getattr(selection_manager, "CONNECTION", "connection")
+            )
+        )
+        if selected_connections != (draft_connection_id,):
             return None
         locked = getattr(select_tool, "_locked_layer_for_hit", lambda _hit: None)(hit)
         if locked is not None:
