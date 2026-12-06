@@ -20,6 +20,7 @@ UPDATE_DRAFT_CONNECTION_ROUTE = "draft.update_connection_route"
 RECONNECT_DRAFT_CONNECTION = "draft.reconnect_connection"
 COMMIT_NETWORK = "network.commit_draft"
 PASTE_DRAFT_SELECTION = "draft.paste_selection"
+REPLACE_DRAFT_CONNECTION_WITH_BRANCH = "draft.replace_connection_with_branch"
 
 
 def _document_payload(document_id: str | None) -> dict[str, str]:
@@ -207,6 +208,56 @@ class PasteDraftSelectionCommand(_DraftCommand):
         )
 
 
+class ReplaceDraftConnectionWithBranchCommand(_DraftCommand):
+    """Atomically replace one draft Simple Wire with a Line or Cable branch."""
+
+    def __init__(
+        self,
+        *,
+        connection_id: str,
+        equipment: Mapping[str, Any],
+        connections: tuple[Mapping[str, Any], Mapping[str, Any]],
+        expected_snapshot_id: str,
+        expected_revision: int,
+        expected_draft_snapshot: Mapping[str, Any],
+        document_id: str,
+        command_id=None,
+        correlation_id=None,
+        causation_id=None,
+    ):
+        if not isinstance(connection_id, str) or not connection_id.strip():
+            raise ValueError("Branch replacement requires the selected connection identity.")
+        if not isinstance(equipment, Mapping):
+            raise TypeError("Branch replacement equipment must be a canonical DraftEquipment mapping.")
+        if not isinstance(connections, (tuple, list)) or len(connections) != 2:
+            raise ValueError("Branch replacement requires exactly two terminal connections.")
+        if any(not isinstance(item, Mapping) for item in connections):
+            raise TypeError("Branch replacement connections must be mappings.")
+        if not isinstance(expected_snapshot_id, str) or not expected_snapshot_id.strip():
+            raise ValueError("Branch replacement requires the captured DraftNetwork snapshot identity.")
+        if isinstance(expected_revision, bool) or not isinstance(expected_revision, int) or expected_revision < 0:
+            raise ValueError("Branch replacement requires a non-negative captured DraftNetwork revision.")
+        if not isinstance(expected_draft_snapshot, Mapping):
+            raise TypeError("Branch replacement requires the captured authoring graph snapshot.")
+        if not isinstance(document_id, str) or not document_id.strip():
+            raise ValueError("Branch replacement requires the active SLD document identity.")
+        super().__init__(
+            REPLACE_DRAFT_CONNECTION_WITH_BRANCH,
+            {
+                "connection_id": connection_id.strip(),
+                "equipment": dict(equipment),
+                "connections": tuple(dict(item) for item in connections),
+                "expected_snapshot_id": expected_snapshot_id.strip(),
+                "expected_revision": expected_revision,
+                "expected_draft_snapshot": dict(expected_draft_snapshot),
+            },
+            document_id=document_id,
+            command_id=command_id,
+            correlation_id=correlation_id,
+            causation_id=causation_id,
+        )
+
+
 class CommitNetworkCommand(_DraftCommand):
     """One immutable boundary crossing from one document's DraftNetwork to Core."""
     def __init__(self, *, project_id: str, activation_generation: int, draft_network: Mapping[str, Any], document_id: str | None = None, command_id=None, correlation_id=None, causation_id=None):
@@ -225,6 +276,7 @@ __all__ = [
     "ADD_DRAFT_CONNECTION", "CREATE_DRAFT_CONNECTION", "REMOVE_DRAFT_CONNECTION",
     "UPDATE_DRAFT_CONNECTION_ROUTE", "RECONNECT_DRAFT_CONNECTION",
     "COMMIT_NETWORK", "PASTE_DRAFT_SELECTION", "PasteDraftSelectionCommand",
+    "REPLACE_DRAFT_CONNECTION_WITH_BRANCH", "ReplaceDraftConnectionWithBranchCommand",
     "AddDraftEquipmentCommand", "UpdateDraftEquipmentCommand",
     "RemoveDraftEquipmentCommand", "CreateDraftConnectionCommand",
     "AddDraftConnectionCommand", "RemoveDraftConnectionCommand",
