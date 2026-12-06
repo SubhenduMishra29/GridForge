@@ -12463,3 +12463,29 @@ Verification boundary:
 - UI tool/palette integration and fetch-back review remain pending. Issue #1491
   remains OPEN; no merge performed.
 ======================================================================
+
+======================================================================
+GridForge V2 — Branch replacement rejection-boundary hardening
+Date: 2026-12-06
+Repository: SubhenduMishra29/GridForge
+Branch: sld/issue-1491-mainline-reconciliation
+Issue: #1491
+PR: #1555
+
+Correction:
+- Added OverflowError to the guarded branch-replacement rejection boundary so
+  malformed or out-of-range coordinate conversions are reported as a rejected
+  draft operation rather than escaping the interaction handler.
+- Separated post-commit selection refresh failure from command rejection. Once
+  the Application reports a successful atomic DraftNetwork replacement, a UI
+  selection failure is now reported as a committed replacement with a selection
+  warning; it no longer falsely claims that the original wire was preserved.
+
+Verification:
+- Source updated through GitHub and fetched back from the PR branch.
+- GitHub Actions startup and DraftNetwork-to-Core workflow started automatically;
+  results are pending and are not treated as engineer acceptance.
+- No local Qt GUI interaction, undo/redo, save/reopen, or electrical-study
+  acceptance has been performed.
+- PR #1555 remains draft and issue #1491 remains open.
+======================================================================
