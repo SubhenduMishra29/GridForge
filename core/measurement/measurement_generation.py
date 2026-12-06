@@ -24,8 +24,7 @@ from core.analysis.line_flow import LineFlowResult
 from core.analysis.transformer_flow import TransformerFlowResult
 from core.model import EndpointReference
 from core.network import CTMeasurementAssociation
-from core.network.connectivity import ConnectivityResolver
-from core.network.topology_endpoint_reference import TopologyEndpointReference
+from core.network import VoltageInstrumentMeasurementAssociationResolver
 from core.measurement.measurement_channel import MeasurementChannel, MeasurementSignalType
 from core.solver.power_flow.result import PowerFlowResult
 from core.solver.short_circuit.result import ContributionStatus, ShortCircuitResult, ShortCircuitConductorCurrent
@@ -624,58 +623,23 @@ class MeasurementGeneration:
         if network is None:
             raise TypeError("PT/CVT voltage generation requires the authoritative Core Network.")
 
-        source_type = str(
-            getattr(source, "element_type", type(source).__name__)
-        ).strip().upper()
-        primary_roles = {
-            "PT": ("primary_a", "primary_b"),
-            "CVT": ("H1", "H2"),
-        }.get(source_type)
-        if primary_roles is None:
-            raise UnsupportedMeasurementQuantity(
-                f"Voltage measurement source {source.id!r} is not a PT/CVT."
-            )
-
-        equipment_type = context.source_terminal.equipment_type
-        if (
-            equipment_type is None
-            or str(getattr(equipment_type, "value", "")).strip().upper() != source_type
-        ):
-            raise UnsupportedMeasurementQuantity(
-                "Prepared voltage source terminal equipment type does not match the authoritative PT/CVT."
-            )
-
-        resolver = ConnectivityResolver(network)
-        components = {}
         try:
-            for role in primary_roles:
-                reference = EndpointReference.terminal(
-                    equipment_type=equipment_type,
-                    equipment_id=source.id,
-                    terminal_role=role,
-                )
-                components[role] = frozenset(
-                    resolver.topology_component(
-                        TopologyEndpointReference.from_terminal(reference)
-                    )
-                )
+            association = VoltageInstrumentMeasurementAssociationResolver(network).resolve(source)
         except (AttributeError, KeyError, TypeError, ValueError, RuntimeError) as exc:
             raise UnsupportedMeasurementQuantity(
-                f"PT/CVT primary topology cannot be resolved safely for source {source.id!r}: {exc}"
+                f"PT/CVT primary topology or phase association is incomplete for "
+                f"source {getattr(source, 'id', None)!r}: {exc}"
             ) from exc
 
-        first_component, second_component = (
-            components[primary_roles[0]],
-            components[primary_roles[1]],
-        )
-        if not first_component or not second_component or first_component == second_component:
-            raise UnsupportedMeasurementQuantity(
-                f"PT/CVT {source.id!r} primary terminals must resolve to two distinct, connected Core topology components."
-            )
-
+        primary_components = {
+            "primary_a" if association.instrument_type == "PT" else "H1":
+                association.primary_a_component,
+            "primary_b" if association.instrument_type == "PT" else "H2":
+                association.primary_b_component,
+        }
         matching_roles = tuple(
             role
-            for role, component in components.items()
+            for role, component in primary_components.items()
             if any(
                 endpoint.is_bus
                 and endpoint.bus_reference.object_id == context.bus_id
@@ -684,13 +648,13 @@ class MeasurementGeneration:
         )
         if len(matching_roles) != 1:
             raise UnsupportedMeasurementQuantity(
-                f"Bus {context.bus_id!r} must belong to exactly one primary component of PT/CVT {source.id!r}; "
-                f"matching primary roles: {matching_roles!r}."
+                f"Bus {context.bus_id!r} must belong to exactly one primary component of "
+                f"{association.instrument_type} {source.id!r}; matching primary roles: {matching_roles!r}."
             )
         if matching_roles[0] != context.source_terminal.terminal_role:
             raise UnsupportedMeasurementQuantity(
-                f"Bus {context.bus_id!r} belongs to PT/CVT {source.id!r} primary side "
-                f"{matching_roles[0]!r}, not the selected source terminal "
+                f"Bus {context.bus_id!r} belongs to {association.instrument_type} {source.id!r} "
+                f"primary side {matching_roles[0]!r}, not the selected source terminal "
                 f"{context.source_terminal.terminal_role!r}."
             )
 
