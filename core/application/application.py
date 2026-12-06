@@ -4633,6 +4633,7 @@ class Application:
                                 presentation=symbol_presentation,
                                 presentation_rotation=draft_rotation,
                                 presentation_properties={"position_owner": "engineer"},
+                                layer_id=str(item.get("layer_id") or "default"),
                                 correlation_id=command.correlation_id,
                                 causation_id=command.command_id,
                             ),
