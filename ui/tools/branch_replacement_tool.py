@@ -451,7 +451,19 @@ class BranchReplacementTool(ElectricalInsertionTool):
             result = self.execute_command(command)
             if not getattr(result, "success", False):
                 raise RuntimeError(getattr(result, "message", "Branch replacement was rejected."))
-            self.get_selection_manager().select_single(equipment_id)
+            # The Application command has committed the atomic graph change.
+            # A subsequent UI selection failure must not misreport that commit
+            # as rejected or imply that the original wire was restored.
+            try:
+                self.get_selection_manager().select_single(equipment_id)
+            except (KeyError, TypeError, ValueError, RuntimeError, OverflowError) as selection_error:
+                self._clear_target()
+                self._report_feedback(
+                    f"{self._equipment_type.title()} replacement was committed to the draft, "
+                    f"but the new equipment could not be selected: {selection_error}. "
+                    "Commit Network to apply the electrical model."
+                )
+                return True
             self._report_feedback(
                 f"{self._equipment_type.title()} replaced the selected Simple Wire in the draft. "
                 "Commit Network to apply the electrical model."
