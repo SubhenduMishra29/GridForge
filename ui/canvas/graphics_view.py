@@ -641,7 +641,7 @@ class GraphicsView(QGraphicsView):
         self._contextual_strip.raise_()
 
 
-    def _selected_draft_wire_item(self) -> Any | None:
+    def _selected_draft_wire_item(self) -> tuple[Any, str] | None:
         """Resolve one selected, editable DraftNetwork Simple Wire for contextual actions."""
         if self.tool_manager is None:
             return None
@@ -784,7 +784,7 @@ class GraphicsView(QGraphicsView):
             self.controller.show_status_message(f"Branch replacement could not start: {exc}")
             return
         self.controller.show_status_message(
-            f"{equipment_type.title()} branch replacement is armed. Click and release on the target draft Simple Wire."
+            f"{equipment_type.title()} branch replacement is armed for the selected wire. Click and release on that wire to continue."
         )
 
     def _apply_contextual_group_action(
