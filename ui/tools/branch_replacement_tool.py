@@ -458,7 +458,7 @@ class BranchReplacementTool(ElectricalInsertionTool):
             )
             self._clear_target()
             return True
-        except (KeyError, TypeError, ValueError, RuntimeError) as exc:
+        except (KeyError, TypeError, ValueError, RuntimeError, OverflowError) as exc:
             self._report_feedback(f"Branch replacement rejected: {exc}")
             self._clear_target()
             return False
