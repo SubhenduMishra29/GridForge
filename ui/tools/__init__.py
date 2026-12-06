@@ -25,6 +25,7 @@ from ui.tools.cvt_tool import CVTTool
 from ui.tools.current_transformer_tool import CurrentTransformerTool
 from ui.tools.disconnector_tool import DisconnectorTool
 from ui.tools.electrical_insertion_tool import ElectricalInsertionTool
+from ui.tools.branch_replacement_tool import BranchReplacementTool
 from ui.tools.fuse_tool import FuseTool
 from ui.tools.generator_tool import GeneratorTool
 from ui.tools.grid_tool import GridTool
@@ -58,6 +59,7 @@ __all__ = [
     "BreakerTool",
     "DisconnectorTool",
     "ElectricalInsertionTool",
+    "BranchReplacementTool",
     "FuseTool",
     "LoadTool",
     "GeneratorTool",
