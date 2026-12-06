@@ -14,6 +14,7 @@ Correction:
 - Both replacement leads now inherit the original route's routing mode and
   ownership metadata while carrying their respective split bend sequences;
   the original complete route is also retained in branch-replacement metadata.
+- Commit Network metadata now carries each DraftEquipment.layer_id into the committed SLD node, rather than silently placing committed equipment on the default layer. Branch replacement stores the angle in both Draft projection's `rotation` field and the committed-node boundary's `orientation` field so the authored orientation survives the transition.
 - Registered `draft.replace_connection_with_branch` in Application semantic
   event publication so execute, undo and redo each publish `DraftChanged`; the
   SLDUpdateCoordinator then reprojects the DraftNetwork and refreshes the canvas.
