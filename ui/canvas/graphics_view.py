@@ -510,8 +510,9 @@ class GraphicsView(QGraphicsView):
         if document is None:
             self._contextual_strip.hide()
             return
-        branch_item = self._selected_draft_wire_item()
-        if branch_item is not None:
+        branch_selection = self._selected_draft_wire_item()
+        if branch_selection is not None:
+            branch_item, _selected_connection_id = branch_selection
             for button in self._single_symbol_buttons:
                 button.hide()
             for button in self._group_transform_buttons:
@@ -670,11 +671,20 @@ class GraphicsView(QGraphicsView):
         resolver = getattr(select_tool, "_connection_item_for_hit", None)
         if not callable(resolver):
             return None
-        return resolver(hit)
+        item = resolver(hit)
+        return (item, draft_connection_id) if item is not None else None
 
     def _start_branch_replacement(self) -> None:
         """Collect canonical Line/Cable parameters, then activate the draft-only interaction."""
         from core.application.creation_schema import creation_definition_for
+
+        branch_selection = self._selected_draft_wire_item()
+        if branch_selection is None:
+            self.controller.show_status_message(
+                "Select exactly one editable DraftNetwork Simple Wire before replacing it."
+            )
+            return
+        _branch_item, selected_connection_id = branch_selection
 
         kind_dialog = QDialog(self)
         kind_dialog.setWindowTitle("Replace Simple Wire")
@@ -764,7 +774,11 @@ class GraphicsView(QGraphicsView):
                 )
                 return
             branch_tool = self.tool_manager.get_tool("branch-replacement")
-            branch_tool.begin(equipment_type, creation_parameters=values)
+            branch_tool.begin(
+                equipment_type,
+                connection_id=selected_connection_id,
+                creation_parameters=values,
+            )
             self.tool_manager.activate("branch-replacement")
         except (KeyError, TypeError, ValueError, RuntimeError, OverflowError) as exc:
             self.controller.show_status_message(f"Branch replacement could not start: {exc}")
