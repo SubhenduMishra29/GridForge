@@ -51,6 +51,21 @@ def _channel(signal_type: MeasurementSignalType) -> MeasurementChannel:
     )
 
 
+def _voltage_channel(source) -> MeasurementChannel:
+    equipment_type = EquipmentType.PT if isinstance(source, PT) else EquipmentType.CVT
+    terminal_a = "secondary_a" if equipment_type is EquipmentType.PT else "X1"
+    terminal_b = "secondary_b" if equipment_type is EquipmentType.PT else "X2"
+    return MeasurementChannel(
+        id=f"MC-{source.id}",
+        signal_type=MeasurementSignalType.VOLTAGE,
+        source=source,
+        source_terminal=_terminal(equipment_type, source.id, terminal_a),
+        secondary_terminal=_terminal(equipment_type, source.id, terminal_b),
+        unit="V",
+        quality=MeasurementQuality.UNKNOWN,
+    )
+
+
 def _terminal(equipment_type: EquipmentType, equipment_id: str, role: str) -> EndpointReference:
     return EndpointReference.terminal(equipment_type=equipment_type, equipment_id=equipment_id, terminal_role=role)
 
@@ -203,7 +218,7 @@ def test_power_flow_voltage_uses_bus_id_and_physical_voltage_base() -> None:
     prepared = _prepared_power_flow()
     result = _power_flow_result()
     source = PT("PT-01", primary_voltage_kv=11, secondary_voltage_v=110)
-    channel = _channel(MeasurementSignalType.VOLTAGE)
+    channel = _voltage_channel(source)
     context = PreparedMeasurementContext("PT-01", _terminal(EquipmentType.PT, "PT-01", "primary_a"), "BUS-1", None, result)
     value = MeasurementGeneration().generate_voltage(
         context, source, channel, prepared, network=_voltage_network(source, "PT")
