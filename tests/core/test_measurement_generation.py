@@ -227,6 +227,32 @@ def test_power_flow_voltage_uses_bus_id_and_physical_voltage_base() -> None:
     assert value != result.voltage_magnitudes[0] / source.voltage_ratio
 
 
+def test_voltage_generation_rejects_reversed_pt_secondary_pair() -> None:
+    source = PT("PT-REVERSED", primary_voltage_kv=11, secondary_voltage_v=110)
+    network = _voltage_network(source, "PT")
+    context = PreparedMeasurementContext(
+        "PT-REVERSED",
+        _terminal(EquipmentType.PT, "PT-REVERSED", "primary_a"),
+        "BUS-1",
+        None,
+        _power_flow_result(),
+    )
+    channel = MeasurementChannel(
+        id="MC-PT-REVERSED",
+        signal_type=MeasurementSignalType.VOLTAGE,
+        source=source,
+        source_terminal=_terminal(EquipmentType.PT, "PT-REVERSED", "secondary_b"),
+        secondary_terminal=_terminal(EquipmentType.PT, "PT-REVERSED", "secondary_a"),
+        unit="V",
+        quality=MeasurementQuality.UNKNOWN,
+    )
+
+    with pytest.raises(UnsupportedMeasurementQuantity, match="reversed or incomplete"):
+        MeasurementGeneration().generate_voltage(
+            context, source, channel, _prepared_power_flow(), network=network
+        )
+
+
 def test_post_fault_phase_to_phase_voltage_uses_sequence_bus_phasors_and_instrument_ratio() -> None:
     source = PT("PT-SC", primary_voltage_kv=11, secondary_voltage_v=110)
     network = _voltage_network(source, "PT")
