@@ -12,6 +12,7 @@ from typing import Any, Mapping
 from core.model import EndpointReference, EquipmentType
 from core.network import TopologyEndpointReference
 from ..creation import CreationCommitIntent, CreationCommandPreparer, validate_creation_contract_metadata
+from ..creation_schema import creation_definition_for
 from ..results import ApplicationResult
 from ..services.simple_wire_service import SimpleWireConnectionService
 from .network import DraftConnection, DraftEndpointReference, DraftEquipment, DraftNetwork
@@ -26,6 +27,41 @@ def _thaw_payload(value: Any) -> Any:
     if isinstance(value, frozenset):
         return {_thaw_payload(item) for item in value}
     return value
+
+
+def _draft_authoring_graph_signature(data: Mapping[str, Any]) -> tuple[Any, ...]:
+    """Compare authored graph state while excluding derived validation and registry metadata."""
+    payload = _thaw_payload(data)
+    equipment_fields = (
+        "draft_id", "equipment_type", "display_name", "terminal_contract",
+        "engineering_data", "endpoints", "placement", "presentation", "layer_id",
+    )
+    connection_fields = (
+        "connection_id", "source", "target", "connection_kind", "route", "layer_id",
+    )
+    equipment = tuple(sorted(
+        (
+            str(item.get("draft_id", "")),
+            {key: item.get(key) for key in equipment_fields},
+        )
+        for item in payload.get("equipment", ())
+        if isinstance(item, Mapping)
+    ))
+    connections = tuple(sorted(
+        (
+            str(item.get("connection_id", "")),
+            {key: item.get(key) for key in connection_fields},
+        )
+        for item in payload.get("connections", ())
+        if isinstance(item, Mapping)
+    ))
+    return (
+        payload.get("project_id"),
+        payload.get("activation_generation"),
+        equipment,
+        connections,
+    )
+
 
 
 def _record_draft_undo(draft: DraftNetwork, transaction: Any) -> None:
@@ -60,6 +96,7 @@ class DraftCommandHandlers:
             "draft.update_connection_route": self.update_connection_route,
             "draft.reconnect_connection": self.reconnect_connection,
             "draft.paste_selection": self.paste_selection,
+            "draft.replace_connection_with_branch": self.replace_connection_with_branch,
         }
 
     def add_equipment(self, command, context, transaction):
@@ -228,6 +265,195 @@ class DraftCommandHandlers:
         _record_draft_undo(draft, transaction)
         connection = draft.remove_connection(str(command.payload["connection_id"]))
         return ApplicationResult.success_result(value={"connection_id": connection.connection_id})
+
+    def replace_connection_with_branch(self, command, context, transaction):
+        """Replace a Simple Wire with one modeled Line/Cable and two leads atomically."""
+        draft = self._draft(command)
+        payload = _thaw_payload(command.payload)
+        expected_snapshot_id = payload.get("expected_snapshot_id")
+        expected_revision = payload.get("expected_revision")
+        expected_draft_snapshot = payload.get("expected_draft_snapshot")
+        if (
+            not isinstance(expected_snapshot_id, str)
+            or not expected_snapshot_id.strip()
+            or isinstance(expected_revision, bool)
+            or not isinstance(expected_revision, int)
+            or expected_revision < 0
+            or not isinstance(expected_draft_snapshot, Mapping)
+            or expected_snapshot_id != draft.snapshot_id
+            or draft.revision < expected_revision
+        ):
+            raise ValueError(
+                "Branch replacement has an invalid or stale snapshot fence: "
+                f"expected {expected_snapshot_id!r}@{expected_revision!r}, current "
+                f"{draft.snapshot_id!r}@{draft.revision!r}."
+            )
+        if _draft_authoring_graph_signature(expected_draft_snapshot) != (
+            _draft_authoring_graph_signature(draft.to_dict())
+        ):
+            raise ValueError(
+                "Branch replacement is stale: the active authoring graph differs "
+                "from the captured DraftNetwork snapshot; refresh the selected wire and retry."
+            )
+        # A monotonic revision increase is accepted only when the complete
+        # authored graph has been restored exactly (the command-history redo
+        # case). Any real equipment, endpoint, route or topology edit is rejected.
+
+        connection_id = str(payload["connection_id"])
+        original = next(
+            (item for item in draft.connections if item.connection_id == connection_id),
+            None,
+        )
+        if original is None:
+            raise KeyError(f"Unknown draft connection: {connection_id}")
+        if original.connection_kind != "simple_wire":
+            raise ValueError("Only a Simple Wire can be replaced by a Line or Cable branch.")
+
+        equipment = DraftEquipment.from_dict(payload["equipment"])
+        equipment_type = equipment.equipment_type.strip().lower()
+        if equipment_type not in {"line", "cable"}:
+            raise ValueError("Branch replacement supports only modeled Line or Cable equipment.")
+        parameter_errors = creation_definition_for(equipment_type).validate_values(
+            equipment.engineering_data
+        )
+        if parameter_errors:
+            raise ValueError(
+                f"{equipment_type.title()} engineering configuration is incomplete: "
+                + "; ".join(parameter_errors)
+            )
+        if not {"FROM", "TO"}.issubset(set(equipment.terminal_contract)):
+            raise ValueError(
+                f"{equipment_type}: canonical terminal contract must include FROM and TO."
+            )
+        if equipment.endpoint_mapping.get("FROM") != "endpoint_from" or equipment.endpoint_mapping.get("TO") != "endpoint_to":
+            raise ValueError(
+                f"{equipment_type}: canonical FROM/TO endpoint mappings are required."
+            )
+        if not {"FROM", "TO"}.issubset(set(equipment.required_connection_terminals)):
+            raise ValueError(
+                f"{equipment_type}: both branch terminals must require one connection."
+            )
+
+        branch_metadata = equipment.presentation.get("branch_replacement")
+        if not isinstance(branch_metadata, Mapping):
+            raise ValueError("Branch equipment must retain the replaced wire presentation snapshot.")
+        if (
+            branch_metadata.get("connection_id") != original.connection_id
+            or _thaw_payload(branch_metadata.get("route", {})) != _thaw_payload(original.route)
+            or branch_metadata.get("layer_id") != original.layer_id
+        ):
+            raise ValueError(
+                "Branch presentation metadata does not match the selected wire's route and layer."
+            )
+
+        raw_connections = payload.get("connections", ())
+        if not isinstance(raw_connections, (tuple, list)) or len(raw_connections) != 2:
+            raise ValueError("Branch replacement requires exactly two terminal connections.")
+        leads = tuple(DraftConnection.from_dict(item) for item in raw_connections)
+        from_ref = DraftEndpointReference.terminal(
+            draft_id=equipment.draft_id,
+            equipment_type=equipment_type,
+            terminal_role="FROM",
+        )
+        to_ref = DraftEndpointReference.terminal(
+            draft_id=equipment.draft_id,
+            equipment_type=equipment_type,
+            terminal_role="TO",
+        )
+        expected_pairs = ((original.source, from_ref), (to_ref, original.target))
+        actual_pairs = tuple((item.source, item.target) for item in leads)
+        if actual_pairs != expected_pairs:
+            raise ValueError(
+                "Branch leads must preserve source→FROM and TO→target endpoint direction exactly."
+            )
+        if any(item.connection_kind != "simple_wire" for item in leads):
+            raise ValueError("Line/Cable branch leads must be Simple Wire connections.")
+        if any(item.layer_id != original.layer_id for item in leads):
+            raise ValueError("Both replacement leads must retain the original SLD presentation layer.")
+        if len({item.connection_id for item in leads}) != 2 or any(
+            item.connection_id == original.connection_id for item in leads
+        ):
+            raise ValueError("Replacement leads require two new, distinct connection identities.")
+
+        # Build and validate the complete candidate graph before mutating the live
+        # DraftNetwork. A failed second lead or terminal contract leaves the wire intact.
+        candidate = DraftNetwork.from_dict(
+            draft.to_dict(),
+            project_id=draft.project_id,
+            activation_generation=draft.activation_generation,
+            revision=draft.revision,
+            snapshot_id=draft.snapshot_id,
+        )
+        candidate.remove_connection(connection_id)
+        candidate.add_equipment(equipment)
+        network = getattr(context, "network", None)
+        for lead in leads:
+            candidate.add_connection(lead, network=network)
+        errors = candidate.validate(network=network)
+        if errors:
+            raise ValueError("Branch replacement candidate is invalid: " + "; ".join(errors))
+        required_errors = candidate.validate_required_connections()
+        branch_errors = tuple(
+            error for error in required_errors
+            if error.startswith(equipment.draft_id + ":")
+        )
+        if branch_errors:
+            raise ValueError("Branch replacement terminal validation failed: " + "; ".join(branch_errors))
+
+        # One immutable snapshot is the only rollback/undo boundary for all three
+        # topology edits. The live graph is changed only after full candidate validation.
+        snapshot = draft.snapshot_state()
+
+        def undo_branch_replacement(
+            snapshot=snapshot,
+            draft=draft,
+            equipment=equipment,
+            leads=leads,
+        ):
+            # Remove only the immutable objects introduced by this operation.
+            # restore_state intentionally refuses to discard untracked additions.
+            for lead in reversed(leads):
+                current = next(
+                    (item for item in draft.connections if item.connection_id == lead.connection_id),
+                    None,
+                )
+                if current is not None:
+                    if current != lead:
+                        raise ValueError(
+                            f"Cannot undo branch replacement: lead {lead.connection_id!r} changed."
+                        )
+                    draft.remove_connection(lead.connection_id)
+            current_equipment = next(
+                (item for item in draft.equipment if item.draft_id == equipment.draft_id),
+                None,
+            )
+            if current_equipment is not None:
+                if current_equipment != equipment:
+                    raise ValueError(
+                        f"Cannot undo branch replacement: equipment {equipment.draft_id!r} changed."
+                    )
+                draft.remove_equipment(equipment.draft_id)
+            draft.restore_state(snapshot)
+
+        transaction.record_undo(undo_branch_replacement)
+        draft.remove_connection(connection_id)
+        draft.add_equipment(equipment)
+        for lead in leads:
+            draft.add_connection(lead, network=network)
+        return ApplicationResult.success_result(
+            value={
+                "replaced_connection_id": connection_id,
+                "equipment_id": equipment.draft_id,
+                "equipment_type": equipment_type,
+                "connection_ids": tuple(item.connection_id for item in leads),
+            },
+            metadata={
+                "replaced_connection_id": connection_id,
+                "equipment_id": equipment.draft_id,
+                "equipment_type": equipment_type,
+                "connection_ids": tuple(item.connection_id for item in leads),
+            },
+        )
 
     def paste_selection(self, command, context, transaction):
         """Preflight and add a complete clipboard graph under one transaction."""
