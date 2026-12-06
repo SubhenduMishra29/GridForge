@@ -1,3 +1,36 @@
+GridForge V2 — Engineer-facing Simple Wire to Line/Cable branch replacement
+Date: 2026-12-06
+Issue: #1491
+Branch: sld/issue-1491-mainline-reconciliation
+
+Correction:
+- Added a contextual Replace Wire action when one editable DraftNetwork
+  Simple Wire is selected in the SLD.
+- The action collects Line/Cable engineering parameters from the canonical
+  framework-neutral creation schema; it does not invent electrical values.
+- Validated parameters are passed to BranchReplacementTool, which captures
+  the current DraftNetwork snapshot/revision and arms the atomic branch
+  replacement interaction. The engineer then targets the draft wire on the
+  canvas; the Application command retains its stale-state and route-identity
+  guards.
+- Locked-layer wires and non-draft/Core connections are not offered as
+  branch-replacement targets.
+- The action remains a draft workflow; Commit Network is still required to
+  apply the electrical model.
+
+Remaining:
+- Full UI interaction, parameter-entry ergonomics, selection refresh,
+  preview/commit and project save/reopen acceptance remain unverified.
+- The branch is not merged; #1491 remains OPEN. PR #1555 remains a draft
+  pending full compatibility review.
+
+Verification:
+- Static source inspection and GitHub fetch-back only.
+- No tests, imports, CI, Qt GUI, draft mutation execution, project
+  save/reopen or electrical-study acceptance performed.
+
+======================================================================
+
 GridForge V2 — CT phase/channel isolation with internal CBCT exception
 Date: 2026-12-04
 Issue: #839
