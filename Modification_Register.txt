@@ -12374,3 +12374,24 @@ Verification boundary:
   was performed in this pass.
 - No CI workflow was changed or run.
 ======================================================================
+
+======================================================================
+GridForge V2 — PT/CVT shunt handler registration startup blocker
+Date: 2026-12-06
+Repository: SubhenduMishra29/GridForge
+Branch: application/issue-1526-pt-cvt-handler-registration
+Issue: #1526
+
+Correction:
+- Added the missing ElectricalInsertionCommandHandlers.attach_voltage_instrument_shunt
+  adapter and delegated to the existing ElectricalInsertionService method.
+- Kept PT/CVT shunt validation, phase mapping, transactional mutation and rollback
+  in the existing canonical Application service; no duplicate service was created.
+- Added focused handler-registry and dispatch-delegation coverage to the existing
+  electrical insertion contract tests.
+
+Verification:
+- Source and test changes fetched back from the correction branch.
+- Automated test execution and application startup verification remain pending.
+- Issue #1526 remains open pending workflow and application acceptance.
+======================================================================
