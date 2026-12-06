@@ -11,6 +11,9 @@ Correction:
 - Added fail-closed handling for unsupported endpoint kinds; equipment
   terminal identity checks equipment ID and terminal role, while Bus identity
   checks Bus ID and attachment ID.
+- Both replacement leads now inherit the original route's routing mode and
+  ownership metadata while carrying their respective split bend sequences;
+  the original complete route is also retained in branch-replacement metadata.
 - Added a contextual Replace Wire action when one editable DraftNetwork
   Simple Wire is selected in the SLD.
 - The action collects Line/Cable engineering parameters from the canonical
