@@ -29,6 +29,7 @@ class BranchReplacementTool(ElectricalInsertionTool):
         equipment_type: str,
         *,
         equipment_id: str | None = None,
+        connection_id: str,
         creation_parameters: Mapping[str, Any] | None = None,
         orientation: float = 0.0,
         primary_connection_arrangement: str | None = None,
@@ -47,6 +48,9 @@ class BranchReplacementTool(ElectricalInsertionTool):
         if kind not in {"line", "cable"}:
             raise ValueError("Branch replacement supports only Line or Cable.")
         self._equipment_type = kind
+        if not isinstance(connection_id, str) or not connection_id.strip():
+            raise ValueError("Branch replacement must be bound to the selected DraftNetwork Simple Wire.")
+        self._captured_connection_id = connection_id.strip()
         self._equipment_id = equipment_id or f"{kind}-draft-{uuid4().hex}"
         self._creation_parameters = dict(creation_parameters or {})
         definition = creation_definition_for(kind)
@@ -71,6 +75,15 @@ class BranchReplacementTool(ElectricalInsertionTool):
         self._captured_snapshot_id = snapshot["snapshot_id"]
         self._captured_revision = snapshot["revision"]
         self._captured_draft_snapshot = snapshot["draft_network"]
+        captured_connection = next(
+            (
+                item for item in snapshot["draft_network"].get("connections", ())
+                if str(item.get("connection_id")) == self._captured_connection_id
+            ),
+            None,
+        )
+        if captured_connection is None or str(captured_connection.get("connection_kind", "")).lower() != "simple_wire":
+            raise ValueError("The selected DraftNetwork Simple Wire is no longer available.")
 
     def _target_for_item(
         self,
@@ -91,7 +104,11 @@ class BranchReplacementTool(ElectricalInsertionTool):
         if not isinstance(target, dict):
             return None
         draft_id = target.get("draft_connection_id")
-        if not isinstance(draft_id, str) or not draft_id.strip():
+        if (
+            not isinstance(draft_id, str)
+            or not draft_id.strip()
+            or draft_id != getattr(self, "_captured_connection_id", None)
+        ):
             return None
         resolved = dict(target)
         # ElectricalInsertionTool's geometric ambiguity resolver uses this
