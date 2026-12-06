@@ -14,6 +14,9 @@ Correction:
 - Both replacement leads now inherit the original route's routing mode and
   ownership metadata while carrying their respective split bend sequences;
   the original complete route is also retained in branch-replacement metadata.
+- Registered `draft.replace_connection_with_branch` in Application semantic
+  event publication so execute, undo and redo each publish `DraftChanged`; the
+  SLDUpdateCoordinator then reprojects the DraftNetwork and refreshes the canvas.
 - Added a contextual Replace Wire action when one editable DraftNetwork
   Simple Wire is selected in the SLD.
 - The action collects Line/Cable engineering parameters from the canonical
