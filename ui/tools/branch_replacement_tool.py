@@ -425,14 +425,14 @@ class BranchReplacementTool(ElectricalInsertionTool):
                     connection_id=f"{equipment_id}-lead-from",
                     source=source,
                     target=from_ref,
-                    route={"points": first_route},
+                    route={**dict(canonical_route), "points": first_route},
                     layer_id=layer_id,
                 ),
                 DraftConnection(
                     connection_id=f"{equipment_id}-lead-to",
                     source=to_ref,
                     target=destination,
-                    route={"points": second_route},
+                    route={**dict(canonical_route), "points": second_route},
                     layer_id=layer_id,
                 ),
             )
