@@ -12374,3 +12374,36 @@ Verification boundary:
   was performed in this pass.
 - No CI workflow was changed or run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Atomic Simple Wire to Line/Cable branch replacement
+Date: 2026-12-06
+Repository: SubhenduMishra29/GridForge
+Branch: sld/issue-1491-mainline-reconciliation
+Issue: #1491
+
+Correction:
+- Added an immutable Application command for replacing one selected Simple Wire
+  with one canonical Line/Cable DraftEquipment object and exactly two Simple Wire
+  terminal leads.
+- Added document-scoped handler registration through the existing DraftCommandHandlers
+  registry, which is already installed by the Application bootstrap.
+- Handler fences the captured DraftNetwork snapshot identity/revision and compares
+  the complete authoring graph before accepting the edit.
+- Handler validates canonical Line/Cable creation requirements, FROM/TO terminal
+  mappings, lead direction, layer preservation, endpoint compatibility and the
+  complete candidate graph before mutating the live draft.
+- One transaction inverse covers removal of the original wire, addition of the
+  modeled equipment and both leads; failed preflight leaves the original graph intact.
+- Core remains untouched until the existing Commit Network command; no Qt or
+  QGraphics dependencies were introduced into Core.
+
+Verification boundary:
+- Ported only the command and handler contract into a fresh branch from main;
+  current-main bootstrap already registers all DraftCommandHandlers dynamically.
+- Fetched source on main and the source contribution branch before transplant.
+- No tests/CI, Python imports, GUI, undo/redo runtime or save/reopen acceptance run.
+- UI tool/palette integration and fetch-back review remain pending. Issue #1491
+  remains OPEN; no merge performed.
+======================================================================
