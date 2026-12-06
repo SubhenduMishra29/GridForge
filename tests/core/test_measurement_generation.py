@@ -301,7 +301,7 @@ def test_post_fault_bus_voltage_mapping_is_rejected() -> None:
     result = ShortCircuitResult(FaultType.THREE_PHASE, 1, "BUS-2", True, {"fault_current": 5 + 1j, "Vprefault": 1 + 0j})
     source = PT("PT-01")
     channel = _channel(MeasurementSignalType.VOLTAGE)
-    context = PreparedMeasurementContext("PT-01", _terminal(EquipmentType.PT, "PT-01", "primary_a"), "BUS-2", None, result)
+    context = PreparedMeasurementContext("PT-01", _terminal(EquipmentType.PT, "PT-01", "primary_a"), "BUS-1", None, result)
     with pytest.raises(UnsupportedMeasurementQuantity, match="power-flow voltage"):
         MeasurementGeneration().generate_voltage(
             context, source, channel, _prepared_power_flow(),
