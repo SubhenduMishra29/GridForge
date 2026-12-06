@@ -12413,3 +12413,44 @@ Verification boundary:
   outstanding under #774 and related instrument lifecycle scope.
 - Issue #774 remains OPEN; no merge or runtime acceptance claimed.
 ======================================================================
+
+======================================================================
+GridForge V2 — PT/CVT post-fault sequence voltage conversion
+Date: 2026-12-06
+Repository: SubhenduMishra29/GridForge
+Branch: sld/issue-774-pt-cvt-voltage-topology-fence
+PR: #1558
+Issue: #774
+
+Implementation:
+- Added MeasurementGeneration.generate_short_circuit_voltage() using the
+  existing ShortCircuitResult.values["sequence_bus_voltages_pu"] payload.
+- Resolves both primary PT/CVT leads through the canonical
+  VoltageInstrumentMeasurementAssociationResolver; conversion uses the two
+  explicit primary Bus endpoints and their persisted A/B/C conductor roles.
+- Reconstructs each phase phasor from the required positive/negative/zero
+  sequence components, applies the recorded nominal line-line Bus voltage
+  base as phase-voltage base (kV / sqrt(3)), forms the primary phase-to-phase
+  phasor difference, then applies the instrument voltage ratio.
+- Requires successful short-circuit calculation, available sequence-voltage
+  payload, complete required sequence members for both primary Buses, finite
+  phasors and positive finite authoritative voltage bases.
+- Supports 3PH (positive), LL (positive/negative), LG and LLG
+  (positive/negative/zero) result requirements. Accepts enum names and
+  serialized fault codes.
+- Explicitly rejects phase-to-neutral PT/CVT primary arrangements: the
+  current sequence result contract does not expose a physical neutral
+  conductor potential. No neutral voltage is assumed.
+- Added regression source for a 0.8 pu balanced post-fault phase-to-phase
+  voltage conversion (11 kV / 110 V instrument => 88 V secondary) and a
+  phase-to-neutral fail-closed case.
+
+Verification boundary:
+- Source changes and regression sources fetched back from branch.
+- No tests, imports, CI, solver execution, GUI, protection relay correlation,
+  physical secondary circuit/sample ingress, or save/reopen acceptance run.
+- The sequence solver's result contract is used as-is; phase-domain
+  ShortCircuitResult does not publish sequence Bus-voltage records and will
+  remain unavailable through this conversion path.
+- PR #1558 remains draft; issue #774 remains OPEN.
+======================================================================
