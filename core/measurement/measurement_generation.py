@@ -637,25 +637,15 @@ class MeasurementGeneration:
             "primary_b" if association.instrument_type == "PT" else "H2":
                 association.primary_b_component,
         }
-        matching_roles = tuple(
-            role
-            for role, component in primary_components.items()
-            if any(
-                endpoint.is_bus
-                and endpoint.bus_reference.object_id == context.bus_id
-                for endpoint in component
-            )
-        )
-        if len(matching_roles) != 1:
+        selected_role = context.source_terminal.terminal_role
+        selected_component = primary_components.get(selected_role)
+        if selected_component is None or not any(
+            endpoint.is_bus and endpoint.bus_reference.object_id == context.bus_id
+            for endpoint in selected_component
+        ):
             raise UnsupportedMeasurementQuantity(
-                f"Bus {context.bus_id!r} must belong to exactly one primary component of "
-                f"{association.instrument_type} {source.id!r}; matching primary roles: {matching_roles!r}."
-            )
-        if matching_roles[0] != context.source_terminal.terminal_role:
-            raise UnsupportedMeasurementQuantity(
-                f"Bus {context.bus_id!r} belongs to {association.instrument_type} {source.id!r} "
-                f"primary side {matching_roles[0]!r}, not the selected source terminal "
-                f"{context.source_terminal.terminal_role!r}."
+                f"Bus {context.bus_id!r} is not connected to the selected "
+                f"{association.instrument_type} {source.id!r} primary terminal {selected_role!r}."
             )
 
     @staticmethod
