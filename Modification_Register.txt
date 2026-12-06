@@ -4,6 +4,13 @@ Issue: #1491
 Branch: sld/issue-1491-mainline-reconciliation
 
 Correction:
+- Corrected route endpoint identity validation to compare the shared semantic
+  identity fields across SLD's presentation endpoint DTO and DraftNetwork's
+  authoritative endpoint reference; their serialized schemas are intentionally
+  different and must not be compared as raw dictionaries.
+- Added fail-closed handling for unsupported endpoint kinds; equipment
+  terminal identity checks equipment ID and terminal role, while Bus identity
+  checks Bus ID and attachment ID.
 - Added a contextual Replace Wire action when one editable DraftNetwork
   Simple Wire is selected in the SLD.
 - The action collects Line/Cable engineering parameters from the canonical
