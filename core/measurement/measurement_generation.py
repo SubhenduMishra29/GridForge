@@ -213,6 +213,12 @@ class MeasurementGeneration:
             )
 
         fault_type_name = str(getattr(result.fault_type, "name", result.fault_type)).upper()
+        fault_type_name = {
+            "3PH": "THREE_PHASE",
+            "LL": "LINE_LINE",
+            "LG": "SINGLE_LINE_GROUND",
+            "LLG": "DOUBLE_LINE_GROUND",
+        }.get(fault_type_name, fault_type_name)
         required_sequences = {
             "THREE_PHASE": ("positive",),
             "LINE_LINE": ("positive", "negative"),
