@@ -12434,8 +12434,11 @@ Correction:
 
 - Added the dedicated UI BranchReplacementTool and default ToolManager factory
   registration, with the same Application, selection, snapping, preview and
-  symbol-registry dependencies as ElectricalInsertionTool. Palette/menu exposure
-  and end-user activation wiring remain a separate integration step.
+  symbol-registry dependencies as ElectricalInsertionTool.
+- Added the SLD selected-wire contextual action, canonical Line/Cable parameter
+  entry and explicit captured DraftNetwork connection identity. The replacement
+  tool rejects hits on any wire other than the exact selected wire throughout
+  target resolution, preview and release.
 
 Verification boundary:
 - Ported only the command and handler contract into a fresh branch from main;
