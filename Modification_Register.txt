@@ -12374,3 +12374,42 @@ Verification boundary:
   was performed in this pass.
 - No CI workflow was changed or run.
 ======================================================================
+
+======================================================================
+GridForge V2 — PT/CVT voltage-generation primary topology identity fence
+Date: 2026-12-06
+Repository: SubhenduMishra29/GridForge
+Branch: sld/issue-774-pt-cvt-voltage-topology-fence
+Issue: #774
+
+Correction:
+- PT/CVT MeasurementGeneration.generate_voltage now requires the authoritative
+  Core Network as an explicit input; a bus ID alone is not accepted as proof
+  that a measured voltage belongs to the selected physical instrument.
+- Voltage generation resolves the canonical registered PT/CVT through
+  VoltageInstrumentMeasurementAssociationResolver. This validates both
+  independent primary shunt components, direct committed primary leads,
+  phase/neutral conductor identity, distinct primary components and canonical
+  equipment ownership before any numerical conversion.
+- The PreparedMeasurementContext source terminal equipment type must match the
+  authoritative PT/CVT family. Its primary role must be the side whose resolved
+  topology component contains context.bus_id. The selected role remains
+  authoritative when two phase attachments share one Bus ID.
+- The existing PU voltage → physical primary kV → declared PT/CVT ratio →
+  secondary volts calculation remains unchanged. No missing phase-domain or
+  solver quantity is inferred or fabricated.
+- Updated measurement conversion call-site regression sources to supply
+  explicit committed PT/CVT topology and added a wrong-primary-side rejection
+  scenario.
+
+Verification boundary:
+- Production source and regression source were updated on a fresh branch from
+  current main and fetched back after each write.
+- No tests, imports, CI, Qt GUI, solver execution, measurement sample
+  generation, protection relay correlation or save/reopen acceptance run.
+- This correction closes only the MeasurementGeneration primary topology
+  association gap. Post-fault voltage quantity conversion, physical secondary
+  circuit wiring/sample ingress and full protection correlation remain
+  outstanding under #774 and related instrument lifecycle scope.
+- Issue #774 remains OPEN; no merge or runtime acceptance claimed.
+======================================================================
