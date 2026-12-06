@@ -150,6 +150,141 @@ class MeasurementGeneration:
         channel.update(value, available=bool(getattr(source, "in_service", True)))
         return value
 
+    def generate_short_circuit_voltage(
+        self,
+        context: PreparedMeasurementContext,
+        source: Any,
+        channel: MeasurementChannel,
+        *,
+        network: Any,
+    ) -> float:
+        """Convert solved post-fault sequence Bus voltages through a PT/CVT.
+
+        Only explicit phase-to-phase primary arrangements are supported here.
+        The sequence solver does not publish a physical neutral-conductor
+        potential, so phase-to-neutral arrangements fail closed.
+        """
+        self._validate_source(context, source, expected_types=frozenset({"PT", "CVT"}))
+        self._validate_voltage_primary_topology(context, source, network)
+        self._validate_channel(channel, MeasurementSignalType.VOLTAGE, source)
+        result = context.quantity
+        if not isinstance(result, ShortCircuitResult):
+            raise UnsupportedMeasurementQuantity(
+                self._unsupported_message(context, "short-circuit post-fault voltage")
+            )
+        if not result.success:
+            raise UnsupportedMeasurementQuantity(
+                "Post-fault voltage is unavailable because the short-circuit result did not succeed."
+            )
+
+        try:
+            association = VoltageInstrumentMeasurementAssociationResolver(network).resolve(source)
+        except (AttributeError, KeyError, TypeError, ValueError, RuntimeError) as exc:
+            raise UnsupportedMeasurementQuantity(
+                f"PT/CVT primary topology cannot be resolved for post-fault voltage: {exc}"
+            ) from exc
+
+        if association.primary_connection_arrangement != "PHASE_TO_PHASE":
+            raise UnsupportedMeasurementQuantity(
+                "Post-fault PT/CVT voltage conversion currently requires a phase-to-phase primary. "
+                "The short-circuit sequence result does not contain a physical neutral-conductor voltage."
+            )
+
+        primary_roles = {
+            association.primary_a_conductor_role: association.primary_a_network_endpoint,
+            association.primary_b_conductor_role: association.primary_b_network_endpoint,
+        }
+        if len(primary_roles) != 2 or not set(primary_roles).issubset({"A", "B", "C"}):
+            raise UnsupportedMeasurementQuantity(
+                "Post-fault phase-to-phase conversion requires two distinct explicit A/B/C conductor roles."
+            )
+
+        values = result.values
+        sequence_status = values.get("sequence_bus_voltage_status")
+        status_value = str(getattr(sequence_status, "value", sequence_status)).upper()
+        if status_value in {"UNAVAILABLE", "FAILED", "NONE"}:
+            raise UnsupportedMeasurementQuantity(
+                "Short-circuit result does not contain available post-fault sequence Bus voltages."
+            )
+        bus_sequences = values.get("sequence_bus_voltages_pu")
+        if not isinstance(bus_sequences, Mapping):
+            raise UnsupportedMeasurementQuantity(
+                "Short-circuit result has no sequence_bus_voltages_pu mapping."
+            )
+
+        fault_type_name = str(getattr(result.fault_type, "name", result.fault_type)).upper()
+        required_sequences = {
+            "THREE_PHASE": ("positive",),
+            "LINE_LINE": ("positive", "negative"),
+            "SINGLE_LINE_GROUND": ("positive", "negative", "zero"),
+            "DOUBLE_LINE_GROUND": ("positive", "negative", "zero"),
+        }.get(fault_type_name)
+        if required_sequences is None:
+            raise UnsupportedMeasurementQuantity(
+                f"Unsupported short-circuit fault type for sequence voltage conversion: {result.fault_type!r}."
+            )
+
+        voltage_bases = result.provenance.get("bus_voltage_bases_kv", {})
+        if not isinstance(voltage_bases, Mapping):
+            raise UnsupportedMeasurementQuantity(
+                "Short-circuit result has no authoritative per-Bus voltage-base mapping."
+            )
+
+        def bus_phase_voltage(endpoint: Any, phase: str) -> complex:
+            if not endpoint.is_bus:
+                raise UnsupportedMeasurementQuantity(
+                    "PT/CVT primary endpoint is not a directly resolved Core Bus."
+                )
+            bus_id = endpoint.bus_reference.object_id
+            sequence_values = bus_sequences.get(bus_id)
+            if not isinstance(sequence_values, Mapping) or any(
+                sequence not in sequence_values for sequence in required_sequences
+            ):
+                raise UnsupportedMeasurementQuantity(
+                    f"Post-fault sequence voltage for primary Bus {bus_id!r} is incomplete "
+                    f"for {required_sequences!r}."
+                )
+            try:
+                base_kv = float(voltage_bases[bus_id])
+                v1 = complex(sequence_values["positive"])
+                v2 = complex(sequence_values.get("negative", 0.0j))
+                v0 = complex(sequence_values.get("zero", 0.0j))
+            except (KeyError, TypeError, ValueError) as exc:
+                raise UnsupportedMeasurementQuantity(
+                    f"Post-fault voltage base or sequence phasors are invalid for Bus {bus_id!r}."
+                ) from exc
+            if not math.isfinite(base_kv) or base_kv <= 0.0:
+                raise UnsupportedMeasurementQuantity(
+                    f"Post-fault voltage base is not positive and finite for Bus {bus_id!r}."
+                )
+            if not all(math.isfinite(item.real) and math.isfinite(item.imag) for item in (v0, v1, v2)):
+                raise UnsupportedMeasurementQuantity(
+                    f"Post-fault sequence voltage contains a non-finite phasor for Bus {bus_id!r}."
+                )
+            a = complex(-0.5, sqrt(3.0) / 2.0)
+            phase_multipliers = {
+                "A": (1.0 + 0.0j, 1.0 + 0.0j),
+                "B": (a ** 2, a),
+                "C": (a, a ** 2),
+            }
+            multiplier_v1, multiplier_v2 = phase_multipliers[phase]
+            phase_pu = v0 + multiplier_v1 * v1 + multiplier_v2 * v2
+            # ShortCircuitPreparation records nominal line-line kV bases.
+            return phase_pu * (base_kv * 1000.0 / sqrt(3.0))
+
+        primary_a = bus_phase_voltage(
+            association.primary_a_network_endpoint,
+            association.primary_a_conductor_role,
+        )
+        primary_b = bus_phase_voltage(
+            association.primary_b_network_endpoint,
+            association.primary_b_conductor_role,
+        )
+        primary_voltage_v = abs(primary_a - primary_b)
+        value = primary_voltage_v / self._ratio(source, "voltage")
+        channel.update(value, available=bool(getattr(source, "in_service", True)))
+        return value
+
     def generate_short_circuit(
         self,
         context: PreparedMeasurementContext,
