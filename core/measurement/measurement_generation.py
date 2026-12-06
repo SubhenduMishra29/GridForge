@@ -24,6 +24,8 @@ from core.analysis.line_flow import LineFlowResult
 from core.analysis.transformer_flow import TransformerFlowResult
 from core.model import EndpointReference
 from core.network import CTMeasurementAssociation
+from core.network.connectivity import ConnectivityResolver
+from core.network.topology_endpoint_reference import TopologyEndpointReference
 from core.measurement.measurement_channel import MeasurementChannel, MeasurementSignalType
 from core.solver.power_flow.result import PowerFlowResult
 from core.solver.short_circuit.result import ContributionStatus, ShortCircuitResult, ShortCircuitConductorCurrent
@@ -117,9 +119,17 @@ class MeasurementGeneration:
         source: Any,
         channel: MeasurementChannel,
         prepared_power_flow: Any,
+        *,
+        network: Any,
     ) -> float:
-        """Convert PU voltage -> physical primary kV -> PT/CVT secondary V."""
+        """Convert a topology-verified PT/CVT primary Bus voltage to secondary V.
+
+        The selected primary terminal and context Bus must belong to exactly
+        one distinct Core topology component. A caller cannot nominate an
+        unrelated Bus and have its voltage converted through this instrument.
+        """
         self._validate_source(context, source, expected_types=frozenset({'PT', 'CVT'}))
+        self._validate_voltage_primary_topology(context, source, network)
         self._validate_channel(channel, MeasurementSignalType.VOLTAGE, source)
         if not isinstance(context.quantity, PowerFlowResult):
             raise UnsupportedMeasurementQuantity(
@@ -603,6 +613,86 @@ class MeasurementGeneration:
         if polarity_value == "P2_P1":
             return -value
         raise ValueError("Authoritative CT source must expose a supported physical polarity convention.")
+
+    @staticmethod
+    def _validate_voltage_primary_topology(
+        context: PreparedMeasurementContext,
+        source: Any,
+        network: Any,
+    ) -> None:
+        """Fence voltage conversion to the Bus on the selected PT/CVT primary side."""
+        if network is None:
+            raise TypeError("PT/CVT voltage generation requires the authoritative Core Network.")
+
+        source_type = str(
+            getattr(source, "element_type", type(source).__name__)
+        ).strip().upper()
+        primary_roles = {
+            "PT": ("primary_a", "primary_b"),
+            "CVT": ("H1", "H2"),
+        }.get(source_type)
+        if primary_roles is None:
+            raise UnsupportedMeasurementQuantity(
+                f"Voltage measurement source {source.id!r} is not a PT/CVT."
+            )
+
+        equipment_type = context.source_terminal.equipment_type
+        if (
+            equipment_type is None
+            or str(getattr(equipment_type, "value", "")).strip().upper() != source_type
+        ):
+            raise UnsupportedMeasurementQuantity(
+                "Prepared voltage source terminal equipment type does not match the authoritative PT/CVT."
+            )
+
+        resolver = ConnectivityResolver(network)
+        components = {}
+        try:
+            for role in primary_roles:
+                reference = EndpointReference.terminal(
+                    equipment_type=equipment_type,
+                    equipment_id=source.id,
+                    terminal_role=role,
+                )
+                components[role] = frozenset(
+                    resolver.topology_component(
+                        TopologyEndpointReference.from_terminal(reference)
+                    )
+                )
+        except (AttributeError, KeyError, TypeError, ValueError, RuntimeError) as exc:
+            raise UnsupportedMeasurementQuantity(
+                f"PT/CVT primary topology cannot be resolved safely for source {source.id!r}: {exc}"
+            ) from exc
+
+        first_component, second_component = (
+            components[primary_roles[0]],
+            components[primary_roles[1]],
+        )
+        if not first_component or not second_component or first_component == second_component:
+            raise UnsupportedMeasurementQuantity(
+                f"PT/CVT {source.id!r} primary terminals must resolve to two distinct, connected Core topology components."
+            )
+
+        matching_roles = tuple(
+            role
+            for role, component in components.items()
+            if any(
+                endpoint.is_bus
+                and endpoint.bus_reference.object_id == context.bus_id
+                for endpoint in component
+            )
+        )
+        if len(matching_roles) != 1:
+            raise UnsupportedMeasurementQuantity(
+                f"Bus {context.bus_id!r} must belong to exactly one primary component of PT/CVT {source.id!r}; "
+                f"matching primary roles: {matching_roles!r}."
+            )
+        if matching_roles[0] != context.source_terminal.terminal_role:
+            raise UnsupportedMeasurementQuantity(
+                f"Bus {context.bus_id!r} belongs to PT/CVT {source.id!r} primary side "
+                f"{matching_roles[0]!r}, not the selected source terminal "
+                f"{context.source_terminal.terminal_role!r}."
+            )
 
     @staticmethod
     def _validate_source(
