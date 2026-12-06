@@ -12454,3 +12454,14 @@ Verification boundary:
   remain unavailable through this conversion path.
 - PR #1558 remains draft; issue #774 remains OPEN.
 ======================================================================
+
+Follow-up source-integrity refinement:
+- PT/CVT voltage conversion now validates the complete configured secondary
+  terminal pair against the canonical resolver association, in polarity order:
+  PT secondary_a → secondary_b; CVT X1 → X2.
+- Reversed or incomplete secondary pairing is rejected rather than allowing
+  an apparently valid channel to silently reverse the physical measurement.
+- The helper returns the canonical association so both Power Flow and
+  post-fault conversion use the same primary and secondary identity checks.
+- Updated the Power Flow PT/CVT regression source channels to carry explicit
+  source objects and both secondary terminal references.
