@@ -6356,6 +6356,7 @@ class Application:
             "draft.add_equipment", "draft.update_equipment", "draft.remove_equipment",
             "draft.add_connection", "draft.create_connection", "draft.remove_connection",
             "draft.reconnect_connection", "draft.paste_selection",
+            "draft.replace_connection_with_branch",
         }:
             self._event_bus.publish(DraftChanged(
                 operation=operation,
