@@ -8,11 +8,12 @@ Correction:
   Simple Wire is selected in the SLD.
 - The action collects Line/Cable engineering parameters from the canonical
   framework-neutral creation schema; it does not invent electrical values.
-- Validated parameters are passed to BranchReplacementTool, which captures
-  the current DraftNetwork snapshot/revision and arms the atomic branch
-  replacement interaction. The engineer then targets the draft wire on the
-  canvas; the Application command retains its stale-state and route-identity
-  guards.
+- Validated parameters and the exact selected DraftNetwork connection ID
+  are passed to BranchReplacementTool. It verifies that identity in the
+  captured snapshot and enforces the same ID during target resolution,
+  preview and release; a click on another wire cannot redirect the operation.
+- The tool also captures the DraftNetwork snapshot/revision; the Application
+  command retains its stale-state and route-identity guards.
 - Locked-layer wires and non-draft/Core connections are not offered as
   branch-replacement targets.
 - The action remains a draft workflow; Commit Network is still required to
