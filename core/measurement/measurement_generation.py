@@ -128,8 +128,9 @@ class MeasurementGeneration:
         unrelated Bus and have its voltage converted through this instrument.
         """
         self._validate_source(context, source, expected_types=frozenset({'PT', 'CVT'}))
-        self._validate_voltage_primary_topology(context, source, network)
+        association = self._validate_voltage_primary_topology(context, source, network)
         self._validate_channel(channel, MeasurementSignalType.VOLTAGE, source)
+        self._validate_voltage_secondary_pair(channel, association)
         if not isinstance(context.quantity, PowerFlowResult):
             raise UnsupportedMeasurementQuantity(
                 self._unsupported_message(context, "power-flow voltage")
@@ -165,8 +166,9 @@ class MeasurementGeneration:
         potential, so phase-to-neutral arrangements fail closed.
         """
         self._validate_source(context, source, expected_types=frozenset({"PT", "CVT"}))
-        self._validate_voltage_primary_topology(context, source, network)
+        association = self._validate_voltage_primary_topology(context, source, network)
         self._validate_channel(channel, MeasurementSignalType.VOLTAGE, source)
+        self._validate_voltage_secondary_pair(channel, association)
         result = context.quantity
         if not isinstance(result, ShortCircuitResult):
             raise UnsupportedMeasurementQuantity(
@@ -176,13 +178,6 @@ class MeasurementGeneration:
             raise UnsupportedMeasurementQuantity(
                 "Post-fault voltage is unavailable because the short-circuit result did not succeed."
             )
-
-        try:
-            association = VoltageInstrumentMeasurementAssociationResolver(network).resolve(source)
-        except (AttributeError, KeyError, TypeError, ValueError, RuntimeError) as exc:
-            raise UnsupportedMeasurementQuantity(
-                f"PT/CVT primary topology cannot be resolved for post-fault voltage: {exc}"
-            ) from exc
 
         if association.primary_connection_arrangement != "PHASE_TO_PHASE":
             raise UnsupportedMeasurementQuantity(
@@ -759,7 +754,7 @@ class MeasurementGeneration:
         context: PreparedMeasurementContext,
         source: Any,
         network: Any,
-    ) -> None:
+    ) -> Any:
         """Fence voltage conversion to the Bus on the selected PT/CVT primary side."""
         if network is None:
             raise TypeError("PT/CVT voltage generation requires the authoritative Core Network.")
@@ -797,6 +792,24 @@ class MeasurementGeneration:
             raise UnsupportedMeasurementQuantity(
                 f"Bus {context.bus_id!r} is not connected to the selected "
                 f"{association.instrument_type} {source.id!r} primary terminal {selected_role!r}."
+            )
+
+        return association
+
+    @staticmethod
+    def _validate_voltage_secondary_pair(
+        channel: MeasurementChannel,
+        association: Any,
+    ) -> None:
+        expected_pair = (
+            association.secondary_a_terminal_reference,
+            association.secondary_b_terminal_reference,
+        )
+        actual_pair = (channel.source_terminal, channel.secondary_terminal)
+        if actual_pair != expected_pair:
+            raise UnsupportedMeasurementQuantity(
+                "PT/CVT voltage channel must reference the canonical secondary A/X1 then "
+                "secondary B/X2 terminals; reversed or incomplete secondary pairing is not accepted."
             )
 
     @staticmethod
