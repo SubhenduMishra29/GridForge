@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import pytest
-from types import SimpleNamespace
 
 from core.application.bootstrap import create_application
 from core.application.command import Command
