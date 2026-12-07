@@ -20,7 +20,7 @@ from core.measurement.measurement_generation import (
     PreparedMeasurementContext,
 )
 from core.model import EndpointReference
-from core.network import CTMeasurementAssociation
+from core.network import CTMeasurementAssociation, TopologyEndpointReference
 from core.network.voltage_instrument_measurement_association import VoltageInstrumentMeasurementAssociationResolver
 from core.protection.protection_measurement_binding import ProtectionMeasurementBinding
 from core.solver.short_circuit.result import ContributionStatus, ShortCircuitResult
@@ -184,25 +184,52 @@ class ProtectionScenarioMeasurementAdapter:
             raise ValueError("PT/CVT scenario result lacks valid activation-generation provenance.")
 
         endpoint = binding.source_endpoint_reference
-        primary_by_terminal = {
-            association.primary_a_terminal_reference: (
-                association.primary_a_network_endpoint,
-                association.primary_a_conductor_role,
-            ),
-            association.primary_b_terminal_reference: (
-                association.primary_b_network_endpoint,
-                association.primary_b_conductor_role,
-            ),
+        if endpoint.is_bus:
+            selected_topology_endpoint = TopologyEndpointReference.from_bus(endpoint)
+            expected_side = "bus"
+        elif endpoint.is_terminal:
+            selected_topology_endpoint = TopologyEndpointReference.from_terminal(endpoint)
+            expected_side = (
+                "from" if endpoint.terminal_role.upper() == "FROM"
+                else "to" if endpoint.terminal_role.upper() == "TO"
+                else "equipment"
+            )
+        else:
+            raise ValueError("PT/CVT voltage binding source must be an explicit Bus attachment or equipment terminal.")
+        if binding.electrical_side.strip().lower() != expected_side:
+            raise ValueError(
+                f"Voltage binding electrical_side must be {expected_side!r} for its configured source endpoint."
+            )
+        primary_components = {
+            "primary_a": association.primary_a_component,
+            "primary_b": association.primary_b_component,
         }
-        selected = primary_by_terminal.get(endpoint)
-        if selected is None:
-            raise ValueError("Voltage binding endpoint must identify exactly one configured PT/CVT primary terminal.")
-        network_endpoint, selected_role = selected
-        if binding.electrical_side.strip().upper() != endpoint.terminal_role.upper():
-            raise ValueError("Voltage binding electrical_side must match its explicit primary terminal role.")
-        if not network_endpoint.is_bus:
-            raise ValueError("PT/CVT sequence-voltage measurement requires a directly resolved primary Bus endpoint.")
-        measurement_bus_id = network_endpoint.bus_reference.object_id
+        matching_primary_sides = tuple(
+            side for side, component in primary_components.items()
+            if selected_topology_endpoint in component
+        )
+        if len(matching_primary_sides) != 1:
+            raise ValueError(
+                "Configured measured Bus/line endpoint must belong to exactly one PT/CVT primary topology component."
+            )
+        selected_primary_side = matching_primary_sides[0]
+        if selected_primary_side == "primary_a":
+            selected_primary_terminal = association.primary_a_terminal_reference
+        else:
+            selected_primary_terminal = association.primary_b_terminal_reference
+        primary_bus_endpoints = (
+            association.primary_a_network_endpoint,
+            association.primary_b_network_endpoint,
+        )
+        if any(not item.is_bus for item in primary_bus_endpoints):
+            raise ValueError(
+                "PT/CVT sequence-voltage measurement requires both primary leads to resolve directly to Core Buses."
+            )
+        measurement_bus_id = (
+            association.primary_a_network_endpoint.bus_reference.object_id
+            if selected_primary_side == "primary_a"
+            else association.primary_b_network_endpoint.bus_reference.object_id
+        )
 
         phase_pair = frozenset((
             association.primary_a_conductor_role,
@@ -248,7 +275,7 @@ class ProtectionScenarioMeasurementAdapter:
 
         context = PreparedMeasurementContext(
             source_id=instrument.id,
-            source_terminal=endpoint,
+            source_terminal=selected_primary_terminal,
             bus_id=measurement_bus_id,
             electrical_side=binding.electrical_side,
             quantity=result,
@@ -277,7 +304,10 @@ class ProtectionScenarioMeasurementAdapter:
             "measurement_bus_id": measurement_bus_id,
             "pt_cvt_id": instrument.id,
             "pt_cvt_type": association.instrument_type,
-            "primary_terminal_role": endpoint.terminal_role,
+            "primary_terminal_role": selected_primary_terminal.terminal_role,
+            "source_equipment_id": binding.source_equipment_id,
+            "source_endpoint_reference": str(endpoint),
+            "electrical_side": binding.electrical_side.strip().lower(),
             "primary_phase_order": ordered_primary_phases,
             "measurement_phase_pair": phase_designation,
             "primary_a_bus_id": association.primary_a_network_endpoint.bus_reference.object_id,
