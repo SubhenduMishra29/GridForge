@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 from math import isfinite
+from numbers import Real
 from types import MappingProxyType
 from typing import Any, Mapping
 
@@ -40,7 +41,7 @@ class ProtectionScenarioMeasurementSample:
     instrument_id: str
     quantity_key: str
     phase_or_sequence: str
-    value: complex
+    value: float | complex
     unit: str
     reference_basis_id: str
     provenance: Mapping[str, Any]
@@ -55,10 +56,18 @@ class ProtectionScenarioMeasurementSample:
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"{name} must be a non-empty string.")
             object.__setattr__(self, name, value.strip())
-        current = complex(self.value)
-        if not isfinite(current.real) or not isfinite(current.imag):
-            raise ValueError("Scenario measurement value must be finite.")
-        object.__setattr__(self, "value", current)
+        if isinstance(self.value, bool):
+            raise TypeError("Scenario measurement value must be a real scalar or complex phasor.")
+        if isinstance(self.value, complex):
+            if not isfinite(self.value.real) or not isfinite(self.value.imag):
+                raise ValueError("Scenario measurement phasor must be finite.")
+        elif isinstance(self.value, Real):
+            scalar = float(self.value)
+            if not isfinite(scalar):
+                raise ValueError("Scenario measurement scalar must be finite.")
+            object.__setattr__(self, "value", scalar)
+        else:
+            raise TypeError("Scenario measurement value must be a real scalar or complex phasor.")
         if self.unit not in {"A", "V"}:
             raise ValueError("Protection scenario samples must use canonical secondary units A or V.")
         if not isinstance(self.provenance, Mapping):
@@ -293,7 +302,7 @@ class ProtectionScenarioMeasurementAdapter:
             instrument_id=instrument.id,
             quantity_key=binding.result_quantity,
             phase_or_sequence=phase_designation,
-            value=complex(value),
+            value=value,
             unit="V",
             reference_basis_id=basis_id,
             provenance=provenance,
