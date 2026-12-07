@@ -158,6 +158,7 @@ class MeasurementGeneration:
         channel: MeasurementChannel,
         *,
         network: Any,
+        update_channel: bool = True,
     ) -> float:
         """Convert solved post-fault sequence Bus voltages through a PT/CVT.
 
@@ -283,7 +284,8 @@ class MeasurementGeneration:
         )
         primary_voltage_v = abs(primary_a - primary_b)
         value = primary_voltage_v / self._ratio(source, "voltage")
-        channel.update(value, available=bool(getattr(source, "in_service", True)))
+        if update_channel:
+            channel.update(value, available=bool(getattr(source, "in_service", True)))
         return value
 
     def generate_short_circuit(
