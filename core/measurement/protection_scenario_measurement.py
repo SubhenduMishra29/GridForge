@@ -1,10 +1,10 @@
 """Detached Protection Study measurement samples from explicit fault contributions.
 
-The terminal-current adapter consumes the exact equipment endpoint persisted
-in the protection binding. The legacy Branch FROM/TO conversion remains
-available for compatibility. Neither path updates live MeasurementChannel
-state. Values use canonical CT-secondary amperes and retain instrument/channel
-basis identity.
+CT adapters consume exact configured terminal/Branch/conductor contributions
+and emit canonical secondary amperes. The PT/CVT adapter consumes sequence
+Bus-voltage results and emits canonical secondary volts or kilovolts. All
+scenario samples preserve binding, channel, instrument, topology and study
+provenance without mutating live MeasurementChannel state.
 """
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ _CBCT_MEMBER_CONVERSION_TOKEN = object()
 
 @dataclass(frozen=True, slots=True)
 class ProtectionScenarioMeasurementSample:
-    """Immutable secondary-side measurement produced for one study scenario."""
+    """Immutable CT-current or PT/CVT-voltage sample for one study scenario."""
 
     scenario_id: str
     binding_id: str
@@ -76,7 +76,7 @@ class ProtectionScenarioMeasurementSample:
 
 
 class ProtectionScenarioMeasurementAdapter:
-    """Convert explicitly bound terminal/Branch contributions into detached CT samples."""
+    """Convert explicitly bound CT and PT/CVT contributions into detached samples."""
 
     def __init__(self, generation: MeasurementGeneration | None = None) -> None:
         self._generation = generation or MeasurementGeneration()
