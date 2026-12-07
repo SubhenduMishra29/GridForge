@@ -12524,3 +12524,29 @@ Verification boundary:
   commissioning acceptance remain separate lifecycle work.
 - PR #1558 remains draft; issue #774 remains OPEN.
 ======================================================================
+
+Additional reconciliation after binding-editor trace:
+- The canonical PT/CVT binding source endpoint is the measured Bus attachment
+  or line/cable/equipment terminal in the instrument's primary topology
+  component. It is NOT the PT/CVT's own primary terminal and its
+  source_equipment_id is NOT rewritten to the instrument ID.
+- Adapter and Application validation now resolve that exact configured
+  external endpoint into exactly one primary component, then derive the
+  corresponding instrument primary terminal and Bus for sequence-voltage
+  conversion. The configured electrical_side must agree with Bus/from/to/
+  equipment endpoint semantics.
+- Both configured secondary units V and kV are supported. Solver conversion
+  is performed in volts; the detached sample is converted to the channel's
+  declared V or kV unit, and the real scalar is preserved for scalar RelayInput
+  contracts.
+- The scenario adapter accepts the detached study Network's canonical PT/CVT
+  object by stable identity while Application later independently verifies
+  that the live MeasurementChannel references the active project's canonical
+  instrument object.
+- Regression source now binds to a measured Bus attachment (the same endpoint
+  form authored by the PT/CVT Protection Binding editor), not an instrument
+  primary terminal.
+- Issue #774 is titled "Inline Branch Equipment Replacement Mechanics". This
+  PR addresses its PT/CVT measurement continuity/scaling subproblem and
+  downstream Protection Study voltage-sample path; it does not claim to
+  complete the separate inline SimpleWire splitting/layout transaction.
