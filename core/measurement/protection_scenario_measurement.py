@@ -326,7 +326,7 @@ class ProtectionScenarioMeasurementAdapter:
             quantity_key=binding.result_quantity,
             phase_or_sequence=phase_designation,
             value=value,
-            unit="V",
+            unit=channel.unit,
             reference_basis_id=basis_id,
             provenance=provenance,
         )
