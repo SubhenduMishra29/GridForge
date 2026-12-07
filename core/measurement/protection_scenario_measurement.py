@@ -68,8 +68,8 @@ class ProtectionScenarioMeasurementSample:
             object.__setattr__(self, "value", scalar)
         else:
             raise TypeError("Scenario measurement value must be a real scalar or complex phasor.")
-        if self.unit not in {"A", "V"}:
-            raise ValueError("Protection scenario samples must use canonical secondary units A or V.")
+        if self.unit not in {"A", "V", "kV"}:
+            raise ValueError("Protection scenario samples must use canonical secondary units A, V or kV.")
         if not isinstance(self.provenance, Mapping):
             raise TypeError("provenance must be a mapping.")
         object.__setattr__(self, "provenance", MappingProxyType(dict(self.provenance)))
@@ -143,8 +143,8 @@ class ProtectionScenarioMeasurementAdapter:
             raise ValueError(
                 "PT/CVT post-fault voltage binding must explicitly select sequence_bus_voltages_pu."
             )
-        if channel.signal_type is not MeasurementSignalType.VOLTAGE or channel.unit != "V":
-            raise ValueError("PT/CVT scenario voltage channels must be VOLTAGE signals in canonical volts.")
+        if channel.signal_type is not MeasurementSignalType.VOLTAGE or channel.unit not in {"V", "kV"}:
+            raise ValueError("PT/CVT scenario voltage channels must be VOLTAGE signals in V or kV.")
         if getattr(channel, "source", None) is not instrument:
             raise ValueError("MeasurementChannel source must be the canonical bound PT/CVT object.")
         if not result.success or result.status.value != "COMPLETE":
@@ -270,13 +270,14 @@ class ProtectionScenarioMeasurementAdapter:
             electrical_side=binding.electrical_side,
             quantity=result,
         )
-        value = self._generation.generate_short_circuit_voltage(
+        secondary_voltage_v = self._generation.generate_short_circuit_voltage(
             context,
             instrument,
             channel,
             network=network,
             update_channel=False,
         )
+        value = secondary_voltage_v if channel.unit == "V" else secondary_voltage_v / 1000.0
         ordered_primary_phases = (
             f"{association.primary_a_conductor_role}-{association.primary_b_conductor_role}"
         )
@@ -305,6 +306,8 @@ class ProtectionScenarioMeasurementAdapter:
             "secondary_a_terminal": str(association.secondary_a_terminal_reference),
             "secondary_b_terminal": str(association.secondary_b_terminal_reference),
             "instrument_ratio": ratio,
+            "secondary_voltage_v": secondary_voltage_v,
+            "secondary_voltage_unit": channel.unit,
             "voltage_base_a_kv": result.provenance.get("bus_voltage_bases_kv", {}).get(
                 association.primary_a_network_endpoint.bus_reference.object_id
             ),
@@ -312,7 +315,7 @@ class ProtectionScenarioMeasurementAdapter:
                 association.primary_b_network_endpoint.bus_reference.object_id
             ),
         }
-        basis_id = f"PT_CVT_SECONDARY_V:{instrument.id}:{channel.id}:{ratio:.12g}"
+        basis_id = f"PT_CVT_SECONDARY_{channel.unit}:{instrument.id}:{channel.id}:{ratio:.12g}"
         return ProtectionScenarioMeasurementSample(
             scenario_id=scenario_id,
             binding_id=binding.binding_id,
