@@ -2824,22 +2824,46 @@ class Application:
                             or getattr(channel, "secondary_terminal", None) != association.secondary_b_terminal_reference
                         ):
                             raise ValueError("voltage channel secondary terminal pair does not match the active PT/CVT")
-                        if (
-                            binding.source_endpoint_reference not in {
-                                association.primary_a_terminal_reference,
-                                association.primary_b_terminal_reference,
-                            }
-                            or binding.electrical_side.strip().upper()
-                            != binding.source_endpoint_reference.terminal_role.upper()
-                        ):
-                            raise ValueError("voltage binding primary terminal identity/side does not match the active PT/CVT")
+                        from core.network import TopologyEndpointReference
+                        source_endpoint = binding.source_endpoint_reference
+                        if source_endpoint.is_bus:
+                            selected_endpoint = TopologyEndpointReference.from_bus(source_endpoint)
+                            expected_side = "bus"
+                        elif source_endpoint.is_terminal:
+                            selected_endpoint = TopologyEndpointReference.from_terminal(source_endpoint)
+                            expected_side = (
+                                "from" if source_endpoint.terminal_role.upper() == "FROM"
+                                else "to" if source_endpoint.terminal_role.upper() == "TO"
+                                else "equipment"
+                            )
+                        else:
+                            raise ValueError("voltage binding source endpoint kind is unsupported")
+                        if binding.electrical_side.strip().lower() != expected_side:
+                            raise ValueError("voltage binding electrical side does not match its configured source endpoint")
+                        matching_primary_sides = tuple(
+                            side for side, component in {
+                                "primary_a": association.primary_a_component,
+                                "primary_b": association.primary_b_component,
+                            }.items()
+                            if selected_endpoint in component
+                        )
+                        if len(matching_primary_sides) != 1:
+                            raise ValueError("voltage binding source endpoint does not resolve to exactly one active PT/CVT primary component")
+                        selected_primary_terminal = (
+                            association.primary_a_terminal_reference
+                            if matching_primary_sides[0] == "primary_a"
+                            else association.primary_b_terminal_reference
+                        )
                         active_ratio = float(getattr(active_instrument, "voltage_ratio"))
                         expected_provenance = {
                             "project_id": project.project_id,
                             "activation_generation": lifecycle.activation_generation,
                             "topology_revision": network_state.topology_revision,
                             "pt_cvt_id": binding.instrument_id,
-                            "primary_terminal_role": binding.source_endpoint_reference.terminal_role,
+                            "primary_terminal_role": selected_primary_terminal.terminal_role,
+                            "source_equipment_id": binding.source_equipment_id,
+                            "source_endpoint_reference": str(source_endpoint),
+                            "electrical_side": binding.electrical_side.strip().lower(),
                             "measurement_phase_pair": binding.phase_or_sequence.strip().upper(),
                         }
                         if provenance.get("pt_cvt_type") != getattr(active_instrument, "TYPE", None):
