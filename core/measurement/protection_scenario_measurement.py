@@ -208,9 +208,17 @@ class ProtectionScenarioMeasurementAdapter:
             raise ValueError("PT/CVT voltage binding requires an explicit phase-to-phase A/B/C primary pair.")
         bound_phase = binding.phase_or_sequence.strip().upper()
         channel_phase = str(getattr(channel.phase, "value", channel.phase)).upper()
-        if bound_phase != phase_designation or channel_phase != phase_designation:
+        if bound_phase != phase_designation or binding.phase_or_sequence != phase_designation or channel_phase != phase_designation:
             raise ValueError(
-                f"PT/CVT voltage phase binding and channel must both identify {phase_designation}."
+                f"PT/CVT voltage binding and channel phase must both use canonical {phase_designation}."
+            )
+        primary_bus_endpoints = (
+            association.primary_a_network_endpoint,
+            association.primary_b_network_endpoint,
+        )
+        if any(not item.is_bus for item in primary_bus_endpoints):
+            raise ValueError(
+                "PT/CVT sequence-voltage measurement requires both primary leads to resolve directly to Core Buses."
             )
         secondary_pair = (
             association.secondary_a_terminal_reference,
