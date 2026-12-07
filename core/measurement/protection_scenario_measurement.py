@@ -137,8 +137,6 @@ class ProtectionScenarioMeasurementAdapter:
             raise ValueError("PT/CVT scenario adapter only accepts voltage bindings.")
         if binding.instrument_id != getattr(instrument, "id", None):
             raise ValueError("Binding instrument identity does not match the supplied PT/CVT.")
-        if binding.source_equipment_id != getattr(instrument, "id", None):
-            raise ValueError("Voltage binding source equipment must be the PT/CVT instrument.")
         if binding.channel_id != channel.id:
             raise ValueError("Binding channel identity does not match the supplied MeasurementChannel.")
         if binding.result_quantity != "sequence_bus_voltages_pu":
@@ -247,14 +245,6 @@ class ProtectionScenarioMeasurementAdapter:
         if bound_phase != phase_designation or binding.phase_or_sequence != phase_designation or channel_phase != phase_designation:
             raise ValueError(
                 f"PT/CVT voltage binding and channel phase must both use canonical {phase_designation}."
-            )
-        primary_bus_endpoints = (
-            association.primary_a_network_endpoint,
-            association.primary_b_network_endpoint,
-        )
-        if any(not item.is_bus for item in primary_bus_endpoints):
-            raise ValueError(
-                "PT/CVT sequence-voltage measurement requires both primary leads to resolve directly to Core Buses."
             )
         secondary_pair = (
             association.secondary_a_terminal_reference,
