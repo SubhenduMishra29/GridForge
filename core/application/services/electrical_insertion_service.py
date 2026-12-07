@@ -893,6 +893,15 @@ class ElectricalInsertionService:
             "primary_voltage_kv", "secondary_voltage_v", "rated_primary_voltage_kv",
             "rated_secondary_voltage_v", "frequency_hz",
         }
+
+        boolean_fields = {
+            "breaker": ("closed", "in_service", "failed"),
+            "disconnector": ("closed", "in_service"),
+        }.get(equipment_type, ())
+        for field in boolean_fields:
+            if field in parameters and type(parameters[field]) is not bool:
+                invalid_values[field] = "must be a boolean"
+
         for field in numeric_fields.intersection(parameters):
             value = parameters[field]
             if value is None:
