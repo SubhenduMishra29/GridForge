@@ -12374,3 +12374,33 @@ Verification boundary:
   was performed in this pass.
 - No CI workflow was changed or run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Reject stale SLD route snapshots during inline insertion
+Date: 2026-12-07
+Repository: SubhenduMishra29/GridForge
+Branch: sld/issue-774-stale-route-snapshot-fence
+Issue: #774 (inline branch insertion route-preservation subproblem)
+
+Correction:
+- Confirmed the insertion hit snapshot carries the realized SLD bend points,
+  while reconcile_insertion previously validated connection/presentation
+  identities, endpoint descriptors and route ownership but did not compare
+  snapshot bend points with the currently persisted route.
+- A route edit between target capture and command reconciliation could
+  therefore be overwritten by splitting the stale bend geometry.
+- Added a pre-mutation fence comparing normalized snapshot bend points and
+  route ownership with the current persistent SLD route. A stale or malformed
+  bend snapshot is rejected with INSERTION_ROUTE_GEOMETRY_STALE; the engineer
+  must resolve the current wire again.
+- Added regression source for stale-bend rejection and matching-route acceptance.
+
+Verification boundary:
+- Source and regression changes committed to a dedicated branch from main.
+- Tests were not executed. No imports, CI, GUI, live route-edit race, rollback,
+  undo/redo or save/reopen acceptance was run.
+- This does not yet fence stale rendered endpoint coordinates after node or
+  symbol-anchor movement, nor does it complete the broader #774 transaction
+  acceptance. Issue #774 remains open.
+======================================================================
