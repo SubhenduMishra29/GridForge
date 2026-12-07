@@ -12465,3 +12465,62 @@ Follow-up source-integrity refinement:
   post-fault conversion use the same primary and secondary identity checks.
 - Updated the Power Flow PT/CVT regression source channels to carry explicit
   source objects and both secondary terminal references.
+
+======================================================================
+GridForge V2 — PT/CVT Protection Study voltage sample integration
+Date: 2026-12-07
+Repository: SubhenduMishra29/GridForge
+Branch: sld/issue-774-pt-cvt-voltage-topology-fence
+PR: #1558
+Issue: #774
+
+Implementation:
+- Added ProtectionScenarioMeasurementAdapter.convert_voltage_pt_cvt_sample()
+  for explicit PT/CVT voltage bindings. It consumes the sequence-domain
+  ShortCircuitResult, the canonical detached Network, and the configured
+  MeasurementChannel; it emits an immutable scenario sample in volts.
+- Binding source identity is preserved as the configured measured Bus
+  attachment or line/equipment terminal, not rewritten to the PT/CVT identity.
+  The adapter resolves that exact endpoint into exactly one of the two
+  canonical PT/CVT primary topology components, derives the corresponding
+  primary instrument terminal and Bus, and checks the configured electrical
+  side (bus/from/to/equipment).
+- Requires canonical phase-pair designation, channel phase, PT/CVT secondary
+  A/X1-to-B/X2 terminal order, physical voltage ratio, COMPLETE successful
+  short-circuit result, COMPLETE sequence Bus-voltage coverage, matching
+  topology revision, project ID and activation generation.
+- Preserves source endpoint, source equipment, selected primary terminal,
+  phase ordering, Bus voltage bases, sequence status, instrument identity and
+  ratio in detached sample provenance.
+- ProtectionScenarioMeasurementSample now supports finite real scalar samples
+  as well as complex phasors and canonical secondary units A or V. Voltage
+  magnitude remains a real scalar so real-scalar RelayInput contracts do not
+  receive an artificial zero-imaginary complex value.
+- MeasurementGeneration.generate_short_circuit_voltage() now supports
+  update_channel=False. The scenario adapter uses this path so a detached
+  Protection Study never mutates the live MeasurementChannel sample state.
+- ProtectionStudyHandler now routes voltage bindings to the PT/CVT scenario
+  adapter while preserving existing CT/neutral-CT/CBCT current routes.
+- Application scenario snapshot assembly now validates both current and
+  voltage samples against the active canonical physical instrument, channel,
+  ratio, secondary terminals, binding endpoint/topology component, phase,
+  unit, project, activation generation and topology provenance.
+- Added regression source in
+  tests/core/measurement/test_protection_scenario_voltage.py for a PT Bus-side
+  voltage binding, 11 kV/110 V conversion, detached sample provenance and
+  no mutation of the live channel.
+
+Verification boundary:
+- Changed source, regression source and register fetched back from branch.
+- No tests, imports, CI, protection relay evaluation, GUI or runtime study
+  execution was run.
+- The adapter currently requires both PT/CVT primary leads to resolve directly
+  to Core Buses and a complete sequence-domain result. It rejects phase-domain
+  results, phase-to-neutral primary arrangements, partial sequence coverage,
+  stale topology and ambiguous source endpoints.
+- The existing Protection Study function input contract still determines
+  whether the selected RelayInput accepts the resulting real voltage sample.
+- Physical secondary wiring/sample ingress and complete relay signal-path
+  commissioning acceptance remain separate lifecycle work.
+- PR #1558 remains draft; issue #774 remains OPEN.
+======================================================================
