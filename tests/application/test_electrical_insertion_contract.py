@@ -280,6 +280,8 @@ def test_switching_insertion_accepts_explicit_false_initial_state_values(equipme
     parameters = {"closed": False, "in_service": False}
     if equipment_type == "breaker":
         parameters["failed"] = False
+    else:
+        parameters.update({"voltage_kv": 11.0, "rated_current_a": 1000.0})
 
     ElectricalInsertionService._validate_creation_parameters(
         equipment_type=equipment_type,
