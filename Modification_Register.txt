@@ -12374,3 +12374,31 @@ Verification boundary:
   was performed in this pass.
 - No CI workflow was changed or run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Switching equipment insertion initial-state validation
+Date: 2026-12-07
+Repository: SubhenduMishra29/GridForge
+Branch: sld/issue-774-switching-state-parameter-validation
+Issue: #774 (breaker/disconnector insertion state subproblem)
+
+Correction:
+- Confirmed that ModelPlacementTool forwards CreationDraft engineering values
+  into ElectricalInsertionTool; the insertion service passes accepted values
+  into CreateBreakerCommand/CreateDisconnectorCommand. Existing Core creation
+  services preserve closed/in_service values and invalidate topology.
+- Hardened the Application insertion boundary: breaker closed/in_service/failed
+  and disconnector closed/in_service must be actual bool values. Strings,
+  integers, None and other truthy/falsy substitutes are rejected rather than
+  silently entering Core switching state.
+- Added regression source for rejection of malformed state values and
+  acceptance of explicit False values. No topology defaults were changed.
+
+Verification boundary:
+- Source and regression changes committed to a dedicated branch from main.
+- Regression tests were not executed; no imports, CI, GUI, topology rebuild,
+  solver, undo/redo or save/reopen acceptance was run.
+- Issue #774 remains open; this narrow validation correction does not complete
+  inline branch insertion acceptance.
+======================================================================
