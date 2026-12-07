@@ -59,7 +59,7 @@ def _pt_network(source: PT) -> Network:
     return network
 
 
-def _channel(source: PT) -> MeasurementChannel:
+def _channel(source: PT, unit: str = "V") -> MeasurementChannel:
     return MeasurementChannel(
         id="MC-PT-SC",
         signal_type=MeasurementSignalType.VOLTAGE,
@@ -75,15 +75,16 @@ def _channel(source: PT) -> MeasurementChannel:
             terminal_role="secondary_b",
         ),
         phase=MeasurementPhase.AB,
-        unit="V",
+        unit=unit,
         quality=MeasurementQuality.UNKNOWN,
     )
 
 
-def test_protection_scenario_converts_pt_voltage_without_mutating_live_channel() -> None:
+@pytest.mark.parametrize(("unit", "expected"), [("V", 110.0), ("kV", 0.11)])
+def test_protection_scenario_converts_pt_voltage_without_mutating_live_channel(unit: str, expected: float) -> None:
     source = PT("PT-SC", primary_voltage_kv=11.0, secondary_voltage_v=110.0)
     network = _pt_network(source)
-    channel = _channel(source)
+    channel = _channel(source, unit)
     binding = ProtectionMeasurementBinding(
         binding_id="BIND-PT-SC",
         protection_element_id="RELAY-27",
@@ -127,8 +128,9 @@ def test_protection_scenario_converts_pt_voltage_without_mutating_live_channel()
         network=network,
     )
 
-    assert sample.value == pytest.approx(110.0)
-    assert sample.unit == "V"
+    assert sample.value == pytest.approx(expected)
+    assert sample.unit == unit
+    assert sample.provenance["secondary_voltage_v"] == pytest.approx(110.0)
     assert sample.phase_or_sequence == "AB"
     assert sample.instrument_id == source.id
     assert sample.binding_id == binding.binding_id
