@@ -87,13 +87,9 @@ def test_protection_scenario_converts_pt_voltage_without_mutating_live_channel()
     binding = ProtectionMeasurementBinding(
         binding_id="BIND-PT-SC",
         protection_element_id="RELAY-27",
-        source_equipment_id=source.id,
-        source_endpoint_reference=EndpointReference.terminal(
-            equipment_type=EquipmentType.PT,
-            equipment_id=source.id,
-            terminal_role="primary_a",
-        ),
-        electrical_side="primary_a",
+        source_equipment_id="BUS-1",
+        source_endpoint_reference=EndpointReference.bus("BUS-1", "attachment-0"),
+        electrical_side="bus",
         measurement_type="voltage",
         phase_or_sequence="AB",
         result_quantity="sequence_bus_voltages_pu",
@@ -138,5 +134,7 @@ def test_protection_scenario_converts_pt_voltage_without_mutating_live_channel()
     assert sample.binding_id == binding.binding_id
     assert sample.relay_input_id == binding.relay_input_id
     assert sample.provenance["primary_terminal_role"] == "primary_a"
+    assert sample.provenance["source_equipment_id"] == "BUS-1"
+    assert sample.provenance["electrical_side"] == "bus"
     assert sample.provenance["measurement_phase_pair"] == "AB"
     assert channel.raw_value == 0.0
