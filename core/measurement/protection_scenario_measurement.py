@@ -145,8 +145,8 @@ class ProtectionScenarioMeasurementAdapter:
             )
         if channel.signal_type is not MeasurementSignalType.VOLTAGE or channel.unit not in {"V", "kV"}:
             raise ValueError("PT/CVT scenario voltage channels must be VOLTAGE signals in V or kV.")
-        if getattr(channel, "source", None) is not instrument:
-            raise ValueError("MeasurementChannel source must be the canonical bound PT/CVT object.")
+        if getattr(channel, "source_id", None) != instrument.id:
+            raise ValueError("MeasurementChannel source identity must match the bound PT/CVT.")
         if not result.success or result.status.value != "COMPLETE":
             raise ValueError("PT/CVT scenario samples require a complete successful short-circuit result.")
         if result.provenance.get("calculation_domain") == "PHASE_DOMAIN":
