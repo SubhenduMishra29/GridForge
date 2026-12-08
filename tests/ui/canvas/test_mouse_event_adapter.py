@@ -103,3 +103,47 @@ def test_fractional_mapping_falls_back_for_legacy_view_without_transform():
 
     # Legacy mapToScene only accepts integer viewport points.
     assert actual == QPointF(15.0, 27.0)
+
+
+
+def test_endpoint_snap_radius_scales_inversely_with_uniform_zoom():
+    view = _ViewProbe()
+    transform = QTransform()
+    transform.scale(2.0, 2.0)
+    view.viewportTransform = lambda: transform
+    adapter = MouseEventAdapter(view=view, scene=_SceneProbe())
+
+    assert abs(adapter._scene_radius_for_viewport_pixels(QPointF(20.0, 30.0), 10.0) - 5.0) <= 1e-9
+
+    transform = QTransform()
+    transform.scale(0.5, 0.5)
+    view.viewportTransform = lambda: transform
+    assert abs(adapter._scene_radius_for_viewport_pixels(QPointF(20.0, 30.0), 10.0) - 20.0) <= 1e-9
+
+
+def test_endpoint_snap_radius_bounds_rotated_nonuniform_view_transform():
+    view = _ViewProbe()
+    transform = QTransform()
+    transform.scale(2.0, 1.0)
+    transform.rotate(45.0)
+    view.viewportTransform = lambda: transform
+    adapter = MouseEventAdapter(view=view, scene=_SceneProbe())
+    radius = 10.0
+
+    actual = adapter._scene_radius_for_viewport_pixels(
+        QPointF(20.0, 30.0), radius
+    )
+    inverse, invertible = transform.inverted()
+    assert invertible
+    a, b = float(inverse.m11()), float(inverse.m12())
+    c, d = float(inverse.m21()), float(inverse.m22())
+    frobenius_squared = a * a + b * b + c * c + d * d
+    determinant = a * d - b * c
+    expected = radius * (
+        0.5 * (
+            frobenius_squared
+            + (frobenius_squared * frobenius_squared - 4.0 * determinant * determinant) ** 0.5
+        )
+    ) ** 0.5
+
+    assert abs(actual - expected) <= 1e-9
