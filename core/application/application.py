@@ -3622,6 +3622,12 @@ class Application:
         if baseline_revision_id == incoming_revision_id:
             raise ValueError("A merge preview requires two distinct revision heads.")
         with self._execution_lock:
+            self._reject_during_async_commit()
+            with self._commit_state_lock:
+                if self._save_in_progress:
+                    raise RuntimeError(
+                        "A project save is in progress; retry revision comparison afterwards."
+                    )
             return self.project_lifecycle.preview_merge_heads(
                 baseline_revision_id,
                 incoming_revision_id,
