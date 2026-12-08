@@ -13426,3 +13426,48 @@ Verification boundary:
   overlapping-wire scenarios, insertion rollback, group undo/redo and GUI
   feedback were not run. #884 remains open pending GUI acceptance.
 ======================================================================
+
+======================================================================
+GridForge V2 — Recover dynamics plugin and telemetry feature modules
+Date: 2026-12-08
+Sources: 22-branch recovery set; electrical-dynamics-application-composition,
+electrical-dynamics-unified-current, load-dynamics-plugin and transformer-
+dynamics-plugin branch snapshots.
+Related work: #1621 (Core dynamic component contracts), #1622 (physical
+measurement-source identity and project inventory), #1055, #1432, #1433.
+
+Correction:
+- Preserved the generator dynamics package, including AVR/governor/PSS,
+  GGOV1 control path, accepted-step checkpoint/evidence contracts, augmented
+  DAE adapter, network-stage adapter, study handlers and instrumentation
+  point catalogues.
+- Preserved shared electrical-dynamics equipment, capability and measurement
+  point contracts; normalized plugin model declarations continue to reference
+  canonical Core equipment identities rather than duplicate equipment.
+- Preserved the load family/ZIP model catalogue, phase-resolved terminal
+  injection adapter and host-supplied transient study adapter.
+- Preserved motor interoperability declarations and transformer family,
+  telemetry, measurement binding and RTD conversion/commissioning contracts.
+- Reconciled generator plugin lookup to the single
+  electrical_dynamics_composition service key.
+- Rebuilt transformer package exports as valid Python source; the historical
+  branch snapshot contained literal escaped newline text in its import block.
+
+Deliberate boundary:
+- These modules are preserved as optional plugin capabilities; this change
+  does not register or activate generator/load plugins in main.py.
+- No Application-owned generator/load transient solver or complete shared
+  electrical_dynamics_composition implementation is claimed. Plugins continue
+  to fail closed when required host services/solvers are absent.
+- Generator/load execution remains dependent on #1621's Core dynamic
+  component contracts; transformer physical-source telemetry depends on
+  #1622's physical source/interface identity contracts.
+- Existing root motor plugin implementation and Core transformer/equipment
+  authorities were not replaced. No duplicate Core equipment or solver
+  scheduler was introduced.
+
+Verification boundary:
+- Source-level import/dependency review and GitHub fetch-back only.
+- No tests, imports, compilation, CI, runtime, GUI, numerical or engineering
+  validation were run.
+======================================================================
