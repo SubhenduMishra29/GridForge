@@ -13452,3 +13452,42 @@ Verification boundary:
   carrier binding, MeasurementChannel provisioning and save/restore lifecycle
   remain follow-up integration work.
 ======================================================================
+
+======================================================================
+GridForge V2 — Add project-scoped physical instrumentation inventory lifecycle
+Date: 2026-12-08
+Issue: #1305 / #1203 (reconciliation slice)
+
+Correction:
+- Added typed Core physical measurement source, interface and installation
+  value objects, plus immutable ProjectInstrumentationCollection owned by
+  Application project scope. This collection is not Network equipment.
+- Added strict project/source/interface/installation identity checks,
+  duplicate rejection, and validation of monitored equipment against the
+  active Network. Transformer winding associations resolve only through
+  canonical Core Transformer winding identity and explicit connection data.
+- Added reversible SetProjectInstrumentationCommand and
+  ProjectInstrumentationService with add/update/remove command preparation,
+  active-project/generation checks, transactional rollback and stale-undo
+  rejection.
+- Registered the service with the single Application CommandManager and
+  exposed its active immutable collection through the Application facade.
+- Added project save/load serialization and schema 11-to-12 migration.
+  Historical projects receive an explicit empty physical instrumentation
+  collection; no sensors or installations are inferred from electrical
+  equipment or legacy MeasurementChannels.
+- Project activation validates candidate instrumentation against its candidate
+  Network and restores the previous inventory on activation rollback.
+
+Architectural boundary:
+- Physical source/interface/installation identity remains distinct from Core
+  electrical EndpointReference and topology.
+- The inventory does not yet resolve source output terminals to physical cable
+  carriers or provision MeasurementChannels from physical source references.
+  That bridge remains the next integration slice.
+
+Verification boundary:
+- Static source inspection and GitHub fetch-back only. Tests, imports,
+  compilation, CI, migration execution, persistence round-trip, runtime, GUI
+  and numerical/engineering validation were not run.
+======================================================================
