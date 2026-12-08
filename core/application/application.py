@@ -4453,6 +4453,15 @@ class Application:
         )
 
         command_type = command.command_type
+        if command_type == "model.replace_branch_model":
+            metadata = result.metadata
+            self._sld_service.reconcile_branch_model_replacement(
+                connection_id=str(metadata["branch_id"]),
+                expected_kind=str(metadata["previous_type"]).upper(),
+                replacement_kind=str(metadata["replacement_type"]).upper(),
+                transaction=transaction,
+            )
+            return
         deleted_element_ids: set[str] = set()
         delete_commands = (
             tuple(
