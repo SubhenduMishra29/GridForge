@@ -136,6 +136,23 @@ class ProjectLifecycleService:
     @property
     def context(self) -> ProjectContext | None: return self._context
     @property
+    def project_history_archive(self) -> ProjectHistoryArchive | None:
+        """Return the immutable revision archive for the active project, if loaded."""
+        return self._project_history_archive
+
+    def preview_merge_heads(self, baseline_revision_id: str, incoming_revision_id: str):
+        """Return a detached three-way preview for two exact archived revision heads."""
+        if self._state != "ACTIVE" or self._context is None:
+            raise RuntimeError("A merge preview requires an active project.")
+        archive = self._project_history_archive
+        if not isinstance(archive, ProjectHistoryArchive):
+            raise RuntimeError("Active project has no complete persisted revision archive.")
+        from core.application.project_merge_history import ProjectMergeRevisionGraph
+
+        graph = ProjectMergeRevisionGraph.from_archive(archive)
+        return graph.compare_heads(baseline_revision_id, incoming_revision_id)
+
+    @property
     def network(self) -> Any: return self._network
     @property
     def presentation(self) -> Any: return self._presentation
