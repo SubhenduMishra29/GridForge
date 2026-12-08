@@ -2,8 +2,8 @@
 
 The record is designed to live as the optional top-level history member of
 project.json. It deliberately does not add files to the .gridforge package or
-place engineering content in manifest.json. Historical snapshots remain
-addressable by their content digest through the repository/history adapter.
+place engineering content in manifest.json. Historical snapshots are retained
+in a content-addressed DAG inside project.json.
 """
 from __future__ import annotations
 
