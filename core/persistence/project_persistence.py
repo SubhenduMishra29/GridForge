@@ -150,6 +150,20 @@ class ProjectPersistenceService:
                 if project_history is None or project_history_archive.head != project_history:
                     raise ValueError("Project history archive head does not match the current history record.")
                 project_history_archive.head.verify_snapshot(raw_project)
+            elif project_history is not None:
+                if project_history.parent_revision_ids:
+                    raise ValueError(
+                        "Project history references parent revisions but the package does not contain "
+                        "their snapshots; refusing to load incomplete ancestry."
+                    )
+                legacy_snapshot = {
+                    key: value for key, value in raw_project.items()
+                    if key not in {"history", "history_archive"}
+                }
+                project_history_archive = ProjectHistoryArchive(
+                    head_revision_id=project_history.revision_id,
+                    revisions=(ProjectHistorySnapshot(project_history, legacy_snapshot),),
+                )
             project = self._migration.migrate_project(raw_project)
             self._validate_canonical_project_data(project)
             if project_history is not None:
