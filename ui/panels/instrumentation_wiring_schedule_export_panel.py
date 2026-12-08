@@ -98,8 +98,8 @@ class InstrumentationWiringScheduleExportPanel(QGroupBox):
 
         layout = QVBoxLayout(self)
         self._status = QLabel(
-            "Exports cable/core, terminal-block, CT/PT secondary, interconnection, "
-            "point-to-point, instrument-loop and endpoint-reconciliation schedules. "
+            "Exports cable/core, terminal-block, CT secondary, voltage-transformer secondary, "
+            "endpoint-reconciliation, interconnection, point-to-point and instrument-loop schedules. "
             "A completeness report records unresolved or incomplete rows. Existing "
             "files are never overwritten.",
             self,
