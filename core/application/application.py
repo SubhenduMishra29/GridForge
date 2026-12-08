@@ -3585,6 +3585,48 @@ class Application:
         }))
         return context
 
+    def activate_project_merge(
+        self,
+        validated_candidate: Any,
+        *,
+        baseline_revision_id: str,
+        incoming_revision_id: str,
+    ) -> ProjectContext:
+        """Atomically activate a validated two-parent merge under the Application lock."""
+        from .project_merge_validation import ValidatedProjectMergeCandidate
+
+        if not isinstance(validated_candidate, ValidatedProjectMergeCandidate):
+            raise TypeError("validated_candidate must be a ValidatedProjectMergeCandidate.")
+        self._study_service.ensure_no_active_studies()
+        with self._execution_lock:
+            self._reject_during_async_commit()
+            with self._commit_state_lock:
+                if self._save_in_progress:
+                    raise RuntimeError("A project save is in progress; retry merge activation afterwards.")
+            lifecycle = self.project_lifecycle
+            context = self._run_project_transition(
+                lambda: lifecycle.activate_merge_candidate(
+                    validated_candidate,
+                    baseline_revision_id=baseline_revision_id,
+                    incoming_revision_id=incoming_revision_id,
+                )
+            )
+            self._event_bus.publish(ProjectLoaded(metadata={
+                "project_id": context.project_id,
+                "name": context.name,
+                "path": str(context.path) if context.path else None,
+                "operation": "merge",
+                "activation_generation": lifecycle.activation_generation,
+                "merge_parent_revision_ids": (
+                    baseline_revision_id,
+                    incoming_revision_id,
+                ),
+                "semantic_scope": "APPLICATION_PROJECT_ACTIVATED",
+                "ui_workspace_ready": False,
+                "sld_projection_diagnostics": self.sld_activation_diagnostics,
+            }))
+            return context
+
     def save_project(
         self,
         path: str | None = None,
