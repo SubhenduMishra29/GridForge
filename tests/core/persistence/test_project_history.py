@@ -7,6 +7,7 @@ import pytest
 
 from core.persistence.project_history import (
     ProjectHistoryRecord,
+    ProjectHistoryArchive,
     project_snapshot_digest,
 )
 
@@ -146,3 +147,58 @@ def test_history_digest_accepts_recursively_immutable_mapping_snapshots():
 def test_history_rejects_noncanonical_whitespace_in_parent_revision_ids():
     with pytest.raises(ValueError, match="canonical non-empty strings"):
         ProjectHistoryRecord.create(_project(), (" parent ",))
+
+
+def test_history_archive_round_trips_complete_revision_ancestry():
+    root_payload = _project()
+    root = ProjectHistoryArchive.create_root(root_payload)
+
+    child_payload = copy.deepcopy(root_payload)
+    child_payload["project"]["name"] = "Child revision"
+    child = root.append(child_payload)
+
+    archive = ProjectHistoryArchive.from_dict(child.to_dict())
+
+    assert archive.head.revision_id == child.head.revision_id
+    assert archive.head.parent_revision_ids == (root.head.revision_id,)
+    assert dict(archive.snapshot_for(root.head.revision_id)["project"]) == root_payload["project"]
+    assert len(archive.revisions) == 2
+
+
+def test_history_archive_retains_two_branch_heads_for_later_merge():
+    root = ProjectHistoryArchive.create_root(_project())
+
+    baseline_payload = _project()
+    baseline_payload["project"]["name"] = "Baseline branch"
+    baseline = root.append(baseline_payload, (root.head_revision_id,))
+
+    incoming_payload = _project()
+    incoming_payload["project"]["name"] = "Incoming branch"
+    incoming = baseline.append(incoming_payload, (root.head_revision_id,))
+
+    restored = ProjectHistoryArchive.from_dict(incoming.to_dict())
+
+    assert {item.record.revision_id for item in restored.revisions} == {
+        root.head_revision_id,
+        baseline.head_revision_id,
+        incoming.head_revision_id,
+    }
+    assert restored.head.parent_revision_ids == (root.head_revision_id,)
+
+
+def test_history_archive_rejects_missing_parent_and_snapshot_tampering():
+    root = ProjectHistoryArchive.create_root(_project())
+    payload = root.to_dict()
+    payload["revisions"][0]["snapshot"]["project"]["name"] = "Tampered"
+
+    with pytest.raises(ValueError, match="snapshot digest"):
+        ProjectHistoryArchive.from_dict(payload)
+
+    child_payload = _project()
+    child_payload["project"]["name"] = "Child"
+    child = root.append(child_payload)
+    payload = child.to_dict()
+    payload["revisions"][1]["record"]["parent_revision_ids"] = ["missing"]
+
+    with pytest.raises(ValueError, match="missing parents"):
+        ProjectHistoryArchive.from_dict(payload)
