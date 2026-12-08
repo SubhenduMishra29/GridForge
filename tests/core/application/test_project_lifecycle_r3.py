@@ -239,6 +239,8 @@ def test_application_merge_preview_uses_exact_active_archive_revision_heads():
     assert root_id not in {record.revision_id for record in records}
     assert preview.baseline_revision_id == baseline_id
     assert preview.incoming_revision_id == incoming_id
+    with pytest.raises(ValueError, match="current branch tips"):
+        application.preview_project_merge(root_id, incoming_id)
     assert preview.merge_base_revision_id == root_id
     assert preview.comparison.ready
     assert {
