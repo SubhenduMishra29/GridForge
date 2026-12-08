@@ -26,6 +26,7 @@ from ui.core.qt import (
     QPlainTextEdit,
     QPushButton,
     QVBoxLayout,
+    QWidget,
 )
 
 
@@ -60,6 +61,7 @@ class ProjectMergeSandboxDialog(QDialog):
         *,
         on_decision: Callable[[ProjectMergeResolutionDecision], None] | None = None,
         on_conflict_selected: Callable[[ProjectMergeConflict], None] | None = None,
+        comparison_widget: QWidget | None = None,
         parent: Any = None,
     ) -> None:
         super().__init__(parent)
@@ -69,9 +71,12 @@ class ProjectMergeSandboxDialog(QDialog):
             raise TypeError("on_decision must be callable or None.")
         if on_conflict_selected is not None and not callable(on_conflict_selected):
             raise TypeError("on_conflict_selected must be callable or None.")
+        if comparison_widget is not None and not isinstance(comparison_widget, QWidget):
+            raise TypeError("comparison_widget must be a QWidget or None.")
         self._preview = preview
         self._on_decision = on_decision
         self._on_conflict_selected = on_conflict_selected
+        self._comparison_widget = comparison_widget
         self._decisions: dict[str, ProjectMergeResolutionDecision] = {}
         self.setObjectName("ProjectMergeSandboxDialog")
         self.setWindowTitle("Project Merge — Conflict Sandbox")
@@ -81,6 +86,9 @@ class ProjectMergeSandboxDialog(QDialog):
         self._summary = QLabel(self)
         self._summary.setObjectName("ProjectMergeSummary")
         root.addWidget(self._summary)
+        if comparison_widget is not None:
+            comparison_widget.setParent(self)
+            root.addWidget(comparison_widget, 2)
 
         body = QHBoxLayout()
         self._conflict_list = QListWidget(self)
