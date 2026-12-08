@@ -96,6 +96,18 @@ def test_save_open_restores_sld_and_reopens_clean(tmp_path):
     second_archive = ProjectPersistenceService().load(path).project_history_archive
     assert second_archive is not None
     assert len(second_archive.revisions) == 2
+
+    merge_path = tmp_path / "merge-save-as.gridforge"
+    application.save_project_as(
+        str(merge_path),
+        history_parent_revision_ids=(first_history.revision_id, second_history.revision_id),
+    )
+    merge_history = ProjectPersistenceService().load(merge_path).project_history
+    assert merge_history is not None
+    assert set(merge_history.parent_revision_ids) == {
+        first_history.revision_id,
+        second_history.revision_id,
+    }
     application.close_project()
     assert application.project_lifecycle.has_project is False
 
