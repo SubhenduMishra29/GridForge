@@ -88,8 +88,9 @@ def _power_flow_result() -> PowerFlowResult:
 
 def _voltage_network(source, instrument_type: str, phase_roles: tuple[str, str] = ("A", "B")) -> Network:
     network = Network()
-    bus_a = Bus("BUS-1", nominal_voltage_kv=11.0)
-    bus_b = Bus("BUS-2", nominal_voltage_kv=11.0)
+    base_kv = source.primary_voltage_kv if instrument_type == "PT" else source.rated_primary_voltage_kv
+    bus_a = Bus("BUS-1", nominal_voltage_kv=base_kv)
+    bus_b = Bus("BUS-2", nominal_voltage_kv=base_kv)
     network.add_bus(bus_a)
     network.add_bus(bus_b)
     if instrument_type == "PT":
@@ -127,7 +128,7 @@ def _voltage_network(source, instrument_type: str, phase_roles: tuple[str, str] 
     network.rebuild_topology()
     return network
 
-def _prepared_power_flow() -> PreparedPowerFlow:
+def _prepared_power_flow(base_kv: float = 11.0) -> PreparedPowerFlow:
     input_data = PowerFlowInput(
         bus_ids=("BUS-2", "BUS-1"),
         bus_types=(PowerFlowBusType.SLACK, PowerFlowBusType.PQ),
@@ -146,7 +147,7 @@ def _prepared_power_flow() -> PreparedPowerFlow:
         input=input_data,
         ybus=ybus,
         base_mva=100.0,
-        bus_voltage_bases={"BUS-2": 11.0, "BUS-1": 11.0},
+        bus_voltage_bases={"BUS-2": base_kv, "BUS-1": base_kv},
     )
 
 
@@ -359,9 +360,9 @@ def test_voltage_generation_rejects_bus_on_opposite_pt_primary_side() -> None:
 
 
 def test_cvt_voltage_uses_existing_power_flow_quantity() -> None:
-    prepared = _prepared_power_flow()
-    result = _power_flow_result()
     source = CapacitiveVoltageTransformer("CVT-01", rated_primary_voltage_kv=220, rated_secondary_voltage_v=110)
+    prepared = _prepared_power_flow(base_kv=220.0)
+    result = _power_flow_result()
     channel = _channel(MeasurementSignalType.VOLTAGE)
     context = PreparedMeasurementContext("CVT-01", _terminal(EquipmentType.CAPACITIVEVOLTAGETRANSFORMER, "CVT-01", "H1"), "BUS-1", None, result)
     value = MeasurementGeneration().generate_voltage(
@@ -369,8 +370,8 @@ def test_cvt_voltage_uses_existing_power_flow_quantity() -> None:
     )
     index_a = prepared.input.index_of("BUS-1")
     index_b = prepared.input.index_of("BUS-2")
-    phase_a = result.voltage_magnitudes[index_a] * np.exp(1j * result.voltage_angles[index_a]) * 11000.0 / np.sqrt(3.0)
-    phase_b = result.voltage_magnitudes[index_b] * np.exp(1j * result.voltage_angles[index_b]) * np.exp(-2j * np.pi / 3.0) * 11000.0 / np.sqrt(3.0)
+    phase_a = result.voltage_magnitudes[index_a] * np.exp(1j * result.voltage_angles[index_a]) * 220000.0 / np.sqrt(3.0)
+    phase_b = result.voltage_magnitudes[index_b] * np.exp(1j * result.voltage_angles[index_b]) * np.exp(-2j * np.pi / 3.0) * 220000.0 / np.sqrt(3.0)
     assert value == pytest.approx(abs(phase_a - phase_b) / source.voltage_ratio)
 
 
