@@ -59,8 +59,10 @@ class UIUpdateBoundary:
         self._pending_count = 0
         self._max_pending_count = 0
         self._received_by_event_type: dict[str, int] = {}
-        self._arrival_samples: deque[float] = deque(maxlen=512)
-        self._delivery_timestamp_samples: deque[float] = deque(maxlen=512)
+        # 50 fixed 100-ms buckets keep five-second event rates exact without
+        # retaining one timestamp per event or imposing a sample-count ceiling.
+        self._arrival_buckets: dict[int, int] = {}
+        self._delivery_buckets: dict[int, int] = {}
         self._queue_wait_samples: deque[float] = deque(maxlen=512)
         self._delivery_duration_samples: deque[float] = deque(maxlen=512)
         self._last_event_type: str | None = None
@@ -95,15 +97,28 @@ class UIUpdateBoundary:
             "max_ms": values[-1] * 1000.0,
         }
 
+    @staticmethod
+    def _increment_rate_bucket(buckets: dict[int, int], timestamp: float) -> None:
+        bucket = int(timestamp * 10.0)
+        buckets[bucket] = buckets.get(bucket, 0) + 1
+        oldest = bucket - 49
+        for expired in tuple(buckets):
+            if expired < oldest:
+                buckets.pop(expired, None)
+
+    @staticmethod
+    def _recent_bucket_count(buckets: dict[int, int], timestamp: float) -> int:
+        current = int(timestamp * 10.0)
+        oldest = current - 49
+        return sum(count for bucket, count in buckets.items() if oldest <= bucket <= current)
+
     @property
     def delivery_metrics(self) -> dict[str, object]:
         """Return bounded event-ingress, queue-wait and UI-delivery diagnostics."""
         now = perf_counter()
         with self._metrics_lock:
-            received_recent = sum(now - value <= 5.0 for value in self._arrival_samples)
-            delivered_recent = sum(
-                now - value <= 5.0 for value in self._delivery_timestamp_samples
-            )
+            received_recent = self._recent_bucket_count(self._arrival_buckets, now)
+            delivered_recent = self._recent_bucket_count(self._delivery_buckets, now)
             return {
                 "queued": self._queued_bridge is not None,
                 "received_count": self._received_count,
@@ -132,7 +147,7 @@ class UIUpdateBoundary:
             self._received_by_event_type[event_type] = (
                 self._received_by_event_type.get(event_type, 0) + 1
             )
-            self._arrival_samples.append(perf_counter())
+            self._increment_rate_bucket(self._arrival_buckets, perf_counter())
             self._last_event_type = event_type
             self._last_publisher_thread_id = get_ident()
 
@@ -162,7 +177,7 @@ class UIUpdateBoundary:
             with self._metrics_lock:
                 self._pending_count = max(0, self._pending_count - 1)
                 self._delivered_count += 1
-                self._delivery_timestamp_samples.append(completed)
+                self._increment_rate_bucket(self._delivery_buckets, completed)
                 self._delivery_duration_samples.append(max(0.0, completed - started))
                 if enqueued_at is not None:
                     self._queue_wait_samples.append(max(0.0, started - enqueued_at))
