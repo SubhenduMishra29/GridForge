@@ -320,3 +320,169 @@ def test_switching_insertion_accepts_explicit_false_initial_state_values(equipme
         equipment_id="SW-2",
         parameters=parameters,
     )
+
+
+
+def _phase_endpoint(bus_id):
+    from core.network.topology_endpoint_reference import TopologyEndpointReference
+
+    return TopologyEndpointReference.from_bus(
+        EndpointReference.bus(bus_id, "attachment-0")
+    )
+
+
+def test_switching_insertion_resolves_matching_physical_conductor_roles():
+    endpoint_a = _phase_endpoint("BUS-A")
+    endpoint_b = _phase_endpoint("BUS-B")
+    nodes = tuple(
+        SimpleNamespace(topology_reference=endpoint, conductor_role=role)
+        for endpoint in (endpoint_a, endpoint_b)
+        for role in ("A", "B", "C")
+    )
+    network = SimpleNamespace(
+        build_phase_domain_conductor_snapshot=lambda: SimpleNamespace(nodes=nodes)
+    )
+
+    assert ElectricalInsertionService._resolve_insertion_conductor_roles(
+        network=network, endpoint_a=endpoint_a, endpoint_b=endpoint_b
+    ) == ("A", "B", "C")
+
+
+def test_switching_insertion_rejects_mismatched_physical_conductor_roles():
+    endpoint_a = _phase_endpoint("BUS-A")
+    endpoint_b = _phase_endpoint("BUS-B")
+    nodes = tuple(
+        SimpleNamespace(topology_reference=endpoint, conductor_role=role)
+        for endpoint, roles in (
+            (endpoint_a, ("A", "B", "C")),
+            (endpoint_b, ("A", "B")),
+        )
+        for role in roles
+    )
+    network = SimpleNamespace(
+        build_phase_domain_conductor_snapshot=lambda: SimpleNamespace(nodes=nodes)
+    )
+
+    with pytest.raises(ValidationError) as error:
+        ElectricalInsertionService._resolve_insertion_conductor_roles(
+            network=network, endpoint_a=endpoint_a, endpoint_b=endpoint_b
+        )
+
+    assert error.value.code == "INSERTION_PHASE_DOMAIN_CONDUCTOR_ROLES_MISMATCH"
+
+
+def test_switching_insertion_fails_closed_without_phase_domain_snapshot():
+    endpoint_a = _phase_endpoint("BUS-A")
+    endpoint_b = _phase_endpoint("BUS-B")
+    network = SimpleNamespace(
+        build_phase_domain_conductor_snapshot=lambda: (_ for _ in ()).throw(
+            ValueError("missing physical conductor inventory")
+        )
+    )
+
+    with pytest.raises(ValidationError) as error:
+        ElectricalInsertionService._resolve_insertion_conductor_roles(
+            network=network, endpoint_a=endpoint_a, endpoint_b=endpoint_b
+        )
+
+    assert error.value.code == "INSERTION_PHASE_DOMAIN_CONSTRUCTION_UNAVAILABLE"
+
+
+def test_switching_creation_commands_carry_explicit_physical_pole_construction():
+    from core.application.commands.breaker_commands import CreateBreakerCommand
+    from core.application.commands.model_commands import CreateDisconnectorCommand
+
+    parent = SimpleNamespace(command_id=None, correlation_id=None, causation_id=None)
+    breaker = ElectricalInsertionService._creation_command(
+        equipment_type="breaker",
+        equipment_id="BRK-1",
+        parameters={
+            "closed": False,
+            "phase_domain_pole_states": {"A": False, "B": False, "C": False},
+        },
+        command=parent,
+    )
+    disconnector = ElectricalInsertionService._creation_command(
+        equipment_type="disconnector",
+        equipment_id="DS-1",
+        parameters={
+            "voltage_kv": 11.0,
+            "rated_current_a": 400.0,
+            "phase_domain_conductor_roles": ("A", "B", "C"),
+        },
+        command=parent,
+    )
+
+    assert isinstance(breaker, CreateBreakerCommand)
+    assert breaker.payload["phase_domain_pole_states"] == {
+        "A": False, "B": False, "C": False
+    }
+    assert isinstance(disconnector, CreateDisconnectorCommand)
+    assert disconnector.payload["phase_domain_conductor_roles"] == ("A", "B", "C")
+
+
+
+@pytest.mark.parametrize("closed", (True, False))
+def test_breaker_insertion_initializes_physical_poles_and_preserves_global_state(closed):
+    parameters = ElectricalInsertionService._apply_switching_conductor_construction(
+        equipment_type="breaker",
+        parameters={"closed": closed},
+        conductor_roles=("A", "B", "C"),
+    )
+
+    assert parameters["closed"] is closed
+    assert parameters["phase_domain_pole_states"] == {
+        "A": True, "B": True, "C": True
+    }
+
+
+def test_disconnector_insertion_derives_physical_conductor_roles():
+    parameters = ElectricalInsertionService._apply_switching_conductor_construction(
+        equipment_type="disconnector",
+        parameters={"closed": False},
+        conductor_roles=("A", "B", "N"),
+    )
+
+    assert parameters["phase_domain_conductor_roles"] == ("A", "B", "N")
+
+
+def test_switching_insertion_rejects_explicit_pole_map_that_does_not_match_wire():
+    with pytest.raises(ValidationError) as error:
+        ElectricalInsertionService._apply_switching_conductor_construction(
+            equipment_type="breaker",
+            parameters={"phase_domain_pole_states": {"A": True, "B": True}},
+            conductor_roles=("A", "B", "C"),
+        )
+
+    assert error.value.code == "INSERTION_PHASE_DOMAIN_POLE_MAPPING_MISMATCH"
+
+
+
+def test_existing_breaker_insertion_preserves_pole_states_and_rejects_missing_construction():
+    existing = SimpleNamespace(
+        id="BRK-EXISTING",
+        phase_domain_pole_states={"A": True, "B": False, "C": True},
+    )
+    ElectricalInsertionService._validate_existing_switching_conductor_construction(
+        equipment=existing,
+        equipment_type="breaker",
+        conductor_roles=("A", "B", "C"),
+    )
+
+    with pytest.raises(ValidationError) as error:
+        ElectricalInsertionService._validate_existing_switching_conductor_construction(
+            equipment=SimpleNamespace(id="BRK-MISSING", phase_domain_pole_states=None),
+            equipment_type="breaker",
+            conductor_roles=("A", "B", "C"),
+        )
+
+    assert error.value.code == "INSERTION_EXISTING_SWITCHING_CONSTRUCTION_MISMATCH"
+
+
+def test_switching_creation_validation_rejects_duplicate_normalized_pole_roles():
+    with pytest.raises(ValidationError):
+        ElectricalInsertionService._validate_creation_parameters(
+            equipment_type="breaker",
+            equipment_id="BRK-DUPLICATE",
+            parameters={"phase_domain_pole_states": {"A": True, "a": False}},
+        )

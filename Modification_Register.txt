@@ -13094,3 +13094,35 @@ Verification boundary:
 - Source and diff review only. Tests, imports, CI, Qt startup, repeated
   multi-SLD activation profiling and GUI responsiveness measurements not run.
 ======================================================================
+
+======================================================================
+GridForge V2 — Preserve physical pole state during Breaker/Disconnector insertion
+Date: 2026-12-08
+Issue: #774 — OPEN
+
+Correction:
+- Before mutating the selected Simple Wire, switching-equipment insertion now
+  resolves the existing phase-domain conductor snapshot and requires both wire
+  endpoints to expose the same explicit A/B/C/N conductor-role set.
+- Breaker insertion passes an explicit per-pole state mapping through
+  ElectricalInsertionService -> CreateBreakerCommand -> ModelCommandHandlers
+  -> SwitchingModelService -> Breaker. Missing mappings initialize each
+  resolved physical pole as available/closed-capable; the global Breaker.closed
+  value independently preserves the engineer's requested initial operating
+  state.
+- Disconnector insertion passes the same resolved physical conductor-role set
+  through CreateDisconnectorCommand and SwitchingModelService into the Core
+  Disconnector construction contract.
+- Explicit mappings that omit, add, duplicate or mismatch physical conductor
+  roles fail before any Core or SLD mutation; unavailable phase-domain topology
+  fails closed with actionable insertion diagnostics.
+- Added focused regression source for role resolution, endpoint mismatch,
+  command payload propagation and Core switching-model construction.
+
+Verification boundary:
+- Source-level topology, command propagation and diff review only.
+- No tests, imports, CI, Qt runtime, insertion transaction or phase-domain
+  short-circuit solver execution were run.
+- Issue #774 remains OPEN pending runtime validation of breaker/disconnector
+  insertion, pole operation, save/reopen and full inline replacement lifecycle.
+======================================================================
