@@ -6,6 +6,10 @@ from core.application.project_merge import (
     ProjectMergeComparison,
     ProjectMergeConflictKind,
 )
+from core.application.project_merge_history import (
+    ProjectMergeRevisionGraph,
+    ProjectMergeRevisionNode,
+)
 
 
 def _snapshot(elements=None, *, project_id="merge-project", schema=1, extra=None):
@@ -169,3 +173,68 @@ def test_three_way_merge_rejects_duplicate_identity_in_snapshot():
 
     with pytest.raises(ValueError, match="duplicate identity"):
         ProjectMergeComparison.compare(ancestor, baseline, incoming)
+
+
+def _revision(revision_id, parent_ids, payload):
+    return ProjectMergeRevisionNode(
+        revision_id=revision_id,
+        parent_revision_ids=tuple(parent_ids),
+        payload=payload,
+    )
+
+
+def test_revision_graph_resolves_unique_common_ancestor_and_compares_heads():
+    ancestor = _snapshot([_element("LINE-1")])
+    baseline = _snapshot([_element("LINE-1"), _element("BAT-1", "BATTERY")])
+    incoming = _snapshot([_element("LINE-1"), _element("BUS-2", "BUS")])
+    graph = ProjectMergeRevisionGraph((
+        _revision("root", (), ancestor),
+        _revision("baseline-1", ("root",), baseline),
+        _revision("incoming-1", ("root",), incoming),
+    ))
+
+    preview = graph.compare_heads("baseline-1", "incoming-1")
+
+    assert preview.merge_base_revision_id == "root"
+    assert preview.comparison.ready
+    assert len(preview.comparison.candidate["network"]["elements"]) == 3
+
+
+def test_revision_graph_rejects_missing_parent_and_cycle():
+    payload = _snapshot()
+    with pytest.raises(ValueError, match="incomplete"):
+        ProjectMergeRevisionGraph((
+            _revision("head", ("missing",), payload),
+        ))
+    with pytest.raises(ValueError, match="cycle"):
+        ProjectMergeRevisionGraph((
+            _revision("a", ("b",), payload),
+            _revision("b", ("a",), payload),
+        ))
+
+
+def test_revision_graph_rejects_unrelated_heads():
+    payload = _snapshot()
+    graph = ProjectMergeRevisionGraph((
+        _revision("root-a", (), payload),
+        _revision("root-b", (), payload),
+    ))
+
+    with pytest.raises(ValueError, match="no common ancestor"):
+        graph.compare_heads("root-a", "root-b")
+
+
+def test_revision_graph_rejects_criss_cross_ambiguous_merge_base():
+    payload = _snapshot()
+    graph = ProjectMergeRevisionGraph((
+        _revision("root", (), payload),
+        _revision("left", ("root",), payload),
+        _revision("right", ("root",), payload),
+        _revision("left-merge", ("left", "right"), payload),
+        _revision("right-merge", ("right", "left"), payload),
+        _revision("baseline", ("left-merge",), payload),
+        _revision("incoming", ("right-merge",), payload),
+    ))
+
+    with pytest.raises(ValueError, match="multiple best common ancestors"):
+        graph.compare_heads("baseline", "incoming")
