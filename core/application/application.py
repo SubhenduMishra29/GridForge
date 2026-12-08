@@ -244,6 +244,11 @@ class Application:
         return self.TERMINAL_ROLES_BY_TYPE
 
     @property
+    def project_instrumentation_service(self) -> ProjectInstrumentationService | None:
+        """Return the Application-owned project instrumentation command service."""
+        return self._project_instrumentation_service
+
+    @property
     def project_instrumentation(self) -> ProjectInstrumentationCollection | None:
         """Return the immutable physical-instrument collection for the active project."""
         service = self._project_instrumentation_service
