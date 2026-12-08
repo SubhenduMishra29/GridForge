@@ -13389,3 +13389,40 @@ Verification boundary:
   old-project GUI rendering, save/reopen and dirty-prompt behavior were not run.
 - #882 remains open pending regression execution and legacy-project GUI acceptance.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Make inline wire insertion single-selection only
+Date: 2026-12-08
+Issue: #884
+
+Correction:
+- SelectTool previously allowed a single ElectricalInsertionTool to start
+  while multiple SLD nodes were selected. The release path then returned
+  after inserting only the pressed equipment, bypassing the normal group-move
+  command for the remaining selected nodes. No loop created parallel
+  InsertEquipmentIntoConnectionCommand instances, but the interaction contract
+  was ambiguous and could partially apply a group gesture.
+- Multi-node selection now suppresses transient inline wire insertion and
+  retains the canonical group-move path. A single selected equipment item
+  remains eligible for inline wire insertion.
+- If selection expands during an active single-item insertion gesture, the
+  transient insertion preview is cancelled before release and the complete
+  selected group is moved through the existing atomic Application transform.
+- The user receives one status message explaining that inline insertion is
+  a single-equipment action; pointer-state cleanup resets the notice for the
+  next gesture.
+- Added regression source for no insertion dispatch on multi-selection drag
+  and release fallback to one group-move command.
+
+Finding clarification:
+- Current SelectTool creates one transient ElectricalInsertionTool for the
+  pressed object; it does not monitor every selected node or dispatch parallel
+  insertion commands. The correction makes this single-object limitation
+  explicit and prevents partial group movement.
+
+Verification boundary:
+- Static source and branch fetch-back only. Tests, imports, CI, Qt group drag,
+  overlapping-wire scenarios, insertion rollback, group undo/redo and GUI
+  feedback were not run. #884 remains open pending GUI acceptance.
+======================================================================

@@ -166,3 +166,90 @@ def test_reconnect_snap_fails_closed_for_unrecognized_terminal_hit():
 
     assert result is None
     assert fallback_calls == []
+
+
+def _tool_with_multi_node_selection():
+    from types import SimpleNamespace
+
+    from ui.canvas.canvas_hit import CanvasHitKind
+
+    messages = []
+    tool = SelectTool.__new__(SelectTool)
+    tool.controller = SimpleNamespace(show_status_message=messages.append)
+    tool.selection_manager = SimpleNamespace(
+        NODE="node",
+        get_selected_ids=lambda *, domain=None: ("breaker-1", "bus-1"),
+    )
+    tool.get_selection_manager = lambda: tool.selection_manager
+    tool._ensure_active = lambda: None
+    tool._event_scene_position = lambda event: (10.0, 0.0)
+    tool._xy = lambda value: value
+    tool._distance = SelectTool._distance
+    tool._drag_tolerance = 3.0
+    tool._pressed_scene_position = (0.0, 0.0)
+    tool._pressed_object_id = "breaker-1"
+    tool._pressed_hit = SimpleNamespace(kind=CanvasHitKind.NODE)
+    tool._pressed_mutation_blocked = None
+    tool._dragging = False
+    tool._grab_mode = False
+    tool._route_edit_bend_index = None
+    tool._route_edit_item = None
+    tool._terminal_block_drag_item = None
+    tool._terminal_block_drag_origin = None
+    tool._insertion_active = False
+    tool._insertion_tool = None
+    tool._insertion_target = None
+    tool._multi_selection_insertion_notice_reported = False
+    tool._locked_layer_for_hit = lambda _hit: None
+    tool._begin_transient_insertion = lambda _kind: (_ for _ in ()).throw(
+        AssertionError("multi-selection drag must not start inline insertion")
+    )
+    tool._cancel_transient_insertion = lambda: None
+    tool._report_multi_selection_insertion_once = (
+        lambda: SelectTool._report_multi_selection_insertion_once(tool)
+    )
+    return tool, messages
+
+
+def test_multi_selection_drag_does_not_start_transient_wire_insertion():
+    tool, messages = _tool_with_multi_node_selection()
+
+    assert tool.on_mouse_move(object()) is True
+    assert tool._dragging is True
+    assert tool._insertion_active is False
+    assert len(messages) == 1
+    assert "multi-selection drag moves the group" in messages[0]
+
+
+def test_multi_selection_release_cancels_single_item_insertion_and_moves_group():
+    from types import SimpleNamespace
+
+    tool, messages = _tool_with_multi_node_selection()
+    from ui.canvas.canvas_hit import CanvasHitKind
+
+    committed = []
+    cancelled = []
+    cleared = []
+    tool._dragging = True
+    tool._pressed_hit = SimpleNamespace(kind=CanvasHitKind.NODE)
+    tool._insertion_active = True
+    tool._insertion_tool = SimpleNamespace(
+        on_mouse_release=lambda _event: (_ for _ in ()).throw(
+            AssertionError("multi-selection must not dispatch an inline insertion")
+        )
+    )
+    tool._cancel_transient_insertion = lambda: (
+        cancelled.append(True),
+        setattr(tool, "_insertion_active", False),
+        setattr(tool, "_insertion_tool", None),
+    )
+    tool._is_selected = lambda _object_id: True
+    tool._commit_drag_move = lambda object_id, end: committed.append((object_id, end))
+    tool._clear_pointer_state = lambda: cleared.append(True)
+    tool._event_scene_position = lambda _event: (20.0, 0.0)
+
+    assert tool.on_mouse_release(object()) is True
+    assert cancelled
+    assert committed == [("breaker-1", (20.0, 0.0))]
+    assert cleared == [True]
+    assert len(messages) == 1
