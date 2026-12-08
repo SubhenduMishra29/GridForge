@@ -17,13 +17,14 @@ re-interpret instrument ratios.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from math import sqrt
+from math import cos, isfinite, sin, sqrt
 from typing import Any, Mapping, TypeAlias
 
 from core.analysis.line_flow import LineFlowResult
 from core.analysis.transformer_flow import TransformerFlowResult
 from core.model import EndpointReference
 from core.network import CTMeasurementAssociation
+from core.network import VoltageInstrumentMeasurementAssociationResolver
 from core.measurement.measurement_channel import MeasurementChannel, MeasurementSignalType
 from core.solver.power_flow.result import PowerFlowResult
 from core.solver.short_circuit.result import ContributionStatus, ShortCircuitResult, ShortCircuitConductorCurrent
@@ -111,34 +112,267 @@ class MeasurementGeneration:
         channel.update(value, available=bool(getattr(source, "in_service", True)))
         return value
 
+    @staticmethod
+    def _validate_voltage_phase_pair(channel: MeasurementChannel, association: Any) -> None:
+        if association.primary_connection_arrangement != "PHASE_TO_PHASE":
+            raise UnsupportedMeasurementQuantity(
+                "PT/CVT voltage conversion currently requires a phase-to-phase primary; "
+                "the positive-sequence Power Flow contract does not provide a physical neutral potential."
+            )
+        phase = str(getattr(getattr(channel, "phase", None), "value", getattr(channel, "phase", ""))).strip().upper()
+        expected = f"{association.primary_a_conductor_role}{association.primary_b_conductor_role}"
+        if phase != expected:
+            raise UnsupportedMeasurementQuantity(
+                f"Voltage channel phase {phase!r} does not match the authoritative PT/CVT primary pair {expected!r}."
+            )
+        if getattr(channel, "unit", None) not in {"V", "kV"}:
+            raise UnsupportedMeasurementQuantity("PT/CVT voltage channel unit must be 'V' or 'kV'.")
+
+    @staticmethod
+    def _power_flow_primary_phase_voltage(prepared_power_flow: Any, result: PowerFlowResult, endpoint: Any, phase: str) -> complex:
+        if not endpoint.is_bus:
+            raise UnsupportedMeasurementQuantity(
+                "PT/CVT Power Flow conversion requires both primary leads to resolve directly to Core Buses."
+            )
+        bus_id = endpoint.bus_reference.object_id
+        input_data = prepared_power_flow.input
+        try:
+            index = input_data.index_of(bus_id)
+        except (KeyError, TypeError, ValueError) as exc:
+            raise UnsupportedMeasurementQuantity(
+                f"Prepared Power Flow has no canonical index for primary Bus {bus_id!r}."
+            ) from exc
+        if isinstance(index, bool):
+            raise UnsupportedMeasurementQuantity("Prepared Power Flow returned an invalid Bus result index.")
+        try:
+            index = int(index)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise UnsupportedMeasurementQuantity("Prepared Power Flow returned an invalid Bus result index.") from exc
+        if index < 0 or index >= len(result.voltage_magnitudes) or index >= len(result.voltage_angles):
+            raise UnsupportedMeasurementQuantity(
+                f"Power Flow result has no voltage phasor for primary Bus {bus_id!r}."
+            )
+        result_bus_ids = tuple(getattr(result, "bus_ids", ()))
+        prepared_bus_ids = tuple(getattr(input_data, "bus_ids", ()))
+        if result_bus_ids:
+            if len(result_bus_ids) != len(result.voltage_magnitudes):
+                raise UnsupportedMeasurementQuantity("Power Flow result Bus identities do not match its voltage phasors.")
+            if prepared_bus_ids and result_bus_ids != prepared_bus_ids:
+                raise UnsupportedMeasurementQuantity("Power Flow result Bus ordering does not match the prepared snapshot.")
+            if result_bus_ids[index] != bus_id:
+                raise UnsupportedMeasurementQuantity(
+                    f"Power Flow result index {index} identifies {result_bus_ids[index]!r}, not primary Bus {bus_id!r}."
+                )
+        prepared_snapshot_id = getattr(input_data, "snapshot_id", None)
+        result_snapshot_id = getattr(result, "snapshot_id", None)
+        if prepared_snapshot_id is not None and result_snapshot_id is not None and prepared_snapshot_id != result_snapshot_id:
+            raise UnsupportedMeasurementQuantity("Power Flow result does not belong to the prepared numerical snapshot.")
+        try:
+            base_kv = float(prepared_power_flow.bus_voltage_bases[bus_id])
+            magnitude = float(result.voltage_magnitudes[index])
+            angle = float(result.voltage_angles[index])
+        except (AttributeError, KeyError, TypeError, ValueError, OverflowError) as exc:
+            raise UnsupportedMeasurementQuantity(
+                f"Power Flow voltage base or phasor is unavailable for primary Bus {bus_id!r}."
+            ) from exc
+        if not all(isfinite(value) for value in (base_kv, magnitude, angle)) or base_kv <= 0.0 or magnitude < 0.0:
+            raise UnsupportedMeasurementQuantity(
+                f"Power Flow voltage base or phasor is invalid for primary Bus {bus_id!r}."
+            )
+        phase_multiplier = {
+            "A": 1.0 + 0.0j,
+            "B": complex(-0.5, -sqrt(3.0) / 2.0),
+            "C": complex(-0.5, sqrt(3.0) / 2.0),
+        }.get(phase)
+        if phase_multiplier is None:
+            raise UnsupportedMeasurementQuantity(f"Unsupported primary conductor role {phase!r}.")
+        positive_sequence = magnitude * complex(cos(angle), sin(angle))
+        return positive_sequence * phase_multiplier * (base_kv * 1000.0 / sqrt(3.0))
+
+    @staticmethod
+    def _voltage_in_channel_unit(value_v: float, channel: MeasurementChannel) -> float:
+        return value_v / 1000.0 if channel.unit == "kV" else value_v
+
     def generate_voltage(
         self,
         context: PreparedMeasurementContext,
         source: Any,
         channel: MeasurementChannel,
         prepared_power_flow: Any,
+        *,
+        network: Any,
     ) -> float:
-        """Convert PU voltage -> physical primary kV -> PT/CVT secondary V."""
-        self._validate_source(context, source, expected_types=frozenset({'PT', 'CVT'}))
+        """Convert topology-resolved PT/CVT primary phase phasors to secondary voltage."""
+        self._validate_source(context, source, expected_types=frozenset({"PT", "CVT"}))
+        association = self._validate_voltage_primary_topology(context, source, network)
         self._validate_channel(channel, MeasurementSignalType.VOLTAGE, source)
+        self._validate_voltage_secondary_pair(channel, association)
+        self._validate_voltage_phase_pair(channel, association)
         if not isinstance(context.quantity, PowerFlowResult):
-            raise UnsupportedMeasurementQuantity(
-                self._unsupported_message(context, "power-flow voltage")
-            )
+            raise UnsupportedMeasurementQuantity(self._unsupported_message(context, "power-flow voltage"))
         if prepared_power_flow is None or not hasattr(prepared_power_flow, "input"):
             raise TypeError("prepared_power_flow must expose a prepared input contract.")
-        input_data = prepared_power_flow.input
-        if not hasattr(input_data, "index_of"):
-            raise TypeError("prepared_power_flow.input must expose index_of(bus_id).")
-        index = input_data.index_of(context.bus_id)
         result = context.quantity
-        if index >= len(result.voltage_magnitudes):
-            raise KeyError(f"Power Flow result has no voltage for canonical bus_id {context.bus_id!r}.")
+        if not result.success:
+            raise UnsupportedMeasurementQuantity("Power Flow voltage is unavailable because the result did not succeed.")
+        primary_a = self._power_flow_primary_phase_voltage(
+            prepared_power_flow, result, association.primary_a_network_endpoint,
+            association.primary_a_conductor_role,
+        )
+        primary_b = self._power_flow_primary_phase_voltage(
+            prepared_power_flow, result, association.primary_b_network_endpoint,
+            association.primary_b_conductor_role,
+        )
+        primary_voltage_v = abs(primary_a - primary_b)
+        value = self._voltage_in_channel_unit(
+            primary_voltage_v / self._ratio(source, "voltage"), channel,
+        )
+        channel.update(value, available=association.in_service)
+        return value
 
-        base_voltage_kv = self._voltage_base_kv(prepared_power_flow, context.bus_id)
-        primary_voltage_kv = result.voltage_magnitudes[index] * base_voltage_kv
-        value = primary_voltage_kv * 1000.0 / self._ratio(source, "voltage")
-        channel.update(value, available=bool(getattr(source, "in_service", True)))
+    def generate_short_circuit_voltage(
+        self,
+        context: PreparedMeasurementContext,
+        source: Any,
+        channel: MeasurementChannel,
+        *,
+        network: Any,
+        update_channel: bool = True,
+    ) -> float:
+        """Convert solved post-fault sequence Bus voltages through a PT/CVT.
+
+        Only explicit phase-to-phase primary arrangements are supported here.
+        The sequence solver does not publish a physical neutral-conductor
+        potential, so phase-to-neutral arrangements fail closed.
+        """
+        self._validate_source(context, source, expected_types=frozenset({"PT", "CVT"}))
+        association = self._validate_voltage_primary_topology(context, source, network)
+        self._validate_channel(channel, MeasurementSignalType.VOLTAGE, source)
+        self._validate_voltage_secondary_pair(channel, association)
+        self._validate_voltage_phase_pair(channel, association)
+        result = context.quantity
+        if not isinstance(result, ShortCircuitResult):
+            raise UnsupportedMeasurementQuantity(
+                self._unsupported_message(context, "short-circuit post-fault voltage")
+            )
+        if not result.success:
+            raise UnsupportedMeasurementQuantity(
+                "Post-fault voltage is unavailable because the short-circuit result did not succeed."
+            )
+        topology_revision = result.provenance.get("topology_revision")
+        if isinstance(topology_revision, bool) or not isinstance(topology_revision, int) or topology_revision != association.topology_revision:
+            raise UnsupportedMeasurementQuantity(
+                "Short-circuit voltage result does not match the current PT/CVT primary topology revision."
+            )
+
+        if association.primary_connection_arrangement != "PHASE_TO_PHASE":
+            raise UnsupportedMeasurementQuantity(
+                "Post-fault PT/CVT voltage conversion currently requires a phase-to-phase primary. "
+                "The short-circuit sequence result does not contain a physical neutral-conductor voltage."
+            )
+
+        primary_roles = {
+            association.primary_a_conductor_role: association.primary_a_network_endpoint,
+            association.primary_b_conductor_role: association.primary_b_network_endpoint,
+        }
+        if len(primary_roles) != 2 or not set(primary_roles).issubset({"A", "B", "C"}):
+            raise UnsupportedMeasurementQuantity(
+                "Post-fault phase-to-phase conversion requires two distinct explicit A/B/C conductor roles."
+            )
+
+        values = result.values
+        sequence_status = values.get("sequence_bus_voltage_status")
+        status_value = str(getattr(sequence_status, "value", sequence_status)).upper()
+        if status_value != "COMPLETE":
+            raise UnsupportedMeasurementQuantity(
+                "Short-circuit result must contain a complete post-fault sequence Bus voltage snapshot."
+            )
+        bus_sequences = values.get("sequence_bus_voltages_pu")
+        if not isinstance(bus_sequences, Mapping):
+            raise UnsupportedMeasurementQuantity(
+                "Short-circuit result has no sequence_bus_voltages_pu mapping."
+            )
+
+        fault_type_name = str(getattr(result.fault_type, "name", result.fault_type)).upper()
+        fault_type_name = {
+            "3PH": "THREE_PHASE",
+            "LL": "LINE_LINE",
+            "LG": "SINGLE_LINE_GROUND",
+            "LLG": "DOUBLE_LINE_GROUND",
+        }.get(fault_type_name, fault_type_name)
+        required_sequences = {
+            "THREE_PHASE": ("positive",),
+            "LINE_LINE": ("positive", "negative"),
+            "SINGLE_LINE_GROUND": ("positive", "negative", "zero"),
+            "DOUBLE_LINE_GROUND": ("positive", "negative", "zero"),
+        }.get(fault_type_name)
+        if required_sequences is None:
+            raise UnsupportedMeasurementQuantity(
+                f"Unsupported short-circuit fault type for sequence voltage conversion: {result.fault_type!r}."
+            )
+
+        voltage_bases = result.provenance.get("bus_voltage_bases_kv", {})
+        if not isinstance(voltage_bases, Mapping):
+            raise UnsupportedMeasurementQuantity(
+                "Short-circuit result has no authoritative per-Bus voltage-base mapping."
+            )
+
+        def bus_phase_voltage(endpoint: Any, phase: str) -> complex:
+            if not endpoint.is_bus:
+                raise UnsupportedMeasurementQuantity(
+                    "PT/CVT primary endpoint is not a directly resolved Core Bus."
+                )
+            bus_id = endpoint.bus_reference.object_id
+            sequence_values = bus_sequences.get(bus_id)
+            if not isinstance(sequence_values, Mapping) or any(
+                sequence not in sequence_values for sequence in required_sequences
+            ):
+                raise UnsupportedMeasurementQuantity(
+                    f"Post-fault sequence voltage for primary Bus {bus_id!r} is incomplete "
+                    f"for {required_sequences!r}."
+                )
+            try:
+                base_kv = float(voltage_bases[bus_id])
+                v1 = complex(sequence_values["positive"])
+                v2 = complex(sequence_values.get("negative", 0.0j))
+                v0 = complex(sequence_values.get("zero", 0.0j))
+            except (KeyError, TypeError, ValueError) as exc:
+                raise UnsupportedMeasurementQuantity(
+                    f"Post-fault voltage base or sequence phasors are invalid for Bus {bus_id!r}."
+                ) from exc
+            if not isfinite(base_kv) or base_kv <= 0.0:
+                raise UnsupportedMeasurementQuantity(
+                    f"Post-fault voltage base is not positive and finite for Bus {bus_id!r}."
+                )
+            if not all(isfinite(item.real) and isfinite(item.imag) for item in (v0, v1, v2)):
+                raise UnsupportedMeasurementQuantity(
+                    f"Post-fault sequence voltage contains a non-finite phasor for Bus {bus_id!r}."
+                )
+            a = complex(-0.5, sqrt(3.0) / 2.0)
+            phase_multipliers = {
+                "A": (1.0 + 0.0j, 1.0 + 0.0j),
+                "B": (a ** 2, a),
+                "C": (a, a ** 2),
+            }
+            multiplier_v1, multiplier_v2 = phase_multipliers[phase]
+            phase_pu = v0 + multiplier_v1 * v1 + multiplier_v2 * v2
+            # ShortCircuitPreparation records nominal line-line kV bases.
+            return phase_pu * (base_kv * 1000.0 / sqrt(3.0))
+
+        primary_a = bus_phase_voltage(
+            association.primary_a_network_endpoint,
+            association.primary_a_conductor_role,
+        )
+        primary_b = bus_phase_voltage(
+            association.primary_b_network_endpoint,
+            association.primary_b_conductor_role,
+        )
+        primary_voltage_v = abs(primary_a - primary_b)
+        value = self._voltage_in_channel_unit(
+            primary_voltage_v / self._ratio(source, "voltage"), channel,
+        )
+        if update_channel:
+            channel.update(value, available=association.in_service)
         return value
 
     def generate_short_circuit(
@@ -603,6 +837,69 @@ class MeasurementGeneration:
         if polarity_value == "P2_P1":
             return -value
         raise ValueError("Authoritative CT source must expose a supported physical polarity convention.")
+
+    @staticmethod
+    def _validate_voltage_primary_topology(
+        context: PreparedMeasurementContext,
+        source: Any,
+        network: Any,
+    ) -> Any:
+        """Fence voltage conversion to the Bus on the selected PT/CVT primary side."""
+        if network is None:
+            raise TypeError("PT/CVT voltage generation requires the authoritative Core Network.")
+
+        try:
+            association = VoltageInstrumentMeasurementAssociationResolver(network).resolve(source)
+        except (AttributeError, KeyError, TypeError, ValueError, RuntimeError) as exc:
+            raise UnsupportedMeasurementQuantity(
+                f"PT/CVT primary topology or phase association is incomplete for "
+                f"source {getattr(source, 'id', None)!r}: {exc}"
+            ) from exc
+
+        expected_equipment_type = "pt" if association.instrument_type == "PT" else "cvt"
+        declared_equipment_type = str(
+            getattr(context.source_terminal.equipment_type, "value", "")
+        ).strip().lower()
+        if declared_equipment_type != expected_equipment_type:
+            raise UnsupportedMeasurementQuantity(
+                f"Prepared source terminal declares equipment type {declared_equipment_type!r}; "
+                f"expected {expected_equipment_type!r} for source {source.id!r}."
+            )
+
+        primary_components = {
+            "primary_a" if association.instrument_type == "PT" else "H1":
+                association.primary_a_component,
+            "primary_b" if association.instrument_type == "PT" else "H2":
+                association.primary_b_component,
+        }
+        selected_role = context.source_terminal.terminal_role
+        selected_component = primary_components.get(selected_role)
+        if selected_component is None or not any(
+            endpoint.is_bus and endpoint.bus_reference.object_id == context.bus_id
+            for endpoint in selected_component
+        ):
+            raise UnsupportedMeasurementQuantity(
+                f"Bus {context.bus_id!r} is not connected to the selected "
+                f"{association.instrument_type} {source.id!r} primary terminal {selected_role!r}."
+            )
+
+        return association
+
+    @staticmethod
+    def _validate_voltage_secondary_pair(
+        channel: MeasurementChannel,
+        association: Any,
+    ) -> None:
+        expected_pair = (
+            association.secondary_a_terminal_reference,
+            association.secondary_b_terminal_reference,
+        )
+        actual_pair = (channel.source_terminal, channel.secondary_terminal)
+        if actual_pair != expected_pair:
+            raise UnsupportedMeasurementQuantity(
+                "PT/CVT voltage channel must reference the canonical secondary A/X1 then "
+                "secondary B/X2 terminals; reversed or incomplete secondary pairing is not accepted."
+            )
 
     @staticmethod
     def _validate_source(
