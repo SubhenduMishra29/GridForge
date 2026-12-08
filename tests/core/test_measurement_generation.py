@@ -72,7 +72,8 @@ def _terminal(equipment_type: EquipmentType, equipment_id: str, role: str) -> En
     return EndpointReference.terminal(equipment_type=equipment_type, equipment_id=equipment_id, terminal_role=role)
 
 
-def _power_flow_result() -> PowerFlowResult:
+def _power_flow_result(prepared: PreparedPowerFlow | None = None) -> PowerFlowResult:
+    prepared = prepared or _prepared_power_flow()
     return PowerFlowResult(
         success=True,
         iterations=2,
@@ -82,6 +83,8 @@ def _power_flow_result() -> PowerFlowResult:
         message="ok",
         voltage_magnitudes=(1.0, 0.95),
         voltage_angles=(0.0, -2.0),
+        bus_ids=prepared.input.bus_ids,
+        snapshot_id=prepared.input.snapshot_id,
     )
 
 
