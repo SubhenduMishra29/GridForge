@@ -13862,3 +13862,15 @@ Boundaries:
 - Updated the detached-candidate validation regression fixture to construct two real archive branches and resolve through ProjectMergeRevisionGraph; a raw snapshot-only preview is intentionally insufficient for validation.
 
 - Hardened the post-activation dirty-state boundary: the detached candidate's topology revision is validated before lifecycle activation and passed into revision reconciliation. A missing/invalid topology counter can no longer cause the Application transition to fail only after the merged project has already become active.
+
+
+2026-12-08 — Issue #835 — Read-only SLD conflict presentation slice
+- Extended identity-aware merge collections inside SLD documents: model nodes by node_id, model connections by connection_id, annotation blocks by block_id, and layers by layer_id. Document identity is retained in the nested collection path; unknown collections remain unsupported rather than positionally merged.
+- Added regression source for independent SLD node additions/field edits, same-node field conflicts, and independent connection/annotation additions.
+- Added a ProjectMergePreview mapping from exact conflict paths to stable SLD node/connection identities, including per-conflict lookup for selection-driven highlighting.
+- Added a dedicated CONFLICT visual state backed by deep-orange #E65100 theme token. The SLD renderer can apply and clear transient conflict state for exact realized item identities.
+- Exposed conflict highlighting through the existing ReadOnlySLDViewport; the comparison renderer remains non-interactive and does not mutate SLD/Core state.
+- Added ProjectMergeSandboxDialog: read-only conflict list and ancestor/baseline/incoming value inspection, explicit Retain Baseline / Accept Incoming decisions, disabled generic Blend Data Values action, and callbacks for selected conflicts/decisions. The dialog returns a detached resolved candidate only after every conflict has an explicit decision.
+- Added regression source for renderer conflict styling, preview identity extraction, and dialog decision/read-only behavior.
+- This is a presentation component and rendering API slice only. The shell-level branch selector/open action and end-to-end binding of an active archive preview to the dialog and comparison viewport remain outstanding.
+- Verification not executed: tests, imports, Qt startup, GUI interaction, project package round-trip, and CI remain outstanding.
