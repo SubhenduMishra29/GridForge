@@ -2165,10 +2165,44 @@ def _build_application_impl(
 
     if callable(getattr(controller, "tool_changed", None).connect if getattr(controller, "tool_changed", None) is not None else None):
         controller.tool_changed.connect(_on_controller_tool_changed)
+    selected_study_result: dict[str, object | None] = {"value": None}
+
+    def _consume_transient_playback_frame(frame: object | None) -> None:
+        """Reject stale playback frames before updating the read-only SLD overlay."""
+        if frame is None:
+            sld_canvas_render_system.set_transient_playback_frame(None)
+            return
+        selected = selected_study_result["value"]
+        lifecycle = gridforge_application.project_lifecycle
+        active_context = lifecycle.context
+        if (
+            selected is None
+            or active_context is None
+            or getattr(selected, "status", None) != "completed"
+            or not bool(getattr(selected, "current", False))
+            or getattr(selected, "study_type", None) != "transient_stability"
+            or getattr(frame, "study_id", None) != getattr(selected, "study_id", None)
+            or getattr(frame, "project_id", None) != active_context.project_id
+            or getattr(frame, "project_id", None) != getattr(selected, "project_id", None)
+            or getattr(frame, "activation_generation", None) != lifecycle.activation_generation
+            or getattr(frame, "activation_generation", None) != getattr(selected, "activation_generation", None)
+            or getattr(frame, "source_revision", None) != getattr(selected, "source_revision", None)
+        ):
+            sld_canvas_render_system.set_transient_playback_frame(None)
+            return
+        sld_canvas_render_system.set_transient_playback_frame(frame)
+
     def _update_study_result_overlay(result: object | None) -> None:
-        """Refresh the SLD only when the selected result snapshot changes."""
+        """Refresh selected-result identity and the static SLD result projection."""
+        selected_study_result["value"] = result
         if sld_canvas_projection.set_study_result(result):
             synchronize_canvas()
+        # StudyProjection sets/clears the result view before notifying this
+        # callback. Rebinding republishes its current exact frame after the
+        # matching StudyResultReadModel is available for identity validation.
+        study_cases_panel.set_transient_playback_frame_handler(
+            _consume_transient_playback_frame
+        )
 
     element_list_projection = ElementListProjection(application=gridforge_application, panel=element_list_panel); event_messages_projection = ApplicationEventMessagesProjection(panel=messages_panel); project_hierarchy_projection = ProjectHierarchyProjection(adapter=project_workspace_adapter, panel=project_panel, application=gridforge_application); validation_projection = ValidationProjection(application=gridforge_application, panel=messages_panel); study_projection = StudyProjection(application=gridforge_application, panel=study_cases_panel, result_changed=_update_study_result_overlay)
     projection_coordinator = UIProjectionCoordinator(projections=(sld_update_coordinator, control_update_coordinator, selection_projection, element_list_projection, event_messages_projection, project_hierarchy_projection, validation_projection, study_projection)); resources["ui_projection_coordinator"] = projection_coordinator
