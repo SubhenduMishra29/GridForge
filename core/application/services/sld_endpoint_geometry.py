@@ -7,7 +7,8 @@ share the same coordinate convention.
 from __future__ import annotations
 
 import math
-from typing import Sequence
+from collections.abc import Mapping
+from typing import Any, Sequence
 
 
 def transform_local_anchor(
@@ -42,6 +43,27 @@ def transform_local_anchor(
     )
 
 
+def transform_presentation_anchor(
+    position: Sequence[float],
+    local_anchor: Sequence[float],
+    presentation: Mapping[str, Any],
+) -> tuple[float, float]:
+    """Map a local anchor using the persisted SymbolBase transform contract."""
+    if not isinstance(presentation, Mapping):
+        raise TypeError("presentation must be a mapping")
+    properties = presentation.get("properties", {})
+    if not isinstance(properties, Mapping):
+        raise TypeError("presentation properties must be a mapping")
+    return transform_local_anchor(
+        position,
+        local_anchor,
+        rotation_deg=presentation.get("rotation", 0.0),
+        scale=presentation.get("scale", 1.0),
+        mirror_x=bool(properties.get("mirror_x", False)),
+        mirror_y=bool(properties.get("mirror_y", False)),
+    )
+
+
 def interpolate_anchor(
     start: Sequence[float], end: Sequence[float], fraction: float
 ) -> tuple[float, float]:
@@ -58,4 +80,4 @@ def interpolate_anchor(
     )
 
 
-__all__ = ["transform_local_anchor", "interpolate_anchor"]
+__all__ = ["transform_local_anchor", "transform_presentation_anchor", "interpolate_anchor"]
