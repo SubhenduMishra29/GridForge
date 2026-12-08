@@ -32,12 +32,18 @@ def test_merge_sandbox_records_explicit_decisions_without_live_mutation(qapp):
     incoming = _snapshot(0.3)
     preview = ProjectMergeComparison.compare(ancestor, baseline, incoming)
     observed = []
-    dialog = ProjectMergeSandboxDialog(preview, on_decision=observed.append)
+    selected_conflicts = []
+    dialog = ProjectMergeSandboxDialog(
+        preview,
+        on_decision=observed.append,
+        on_conflict_selected=selected_conflicts.append,
+    )
 
     assert not dialog.is_complete
     assert dialog._blend_button.isEnabled() is False
     assert dialog._conflict_list.count() == 1
     assert dialog._details.isReadOnly()
+    assert len(selected_conflicts) == 1
 
     dialog._choose(ProjectMergeResolutionChoice.INCOMING)
 
