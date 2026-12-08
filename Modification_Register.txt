@@ -13050,6 +13050,30 @@ Verification boundary:
 
 
 ======================================================================
+GridForge V2 — Inline insertion uses the persisted symbol transform
+Date: 2026-12-08
+Issue: #774
+
+Correction:
+- Inline insertion now transforms terminal-local anchors using the same
+  reflection → scale → rotation → translation convention as EquipmentItem
+  and PresentationBootstrap endpoint resolution.
+- Existing equipment insertion preserves the authored symbol identity, scale,
+  visibility and mirror properties while applying the explicitly requested
+  insertion rotation to the persisted SymbolBase presentation.
+- New equipment insertion applies the requested rotation to the default
+  persisted symbol presentation before creating replacement wire routes.
+- A non-zero insertion rotation fails closed if no persisted symbol
+  presentation can be materialized; it is no longer silently represented only
+  in an unused node property.
+- Added focused regression source for rotation, scale and mirror combinations.
+
+Verification boundary:
+- Source and diff review only. Tests, imports, CI, Qt runtime, insertion,
+  undo/redo and save/reopen acceptance not run.
+======================================================================
+
+======================================================================
 GridForge V2 — Preserve physical pole state during Breaker/Disconnector insertion
 Date: 2026-12-08
 Issue: #774 — OPEN
@@ -13080,4 +13104,3 @@ Verification boundary:
 - Issue #774 remains OPEN pending runtime validation of breaker/disconnector
   insertion, pole operation, save/reopen and full inline replacement lifecycle.
 ======================================================================
-
