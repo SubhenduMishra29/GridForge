@@ -38,11 +38,11 @@ CommandExecutor = Callable[[Command, Transaction], ApplicationResult[Any]]
 _CREATION_ALLOWED_FIELDS: dict[str, frozenset[str]] = {
     "breaker": frozenset({
         "name", "in_service", "closed", "failed", "voltage_kv", "current_a",
-        "interrupting_ka", "presentation_x", "presentation_y",
+        "interrupting_ka", "phase_domain_pole_states", "presentation_x", "presentation_y",
     }),
     "disconnector": frozenset({
         "voltage_kv", "rated_current_a", "operating_time", "closed", "in_service",
-        "name", "presentation_x", "presentation_y",
+        "name", "phase_domain_conductor_roles", "presentation_x", "presentation_y",
     }),
     "transformer": frozenset({
         "r", "x", "b", "impedance_basis", "impedance_base_mva",
@@ -308,6 +308,60 @@ class ElectricalInsertionService:
             equipment_id=equipment_id,
             parameters=parameters,
         )
+        if equipment_type in {"breaker", "disconnector"}:
+            conductor_roles = self._resolve_insertion_conductor_roles(
+                network=network,
+                endpoint_a=endpoint_a,
+                endpoint_b=endpoint_b,
+            )
+            if equipment_type == "breaker":
+                pole_states = parameters.get("phase_domain_pole_states")
+                if pole_states is None:
+                    initial_closed = parameters.get("closed", True)
+                    parameters["phase_domain_pole_states"] = {
+                        role: initial_closed for role in conductor_roles
+                    }
+                else:
+                    supplied_roles = {
+                        str(role).strip().upper() for role in pole_states
+                    }
+                    if supplied_roles != set(conductor_roles):
+                        raise ValidationError(
+                            code="INSERTION_PHASE_DOMAIN_POLE_MAPPING_MISMATCH",
+                            message="Breaker pole-state mapping must match the inserted connection's physical conductor roles.",
+                            details={
+                                "required_roles": conductor_roles,
+                                "supplied_roles": tuple(sorted(supplied_roles)),
+                            },
+                        )
+                    parameters["phase_domain_pole_states"] = {
+                        str(role).strip().upper(): state
+                        for role, state in pole_states.items()
+                    }
+            else:
+                supplied_roles = parameters.get("phase_domain_conductor_roles")
+                if supplied_roles is None:
+                    parameters["phase_domain_conductor_roles"] = conductor_roles
+                elif {
+                    str(role).strip().upper() for role in supplied_roles
+                } != set(conductor_roles):
+                    raise ValidationError(
+                        code="INSERTION_PHASE_DOMAIN_CONDUCTOR_ROLES_MISMATCH",
+                        message="Disconnector conductor roles must match the inserted connection's physical conductor roles.",
+                        details={
+                            "required_roles": conductor_roles,
+                            "supplied_roles": tuple(supplied_roles),
+                        },
+                    )
+                else:
+                    parameters["phase_domain_conductor_roles"] = tuple(
+                        str(role).strip().upper() for role in supplied_roles
+                    )
+            self._validate_creation_parameters(
+                equipment_type=equipment_type,
+                equipment_id=equipment_id,
+                parameters=parameters,
+            )
 
         # Validate all placement metadata before constructing child commands
         # or mutating Core state. These values are persisted in the result and
@@ -861,6 +915,72 @@ class ElectricalInsertionService:
         return arrangement
 
     @staticmethod
+    def _resolve_insertion_conductor_roles(
+        *,
+        network: Any,
+        endpoint_a: TopologyEndpointReference,
+        endpoint_b: TopologyEndpointReference,
+    ) -> tuple[str, ...]:
+        """Resolve the exact physical conductor roles carried by both wire ends."""
+        if not isinstance(endpoint_a, TopologyEndpointReference) or not isinstance(
+            endpoint_b, TopologyEndpointReference
+        ):
+            raise ValidationError(
+                code="INSERTION_PHASE_DOMAIN_ENDPOINT_INVALID",
+                message="Switching-equipment insertion requires canonical topology endpoints.",
+                details={},
+            )
+        builder = getattr(network, "build_phase_domain_conductor_snapshot", None)
+        if not callable(builder):
+            raise ValidationError(
+                code="INSERTION_PHASE_DOMAIN_CONSTRUCTION_UNAVAILABLE",
+                message="The Network cannot resolve the existing physical conductor construction.",
+                details={},
+            )
+        try:
+            snapshot = builder()
+            nodes = tuple(getattr(snapshot, "nodes", ()))
+        except Exception as exc:
+            raise ValidationError(
+                code="INSERTION_PHASE_DOMAIN_CONSTRUCTION_UNAVAILABLE",
+                message="The existing network cannot provide a valid phase-domain conductor snapshot for switching-equipment insertion.",
+                details={"reason": str(exc)},
+            ) from exc
+
+        supported_roles = {"A", "B", "C", "N"}
+        roles_by_endpoint: list[set[str]] = []
+        for endpoint in (endpoint_a, endpoint_b):
+            roles = {
+                str(getattr(node, "conductor_role", "")).strip().upper()
+                for node in nodes
+                if getattr(node, "topology_reference", None) == endpoint
+                and str(getattr(node, "conductor_role", "")).strip().upper()
+                in supported_roles
+            }
+            roles_by_endpoint.append(roles)
+        roles_a, roles_b = roles_by_endpoint
+        if not roles_a or not roles_b:
+            raise ValidationError(
+                code="INSERTION_PHASE_DOMAIN_CONDUCTORS_UNRESOLVED",
+                message="Both ends of the selected wire must resolve to explicit physical conductor roles before inserting a Breaker or Disconnector.",
+                details={
+                    "endpoint_a_roles": tuple(sorted(roles_a)),
+                    "endpoint_b_roles": tuple(sorted(roles_b)),
+                },
+            )
+        if roles_a != roles_b:
+            raise ValidationError(
+                code="INSERTION_PHASE_DOMAIN_CONDUCTOR_ROLES_MISMATCH",
+                message="The selected wire endpoints carry different physical conductor roles; switching equipment cannot be inserted across the mismatch.",
+                details={
+                    "endpoint_a_roles": tuple(sorted(roles_a)),
+                    "endpoint_b_roles": tuple(sorted(roles_b)),
+                },
+            )
+        role_order = ("A", "B", "C", "N")
+        return tuple(role for role in role_order if role in roles_a)
+
+    @staticmethod
     def _validate_creation_parameters(
         *,
         equipment_type: str,
@@ -900,6 +1020,30 @@ class ElectricalInsertionService:
         for field in boolean_fields:
             if field in parameters and type(parameters[field]) is not bool:
                 invalid_values[field] = "must be a boolean"
+        if equipment_type == "breaker" and "phase_domain_pole_states" in parameters:
+            pole_states = parameters["phase_domain_pole_states"]
+            if not isinstance(pole_states, Mapping) or not pole_states:
+                invalid_values["phase_domain_pole_states"] = "must be a non-empty conductor-role-to-boolean mapping"
+            elif any(
+                not isinstance(role, str)
+                or role.strip().upper() not in {"A", "B", "C", "N"}
+                or type(state) is not bool
+                for role, state in pole_states.items()
+            ):
+                invalid_values["phase_domain_pole_states"] = "must map A/B/C/N conductor roles to booleans"
+        if equipment_type == "disconnector" and "phase_domain_conductor_roles" in parameters:
+            roles = parameters["phase_domain_conductor_roles"]
+            if (
+                not isinstance(roles, (tuple, list))
+                or not roles
+                or any(
+                    not isinstance(role, str)
+                    or role.strip().upper() not in {"A", "B", "C", "N"}
+                    for role in roles
+                )
+                or len({str(role).strip().upper() for role in roles}) != len(roles)
+            ):
+                invalid_values["phase_domain_conductor_roles"] = "must contain unique A/B/C/N conductor roles"
 
         for field in numeric_fields.intersection(parameters):
             value = parameters[field]
