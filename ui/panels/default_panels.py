@@ -878,14 +878,23 @@ class PropertiesPanelWidget(QWidget):
             control.setObjectName(f"BranchReplacement_{key}")
             controls[key] = control
             layout.addRow(label, control)
+        clear_inventory = QCheckBox(
+            "Clear inherited physical conductor inventory (explicit; use only when replacing that construction)",
+            self,
+        )
+        clear_inventory.setChecked(False)
+        layout.addRow(clear_inventory)
         apply_button = QPushButton(f"Commit Replacement to {target_type.title()}", self)
         apply_button.setObjectName("SLDBranchReplacementCommit")
         apply_button.setProperty("role", "primaryAction")
         apply_button.clicked.connect(
             lambda _checked=False, identity=connection.connection_id, replacement=target_type,
-                   values=controls: self._apply_sld_branch_replacement(
+                   values=controls, clear=clear_inventory: self._apply_sld_branch_replacement(
                        controller, identity, replacement,
-                       {key: control.value() for key, control in values.items()},
+                       {
+                           **{key: control.value() for key, control in values.items()},
+                           "clear_conductor_system": clear.isChecked(),
+                       },
                    )
         )
         layout.addRow(apply_button)
@@ -900,7 +909,10 @@ class PropertiesPanelWidget(QWidget):
         parameters: Mapping[str, float],
     ) -> None:
         try:
-            missing = tuple(key for key, value in parameters.items() if float(value) <= 0.0)
+            missing = tuple(
+                key for key, value in parameters.items()
+                if not isinstance(value, bool) and float(value) <= 0.0
+            )
             if missing:
                 raise ValueError(
                     "Enter positive engineering values before committing: " + ", ".join(missing)
