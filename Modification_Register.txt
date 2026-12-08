@@ -13856,3 +13856,5 @@ Boundaries:
 - Added regression source covering provenance propagation and confirming direct comparisons do not manufacture revision ancestry.
 - Fast-forward ancestry remains valid: the merge base may equal one selected head; only the two selected parent heads must be distinct.
 - Verification not executed: tests, imports, application startup, package round-trip, Qt acceptance, and CI remain outstanding.
+
+- Strengthened activation integrity: lifecycle rebuilds the revision DAG from the active persisted archive, recomputes the selected-head comparison and explicit conflict decisions, and rejects a candidate whose merge base or resolved payload differs. This prevents forged/stale external graphs from being used to activate a merge under valid-looking revision IDs.
