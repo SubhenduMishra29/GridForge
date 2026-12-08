@@ -12756,3 +12756,43 @@ Verification boundary:
   save/reopen acceptance was executed.
 - Issue #774 remains open for full inline insertion lifecycle acceptance.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — PT/CVT voltage measurement follows both primary leads
+Date: 2026-12-08
+Issue: #774 (PT/CVT measurement conversion subproblem)
+Repository: SubhenduMishra29/GridForge
+
+Correction:
+- PT/CVT measurement generation now resolves the authoritative two-lead
+  primary association and computes the primary phase-to-phase voltage from
+  both primary Bus phasors, including each Bus voltage base and positive-
+  sequence phase displacement. It no longer treats one selected Bus
+  magnitude as the complete PT/CVT primary voltage.
+- The selected prepared terminal/Bus must belong to the corresponding primary
+  topology component; both primary leads must resolve to Core Buses.
+- Phase-to-neutral voltage is rejected because the positive-sequence Power
+  Flow/short-circuit result contracts do not provide a physical neutral
+  potential. Channel phase and V/kV units must match the authoritative
+  primary pair.
+- Power Flow result success, Bus ordering and available snapshot identity are
+  checked before conversion; short-circuit conversion requires complete
+  sequence voltages and a matching topology revision.
+- Added PT/CVT protection-scenario voltage conversion with canonical primary
+  topology, secondary terminal pair, phase, ratio, result provenance and
+  channel unit validation. Live measurement channels are not mutated by
+  protection-scenario sampling.
+- Added regression source for PT/CVT primary topology, phase phasor conversion,
+  secondary pairing, post-fault sequence conversion, unit conversion and
+  protection-scenario voltage samples.
+- Updated protection scenario evaluation to validate current and voltage
+  measurement bindings against the configured relay input contract.
+
+Verification boundary:
+- Source and regression-test diff reviewed against current authoritative main.
+- No tests, imports, compilation, CI, solver, protection scenario execution,
+  GUI, undo/redo or save/reopen acceptance was executed.
+- Issue #774 remains open for CT/PT/CVT placement and full instrumentation
+  lifecycle acceptance.
+======================================================================
