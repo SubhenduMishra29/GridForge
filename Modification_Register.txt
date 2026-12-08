@@ -12788,9 +12788,9 @@ Ported correction:
   across all scopes in the same project activation.
 - Redo verifies the captured project/document/activation scope before
   re-executing the original command.
-- Successful new/open/close/discard project activation transitions purge all
-  records from the retired project activation; failed or cancelled transitions
-  preserve the previous activation's history.
+- Project replacement/discard already passes through the canonical lifecycle
+  transition coordinator, which clears CommandHistory only after activation
+  commits; failed/cancelled transitions preserve the prior history.
 - History scope is resolved before handler execution/transaction commit, so a
   missing or stale document identity cannot be discovered after Core mutation.
 - Closing an SLD document purges its scoped undo/redo records and any mixed
