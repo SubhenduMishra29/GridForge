@@ -152,9 +152,6 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> None:
     startup_splash = resources.get("startup_splash")
     if isinstance(startup_splash, StartupSplash):
         _invoke_cleanup(startup_splash.close, errors, context="StartupSplash.close")
-    application = resources.get("application")
-    if isinstance(application, Application):
-        _invoke_cleanup(application.shutdown, errors, context="Application.shutdown")
     motor_dynamics_dashboard = resources.get("motor_dynamics_dashboard")
     if isinstance(motor_dynamics_dashboard, MotorTelemetryDashboardWidget):
         _invoke_cleanup(motor_dynamics_dashboard.close, errors, context="MotorTelemetryDashboardWidget.close")
@@ -164,6 +161,11 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> None:
     engineering_plugin_host = resources.get("engineering_plugin_host")
     if isinstance(engineering_plugin_host, EngineeringPluginHost):
         _invoke_cleanup(engineering_plugin_host.shutdown_all, errors, context="EngineeringPluginHost.shutdown_all")
+    # Plugin teardown unregisters study handlers and event-bus callbacks from
+    # Application-owned services. Keep those services alive until plugins release.
+    application = resources.get("application")
+    if isinstance(application, Application):
+        _invoke_cleanup(application.shutdown, errors, context="Application.shutdown")
     logger = logging.getLogger(__name__)
     for context, error in errors:
         try:
@@ -191,14 +193,17 @@ def _shutdown_components(*, ui_lifecycle: UILifecycle, workspace_controller: Wor
     _invoke_cleanup(ui_lifecycle.close, errors, context="UILifecycle.close")
     if not ui_lifecycle.closed:
         _invoke_cleanup(workspace_controller.close, errors, context="WorkspaceController.close")
-    if application is not None:
-        _invoke_cleanup(application.shutdown, errors, context="Application.shutdown")
     # UI subscribers are closed before their headless engineering publishers.
     if motor_dynamics_dashboard is not None:
         _invoke_cleanup(motor_dynamics_dashboard.close, errors, context="MotorTelemetryDashboardWidget.close")
     _invoke_cleanup(plugin_manager.shutdown_all, errors, context="PluginManager.shutdown_all")
     if engineering_plugin_host is not None:
         _invoke_cleanup(engineering_plugin_host.shutdown_all, errors, context="EngineeringPluginHost.shutdown_all")
+    # Engineering plugin shutdown unregisters callbacks and study handlers
+    # from Application-owned services; stop executors only after those owners
+    # have released their registrations.
+    if application is not None:
+        _invoke_cleanup(application.shutdown, errors, context="Application.shutdown")
     if errors:
         raise BaseExceptionGroup(
             "One or more application shell resources failed to dispose.",
