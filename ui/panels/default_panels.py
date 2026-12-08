@@ -906,7 +906,7 @@ class PropertiesPanelWidget(QWidget):
 
     def _apply_sld_branch_replacement(
         self, controller: Any, connection_id: str, replacement_type: str,
-        parameters: Mapping[str, float],
+        parameters: Mapping[str, Any],
     ) -> None:
         try:
             missing = tuple(
