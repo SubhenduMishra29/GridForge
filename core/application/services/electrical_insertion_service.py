@@ -314,11 +314,18 @@ class ElectricalInsertionService:
                 endpoint_a=endpoint_a,
                 endpoint_b=endpoint_b,
             )
-            parameters = self._apply_switching_conductor_construction(
-                equipment_type=equipment_type,
-                parameters=parameters,
-                conductor_roles=conductor_roles,
-            )
+            if existing_equipment:
+                self._validate_existing_switching_conductor_construction(
+                    equipment=existing,
+                    equipment_type=equipment_type,
+                    conductor_roles=conductor_roles,
+                )
+            else:
+                parameters = self._apply_switching_conductor_construction(
+                    equipment_type=equipment_type,
+                    parameters=parameters,
+                    conductor_roles=conductor_roles,
+                )
             self._validate_creation_parameters(
                 equipment_type=equipment_type,
                 equipment_id=equipment_id,
@@ -877,13 +884,54 @@ class ElectricalInsertionService:
         return arrangement
 
     @staticmethod
+    def _validate_existing_switching_conductor_construction(
+        *,
+        equipment: Any,
+        equipment_type: str,
+        conductor_roles: tuple[str, ...],
+    ) -> None:
+        """Preserve existing equipment state while requiring compatible poles."""
+        required = set(conductor_roles)
+        if equipment_type == "breaker":
+            raw = getattr(equipment, "phase_domain_pole_states", None)
+            supplied = (
+                {
+                    str(role).strip().upper()
+                    for role in raw
+                }
+                if isinstance(raw, Mapping)
+                else set()
+            )
+        elif equipment_type == "disconnector":
+            raw = getattr(equipment, "phase_domain_conductor_roles", None)
+            supplied = (
+                {str(role).strip().upper() for role in raw}
+                if isinstance(raw, (tuple, list))
+                else set()
+            )
+        else:
+            raise ValueError(
+                f"Unsupported switching insertion equipment type: {equipment_type!r}."
+            )
+        if supplied != required:
+            raise ValidationError(
+                code="INSERTION_EXISTING_SWITCHING_CONSTRUCTION_MISMATCH",
+                message="Existing switching equipment must carry exactly the physical conductor roles at the selected wire endpoints; its operating state will not be overwritten.",
+                details={
+                    "equipment_id": getattr(equipment, "id", None),
+                    "required_roles": conductor_roles,
+                    "supplied_roles": tuple(sorted(supplied)),
+                },
+            )
+
+    @staticmethod
     def _apply_switching_conductor_construction(
         *,
         equipment_type: str,
         parameters: Mapping[str, Any],
         conductor_roles: tuple[str, ...],
     ) -> dict[str, Any]:
-        """Bind initial switching state to the exact conductor roles at insertion."""
+        """Bind physical pole construction to the exact conductor roles at insertion."""
         updated = dict(parameters)
         required_roles = set(conductor_roles)
         if not required_roles or not required_roles.issubset({"A", "B", "C", "N"}):
@@ -895,9 +943,11 @@ class ElectricalInsertionService:
         if equipment_type == "breaker":
             pole_states = updated.get("phase_domain_pole_states")
             if pole_states is None:
-                initial_closed = updated.get("closed", True)
+                # The global closed flag remains the initial operating state.
+                # Per-pole True values establish the physical pole inventory;
+                # the topology builder combines both authorities.
                 updated["phase_domain_pole_states"] = {
-                    role: initial_closed for role in conductor_roles
+                    role: True for role in conductor_roles
                 }
             else:
                 normalized = {
