@@ -12463,3 +12463,26 @@ Verification boundary:
 - Runtime behavior for in-flight commit shutdown and local Windows acceptance
   remains pending.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Startup-failure teardown dependency ordering
+Date: 2026-12-08
+Repository: SubhenduMishra29/GridForge
+
+Correction:
+- Startup-failure cleanup now closes UILifecycle and the WorkspaceController
+  before disposing SLDController.
+- This lets workspace teardown deactivate/unregister the SLD editor and release
+  CanvasComposition consumers while their canonical SLD controller is still
+  alive.
+- MainWindow hide/deleteLater is deferred until editor and workspace teardown
+  has completed; splash closure follows shell teardown.
+- Existing best-effort cleanup aggregation and fallback workspace cleanup are
+  preserved.
+
+Verification boundary:
+- Source-level dependency/order review only.
+- No tests, imports, startup verifier, CI or Qt runtime were executed.
+- Local Windows startup-failure and normal shutdown acceptance remain pending.
+======================================================================
