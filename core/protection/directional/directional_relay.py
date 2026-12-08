@@ -606,10 +606,15 @@ class DirectionalRelay(RelayBase):
             reference_difference
         )
 
+        reverse_reference_difference = self.normalize_angle(
+            reference_difference - 180.0
+        )
         if abs(reference_difference) <= self.tolerance:
             direction = "FORWARD"
-        else:
+        elif abs(reverse_reference_difference) <= self.tolerance:
             direction = "REVERSE"
+        else:
+            direction = "INDETERMINATE"
 
         self._direction = direction
 
