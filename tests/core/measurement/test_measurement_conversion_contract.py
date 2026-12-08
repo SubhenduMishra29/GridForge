@@ -46,10 +46,24 @@ def _current_channel() -> MeasurementChannel:
 
 
 def _voltage_channel(source) -> MeasurementChannel:
+    equipment_type = (
+        EquipmentType.PT
+        if isinstance(source, PT)
+        else EquipmentType.CAPACITIVEVOLTAGETRANSFORMER
+    )
+    terminal_a = "secondary_a" if equipment_type is EquipmentType.PT else "X1"
+    terminal_b = "secondary_b" if equipment_type is EquipmentType.PT else "X2"
     return MeasurementChannel(
         id="CH-V",
         signal_type=MeasurementSignalType.VOLTAGE,
-        phase=MeasurementPhase.A,
+        source=source,
+        source_terminal=EndpointReference.terminal(
+            equipment_type=equipment_type, equipment_id=source.id, terminal_role=terminal_a
+        ),
+        secondary_terminal=EndpointReference.terminal(
+            equipment_type=equipment_type, equipment_id=source.id, terminal_role=terminal_b
+        ),
+        phase=MeasurementPhase.AB,
         unit="V",
     )
 
