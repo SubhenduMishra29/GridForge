@@ -13,6 +13,7 @@ from core.persistence.migration import AmbiguousElectricalDataError, LegacyElect
 from core.persistence.project_history import ProjectHistoryArchive
 from core.application.project_merge import ProjectMergeComparison
 from core.application.project_merge_validation import ProjectMergeCandidateValidator
+from core.application.project_merge_history import ProjectMergeRevisionGraph
 
 
 def test_project_round_trip_preserves_transformer_basis_and_identity(tmp_path):
@@ -174,13 +175,15 @@ def test_resolved_merge_candidate_passes_detached_persistence_and_core_validatio
     assert archive is not None
     canonical_snapshot = archive.snapshot_for(archive.head_revision_id)
 
-    preview = ProjectMergeComparison.compare(
-        canonical_snapshot,
-        canonical_snapshot,
-        canonical_snapshot,
-    )
-    assert preview.ready
-    resolved = ProjectMergeComparison.resolve(preview, ())
+    root_revision_id = archive.head_revision_id
+    baseline_archive = archive.append(canonical_snapshot, (root_revision_id,))
+    baseline_revision_id = baseline_archive.head_revision_id
+    branch_archive = baseline_archive.append(canonical_snapshot, (root_revision_id,))
+    incoming_revision_id = branch_archive.head_revision_id
+    graph = ProjectMergeRevisionGraph.from_archive(branch_archive)
+    head_preview = graph.compare_heads(baseline_revision_id, incoming_revision_id)
+    assert head_preview.comparison.ready
+    resolved = ProjectMergeComparison.resolve(head_preview.comparison, ())
     validated = ProjectMergeCandidateValidator.validate(resolved)
 
     assert validated.project_id == context.project_id
