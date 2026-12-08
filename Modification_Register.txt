@@ -1,3 +1,21 @@
+GridForge V2 — PT/CVT protection voltage unit normalization
+Date: 2026-12-08
+Issue: #774 / #1384
+
+- Protection input contracts now accept configured PT/CVT voltage channels in V
+  or kV while retaining volts as the canonical internal relay-input unit.
+- Added one shared normalization function for live MeasurementChannel samples
+  and detached Protection Study scenario samples; kV is converted to V before
+  channel scale/polarity and relay input validation.
+- Live sample coherence checks continue comparing the original raw channel
+  value, while immutable evaluation snapshots carry the normalized value.
+- Added regression source for V/kV equivalence, current-unit preservation and
+  rejection of unsupported unit combinations.
+- Tests, ProtectionRuntime execution and GUI/project lifecycle acceptance not
+  run; no CI triggered.
+
+======================================================================
+
 GridForge V2 — PT/CVT explicit Bus attachment snapping
 Date: 2026-12-08
 Issue: #1384
@@ -12983,3 +13001,36 @@ Verification boundary:
   protection study and end-to-end physical wiring acceptance.
 ======================================================================
 
+======================================================================
+GridForge V2 — Reconciled PT/CVT voltage measurement and Protection Study path
+Date: 2026-12-08
+Repository: SubhenduMishra29/GridForge
+Branch: reconcile/1558-pt-cvt-measurement-current-main
+Issue: #774
+Reconciles intended functional changes from stale draft PR #1558 onto current main.
+
+Implementation:
+- Require authoritative Core Network topology for Power Flow PT/CVT voltage conversion.
+- Verify the selected primary terminal and measured Bus belong to the same resolved primary topology component.
+- Verify the configured PT/CVT secondary channel pair in polarity order.
+- Add post-fault phase-to-phase PT/CVT conversion from complete sequence Bus-voltage results using explicit A/B/C conductor roles and authoritative Bus voltage bases.
+- Reject incomplete sequence results, unsupported fault types, non-finite phasors/bases, and phase-to-neutral arrangements without a physical neutral potential.
+- Add a detached PT/CVT Protection Study adapter that preserves the configured external measurement endpoint, primary component, phase pair, physical ratio, unit, project, activation and topology provenance.
+- Route voltage bindings through the PT/CVT adapter while retaining existing CT, neutral-CT and CBCT current routes.
+- Validate voltage sample identity, secondary polarity, primary component membership, active canonical instrument, ratio and provenance before RelayInput snapshot assembly.
+- Support real scalar voltage samples in V or kV without mutating the live MeasurementChannel during detached scenario conversion.
+
+Verification boundary:
+- Ported functional source and focused regression source onto a fresh branch from current main; files fetched back after writes.
+- Static reconciliation only. No tests, imports, CI, solver execution, Protection Study runtime, GUI, or save/reopen acceptance run.
+- Sequence-domain PT/CVT conversion requires both primary leads to resolve directly to Core Buses and complete sequence Bus-voltage coverage. Phase-domain and phase-to-neutral paths remain explicitly unsupported.
+- #774 remains OPEN; no merge or runtime acceptance claimed.
+======================================================================
+
+
+### Unit-contract refinement — PT/CVT voltage
+- Power Flow PT/CVT measurement now returns the configured engineering unit (V or kV) rather than always returning volts.
+- Detached Protection Study PT/CVT samples normalize unit labels to canonical V/kV while preserving the numeric conversion.
+- Application sample validation compares engineering units case-insensitively/canonically.
+- Added regression source for kV Power Flow output and V/kV/KV Protection Study sample output.
+- Static source update only; focused tests remain unexecuted.
