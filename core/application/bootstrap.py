@@ -1220,7 +1220,7 @@ def create_application(
 
     def save_project(
         context, active_network, presentation, path,
-        presentation_collection=None, protection_snapshot=None, project_history=None,
+        presentation_collection=None, protection_snapshot=None, project_history=None, project_history_archive=None,
     ):
         return persistence.save(
             context,
@@ -1244,6 +1244,7 @@ def create_application(
                 else getattr(application, "protection_presentation", None)
             ),
             project_history=project_history,
+            project_history_archive=project_history_archive,
         )
 
     def new_network() -> Network:
