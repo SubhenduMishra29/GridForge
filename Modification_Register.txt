@@ -12775,6 +12775,8 @@ Ported correction:
   mutations invalidate redo across all scopes in the same project activation.
 - Redo verifies the captured project/document/activation scope before
   re-executing the original command.
+- History scope is resolved before handler execution/transaction commit, so a
+  missing or stale document identity cannot be discovered after Core mutation.
 - Closing an SLD document purges its scoped undo/redo records and captured
   inverse closures.
 - Application and Controller expose explicit project-scoped Undo/Redo APIs.
