@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Callable, Mapping
 from uuid import uuid4
 
@@ -402,7 +402,7 @@ class ProjectLifecycleService:
             )
         if validated_candidate.project_id != self._context.project_id:
             raise ValueError("Validated merge candidate belongs to a different project.")
-        if validated_candidate.schema_version != archive.head.schema_version:
+        if validated_candidate.schema_version != validated_candidate.snapshot.get("schema"):
             raise ValueError("Validated merge candidate schema does not match the active history schema.")
 
         merged_archive = archive.append(
