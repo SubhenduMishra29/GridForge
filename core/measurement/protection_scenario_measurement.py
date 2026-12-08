@@ -343,7 +343,8 @@ class ProtectionScenarioMeasurementAdapter:
         }
         basis_id = (
             f"PT_CVT_SECONDARY_{output_unit}:{instrument.id}:{channel.id}:"
-            f"{ratio:.12g}:{phase_designation}:S{channel_scale:.12g}:P{channel_polarity:+.0f}"
+            f"{ratio:.12g}:{phase_designation}:S{channel_scale:.12g}:"
+            f"P{channel_polarity:+.0f}:I{provenance['instrument_polarity']}"
         )
         return ProtectionScenarioMeasurementSample(
             scenario_id=scenario_id,
