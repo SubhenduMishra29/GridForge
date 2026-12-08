@@ -775,8 +775,8 @@ class MeasurementGeneration:
             raise ValueError(
                 f"Prepared Power Flow must declare a voltage base for bus {bus_id!r}."
             ) from exc
-        if voltage_kv <= 0.0:
-            raise ValueError("Bus voltage base must be positive.")
+        if not isfinite(voltage_kv) or voltage_kv <= 0.0:
+            raise ValueError("Bus voltage base must be positive and finite.")
         return voltage_kv
 
     @staticmethod
@@ -823,8 +823,8 @@ class MeasurementGeneration:
             ratio = float(getattr(source, attribute))
         except (AttributeError, TypeError, ValueError) as exc:
             raise TypeError(f"Authoritative physical source must expose {attribute!r}.") from exc
-        if ratio <= 0.0:
-            raise ValueError(f"Authoritative physical source {attribute} must be positive.")
+        if not isfinite(ratio) or ratio <= 0.0:
+            raise ValueError(f"Authoritative physical source {attribute} must be positive and finite.")
         return ratio
 
     @staticmethod
