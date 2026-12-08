@@ -130,13 +130,24 @@ def test_project_package_persists_full_revision_snapshots_and_branch_heads(tmp_p
     baseline_revision_id = baseline_archive.head_revision_id
 
     incoming_context = ProjectContext("PROJECT-BRANCHES", "Incoming branch", None)
-    merged_archive = service.save(
+    incoming_archive = service.save(
         incoming_context,
         network,
         path=path,
         project_history=baseline_archive.head,
         project_history_archive=baseline_archive,
         history_parent_revision_ids=(root_revision_id,),
+    )
+    incoming_revision_id = incoming_archive.head_revision_id
+
+    merge_context = ProjectContext("PROJECT-BRANCHES", "Merged branch", None)
+    merged_archive = service.save(
+        merge_context,
+        network,
+        path=path,
+        project_history=incoming_archive.head,
+        project_history_archive=incoming_archive,
+        history_parent_revision_ids=(baseline_revision_id, incoming_revision_id),
     )
     restored = service.load(path).project_history_archive
 
@@ -145,7 +156,8 @@ def test_project_package_persists_full_revision_snapshots_and_branch_heads(tmp_p
     assert {item.record.revision_id for item in restored.revisions} == {
         root_revision_id,
         baseline_revision_id,
+        incoming_revision_id,
         merged_archive.head_revision_id,
     }
-    assert restored.head.parent_revision_ids == (root_revision_id,)
+    assert set(restored.head.parent_revision_ids) == {baseline_revision_id, incoming_revision_id}
     assert restored.snapshot_for(baseline_revision_id)["project"]["name"] == "Baseline branch"
