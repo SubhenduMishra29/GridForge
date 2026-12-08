@@ -12511,3 +12511,23 @@ Verification boundary:
 - No imports, startup verifier, CI or Qt runtime were run.
 - Local Windows lifecycle acceptance remains pending.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Recovery old-shell SLD teardown ordering
+Date: 2026-12-08
+Repository: SubhenduMishra29/GridForge
+
+Correction:
+- Recovery now retains the old SLDController while the old UILifecycle and
+  WorkspaceController tear down the old editor and release canvas consumers.
+- Old SLDController disposal runs after old-shell shutdown has been attempted.
+- Controller disposal is independently guarded so it still runs when another
+  old-shell resource reports a shutdown failure.
+- MainWindow deletion remains after old-shell lifecycle/resource teardown.
+
+Verification boundary:
+- Source-level recovery/teardown ordering review only.
+- No tests, imports, startup verifier, CI or Qt runtime were executed.
+- Local Windows recovery acceptance remains pending.
+======================================================================
