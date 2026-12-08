@@ -23,7 +23,7 @@ import time
 import tracemalloc
 from ctypes import wintypes
 
-from ui.core.qt import QApplication, QGraphicsScene, QGraphicsView, QPointF, QTransform, qVersion
+from ui.core.qt import QApplication, QGraphicsScene, QGraphicsView, QPointF, QRectF, QTransform, qVersion
 from ui.core.snap_system import SnapSystem
 from ui.items.bus_item import BusItem
 
@@ -98,7 +98,7 @@ def _run_workload(count: int, query_count: int, zoom: float) -> dict[str, object
     scene = QGraphicsScene()
     view = QGraphicsView(scene)
     view.setFixedSize(1280, 800)
-    view.setSceneRect(-1000.0, -1000.0, 100000.0, 100000.0)
+    view.setSceneRect(QRectF(-1000.0, -1000.0, 100000.0, 100000.0))
     view.setTransform(QTransform.fromScale(zoom, zoom))
 
     snap = SnapSystem(scene=scene, tolerance=10.0)
@@ -227,6 +227,11 @@ def main() -> int:
             "Indexed production SnapSystem.snap compared with a deterministic "
             "full registry scan of the same BusItem attachment candidates. "
             "This is a snap microbenchmark, not a full SLD render benchmark."
+        ),
+        "memory_note": (
+            "Python heap peak is per workload. Process RSS peak is a process-lifetime "
+            "high-water mark and is cumulative across workloads in this invocation; "
+            "run one item count per process for an isolated peak-RSS measurement."
         ),
         "workloads": [
             _run_workload(count, args.queries, args.zoom) for count in counts
