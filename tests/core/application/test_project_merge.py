@@ -6,6 +6,7 @@ from core.application.project_merge import (
     ProjectMergeComparison,
     ProjectMergeConflictKind,
 )
+from core.persistence.project_history import ProjectHistoryArchive
 from core.application.project_merge_history import (
     ProjectMergeRevisionGraph,
     ProjectMergeRevisionNode,
@@ -307,3 +308,25 @@ def test_explicit_resolution_can_select_collection_order_as_a_whole():
     assert [item["id"] for item in resolved.candidate["network"]["elements"]] == [
         "LINE-2", "LINE-1", "LINE-3"
     ]
+
+
+def test_persisted_history_archive_reconstructs_mergeable_branch_graph():
+    ancestor = _snapshot([_element("LINE-1")])
+    archive = ProjectHistoryArchive.create_root(ancestor)
+
+    baseline = _snapshot([_element("LINE-1"), _element("BAT-1", "BATTERY")])
+    archive = archive.append(baseline, (archive.head_revision_id,))
+    baseline_revision_id = archive.head_revision_id
+
+    incoming = _snapshot([_element("LINE-1"), _element("BUS-2", "BUS")])
+    archive = archive.append(incoming, (archive.revisions[0].record.revision_id,))
+    incoming_revision_id = archive.head_revision_id
+
+    graph = ProjectMergeRevisionGraph.from_archive(
+        ProjectHistoryArchive.from_dict(archive.to_dict())
+    )
+    preview = graph.compare_heads(baseline_revision_id, incoming_revision_id)
+
+    assert preview.merge_base_revision_id == archive.revisions[0].record.revision_id
+    assert preview.comparison.ready
+    assert len(preview.comparison.candidate["network"]["elements"]) == 3
