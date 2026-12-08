@@ -763,7 +763,6 @@ def _build_application_impl(
 
             validated = ProjectMergeCandidateValidator.validate(resolved_candidate)
             gridforge_application.activate_project_merge(validated)
-            _refresh_status()
 
         ProjectMergeHeadSelectionDialog(
             application=gridforge_application,
