@@ -22,7 +22,7 @@ from plugins.motor_dynamics.plugin import MotorDynamicsPlugin
 from plugins.motor_dynamics.dashboard import MotorTelemetryDashboardWidget
 from core.network.network import Network
 
-from ui.canvas.canvas_composition import CanvasComposer, ReadOnlySLDViewport
+from ui.canvas.canvas_composition import CanvasComposer, CanvasComposition, ReadOnlySLDViewport
 from ui.control.control_surface_host import ControlSurfaceHost
 from ui.control.control_workspace import ControlWorkspace
 from ui.protection.protection_workspace import ProtectionWorkspace
@@ -137,9 +137,22 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> None:
         if isinstance(workspace_controller, WorkspaceController):
             _invoke_cleanup(workspace_controller.close, errors, context="WorkspaceController.close")
 
-    # The workspace lifecycle unregisters/deactivates the SLD editor and its
-    # CanvasComposition. Dispose the SLD controller only after those consumers
-    # have released their document and interaction bindings.
+    # The workspace lifecycle normally unregisters the SLD editor and
+    # disposes its CanvasComposition. Startup can fail after canvas composition
+    # succeeds but before that lifecycle/editor ownership is fully installed;
+    # in that case the registered composition still needs an explicit release.
+    # CanvasComposition.dispose() is idempotent, so this is also a safe fallback
+    # after a successful editor-host teardown.
+    canvas_composition = resources.get("canvas_composition")
+    if isinstance(canvas_composition, CanvasComposition):
+        _invoke_cleanup(
+            canvas_composition.dispose,
+            errors,
+            context="CanvasComposition.dispose",
+        )
+
+    # Dispose the SLD controller only after the canvas/editor consumers have
+    # released their document and interaction bindings.
     sld_controller = resources.get("sld_controller")
     if isinstance(sld_controller, SLDController):
         _invoke_cleanup(sld_controller.dispose, errors, context="SLDController.dispose")
