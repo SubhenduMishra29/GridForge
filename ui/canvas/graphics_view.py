@@ -37,6 +37,7 @@ from core.application.services.insertion_contract import INSERTION_CONTRACTS
 
 import math
 from collections import deque
+from collections.abc import Mapping
 from dataclasses import replace
 from time import perf_counter
 from typing import Any, Optional
@@ -448,8 +449,13 @@ class GraphicsView(QGraphicsView):
         reader = getattr(application, "read_draft_network", None)
         if not callable(reader):
             return None
-        snapshot = reader(document_id=document_id)
-        if not isinstance(snapshot, dict):
+        try:
+            snapshot = reader(document_id=document_id)
+        except (RuntimeError, TypeError, ValueError):
+            # A document switch can race selection refresh. Treat that as a
+            # stale selection, not as an exception escaping the Qt event path.
+            return None
+        if not isinstance(snapshot, Mapping):
             return None
         equipment = next((item for item in snapshot.get("equipment", ())
                           if isinstance(item, dict) and str(item.get("draft_id", "")) == draft_id), None)
@@ -470,7 +476,11 @@ class GraphicsView(QGraphicsView):
         if resolved is None:
             return False
         draft_id, equipment, _item = resolved
-        presentation = dict(equipment.get("presentation", {}))
+        raw_presentation = equipment.get("presentation", {})
+        if not isinstance(raw_presentation, Mapping):
+            self.controller.show_status_message("Draft equipment rotation rejected: invalid presentation data.")
+            return False
+        presentation = dict(raw_presentation)
         raw_rotation = presentation.get("rotation", presentation.get("orientation", 0.0))
         if isinstance(raw_rotation, bool) or not isinstance(raw_rotation, (int, float)):
             self.controller.show_status_message("Draft equipment rotation rejected: invalid current orientation.")
