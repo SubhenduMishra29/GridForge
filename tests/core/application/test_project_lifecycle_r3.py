@@ -10,6 +10,7 @@ from core.application.services.sld_service import SLDService
 from core.model.bus import Bus
 from core.network import Network
 from core.persistence.project_persistence import ProjectPersistenceError, ProjectPersistenceService
+from core.persistence.project_history import ProjectHistoryArchive
 from ui.sld.sld_document import SLDDocument
 
 
@@ -192,3 +193,53 @@ def test_project_merge_revision_remains_dirty_until_successful_save():
     revisions.mark_persisted()
 
     assert revisions.is_dirty is False
+
+
+def test_application_merge_preview_uses_exact_active_archive_revision_heads():
+    application = create_application(_network())
+    project_id = application.project_lifecycle.context.project_id
+
+    def snapshot(name: str, equipment_id: str | None = None) -> dict:
+        elements = []
+        if equipment_id is not None:
+            elements.append({
+                "type": "BUS",
+                "id": equipment_id,
+                "state": {"nominal_voltage_kv": 33.0},
+            })
+        return {
+            "schema": 12,
+            "project": {"project_id": project_id, "name": name},
+            "network": {
+                "schema": 1,
+                "elements": elements,
+                "connectivity": {
+                    "schema": 1,
+                    "junctions": [],
+                    "simple_wires": [],
+                },
+            },
+            "presentations": {"documents": []},
+        }
+
+    archive = ProjectHistoryArchive.create_root(snapshot("Ancestor"))
+    root_id = archive.head_revision_id
+    archive = archive.append(snapshot("Baseline", "BUS-BASE"), (root_id,))
+    baseline_id = archive.head_revision_id
+    archive = archive.append(snapshot("Incoming", "BUS-IN"), (root_id,))
+    incoming_id = archive.head_revision_id
+    application.project_lifecycle._project_history_archive = archive
+
+    records = application.project_merge_revision_records
+    preview = application.preview_project_merge(baseline_id, incoming_id)
+
+    assert {record.revision_id for record in records} == {
+        root_id, baseline_id, incoming_id
+    }
+    assert preview.baseline_revision_id == baseline_id
+    assert preview.incoming_revision_id == incoming_id
+    assert preview.merge_base_revision_id == root_id
+    assert preview.comparison.ready
+    assert {
+        item["id"] for item in preview.comparison.candidate["network"]["elements"]
+    } == {"BUS-BASE", "BUS-IN"}
