@@ -423,16 +423,15 @@ class ModelPlacementTool(ToolBase):
             orientation = float(draft.orientation)
             if not math.isfinite(orientation):
                 return False
-            return bool(
-                begin(
-                    draft.equipment_type,
-                    creation_parameters=parameters,
-                    orientation=orientation,
-                    equipment_id=None,
-                    initial_event=event,
-                    connection_id=connection_id if is_branch_replacement else None,
-                )
-            )
+            begin_arguments = {
+                "creation_parameters": parameters,
+                "orientation": orientation,
+                "equipment_id": None,
+                "initial_event": event,
+            }
+            if is_branch_replacement:
+                begin_arguments["connection_id"] = connection_id
+            accepted = bool(begin(draft.equipment_type, **begin_arguments))
             if is_branch_replacement and not accepted:
                 self._report_feedback(
                     "BRANCH_REPLACEMENT_REJECTED: select one unambiguous Draft Simple Wire and retry."
