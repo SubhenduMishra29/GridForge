@@ -872,8 +872,9 @@ class PropertiesPanelWidget(QWidget):
         for key, label, minimum, maximum, decimals in fields:
             control = QDoubleSpinBox(self)
             control.setDecimals(decimals)
-            control.setRange(minimum, maximum)
-            control.setValue(1.0)
+            control.setRange(0.0, maximum)
+            control.setValue(0.0)
+            control.setSpecialValueText("Required")
             control.setObjectName(f"BranchReplacement_{key}")
             controls[key] = control
             layout.addRow(label, control)
@@ -899,6 +900,11 @@ class PropertiesPanelWidget(QWidget):
         parameters: Mapping[str, float],
     ) -> None:
         try:
+            missing = tuple(key for key, value in parameters.items() if float(value) <= 0.0)
+            if missing:
+                raise ValueError(
+                    "Enter positive engineering values before committing: " + ", ".join(missing)
+                )
             result = controller.replace_selected_branch_model(
                 connection_id=connection_id, replacement_type=replacement_type,
                 parameters=dict(parameters),
