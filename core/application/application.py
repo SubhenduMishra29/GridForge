@@ -3595,9 +3595,6 @@ class Application:
     def activate_project_merge(
         self,
         validated_candidate: Any,
-        *,
-        baseline_revision_id: str,
-        incoming_revision_id: str,
     ) -> ProjectContext:
         """Atomically activate a validated two-parent merge under the Application lock."""
         from .project_merge_validation import ValidatedProjectMergeCandidate
@@ -3612,11 +3609,7 @@ class Application:
                     raise RuntimeError("A project save is in progress; retry merge activation afterwards.")
             lifecycle = self.project_lifecycle
             context = self._run_project_transition(
-                lambda: lifecycle.activate_merge_candidate(
-                    validated_candidate,
-                    baseline_revision_id=baseline_revision_id,
-                    incoming_revision_id=incoming_revision_id,
-                ),
+                lambda: lifecycle.activate_merge_candidate(validated_candidate),
                 preserve_merge_dirty_state=True,
             )
             self._event_bus.publish(ProjectLoaded(metadata={
@@ -3625,9 +3618,10 @@ class Application:
                 "path": str(context.path) if context.path else None,
                 "operation": "merge",
                 "activation_generation": lifecycle.activation_generation,
+                "merge_base_revision_id": validated_candidate.merge_base_revision_id,
                 "merge_parent_revision_ids": (
-                    baseline_revision_id,
-                    incoming_revision_id,
+                    validated_candidate.baseline_revision_id,
+                    validated_candidate.incoming_revision_id,
                 ),
                 "semantic_scope": "APPLICATION_PROJECT_ACTIVATED",
                 "ui_workspace_ready": False,
