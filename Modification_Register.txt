@@ -13732,3 +13732,9 @@ Additional Save As ancestry correction:
 - Added regression source asserting a two-parent revision can be written to
   a new package path through the public Application Save As facade.
 - No tests or runtime were executed.
+
+Merge-preview immutable-snapshot compatibility correction:
+- The equal-baseline/incoming branch now uses the recursive thaw helper rather
+  than deepcopy() on MappingProxyType. This closes the remaining immutable
+  archive snapshot path that would fail when two merge heads contain identical
+  values. No runtime test was executed.
