@@ -332,3 +332,36 @@ def test_persisted_history_archive_reconstructs_mergeable_branch_graph():
     assert preview.merge_base_revision_id == archive.revisions[0].record.revision_id
     assert preview.comparison.ready
     assert len(preview.comparison.candidate["network"]["elements"]) == 3
+
+
+
+def test_resolved_candidate_retains_exact_revision_dag_provenance():
+    ancestor = _snapshot([_element("LINE-1")])
+    archive = ProjectHistoryArchive.create_root(ancestor)
+    root_id = archive.head_revision_id
+    baseline = _snapshot([_element("LINE-1"), _element("BAT-1", "BATTERY")])
+    archive = archive.append(baseline, (root_id,))
+    baseline_id = archive.head_revision_id
+    incoming = _snapshot([_element("LINE-1"), _element("BUS-2", "BUS")])
+    archive = archive.append(incoming, (root_id,))
+    incoming_id = archive.head_revision_id
+
+    graph = ProjectMergeRevisionGraph.from_archive(archive)
+    head_preview = graph.compare_heads(baseline_id, incoming_id)
+    resolved = ProjectMergeComparison.resolve(head_preview.comparison, ())
+
+    assert resolved.merge_base_revision_id == root_id
+    assert resolved.baseline_revision_id == baseline_id
+    assert resolved.incoming_revision_id == incoming_id
+
+
+def test_direct_snapshot_comparison_does_not_forge_revision_provenance():
+    ancestor = _snapshot([_element("LINE-1")])
+    baseline = _snapshot([_element("LINE-1"), _element("BAT-1", "BATTERY")])
+    incoming = _snapshot([_element("LINE-1"), _element("BUS-2", "BUS")])
+    preview = ProjectMergeComparison.compare(ancestor, baseline, incoming)
+    resolved = ProjectMergeComparison.resolve(preview, ())
+
+    assert resolved.merge_base_revision_id is None
+    assert resolved.baseline_revision_id is None
+    assert resolved.incoming_revision_id is None
