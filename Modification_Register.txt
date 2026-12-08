@@ -13686,3 +13686,41 @@ Additional integration note:
   preserve the detached immutability contract without deepcopy failures.
 - The Application.save_project facade now forwards explicit multi-parent
   revision IDs through lifecycle and bootstrap to persistence.
+
+======================================================================
+GridForge V2 — Detached merge candidate validation gate
+Date: 2026-12-08
+Issue: #835
+
+Correction:
+- Added ProjectMergeCandidateValidator and ValidatedProjectMergeCandidate in
+  the Application layer. Validation operates on the immutable resolved
+  candidate and never activates or mutates the live Network.
+- Re-validates canonical project schema and project identity against the
+  resolved merge metadata.
+- Reconstructs a detached Core Network from the canonical Network DTO,
+  executes Network.validate(), then serializes it again and requires an
+  exact canonical DTO round-trip. This rejects invalid topology, dangling
+  references, and lossy reconstruction before a merge can be committed.
+- Normalizes the SLD presentation collection and validates active-document
+  associations against the detached Core Network using the existing
+  persistence validation gate.
+- Validates dynamic-machine associations, measurement-channel references,
+  control configuration, protection configuration, instrumentation wiring,
+  temperature instruments, acquisition-profile channel references, Study
+  Cases and duplicate Study Case identities, Control signal mapping,
+  DraftNetworkCollection, and ConfigurationReview ownership/identities.
+- Exposes the validator and validated candidate contract from the Application
+  package.
+- Added a regression source case that saves a canonical project, derives a
+  conflict-free resolved candidate from its persisted snapshot, validates it,
+  and verifies snapshot immutability.
+
+Boundaries:
+- The validated Network is detached from the active Application Network.
+  This gate does not swap it into the active workspace.
+- Atomic merge transaction, undo/rollback integration, command/event
+  publication, and visual conflict preview remain outstanding.
+- No tests, imports, runtime, package round-trip, or CI were executed.
+  #835 remains open.
+======================================================================
