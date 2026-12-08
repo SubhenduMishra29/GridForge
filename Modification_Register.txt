@@ -13845,3 +13845,14 @@ Boundaries:
 - No tests, imports, runtime, package round-trip, or CI were executed.
   #835 remains open.
 ======================================================================
+
+
+
+2026-12-08 — Issue #835 — Merge candidate ancestry provenance
+- Bound the exact merge-base, baseline-head, and incoming-head revision IDs to the revision-DAG comparison preview.
+- Propagated those IDs through conflict resolution and detached candidate validation.
+- Candidate validation now rejects candidates produced by a raw snapshot comparison without verified revision-DAG ancestry.
+- Application and lifecycle merge activation now consume the validated candidate's own parent IDs; callers can no longer substitute unrelated IDs at activation time.
+- Added regression source covering provenance propagation and confirming direct comparisons do not manufacture revision ancestry.
+- Fast-forward ancestry remains valid: the merge base may equal one selected head; only the two selected parent heads must be distinct.
+- Verification not executed: tests, imports, application startup, package round-trip, Qt acceptance, and CI remain outstanding.
