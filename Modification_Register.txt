@@ -13426,3 +13426,38 @@ Verification boundary:
   overlapping-wire scenarios, insertion rollback, group undo/redo and GUI
   feedback were not run. #884 remains open pending GUI acceptance.
 ======================================================================
+
+======================================================================
+GridForge V2 — Preserve composable dynamic-state and network-stage contracts
+Date: 2026-12-08
+Work branch: reconcile/dynamics-contract-preservation-2026-12-08
+Source preservation: electrical-dynamics-unified-current
+
+Correction:
+- Preserved the typed, immutable dynamic component input/output contract,
+  machine-first global state layout, pure component derivative assembly and
+  injection-aware network-stage boundary as separate Core solver contracts.
+- Kept the existing MultiMachineSystem machine-state segment first and
+  unchanged; extension component states are appended in deterministic
+  registration order.
+- Preserved explicit Core equipment and terminal identity bindings for
+  generator, motor and load contributions; no synthetic motor/load machines
+  or duplicate equipment authority were introduced.
+- Rebuilt the dynamics package exports from current main plus the preserved
+  contracts. Corrected malformed literal newline sequences in the source
+  branch's network-coupling export block and explicitly imported
+  TransientDiscontinuity, which the existing package __all__ already named.
+
+Integration boundary:
+- These contracts are not yet wired into the production DAESolver,
+  TransientStabilityAnalysis or Application StudyService. This commit does
+  not claim unified generator/motor/load transient execution.
+- No source from the historical branch was merged wholesale; original
+  branches remain unchanged recovery points.
+
+Verification boundary:
+- Static source review and Git tree/commit verification only.
+- No tests, imports, CI, runtime simulation, GUI, or numerical reference
+  studies were run. Keep production integration and engineering validation
+  gates open.
+======================================================================
