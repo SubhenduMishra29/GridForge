@@ -12770,6 +12770,12 @@ Ported correction:
 - SLD presentation and DraftNetwork editing commands are document-scoped; Core
   model commands and Draft-to-Core commit remain project-scoped even while an
   SLD document is active.
+- Mixed SLD selection batches containing Core deletions are project-scoped;
+  presentation-only selection batches remain document-scoped.
+- DraftChanged history events carry the owning persistent document_id so the
+  projection subscriber can reconcile the correct SLD document.
+- Document-close history purge runs after replacement-presentation activation;
+  failed activation rollback retains the closed candidate's history.
 - CommandHistory selects undo/redo records by scope while preserving the
   chronological order within each scope.
 - Document edits invalidate redo only in that document. Project-scoped Core
