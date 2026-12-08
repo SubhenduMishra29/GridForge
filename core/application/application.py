@@ -2890,9 +2890,26 @@ class Application:
                     channel_polarity = float(getattr(channel, "polarity"))
                     if not isfinite(channel_scale) or not isfinite(channel_polarity):
                         raise ValueError("channel scale/polarity must be finite.")
-                    engineering_value = sample.value * channel_scale * channel_polarity
+                    # Protection voltage thresholds and relay inputs are canonical
+                    # volts. Preserve the configured channel unit, but normalize
+                    # detached kV samples before applying channel scale/polarity.
+                    sample_unit = str(sample.unit).strip().upper()
+                    if measurement_type == "voltage":
+                        if sample_unit == "V":
+                            unit_to_volts = 1.0
+                        elif sample_unit == "KV":
+                            unit_to_volts = 1000.0
+                        else:
+                            raise ValueError(
+                                f"unsupported PT/CVT protection voltage unit {sample.unit!r}; expected V or kV."
+                            )
+                    else:
+                        unit_to_volts = 1.0
+                    engineering_value = (
+                        sample.value * unit_to_volts * channel_scale * channel_polarity
+                    )
                 except (AttributeError, TypeError, ValueError, OverflowError) as exc:
-                    diagnostics.append(f"{prefix}: channel engineering scale/polarity is invalid: {exc}")
+                    diagnostics.append(f"{prefix}: channel engineering scale/polarity or unit conversion is invalid: {exc}")
                     continue
                 rejected = validate_sample_representation(engineering_value, requirement)
                 if rejected is not None:
