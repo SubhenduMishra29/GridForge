@@ -26,6 +26,7 @@ class ProjectMergeHeadSelectionDialog(QDialog):
         application: Any,
         revision_records: tuple[Any, ...],
         comparison_widget_factory: Any = None,
+        on_apply_merge: Any = None,
         parent: Any = None,
     ) -> None:
         super().__init__(parent)
@@ -42,9 +43,12 @@ class ProjectMergeHeadSelectionDialog(QDialog):
             raise TypeError("Every revision record must expose a non-empty revision_id.")
         if comparison_widget_factory is not None and not callable(comparison_widget_factory):
             raise TypeError("comparison_widget_factory must be callable or None.")
+        if on_apply_merge is not None and not callable(on_apply_merge):
+            raise TypeError("on_apply_merge must be callable or None.")
         self._application = application
         self._records = revision_records
         self._comparison_widget_factory = comparison_widget_factory
+        self._on_apply_merge = on_apply_merge
         self.setObjectName("ProjectMergeHeadSelectionDialog")
         self.setWindowTitle("Compare Project Revisions")
         self.setMinimumWidth(620)
@@ -126,9 +130,12 @@ class ProjectMergeHeadSelectionDialog(QDialog):
             comparison,
             on_conflict_selected=_highlight_conflict if comparison_widget is not None else None,
             comparison_widget=comparison_widget,
+            on_apply_merge=self._on_apply_merge,
             parent=self,
         )
-        sandbox.exec()
+        result = sandbox.exec()
+        if result == QDialog.DialogCode.Accepted:
+            self.accept()
         if comparison_widget is not None:
             dispose = getattr(comparison_widget, "dispose", None)
             if callable(dispose):
