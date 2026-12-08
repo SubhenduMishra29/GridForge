@@ -13426,3 +13426,34 @@ Verification boundary:
   overlapping-wire scenarios, insertion rollback, group undo/redo and GUI
   feedback were not run. #884 remains open pending GUI acceptance.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Transient playback to read-only SLD overlay bridge
+Date: 2026-12-08
+Issue: #833
+Authoritative branch: main
+
+Implemented on current main:
+- Extended immutable TransientPlaybackSignalSample with optional machine_id, bus_id, equipment_id and component identity, copied unchanged from TransientSignalReadModel when an exact source sample is built. Existing signal values, units and source indices remain exact; no interpolation was added.
+- Added ui/canvas/transient_playback_overlay.py. The overlay consumes only immutable TransientPlaybackFrame values and resolves equipment/bus targets through the canonical SelectionManager identity lookup. Ambiguous or missing target identities are skipped.
+- Typed equipment-associated signal values are rendered as disposable child labels on their exact SLD equipment item. Explicit transition events are shown only when the event contains a recognized target_kind, target_id and transition_type; the overlay displays event evidence/description and does not infer an open/closed breaker state.
+- Bound StudyCasesPanel transient frame delivery to the overlay in main.py. Every frame is revalidated against active Application project ID, active workspace project/document ID, activation generation and numerical model/topology revision before display.
+- Overlay labels exist only while playback_state is "playing"; pause, stop, seek/step states, result replacement, stale scope and project/document mismatch clear the overlay. UILifecycle cleanup explicitly clears labels before SLD scene disposal.
+- No Core topology, equipment, solver state, protection decision or control command is mutated or dispatched by playback.
+
+Explicit remaining capability gaps:
+- Current transient result channels do not establish branch/conductor current with directed terminal association, conductor temperature/thermal gradient, or typed per-sample breaker/switch state trajectories. Therefore the implementation does not render conductor flow arrows, thermal gradients, or inferred breaker positions. Those require authoritative solver/result channel additions and engineering-unit contracts.
+- Overlay behavior is a read-only equipment-associated signal/event annotation, not a claim of full requested animation parity.
+
+Files:
+- core/application/transient_playback.py
+- ui/canvas/transient_playback_overlay.py
+- main.py
+- tests/ui/canvas/test_transient_playback_overlay.py
+
+Verification:
+- All modified/new source files and the test file were fetched back from authoritative main.
+- Three focused regression tests were added for equipment identity projection, explicit event targeting, pause/stale-scope cleanup and ambiguous identity rejection.
+- Tests, imports, Python compilation, CI and Qt runtime playback were NOT executed in this turn. Keep #833 open pending those checks and authoritative branch-current/thermal/breaker-state result channels.
+======================================================================
