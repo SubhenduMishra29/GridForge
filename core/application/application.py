@@ -5635,7 +5635,8 @@ class Application:
         is_document_command = (
             isinstance(command_document_id, str) and bool(command_document_id.strip())
         ) or (
-            command is not None and str(command.command_type).startswith("sld.")
+            command is not None
+            and str(command.command_type).startswith(("sld.", "draft."))
         ) or (
             command is None and isinstance(active_document_id, str) and bool(active_document_id.strip())
         )
