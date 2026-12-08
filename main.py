@@ -757,10 +757,19 @@ def _build_application_impl(
                 parent=None,
             )
 
+        def _validate_and_activate_merge(resolved_candidate):
+            """Validate the detached merge payload before transactional activation."""
+            from core.application.project_merge_validation import ProjectMergeCandidateValidator
+
+            validated = ProjectMergeCandidateValidator.validate(resolved_candidate)
+            gridforge_application.activate_project_merge(validated)
+            _refresh_status()
+
         ProjectMergeHeadSelectionDialog(
             application=gridforge_application,
             revision_records=records,
             comparison_widget_factory=_create_merge_comparison_widget,
+            on_apply_merge=_validate_and_activate_merge,
             parent=window,
         ).exec()
 
