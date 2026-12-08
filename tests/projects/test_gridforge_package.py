@@ -10,6 +10,7 @@ from core.model.transformer import Transformer
 from core.network.network import Network
 from core.persistence.project_persistence import ProjectPersistenceError, ProjectPersistenceService
 from core.persistence.migration import AmbiguousElectricalDataError, LegacyElectricalDataMigration
+from core.persistence.project_history import ProjectHistoryArchive
 
 
 def test_project_round_trip_preserves_transformer_basis_and_identity(tmp_path):
@@ -101,3 +102,50 @@ def test_project_history_detects_project_json_tampering_on_load(tmp_path):
 
     with pytest.raises(ProjectPersistenceError, match="snapshot digest"):
         service.load(path)
+
+
+def test_project_package_persists_full_revision_snapshots_and_branch_heads(tmp_path):
+    service = ProjectPersistenceService()
+    network = Network()
+    path = tmp_path / "history-branches.gridforge"
+
+    root_context = ProjectContext("PROJECT-BRANCHES", "Root", None)
+    service.save(root_context, network, path=path)
+    root_loaded = service.load(path)
+    root_archive = root_loaded.project_history_archive
+
+    assert isinstance(root_archive, ProjectHistoryArchive)
+    assert len(root_archive.revisions) == 1
+    root_revision_id = root_archive.head_revision_id
+
+    baseline_context = ProjectContext("PROJECT-BRANCHES", "Baseline branch", None)
+    baseline_archive = service.save(
+        baseline_context,
+        network,
+        path=path,
+        project_history=root_loaded.project_history,
+        project_history_archive=root_archive,
+        history_parent_revision_ids=(root_revision_id,),
+    )
+    baseline_revision_id = baseline_archive.head_revision_id
+
+    incoming_context = ProjectContext("PROJECT-BRANCHES", "Incoming branch", None)
+    merged_archive = service.save(
+        incoming_context,
+        network,
+        path=path,
+        project_history=baseline_archive.head,
+        project_history_archive=baseline_archive,
+        history_parent_revision_ids=(root_revision_id,),
+    )
+    restored = service.load(path).project_history_archive
+
+    assert restored is not None
+    assert restored.head_revision_id == merged_archive.head_revision_id
+    assert {item.record.revision_id for item in restored.revisions} == {
+        root_revision_id,
+        baseline_revision_id,
+        merged_archive.head_revision_id,
+    }
+    assert restored.head.parent_revision_ids == (root_revision_id,)
+    assert restored.snapshot_for(baseline_revision_id)["project"]["name"] == "Baseline branch"
