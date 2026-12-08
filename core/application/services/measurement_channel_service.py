@@ -1001,20 +1001,34 @@ class MeasurementChannelService:
             if installation.source_id != reference.source_id or installation.interface_id != reference.interface_id:
                 raise ValueError("Physical source installation does not match the configured source interface.")
             interface = source.interface(reference.interface_id)
+            analog_signal_type = None
+            if interface.quantity.endswith("_temperature") or interface.quantity == "temperature":
+                analog_signal_type = MeasurementSignalType.TEMPERATURE
+            elif interface.quantity.endswith("_current"):
+                analog_signal_type = MeasurementSignalType.CURRENT
+            elif interface.quantity.endswith("_voltage"):
+                analog_signal_type = MeasurementSignalType.VOLTAGE
+            elif interface.quantity.endswith("_frequency"):
+                analog_signal_type = MeasurementSignalType.FREQUENCY
+            elif interface.quantity.endswith("_phase_angle"):
+                analog_signal_type = MeasurementSignalType.PHASE_ANGLE
+            elif interface.quantity.endswith("_power"):
+                analog_signal_type = MeasurementSignalType.POWER
+            elif interface.quantity.endswith("_impedance"):
+                analog_signal_type = MeasurementSignalType.IMPEDANCE
+            else:
+                analog_signal_type = {
+                    "current": MeasurementSignalType.CURRENT,
+                    "voltage": MeasurementSignalType.VOLTAGE,
+                    "frequency": MeasurementSignalType.FREQUENCY,
+                    "phase_angle": MeasurementSignalType.PHASE_ANGLE,
+                    "power": MeasurementSignalType.POWER,
+                    "impedance": MeasurementSignalType.IMPEDANCE,
+                }.get(interface.quantity)
             if interface.signal_kind == "analog":
-                if interface.quantity.endswith("_temperature"):
-                    signal_type = MeasurementSignalType.TEMPERATURE
-                else:
-                    signal_type = {
-                        "current": MeasurementSignalType.CURRENT,
-                        "voltage": MeasurementSignalType.VOLTAGE,
-                        "frequency": MeasurementSignalType.FREQUENCY,
-                        "phase_angle": MeasurementSignalType.PHASE_ANGLE,
-                        "power": MeasurementSignalType.POWER,
-                        "impedance": MeasurementSignalType.IMPEDANCE,
-                    }.get(interface.quantity, MeasurementSignalType.CUSTOM)
+                signal_type = analog_signal_type or MeasurementSignalType.CUSTOM
             elif interface.signal_kind == "digital":
-                if interface.quantity.endswith("_temperature") or interface.quantity in {"current", "voltage", "frequency", "phase_angle", "power", "impedance"}:
+                if analog_signal_type is not None:
                     raise ValueError("Digital physical interfaces cannot declare continuous analog quantities.")
                 signal_type = MeasurementSignalType.DIGITAL
             else:
