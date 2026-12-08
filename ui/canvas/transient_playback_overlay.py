@@ -11,7 +11,6 @@ thermal values that are absent from the recorded result channels.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from math import isclose
 from typing import Any
 
 from core.application.transient_playback import TransientPlaybackFrame
@@ -146,7 +145,11 @@ class TransientSLDPlaybackOverlay:
 
         for identity, (target, text) in desired.items():
             label = self._labels.get(identity)
-            if label is not None and label.parentItem() is not target:
+            try:
+                same_parent = label is not None and label.parentItem() is target
+            except (RuntimeError, ReferenceError):
+                same_parent = False
+            if label is not None and not same_parent:
                 self._labels.pop(identity, None)
                 try:
                     label.setParentItem(None)
@@ -162,7 +165,15 @@ class TransientSLDPlaybackOverlay:
                 label.setOpacity(0.96)
                 self._labels[identity] = label
             else:
-                label.setPlainText(text)
+                try:
+                    label.setPlainText(text)
+                except (RuntimeError, ReferenceError):
+                    self._labels.pop(identity, None)
+                    label = QGraphicsTextItem(text, target)
+                    label.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
+                    label.setZValue(1000.0)
+                    label.setOpacity(0.96)
+                    self._labels[identity] = label
             bounds = target.boundingRect()
             label.setPos(float(bounds.right()) + 4.0, float(bounds.top()))
         return True
