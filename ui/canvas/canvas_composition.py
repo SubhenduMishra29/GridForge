@@ -129,6 +129,29 @@ class ReadOnlySLDViewport(QWidget):
     def document_id(self) -> str | None:
         return self._document_id
 
+    def highlight_merge_conflicts(self, entity_ids: Iterable[str]) -> tuple[str, ...]:
+        """Highlight exact conflicting SLD nodes/connections without enabling interaction."""
+        matched = self._render_system.highlight_merge_conflicts(entity_ids)
+        if matched:
+            self._reconciliation_status.setText(f"Merge conflicts: {len(matched)}")
+            self._reconciliation_status.setToolTip(
+                "Deep-orange items are implicated by unresolved project merge conflicts. "
+                "This comparison viewport remains read-only."
+            )
+        else:
+            self._reconciliation_status.setText("No visible SLD conflict entities")
+            self._reconciliation_status.setToolTip(
+                "The merge conflicts may concern non-visual project fields or entities "
+                "not present in this SLD document."
+            )
+        return matched
+
+    def clear_merge_conflicts(self) -> None:
+        """Clear transient merge highlighting without changing the source document."""
+        self._render_system.clear_merge_conflict_highlight()
+        self._reconciliation_status.setText("Topology audit pending")
+        self._reconciliation_status.setToolTip("")
+
     def set_reconciliation_diagnostics(self, diagnostics: Iterable[Any]) -> None:
         """Expose background Core/SLD topology audit results beside the comparison selector."""
         items = tuple(diagnostics or ())

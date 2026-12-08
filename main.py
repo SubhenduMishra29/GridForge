@@ -37,6 +37,8 @@ from ui.core.action_router import UIActionRouter
 from ui.core.action_definition import ActionDefinition
 from ui.core.action_catalog import build_action_definitions, surface_action_definitions
 from ui.dialogs.command_palette import CommandPaletteDialog, GettingStartedDialog
+from ui.dialogs.project_merge_head_selection import ProjectMergeHeadSelectionDialog
+from ui.dialogs.project_merge_sld_comparison import ProjectMergeSLDComparisonWidget
 from ui.core.tool_manager import ToolManager
 from ui.bootstrap.presentation_bootstrap import PresentationBootstrap
 from ui.core.qt import QApplication, QFileDialog, QMessageBox, QWidget, QGraphicsView, QVBoxLayout, QTabWidget, QTimer
@@ -714,6 +716,62 @@ def _build_application_impl(
             gridforge_application.save_project_as(path)
             _refresh_status()
 
+    def _open_project_merge_preview() -> None:
+        """Open the read-only revision selector for the active project's archive."""
+        records = gridforge_application.project_merge_revision_records
+        if len(records) < 2:
+            QMessageBox.information(
+                window,
+                "Compare Project Revisions",
+                "At least two persisted project revisions are required. Save a project "
+                "revision before creating a second branch to compare.",
+            )
+            return
+        def _create_merge_comparison_widget(preview):
+            """Build two isolated read-only SLD projections from archived snapshots."""
+            def _viewport_factory(parent):
+                scene = GridScene()
+                projection = SLDCanvasProjection(
+                    read_model_provider=sld_projection_manager.read_model,
+                )
+                renderer = SLDCanvasRenderSystem(
+                    scene=scene,
+                    item_factory=presentation_bootstrap.sld_graphics_item_factory,
+                    semantic_realization=presentation_bootstrap.semantic_realization,
+                )
+                return ReadOnlySLDViewport(
+                    scene=scene,
+                    projection=projection,
+                    render_system=renderer,
+                    document_resolver=lambda _document_id: None,
+                    parent=parent,
+                )
+
+            return ProjectMergeSLDComparisonWidget(
+                baseline_snapshot=preview.baseline_snapshot,
+                incoming_snapshot=preview.incoming_snapshot,
+                viewport_factory=_viewport_factory,
+                default_symbol_presentation_factory=(
+                    presentation_bootstrap.default_symbol_presentation
+                ),
+                parent=None,
+            )
+
+        def _validate_and_activate_merge(resolved_candidate):
+            """Validate the detached merge payload before transactional activation."""
+            from core.application.project_merge_validation import ProjectMergeCandidateValidator
+
+            validated = ProjectMergeCandidateValidator.validate(resolved_candidate)
+            gridforge_application.activate_project_merge(validated)
+
+        ProjectMergeHeadSelectionDialog(
+            application=gridforge_application,
+            revision_records=records,
+            comparison_widget_factory=_create_merge_comparison_widget,
+            on_apply_merge=_validate_and_activate_merge,
+            parent=window,
+        ).exec()
+
     def _close_project() -> None:
         close_controller.request_close()
         _refresh_status()
@@ -1381,6 +1439,7 @@ def _build_application_impl(
         "project.open": _open_project,
         "project.save": _save_project,
         "project.save_as": _save_project_as,
+        "project.merge_preview": _open_project_merge_preview,
         "project.close": _close_project,
         "application.exit": window.close,
         "edit.select_all": _select_all,
@@ -1560,13 +1619,15 @@ def _build_application_impl(
                 "view.toggle_tool_settings": "tool_settings",
             }[action_id]
             return project_active and _active_workspace_has_region(region_id)
-        if action_id in {"project.save", "project.save_as", "project.close",
+        if action_id in {"project.save", "project.save_as", "project.close", "project.merge_preview",
                          "study.cases", "view.sld_workspace", "view.control_workspace",
                          "view.protection_workspace", "view.study_workspace",
                          "view.topology", "view.map", "view.reports",
                          "view.equipment_browser", "view.layers",
                          "control.panel", "protection.panel",
                          "view.maximize_editor"}:
+            if action_id == "project.merge_preview":
+                return project_active and len(gridforge_application.project_merge_revision_records) > 1
             return project_active and (
                 action_id != "view.maximize_editor" or _active_workspace_area_id() is not None
             )

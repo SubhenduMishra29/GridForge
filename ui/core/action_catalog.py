@@ -39,6 +39,7 @@ _SURFACE_ACTIONS: tuple[ActionDefinition, ...] = (
     ActionDefinition("project.open", "Open Project…", "Open an existing project.", shortcut="Ctrl+O", category="file"),
     ActionDefinition("project.save", "Save Project", "Save the active project.", shortcut="Ctrl+S", category="file"),
     ActionDefinition("project.save_as", "Save Project As…", "Save the active project to a new path.", shortcut="Ctrl+Shift+S", category="file"),
+    ActionDefinition("project.merge_preview", "Compare / Merge Revisions…", "Compare two persisted revision heads in a detached read-only three-way merge preview.", category="file"),
     ActionDefinition("project.close", "Close Project", "Close the active project.", shortcut="Ctrl+W", category="file"),
     ActionDefinition("application.exit", "Exit", "Exit GridForge.", shortcut="Alt+F4", category="file"),
     ActionDefinition("edit.select_all", "Select All", "Select all visible objects.", shortcut="Ctrl+A", category="edit", scope="sld", metadata={"editor_type": "sld"}),

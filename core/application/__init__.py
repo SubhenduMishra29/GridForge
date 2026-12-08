@@ -50,6 +50,26 @@ from .protection_dependency import (
 from .project_transition import ProjectTransitionDecision, ProjectTransitionRequired
 from .recovery import ApplicationRecoveryStatus, ApplicationRecoveryComposition
 from .project_presentation import ProjectPresentationCollection
+from .project_merge import (
+    ProjectMergeChange,
+    ProjectMergeChangeKind,
+    ProjectMergeComparison,
+    ProjectMergeConflict,
+    ProjectMergeConflictKind,
+    ProjectMergePreview,
+    ProjectMergeResolutionChoice,
+    ProjectMergeResolutionDecision,
+    ProjectMergeResolvedCandidate,
+)
+from .project_merge_validation import (
+    ProjectMergeCandidateValidator,
+    ValidatedProjectMergeCandidate,
+)
+from .project_merge_history import (
+    ProjectMergeHeadPreview,
+    ProjectMergeRevisionGraph,
+    ProjectMergeRevisionNode,
+)
 from .instrumentation_wiring_endpoint_resolver import resolve_signal_endpoint_bindings
 from .instrumentation_wiring_schedules import build_instrumentation_wiring_schedules
 from .read_models import (
@@ -162,6 +182,18 @@ __all__ = [
     "ProjectTransitionDecision",
     "ProjectTransitionRequired",
     "ProjectPresentationCollection",
+    "ProjectMergeChange",
+    "ProjectMergeChangeKind",
+    "ProjectMergeComparison",
+    "ProjectMergeConflict",
+    "ProjectMergeConflictKind",
+    "ProjectMergePreview",
+    "ProjectMergeResolutionChoice",
+    "ProjectMergeResolutionDecision",
+    "ProjectMergeResolvedCandidate",
+    "ProjectMergeHeadPreview",
+    "ProjectMergeRevisionGraph",
+    "ProjectMergeRevisionNode",
     "MeasurementChannelReadModel",
     "MeasurementChannelConfigurationReadModel",
     "SignalEndpointResolutionReadModel",

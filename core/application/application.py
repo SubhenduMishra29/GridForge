@@ -3410,7 +3410,13 @@ class Application:
             return True
         raise RuntimeError(f"Unhandled transition decision: {normalized!r}")
 
-    def _run_project_transition(self, transition: Any) -> Any:
+    def _run_project_transition(
+        self,
+        transition: Any,
+        *,
+        preserve_merge_dirty_state: bool = False,
+        merge_topology_revision: int | None = None,
+    ) -> Any:
         """Coordinate revision/validation state around one lifecycle activation transaction."""
         if not callable(transition):
             raise TypeError("transition must be callable.")
@@ -3432,7 +3438,20 @@ class Application:
         except Exception as exc:
             transition_error = exc
 
-        self._revision_service.reset_for_project()
+        if preserve_merge_dirty_state:
+            if (
+                isinstance(merge_topology_revision, bool)
+                or not isinstance(merge_topology_revision, int)
+                or merge_topology_revision < 0
+            ):
+                raise RuntimeError(
+                    "Merge topology revision must be validated before project activation."
+                )
+            self._revision_service.initialize_after_project_merge(
+                topology_revision=merge_topology_revision,
+            )
+        else:
+            self._revision_service.reset_for_project()
         if self._validation_service is not None:
             self._validation_service.invalidate()
             try:
@@ -3495,7 +3514,13 @@ class Application:
         }))
         return context
 
-    def _save_project_scoped(self, path: str | None = None, *, save_as: bool = False) -> ProjectContext:
+    def _save_project_scoped(
+        self,
+        path: str | None = None,
+        *,
+        save_as: bool = False,
+        history_parent_revision_ids: tuple[str, ...] | None = None,
+    ) -> ProjectContext:
         """Serialize persistence against all Application-owned network mutations."""
         with self._execution_lock:
             with self._commit_state_lock:
@@ -3505,12 +3530,22 @@ class Application:
                     raise RuntimeError("A project save is already in progress.")
                 self._save_in_progress = True
             try:
-                return self._save_project_scoped_locked(path, save_as=save_as)
+                return self._save_project_scoped_locked(
+                    path,
+                    save_as=save_as,
+                    history_parent_revision_ids=history_parent_revision_ids,
+                )
             finally:
                 with self._commit_state_lock:
                     self._save_in_progress = False
 
-    def _save_project_scoped_locked(self, path: str | None = None, *, save_as: bool = False) -> ProjectContext:
+    def _save_project_scoped_locked(
+        self,
+        path: str | None = None,
+        *,
+        save_as: bool = False,
+        history_parent_revision_ids: tuple[str, ...] | None = None,
+    ) -> ProjectContext:
         """Persist one captured project activation without contaminating a later activation.
 
         The lifecycle saver is synchronous today, but serializers/savers may call
@@ -3527,8 +3562,14 @@ class Application:
         revision_snapshot = self._revision_service.revision
 
         context = (
-            lifecycle.save_project_as(path) if save_as
-            else lifecycle.save_project(path)
+            lifecycle.save_project_as(
+                path,
+                history_parent_revision_ids=history_parent_revision_ids,
+            ) if save_as
+            else lifecycle.save_project(
+                path,
+                history_parent_revision_ids=history_parent_revision_ids,
+            )
         )
 
         # Do not advance the persisted baseline if a re-entrant callback changed
@@ -3563,11 +3604,114 @@ class Application:
         }))
         return context
 
-    def save_project(self, path: str | None = None) -> ProjectContext:
-        return self._save_project_scoped(path)
+    @property
+    def project_merge_revision_records(self) -> tuple[Any, ...]:
+        """Return immutable revision records available for merge-head selection."""
+        with self._execution_lock:
+            archive = self.project_lifecycle.project_history_archive
+            if archive is None:
+                return ()
+            parented_ids = {
+                parent_id
+                for item in archive.revisions
+                for parent_id in item.record.parent_revision_ids
+            }
+            return tuple(
+                item.record
+                for item in archive.revisions
+                if item.record.revision_id not in parented_ids
+            )
 
-    def save_project_as(self, path: str) -> ProjectContext:
-        return self._save_project_scoped(path, save_as=True)
+    def preview_project_merge(self, baseline_revision_id: str, incoming_revision_id: str):
+        """Compare two exact revision heads from the active project's persisted DAG."""
+        if not isinstance(baseline_revision_id, str) or not baseline_revision_id.strip():
+            raise ValueError("baseline_revision_id must be a non-empty string.")
+        if not isinstance(incoming_revision_id, str) or not incoming_revision_id.strip():
+            raise ValueError("incoming_revision_id must be a non-empty string.")
+        if baseline_revision_id == incoming_revision_id:
+            raise ValueError("A merge preview requires two distinct revision heads.")
+        with self._execution_lock:
+            self._reject_during_async_commit()
+            with self._commit_state_lock:
+                if self._save_in_progress:
+                    raise RuntimeError(
+                        "A project save is in progress; retry revision comparison afterwards."
+                    )
+            return self.project_lifecycle.preview_merge_heads(
+                baseline_revision_id,
+                incoming_revision_id,
+            )
+
+    def activate_project_merge(
+        self,
+        validated_candidate: Any,
+    ) -> ProjectContext:
+        """Atomically activate a validated two-parent merge under the Application lock."""
+        from .project_merge_validation import ValidatedProjectMergeCandidate
+
+        if not isinstance(validated_candidate, ValidatedProjectMergeCandidate):
+            raise TypeError("validated_candidate must be a ValidatedProjectMergeCandidate.")
+        candidate_state = getattr(validated_candidate.network, "state", None)
+        merge_topology_revision = getattr(candidate_state, "topology_revision", None)
+        if (
+            isinstance(merge_topology_revision, bool)
+            or not isinstance(merge_topology_revision, int)
+            or merge_topology_revision < 0
+        ):
+            raise ValueError(
+                "Validated merge Network must expose a non-negative integer topology_revision."
+            )
+        self._study_service.ensure_no_active_studies()
+        with self._execution_lock:
+            self._reject_during_async_commit()
+            with self._commit_state_lock:
+                if self._save_in_progress:
+                    raise RuntimeError("A project save is in progress; retry merge activation afterwards.")
+            lifecycle = self.project_lifecycle
+            context = self._run_project_transition(
+                lambda: lifecycle.activate_merge_candidate(validated_candidate),
+                preserve_merge_dirty_state=True,
+                merge_topology_revision=merge_topology_revision,
+            )
+            self._event_bus.publish(ProjectLoaded(metadata={
+                "project_id": context.project_id,
+                "name": context.name,
+                "path": str(context.path) if context.path else None,
+                "operation": "merge",
+                "activation_generation": lifecycle.activation_generation,
+                "merge_base_revision_id": validated_candidate.merge_base_revision_id,
+                "merge_parent_revision_ids": (
+                    validated_candidate.baseline_revision_id,
+                    validated_candidate.incoming_revision_id,
+                ),
+                "semantic_scope": "APPLICATION_PROJECT_ACTIVATED",
+                "ui_workspace_ready": False,
+                "sld_projection_diagnostics": self.sld_activation_diagnostics,
+            }))
+            return context
+
+    def save_project(
+        self,
+        path: str | None = None,
+        *,
+        history_parent_revision_ids: tuple[str, ...] | None = None,
+    ) -> ProjectContext:
+        return self._save_project_scoped(
+            path,
+            history_parent_revision_ids=history_parent_revision_ids,
+        )
+
+    def save_project_as(
+        self,
+        path: str,
+        *,
+        history_parent_revision_ids: tuple[str, ...] | None = None,
+    ) -> ProjectContext:
+        return self._save_project_scoped(
+            path,
+            save_as=True,
+            history_parent_revision_ids=history_parent_revision_ids,
+        )
 
     def close_project(self, *, decision: ProjectTransitionDecision | str | None = None) -> ProjectContext | None:
         self._study_service.ensure_no_active_studies()

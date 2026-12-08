@@ -295,6 +295,7 @@ def default_menus() -> tuple[MenuSpec, ...]:
             a("project.open", "Open Project…", "Ctrl+O"),
             a("project.save", "Save Project", "Ctrl+S"),
             a("project.save_as", "Save Project As…", "Ctrl+Shift+S"),
+            a("project.merge_preview", "Compare / Merge Revisions…", separator_before=True),
             a("project.close", "Close Project", "Ctrl+W", True),
             a("application.exit", "Exit", "Alt+F4", True),
         )),

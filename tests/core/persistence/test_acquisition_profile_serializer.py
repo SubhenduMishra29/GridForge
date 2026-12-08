@@ -7,7 +7,7 @@ from core.persistence.acquisition_profile_serializer import (
     deserialize_acquisition_profiles,
     serialize_acquisition_profiles,
 )
-from core.persistence.migration import ProjectPersistenceMigration
+from core.persistence.migration import ProjectMigrationError, ProjectPersistenceMigration
 
 
 def _profile(profile_id="AI-001", source_id="AI-01", channel_id="CH-001"):
@@ -77,7 +77,7 @@ def test_project_schema_10_migrates_to_empty_acquisition_inventory():
         },
         "configuration_reviews": [],
     })
-    assert migrated["schema"] == 11
+    assert migrated["schema"] == 12
     assert migrated["acquisition_profiles"] == {"schema": 1, "profiles": []}
 
 def test_profile_channel_reference_must_belong_to_project():
@@ -91,3 +91,45 @@ def test_profile_channel_reference_must_belong_to_project():
     ProjectPersistenceService._validate_acquisition_profile_channels(
         [_profile(channel_id="CH-001")], [{"channel_id": "CH-001"}]
     )
+
+
+def test_project_schema_11_migrates_to_12_without_fabricating_history():
+    migrated = ProjectPersistenceMigration().migrate_project({
+        "schema": 11,
+        "project": {"project_id": "P-011", "name": "Legacy schema 11"},
+        "network": {"schema": 1, "elements": [], "connectivity": {
+            "schema": 4, "simple_wires": [], "junctions": [],
+            "phase_domain_nodes": [], "phase_domain_connections": [],
+        }},
+        "presentations": {"schema": 1, "documents": [], "active_document_id": None},
+        "dynamic_models": [],
+        "measurement": {"channels": []},
+        "study_cases": [],
+        "instrumentation_wiring": {
+            "schema": 4, "cables": [], "cores": [], "panel_wires": [],
+            "signals": [], "signal_bindings": [], "tag_policy": [], "connection_hops": [],
+        },
+        "temperature_instruments": {
+            "schema": 1, "instruments": [], "interfaces": [], "alarm_trip_bindings": [],
+        },
+        "acquisition_profiles": {"schema": 1, "profiles": []},
+        "configuration_reviews": [],
+    })
+
+    assert migrated["schema"] == 12
+    assert "history" not in migrated
+
+
+def test_project_schema_11_rejects_schema_12_history_metadata():
+    for field in ("history", "history_archive"):
+        with pytest.raises(ProjectMigrationError, match="cannot contain schema-12 history"):
+            ProjectPersistenceMigration().migrate_project({
+                "schema": 11,
+                field: {"schema": 1},
+                "project": {"project_id": "P-011", "name": "Invalid"},
+                "network": {"schema": 1, "elements": [], "connectivity": {
+                    "schema": 4, "simple_wires": [], "junctions": [],
+                    "phase_domain_nodes": [], "phase_domain_connections": [],
+                }},
+                "presentations": {"schema": 1, "documents": [], "active_document_id": None},
+            })

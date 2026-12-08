@@ -13426,3 +13426,488 @@ Verification boundary:
   overlapping-wire scenarios, insertion rollback, group undo/redo and GUI
   feedback were not run. #884 remains open pending GUI acceptance.
 ======================================================================
+
+======================================================================
+GridForge V2 — Detached three-way project comparison model
+Date: 2026-12-08
+Issue: #835
+
+Correction:
+- Added core/application/project_merge.py as a pure, detached comparison
+  service over canonical project.json snapshots. It has no filesystem, Qt,
+  Network, persistence mutation, or command-dispatch dependency.
+- Requires matching project IDs and an identical migrated project schema.
+  The caller must supply snapshots from a real common ancestor; this service
+  does not claim to prove source-control ancestry or revision provenance.
+- Recursively merges disjoint object-field changes and identity-aware changes
+  to canonical Network elements, Junctions, simple wires, and SLD documents.
+- Uses stable identities (Network element type+ID, Junction ID, connection ID,
+  and document ID); positional array merging is prohibited.
+- Classifies add/add, delete/modify, modify/modify, collection-order, and
+  unsupported-collection conflicts. Unknown arrays changed on both branches
+  remain explicit conflicts.
+- Produces an immutable candidate only when the comparison has no conflicts.
+  No generic numeric blending or automatic engineering-value resolution exists.
+- Added regression source for independent equipment additions/deletions,
+  disjoint parameter edits, same-property conflicts, delete-vs-modify,
+  unsupported arrays, duplicate identities, project identity and schema.
+
+Boundaries:
+- This is the first read-only diff slice, not the complete merge sandbox.
+  It does not yet load branch ancestry, render a conflict UI, apply resolutions,
+  validate a candidate Network, or dispatch one atomic Application transaction.
+- No tests, imports, CI, persistence round-trip, or runtime merge simulation
+  were executed in this pass. #835 remains open.
+======================================================================
+
+======================================================================
+GridForge V2 — Explicit project revision DAG and merge-base resolution
+Date: 2026-12-08
+Issue: #835
+
+Correction:
+- Added core/application/project_merge_history.py with immutable revision
+  nodes carrying explicit parent revision IDs and canonical project snapshots.
+- Added a revision DAG that validates unique IDs, complete parent references,
+  one project identity, and acyclic ancestry before any comparison.
+- Resolves the unique best common ancestor for baseline and incoming heads.
+  It rejects unrelated histories, incomplete graphs, cycles, and criss-cross
+  histories with multiple best common ancestors; it never uses timestamps or
+  monotonic revision counters as a substitute for ancestry.
+- Added compare_heads() to pass the exact ancestor/baseline/incoming snapshots
+  to ProjectMergeComparison and return the revision IDs used in the preview.
+- Made the detached comparison accept recursively immutable tuple snapshots
+  produced by the revision graph.
+- Exported revision graph/node/preview APIs from core.application.
+- Added regression source for successful merge-base resolution, independent
+  branch additions, missing parent, cycles, unrelated heads, and ambiguous
+  criss-cross ancestry.
+
+Boundaries:
+- The current ProjectPersistenceService and RevisionService do not yet persist
+  this DAG or durable project snapshot objects. A repository/persistence
+  adapter must supply the complete ancestry graph and immutable snapshots.
+- This is ancestry resolution and read-only comparison only. It does not yet
+  write revision metadata into .gridforge, render conflict UI, apply explicit
+  decisions, validate a merged Network, or dispatch an atomic merge transaction.
+- No tests, imports, CI, persistence round-trip, or runtime merge simulation
+  were executed in this pass. #835 remains open.
+======================================================================
+
+======================================================================
+GridForge V2 — Explicit project merge conflict decisions
+Date: 2026-12-08
+Issue: #835
+
+Correction:
+- Extended ProjectMergePreview to retain immutable ancestor, baseline, and
+  incoming snapshots so explicit choices can be applied without reopening or
+  mutating source files.
+- Added ProjectMergeResolutionDecision and a closed choice set:
+  BASELINE or INCOMING. There is deliberately no generic BLEND choice.
+- Added ProjectMergeComparison.resolve(), which requires exactly one decision
+  for every conflict path, rejects duplicate/unknown/missing decisions, and
+  re-runs the detached merge with each decision applied at its exact path.
+- Supports whole-collection selection for collection-order conflicts and
+  identity-path selection for entity/property conflicts.
+- Returns a recursively immutable ProjectMergeResolvedCandidate. It does not
+  mutate the preview, source snapshots, Core Network, or project package.
+- Exported the resolution API and added regression source for incoming-value
+  selection, mandatory complete decisions, duplicate/unknown decision rejection,
+  and explicit whole-collection order selection.
+
+Boundaries:
+- This is an explicit source-selection policy, not property-specific numeric
+  blending. Engineering-value blend policies require field-specific domain
+  semantics and remain unsupported.
+- Resolved candidates are not yet schema/Core validated or persisted, and
+  accepted decisions are not yet converted to Application commands or one
+  atomic transaction with rollback/undo.
+- No tests, imports, CI, persistence round-trip, or runtime merge simulation
+  were executed in this pass. #835 remains open.
+======================================================================
+
+======================================================================
+GridForge V2 — Canonical project history metadata contract
+Date: 2026-12-08
+Issue: #835
+
+Correction:
+- Added core/persistence/project_history.py with an immutable
+  ProjectHistoryRecord for project identity, content-addressed revision ID,
+  parent revision IDs, history schema, and canonical snapshot SHA-256.
+- Canonical snapshot hashing sorts object keys, preserves array order, excludes
+  only the top-level history member, rejects non-string object keys, rejects
+  non-JSON values and non-finite floats, and uses UTF-8 canonical JSON bytes.
+- Revision IDs are deterministic SHA-256 values over the project ID, history
+  schema, exact parent revision IDs, and canonical snapshot digest.
+- Added strict parsing/serialization and verification. Verification rejects
+  project identity mismatch, changed snapshot content, or revision IDs that do
+  not match the snapshot digest and parent references.
+- The history record is designed as an optional top-level project.json member.
+  It does not add a ZIP member and does not change manifest.json.
+- Exported the contract through core.persistence.
+- Added regression source for round-trip verification, parent-sensitive
+  revision identity, object-key ordering, tampering, malformed fields,
+  non-finite/non-JSON values, non-string keys, duplicate parents and self-parent.
+
+Boundaries:
+- This is the persistence-owned metadata contract only. ProjectPersistenceService
+  load/save, canonical schema validation, schema migration, and LoadedProject
+  have not yet been wired to read/write this member.
+- No project schema version bump was made; integration must add a deterministic
+  migration and preserve backward compatibility before any history member is
+  written to project.json.
+- Historical snapshot bytes and complete ancestry still require a repository/
+  history adapter. The record supplies a verifiable content reference and
+  parent IDs; it does not embed the full revision DAG or duplicate snapshots.
+- No tests, imports, CI, package round-trip, or runtime merge simulation were
+  executed in this pass. #835 remains open.
+======================================================================
+
+======================================================================
+GridForge V2 — Project history schema and persistence integration
+Date: 2026-12-08
+Issue: #835
+
+Correction:
+- Bumped PROJECT_SCHEMA_VERSION from 11 to 12.
+- Added deterministic _ProjectSchema11To12 migration. Existing schema-11
+  projects migrate without fabricated ancestry; schema-11 payloads containing
+  schema-12 history metadata are rejected.
+- Added optional ProjectHistoryRecord to LoadedProject.
+- Load now parses and verifies the raw persisted history record before
+  migration, validates canonical project data, and verifies the record again
+  against the canonical migrated snapshot.
+- Canonical project validation explicitly accepts and verifies the optional
+  top-level history member; unknown fields remain rejected.
+- Save now writes a root revision record for a new project and a child revision
+  for an existing project. It verifies the existing record and project identity
+  before replacing the package.
+- Added optional project_history input for saves from a loaded project or save
+  to a new path. When supplied against an existing package, it is an optimistic
+  concurrency token: a mismatch rejects the stale save. When omitted, save
+  derives the parent from the currently persisted package record.
+- History remains in project.json; manifest.json and ZIP member layout are
+  unchanged.
+- Added regression source for schema-11 migration, no fabricated legacy history,
+  schema-11/history mismatch rejection, persisted revision ancestry, stale-save
+  rejection when the expected record is supplied, and project.json tamper
+  detection.
+
+Boundaries:
+- This persists only revision identity, parent references and a digest. It does
+  not retain historical project snapshot bytes or reconstruct a full revision
+  DAG from packages. The repository/history adapter is still required.
+- Existing save call sites that omit project_history use the package's current
+  on-disk history as parent; they do not get stale in-memory save protection.
+  Callers must pass LoadedProject.project_history to enable the expected-head
+  check.
+- No tests, imports, CI, package round-trip, or runtime merge simulation were
+  executed. #835 remains open.
+======================================================================
+
+======================================================================
+GridForge V2 — Application lifecycle project-history head propagation
+Date: 2026-12-08
+Issue: #835
+
+Correction:
+- ProjectLifecycleService now retains the ProjectHistoryRecord belonging to
+  the active LoadedProject.
+- Project activation installs the candidate history head only when activation
+  commits; failed activation restores the previous head with the other lifecycle
+  state.
+- Application save passes its expected project_history head to the configured
+  saver. The saver returns the newly persisted ProjectHistoryRecord; lifecycle
+  advances its head only after the save returns and the active project/network/
+  generation guard still matches.
+- Bootstrap's persistence callback forwards the history token to
+  ProjectPersistenceService and returns the persisted record.
+- Extended the project lifecycle integration regression source to assert that
+  the first Application save creates a root revision and the next save creates
+  a child whose parent is the first revision.
+
+Boundaries:
+- This is an in-process optimistic head token. Cross-process locking and
+  atomic compare-and-swap across concurrent writers are not implemented.
+- No tests, imports, CI, package round-trip, or runtime merge simulation were
+  executed. #835 remains open.
+======================================================================
+
+======================================================================
+GridForge V2 — Complete persisted revision snapshots and branch ancestry
+Date: 2026-12-08
+Issue: #835
+
+Correction:
+- Added immutable ProjectHistorySnapshot and ProjectHistoryArchive contracts.
+- The archive stores every revision's verified canonical project snapshot,
+  content-addressed ProjectHistoryRecord, and explicit parent revision IDs.
+- Archive validation rejects duplicate revision IDs, missing parents, cycles,
+  mixed project identities, malformed snapshots and an invalid active head.
+  Divergent branch tips are retained so a later merge can resolve a common
+  ancestor without guessing from timestamps.
+- Embedded history_archive alongside the active history record in project.json.
+  The .gridforge package still has only manifest.json and project.json;
+  manifest.json remains package metadata only.
+- Canonical snapshot digests exclude both history metadata fields, preventing
+  recursive digest construction while verifying each historical snapshot.
+- Load validates the active history record, complete archive, head consistency,
+  and historical snapshot digests. Legacy root records can be represented as a
+  one-node archive; a non-root legacy record without ancestor snapshots is
+  rejected rather than fabricating missing history.
+- Save appends immutable snapshots to the archive, preserves ancestry on
+  save-as, and supports explicit one-or-more parent revision IDs for merge
+  commits. Stale saves compare the expected record and archive.
+- ProjectLifecycleService retains both the active history record and archive
+  through activation/rollback, passes them to every saver path, and advances
+  them only after a successful save. Application save exposes explicit merge
+  parents; bootstrap forwards the values to persistence.
+- ProjectMergeRevisionGraph.from_archive() reconstructs the detached merge DAG
+  directly from the persistence-owned archive.
+- Added regression source for archive round-trip, tamper detection, missing
+  parent rejection, divergent branch retention, package persistence of full
+  snapshots, and merge-base comparison reconstructed from the archive.
+
+Boundaries:
+- Historical snapshots are embedded in project.json, so package size grows with
+  each distinct revision. No pruning/compaction policy is implemented.
+- Cross-process file locking and atomic compare-and-swap remain unimplemented.
+- Candidate validation, atomic Core/Application merge transaction, undo/rollback
+  integration, and visual conflict preview remain outstanding.
+- No tests, imports, CI, runtime, or package round-trip were executed. #835
+  remains open.
+======================================================================
+
+Additional integration note:
+- ProjectMergeComparison now thaws immutable MappingProxyType/tuple snapshots
+  before constructing resolved candidates, so archive-backed merge previews
+  preserve the detached immutability contract without deepcopy failures.
+- The Application.save_project facade now forwards explicit multi-parent
+  revision IDs through lifecycle and bootstrap to persistence.
+
+======================================================================
+GridForge V2 — Detached merge candidate validation gate
+Date: 2026-12-08
+Issue: #835
+
+Correction:
+- Added ProjectMergeCandidateValidator and ValidatedProjectMergeCandidate in
+  the Application layer. Validation operates on the immutable resolved
+  candidate and never activates or mutates the live Network.
+- Re-validates canonical project schema and project identity against the
+  resolved merge metadata.
+- Reconstructs a detached Core Network from the canonical Network DTO,
+  executes Network.validate(), then serializes it again and requires an
+  exact canonical DTO round-trip. This rejects invalid topology, dangling
+  references, and lossy reconstruction before a merge can be committed.
+- Normalizes the SLD presentation collection and validates active-document
+  associations against the detached Core Network using the existing
+  persistence validation gate.
+- Validates dynamic-machine associations, measurement-channel references,
+  control configuration, protection configuration, instrumentation wiring,
+  temperature instruments, acquisition-profile channel references, Study
+  Cases and duplicate Study Case identities, Control signal mapping,
+  DraftNetworkCollection, and ConfigurationReview ownership/identities.
+- Exposes the validator and validated candidate contract from the Application
+  package.
+- Added a regression source case that saves a canonical project, derives a
+  conflict-free resolved candidate from its persisted snapshot, validates it,
+  and verifies snapshot immutability.
+
+Boundaries:
+- The validated Network is detached from the active Application Network.
+  This gate does not swap it into the active workspace.
+- Atomic merge transaction, undo/rollback integration, command/event
+  publication, and visual conflict preview remain outstanding.
+- No tests, imports, runtime, package round-trip, or CI were executed.
+  #835 remains open.
+======================================================================
+
+Additional Save As ancestry correction:
+- Explicit history_parent_revision_ids now propagate through
+  Application.save_project_as(), _save_project_scoped_locked(), and
+  ProjectLifecycleService.save_project_as() to persistence.
+- Added regression source asserting a two-parent revision can be written to
+  a new package path through the public Application Save As facade.
+- No tests or runtime were executed.
+
+Merge-preview immutable-snapshot compatibility correction:
+- The equal-baseline/incoming branch now uses the recursive thaw helper rather
+  than deepcopy() on MappingProxyType. This closes the remaining immutable
+  archive snapshot path that would fail when two merge heads contain identical
+  values. No runtime test was executed.
+
+======================================================================
+GridForge V2 — Complete detached merge activation payload
+Date: 2026-12-08
+Issue: #835
+
+Correction:
+- Extended ValidatedProjectMergeCandidate with a fully materialized
+  persistence LoadedProject payload in addition to its detached Core Network
+  and immutable canonical snapshot.
+- The validation gate now retains the normalized multi-document SLD
+  presentation collection, active presentation, dynamic-machine associations,
+  protection and control configurations, measurement definitions, signal
+  mapping, per-document DraftNetwork collection, active document draft,
+  protection presentation, Study Cases, instrumentation wiring, temperature
+  instruments, configuration reviews, and acquisition profiles.
+- The payload is constructed only after the canonical schema, Core topology,
+  persistence cross-reference, inventory, and identity checks complete.
+- The detached LoadedProject uses a path-less ProjectContext; it is not opened,
+  saved, activated, or attached to the live Application by validation.
+- This closes the prior gap where the validator checked these domains but
+  discarded their reconstructed objects, leaving no complete activation
+  payload for the lifecycle transaction.
+
+Boundaries:
+- No merge activation method is exposed yet. The candidate still needs a
+  revision-archive merge commit built from both selected branch tips and a
+  stale-head recheck under the Application execution lock.
+- No tests, imports, runtime, package round-trip, or CI were executed.
+  #835 remains open.
+======================================================================
+
+======================================================================
+GridForge V2 — Locked two-parent merge activation path
+Date: 2026-12-08
+Issue: #835
+
+Correction:
+- Added ProjectLifecycleService.activate_merge_candidate(). It accepts only a
+  ValidatedProjectMergeCandidate, verifies the active project and complete
+  archive, requires both distinct parent revision IDs to exist, and rejects
+  stale activation when the active archive head is no longer one of the
+  selected merge heads.
+- Before activation, it appends the immutable candidate snapshot as a
+  two-parent ProjectHistoryArchive revision and attaches that archive/head to
+  the detached LoadedProject payload.
+- Reuses the existing _activate_candidate() transaction, including
+  presentation collection, presentation, Network, post-network audit and
+  project-state activation callbacks. Existing reverse-order compensation
+  restores the prior context, Network, archive, history record and generation
+  if any activation stage fails.
+- Added Application.activate_project_merge() as the public orchestration
+  boundary. It rejects active studies and asynchronous commit/save overlap,
+  holds the Application execution lock through stale-head verification and
+  lifecycle activation, coordinates revision cleanup, and publishes the
+  project-activated event with both merge parent IDs only after activation.
+- Corrected the schema guard to compare the candidate's canonical project
+  schema version, not the independent project-history metadata schema.
+
+Boundaries:
+- The merge activation path is rollback-capable for activation failures, but
+  this is not yet a single durable disk transaction: the two-parent revision
+  is held in the active in-memory archive until the user saves the project.
+- Existing project-transition coordination clears outgoing command undo/redo
+  history. Merge-specific undo/redo semantics are not implemented; do not
+  claim the merge itself is undoable.
+- The selected incoming head must already exist in the active project's
+  complete archive. Cross-package/repository merge import is not implemented.
+- No tests, imports, runtime, package round-trip, or CI were executed.
+  #835 remains open.
+======================================================================
+
+======================================================================
+GridForge V2 — Preserve unsaved state after merge activation
+Date: 2026-12-08
+Issue: #835
+
+Audit finding:
+- The first Application merge activation implementation reused
+  _run_project_transition() without distinguishing a same-project merge from
+  an ordinary project switch.
+- That path reset RevisionService to a clean baseline after successful
+  activation. The in-memory two-parent archive revision could therefore be
+  lost on close without the normal unsaved-changes guard.
+
+Correction:
+- Added RevisionService.initialize_after_project_merge(). It initializes the
+  merged Core topology revision while marking model and presentation state
+  dirty against an empty persisted baseline. It clears command-level
+  undo/redo transitions because pre-merge commands cannot safely replay over
+  the replaced project snapshot.
+- Extended _run_project_transition() with an explicit
+  preserve_merge_dirty_state option. The default behavior for ordinary
+  project transitions is unchanged.
+- Application.activate_project_merge() now opts into the merge-specific
+  dirty-state initialization after lifecycle activation succeeds.
+- Added regression source asserting a merge remains dirty until mark_persisted()
+  and does not expose unsupported undo/redo transitions.
+- Corrected the merge schema guard to compare candidate schema against the
+  active archive head's canonical project snapshot schema.
+
+Boundaries:
+- Merge-specific undo/redo remains unsupported; command history is cleared.
+- The merge revision remains in memory until the user saves the project.
+- No tests, imports, runtime, package round-trip, or CI were executed.
+  #835 remains open.
+======================================================================
+
+
+
+2026-12-08 — Issue #835 — Merge candidate ancestry provenance
+- Bound the exact merge-base, baseline-head, and incoming-head revision IDs to the revision-DAG comparison preview.
+- Propagated those IDs through conflict resolution and detached candidate validation.
+- Candidate validation now rejects candidates produced by a raw snapshot comparison without verified revision-DAG ancestry.
+- Application and lifecycle merge activation now consume the validated candidate's own parent IDs; callers can no longer substitute unrelated IDs at activation time.
+- Added regression source covering provenance propagation and confirming direct comparisons do not manufacture revision ancestry.
+- Fast-forward ancestry remains valid: the merge base may equal one selected head; only the two selected parent heads must be distinct.
+- Verification not executed: tests, imports, application startup, package round-trip, Qt acceptance, and CI remain outstanding.
+
+- Strengthened activation integrity: lifecycle rebuilds the revision DAG from the active persisted archive, recomputes the selected-head comparison and explicit conflict decisions, and rejects a candidate whose merge base or resolved payload differs. This prevents forged/stale external graphs from being used to activate a merge under valid-looking revision IDs.
+
+- Updated the detached-candidate validation regression fixture to construct two real archive branches and resolve through ProjectMergeRevisionGraph; a raw snapshot-only preview is intentionally insufficient for validation.
+
+- Hardened the post-activation dirty-state boundary: the detached candidate's topology revision is validated before lifecycle activation and passed into revision reconciliation. A missing/invalid topology counter can no longer cause the Application transition to fail only after the merged project has already become active.
+
+
+2026-12-08 — Issue #835 — Read-only SLD conflict presentation slice
+- Extended identity-aware merge collections inside SLD documents: model nodes by node_id, model connections by connection_id, annotation blocks by block_id, and layers by layer_id. Document identity is retained in the nested collection path; unknown collections remain unsupported rather than positionally merged.
+- Added regression source for independent SLD node additions/field edits, same-node field conflicts, and independent connection/annotation additions.
+- Added a ProjectMergePreview mapping from exact conflict paths to stable SLD node/connection identities, including per-conflict lookup for selection-driven highlighting.
+- Added a dedicated CONFLICT visual state backed by deep-orange #E65100 theme token. The SLD renderer can apply and clear transient conflict state for exact realized item identities.
+- Exposed conflict highlighting through the existing ReadOnlySLDViewport; the comparison renderer remains non-interactive and does not mutate SLD/Core state.
+- Added ProjectMergeSandboxDialog: read-only conflict list and ancestor/baseline/incoming value inspection, explicit Retain Baseline / Accept Incoming decisions, disabled generic Blend Data Values action, and callbacks for selected conflicts/decisions. The dialog returns a detached resolved candidate only after every conflict has an explicit decision.
+- Added regression source for renderer conflict styling, preview identity extraction, and dialog decision/read-only behavior.
+- This is a presentation component and rendering API slice only. The shell-level branch selector/open action and end-to-end binding of an active archive preview to the dialog and comparison viewport remain outstanding.
+- Verification not executed: tests, imports, Qt startup, GUI interaction, project package round-trip, and CI remain outstanding.
+
+
+- Finalized conflict highlighting contracts with deterministic sorted entity IDs, strict rejection of malformed IDs, exact per-conflict selection callbacks, and a shared #E65100 deep-orange token for both conflict list entries and SLD graphics state.
+
+
+2026-12-08 — Issue #835 — Application-owned revision selection entrypoint
+- Exposed the active immutable ProjectHistoryArchive from ProjectLifecycleService and added lifecycle preview_merge_heads(), which derives the three-way comparison exclusively from the persisted revision DAG.
+- Added Application.project_merge_revision_records and Application.preview_project_merge() under the execution lock. Same-head/blank identifiers are rejected; graph ancestry, project identity, missing parents and ambiguous merge bases remain enforced by ProjectMergeRevisionGraph.
+- Added ProjectMergeHeadSelectionDialog with two selectors populated only from archived ProjectHistoryRecord values. It invokes the Application preview API and opens ProjectMergeSandboxDialog with the provenance-bearing comparison.
+- Added File → Compare / Merge Revisions… routed action, enabled only when the active project has at least two persisted revisions. Added canonical action metadata so MenuPlugin can resolve its description/shortcut/check state without an unregistered action.
+- Added UI regression source for selected-head routing and same-head rejection.
+- This slice is read-only: it does not validate or activate a resolved candidate, and does not yet synchronize selected conflict rows with a second read-only SLD viewport. Merge activation remains a separate explicit workflow.
+- Verification not executed: Python imports, pytest, Qt startup/GUI interaction, package round-trip and CI.
+
+- Hardened Application preview consistency: archive-backed comparison now rejects an overlapping asynchronous commit or in-progress save while holding the same execution/commit-state lock ordering used by merge activation.
+- Added an Application-level regression fixture proving revision selection is sourced from the active archive and returns exact baseline/incoming/merge-base provenance.
+
+
+2026-12-08 — Issue #835 — Detached dual-SLD conflict diagnostics
+- Added ProjectMergeSLDComparisonWidget. It reconstructs the baseline and incoming active SLD documents directly from immutable archived snapshots and renders them in two independent ReadOnlySLDViewport scenes.
+- The main composition root injects independent scene/projection/render-system factories backed by the existing SLD graphics item factory and semantic realization. No active workspace document, active Core Network, or editable Canvas scene is replaced.
+- Conflict selection now maps the selected conflict path to stable SLD node/connection identities and highlights those identities in both detached views using the existing deep-orange conflict state.
+- Added sandbox embedding and SLD document reconstruction regression source; exported the new comparison widget from ui.dialogs.
+- Empty-SLD revisions are represented explicitly rather than silently substituting the active project document.
+- Verification not executed: Python imports, pytest, Qt startup/GUI interaction, render lifecycle/resource disposal under repeated dialog open-close, and project package round-trip.
+
+
+2026-12-08 — Issue #835 — Branch-tip enforcement and explicit merge activation
+- Application.project_merge_revision_records now returns only DAG branch tips; ancestors are excluded from the selector.
+- ProjectLifecycleService.preview_merge_heads and activate_merge_candidate independently enforce that both selected revision IDs are current branch tips. Activation still verifies the active archive head is one selected parent and recomputes the three-way merge from the authoritative archive before accepting the candidate.
+- Added an explicit Validate & Apply Merge action. It remains disabled until every conflict has an explicit Baseline/Incoming decision (or a conflict-free preview is ready).
+- The action sends only the resolved immutable candidate to ProjectMergeCandidateValidator, then passes the validated candidate to Application.activate_project_merge. Lifecycle rollback/activation and provenance checks remain authoritative; the UI cannot supply parent IDs independently.
+- Successful activation closes the sandbox and revision selector. The merge is in-memory and dirty; user must save through the normal project save workflow to persist the two-parent revision.
+- Added regression source for apply gating, conflict-free apply, branch-tip listing and ancestor rejection.
+- Verification not executed: pytest, imports, Qt GUI interaction, actual industrial project merge, save/reopen round-trip or CI.
+
+- Follow-up UI regression source now verifies that the two independent detached viewports each receive the exact selected conflict identities and are both disposed through the widget lifecycle.

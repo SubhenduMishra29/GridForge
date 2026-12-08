@@ -51,6 +51,7 @@ from .acquisition_profile_serializer import (
 from core.model.temperature_instrument import TemperatureInstrumentInventory
 from core.model.instrument_wiring import InstrumentationWiringInventory
 from .migration import ProjectPersistenceMigration, ProjectMigrationError, SLDMigrationError, validate_canonical_sld
+from .project_history import ProjectHistoryArchive, ProjectHistoryRecord, ProjectHistorySnapshot
 from .project_package import (
     MANIFEST_NAME,
     PACKAGE_VERSION,
@@ -85,6 +86,8 @@ class LoadedProject:
     temperature_instruments: TemperatureInstrumentInventory = TemperatureInstrumentInventory()
     configuration_reviews: tuple[ConfigurationReviewRecord, ...] = ()
     acquisition_profiles: tuple[Mapping[str, Any], ...] = ()
+    project_history: ProjectHistoryRecord | None = None
+    project_history_archive: ProjectHistoryArchive | None = None
 
 
 def _reject_duplicate_json_object_members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -131,8 +134,42 @@ class ProjectPersistenceService:
 
         raw_project = self._read_json(project_path(package))
         try:
+            raw_history_data = raw_project.get("history")
+            project_history = (
+                ProjectHistoryRecord.from_dict(raw_history_data)
+                if raw_history_data is not None else None
+            )
+            if project_history is not None:
+                project_history.verify_snapshot(raw_project)
+            raw_archive_data = raw_project.get("history_archive")
+            project_history_archive = (
+                ProjectHistoryArchive.from_dict(raw_archive_data)
+                if raw_archive_data is not None else None
+            )
+            if project_history_archive is not None:
+                if project_history is None or project_history_archive.head != project_history:
+                    raise ValueError("Project history archive head does not match the current history record.")
+                project_history_archive.head.verify_snapshot(raw_project)
+            elif project_history is not None:
+                if project_history.parent_revision_ids:
+                    raise ValueError(
+                        "Project history references parent revisions but the package does not contain "
+                        "their snapshots; refusing to load incomplete ancestry."
+                    )
+                legacy_snapshot = {
+                    key: value for key, value in raw_project.items()
+                    if key not in {"history", "history_archive"}
+                }
+                project_history_archive = ProjectHistoryArchive(
+                    head_revision_id=project_history.revision_id,
+                    revisions=(ProjectHistorySnapshot(project_history, legacy_snapshot),),
+                )
             project = self._migration.migrate_project(raw_project)
             self._validate_canonical_project_data(project)
+            if project_history is not None:
+                project_history.verify_snapshot(project)
+            if project_history_archive is not None:
+                project_history_archive.head.verify_snapshot(project)
         except (ProjectMigrationError, SLDMigrationError, TypeError, ValueError) as exc:
             raise ProjectPersistenceError(f"Project migration/validation failed: {exc}") from exc
 
@@ -283,6 +320,8 @@ class ProjectPersistenceService:
             temperature_instruments=temperature_instruments,
             configuration_reviews=configuration_reviews,
             acquisition_profiles=tuple(dict(item) for item in acquisition_profile_data["profiles"]),
+            project_history=project_history,
+            project_history_archive=project_history_archive,
         )
 
     def save(self, context: ProjectContext, network: Network,
@@ -301,7 +340,10 @@ class ProjectPersistenceService:
              instrumentation_wiring: InstrumentationWiringInventory | None = None,
              temperature_instruments: TemperatureInstrumentInventory | None = None,
              configuration_reviews: Sequence[ConfigurationReviewRecord] = (),
-             acquisition_profiles: Sequence[Mapping[str, Any]] = ()) -> None:
+             acquisition_profiles: Sequence[Mapping[str, Any]] = (),
+             project_history: ProjectHistoryRecord | None = None,
+             project_history_archive: ProjectHistoryArchive | None = None,
+             history_parent_revision_ids: tuple[str, ...] | None = None) -> ProjectHistoryArchive:
         if path is None:
             path = presentation
             presentation = None
@@ -398,6 +440,103 @@ class ProjectPersistenceService:
             raise ProjectPersistenceError(f"Invalid acquisition profiles: {exc}") from exc
 
         target = normalize_package_path(path)
+        if project_history is not None:
+            if not isinstance(project_history, ProjectHistoryRecord):
+                raise TypeError("project_history must be ProjectHistoryRecord or None.")
+            if project_history.project_id != context.project_id:
+                raise ProjectPersistenceError("Project history identity does not match the project being saved.")
+
+        if project_history_archive is not None:
+            if not isinstance(project_history_archive, ProjectHistoryArchive):
+                raise TypeError("project_history_archive must be ProjectHistoryArchive or None.")
+            if project_history is not None and project_history_archive.head != project_history:
+                raise ProjectPersistenceError("Project history archive head does not match the expected history token.")
+            if project_history_archive.project_id != context.project_id:
+                raise ProjectPersistenceError("Project history archive identity does not match the project being saved.")
+
+        if history_parent_revision_ids is not None:
+            if not isinstance(history_parent_revision_ids, tuple) or not history_parent_revision_ids:
+                raise TypeError("history_parent_revision_ids must be a non-empty tuple or None.")
+            if any(not isinstance(item, str) or not item.strip() for item in history_parent_revision_ids):
+                raise ValueError("history parent revision IDs must be non-empty strings.")
+            if len(set(history_parent_revision_ids)) != len(history_parent_revision_ids):
+                raise ValueError("history_parent_revision_ids cannot contain duplicates.")
+
+        previous_history: ProjectHistoryRecord | None = None
+        history_archive_base = project_history_archive
+        if target.is_dir() and project_path(target).is_file():
+            try:
+                previous_raw = self._read_json(project_path(target))
+                previous_history_data = previous_raw.get("history")
+                if previous_history_data is not None:
+                    previous_history = ProjectHistoryRecord.from_dict(previous_history_data)
+                    previous_history.verify_snapshot(previous_raw)
+                previous_archive_data = previous_raw.get("history_archive")
+                previous_archive = (
+                    ProjectHistoryArchive.from_dict(previous_archive_data)
+                    if previous_archive_data is not None else None
+                )
+                if previous_archive is not None:
+                    if previous_history is None or previous_archive.head != previous_history:
+                        raise ValueError("Existing history archive head does not match its history record.")
+                    previous_archive.head.verify_snapshot(previous_raw)
+                elif previous_history is not None:
+                    if previous_history.parent_revision_ids:
+                        raise ValueError(
+                            "Existing project has legacy revision metadata without its ancestor snapshots; "
+                            "complete ancestry cannot be reconstructed safely."
+                        )
+                    previous_snapshot = {
+                        key: value for key, value in previous_raw.items()
+                        if key not in {"history", "history_archive"}
+                    }
+                    previous_archive = ProjectHistoryArchive(
+                        head_revision_id=previous_history.revision_id,
+                        revisions=(ProjectHistorySnapshot(previous_history, previous_snapshot),),
+                    )
+                previous_project = previous_raw.get("project")
+                previous_project_id = (
+                    previous_project.get("project_id")
+                    if isinstance(previous_project, Mapping) else None
+                )
+                if previous_project_id != context.project_id:
+                    raise ProjectPersistenceError(
+                        "Refusing to replace a package belonging to a different project identity."
+                    )
+                if project_history is not None and previous_history != project_history:
+                    raise ProjectPersistenceError(
+                        "Project history changed since it was loaded; refusing a stale save."
+                    )
+                if project_history_archive is not None and previous_archive != project_history_archive:
+                    raise ProjectPersistenceError(
+                        "Project history archive changed since it was loaded; refusing a stale save."
+                    )
+                history_archive_base = previous_archive
+            except (TypeError, ValueError, KeyError) as exc:
+                raise ProjectPersistenceError(
+                    f"Existing project history cannot be verified before save: {exc}"
+                ) from exc
+        elif project_history_archive is not None:
+            history_archive_base = project_history_archive
+            if project_history is not None and history_archive_base.head != project_history:
+                raise ProjectPersistenceError("Project history archive head does not match the expected history token.")
+        elif project_history is not None:
+            raise ProjectPersistenceError(
+                "Saving a loaded revision to a new package requires its complete project history archive."
+            )
+
+        parent_revision_ids = (
+            history_parent_revision_ids
+            if history_parent_revision_ids is not None
+            else (
+                (history_archive_base.head_revision_id,) if history_archive_base is not None
+                else ((previous_history.revision_id,) if previous_history is not None else ())
+            )
+        )
+        if history_parent_revision_ids is not None and history_archive_base is None:
+            raise ProjectPersistenceError(
+                "A multi-parent revision requires a complete project history archive."
+            )
         parent = target.parent
         parent.mkdir(parents=True, exist_ok=True)
         try:
@@ -485,6 +624,13 @@ class ProjectPersistenceService:
         if control_signal_mapping is not None:
             project["control_signal_mapping"] = control_signal_mapping.to_dict()
         project["draft_networks"] = canonical_draft_collection.to_dict()
+        if history_archive_base is None:
+            history_archive = ProjectHistoryArchive.create_root(project)
+        else:
+            history_archive = history_archive_base.append(project, parent_revision_ids)
+        history_record = history_archive.head
+        project["history"] = history_record.to_dict()
+        project["history_archive"] = history_archive.to_dict()
 
         manifest = {"format": "GridForgeProject", "package_version": PACKAGE_VERSION}
         temp_dir = Path(tempfile.mkdtemp(prefix=f".{target.name}.", dir=parent))
@@ -514,6 +660,7 @@ class ProjectPersistenceService:
             raise ProjectPersistenceError(
                 f"Unable to save GridForge project to {target}: {exc}"
             ) from exc
+        return history_archive
 
     @staticmethod
     def _normalize_presentation_collection(data: Mapping[str, Any], project_id: str) -> dict[str, Any]:
@@ -826,7 +973,7 @@ class ProjectPersistenceService:
             "schema", "project", "network", "presentations", "dynamic_models",
             "measurement", "control", "control_signal_mapping", "protection", "protection_presentation",
             "draft_network", "draft_networks", "study_cases", "instrumentation_wiring", "temperature_instruments",
-            "configuration_reviews", "acquisition_profiles",
+            "configuration_reviews", "acquisition_profiles", "history", "history_archive",
         }
         unknown = sorted(set(project) - allowed)
         if unknown:
@@ -844,6 +991,22 @@ class ProjectPersistenceService:
                 raise ProjectPersistenceError(
                     f"Invalid canonical configuration review record at index {index}: {exc}"
                 ) from exc
+
+        history_data = project.get("history")
+        archive_data = project.get("history_archive")
+        if history_data is not None:
+            try:
+                history_record = ProjectHistoryRecord.from_dict(history_data)
+                history_record.verify_snapshot(project)
+                if archive_data is not None:
+                    archive = ProjectHistoryArchive.from_dict(archive_data)
+                    if archive.head != history_record:
+                        raise ValueError("History archive head does not match current history record.")
+                    archive.head.verify_snapshot(project)
+            except (TypeError, ValueError, KeyError) as exc:
+                raise ProjectPersistenceError(f"Invalid canonical project history: {exc}") from exc
+        elif archive_data is not None:
+            raise ProjectPersistenceError("Canonical history_archive requires a current history record.")
 
         if project.get("schema") != PROJECT_SCHEMA_VERSION:
             raise ProjectPersistenceError(
