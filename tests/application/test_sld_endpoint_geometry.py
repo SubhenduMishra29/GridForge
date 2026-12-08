@@ -84,3 +84,26 @@ def test_insertion_accepts_unchanged_live_endpoint_anchors():
         source_endpoint=_Endpoint(),
         target_endpoint=_Endpoint(),
     ) is None
+
+
+
+def test_insertion_fails_closed_when_endpoint_anchor_resolver_is_unavailable():
+    service = object.__new__(SLDService)
+    service._endpoint_anchor_resolver = None
+
+    with pytest.raises(ValidationError) as error:
+        service._validate_endpoint_geometry_snapshot(
+            connection_id="wire-1",
+            presentation_id="sld-wire-1",
+            route_geometry={
+                "source": (10.0, 20.0),
+                "target": (90.0, 20.0),
+            },
+            source_node=_Node("source"),
+            target_node=_Node("target"),
+            source_endpoint=_Endpoint(),
+            target_endpoint=_Endpoint(),
+        )
+
+    assert error.value.code == "INSERTION_ENDPOINT_GEOMETRY_STALE"
+    assert error.value.details["reason"] == "current_endpoint_anchor_unavailable"
