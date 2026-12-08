@@ -178,3 +178,15 @@ def test_wiring_inventory_rejects_reversed_secondary_polarity_pair():
         service.validate_instrumentation_wiring_inventory(
             SimpleNamespace(voltage_transformer_secondary_circuits=(reversed_circuit,))
         )
+
+
+def test_wiring_inventory_rejects_duplicate_matching_secondary_circuits():
+    service = MeasurementChannelService()
+    channel = _channel()
+    service._channels = {channel.id: channel}
+    circuit = _circuit()
+
+    with pytest.raises(ValueError, match="exactly one"):
+        service.validate_instrumentation_wiring_inventory(
+            SimpleNamespace(voltage_transformer_secondary_circuits=(circuit, circuit))
+        )
