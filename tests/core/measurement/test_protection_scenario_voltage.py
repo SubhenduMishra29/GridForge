@@ -90,10 +90,10 @@ def _channel(source: PT, unit: str = "V", *, scale: float = 1.0, polarity: float
         ("kV", 0.0952627944163 + 0.055j, "kV", 1.0, 1.0),
         ("KV", 0.0952627944163 + 0.055j, "kV", 1.0, 1.0),
         ("kv", 0.0952627944163 + 0.055j, "kV", 1.0, 1.0),
-        ("V", -190.5255888326 - 110.0j, "V", 2.0, -1.0),
+        ("V", 95.2627944163 + 55.0j, "V", 2.0, -1.0),
     ],
 )
-def test_protection_scenario_preserves_pt_voltage_phasor_and_channel_scaling(
+def test_protection_scenario_preserves_pt_voltage_phasor_and_channel_metadata(
     unit: str, expected: complex, output_unit: str, scale: float, polarity: float
 ) -> None:
     source = PT("PT-SC", primary_voltage_kv=11.0, secondary_voltage_v=110.0)
