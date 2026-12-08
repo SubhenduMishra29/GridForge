@@ -6,6 +6,7 @@ from core.application.services.model_service import ModelService
 from core.application.transaction import Transaction
 from core.model.bus import Bus
 from core.model.cable import Cable
+from core.model.conductor import BranchConductorSystem, PhysicalConductor
 from core.model.line import Line
 from core.network.network import Network
 
@@ -188,3 +189,100 @@ def test_line_to_cable_replacement_rejects_nonphysical_cable_values(parameters, 
         )
 
     assert network.get_by_identity("BR-7") is original
+
+
+
+def _physical_conductor_system(length_km):
+    conductors = (
+        PhysicalConductor("PH-A", "A"),
+        PhysicalConductor("PH-B", "B"),
+    )
+    return BranchConductorSystem(
+        conductors=conductors,
+        length_km=length_km,
+        matrix_conductor_ids=("PH-A", "PH-B"),
+        series_impedance_matrix_ohm_per_km=(
+            (0.1 + 0.2j, 0.0 + 0.0j),
+            (0.0 + 0.0j, 0.1 + 0.2j),
+        ),
+    )
+
+
+def test_line_to_cable_preserves_matching_physical_conductor_inventory():
+    network, source, target = _network_with_buses()
+    inventory = _physical_conductor_system(1.2)
+    original = Line(
+        id="BR-PHYSICAL-1", endpoint_from=source, endpoint_to=target,
+        resistance_ohm=0.12, reactance_ohm=0.24, conductor_system=inventory,
+    )
+    network.add_line(original)
+    result = ModelService(network).replace_branch_model(
+        branch_id="BR-PHYSICAL-1", expected_type="line", replacement_type="cable",
+        endpoint_from=source, endpoint_to=target,
+        parameters={"length_km": 1.2, "r1_ohm_per_km": 0.1, "x1_ohm_per_km": 0.2},
+        transaction=Transaction(),
+    )
+    assert isinstance(result.value, Cable)
+    assert result.value.conductor_system is inventory
+    assert result.value.conductor_count == 2
+
+
+def test_line_to_cable_rejects_mismatched_inventory_without_mutating_network():
+    network, source, target = _network_with_buses()
+    original = Line(
+        id="BR-PHYSICAL-2", endpoint_from=source, endpoint_to=target,
+        resistance_ohm=0.12, reactance_ohm=0.24,
+        conductor_system=_physical_conductor_system(0.8),
+    )
+    network.add_line(original)
+    transaction = Transaction()
+    with pytest.raises(ValueError, match="inherited physical conductor inventory length"):
+        ModelService(network).replace_branch_model(
+            branch_id="BR-PHYSICAL-2", expected_type="line", replacement_type="cable",
+            endpoint_from=source, endpoint_to=target,
+            parameters={"length_km": 1.2, "r1_ohm_per_km": 0.1, "x1_ohm_per_km": 0.2},
+            transaction=transaction,
+        )
+    assert network.get_by_identity("BR-PHYSICAL-2") is original
+    assert transaction.undo_count == 0
+
+
+def test_line_to_cable_requires_explicit_choice_to_clear_mismatched_inventory():
+    network, source, target = _network_with_buses()
+    original = Line(
+        id="BR-PHYSICAL-3", endpoint_from=source, endpoint_to=target,
+        resistance_ohm=0.12, reactance_ohm=0.24,
+        conductor_system=_physical_conductor_system(0.8),
+    )
+    network.add_line(original)
+    result = ModelService(network).replace_branch_model(
+        branch_id="BR-PHYSICAL-3", expected_type="line", replacement_type="cable",
+        endpoint_from=source, endpoint_to=target,
+        parameters={
+            "length_km": 1.2, "r1_ohm_per_km": 0.1, "x1_ohm_per_km": 0.2,
+            "clear_conductor_system": True,
+        },
+        transaction=Transaction(),
+    )
+    assert isinstance(result.value, Cable)
+    assert result.value.conductor_system is None
+    assert result.value.conductor_count == 1
+
+
+def test_cable_to_line_preserves_physical_conductor_inventory():
+    network, source, target = _network_with_buses()
+    inventory = _physical_conductor_system(0.8)
+    original = Cable(
+        "BR-PHYSICAL-4", endpoint_from=source, endpoint_to=target,
+        length_km=0.8, r1_ohm_per_km=0.15, x1_ohm_per_km=0.3,
+        conductor_count=2, conductor_system=inventory,
+    )
+    network.add_cable(original)
+    result = ModelService(network).replace_branch_model(
+        branch_id="BR-PHYSICAL-4", expected_type="cable", replacement_type="line",
+        endpoint_from=source, endpoint_to=target,
+        parameters={"resistance_ohm": 0.12, "reactance_ohm": 0.25},
+        transaction=Transaction(),
+    )
+    assert isinstance(result.value, Line)
+    assert result.value.conductor_system is inventory
