@@ -528,8 +528,16 @@ class ProjectLifecycleService:
             self._context = context
         return context
 
-    def save_project_as(self, path: str | Path) -> ProjectContext:
-        return self.save_project(path)
+    def save_project_as(
+        self,
+        path: str | Path,
+        *,
+        history_parent_revision_ids: tuple[str, ...] | None = None,
+    ) -> ProjectContext:
+        return self.save_project(
+            path,
+            history_parent_revision_ids=history_parent_revision_ids,
+        )
 
     def close_project(self) -> ProjectContext | None:
         previous = self._context
