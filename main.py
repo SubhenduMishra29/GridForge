@@ -2114,6 +2114,14 @@ def _build_application_impl(
         documents_provider=lambda: project_workspace_lifecycle.documents.documents(),
     )
     sld_update_coordinator_ref["value"] = sld_update_coordinator
+    bind_refresh_metrics = getattr(
+        canvas_plugin, "bind_application_refresh_metrics_provider", None
+    )
+    if not callable(bind_refresh_metrics):
+        raise RuntimeError(
+            "CanvasPlugin does not expose application refresh metrics binding."
+        )
+    bind_refresh_metrics(lambda: sld_update_coordinator.last_refresh_metrics)
 
     def _comparison_diagnostics_for_document(document_id: str):
         if sld_update_coordinator.background_reconciliation_error is not None:
