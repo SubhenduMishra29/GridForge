@@ -3,6 +3,7 @@ from __future__ import annotations
 from core.application.application import Application
 from core.application.command_manager import CommandManager
 from core.application.results import ApplicationResult
+from types import SimpleNamespace
 
 
 class FakeCommandManager(CommandManager):
@@ -28,6 +29,8 @@ class FakeCommandManager(CommandManager):
         return 3
 
     def undo_commands(self, scope_key=None):
+        if scope_key is not None and scope_key.startswith("project:"):
+            return (SimpleNamespace(document_id=None),)
         return ()
 
     def redo_commands(self, scope_key=None):
