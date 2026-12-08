@@ -374,7 +374,7 @@ def test_project_json_rejects_duplicate_object_members_with_file_context(tmp_pat
 
     with pytest.raises(
         ProjectPersistenceError,
-        match=r"project\\.json.*duplicate JSON object member",
+        match=r"project\.json.*duplicate JSON object member",
     ):
         ProjectPersistenceService._read_json(path)
 
