@@ -13156,3 +13156,28 @@ Verification boundary:
   acceptance for shunt preview, insertion, persistence and study behavior.
 ======================================================================
 
+
+
+======================================================================
+GridForge V2 — Bounded UI event queue and delivery telemetry
+Date: 2026-12-08
+Issue: #763
+
+Correction:
+- UIUpdateBoundary now records bounded Application-event ingress, queued
+  delivery, current/peak pending backlog, event-type counts, five-second
+  arrival/delivery rates using bounded 100-ms buckets, publisher/delivery
+  thread IDs, queue wait and UI dispatch durations.
+- The queued Qt bridge transports a small immutable envelope containing the
+  event, enqueue timestamp and publisher thread ID; it does not retain Qt
+  events or alter event order.
+- CanvasPlugin.sld_performance_metrics exposes the boundary snapshot as
+  ui_event_delivery; the composition root binds the provider after creation.
+- No event dropping, coalescing, solver throttling, forced repaint or timer was
+  introduced. Existing queued Qt delivery and UI-thread scene ownership remain.
+
+Verification boundary:
+- Source/diff review only. Tests, imports, CI, queued Qt event-loop execution,
+  worker-thread delivery, event-rate profiling, heavy-study GUI and repaint
+  measurements not run.
+======================================================================
