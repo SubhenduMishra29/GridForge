@@ -13890,3 +13890,12 @@ Boundaries:
 
 - Hardened Application preview consistency: archive-backed comparison now rejects an overlapping asynchronous commit or in-progress save while holding the same execution/commit-state lock ordering used by merge activation.
 - Added an Application-level regression fixture proving revision selection is sourced from the active archive and returns exact baseline/incoming/merge-base provenance.
+
+
+2026-12-08 — Issue #835 — Detached dual-SLD conflict diagnostics
+- Added ProjectMergeSLDComparisonWidget. It reconstructs the baseline and incoming active SLD documents directly from immutable archived snapshots and renders them in two independent ReadOnlySLDViewport scenes.
+- The main composition root injects independent scene/projection/render-system factories backed by the existing SLD graphics item factory and semantic realization. No active workspace document, active Core Network, or editable Canvas scene is replaced.
+- Conflict selection now maps the selected conflict path to stable SLD node/connection identities and highlights those identities in both detached views using the existing deep-orange conflict state.
+- Added sandbox embedding and SLD document reconstruction regression source; exported the new comparison widget from ui.dialogs.
+- Empty-SLD revisions are represented explicitly rather than silently substituting the active project document.
+- Verification not executed: Python imports, pytest, Qt startup/GUI interaction, render lifecycle/resource disposal under repeated dialog open-close, and project package round-trip.
