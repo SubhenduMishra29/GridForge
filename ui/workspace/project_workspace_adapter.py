@@ -842,12 +842,13 @@ class ProjectWorkspaceApplicationAdapter:
                 self._application.activate_presentation(active)
                 if self._presentation_activation_bridge is not None:
                     self._presentation_activation_bridge(active)
-            # Purge the closed document's draft and inverse-history closures
-            # only after the replacement presentation has activated. If
-            # activation fails, rollback must retain the document's history.
-            self._application.remove_draft_document(document_id)
             self._document_collection_dirty = True
             self._publish("close_document", self._lifecycle.state, self._lifecycle.project.project_id)
+            # Retire the closed document's draft and inverse-history closures
+            # only after both replacement activation and workspace publication
+            # succeed. Any earlier failure can then restore the document with
+            # its original history still available.
+            self._application.remove_draft_document(document_id)
             return self._lifecycle.state
         except BaseException as primary:
             self._document_collection_dirty = previous_collection_dirty
