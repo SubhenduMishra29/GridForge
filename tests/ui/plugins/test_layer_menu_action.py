@@ -1,3 +1,4 @@
+from ui.core.action_catalog import build_action_definitions
 from ui.plugins.menu_plugin import MenuSubmenuSpec, default_menus
 
 
@@ -27,3 +28,14 @@ def test_edit_menu_exposes_separate_project_scoped_history_actions():
     assert "edit.redo" in action_ids
     assert "edit.undo_project" in action_ids
     assert "edit.redo_project" in action_ids
+
+
+
+def test_project_history_actions_have_global_canonical_definitions():
+    definitions = {
+        definition.action_id: definition
+        for definition in build_action_definitions()
+    }
+
+    assert definitions["undo_project"].scope == "global"
+    assert definitions["redo_project"].scope == "global"
