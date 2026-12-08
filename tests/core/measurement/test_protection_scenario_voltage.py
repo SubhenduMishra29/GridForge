@@ -80,8 +80,8 @@ def _channel(source: PT, unit: str = "V") -> MeasurementChannel:
     )
 
 
-@pytest.mark.parametrize(("unit", "expected"), [("V", 110.0), ("kV", 0.11)])
-def test_protection_scenario_converts_pt_voltage_without_mutating_live_channel(unit: str, expected: float) -> None:
+@pytest.mark.parametrize(("unit", "expected", "output_unit"), [("V", 110.0, "V"), ("kV", 0.11, "kV"), ("KV", 0.11, "kV")])
+def test_protection_scenario_converts_pt_voltage_without_mutating_live_channel(unit: str, expected: float, output_unit: str) -> None:
     source = PT("PT-SC", primary_voltage_kv=11.0, secondary_voltage_v=110.0)
     network = _pt_network(source)
     channel = _channel(source, unit)
@@ -129,7 +129,7 @@ def test_protection_scenario_converts_pt_voltage_without_mutating_live_channel(u
     )
 
     assert sample.value == pytest.approx(expected)
-    assert sample.unit == unit
+    assert sample.unit == output_unit
     assert sample.provenance["secondary_voltage_v"] == pytest.approx(110.0)
     assert sample.phase_or_sequence == "AB"
     assert sample.instrument_id == source.id
