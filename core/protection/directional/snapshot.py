@@ -29,6 +29,11 @@ def directional_reference_basis_id(channel: Any) -> str:
         raise ValueError("ANSI 67 current reference must originate from a canonical CT.")
     if signal_type not in {"VOLTAGE", "CURRENT"}:
         raise ValueError("ANSI 67 reference basis supports only CT current and PT/CVT voltage channels.")
+    expected_unit = "V" if signal_type == "VOLTAGE" else "A"
+    if str(getattr(channel, "unit", "")).strip().upper() != expected_unit:
+        raise ValueError(f"ANSI 67 {signal_type.lower()} reference must use canonical {expected_unit} units.")
+    if getattr(source, "in_service", None) is not True:
+        raise ValueError("ANSI 67 physical instrument must remain in service.")
 
     source_terminal = getattr(channel, "source_terminal", None)
     return_terminal = getattr(channel, "secondary_terminal", None)
