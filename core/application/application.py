@@ -3543,7 +3543,10 @@ class Application:
         revision_snapshot = self._revision_service.revision
 
         context = (
-            lifecycle.save_project_as(path) if save_as
+            lifecycle.save_project_as(
+                path,
+                history_parent_revision_ids=history_parent_revision_ids,
+            ) if save_as
             else lifecycle.save_project(
                 path,
                 history_parent_revision_ids=history_parent_revision_ids,
@@ -3593,8 +3596,17 @@ class Application:
             history_parent_revision_ids=history_parent_revision_ids,
         )
 
-    def save_project_as(self, path: str) -> ProjectContext:
-        return self._save_project_scoped(path, save_as=True)
+    def save_project_as(
+        self,
+        path: str,
+        *,
+        history_parent_revision_ids: tuple[str, ...] | None = None,
+    ) -> ProjectContext:
+        return self._save_project_scoped(
+            path,
+            save_as=True,
+            history_parent_revision_ids=history_parent_revision_ids,
+        )
 
     def close_project(self, *, decision: ProjectTransitionDecision | str | None = None) -> ProjectContext | None:
         self._study_service.ensure_no_active_studies()
