@@ -8,7 +8,7 @@ from core.application.commands.sld_commands import SetSLDNodePositionCommand
 from core.application.services.sld_service import SLDService
 from core.model.bus import Bus
 from core.network import Network
-from core.persistence.project_persistence import ProjectPersistenceService
+from core.persistence.project_persistence import ProjectPersistenceError, ProjectPersistenceService
 from ui.sld.sld_document import SLDDocument
 
 
@@ -129,3 +129,29 @@ def test_failed_presentation_serialization_does_not_mark_project_clean(tmp_path)
     with pytest.raises(RuntimeError, match="serialization failure"):
         application.save_project()
     assert application.is_dirty is True
+
+
+def test_application_save_rejects_a_stale_persisted_revision_head(tmp_path):
+    application = create_application(_network())
+    presentation = _presentation(application.project_lifecycle.context.project_id)
+    application.attach_sld_service(SLDService(presentation))
+    application.configure_project_presentation(
+        presentation=presentation,
+        serializer=_serializer,
+        deserializer=_deserializer,
+    )
+    _configure_collection_persistence(application, presentation)
+    path = tmp_path / "stale-head.gridforge"
+    application.save_project_as(str(path))
+
+    # Simulate a second writer advancing the on-disk package after this
+    # Application loaded/saved its current revision.
+    context = application.project_lifecycle.context
+    ProjectPersistenceService().save(
+        context,
+        application.project_lifecycle.network,
+        path=path,
+    )
+
+    with pytest.raises(ProjectPersistenceError, match="history changed since it was loaded"):
+        application.save_project()
