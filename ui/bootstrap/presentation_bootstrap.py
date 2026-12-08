@@ -167,12 +167,18 @@ class PresentationBootstrap:
             if str(getattr(node, "equipment_id", "")) != str(endpoint.bus_id):
                 raise ValueError("SLD bus endpoint identity does not match its node.")
             bus_definition = SLDBusPresentationDefinition.from_mapping(
-                getattr(node, "properties", {}).get("bus_presentation")
+                getattr(node, "properties", {})
             )
             local_anchor = bus_definition.attachment_position(str(endpoint.attachment_id))
-            return (
-                float(node.x) + float(local_anchor[0]),
-                float(node.y) + float(local_anchor[1]),
+            presentation = getattr(node, "presentation", None)
+            properties = dict(getattr(presentation, "properties", {}) or {})
+            return transform_local_anchor(
+                node.position,
+                local_anchor,
+                rotation_deg=float(getattr(presentation, "rotation", 0.0)),
+                scale=float(getattr(presentation, "scale", 1.0)),
+                mirror_x=bool(properties.get("mirror_x", False)),
+                mirror_y=bool(properties.get("mirror_y", False)),
             )
         raise ValueError(f"Unsupported SLD endpoint kind: {endpoint.kind!r}")
 
