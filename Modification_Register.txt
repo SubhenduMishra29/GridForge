@@ -12831,7 +12831,33 @@ Follow-up test-fixture reconciliation:
 - Verification remains source-only; no tests or CI were run.
 
 
-================
+
+======================================================================
+GridForge V2 — Bound zoom-aware endpoint snap tolerance under affine views
+Date: 2026-12-08
+Issue: #1402 — OPEN
+
+Correction:
+- Retained the existing input-boundary conversion from the configured
+  device-independent-pixel endpoint radius to SnapSystem scene units.
+- Replaced four-axis sampling with the largest singular value of the inverse
+  viewport affine transform. The scalar scene-space tolerance now bounds the
+  full viewport-radius circle under rotated non-uniform scale and shear instead
+  of potentially underestimating a diagonal principal stretch.
+- Added regression source for inverse uniform-zoom scaling and rotated
+  non-uniform affine conversion. The existing SLD editor preference remains
+  the user-facing DIP sensitivity control; SnapSystem retains its scene-space
+  contract and electrical identity rules.
+
+Verification boundary:
+- Source-level transform mathematics, call-path and diff review only.
+- No tests, imports, CI, Qt GUI, high-DPI hardware, or interactive acceptance
+  were executed.
+- Issue #1402 remains OPEN pending supported-runtime acceptance across zoom,
+  high-DPI scaling, rotated/mirrored equipment, overlapping terminals, Bus
+  attachments, wire start/target and reconnect workflows.
+======================================================================
+
 
 
 ======================================================================
