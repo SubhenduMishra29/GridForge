@@ -93,7 +93,7 @@ def _validate_json_value(value: Any, path: str = "$") -> None:
                 raise ValueError(f"{path} contains a non-string object key {key!r}.")
             _validate_json_value(item, f"{path}/{key}")
         return
-    if isinstance(value, list):
+    if isinstance(value, (list, tuple)):
         for index, item in enumerate(value):
             _validate_json_value(item, f"{path}/{index}")
         return
@@ -308,7 +308,7 @@ class ProjectMergeComparison:
 
         identity_fields = _IDENTITY_COLLECTIONS.get(path)
         if identity_fields is not None and all(
-            isinstance(value, list) for value in (ancestor, baseline, incoming)
+            isinstance(value, (list, tuple)) for value in (ancestor, baseline, incoming)
         ):
             return cls._merge_identity_collection(
                 ancestor,
@@ -335,7 +335,7 @@ class ProjectMergeComparison:
             kind = ProjectMergeConflictKind.ADD_ADD
         elif baseline is _MISSING or incoming is _MISSING:
             kind = ProjectMergeConflictKind.DELETE_MODIFY
-        elif isinstance(ancestor, list) or isinstance(baseline, list) or isinstance(incoming, list):
+        elif any(isinstance(value, (list, tuple)) for value in (ancestor, baseline, incoming)):
             kind = ProjectMergeConflictKind.UNSUPPORTED_COLLECTION
         else:
             kind = ProjectMergeConflictKind.MODIFY_MODIFY
