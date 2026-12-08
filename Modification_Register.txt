@@ -13769,3 +13769,43 @@ Boundaries:
 - No tests, imports, runtime, package round-trip, or CI were executed.
   #835 remains open.
 ======================================================================
+
+======================================================================
+GridForge V2 — Locked two-parent merge activation path
+Date: 2026-12-08
+Issue: #835
+
+Correction:
+- Added ProjectLifecycleService.activate_merge_candidate(). It accepts only a
+  ValidatedProjectMergeCandidate, verifies the active project and complete
+  archive, requires both distinct parent revision IDs to exist, and rejects
+  stale activation when the active archive head is no longer one of the
+  selected merge heads.
+- Before activation, it appends the immutable candidate snapshot as a
+  two-parent ProjectHistoryArchive revision and attaches that archive/head to
+  the detached LoadedProject payload.
+- Reuses the existing _activate_candidate() transaction, including
+  presentation collection, presentation, Network, post-network audit and
+  project-state activation callbacks. Existing reverse-order compensation
+  restores the prior context, Network, archive, history record and generation
+  if any activation stage fails.
+- Added Application.activate_project_merge() as the public orchestration
+  boundary. It rejects active studies and asynchronous commit/save overlap,
+  holds the Application execution lock through stale-head verification and
+  lifecycle activation, coordinates revision cleanup, and publishes the
+  project-activated event with both merge parent IDs only after activation.
+- Corrected the schema guard to compare the candidate's canonical project
+  schema version, not the independent project-history metadata schema.
+
+Boundaries:
+- The merge activation path is rollback-capable for activation failures, but
+  this is not yet a single durable disk transaction: the two-parent revision
+  is held in the active in-memory archive until the user saves the project.
+- Existing project-transition coordination clears outgoing command undo/redo
+  history. Merge-specific undo/redo semantics are not implemented; do not
+  claim the merge itself is undoable.
+- The selected incoming head must already exist in the active project's
+  complete archive. Cross-package/repository merge import is not implemented.
+- No tests, imports, runtime, package round-trip, or CI were executed.
+  #835 remains open.
+======================================================================
