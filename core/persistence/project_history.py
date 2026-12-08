@@ -17,12 +17,33 @@ PROJECT_HISTORY_SCHEMA = 1
 _HISTORY_FIELD = "history"
 
 
+def _validate_json_value(value: Any, path: str = "$") -> None:
+    if isinstance(value, Mapping):
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise ValueError(f"{path} contains a non-string object key.")
+            _validate_json_value(item, f"{path}/{key}")
+        return
+    if isinstance(value, (list, tuple)):
+        for index, item in enumerate(value):
+            _validate_json_value(item, f"{path}/{index}")
+        return
+    if value is None or isinstance(value, (str, bool, int)):
+        return
+    if isinstance(value, float):
+        import math
+        if math.isfinite(value):
+            return
+    raise ValueError(f"{path} contains a value that is not canonical JSON data.")
+
+
 def canonical_project_snapshot_bytes(project_data: Mapping[str, Any]) -> bytes:
     """Serialize a project snapshot deterministically, excluding its history record."""
     if not isinstance(project_data, Mapping):
         raise TypeError("project_data must be a mapping.")
     snapshot = dict(project_data)
     snapshot.pop(_HISTORY_FIELD, None)
+    _validate_json_value(snapshot)
     try:
         return json.dumps(
             snapshot,
