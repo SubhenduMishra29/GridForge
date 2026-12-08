@@ -12919,3 +12919,35 @@ Verification and acceptance:
 - Issue remains OPEN pending those acceptance checks and visible UI affordance
   review for deliberate project-level history operations.
 ======================================================================
+
+
+
+======================================================================
+GridForge V2 — Reject stale SLD endpoint geometry before inline insertion
+Date: 2026-12-08
+Issue: #774 — OPEN (Priority 1 endpoint-geometry correction)
+
+Correction:
+- Added renderer-independent terminal and Bus attachment coordinate
+  transforms using persisted SLD node position, symbol definition, rotation,
+  scale, and mirror properties.
+- Injected the canonical presentation endpoint resolver into the Application
+  SLDService composition root.
+- Inline insertion now compares the captured route endpoints with current
+  persisted endpoint anchors before geometry validation or SLD/Core mutation.
+- Stale or unavailable endpoint geometry fails closed with
+  INSERTION_ENDPOINT_GEOMETRY_STALE and requires the engineer to re-resolve the
+  wire; no visual snap is promoted into electrical identity.
+- Added focused regression source for equipment transforms, Bus attachments,
+  stale source/target rejection, unchanged anchors, and missing-resolver
+  rollback behavior.
+
+Verification boundary:
+- Static source, transform-order, composition and diff review only.
+- No tests, imports, CI, Qt runtime, insertion transaction acceptance, or
+  save/reopen validation were executed.
+- Issue #774 remains OPEN for breaker/disconnector state initialization,
+  CT/PT/CVT primary path and measurement-channel continuity, and full
+  insertion rollback/undo/redo acceptance.
+======================================================================
+

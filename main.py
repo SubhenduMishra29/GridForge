@@ -1696,6 +1696,7 @@ def _build_application_impl(
         SLDService(
             sld_document,
             symbol_presentation_factory=presentation_bootstrap.default_symbol_presentation,
+            endpoint_anchor_resolver=presentation_bootstrap.resolve_sld_endpoint_anchor,
         )
     )
     gridforge_application.configure_project_presentation(
