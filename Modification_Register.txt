@@ -13738,3 +13738,34 @@ Merge-preview immutable-snapshot compatibility correction:
   than deepcopy() on MappingProxyType. This closes the remaining immutable
   archive snapshot path that would fail when two merge heads contain identical
   values. No runtime test was executed.
+
+======================================================================
+GridForge V2 — Complete detached merge activation payload
+Date: 2026-12-08
+Issue: #835
+
+Correction:
+- Extended ValidatedProjectMergeCandidate with a fully materialized
+  persistence LoadedProject payload in addition to its detached Core Network
+  and immutable canonical snapshot.
+- The validation gate now retains the normalized multi-document SLD
+  presentation collection, active presentation, dynamic-machine associations,
+  protection and control configurations, measurement definitions, signal
+  mapping, per-document DraftNetwork collection, active document draft,
+  protection presentation, Study Cases, instrumentation wiring, temperature
+  instruments, configuration reviews, and acquisition profiles.
+- The payload is constructed only after the canonical schema, Core topology,
+  persistence cross-reference, inventory, and identity checks complete.
+- The detached LoadedProject uses a path-less ProjectContext; it is not opened,
+  saved, activated, or attached to the live Application by validation.
+- This closes the prior gap where the validator checked these domains but
+  discarded their reconstructed objects, leaving no complete activation
+  payload for the lifecycle transaction.
+
+Boundaries:
+- No merge activation method is exposed yet. The candidate still needs a
+  revision-archive merge commit built from both selected branch tips and a
+  stale-head recheck under the Application execution lock.
+- No tests, imports, runtime, package round-trip, or CI were executed.
+  #835 remains open.
+======================================================================
