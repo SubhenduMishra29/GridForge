@@ -3,7 +3,10 @@ from __future__ import annotations
 import pytest
 
 from core.application.errors import ValidationError
-from core.application.services.sld_endpoint_geometry import transform_local_anchor
+from core.application.services.sld_endpoint_geometry import (
+    transform_local_anchor,
+    transform_presentation_anchor,
+)
 from core.application.services.sld_service import SLDService
 
 
@@ -339,3 +342,27 @@ def test_bootstrap_rejects_endpoint_from_another_sld_node():
         PresentationBootstrap.resolve_sld_endpoint_anchor(
             bootstrap, node, endpoint
         )
+
+
+@pytest.mark.parametrize(
+    ("rotation", "scale", "properties", "expected"),
+    [
+        (90.0, 2.0, {"mirror_x": True}, (60.0, 180.0)),
+        (0.0, 1.5, {"mirror_y": True}, (115.0, 170.0)),
+        (180.0, 0.5, {}, (95.0, 190.0)),
+    ],
+)
+def test_insertion_anchor_uses_persisted_symbol_transform(
+    rotation, scale, properties, expected
+):
+    presentation = {
+        "rotation": rotation,
+        "scale": scale,
+        "properties": properties,
+    }
+
+    assert transform_presentation_anchor(
+        (100.0, 200.0),
+        (10.0, 20.0),
+        presentation,
+    ) == pytest.approx(expected)
