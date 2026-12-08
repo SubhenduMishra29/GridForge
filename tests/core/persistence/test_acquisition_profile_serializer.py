@@ -7,7 +7,7 @@ from core.persistence.acquisition_profile_serializer import (
     deserialize_acquisition_profiles,
     serialize_acquisition_profiles,
 )
-from core.persistence.migration import ProjectPersistenceMigration
+from core.persistence.migration import ProjectMigrationError, ProjectPersistenceMigration
 
 
 def _profile(profile_id="AI-001", source_id="AI-01", channel_id="CH-001"):
@@ -121,7 +121,7 @@ def test_project_schema_11_migrates_to_12_without_fabricating_history():
 
 
 def test_project_schema_11_rejects_schema_12_history_metadata():
-    with pytest.raises(Exception, match="cannot contain schema-12 history"):
+    with pytest.raises(ProjectMigrationError, match="cannot contain schema-12 history"):
         ProjectPersistenceMigration().migrate_project({
             "schema": 11,
             "history": {"schema": 1},
