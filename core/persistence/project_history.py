@@ -18,6 +18,14 @@ PROJECT_HISTORY_SCHEMA = 1
 _HISTORY_FIELD = "history"
 
 
+def _to_json_value(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return {key: _to_json_value(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_to_json_value(item) for item in value]
+    return value
+
+
 def _validate_json_value(value: Any, path: str = "$") -> None:
     if isinstance(value, Mapping):
         for key, item in value.items():
@@ -44,6 +52,7 @@ def canonical_project_snapshot_bytes(project_data: Mapping[str, Any]) -> bytes:
     snapshot = dict(project_data)
     snapshot.pop(_HISTORY_FIELD, None)
     _validate_json_value(snapshot)
+    snapshot = _to_json_value(snapshot)
     try:
         return json.dumps(
             snapshot,
@@ -78,8 +87,11 @@ class ProjectHistoryRecord:
             raise ValueError("history.revision_id must be a non-empty string.")
         if not isinstance(self.parent_revision_ids, tuple):
             raise TypeError("history.parent_revision_ids must be a tuple.")
-        if any(not isinstance(item, str) or not item.strip() for item in self.parent_revision_ids):
-            raise ValueError("history parent revision IDs must be non-empty strings.")
+        if any(
+            not isinstance(item, str) or not item.strip() or item != item.strip()
+            for item in self.parent_revision_ids
+        ):
+            raise ValueError("history parent revision IDs must be canonical non-empty strings.")
         if len(set(self.parent_revision_ids)) != len(self.parent_revision_ids):
             raise ValueError("history cannot repeat a parent revision ID.")
         if self.revision_id in self.parent_revision_ids:
@@ -110,7 +122,11 @@ class ProjectHistoryRecord:
             raise TypeError("parent_revision_ids must be a tuple.")
         project = project_data.get("project")
         project_id = project.get("project_id") if isinstance(project, Mapping) else None
-        if not isinstance(project_id, str) or not project_id.strip():
+        if (
+            not isinstance(project_id, str)
+            or not project_id.strip()
+            or project_id != project_id.strip()
+        ):
             raise ValueError("project snapshot must contain canonical project.project_id.")
         digest = project_snapshot_digest(project_data)
         revision_material = json.dumps(
