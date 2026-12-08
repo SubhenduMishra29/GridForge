@@ -1,3 +1,20 @@
+GridForge V2 — PT/CVT explicit Bus attachment snapping
+Date: 2026-12-08
+Issue: #1384
+
+- Added SnapSystem.snap_bus_attachment() for resolving attachments only on
+  the explicitly selected Bus; it does not search neighbouring buses.
+- Supports an explicit canonical attachment ID or uniquely-nearest attachment
+  resolution within endpoint tolerance.
+- Equal-distance ambiguity fails closed instead of selecting by registration
+  order. Returns canonical Bus and attachment identity in SnapResult.
+- Added regression coverage for explicit Bus isolation, exact attachment
+  identity, explicit attachment selection and tie rejection.
+- Tests not run; no CI triggered. Qt GUI endpoint acquisition and full PT/CVT
+  insertion acceptance remain pending.
+
+======================================================================
+
 GridForge V2 — Line/Cable Branch Replacement Follow-up
 Date: 2026-12-08
 - Rating-override constructor fix and Cable length/impedance validation are
