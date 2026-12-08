@@ -61,10 +61,12 @@ class SLDService:
         *,
         application: Any = None,
         symbol_presentation_factory: Callable[[str], Mapping[str, Any]] | None = None,
+        endpoint_anchor_resolver: Callable[[Any, Any], tuple[float, float]] | None = None,
     ) -> None:
         self._document = None
         self._application = application
         self._symbol_presentation_factory = symbol_presentation_factory
+        self._endpoint_anchor_resolver = endpoint_anchor_resolver
         if application is not None:
             self.attach_application(application)
         self.bind_document(document)
@@ -1456,6 +1458,68 @@ class SLDService:
 
         return (px, py)
 
+    def _validate_endpoint_geometry_snapshot(
+        self,
+        *,
+        connection_id: str,
+        presentation_id: str,
+        route_geometry: Mapping[str, Any],
+        source_node: Any,
+        target_node: Any,
+        source_endpoint: Any,
+        target_endpoint: Any,
+    ) -> None:
+        """Reject a captured wire whose live terminal anchors have moved."""
+        try:
+            current_source = self._endpoint_anchor_resolver(source_node, source_endpoint)
+            current_target = self._endpoint_anchor_resolver(target_node, target_endpoint)
+            captured_source = self._insertion_geometry_point(
+                route_geometry.get("source"), field="route_geometry.source"
+            )
+            captured_target = self._insertion_geometry_point(
+                route_geometry.get("target"), field="route_geometry.target"
+            )
+            resolved_source = self._insertion_geometry_point(
+                current_source, field="current_source_anchor"
+            )
+            resolved_target = self._insertion_geometry_point(
+                current_target, field="current_target_anchor"
+            )
+        except (AttributeError, KeyError, TypeError, ValueError, IndexError, OverflowError) as exc:
+            raise ValidationError(
+                code="INSERTION_ENDPOINT_GEOMETRY_STALE",
+                message="Current SLD endpoint geometry could not be resolved; select the wire again.",
+                details={
+                    "connection_id": str(connection_id),
+                    "presentation_id": str(presentation_id),
+                    "reason": "current_endpoint_anchor_unavailable",
+                },
+            ) from exc
+
+        tolerance = 1e-6
+        if any(
+            not math.isclose(captured, current, rel_tol=0.0, abs_tol=tolerance)
+            for captured, current in zip(
+                (*captured_source, *captured_target),
+                (*resolved_source, *resolved_target),
+            )
+        ):
+            raise ValidationError(
+                code="INSERTION_ENDPOINT_GEOMETRY_STALE",
+                message=(
+                    "An SLD endpoint moved or changed transform after the insertion target "
+                    "was captured; resolve the wire again before inserting equipment."
+                ),
+                details={
+                    "connection_id": str(connection_id),
+                    "presentation_id": str(presentation_id),
+                    "captured_source": captured_source,
+                    "current_source": resolved_source,
+                    "captured_target": captured_target,
+                    "current_target": resolved_target,
+                },
+            )
+
     @classmethod
     def _validate_insertion_route_snapshot(
         cls,
@@ -1660,6 +1724,16 @@ class SLDService:
         previous_document_modified = bool(getattr(self.document, "modified", False))
         source_node = self.document.model.get_node(old_connection.source_node_id)
         target_node = self.document.model.get_node(old_connection.target_node_id)
+        if self._endpoint_anchor_resolver is not None:
+            self._validate_endpoint_geometry_snapshot(
+                connection_id=str(connection_id),
+                presentation_id=str(old_id),
+                route_geometry=route_geometry,
+                source_node=source_node,
+                target_node=target_node,
+                source_endpoint=old_connection.source_endpoint,
+                target_endpoint=old_connection.target_endpoint,
+            )
         position = self._validate_insertion_geometry(
             connection_id=connection_id,
             old_connection=old_connection,
