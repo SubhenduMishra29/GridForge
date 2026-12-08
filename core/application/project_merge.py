@@ -166,6 +166,15 @@ def _freeze(value: Any) -> Any:
     return deepcopy(value)
 
 
+def _thaw(value: Any) -> Any:
+    """Copy immutable preview/archive mappings back to JSON-compatible values."""
+    if isinstance(value, Mapping):
+        return {key: _thaw(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_thaw(item) for item in value]
+    return deepcopy(value)
+
+
 def _display_path(path: tuple[str, ...]) -> str:
     return "/" + "/".join(
         segment.replace("~", "~0").replace("/", "~1") for segment in path
@@ -383,7 +392,7 @@ class ProjectMergeComparison:
         selected = (resolutions or {}).get(_display_path(path))
         if selected is not None:
             value = baseline if selected is ProjectMergeResolutionChoice.BASELINE else incoming
-            return deepcopy(value) if _exists(value) else _MISSING
+            return _thaw(value) if _exists(value) else _MISSING
 
         if all(isinstance(value, Mapping) for value in (ancestor, baseline, incoming)):
             merged: dict[str, Any] = {}
@@ -420,10 +429,10 @@ class ProjectMergeComparison:
         if _json_equal(baseline, ancestor):
             if not _json_equal(incoming, ancestor):
                 cls._record_change(path, ancestor, baseline, incoming, changes)
-            return deepcopy(incoming) if _exists(incoming) else _MISSING
+            return _thaw(incoming) if _exists(incoming) else _MISSING
         if _json_equal(incoming, ancestor):
             cls._record_change(path, ancestor, baseline, incoming, changes)
-            return deepcopy(baseline) if _exists(baseline) else _MISSING
+            return _thaw(baseline) if _exists(baseline) else _MISSING
         if _json_equal(baseline, incoming):
             cls._record_change(path, ancestor, baseline, incoming, changes)
             return deepcopy(baseline) if _exists(baseline) else _MISSING
