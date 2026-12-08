@@ -5,6 +5,8 @@ import pytest
 from core.application.project_merge import (
     ProjectMergeComparison,
     ProjectMergeConflictKind,
+    ProjectMergeResolutionChoice,
+    ProjectMergeResolutionDecision,
 )
 from core.persistence.project_history import ProjectHistoryArchive
 from core.application.project_merge_history import (
