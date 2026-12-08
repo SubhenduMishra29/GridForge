@@ -3410,7 +3410,7 @@ class Application:
             return True
         raise RuntimeError(f"Unhandled transition decision: {normalized!r}")
 
-    def _run_project_transition(self, transition: Any) -> Any:
+    def _run_project_transition(self, transition: Any, *, preserve_merge_dirty_state: bool = False) -> Any:
         """Coordinate revision/validation state around one lifecycle activation transaction."""
         if not callable(transition):
             raise TypeError("transition must be callable.")
@@ -3432,7 +3432,14 @@ class Application:
         except Exception as exc:
             transition_error = exc
 
-        self._revision_service.reset_for_project()
+        if preserve_merge_dirty_state:
+            network_state = getattr(self.project_lifecycle.network, "state", None)
+            topology_revision = getattr(network_state, "topology_revision", None)
+            self._revision_service.initialize_after_project_merge(
+                topology_revision=topology_revision,
+            )
+        else:
+            self._revision_service.reset_for_project()
         if self._validation_service is not None:
             self._validation_service.invalidate()
             try:
@@ -3609,7 +3616,8 @@ class Application:
                     validated_candidate,
                     baseline_revision_id=baseline_revision_id,
                     incoming_revision_id=incoming_revision_id,
-                )
+                ),
+                preserve_merge_dirty_state=True,
             )
             self._event_bus.publish(ProjectLoaded(metadata={
                 "project_id": context.project_id,
