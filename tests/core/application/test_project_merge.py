@@ -238,3 +238,76 @@ def test_revision_graph_rejects_criss_cross_ambiguous_merge_base():
 
     with pytest.raises(ValueError, match="multiple best common ancestors"):
         graph.compare_heads("baseline", "incoming")
+
+
+def test_explicit_resolution_accepts_incoming_parameter_without_blending():
+    ancestor = _snapshot([_element("LINE-1", resistance=0.1)])
+    baseline = _snapshot([_element("LINE-1", resistance=0.2)])
+    incoming = _snapshot([_element("LINE-1", resistance=0.3)])
+    preview = ProjectMergeComparison.compare(ancestor, baseline, incoming)
+    conflict_path = preview.conflicts[0].path
+
+    resolved = ProjectMergeComparison.resolve(
+        preview,
+        (ProjectMergeResolutionDecision(
+            path=conflict_path,
+            choice=ProjectMergeResolutionChoice.INCOMING,
+        ),),
+    )
+
+    assert resolved.candidate["network"]["elements"][0]["state"]["resistance_ohm"] == 0.3
+    assert resolved.decisions[0].choice is ProjectMergeResolutionChoice.INCOMING
+
+
+def test_explicit_resolution_requires_a_decision_for_every_conflict():
+    ancestor = _snapshot([_element("LINE-1", resistance=0.1)])
+    baseline = _snapshot([_element("LINE-1", resistance=0.2)])
+    incoming = _snapshot([_element("LINE-1", resistance=0.3)])
+    preview = ProjectMergeComparison.compare(ancestor, baseline, incoming)
+
+    with pytest.raises(ValueError, match="missing decisions"):
+        ProjectMergeComparison.resolve(preview, ())
+
+
+def test_explicit_resolution_rejects_duplicate_or_unrelated_decisions():
+    ancestor = _snapshot([_element("LINE-1", resistance=0.1)])
+    baseline = _snapshot([_element("LINE-1", resistance=0.2)])
+    incoming = _snapshot([_element("LINE-1", resistance=0.3)])
+    preview = ProjectMergeComparison.compare(ancestor, baseline, incoming)
+    path = preview.conflicts[0].path
+    decision = ProjectMergeResolutionDecision(path, ProjectMergeResolutionChoice.BASELINE)
+
+    with pytest.raises(ValueError, match="Duplicate resolution"):
+        ProjectMergeComparison.resolve(preview, (decision, decision))
+    with pytest.raises(ValueError, match="do not match conflicts"):
+        ProjectMergeComparison.resolve(
+            preview,
+            (ProjectMergeResolutionDecision("/not/a/conflict", ProjectMergeResolutionChoice.BASELINE),),
+        )
+
+
+def test_explicit_resolution_can_select_collection_order_as_a_whole():
+    ancestor = _snapshot([_element("LINE-1"), _element("LINE-2"), _element("LINE-3")])
+    baseline = _snapshot([_element("LINE-2"), _element("LINE-1"), _element("LINE-3")])
+    incoming = _snapshot([_element("LINE-1"), _element("LINE-3"), _element("LINE-2")])
+    preview = ProjectMergeComparison.compare(ancestor, baseline, incoming)
+
+    assert any(item.kind is ProjectMergeConflictKind.COLLECTION_ORDER for item in preview.conflicts)
+    order_conflict = next(
+        item for item in preview.conflicts
+        if item.kind is ProjectMergeConflictKind.COLLECTION_ORDER
+    )
+    resolved = ProjectMergeComparison.resolve(
+        preview,
+        tuple(
+            ProjectMergeResolutionDecision(
+                item.path,
+                ProjectMergeResolutionChoice.BASELINE
+            )
+            for item in preview.conflicts
+        ),
+    )
+
+    assert [item["id"] for item in resolved.candidate["network"]["elements"]] == [
+        "LINE-2", "LINE-1", "LINE-3"
+    ]
