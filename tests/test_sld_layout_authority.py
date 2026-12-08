@@ -88,3 +88,36 @@ def test_read_synchronizer_preserves_existing_graphical_position() -> None:
     synchronizer.synchronize_network(document, read_model)
 
     assert document.model.get_node("bus-1").position == (120.0, 240.0)
+
+
+def test_sld_document_rehydration_does_not_materialize_missing_symbol_presentation() -> None:
+    _, document = _registered_document()
+    document.model.add_node(
+        SLDNode("bus-1", equipment_id="bus-1", x=10.0, y=20.0)
+    )
+    persisted = document.to_dict()
+    factory_calls = []
+
+    def default_factory(identifier: str):
+        factory_calls.append(identifier)
+        return {
+            "symbol_id": "bus",
+            "definition_id": "bus",
+            "scale": 1.0,
+            "rotation": 0.0,
+            "visible": True,
+            "representation_id": "symbol",
+        }
+
+    restored = SLDDocument.from_dict(
+        persisted,
+        default_symbol_presentation_factory=default_factory,
+    )
+
+    assert factory_calls == []
+    assert restored.model.get_node("bus-1").presentation is None
+    assert restored.to_dict() == persisted
+
+    snapshot = SLDCanvasProjection().project(restored.model)
+    assert snapshot.nodes[0].presentation is None
+    assert restored.to_dict() == persisted

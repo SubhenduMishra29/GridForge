@@ -395,7 +395,7 @@ class SLDDocument(Document):
         *,
         default_symbol_presentation_factory: Callable[[str], Mapping[str, Any]] | None = None,
     ) -> "SLDDocument":
-        """Restore an SLD document and materialize missing symbol presentation defaults."""
+        """Restore an SLD document without materializing or mutating authored state."""
         if not isinstance(data, Mapping):
             raise TypeError("SLD document payload must be a mapping.")
         validate_canonical_sld(data)
@@ -409,9 +409,10 @@ class SLDDocument(Document):
             annotation_blocks=data["annotation_blocks"],
             layers=data["layers"],
         )
-        # Persisted presentation is authored state. Defaults may only be
-        # materialized where presentation is explicitly absent.
-        document.materialize_missing_symbol_presentations()
+        # Rehydration is read-only: a missing presentation remains absent in
+        # the persisted document model. SemanticPresentationRealization can
+        # derive a renderer-only default from the Application read model and
+        # equipment registry without silently changing the serialized SLD.
         return document
 
     def clear(self) -> None:

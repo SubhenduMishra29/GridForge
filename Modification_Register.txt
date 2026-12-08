@@ -13356,3 +13356,36 @@ Verification boundary:
   undo/redo and save/reopen were not run. #878 remains open pending GUI
   acceptance of the full retry lifecycle.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Keep SLD document deserialization read-only
+Date: 2026-12-08
+Issue: #882
+
+Correction:
+- SLDDocument.from_dict no longer calls materialize_missing_symbol_presentations().
+- Missing authored presentation remains absent in the rehydrated SLD model;
+  deserialization no longer injects default SymbolBase state into the
+  document or changes its subsequent serialized payload.
+- Existing SLDCanvasProjection already preserves an absent presentation as
+  None, and SemanticPresentationRealization documents the renderer-side
+  fallback through Application read models and the equipment registry.
+- The explicit materialize_missing_symbol_presentations helper remains
+  available for a deliberate migration/repair operation; it is not part of
+  normal project open or document rehydration.
+- Added regression source asserting no default factory invocation, unchanged
+  to_dict payload, absent authored presentation and read-only projection.
+
+Finding clarification:
+- Zoom, pan and last-active-tab state are not fields of SLDDocument or
+  SLDModel; they remain canvas/workspace state. This issue's alleged viewport
+  serialization coupling was not found in current main.
+- The corrected defect was implicit symbol-presentation materialization
+  during deserialization, which could silently alter future serialized output.
+
+Verification boundary:
+- Static source/diff and branch fetch-back only. Tests, imports, CI, startup,
+  old-project GUI rendering, save/reopen and dirty-prompt behavior were not run.
+- #882 remains open pending regression execution and legacy-project GUI acceptance.
+======================================================================
