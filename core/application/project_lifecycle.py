@@ -446,6 +446,8 @@ class ProjectLifecycleService:
             saved_history = self._saver(
                 *saver_arguments,
                 project_history=self._project_history,
+                project_history_archive=self._project_history_archive,
+                history_parent_revision_ids=history_parent_revision_ids,
             )
         # A saver/serializer may call back into Application and activate another
         # project synchronously. Never let this save clean documents or rewrite
