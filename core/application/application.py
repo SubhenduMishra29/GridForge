@@ -5498,20 +5498,27 @@ class Application:
                 raise RuntimeError("Project persistence is in progress; retry the mutation after save completes.")
 
     def read_draft_network(self, document_id: str | None = None) -> Mapping[str, Any] | None:
-        """Return one lock-consistent snapshot for the active or explicitly identified SLD document."""
+        """Return a lock-consistent draft snapshot for the active or named SLD document.
+
+        An explicit document_id may identify an inactive document in the current
+        project's DraftNetworkCollection. This is a read-only projection path;
+        mutation commands remain fenced to the active presentation.
+        """
         from copy import deepcopy
         with self._execution_lock:
             active = self.presentation
             active_id = getattr(active, "document_id", None) if active is not None else None
-            if document_id is not None and document_id != active_id:
-                raise RuntimeError(
-                    f"Draft read targets SLD document {document_id!r}, but active document is {active_id!r}."
-                )
-            draft = (
-                self._draft_network_collection.get(active_id)
-                if self._draft_network_collection is not None and active_id
-                else self._draft_network
-            )
+            target_id = active_id if document_id is None else document_id
+            if document_id is not None and (
+                not isinstance(document_id, str) or not document_id.strip()
+            ):
+                raise ValueError("Draft read document_id must be a non-empty string.")
+            if self._draft_network_collection is not None:
+                draft = self._draft_network_collection.get(target_id) if target_id else None
+            else:
+                # Legacy single-document state has no safe inactive-document
+                # lookup because it carries no independent document key.
+                draft = self._draft_network if target_id == active_id else None
             if draft is None:
                 return None
             return deepcopy(draft.to_dict())
