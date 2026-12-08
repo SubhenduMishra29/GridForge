@@ -3390,16 +3390,7 @@ class Application:
     def discard_project_changes(self) -> ProjectContext:
         """Discard active-project changes through the existing lifecycle transaction."""
         self._study_service.ensure_no_active_studies()
-        previous_context = self.project_lifecycle.context
-        previous_generation = self.project_lifecycle.activation_generation
-        context = self._run_project_transition(self.project_lifecycle.discard_project_changes)
-        self._purge_retired_project_history(previous_context, previous_generation)
-        return context
-
-    def _purge_retired_project_history(self, context: ProjectContext | None, generation: int) -> None:
-        """Release history closures only after a project activation transition commits."""
-        project_id = context.project_id if context is not None else "legacy"
-        self._command_manager.purge_project_history(project_id, generation)
+        return self._run_project_transition(self.project_lifecycle.discard_project_changes)
 
     def new_project(self, name: str = "Untitled Project", *, project_id: str | None = None,
                     decision: ProjectTransitionDecision | str | None = None) -> ProjectContext:
@@ -3408,12 +3399,9 @@ class Application:
             current = self.project_lifecycle.context
             if current is None: raise RuntimeError("Cancel cannot leave the Application without an active project.")
             return current
-        previous_context = self.project_lifecycle.context
-        previous_generation = self.project_lifecycle.activation_generation
         context = self._run_project_transition(
             lambda: self.project_lifecycle.new_project(name, project_id=project_id)
         )
-        self._purge_retired_project_history(previous_context, previous_generation)
         self._event_bus.publish(ProjectLoaded(metadata={
             "project_id": context.project_id, "name": context.name, "operation": "new",
             "activation_generation": self.project_lifecycle.activation_generation,
@@ -3428,10 +3416,7 @@ class Application:
             current = self.project_lifecycle.context
             if current is None: raise RuntimeError("Cancel cannot leave the Application without an active project.")
             return current
-        previous_context = self.project_lifecycle.context
-        previous_generation = self.project_lifecycle.activation_generation
         context = self._run_project_transition(lambda: self.project_lifecycle.open_project(path))
-        self._purge_retired_project_history(previous_context, previous_generation)
         self._event_bus.publish(ProjectLoaded(metadata={
             "project_id": context.project_id, "name": context.name,
             "path": str(context.path) if context.path else None, "operation": "open",
@@ -3519,10 +3504,7 @@ class Application:
         self._study_service.ensure_no_active_studies()
         if not self._prepare_project_transition(decision, discard_before_transition=False):
             return self.project_lifecycle.context
-        previous_context = self.project_lifecycle.context
-        previous_generation = self.project_lifecycle.activation_generation
         context = self._run_project_transition(self.project_lifecycle.close_project)
-        self._purge_retired_project_history(previous_context, previous_generation)
         if context is not None:
             self._event_bus.publish(ProjectClosed(metadata={
                 "project_id": context.project_id, "name": context.name,
