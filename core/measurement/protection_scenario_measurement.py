@@ -140,7 +140,7 @@ class ProtectionScenarioMeasurementAdapter:
             raise ValueError(
                 "PT/CVT post-fault voltage binding must explicitly select sequence_bus_voltages_pu."
             )
-        if channel.signal_type is not MeasurementSignalType.VOLTAGE or channel.unit not in {"V", "kV"}:
+        if channel.signal_type is not MeasurementSignalType.VOLTAGE or str(channel.unit).strip().upper() not in {"V", "KV"}:
             raise ValueError("PT/CVT scenario voltage channels must be VOLTAGE signals in V or kV.")
         if getattr(channel, "source_id", None) != instrument.id:
             raise ValueError("MeasurementChannel source identity must match the bound PT/CVT.")
