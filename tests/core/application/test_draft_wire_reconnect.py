@@ -113,3 +113,58 @@ def test_draft_restore_rejects_unexpected_replacement_identity():
         assert "unexpected object" in str(exc)
     else:
         raise AssertionError("rollback must reject an unrelated replacement object")
+
+
+
+def test_draft_reconnect_handler_rejects_invalid_end_without_mutation():
+    draft = DraftNetwork("project-1", 1)
+    source, target, replacement = map(_junction, ("J20", "J21", "J22"))
+    original = DraftConnection("draft-wire-invalid-end", source, target)
+    draft.add_connection(original)
+    revision = draft.revision
+    raw_command = SimpleNamespace(payload={
+        "document_id": "document-1",
+        "connection_id": original.connection_id,
+        "expected_source": source.to_dict(),
+        "expected_target": target.to_dict(),
+        "end": "middle",
+        "replacement_endpoint": replacement.to_dict(),
+    })
+    handler = DraftCommandHandlers(lambda document_id: draft).handlers()["draft.reconnect_connection"]
+
+    try:
+        handler(raw_command, SimpleNamespace(network=None), Transaction())
+    except ValueError as exc:
+        assert "exactly 'source' or 'target'" in str(exc)
+    else:
+        raise AssertionError("handler must reject an unsupported reconnect end")
+
+    assert draft.connections[0] is original
+    assert draft.revision == revision
+
+
+def test_draft_reconnect_handler_rejects_noop_endpoint_replacement_without_mutation():
+    draft = DraftNetwork("project-1", 1)
+    source, target = map(_junction, ("J30", "J31"))
+    original = DraftConnection("draft-wire-noop", source, target)
+    draft.add_connection(original)
+    revision = draft.revision
+    raw_command = SimpleNamespace(payload={
+        "document_id": "document-1",
+        "connection_id": original.connection_id,
+        "expected_source": source.to_dict(),
+        "expected_target": target.to_dict(),
+        "end": "source",
+        "replacement_endpoint": source.to_dict(),
+    })
+    handler = DraftCommandHandlers(lambda document_id: draft).handlers()["draft.reconnect_connection"]
+
+    try:
+        handler(raw_command, SimpleNamespace(network=None), Transaction())
+    except ValueError as exc:
+        assert "must differ" in str(exc)
+    else:
+        raise AssertionError("handler must reject a no-op endpoint replacement")
+
+    assert draft.connections[0] is original
+    assert draft.revision == revision
