@@ -260,6 +260,7 @@ class CanvasPlugin:
         projection = getattr(composition, "sld_canvas_projection", None)
         renderer = self._sld_canvas_render_system
         view = getattr(composition, "view", None)
+        snap_system = getattr(composition, "snap_system", None)
         return {
             "projection": (
                 projection.last_project_metrics
@@ -269,6 +270,11 @@ class CanvasPlugin:
             "renderer": (
                 renderer.last_sync_metrics
                 if isinstance(renderer, SLDCanvasRenderSystem)
+                else {}
+            ),
+            "snap": (
+                snap_system.last_snap_metrics
+                if snap_system is not None
                 else {}
             ),
             # last_view_metrics is a property, not a method. Read its
