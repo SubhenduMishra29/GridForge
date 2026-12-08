@@ -535,6 +535,7 @@ _BUILTIN_COMMAND_FIELD_DISPOSITIONS: Mapping[str, Mapping[str, Mapping[str, str]
     "breaker": {
         "name": _field_disposition("metadata", "Human-facing asset label; not electrical configuration."),
         "failed": _field_disposition("operational_state", "Failure state is runtime/operational state, not nameplate configuration.", "Breaker operational-state commands (#938)"),
+        "phase_domain_pole_states": _field_disposition("later_configuration", "Explicit conductor-role pole states are structured phase-domain switching configuration; they must remain unavailable until supplied and must never be inferred from the aggregate closed flag.", "Switching-device configurator (#938)"),
     },
     "disconnector": {
         "name": _field_disposition("metadata", "Human-facing asset label; not electrical configuration."),
