@@ -42,8 +42,8 @@ from core.measurement.measurement_generation import (
 )
 
 
-def _channel(signal_type: MeasurementSignalType) -> MeasurementChannel:
-    unit = "A" if signal_type is MeasurementSignalType.CURRENT else "V"
+def _channel(signal_type: MeasurementSignalType, unit: str | None = None) -> MeasurementChannel:
+    unit = unit or ("A" if signal_type is MeasurementSignalType.CURRENT else "V")
     return MeasurementChannel(
         id="MC-01",
         signal_type=signal_type,
@@ -472,4 +472,57 @@ def test_power_flow_voltage_rejects_phase_to_neutral_without_neutral_phasor() ->
     with pytest.raises(UnsupportedMeasurementQuantity, match="phase-to-phase"):
         MeasurementGeneration().generate_voltage(
             context, source, channel, _prepared_power_flow(), network=network
+        )
+
+
+def test_pt_cvt_power_flow_conversion_supports_kv_channel_units() -> None:
+    prepared = _prepared_power_flow()
+    result = _power_flow_result(prepared)
+    source = PT("PT-KV", primary_voltage_kv=11, secondary_voltage_v=110)
+    network = _voltage_network(source, "PT")
+    context = PreparedMeasurementContext(
+        "PT-KV",
+        _terminal(EquipmentType.PT, "PT-KV", "primary_a"),
+        "BUS-1",
+        None,
+        result,
+    )
+    channel = _channel(MeasurementSignalType.VOLTAGE, unit="kV")
+
+    value = MeasurementGeneration().generate_voltage(
+        context, source, channel, prepared, network=network
+    )
+
+    assert value == pytest.approx(0.1)
+    assert channel.raw_value == pytest.approx(0.1)
+
+
+def test_pt_cvt_power_flow_conversion_rejects_mismatched_result_bus_order() -> None:
+    prepared = _prepared_power_flow()
+    source = PT("PT-ORDER", primary_voltage_kv=11, secondary_voltage_v=110)
+    network = _voltage_network(source, "PT")
+    result = PowerFlowResult(
+        success=True,
+        iterations=1,
+        error=0.0,
+        pv_to_pq=(),
+        history=(),
+        message="ok",
+        voltage_magnitudes=(1.0, 0.95),
+        voltage_angles=(0.0, -2.0),
+        bus_ids=("BUS-1", "BUS-2"),
+        snapshot_id=prepared.input.snapshot_id,
+    )
+    context = PreparedMeasurementContext(
+        "PT-ORDER",
+        _terminal(EquipmentType.PT, "PT-ORDER", "primary_a"),
+        "BUS-1",
+        None,
+        result,
+    )
+
+    with pytest.raises(UnsupportedMeasurementQuantity, match="Bus ordering"):
+        MeasurementGeneration().generate_voltage(
+            context, source, _channel(MeasurementSignalType.VOLTAGE),
+            prepared, network=network,
         )
