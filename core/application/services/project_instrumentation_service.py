@@ -34,6 +34,7 @@ class ProjectInstrumentationService:
         self._activation_generation = 0
         self._network: Any | None = None
         self._collection = ProjectInstrumentationCollection("unbound")
+        self._channel_transition_validator: Any | None = None
 
     @property
     def project_id(self) -> str | None:
@@ -46,6 +47,12 @@ class ProjectInstrumentationService:
     @property
     def collection(self) -> ProjectInstrumentationCollection:
         return self._collection
+
+    def bind_channel_transition_validator(self, validator: Any | None) -> None:
+        """Protect active physical MeasurementChannels from orphaning edits."""
+        if validator is not None and not callable(validator):
+            raise TypeError("channel transition validator must be callable or None.")
+        self._channel_transition_validator = validator
 
     def snapshot_state(self) -> ProjectInstrumentationServiceState:
         return ProjectInstrumentationServiceState(
@@ -161,6 +168,9 @@ class ProjectInstrumentationService:
             raise ValueError("Physical instrumentation replacement belongs to a different project.")
         validate_instrumentation_targets(replacement, network)
         previous = self._collection
+        validator = self._channel_transition_validator
+        if validator is not None:
+            validator(previous, replacement)
         project_id, generation = self._project_id, self._activation_generation
         self._collection = replacement
 
