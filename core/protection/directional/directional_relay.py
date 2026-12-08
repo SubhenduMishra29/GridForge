@@ -220,6 +220,9 @@ class DirectionalProtectionSettings:
     pickup: float
     forward_angle: float = DEFAULT_FORWARD_ANGLE
     tolerance: float = DEFAULT_TOLERANCE
+    current_phase: str | None = None
+    voltage_phase_pair: str | None = None
+    characteristic: str | None = None
 
     def __post_init__(self) -> None:
         pickup = float(self.pickup)
@@ -260,6 +263,22 @@ class DirectionalProtectionSettings:
             "tolerance",
             tolerance,
         )
+        phase_values = (self.current_phase, self.voltage_phase_pair, self.characteristic)
+        if any(value is not None for value in phase_values):
+            if not all(isinstance(value, str) and value.strip() for value in phase_values):
+                raise ValueError("ANSI 67 phase-pair settings must be supplied together.")
+            current_phase = self.current_phase.strip().upper()
+            voltage_pair = self.voltage_phase_pair.strip().upper()
+            characteristic = self.characteristic.strip().upper()
+            if voltage_pair != {"A": "BC", "B": "CA", "C": "AB"}.get(current_phase):
+                raise ValueError("ANSI 67 supports only cross-phase mappings A-BC, B-CA and C-AB.")
+            if characteristic != "PHASE_ANGLE_COMPARATOR":
+                raise ValueError("Unsupported ANSI 67 directional characteristic.")
+            if not -180.0 <= forward_angle < 180.0 or not 0.0 < tolerance < 90.0:
+                raise ValueError("Configured ANSI 67 angle and tolerance must be in [-180,180) and (0,90).")
+            object.__setattr__(self, "current_phase", current_phase)
+            object.__setattr__(self, "voltage_phase_pair", voltage_pair)
+            object.__setattr__(self, "characteristic", characteristic)
 
 
 # =====================================================================
@@ -653,6 +672,35 @@ class DirectionalRelay(RelayBase):
         current_input = self.get_input(self.CURRENT_INPUT)
         if getattr(voltage_input, "channel_id", None) != snapshot.voltage_channel_id or getattr(current_input, "channel_id", None) != snapshot.current_channel_id:
             raise ValueError("Directional snapshot channel bindings do not match this relay element.")
+        voltage_channel = getattr(voltage_input, "channel", None)
+        current_channel = getattr(current_input, "channel", None)
+        if voltage_channel is None or current_channel is None:
+            raise ValueError("Directional relay inputs do not expose their authoritative MeasurementChannels.")
+        actual_voltage_pair = str(getattr(getattr(voltage_channel, "phase", None), "value", getattr(voltage_channel, "phase", ""))).strip().upper()
+        actual_current_phase = str(getattr(getattr(current_channel, "phase", None), "value", getattr(current_channel, "phase", ""))).strip().upper()
+        if (
+            snapshot.voltage_phase_pair != actual_voltage_pair
+            or snapshot.current_phase != actual_current_phase
+            or snapshot.current_phase not in {"A", "B", "C"}
+            or snapshot.voltage_phase_pair != {"A": "BC", "B": "CA", "C": "AB"}.get(snapshot.current_phase)
+        ):
+            raise ValueError("Sealed ANSI 67 phase identities do not match the supported configured cross-phase channel pair.")
+        if (
+            snapshot.characteristic != "PHASE_ANGLE_COMPARATOR"
+            or not math.isfinite(snapshot.forward_angle_deg)
+            or not math.isfinite(snapshot.operating_tolerance_deg)
+            or not -180.0 <= snapshot.forward_angle_deg < 180.0
+            or not 0.0 < snapshot.operating_tolerance_deg < 90.0
+        ):
+            raise ValueError("Sealed ANSI 67 characteristic settings are invalid.")
+        if (
+            self.settings.current_phase != snapshot.current_phase
+            or self.settings.voltage_phase_pair != snapshot.voltage_phase_pair
+            or self.settings.characteristic != snapshot.characteristic
+            or self.settings.forward_angle != snapshot.forward_angle_deg
+            or self.settings.tolerance != snapshot.operating_tolerance_deg
+        ):
+            raise ValueError("Sealed ANSI 67 phase-pair or characteristic settings do not match the composed relay settings.")
         if getattr(voltage_input, "sample_sequence", None) != snapshot.voltage_sample_sequence or getattr(current_input, "sample_sequence", None) != snapshot.current_sample_sequence:
             raise ValueError("Directional snapshot sample sequence is stale or belongs to a different sample.")
         if not math.isfinite(snapshot.sample_timestamp):
@@ -856,10 +904,22 @@ class DirectionalRelay(RelayBase):
             voltage_angle = snapshot.voltage_angle
             current_angle = snapshot.current_angle
 
-            direction = self.direction_from_angles(
-                voltage_angle=voltage_angle,
-                current_angle=current_angle,
+            angle_difference = self.normalize_angle(voltage_angle - current_angle)
+            reference_difference = self.normalize_angle(
+                angle_difference - snapshot.forward_angle_deg
             )
+            reverse_reference_difference = self.normalize_angle(reference_difference - 180.0)
+            self._last_voltage_angle = voltage_angle
+            self._last_current_angle = current_angle
+            self._last_angle_difference = angle_difference
+            self._last_reference_difference = reference_difference
+            if abs(reference_difference) <= snapshot.operating_tolerance_deg:
+                direction = "FORWARD"
+            elif abs(reverse_reference_difference) <= snapshot.operating_tolerance_deg:
+                direction = "REVERSE"
+            else:
+                direction = "INDETERMINATE"
+            self._direction = direction
 
         except (TypeError, ValueError) as exc:
 
@@ -898,9 +958,17 @@ class DirectionalRelay(RelayBase):
             "reference_difference": (
                 self._last_reference_difference
             ),
-            "forward_angle": self.forward_angle,
-            "tolerance": self.tolerance,
+            "forward_angle": snapshot.forward_angle_deg,
+            "tolerance": snapshot.operating_tolerance_deg,
+            "characteristic": snapshot.characteristic,
+            "current_phase": snapshot.current_phase,
+            "voltage_phase_pair": snapshot.voltage_phase_pair,
             "direction": direction,
+            "directional_region": (
+                "FORWARD_WINDOW" if direction == "FORWARD"
+                else "REVERSE_WINDOW" if direction == "REVERSE"
+                else "INDETERMINATE_DEADBAND"
+            ),
         }
 
         # --------------------------------------------------------------
@@ -909,14 +977,16 @@ class DirectionalRelay(RelayBase):
 
         if direction != "FORWARD":
 
+            direction_reason = (
+                "Current pickup is present but the measured direction is REVERSE."
+                if direction == "REVERSE"
+                else "Current pickup is present, but the phasor angle lies outside both configured directional windows; decision is INDETERMINATE."
+            )
             decision = ProtectionDecision.no_operation(
                 relay_id=self.relay_id,
                 function_code=self.FUNCTION_CODE,
                 function_id=self.element_id,
-                reason=(
-                    "Current pickup is present but the measured "
-                    "direction is REVERSE."
-                ),
+                reason=direction_reason,
                 timestamp=timestamp,
                 metadata=metadata,
             )
