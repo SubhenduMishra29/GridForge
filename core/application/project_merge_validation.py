@@ -11,7 +11,7 @@ from typing import Any, Mapping
 from core.application.project import ProjectContext
 from core.application.control_signal_mapping import ControlSignalMapping
 from core.application.configuration_review import ConfigurationReviewRecord
-from core.application.draft import DraftNetwork, DraftNetworkCollection
+from core.application.draft import DraftNetworkCollection
 from core.analysis.dynamic_model_association import DynamicMachineModelAssociation
 from core.control.configuration import ControlConfiguration
 from core.model.instrument_wiring import InstrumentationWiringInventory
@@ -168,8 +168,16 @@ class ProjectMergeCandidateValidator:
             document_ids=document_ids,
             legacy_document_id=active_id,
         )
-        for review in snapshot.get("configuration_reviews", ()):
-            ConfigurationReviewRecord.from_dict(review)
+        reviews = tuple(
+            ConfigurationReviewRecord.from_dict(item)
+            for item in snapshot.get("configuration_reviews", ())
+        )
+        if any(item.project_id != context.project_id for item in reviews):
+            raise ProjectPersistenceError("Configuration review record belongs to a different project.")
+        if len({item.record_id for item in reviews}) != len(reviews):
+            raise ProjectPersistenceError("Configuration review register contains duplicate record identities.")
+        if len({item.element_id for item in reviews}) != len(reviews):
+            raise ProjectPersistenceError("Configuration review register contains duplicate element identities.")
 
         return ValidatedProjectMergeCandidate(
             project_id=candidate.project_id,
