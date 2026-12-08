@@ -123,6 +123,14 @@ class SLDUpdateCoordinator:
         if not isinstance(document, SLDDocument):
             raise TypeError("document must be an SLDDocument")
         self._document = document
+        if self._draft_projection is not None:
+            if self._documents_provider is not None:
+                self._draft_projection.retain_documents(
+                    item.document_id
+                    for item in self._documents_provider()
+                    if isinstance(item, SLDDocument)
+                )
+            self._draft_projection.activate_document(document.document_id)
 
     def detach_document(self) -> None:
         """Drop the cached presentation reference during project close."""
@@ -332,8 +340,20 @@ class SLDUpdateCoordinator:
 
         if isinstance(event, DraftChanged):
             try:
+                event_document_id = event.payload.get("document_id")
+                active_document_id = getattr(self.document, "document_id", None)
                 if self._draft_projection is not None:
                     self._draft_projection.refresh(event)
+                # A background document's projection is updated in its cache,
+                # but it must never trigger a refresh of the currently visible
+                # canvas owned by another SLD document.
+                if (
+                    isinstance(event_document_id, str)
+                    and event_document_id.strip()
+                    and event_document_id.strip() != active_document_id
+                ):
+                    self._last_reconciliation_error = None
+                    return
                 self._refresh_canvas()
             except Exception as exc:
                 # Keep draft-triggered rendering failures observable through
@@ -352,6 +372,8 @@ class SLDUpdateCoordinator:
             if self._project_state_clear is not None:
                 self._project_state_clear()
             self._projection_manager.clear()
+            if self._draft_projection is not None:
+                self._draft_projection.clear()
             self.detach_document()
             self._refresh_canvas()
             return
@@ -364,6 +386,8 @@ class SLDUpdateCoordinator:
             # retain the previous canvas for rollback.
             if self._project_state_clear is not None:
                 self._project_state_clear()
+            if self._draft_projection is not None:
+                self._draft_projection.clear()
             presentation = self._application.presentation
             if isinstance(presentation, SLDDocument):
                 self.bind_document(presentation)
