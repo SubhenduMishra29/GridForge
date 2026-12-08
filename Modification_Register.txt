@@ -12551,3 +12551,22 @@ Verification boundary:
 - No tests, imports, startup verifier, CI or Qt runtime were executed.
 - Local Windows recovery acceptance remains pending.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Isolate recovery candidate from global Qt styling
+Date: 2026-12-08
+Repository: SubhenduMishra29/GridForge
+
+Correction:
+- _build_application_impl() no longer reapplies QApplication-wide styling
+  when show_window=False for a recovery candidate.
+- The candidate reuses the active QApplication stylesheet and style-token
+  property, preventing a failed candidate from changing the visible shell
+  before recovery validation and commit.
+
+Verification boundary:
+- Source-level call-path review and merged-diff review only.
+- No tests, imports, startup verifier, CI or Qt runtime were executed.
+- Local Windows recovery acceptance remains pending.
+======================================================================
