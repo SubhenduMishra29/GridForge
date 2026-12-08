@@ -314,49 +314,11 @@ class ElectricalInsertionService:
                 endpoint_a=endpoint_a,
                 endpoint_b=endpoint_b,
             )
-            if equipment_type == "breaker":
-                pole_states = parameters.get("phase_domain_pole_states")
-                if pole_states is None:
-                    initial_closed = parameters.get("closed", True)
-                    parameters["phase_domain_pole_states"] = {
-                        role: initial_closed for role in conductor_roles
-                    }
-                else:
-                    supplied_roles = {
-                        str(role).strip().upper() for role in pole_states
-                    }
-                    if supplied_roles != set(conductor_roles):
-                        raise ValidationError(
-                            code="INSERTION_PHASE_DOMAIN_POLE_MAPPING_MISMATCH",
-                            message="Breaker pole-state mapping must match the inserted connection's physical conductor roles.",
-                            details={
-                                "required_roles": conductor_roles,
-                                "supplied_roles": tuple(sorted(supplied_roles)),
-                            },
-                        )
-                    parameters["phase_domain_pole_states"] = {
-                        str(role).strip().upper(): state
-                        for role, state in pole_states.items()
-                    }
-            else:
-                supplied_roles = parameters.get("phase_domain_conductor_roles")
-                if supplied_roles is None:
-                    parameters["phase_domain_conductor_roles"] = conductor_roles
-                elif {
-                    str(role).strip().upper() for role in supplied_roles
-                } != set(conductor_roles):
-                    raise ValidationError(
-                        code="INSERTION_PHASE_DOMAIN_CONDUCTOR_ROLES_MISMATCH",
-                        message="Disconnector conductor roles must match the inserted connection's physical conductor roles.",
-                        details={
-                            "required_roles": conductor_roles,
-                            "supplied_roles": tuple(supplied_roles),
-                        },
-                    )
-                else:
-                    parameters["phase_domain_conductor_roles"] = tuple(
-                        str(role).strip().upper() for role in supplied_roles
-                    )
+            parameters = self._apply_switching_conductor_construction(
+                equipment_type=equipment_type,
+                parameters=parameters,
+                conductor_roles=conductor_roles,
+            )
             self._validate_creation_parameters(
                 equipment_type=equipment_type,
                 equipment_id=equipment_id,
@@ -913,6 +875,68 @@ class ElectricalInsertionService:
                 },
             ) from exc
         return arrangement
+
+    @staticmethod
+    def _apply_switching_conductor_construction(
+        *,
+        equipment_type: str,
+        parameters: Mapping[str, Any],
+        conductor_roles: tuple[str, ...],
+    ) -> dict[str, Any]:
+        """Bind initial switching state to the exact conductor roles at insertion."""
+        updated = dict(parameters)
+        required_roles = set(conductor_roles)
+        if not required_roles or not required_roles.issubset({"A", "B", "C", "N"}):
+            raise ValidationError(
+                code="INSERTION_PHASE_DOMAIN_CONDUCTORS_UNRESOLVED",
+                message="Switching insertion requires a non-empty A/B/C/N physical conductor inventory.",
+                details={"conductor_roles": tuple(conductor_roles)},
+            )
+        if equipment_type == "breaker":
+            pole_states = updated.get("phase_domain_pole_states")
+            if pole_states is None:
+                initial_closed = updated.get("closed", True)
+                updated["phase_domain_pole_states"] = {
+                    role: initial_closed for role in conductor_roles
+                }
+            else:
+                normalized = {
+                    str(role).strip().upper(): state
+                    for role, state in pole_states.items()
+                }
+                if set(normalized) != required_roles:
+                    raise ValidationError(
+                        code="INSERTION_PHASE_DOMAIN_POLE_MAPPING_MISMATCH",
+                        message="Breaker pole-state mapping must match the inserted connection's physical conductor roles.",
+                        details={
+                            "required_roles": conductor_roles,
+                            "supplied_roles": tuple(sorted(normalized)),
+                        },
+                    )
+                updated["phase_domain_pole_states"] = normalized
+        elif equipment_type == "disconnector":
+            supplied_roles = updated.get("phase_domain_conductor_roles")
+            if supplied_roles is None:
+                updated["phase_domain_conductor_roles"] = conductor_roles
+            else:
+                normalized_roles = tuple(
+                    str(role).strip().upper() for role in supplied_roles
+                )
+                if set(normalized_roles) != required_roles or len(normalized_roles) != len(required_roles):
+                    raise ValidationError(
+                        code="INSERTION_PHASE_DOMAIN_CONDUCTOR_ROLES_MISMATCH",
+                        message="Disconnector conductor roles must match the inserted connection's physical conductor roles.",
+                        details={
+                            "required_roles": conductor_roles,
+                            "supplied_roles": normalized_roles,
+                        },
+                    )
+                updated["phase_domain_conductor_roles"] = normalized_roles
+        else:
+            raise ValueError(
+                f"Unsupported switching insertion equipment type: {equipment_type!r}."
+            )
+        return updated
 
     @staticmethod
     def _resolve_insertion_conductor_roles(
