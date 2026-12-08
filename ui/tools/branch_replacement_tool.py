@@ -69,15 +69,15 @@ class BranchReplacementTool(ElectricalInsertionTool):
         )
         if not isinstance(self._captured_document_id, str) or not self._captured_document_id.strip():
             raise RuntimeError("Branch replacement requires an active SLD document.")
-        snapshot = self.application.read_draft_network_snapshot(self._captured_document_id)
+        snapshot = self.application.capture_draft_network_snapshot(self._captured_document_id)
         if snapshot is None:
             raise RuntimeError("Branch replacement requires an active DraftNetwork.")
-        self._captured_snapshot_id = snapshot["snapshot_id"]
-        self._captured_revision = snapshot["revision"]
-        self._captured_draft_snapshot = snapshot["draft_network"]
+        self._captured_snapshot_id = snapshot.snapshot_id
+        self._captured_revision = snapshot.revision
+        self._captured_draft_snapshot = snapshot.to_dict()
         captured_connection = next(
             (
-                item for item in snapshot["draft_network"].get("connections", ())
+                item for item in self._captured_draft_snapshot.get("connections", ())
                 if str(item.get("connection_id")) == self._captured_connection_id
             ),
             None,
@@ -303,17 +303,17 @@ class BranchReplacementTool(ElectricalInsertionTool):
             return False
 
         try:
-            snapshot = self.application.read_draft_network_snapshot(
+            snapshot = self.application.capture_draft_network_snapshot(
                 self._captured_document_id
             )
             if snapshot is None:
                 raise RuntimeError("The active DraftNetwork is no longer available.")
             if (
-                snapshot["snapshot_id"] != self._captured_snapshot_id
-                or snapshot["revision"] != self._captured_revision
+                snapshot.snapshot_id != self._captured_snapshot_id
+                or snapshot.revision != self._captured_revision
             ):
                 raise ValueError("DraftNetwork changed during branch preview; retry the replacement.")
-            network_data = snapshot["draft_network"]
+            network_data = snapshot.to_dict()
             original_id = str(target["draft_connection_id"])
             original = next(
                 (
