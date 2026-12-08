@@ -13909,3 +13909,5 @@ Boundaries:
 - Successful activation closes the sandbox and revision selector. The merge is in-memory and dirty; user must save through the normal project save workflow to persist the two-parent revision.
 - Added regression source for apply gating, conflict-free apply, branch-tip listing and ancestor rejection.
 - Verification not executed: pytest, imports, Qt GUI interaction, actual industrial project merge, save/reopen round-trip or CI.
+
+- Follow-up UI regression source now verifies that the two independent detached viewports each receive the exact selected conflict identities and are both disposed through the widget lifecycle.
