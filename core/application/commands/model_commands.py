@@ -241,6 +241,32 @@ class DeleteLineCommand(Command):
     def __init__(self, *, line_id: str, command_id: UUID | None = None, correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
         super().__init__(**_command(DELETE_LINE, {"line_id": line_id}, command_id=command_id, correlation_id=correlation_id, causation_id=causation_id))
 
+REPLACE_BRANCH_MODEL = "model.replace_branch_model"
+
+class ReplaceBranchModelCommand(Command):
+    """Replace a Line/Cable model while retaining its canonical branch identity and endpoints."""
+    def __init__(self, *, branch_id: str, expected_type: str, replacement_type: str,
+                 endpoint_from: EndpointReference, endpoint_to: EndpointReference,
+                 parameters: dict[str, Any], command_id: UUID | None = None,
+                 correlation_id: UUID | None = None, causation_id: UUID | None = None) -> None:
+        if not isinstance(branch_id, str) or not branch_id.strip():
+            raise ValueError("branch_id must be a non-empty string.")
+        expected = str(expected_type).strip().lower()
+        replacement = str(replacement_type).strip().lower()
+        if (expected, replacement) not in {("line", "cable"), ("cable", "line")}:
+            raise ValueError("Branch replacement supports only Line-to-Cable or Cable-to-Line.")
+        _endpoint(endpoint_from, "endpoint_from")
+        _endpoint(endpoint_to, "endpoint_to")
+        if endpoint_from is None or endpoint_to is None or endpoint_from == endpoint_to:
+            raise ValueError("Branch replacement requires two distinct canonical endpoints.")
+        if not isinstance(parameters, dict):
+            raise TypeError("parameters must be a complete replacement engineering-parameter mapping.")
+        super().__init__(**_command(REPLACE_BRANCH_MODEL, {
+            "branch_id": branch_id.strip(), "expected_type": expected,
+            "replacement_type": replacement, "endpoint_from": endpoint_from,
+            "endpoint_to": endpoint_to, "parameters": dict(parameters),
+        }, command_id=command_id, correlation_id=correlation_id, causation_id=causation_id))
+
 class CreateTransformerCommand(Command):
     def __init__(self, *, transformer_id: str, endpoint_from: EndpointReference | None = None, endpoint_to: EndpointReference | None = None,
                  r: float, x: float, b: float = 0.0, impedance_basis: ImpedanceBasis | str = ImpedanceBasis.ENGINEERING, tap: float = 1.0, shift: float = 0.0,
@@ -515,7 +541,7 @@ __all__ = [
     "CREATE_GENERATOR", "UPDATE_GENERATOR", "DELETE_GENERATOR", "CreateGeneratorCommand", "UpdateGeneratorCommand", "DeleteGeneratorCommand",
     "CREATE_LOAD", "DELETE_LOAD", "UPDATE_LOAD", "CreateLoadCommand", "DeleteLoadCommand", "UpdateLoadCommand",
     "CREATE_SHUNT", "UPDATE_SHUNT", "DELETE_SHUNT", "CreateShuntCommand", "UpdateShuntCommand", "DeleteShuntCommand",
-    "CREATE_LINE", "DELETE_LINE", "CreateLineCommand", "DeleteLineCommand", "CREATE_TRANSFORMER", "UPDATE_TRANSFORMER", "DELETE_TRANSFORMER", "CreateTransformerCommand", "UpdateTransformerCommand", "DeleteTransformerCommand",
+    "CREATE_LINE", "DELETE_LINE", "CreateLineCommand", "DeleteLineCommand", "REPLACE_BRANCH_MODEL", "ReplaceBranchModelCommand", "CREATE_TRANSFORMER", "UPDATE_TRANSFORMER", "DELETE_TRANSFORMER", "CreateTransformerCommand", "UpdateTransformerCommand", "DeleteTransformerCommand",
     "CREATE_CABLE", "UPDATE_CABLE", "DELETE_CABLE", "CreateCableCommand", "UpdateCableCommand", "DeleteCableCommand",
     "CREATE_SWITCH", "UPDATE_SWITCH", "DELETE_SWITCH", "OPEN_SWITCH", "CLOSE_SWITCH", "PUT_SWITCH_IN_SERVICE", "TAKE_SWITCH_OUT_OF_SERVICE", "CreateSwitchCommand", "UpdateSwitchCommand", "DeleteSwitchCommand", "OpenSwitchCommand", "CloseSwitchCommand", "PutSwitchInServiceCommand", "TakeSwitchOutOfServiceCommand",
     "CREATE_DISCONNECTOR", "UPDATE_DISCONNECTOR", "DELETE_DISCONNECTOR", "OPEN_DISCONNECTOR", "CLOSE_DISCONNECTOR", "PUT_DISCONNECTOR_IN_SERVICE", "TAKE_DISCONNECTOR_OUT_OF_SERVICE", "CreateDisconnectorCommand", "UpdateDisconnectorCommand", "DeleteDisconnectorCommand", "OpenDisconnectorCommand", "CloseDisconnectorCommand", "PutDisconnectorInServiceCommand", "TakeDisconnectorOutOfServiceCommand",
