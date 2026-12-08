@@ -226,7 +226,7 @@ def test_draft_to_core_commit_keeps_project_history_scope():
         "scope_kind": "project",
         "project_id": "project-1",
         "activation_generation": 3,
-        "document_id": None,
+        "document_id": "document-A",
     }
 
 
