@@ -288,16 +288,8 @@ class ProjectHistoryArchive:
 
         for revision_id in indexed:
             visit(revision_id)
-        reachable: set[str] = set()
-        pending = [self.head_revision_id]
-        while pending:
-            current = pending.pop()
-            if current in reachable:
-                continue
-            reachable.add(current)
-            pending.extend(indexed[current].record.parent_revision_ids)
-        if reachable != set(indexed):
-            raise ValueError("history archive contains revisions outside the selected head ancestry.")
+        # Multiple branch tips are retained so a later merge can select
+        # either head. All nodes still require complete parents and an acyclic DAG.
         object.__setattr__(self, "revisions", tuple(self.revisions))
 
     @property
