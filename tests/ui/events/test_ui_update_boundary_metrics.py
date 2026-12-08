@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from threading import Thread, get_ident
 
 import pytest
 
@@ -39,8 +40,15 @@ def test_queued_boundary_reports_backlog_and_queue_wait(qapp):
     )
     boundary.subscribe()
 
-    bus.publish(NetworkChanged(operation="model.create_bus"))
-    bus.publish(NetworkChanged(operation="model.update_bus"))
+    main_thread_id = get_ident()
+    publisher = Thread(
+        target=lambda: (
+            bus.publish(NetworkChanged(operation="model.create_bus")),
+            bus.publish(NetworkChanged(operation="model.update_bus")),
+        )
+    )
+    publisher.start()
+    publisher.join()
 
     pending = boundary.delivery_metrics
     assert pending["received_count"] == 2
@@ -60,6 +68,8 @@ def test_queued_boundary_reports_backlog_and_queue_wait(qapp):
     assert delivered["delivery"]["count"] == 2
     assert delivered["last_event_type"] == "NetworkChanged"
     assert delivered["last_delivery_succeeded"] is True
+    assert delivered["last_publisher_thread_id"] != main_thread_id
+    assert delivered["last_delivery_thread_id"] == main_thread_id
     assert len(projection.events) == 2
     assert projection.events[0].operation == "model.create_bus"
     assert projection.events[1].operation == "model.update_bus"
@@ -87,7 +97,7 @@ def test_synchronous_boundary_reports_delivery_without_queue_wait():
     assert metrics["pending_count"] == 0
     assert metrics["queue_wait"]["count"] == 0
     assert metrics["delivery"]["count"] == 1
-    assert len(projection.events) == 2
+    assert len(projection.events) == 1
 
     boundary.dispose()
 
