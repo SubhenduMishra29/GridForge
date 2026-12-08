@@ -117,7 +117,7 @@ class MeasurementGeneration:
         if association.primary_connection_arrangement != "PHASE_TO_PHASE":
             raise UnsupportedMeasurementQuantity(
                 "PT/CVT voltage conversion currently requires a phase-to-phase primary; "
-                "the positive-sequence Power Flow contract does not provide a physical neutral potential."
+                "the positive-sequence result contract does not provide a physical neutral-conductor voltage."
             )
         phase = str(getattr(getattr(channel, "phase", None), "value", getattr(channel, "phase", ""))).strip().upper()
         expected = {
