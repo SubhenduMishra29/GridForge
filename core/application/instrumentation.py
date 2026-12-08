@@ -7,6 +7,7 @@ registry, electrical Network collection, or MeasurementChannel authority.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from typing import Any
 from dataclasses import dataclass
 
 from core.measurement.measurement_source import (
