@@ -13459,3 +13459,37 @@ Boundaries:
 - No tests, imports, CI, persistence round-trip, or runtime merge simulation
   were executed in this pass. #835 remains open.
 ======================================================================
+
+======================================================================
+GridForge V2 — Explicit project revision DAG and merge-base resolution
+Date: 2026-12-08
+Issue: #835
+
+Correction:
+- Added core/application/project_merge_history.py with immutable revision
+  nodes carrying explicit parent revision IDs and canonical project snapshots.
+- Added a revision DAG that validates unique IDs, complete parent references,
+  one project identity, and acyclic ancestry before any comparison.
+- Resolves the unique best common ancestor for baseline and incoming heads.
+  It rejects unrelated histories, incomplete graphs, cycles, and criss-cross
+  histories with multiple best common ancestors; it never uses timestamps or
+  monotonic revision counters as a substitute for ancestry.
+- Added compare_heads() to pass the exact ancestor/baseline/incoming snapshots
+  to ProjectMergeComparison and return the revision IDs used in the preview.
+- Made the detached comparison accept recursively immutable tuple snapshots
+  produced by the revision graph.
+- Exported revision graph/node/preview APIs from core.application.
+- Added regression source for successful merge-base resolution, independent
+  branch additions, missing parent, cycles, unrelated heads, and ambiguous
+  criss-cross ancestry.
+
+Boundaries:
+- The current ProjectPersistenceService and RevisionService do not yet persist
+  this DAG or durable project snapshot objects. A repository/persistence
+  adapter must supply the complete ancestry graph and immutable snapshots.
+- This is ancestry resolution and read-only comparison only. It does not yet
+  write revision metadata into .gridforge, render conflict UI, apply explicit
+  decisions, validate a merged Network, or dispatch an atomic merge transaction.
+- No tests, imports, CI, persistence round-trip, or runtime merge simulation
+  were executed in this pass. #835 remains open.
+======================================================================
