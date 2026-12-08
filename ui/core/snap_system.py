@@ -111,9 +111,11 @@ Snap tolerance is measured exclusively in SCENE coordinates.
 
 from __future__ import annotations
 
+from collections import deque
 from dataclasses import dataclass
 from enum import Enum
-from math import hypot, isfinite
+from math import ceil, hypot, isfinite
+from time import perf_counter
 from typing import Any, Optional
 
 from ui.core.qt import QPointF
@@ -303,6 +305,9 @@ class SnapSystem:
         self._spatial_index = UniformGridSpatialIndex2D()
         self._spatial_indexed_keys: set[int] = set()
         self._last_result: SnapResult | None = None
+        self._last_candidate_query_metrics: dict[str, object] = {}
+        self._last_snap_metrics: dict[str, object] = {}
+        self._snap_duration_samples: deque[float] = deque(maxlen=512)
 
         self._disposed = False
 
@@ -604,19 +609,21 @@ class SnapSystem:
 
     def _candidate_items_for_snap(self, scene_pos: Any, *, allow_item_hit: bool, tolerance: float | None = None) -> tuple[Any, ...]:
         """Return nearby candidates in their original deterministic registration order."""
+        unindexed_keys: set[int] = set()
         if allow_item_hit:
             # A wire-start click inside a symbol may select its nearest terminal
             # even when that terminal lies farther than snap tolerance.
+            query_mode = "full_scan_symbol_hit"
             candidate_keys = set(self._registered_items)
         else:
+            query_mode = "uniform_grid"
             x, y = float(scene_pos.x()), float(scene_pos.y())
             tolerance = float(self.tolerance if tolerance is None else tolerance)
             candidate_keys = self._spatial_index.query(
                 (x - tolerance, y - tolerance, tolerance * 2.0, tolerance * 2.0)
             )
-            candidate_keys.update(
-                set(self._registered_items).difference(self._spatial_indexed_keys)
-            )
+            unindexed_keys = set(self._registered_items).difference(self._spatial_indexed_keys)
+            candidate_keys.update(unindexed_keys)
         ordered_keys = sorted(
             (
                 key for key in candidate_keys
@@ -625,6 +632,15 @@ class SnapSystem:
             ),
             key=self._registration_order.__getitem__,
         )
+        self._last_candidate_query_metrics = {
+            "query_mode": query_mode,
+            "registered_item_count": len(self._registered_items),
+            "indexed_item_count": len(self._spatial_indexed_keys),
+            "broad_phase_candidate_count": len(candidate_keys),
+            "visible_candidate_count": len(ordered_keys),
+            "unindexed_fallback_count": len(unindexed_keys),
+            "evaluated_terminal_count": 0,
+        }
         return tuple(self._registered_items[key] for key in ordered_keys)
 
     def clear_candidates(self) -> None:
@@ -638,6 +654,27 @@ class SnapSystem:
     def registered_items(self) -> tuple[Any, ...]:
         """Return the current canonical presentation candidate sources."""
         return tuple(self._registered_items.values())
+
+    @property
+    def last_snap_metrics(self) -> dict[str, object]:
+        """Return the latest broad/narrow-phase snap diagnostics and bounded latency distribution."""
+        values = sorted(float(value) for value in self._snap_duration_samples)
+        if values:
+            def percentile(fraction: float) -> float:
+                index = max(0, min(len(values) - 1, ceil(fraction * len(values)) - 1))
+                return values[index] * 1000.0
+
+            latency = {
+                "count": len(values),
+                "p50_ms": percentile(0.50),
+                "p95_ms": percentile(0.95),
+                "max_ms": values[-1] * 1000.0,
+            }
+        else:
+            latency = {"count": 0, "p50_ms": 0.0, "p95_ms": 0.0, "max_ms": 0.0}
+        snapshot = dict(self._last_snap_metrics)
+        snapshot["latency"] = latency
+        return snapshot
 
     def snap_equipment_terminal(
         self,
@@ -1260,6 +1297,43 @@ class SnapSystem:
         allow_item_hit: bool = False,
         tolerance: float | None = None,
     ) -> Optional[SnapResult]:
+        """Measure the canonical object-snap broad and narrow phases."""
+        started = perf_counter()
+        self._last_candidate_query_metrics = {}
+        succeeded = False
+        result = None
+        try:
+            result = self._find_object_snap_impl(
+                scene_pos,
+                allow_item_hit=allow_item_hit,
+                tolerance=tolerance,
+            )
+            succeeded = True
+            return result
+        finally:
+            duration = max(0.0, perf_counter() - started)
+            self._snap_duration_samples.append(duration)
+            metrics = dict(self._last_candidate_query_metrics)
+            metrics.update({
+                "duration_ms": duration * 1000.0,
+                "result_type": (
+                    getattr(getattr(result, "snap_type", None), "value", None)
+                    if result is not None else "none"
+                ),
+                "result_distance": (
+                    float(result.distance) if result is not None else None
+                ),
+                "succeeded": succeeded,
+            })
+            self._last_snap_metrics = metrics
+
+    def _find_object_snap_impl(
+        self,
+        scene_pos: Any,
+        *,
+        allow_item_hit: bool = False,
+        tolerance: float | None = None,
+    ) -> Optional[SnapResult]:
         """
         Find the nearest valid object snap candidate.
 
@@ -1289,7 +1363,12 @@ class SnapSystem:
                 continue
 
             item_candidates: list[tuple[float, int, SnapResult]] = []
-            for candidate in self._get_item_snap_points(item):
+            snap_points = self._get_item_snap_points(item)
+            self._last_candidate_query_metrics["evaluated_terminal_count"] = (
+                int(self._last_candidate_query_metrics.get("evaluated_terminal_count", 0))
+                + len(snap_points)
+            )
+            for candidate in snap_points:
                 position, object_id, terminal_id, terminal_name, bus_id, attachment_id, draft_id, draft_terminal_role, draft_equipment_type = self._normalize_candidate(candidate, item)
                 distance = self._distance(scene_pos, position)
                 result = SnapResult(
