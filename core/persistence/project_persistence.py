@@ -978,11 +978,20 @@ class ProjectPersistenceService:
                 ) from exc
 
         history_data = project.get("history")
+        archive_data = project.get("history_archive")
         if history_data is not None:
             try:
-                ProjectHistoryRecord.from_dict(history_data).verify_snapshot(project)
+                history_record = ProjectHistoryRecord.from_dict(history_data)
+                history_record.verify_snapshot(project)
+                if archive_data is not None:
+                    archive = ProjectHistoryArchive.from_dict(archive_data)
+                    if archive.head != history_record:
+                        raise ValueError("History archive head does not match current history record.")
+                    archive.head.verify_snapshot(project)
             except (TypeError, ValueError, KeyError) as exc:
                 raise ProjectPersistenceError(f"Invalid canonical project history: {exc}") from exc
+        elif archive_data is not None:
+            raise ProjectPersistenceError("Canonical history_archive requires a current history record.")
 
         if project.get("schema") != PROJECT_SCHEMA_VERSION:
             raise ProjectPersistenceError(
