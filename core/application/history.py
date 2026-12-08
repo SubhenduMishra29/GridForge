@@ -205,6 +205,11 @@ class CommandHistory:
                 self.clear_redo_for_project(record.project_id, record.activation_generation)
             else:
                 self.clear_redo(scope_key=record.scope_key)
+                self.clear_redo_for_document(
+                    record.project_id,
+                    record.activation_generation,
+                    record.document_id,
+                )
 
         return record
 
@@ -458,6 +463,24 @@ class CommandHistory:
             if not (
                 record.project_id == project_id
                 and record.activation_generation == activation_generation
+            )
+        ]
+
+    def clear_redo_for_document(
+        self,
+        project_id: str | None,
+        activation_generation: int,
+        document_id: str | None,
+    ) -> None:
+        """Invalidate redo records owned by a document, including mixed project records."""
+        if not isinstance(document_id, str) or not document_id.strip():
+            return
+        self._redo_stack[:] = [
+            record for record in self._redo_stack
+            if not (
+                record.project_id == project_id
+                and record.activation_generation == activation_generation
+                and record.document_id == document_id
             )
         ]
 
