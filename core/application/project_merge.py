@@ -9,7 +9,7 @@ from __future__ import annotations
 from copy import deepcopy
 from dataclasses import dataclass
 from enum import Enum
-import json
+import math
 from types import MappingProxyType
 from typing import Any, Mapping
 
@@ -85,6 +85,25 @@ class ProjectMergePreview:
         return not self.conflicts and self.candidate is not None
 
 
+def _validate_json_value(value: Any, path: str = "$") -> None:
+    """Reject non-JSON containers, non-string keys, and non-finite numbers."""
+    if isinstance(value, Mapping):
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise ValueError(f"{path} contains a non-string object key {key!r}.")
+            _validate_json_value(item, f"{path}/{key}")
+        return
+    if isinstance(value, list):
+        for index, item in enumerate(value):
+            _validate_json_value(item, f"{path}/{index}")
+        return
+    if value is None or isinstance(value, (str, bool, int)):
+        return
+    if isinstance(value, float) and math.isfinite(value):
+        return
+    raise ValueError(f"{path} contains a value that is not canonical JSON data.")
+
+
 def _json_equal(left: Any, right: Any) -> bool:
     """Compare JSON values without Python's bool/int equality ambiguity."""
     if left is _MISSING or right is _MISSING:
@@ -155,8 +174,8 @@ class ProjectMergeComparison:
             if not isinstance(value, Mapping):
                 raise TypeError(f"{name} project snapshot must be a mapping.")
             try:
-                json.dumps(value, allow_nan=False)
-            except (TypeError, ValueError) as exc:
+                _validate_json_value(value)
+            except ValueError as exc:
                 raise ValueError(f"{name} snapshot is not canonical JSON data: {exc}") from exc
 
         project_ids = tuple(
