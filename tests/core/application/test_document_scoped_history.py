@@ -274,3 +274,30 @@ def test_presentation_only_selection_batch_remains_document_scoped():
         "activation_generation": 3,
         "document_id": "document-A",
     }
+
+
+
+def test_draft_history_events_identify_the_owning_sld_document():
+    published = []
+    application = object.__new__(Application)
+    application._project_lifecycle = SimpleNamespace(
+        context=SimpleNamespace(project_id="project-1"),
+        activation_generation=3,
+        presentation=SimpleNamespace(document_id="document-A"),
+    )
+    application._event_bus = SimpleNamespace(publish=published.append)
+    command = Command(
+        command_type="draft.add_equipment",
+        payload={"document_id": "document-A"},
+        command_id=uuid4(),
+    )
+
+    application._publish_semantic_events(
+        command,
+        ApplicationResult.success_result(message="undo"),
+        operation="undo",
+    )
+
+    assert len(published) == 1
+    assert published[0].metadata["document_id"] == "document-A"
+    assert published[0].metadata["operation"] == "undo"
