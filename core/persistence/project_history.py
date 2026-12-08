@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 from dataclasses import dataclass
 from typing import Any, Mapping
 
@@ -31,7 +32,6 @@ def _validate_json_value(value: Any, path: str = "$") -> None:
     if value is None or isinstance(value, (str, bool, int)):
         return
     if isinstance(value, float):
-        import math
         if math.isfinite(value):
             return
     raise ValueError(f"{path} contains a value that is not canonical JSON data.")
