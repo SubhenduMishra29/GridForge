@@ -352,7 +352,7 @@ def validate_protection_input_contracts(
             unit = getattr(channel, "unit", None)
             if requirement.require_unit and (not isinstance(unit, str) or not unit.strip()):
                 diagnostics.append(f"{detail}: engineering unit is missing; an explicit supported unit is required.")
-            elif requirement.require_unit and unit.strip() not in requirement.compatible_units:
+            elif requirement.require_unit and unit.strip().casefold() not in {candidate.casefold() for candidate in requirement.compatible_units}:
                 diagnostics.append(
                     f"{detail}: unit {unit!r} is incompatible; accepted canonical units are "
                     f"{sorted(requirement.compatible_units)!r}; only explicitly supported unit normalization is performed at evaluation."
