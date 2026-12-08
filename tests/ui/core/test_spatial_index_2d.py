@@ -91,3 +91,70 @@ def test_snap_system_refreshes_bus_index_after_rotation(qapp):
 
     snap.dispose()
     scene.removeItem(bus)
+
+
+
+def test_snap_bus_attachment_resolves_only_the_explicit_bus(qapp):
+    from ui.core.qt import QGraphicsScene, QPointF
+    from ui.core.snap_system import SnapSystem, SnapType
+    from ui.items.bus_item import BusItem
+
+    scene = QGraphicsScene()
+    first = BusItem(
+        "BUS-001", position=QPointF(0.0, 0.0),
+        start=QPointF(-50.0, 0.0), end=QPointF(50.0, 0.0),
+        attachment_count=3,
+    )
+    nearby = BusItem(
+        "BUS-002", position=QPointF(0.0, 8.0),
+        start=QPointF(-50.0, 0.0), end=QPointF(50.0, 0.0),
+        attachment_count=3,
+    )
+    scene.addItem(first)
+    scene.addItem(nearby)
+    system = SnapSystem(scene=scene, tolerance=12.0)
+    system.register_item(first)
+    system.register_item(nearby)
+
+    anchor = first.attachment_position("attachment-1")
+    result = system.snap_bus_attachment(anchor, bus_id="BUS-001")
+
+    assert result is not None
+    assert result.snap_type is SnapType.OBJECT
+    assert result.object_id == "BUS-001"
+    assert result.bus_id == "BUS-001"
+    assert result.attachment_id == "attachment-1"
+    assert result.source is first
+
+    assert system.snap_bus_attachment(anchor, bus_id="BUS-002") is None
+    system.dispose()
+    scene.removeItem(first)
+    scene.removeItem(nearby)
+
+
+def test_snap_bus_attachment_rejects_equal_distance_attachment_tie(qapp):
+    from ui.core.qt import QGraphicsScene, QPointF
+    from ui.core.snap_system import SnapSystem
+    from ui.items.bus_item import BusItem
+
+    scene = QGraphicsScene()
+    bus = BusItem(
+        "BUS-003", position=QPointF(0.0, 0.0),
+        start=QPointF(-50.0, 0.0), end=QPointF(50.0, 0.0),
+        attachment_count=3,
+    )
+    scene.addItem(bus)
+    system = SnapSystem(scene=scene, tolerance=60.0)
+    system.register_item(bus)
+
+    midpoint = QPointF(-25.0, 0.0)
+    assert system.snap_bus_attachment(midpoint, bus_id="BUS-003") is None
+
+    exact = system.snap_bus_attachment(
+        midpoint, bus_id="BUS-003", attachment_id="attachment-0"
+    )
+    assert exact is not None
+    assert exact.attachment_id == "attachment-0"
+
+    system.dispose()
+    scene.removeItem(bus)
