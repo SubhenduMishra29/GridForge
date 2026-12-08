@@ -98,6 +98,9 @@ class ProjectMergeResolvedCandidate:
     schema_version: int
     candidate: Mapping[str, Any]
     decisions: tuple[ProjectMergeResolutionDecision, ...]
+    merge_base_revision_id: str | None = None
+    baseline_revision_id: str | None = None
+    incoming_revision_id: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,6 +115,9 @@ class ProjectMergePreview:
     ancestor_snapshot: Mapping[str, Any]
     baseline_snapshot: Mapping[str, Any]
     incoming_snapshot: Mapping[str, Any]
+    merge_base_revision_id: str | None = None
+    baseline_revision_id: str | None = None
+    incoming_revision_id: str | None = None
 
     @property
     def ready(self) -> bool:
@@ -319,6 +325,9 @@ class ProjectMergeComparison:
             schema_version=preview.schema_version,
             candidate=_freeze(merged),
             decisions=decisions,
+            merge_base_revision_id=preview.merge_base_revision_id,
+            baseline_revision_id=preview.baseline_revision_id,
+            incoming_revision_id=preview.incoming_revision_id,
         )
 
     @staticmethod
