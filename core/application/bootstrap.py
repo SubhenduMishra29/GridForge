@@ -46,6 +46,7 @@ from core.solver.power_flow.result import PowerFlowResult
 from core.solver.short_circuit.fault_types import FaultType
 
 from .application import Application
+from .instrumentation import ProjectInstrumentationCollection, validate_instrumentation_targets
 from .command import Command
 from .protection_execution_audit import ProtectionExecutionAuditStore
 from .control_dispatch import ControlTripBatchCommand
@@ -113,6 +114,7 @@ def create_application(
     # Application-scoped configuration checks. Study execution never uses this
     # provider; studies capture an explicit detached ProjectSnapshot.
     lifecycle = None
+    initial_instrumentation = ProjectInstrumentationCollection(initial_context.project_id)
     measurement_channel_service = MeasurementChannelService(
         source_verifier=measurement_source_verifier,
         clock=measurement_clock,
@@ -780,6 +782,7 @@ def create_application(
         instrumentation_wiring_service=instrumentation_wiring_service,
         temperature_instrument_service=temperature_instrument_service,
     )
+    application._project_instrumentation = initial_instrumentation
     measurement_channel_service.bind_execution_lock(application._execution_lock)
     application.acquisition_health_service = (
         AcquisitionHealthService(measurement_channel_service, clock=measurement_clock)
@@ -896,11 +899,25 @@ def create_application(
     analog_acquisition_service = AnalogAcquisitionService(measurement_channel_service)
     temperature_acquisition_service = TemperatureAcquisitionService(measurement_channel_service)
     active_acquisition_profiles: tuple[Mapping[str, Any], ...] = ()
+    active_project_instrumentation: ProjectInstrumentationCollection | None = initial_instrumentation
 
     def activate_project_state(context: ProjectContext | None, loaded, network: Network, generation: int):
         """Install project-scoped protection/dynamic runtime state transactionally."""
-        nonlocal synchronism_guard, active_acquisition_profiles
+        nonlocal synchronism_guard, active_acquisition_profiles, active_project_instrumentation
         previous_acquisition_profiles = active_acquisition_profiles
+        previous_project_instrumentation = active_project_instrumentation
+        candidate_instrumentation = (
+            None if context is None else (
+                loaded.instrumentation if loaded is not None and loaded.instrumentation is not None
+                else ProjectInstrumentationCollection(context.project_id)
+            )
+        )
+        if candidate_instrumentation is not None:
+            if not isinstance(candidate_instrumentation, ProjectInstrumentationCollection):
+                raise TypeError("Loaded project instrumentation must be a ProjectInstrumentationCollection.")
+            if candidate_instrumentation.project_id != context.project_id:
+                raise ValueError("Candidate physical instrumentation belongs to a different project.")
+            validate_instrumentation_targets(candidate_instrumentation, network)
         previous_acquisition_registry_state = acquisition_profile_registry.snapshot_state()
         previous_configuration = protection_configuration_service.configuration
         previous_synchronism_guard = synchronism_guard
@@ -935,8 +952,10 @@ def create_application(
             application.configure_control_signal_mapping(previous_control_signal_mapping)
 
         def restore_project_state() -> None:
-            nonlocal synchronism_guard, active_acquisition_profiles
+            nonlocal synchronism_guard, active_acquisition_profiles, active_project_instrumentation
             active_acquisition_profiles = previous_acquisition_profiles
+            active_project_instrumentation = previous_project_instrumentation
+            application._project_instrumentation = previous_project_instrumentation
             acquisition_profile_registry.restore_state(previous_acquisition_registry_state)
             synchronism_guard = previous_synchronism_guard
             measurement_channel_service.restore_state(previous_measurement_state)
@@ -1107,6 +1126,8 @@ def create_application(
                     )
                     for case in (getattr(loaded, "study_cases", ()) if loaded is not None else ())
                 }
+            active_project_instrumentation = candidate_instrumentation
+            application._project_instrumentation = candidate_instrumentation
 
         except Exception as transition_error:
             try:
@@ -1236,6 +1257,7 @@ def create_application(
             temperature_instruments=temperature_instrument_service.inventory,
             configuration_reviews=application.configuration_reviews,
             acquisition_profiles=acquisition_profile_registry.serialize_definitions(),
+            instrumentation=active_project_instrumentation,
             protection_presentation=(                application.protection_presentation.to_dict()
                 if callable(getattr(getattr(application, "protection_presentation", None), "to_dict", None))
                 else getattr(application, "protection_presentation", None)
