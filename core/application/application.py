@@ -2740,6 +2740,8 @@ class Application:
                 if source_diagnostic is not None:
                     diagnostics.append(source_diagnostic)
                     continue
+                measurement_type = binding.measurement_type.strip().lower()
+                expected_signal_type = {"current": "CURRENT", "voltage": "VOLTAGE"}.get(measurement_type)
                 if (
                     sample.scenario_id != scenario_id
                     or sample.protection_element_id != element_configuration.element_id
@@ -2748,50 +2750,19 @@ class Application:
                     or sample.channel_id != channel_id
                     or binding.channel_id != channel_id
                     or sample.instrument_id != binding.instrument_id
-                    or binding.measurement_type.strip().lower() != "current"
-                    or getattr(getattr(channel, "signal_type", None), "value", None) != "CURRENT"
+                    or expected_signal_type is None
+                    or getattr(getattr(channel, "signal_type", None), "value", None) != expected_signal_type
                     or getattr(channel, "source_id", None) != binding.instrument_id
                 ):
-                    diagnostics.append(f"{prefix}: sample, binding, channel or physical CT identity does not agree.")
-                    continue
-                source_terminal = getattr(channel, "source_terminal", None)
-                if (
-                    source_terminal is None
-                    or getattr(source_terminal, "equipment_id", None) != binding.instrument_id
-                    or getattr(source_terminal, "terminal_role", None) not in {"S1", "S2"}
-                ):
-                    diagnostics.append(f"{prefix}: channel does not originate from the configured CT secondary terminal.")
+                    diagnostics.append(f"{prefix}: sample, binding, channel or physical instrument identity does not agree.")
                     continue
                 try:
                     active_instrument = lifecycle.network.get_by_identity(binding.instrument_id)
                 except (KeyError, TypeError, ValueError):
-                    diagnostics.append(f"{prefix}: configured CT is absent from the active canonical Network.")
+                    diagnostics.append(f"{prefix}: configured measurement instrument is absent from the active canonical Network.")
                     continue
                 if getattr(channel, "source", None) is not active_instrument:
-                    diagnostics.append(f"{prefix}: MeasurementChannel does not reference the active canonical CT object.")
-                    continue
-                try:
-                    active_ratio = float(getattr(active_instrument, "ratio"))
-                except (AttributeError, TypeError, ValueError, OverflowError):
-                    active_ratio = float("nan")
-                if (
-                    not isfinite(active_ratio)
-                    or active_ratio <= 0.0
-                    or abs(active_ratio - binding.instrument_ratio) > max(1e-9, active_ratio * 1e-9)
-                ):
-                    diagnostics.append(f"{prefix}: active canonical CT ratio does not match the persisted measurement binding.")
-                    continue
-                active_polarity = getattr(
-                    getattr(active_instrument, "polarity", None),
-                    "value",
-                    getattr(active_instrument, "polarity", None),
-                )
-                expected_ct_direction = {
-                    "P1_P2": "P1_TO_P2",
-                    "P2_P1": "P2_TO_P1",
-                }.get(active_polarity)
-                if expected_ct_direction is None:
-                    diagnostics.append(f"{prefix}: active canonical CT has an unsupported primary polarity.")
+                    diagnostics.append(f"{prefix}: MeasurementChannel does not reference the active canonical instrument object.")
                     continue
                 channel_phase = getattr(getattr(channel, "phase", None), "value", None)
                 if (
@@ -2805,30 +2776,110 @@ class Application:
                     )
                     continue
                 provenance = sample.provenance
-                expected_provenance = {
-                    "project_id": project.project_id,
-                    "activation_generation": lifecycle.activation_generation,
-                    "topology_revision": network_state.topology_revision,
-                    "ct_topology_revision": network_state.topology_revision,
-                    "ct_id": binding.instrument_id,
-                    "branch_id": binding.source_equipment_id,
-                    "branch_side": binding.electrical_side.strip().lower(),
-                }
-                if any(provenance.get(name) != value for name, value in expected_provenance.items()):
-                    diagnostics.append(f"{prefix}: scenario sample provenance does not match the captured project/topology/binding.")
-                    continue
-                if provenance.get("ct_positive_current_direction") != expected_ct_direction:
-                    diagnostics.append(f"{prefix}: detached CT polarity provenance does not match the active canonical CT.")
-                    continue
                 try:
+                    if measurement_type == "current":
+                        source_terminal = getattr(channel, "source_terminal", None)
+                        if (
+                            source_terminal is None
+                            or getattr(source_terminal, "equipment_id", None) != binding.instrument_id
+                            or getattr(source_terminal, "terminal_role", None) not in {"S1", "S2"}
+                        ):
+                            raise ValueError("channel does not originate from the configured CT secondary terminal")
+                        active_ratio = float(getattr(active_instrument, "ratio"))
+                        active_polarity = getattr(
+                            getattr(active_instrument, "polarity", None),
+                            "value",
+                            getattr(active_instrument, "polarity", None),
+                        )
+                        expected_ct_direction = {
+                            "P1_P2": "P1_TO_P2",
+                            "P2_P1": "P2_TO_P1",
+                        }.get(active_polarity)
+                        if getattr(active_instrument, "TYPE", None) != "CT" or expected_ct_direction is None:
+                            raise ValueError("active canonical source is not a CT with supported primary polarity")
+                        expected_provenance = {
+                            "project_id": project.project_id,
+                            "activation_generation": lifecycle.activation_generation,
+                            "topology_revision": network_state.topology_revision,
+                            "ct_topology_revision": network_state.topology_revision,
+                            "ct_id": binding.instrument_id,
+                            "branch_id": binding.source_equipment_id,
+                            "branch_side": binding.electrical_side.strip().lower(),
+                        }
+                        if provenance.get("ct_positive_current_direction") != expected_ct_direction:
+                            raise ValueError("detached CT polarity provenance does not match the active canonical CT")
+                    else:
+                        from core.network.voltage_instrument_measurement_association import (
+                            VoltageInstrumentMeasurementAssociationResolver,
+                        )
+                        association = VoltageInstrumentMeasurementAssociationResolver(
+                            lifecycle.network
+                        ).resolve(active_instrument)
+                        if getattr(active_instrument, "TYPE", None) not in {"PT", "CVT"}:
+                            raise ValueError("active canonical source is not a PT/CVT")
+                        if getattr(active_instrument, "in_service", True) is not True:
+                            raise ValueError("active PT/CVT is out of service")
+                        if (
+                            getattr(channel, "source_terminal", None) != association.secondary_a_terminal_reference
+                            or getattr(channel, "secondary_terminal", None) != association.secondary_b_terminal_reference
+                        ):
+                            raise ValueError("voltage channel secondary terminal pair does not match the active PT/CVT")
+                        from core.network import TopologyEndpointReference
+                        source_endpoint = binding.source_endpoint_reference
+                        if source_endpoint.is_bus:
+                            selected_endpoint = TopologyEndpointReference.from_bus(source_endpoint)
+                            expected_side = "bus"
+                        elif source_endpoint.is_terminal:
+                            selected_endpoint = TopologyEndpointReference.from_terminal(source_endpoint)
+                            expected_side = (
+                                "from" if source_endpoint.terminal_role.upper() == "FROM"
+                                else "to" if source_endpoint.terminal_role.upper() == "TO"
+                                else "equipment"
+                            )
+                        else:
+                            raise ValueError("voltage binding source endpoint kind is unsupported")
+                        if binding.electrical_side.strip().lower() != expected_side:
+                            raise ValueError("voltage binding electrical side does not match its configured source endpoint")
+                        matching_primary_sides = tuple(
+                            side for side, component in {
+                                "primary_a": association.primary_a_component,
+                                "primary_b": association.primary_b_component,
+                            }.items()
+                            if selected_endpoint in component
+                        )
+                        if len(matching_primary_sides) != 1:
+                            raise ValueError("voltage binding source endpoint does not resolve to exactly one active PT/CVT primary component")
+                        selected_primary_terminal = (
+                            association.primary_a_terminal_reference
+                            if matching_primary_sides[0] == "primary_a"
+                            else association.primary_b_terminal_reference
+                        )
+                        active_ratio = float(getattr(active_instrument, "voltage_ratio"))
+                        expected_provenance = {
+                            "project_id": project.project_id,
+                            "activation_generation": lifecycle.activation_generation,
+                            "topology_revision": network_state.topology_revision,
+                            "pt_cvt_id": binding.instrument_id,
+                            "primary_terminal_role": selected_primary_terminal.terminal_role,
+                            "source_equipment_id": binding.source_equipment_id,
+                            "source_endpoint_reference": str(source_endpoint),
+                            "electrical_side": binding.electrical_side.strip().lower(),
+                            "measurement_phase_pair": binding.phase_or_sequence.strip().upper(),
+                        }
+                        if provenance.get("pt_cvt_type") != getattr(active_instrument, "TYPE", None):
+                            raise ValueError("PT/CVT sample instrument family does not match the active source")
+                    if any(provenance.get(name) != value for name, value in expected_provenance.items()):
+                        raise ValueError("scenario sample provenance does not match the captured project/topology/binding")
                     ratio = float(provenance.get("instrument_ratio"))
-                except (TypeError, ValueError, OverflowError):
-                    ratio = float("nan")
-                if (
-                    not isfinite(ratio) or ratio <= 0.0
-                    or abs(ratio - binding.instrument_ratio) > max(1e-9, ratio * 1e-9)
-                ):
-                    diagnostics.append(f"{prefix}: sample CT ratio does not match the persisted measurement binding.")
+                    if (
+                        not isfinite(active_ratio) or active_ratio <= 0.0
+                        or not isfinite(ratio) or ratio <= 0.0
+                        or abs(active_ratio - binding.instrument_ratio) > max(1e-9, active_ratio * 1e-9)
+                        or abs(ratio - binding.instrument_ratio) > max(1e-9, ratio * 1e-9)
+                    ):
+                        raise ValueError("sample ratio does not match the active canonical instrument and persisted binding")
+                except (AttributeError, TypeError, ValueError, OverflowError) as exc:
+                    diagnostics.append(f"{prefix}: instrument/channel/sample validation failed: {exc}.")
                     continue
                 requirement = input_contract_for(configuration, element_configuration, input_name)
                 if requirement is None:
