@@ -1,18 +1,13 @@
-GridForge V2 — Reconciled Line/Cable Branch Model Replacement
+GridForge V2 — Line/Cable Branch Replacement Acceptance Correction
 Date: 2026-12-08
-Source: PR #1487 unique branch-model replacement tranche
-
-- Ported the explicit Line↔Cable Core replacement command, Application handler,
-  topology revision tracking, and atomic SLD connection-kind reconciliation.
-- Preserved branch ID, canonical FROM/TO endpoint object identity, name,
-  in-service state, and rating defaults. Target engineering parameters are
-  explicit and validated; no automatic unit or impedance conversion occurs.
-- Exposed the operation through the SLD Controller and Properties Inspector.
-- Moved mutation ownership into a dedicated BranchModelService; ModelService
-  remains a compatibility facade.
-- Added contract tests for both conversion directions, endpoint identity,
-  stale endpoint rejection, incomplete engineering parameters, and Core undo.
-- Not run: tests, imports, Qt GUI, runtime undo/redo, or save/reopen acceptance.
+- Corrected duplicate constructor-keyword assembly for explicit Line rate_mva
+  and Cable thermal_limit_mva overrides.
+- Added regression cases for both rating overrides.
+- Added Application-service guards and regression coverage for zero cable
+  length and zero positive-sequence impedance.
+- Mainline commits: eb924a59a027676414b01ef7074e1134076f7671,
+  64be63d0cbdda23ad937bc574a4a75869546e2ca.
+- Targeted tests not run; no CI was triggered.
 
 ======================================================================
 
