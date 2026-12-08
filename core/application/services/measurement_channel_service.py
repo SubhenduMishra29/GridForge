@@ -993,7 +993,10 @@ class MeasurementChannelService:
             if not isinstance(instrumentation, ProjectInstrumentationCollection):
                 raise ValueError("Physical source channel provisioning requires the candidate project instrumentation collection.")
             source = instrumentation.source(reference.source_id)
-            installation_id = self._normalize_id(definition.get("source_installation_id"))
+            raw_installation_id = definition.get("source_installation_id")
+            installation_id = self._normalize_id(raw_installation_id)
+            if raw_installation_id != installation_id:
+                raise ValueError("Physical source installation identity must be canonical.")
             matches = [item for item in instrumentation.installations if item.installation_id == installation_id]
             if len(matches) != 1:
                 raise ValueError(f"Physical source installation {installation_id!r} is not uniquely registered in this project.")
@@ -1001,6 +1004,12 @@ class MeasurementChannelService:
             if installation.source_id != reference.source_id or installation.interface_id != reference.interface_id:
                 raise ValueError("Physical source installation does not match the configured source interface.")
             interface = source.interface(reference.interface_id)
+            declared_unit = definition.get("unit")
+            if declared_unit is not None and (
+                not isinstance(declared_unit, str)
+                or declared_unit.strip().casefold() != interface.unit.casefold()
+            ):
+                raise ValueError("Configured channel unit conflicts with the physical source interface unit.")
             analog_signal_type = None
             if interface.quantity.endswith("_temperature") or interface.quantity == "temperature":
                 analog_signal_type = MeasurementSignalType.TEMPERATURE
