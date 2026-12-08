@@ -95,7 +95,7 @@ _CURRENT_INPUT = ProtectionInputContract(
 # ANSI 27/59 implementations consume voltage magnitude from a scalar or
 # complex phasor, so their contracts must match the actual relay input path.
 _VOLTAGE_INPUT = ProtectionInputContract(
-    "voltage", _VOLTAGE, _PHASE_VOLTAGE, _SCALAR_OR_PHASOR, frozenset({"V"}),
+    "voltage", _VOLTAGE, _PHASE_VOLTAGE, _SCALAR_OR_PHASOR, frozenset({"V", "kV"}),
 )
 
 # The accepted units are exact canonical units; this layer does not rescale
