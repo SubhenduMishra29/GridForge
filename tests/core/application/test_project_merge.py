@@ -115,3 +115,57 @@ def test_three_way_merge_rejects_different_project_or_schema():
             _snapshot(schema=2),
             ancestor,
         )
+
+def test_three_way_merge_combines_disjoint_parameter_edits_on_same_element():
+    ancestor = _snapshot([{
+        "type": "LINE",
+        "id": "LINE-1",
+        "state": {"resistance_ohm": 0.1, "reactance_ohm": 0.2},
+    }])
+    baseline = _snapshot([{
+        "type": "LINE",
+        "id": "LINE-1",
+        "state": {"resistance_ohm": 0.15, "reactance_ohm": 0.2},
+    }])
+    incoming = _snapshot([{
+        "type": "LINE",
+        "id": "LINE-1",
+        "state": {"resistance_ohm": 0.1, "reactance_ohm": 0.25},
+    }])
+
+    preview = ProjectMergeComparison.compare(ancestor, baseline, incoming)
+
+    assert preview.ready
+    merged = preview.candidate["network"]["elements"][0]["state"]
+    assert merged["resistance_ohm"] == 0.15
+    assert merged["reactance_ohm"] == 0.25
+
+
+def test_three_way_merge_combines_independent_entity_deletions():
+    ancestor = _snapshot([
+        _element("LINE-1"),
+        _element("LINE-2"),
+        _element("LINE-3"),
+    ])
+    baseline = _snapshot([
+        _element("LINE-2"),
+        _element("LINE-3"),
+    ])
+    incoming = _snapshot([
+        _element("LINE-1"),
+        _element("LINE-3"),
+    ])
+
+    preview = ProjectMergeComparison.compare(ancestor, baseline, incoming)
+
+    assert preview.ready
+    assert [item["id"] for item in preview.candidate["network"]["elements"]] == ["LINE-3"]
+
+
+def test_three_way_merge_rejects_duplicate_identity_in_snapshot():
+    ancestor = _snapshot([_element("LINE-1")])
+    baseline = _snapshot([_element("LINE-1"), _element("LINE-1")])
+    incoming = _snapshot([_element("LINE-1")])
+
+    with pytest.raises(ValueError, match="duplicate identity"):
+        ProjectMergeComparison.compare(ancestor, baseline, incoming)
