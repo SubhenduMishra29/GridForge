@@ -1,13 +1,11 @@
-GridForge V2 — Line/Cable Branch Replacement Acceptance Correction
+GridForge V2 — Line/Cable Branch Replacement Follow-up
 Date: 2026-12-08
-- Corrected duplicate constructor-keyword assembly for explicit Line rate_mva
-  and Cable thermal_limit_mva overrides.
-- Added regression cases for both rating overrides.
-- Added Application-service guards and regression coverage for zero cable
-  length and zero positive-sequence impedance.
-- Mainline commits: eb924a59a027676414b01ef7074e1134076f7671,
-  64be63d0cbdda23ad937bc574a4a75869546e2ca.
-- Targeted tests not run; no CI was triggered.
+- Rating-override constructor fix and Cable length/impedance validation are
+  staged in draft PR #1578 with matching regression coverage.
+- The temporary standalone service/test copies were removed from main because
+  the command, Application handler, SLD reconciliation and Inspector integration
+  are not yet merged. Do not treat this work as mainline acceptance.
+- Targeted tests and GUI acceptance remain pending.
 
 ======================================================================
 
