@@ -53,7 +53,8 @@ class BranchModelService(ModelServiceSupport):
             required = {"resistance_ohm", "reactance_ohm"}
             if set(values) - allowed or not required.issubset(values):
                 raise ValueError("Line replacement requires R/X and only supported Line parameters.")
-            candidate = Line(**common, rate_mva=old.rate_mva, **values)
+            constructor_values = {**common, "rate_mva": old.rate_mva, **values}
+            candidate = Line(**constructor_values)
         else:
             allowed = {"length_km", "rated_voltage_kv", "rated_current_a",
                        "r1_ohm_per_km", "x1_ohm_per_km", "b1_us_per_km",
@@ -62,7 +63,18 @@ class BranchModelService(ModelServiceSupport):
             required = {"length_km", "r1_ohm_per_km", "x1_ohm_per_km"}
             if set(values) - allowed or not required.issubset(values):
                 raise ValueError("Cable replacement requires length/R1/X1 and only supported Cable parameters.")
-            candidate = Cable(**common, thermal_limit_mva=old.rate_mva, **values)
+            try:
+                length_km = float(values["length_km"])
+                r1 = float(values["r1_ohm_per_km"])
+                x1 = float(values["x1_ohm_per_km"])
+            except (TypeError, ValueError) as exc:
+                raise ValueError("Cable length and positive-sequence R/X must be numeric.") from exc
+            if length_km <= 0.0:
+                raise ValueError("Cable replacement length_km must be greater than zero.")
+            if r1 == 0.0 and x1 == 0.0:
+                raise ValueError("Cable replacement positive-sequence impedance cannot be zero.")
+            constructor_values = {**common, "thermal_limit_mva": old.rate_mva, **values}
+            candidate = Cable(**constructor_values)
         candidate.validate()
 
         def swap(remove_object: Any, add_object: Any) -> None:
