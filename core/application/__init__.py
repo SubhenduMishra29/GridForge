@@ -57,6 +57,9 @@ from .project_merge import (
     ProjectMergeConflict,
     ProjectMergeConflictKind,
     ProjectMergePreview,
+    ProjectMergeResolutionChoice,
+    ProjectMergeResolutionDecision,
+    ProjectMergeResolvedCandidate,
 )
 from .project_merge_history import (
     ProjectMergeHeadPreview,
@@ -181,6 +184,9 @@ __all__ = [
     "ProjectMergeConflict",
     "ProjectMergeConflictKind",
     "ProjectMergePreview",
+    "ProjectMergeResolutionChoice",
+    "ProjectMergeResolutionDecision",
+    "ProjectMergeResolvedCandidate",
     "ProjectMergeHeadPreview",
     "ProjectMergeRevisionGraph",
     "ProjectMergeRevisionNode",
