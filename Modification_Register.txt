@@ -12756,3 +12756,30 @@ Verification boundary:
   save/reopen acceptance was executed.
 - Issue #774 remains open for full inline insertion lifecycle acceptance.
 ======================================================================
+
+
+
+======================================================================
+GridForge V2 — Require document identity at DraftNetwork commit boundary
+Date: 2026-12-08
+Scope: DraftNetwork → Core commit contract and runtime acceptance fixture
+
+Correction:
+- CommitNetworkCommand now requires a non-empty captured SLD document_id at
+  construction time; it also validates project identity, positive activation
+  generation, and mapping-shaped DraftNetwork payloads.
+- Runtime engineering smoke now captures the active SLD document identity,
+  obtains the authoritative document-scoped DraftNetwork snapshot, and passes
+  that identity through CommitNetworkCommand.
+- Draft commit-boundary tests now build an active project presentation through
+  ProjectLifecycleService, use the active document identity for every draft
+  mutation and commit, and capture the Application-owned snapshot before
+  crossing into Core.
+- Added regression coverage proving a missing or blank document identity is
+  rejected at command construction.
+
+Verification boundary:
+- Source edits committed to authoritative main and fetched back for integrity.
+- No tests, imports, CI, Qt GUI, undo/redo, or save/reopen execution performed.
+- PR #1493 remains unmerged; no related issue is closed.
+======================================================================
