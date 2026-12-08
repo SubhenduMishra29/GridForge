@@ -61,6 +61,23 @@ class ProjectMergeHeadPreview:
 class ProjectMergeRevisionGraph:
     """Resolve a unique best common ancestor in a complete revision DAG."""
 
+    @classmethod
+    def from_archive(cls, archive: Any) -> "ProjectMergeRevisionGraph":
+        """Build the merge graph from the complete persistence-owned snapshot archive."""
+        from core.persistence.project_history import ProjectHistoryArchive
+
+        if not isinstance(archive, ProjectHistoryArchive):
+            raise TypeError("archive must be a ProjectHistoryArchive.")
+        nodes = tuple(
+            ProjectMergeRevisionNode(
+                revision_id=item.record.revision_id,
+                parent_revision_ids=item.record.parent_revision_ids,
+                payload=item.snapshot,
+            )
+            for item in archive.revisions
+        )
+        return cls(nodes)
+
     def __init__(self, nodes: tuple[ProjectMergeRevisionNode, ...]) -> None:
         if not isinstance(nodes, tuple) or not nodes:
             raise ValueError("Revision graph must contain at least one node.")
