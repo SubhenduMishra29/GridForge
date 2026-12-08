@@ -13471,3 +13471,35 @@ Verification boundary:
 - No tests, imports, compilation, CI, runtime, GUI, numerical or engineering
   validation were run.
 ======================================================================
+
+======================================================================
+GridForge V2 — Preserve shared Application electrical dynamics composition
+Date: 2026-12-08
+Related: #1055 / #1432 / #1433; depends on Core contracts in #1621.
+
+Correction:
+- Preserved ElectricalDynamicsApplicationComposition as a distinct
+  Application-owned service extending the existing MotorDynamicsComposition,
+  without replacing the current root motor service.
+- Exposes Core dynamic component contracts, network coupling protocol,
+  canonical MeasurementChannel snapshot and a truthful per-family capability
+  report. Generator/load solver adapters and fully coupled network execution
+  remain explicitly unavailable.
+- Preserved MotorSimulationReadModelStore as an Application-owned,
+  thread-safe projection with immutable channel arrays, detached diagnostics,
+  study-order protection against stale completion overwrites and bounded
+  study-to-motor lookup history.
+- Composition invalidates motor projections only on committed ProjectLoaded /
+  ProjectClosed events and exposes explicit shutdown subscription cleanup.
+
+Boundary:
+- The composition is preserved as a service module but is not yet instantiated
+  by bootstrap/main.py or passed into plugin host services.
+- No generator/load execution is claimed; the shared DAE state layout,
+  network-stage execution, accepted-step/event integration and result
+  publication lifecycle remain future integration work.
+
+Verification boundary:
+- Static source inspection and GitHub fetch-back only. No tests, imports,
+  compilation, CI, runtime, GUI or numerical/engineering validation were run.
+======================================================================
