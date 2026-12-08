@@ -63,6 +63,16 @@ class BranchModelService(ModelServiceSupport):
             required = {"length_km", "r1_ohm_per_km", "x1_ohm_per_km"}
             if set(values) - allowed or not required.issubset(values):
                 raise ValueError("Cable replacement requires length/R1/X1 and only supported Cable parameters.")
+            try:
+                length_km = float(values["length_km"])
+                r1 = float(values["r1_ohm_per_km"])
+                x1 = float(values["x1_ohm_per_km"])
+            except (TypeError, ValueError) as exc:
+                raise ValueError("Cable length and positive-sequence R/X must be numeric.") from exc
+            if length_km <= 0.0:
+                raise ValueError("Cable replacement length_km must be greater than zero.")
+            if r1 == 0.0 and x1 == 0.0:
+                raise ValueError("Cable replacement positive-sequence impedance cannot be zero.")
             constructor_values = {**common, "thermal_limit_mva": old.rate_mva, **values}
             candidate = Cable(**constructor_values)
         candidate.validate()
