@@ -149,7 +149,7 @@ def test_wiring_inventory_cannot_orphan_an_existing_voltage_channel():
     channel = _channel()
     service._channels = {channel.id: channel}
 
-    with pytest.raises(ValueError, match="Cannot remove, isolate or change"):
+    with pytest.raises(ValueError, match="Cannot remove, duplicate, isolate or change"):
         service.validate_instrumentation_wiring_inventory(
             SimpleNamespace(voltage_transformer_secondary_circuits=())
         )
