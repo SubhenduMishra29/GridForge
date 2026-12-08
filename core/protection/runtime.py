@@ -56,6 +56,7 @@ class ProtectionRuntime:
         voltage_value: complex,
         current_value: complex,
         sample_timestamp: float,
+        sample_timestamp_domain: str,
         voltage_sample_sequence: Any,
         current_sample_sequence: Any,
     ) -> _AuthoritativeDirectionalSnapshot:
@@ -81,6 +82,19 @@ class ProtectionRuntime:
             raise ValueError("Directional snapshot channel objects do not belong to this composed runtime.")
         if voltage_channel is current_channel or voltage_channel_id == current_channel_id:
             raise ValueError("Directional voltage and current channels must be distinct.")
+        polarization = element.settings.get("directional_polarization")
+        if not isinstance(polarization, Mapping) or polarization.get("schema") != 2:
+            raise ValueError("ANSI 67 runtime requires an explicit persisted schema-2 directional_polarization contract.")
+        current_phase = str(getattr(current_channel.phase, "value", current_channel.phase)).strip().upper()
+        voltage_pair = str(getattr(voltage_channel.phase, "value", voltage_channel.phase)).strip().upper()
+        configured_current_phase = polarization.get("current_phase")
+        configured_voltage_pair = polarization.get("voltage_phase_pair")
+        if (
+            current_phase != configured_current_phase
+            or voltage_pair != configured_voltage_pair
+            or voltage_pair != {"A": "BC", "B": "CA", "C": "AB"}.get(current_phase)
+        ):
+            raise ValueError("ANSI 67 requires the configured 90-degree cross-phase mapping A-BC, B-CA or C-AB.")
         if not isinstance(voltage_value, complex) or not isinstance(current_value, complex):
             raise TypeError("Directional snapshots require complex voltage and current phasors.")
         for name, value in (("voltage", voltage_value), ("current", current_value)):
@@ -91,6 +105,17 @@ class ProtectionRuntime:
         timestamp = float(sample_timestamp)
         if not math.isfinite(timestamp):
             raise ValueError("Directional sample timestamp must be finite.")
+        if not isinstance(sample_timestamp_domain, str) or not sample_timestamp_domain.strip():
+            raise ValueError("Directional sample timestamp domain must be explicit.")
+        if (
+            getattr(voltage_channel, "timestamp_domain", None) != sample_timestamp_domain
+            or getattr(current_channel, "timestamp_domain", None) != sample_timestamp_domain
+            or getattr(voltage_channel, "timestamp", None) != timestamp
+            or getattr(current_channel, "timestamp", None) != timestamp
+        ):
+            raise RuntimeError("Directional channels no longer match the validated coherent sample timestamp/domain.")
+        forward_angle = float(polarization["forward_angle_deg"])
+        operating_tolerance = float(polarization["operating_tolerance_deg"])
         return _AuthoritativeDirectionalSnapshot(
             _seal=_DIRECTIONAL_SNAPSHOT_SEAL,
             _issuer=self._snapshot_issuer,
@@ -104,6 +129,12 @@ class ProtectionRuntime:
             voltage_channel_identity=id(voltage_channel),
             current_channel_identity=id(current_channel),
             sample_timestamp=timestamp,
+            sample_timestamp_domain=sample_timestamp_domain,
+            current_phase=current_phase,
+            voltage_phase_pair=voltage_pair,
+            characteristic=str(polarization["characteristic"]),
+            forward_angle_deg=forward_angle,
+            operating_tolerance_deg=operating_tolerance,
             voltage_sample_sequence=voltage_sample_sequence,
             current_sample_sequence=current_sample_sequence,
             project_id=self._project_id,
