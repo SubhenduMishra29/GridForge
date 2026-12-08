@@ -130,7 +130,9 @@ class ProjectMergeHeadSelectionDialog(QDialog):
         )
         sandbox.exec()
         if comparison_widget is not None:
-            comparison_widget.dispose()
+            dispose = getattr(comparison_widget, "dispose", None)
+            if callable(dispose):
+                dispose()
 
 
 __all__ = ["ProjectMergeHeadSelectionDialog"]
