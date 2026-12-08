@@ -235,3 +235,53 @@ def test_breaker_insertion_feedback_explains_connection_split(qapp):
     tool.begin("breaker")
     message = tool._success_feedback("CB-001")
     assert "two independently addressable connections" in message
+
+
+def test_series_insertion_application_error_retains_preview_for_retry(qapp):
+    from core.application.errors import ExecutionError
+
+    messages = []
+    layer = FakePreviewLayer()
+    controller = SimpleNamespace(show_status_message=messages.append)
+    tool = ElectricalInsertionTool(
+        controller=controller,
+        application=object(),
+        selection_manager=object(),
+        snap_system=object(),
+        preview_layer=layer,
+        symbol_registry=FakeSymbolRegistry(_breaker_definition()),
+    )
+    tool.begin("breaker", orientation=0.0)
+    tool.activate()
+    target = {
+        "connection_id": "wire-1",
+        "closest_point": (15.0, 20.0),
+        "source": (0.0, 20.0),
+        "target": (30.0, 20.0),
+        "route": ((10.0, 20.0), (20.0, 20.0)),
+        "segment_index": 1,
+        "route_geometry": {
+            "presentation_id": "presentation-wire-1",
+            "core_connection_id": "wire-1",
+            "source_endpoint": {"node_id": "BUS-A", "terminal_role": "terminal"},
+            "target_endpoint": {"node_id": "BUS-B", "terminal_role": "terminal"},
+            "source": (0.0, 20.0),
+            "target": (30.0, 20.0),
+            "points": ((10.0, 20.0), (20.0, 20.0)),
+            "route_ownership": "engineer",
+        },
+    }
+    tool._resolve_target = lambda _event: target
+    tool.execute_command = lambda _command: (_ for _ in ()).throw(
+        ExecutionError(code="INSERTION_REJECTED", message="terminal mapping rejected")
+    )
+
+    handled = tool.on_mouse_release(SimpleNamespace())
+
+    assert handled is False
+    assert tool._equipment_type == "breaker"
+    assert tool._target is not None
+    assert tool._target["connection_id"] == "wire-1"
+    assert tool._preview_owner in layer.items
+    assert messages and "preview retained" in messages[-1]
+    assert "terminal mapping rejected" in messages[-1]
