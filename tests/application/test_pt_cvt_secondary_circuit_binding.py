@@ -149,7 +149,7 @@ def test_wiring_inventory_cannot_orphan_an_existing_voltage_channel():
     channel = _channel()
     service._channels = {channel.id: channel}
 
-    with pytest.raises(ValueError, match="Cannot remove, duplicate, isolate or change"):
+    with pytest.raises(ValueError, match="requires exactly one physical secondary circuit"):
         service.validate_instrumentation_wiring_inventory(
             SimpleNamespace(voltage_transformer_secondary_circuits=())
         )
@@ -174,7 +174,7 @@ def test_wiring_inventory_rejects_reversed_secondary_polarity_pair():
         second_role="secondary_a",
     )
 
-    with pytest.raises(ValueError, match="Cannot remove, isolate or change"):
+    with pytest.raises(ValueError, match="terminal pair does not match"):
         service.validate_instrumentation_wiring_inventory(
             SimpleNamespace(voltage_transformer_secondary_circuits=(reversed_circuit,))
         )
