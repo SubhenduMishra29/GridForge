@@ -5508,11 +5508,11 @@ class Application:
         with self._execution_lock:
             active = self.presentation
             active_id = getattr(active, "document_id", None) if active is not None else None
-            target_id = active_id if document_id is None else document_id
             if document_id is not None and (
                 not isinstance(document_id, str) or not document_id.strip()
             ):
                 raise ValueError("Draft read document_id must be a non-empty string.")
+            target_id = active_id if document_id is None else document_id.strip()
             if self._draft_network_collection is not None:
                 draft = self._draft_network_collection.get(target_id) if target_id else None
             else:
@@ -5695,6 +5695,8 @@ class Application:
         active_document_id = getattr(presentation, "document_id", None) if presentation is not None else None
         payload = getattr(command, "payload", {}) if command is not None else {}
         command_document_id = payload.get("document_id") if isinstance(payload, Mapping) else None
+        if isinstance(command_document_id, str):
+            command_document_id = command_document_id.strip()
         # Draft editing belongs to one SLD document, but committing that
         # draft mutates the shared Core network and therefore remains a
         # deliberate project-scoped history operation.
