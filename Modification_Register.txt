@@ -12570,3 +12570,23 @@ Verification boundary:
 - No tests, imports, startup verifier, CI or Qt runtime were executed.
 - Local Windows recovery acceptance remains pending.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Isolate recovery candidate from global Qt application identity
+Date: 2026-12-08
+Repository: SubhenduMishra29/GridForge
+
+Correction:
+- _build_application_impl() now applies product name, display name, version
+  and the QApplication-wide window icon only for the visible initial shell.
+- Recovery candidates reuse the active QApplication without mutating its
+  global application identity before validation and commit.
+- Candidate widgets continue to inherit the active shell's application icon
+  and identity; no duplicate per-candidate QApplication configuration is added.
+
+Verification boundary:
+- Source-level call-path and diff review only.
+- No tests, imports, startup verifier, CI or Qt runtime were executed.
+- Local Windows recovery acceptance remains pending.
+======================================================================
