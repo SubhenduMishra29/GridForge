@@ -289,11 +289,13 @@ class ProtectionScenarioMeasurementAdapter:
         ):
             raise ValueError("PT/CVT channel scale must be finite/nonzero and polarity must be +1 or -1.")
         output_unit = "V" if unit_key == "V" else "kV"
+        # Keep the sample in raw instrument-secondary units. The owning
+        # Application snapshot boundary applies channel scale/polarity once.
         value = (
             secondary_voltage_phasor_v
             if unit_key == "V"
             else secondary_voltage_phasor_v / 1000.0
-        ) * channel_scale * channel_polarity
+        )
         ordered_primary_phases = (
             f"{association.primary_a_conductor_role}-{association.primary_b_conductor_role}"
         )
