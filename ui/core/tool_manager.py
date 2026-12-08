@@ -716,16 +716,17 @@ class ToolManager:
         begin = getattr(tool, "begin", None)
         if not callable(begin):
             return False
-        begin(
-            equipment_type,
-            equipment_id=equipment_id,
-            connection_id=connection_id,
-            creation_parameters=creation_parameters,
-            orientation=orientation,
-            primary_connection_arrangement=primary_connection_arrangement,
-            primary_conductor_role_a=primary_conductor_role_a,
-            primary_conductor_role_b=primary_conductor_role_b,
-        )
+        begin_arguments = {
+            "equipment_id": equipment_id,
+            "creation_parameters": creation_parameters,
+            "orientation": orientation,
+            "primary_connection_arrangement": primary_connection_arrangement,
+            "primary_conductor_role_a": primary_conductor_role_a,
+            "primary_conductor_role_b": primary_conductor_role_b,
+        }
+        if kind in {"line", "cable"}:
+            begin_arguments["connection_id"] = connection_id
+        begin(equipment_type, **begin_arguments)
         tool.activate()
         self._interaction_tool = tool
         if initial_event is None:
