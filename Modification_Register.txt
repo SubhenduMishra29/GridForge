@@ -13457,3 +13457,36 @@ Verification:
 - Three focused regression tests were added for equipment identity projection, explicit event targeting, pause/stale-scope cleanup and ambiguous identity rejection.
 - Tests, imports, Python compilation, CI and Qt runtime playback were NOT executed in this turn. Keep #833 open pending those checks and authoritative branch-current/thermal/breaker-state result channels.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Reproducible 2D SLD snap-index benchmark harness
+Date: 2026-12-08
+Issue: #834
+Authoritative branch: main
+
+Source audit:
+- Current main already contains the 2D UniformGridSpatialIndex2D broad phase for Bus/equipment snap candidates, deterministic exact narrow-phase resolution, geometry-change refresh, overflow handling, and unindexed compatibility fallback.
+- Current main also contains SelectionManager's object-ID-to-realized-wrapper lookup and renderer/GraphicsView integration from merged PRs #1318/#1319.
+- Merged PR #1612 adds bounded snap latency/candidate metrics and exposes them through CanvasPlugin.sld_performance_metrics["snap"].
+- No measured evidence yet supports a 50,000-item performance threshold or constant-memory claim.
+
+Added scripts/benchmark_sld_snap_spatial_index.py:
+- Builds isolated QGraphicsScene workloads at configurable item counts (default 1k/5k/10k/50k) using canonical BusItem objects registered with production SnapSystem.
+- Runs warm-up followed by repeated production indexed snap queries and a deterministic full registered-item reference scan using the same exact Bus attachment candidates.
+- Checks result identity and distance agreement for every query; non-zero mismatches cause a non-zero exit status.
+- Reports build/register time, indexed p50/p95/max, full-scan reference p50/p95/max, candidate reduction, Python heap peak, process RSS before/after/peak where supported, viewport size, DPR, zoom, Qt runtime version, scene index method, Python and platform metadata.
+- This is explicitly a snap microbenchmark, not a full SLD render benchmark; it does not claim to measure projection, auto-routing, Qt hit testing, painting or full-project memory.
+- Exposes qVersion() through the central ui.core.qt compatibility boundary for reproducible benchmark metadata.
+
+Run from repository root:
+python scripts/benchmark_sld_snap_spatial_index.py
+
+Optional:
+python scripts/benchmark_sld_snap_spatial_index.py --counts 1000,5000,10000,50000 --queries 50 --zoom 1.0
+
+Verification:
+- New benchmark script, Qt abstraction update and Modification Register were fetched back from main.
+- The benchmark has NOT been executed. No performance numbers are claimed. Focused tests, imports, compilation, CI and GUI runtime acceptance have not been executed.
+- Keep #834 OPEN until the benchmark is run on representative hardware and results are recorded, and independent profiling covers rendering synchronization, auto-routing, Qt hit testing and painting.
+======================================================================
