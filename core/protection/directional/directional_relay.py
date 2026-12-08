@@ -168,6 +168,7 @@ from core.protection.relay_base import RelayBase
 from core.protection.directional.snapshot import (
     _AuthoritativeDirectionalSnapshot,
     _DIRECTIONAL_SNAPSHOT_SEAL,
+    directional_reference_basis_id,
 )
 
 
@@ -710,6 +711,16 @@ class DirectionalRelay(RelayBase):
             raise ValueError("Directional snapshot sample sequence is stale or belongs to a different sample.")
         if not math.isfinite(snapshot.sample_timestamp):
             raise ValueError("Directional measurement snapshot timestamp is non-finite.")
+        if (
+            not isinstance(snapshot.voltage_reference_basis_id, str)
+            or not snapshot.voltage_reference_basis_id
+            or not isinstance(snapshot.current_reference_basis_id, str)
+            or not snapshot.current_reference_basis_id
+            or snapshot.voltage_reference_basis_id == snapshot.current_reference_basis_id
+            or directional_reference_basis_id(voltage_channel) != snapshot.voltage_reference_basis_id
+            or directional_reference_basis_id(current_channel) != snapshot.current_reference_basis_id
+        ):
+            raise ValueError("Directional instrument identity, ratio, physical polarity, terminal orientation or channel scale changed after snapshot issuance.")
         if (
             not isinstance(snapshot.acquisition_frame_id, str)
             or not snapshot.acquisition_frame_id.strip()
