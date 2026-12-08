@@ -5693,7 +5693,10 @@ class Application:
         # deliberate project-scoped history operation.
         is_project_core_commit = (
             command is not None
-            and str(command.command_type) == "network.commit_draft"
+            and (
+                str(command.command_type) == "network.commit_draft"
+                or self._selection_batch_contains_core_mutation(command)
+            )
         )
         is_document_command = not is_project_core_commit and (
             isinstance(command_document_id, str) and bool(command_document_id.strip())
