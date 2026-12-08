@@ -395,7 +395,7 @@ class SLDDocument(Document):
         *,
         default_symbol_presentation_factory: Callable[[str], Mapping[str, Any]] | None = None,
     ) -> "SLDDocument":
-        """Restore an SLD document and materialize missing symbol presentation defaults."""
+        """Restore an SLD document without materializing or mutating authored state."""
         if not isinstance(data, Mapping):
             raise TypeError("SLD document payload must be a mapping.")
         validate_canonical_sld(data)
