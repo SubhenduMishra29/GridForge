@@ -2132,18 +2132,18 @@ def _build_application_impl(
         # the CanvasComposition and its renderer/navigation/interaction owners.
         workspace_surface_host.editor_host.unregister_editor("sld-editor")
 
-    def _cleanup_presentation_and_studies() -> None:
-        try:
-            _dispose_sld_editor()
-        finally:
-            gridforge_application.shutdown_studies(wait=True)
+    def _cleanup_presentation() -> None:
+        # UILifecycle owns presentation teardown only. Application executors
+        # remain alive until EngineeringPluginHost has unregistered every
+        # plugin-owned study handler and event-bus callback.
+        _dispose_sld_editor()
 
     ui_lifecycle = UILifecycle(
         workspace_ready=lambda: project_workspace_adapter.state.workspace_id is not None,
         document_ready=lambda: project_workspace_adapter.state.document is not None,
         document_close=project_workspace_lifecycle.close_document,
         workspace_teardown=workspace_controller.close,
-        cleanup=_cleanup_presentation_and_studies,
+        cleanup=_cleanup_presentation,
     ); resources["ui_lifecycle"] = ui_lifecycle
 
     def project_transition_decision(context: object) -> object:
