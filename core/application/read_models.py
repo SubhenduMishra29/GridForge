@@ -230,6 +230,7 @@ class SignalEndpointResolutionReadModel:
     direction: str = "SOURCE_TO_SINK"
     carrier_ids: tuple[str, ...] = ()
     physical_sink_terminal: Mapping[str, Any] | None = None
+    physical_route: tuple[Mapping[str, Any], ...] = ()
 
     def __post_init__(self) -> None:
         for name in ("project_id", "binding_id", "signal_id", "endpoint_kind", "endpoint_id", "owner_id", "port"):
@@ -258,6 +259,10 @@ class SignalEndpointResolutionReadModel:
             if not isinstance(self.physical_sink_terminal, Mapping):
                 raise TypeError("physical_sink_terminal must be a mapping or None.")
             object.__setattr__(self, "physical_sink_terminal", _freeze(self.physical_sink_terminal))
+        route = tuple(self.physical_route)
+        if any(not isinstance(item, Mapping) for item in route):
+            raise TypeError("physical_route must contain mapping records.")
+        object.__setattr__(self, "physical_route", tuple(_freeze(item) for item in route))
 
 
 @dataclass(frozen=True, slots=True)
@@ -1189,6 +1194,8 @@ class InstrumentationWiringSchedulesReadModel:
     interconnection_list: tuple[Mapping[str, Any], ...] = ()
     point_to_point_list: tuple[Mapping[str, Any], ...] = ()
     voltage_transformer_secondary_schedule: tuple[Mapping[str, Any], ...] = ()
+    endpoint_reconciliation_schedule: tuple[Mapping[str, Any], ...] = ()
+    ct_secondary_circuit_schedule: tuple[Mapping[str, Any], ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.project_id, str) or not self.project_id.strip():
@@ -1198,7 +1205,8 @@ class InstrumentationWiringSchedulesReadModel:
         for name in (
             "cable_schedule", "core_schedule", "terminal_plan",
             "instrument_loop_schedule", "interconnection_list",
-            "point_to_point_list", "voltage_transformer_secondary_schedule",
+            "point_to_point_list", "endpoint_reconciliation_schedule",
+            "ct_secondary_circuit_schedule", "voltage_transformer_secondary_schedule",
         ):
             values = tuple(getattr(self, name))
             if any(not isinstance(item, Mapping) for item in values):
