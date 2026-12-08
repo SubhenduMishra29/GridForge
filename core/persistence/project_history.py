@@ -10,7 +10,9 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+from copy import deepcopy
 from dataclasses import dataclass
+from types import MappingProxyType
 from typing import Any, Mapping
 
 
@@ -198,9 +200,194 @@ class ProjectHistoryRecord:
             raise ValueError("Project history revision_id does not match its content and parent IDs.")
 
 
+
+@dataclass(frozen=True, slots=True)
+class ProjectHistorySnapshot:
+    """One verified historical revision and its complete canonical snapshot."""
+
+    record: ProjectHistoryRecord
+    snapshot: Mapping[str, Any]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.record, ProjectHistoryRecord):
+            raise TypeError("history snapshot record must be ProjectHistoryRecord.")
+        if not isinstance(self.snapshot, Mapping):
+            raise TypeError("history snapshot payload must be a mapping.")
+        payload = deepcopy(dict(self.snapshot))
+        if "history" in payload:
+            raise ValueError("Historical snapshot payload must not contain nested history metadata.")
+        self.record.verify_snapshot(payload)
+        object.__setattr__(self, "snapshot", _freeze_history_value(payload))
+
+    def to_dict(self) -> dict[str, Any]:
+        return {"record": self.record.to_dict(), "snapshot": _thaw_history_value(self.snapshot)}
+
+
+def _freeze_history_value(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return MappingProxyType({key: _freeze_history_value(item) for key, item in value.items()})
+    if isinstance(value, (list, tuple)):
+        return tuple(_freeze_history_value(item) for item in value)
+    return deepcopy(value)
+
+
+def _thaw_history_value(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return {key: _thaw_history_value(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_thaw_history_value(item) for item in value]
+    return deepcopy(value)
+
+
+@dataclass(frozen=True, slots=True)
+class ProjectHistoryArchive:
+    """Self-contained immutable revision DAG embedded inside project.json."""
+
+    head_revision_id: str
+    revisions: tuple[ProjectHistorySnapshot, ...]
+    schema: int = 1
+
+    def __post_init__(self) -> None:
+        if self.schema != 1 or isinstance(self.schema, bool):
+            raise ValueError("Unsupported project history archive schema.")
+        if not isinstance(self.head_revision_id, str) or not self.head_revision_id.strip():
+            raise ValueError("history archive head_revision_id must be non-empty.")
+        if not isinstance(self.revisions, tuple) or not self.revisions:
+            raise ValueError("history archive must contain at least one revision.")
+        if any(not isinstance(item, ProjectHistorySnapshot) for item in self.revisions):
+            raise TypeError("history archive revisions must be ProjectHistorySnapshot values.")
+        indexed = {item.record.revision_id: item for item in self.revisions}
+        if len(indexed) != len(self.revisions):
+            raise ValueError("history archive contains duplicate revision IDs.")
+        if self.head_revision_id not in indexed:
+            raise ValueError("history archive head revision is missing.")
+        project_ids = {item.record.project_id for item in self.revisions}
+        if len(project_ids) != 1:
+            raise ValueError("history archive cannot mix project identities.")
+        for item in self.revisions:
+            missing = set(item.record.parent_revision_ids) - set(indexed)
+            if missing:
+                raise ValueError(
+                    f"history archive is incomplete; revision {item.record.revision_id} "
+                    f"has missing parents {sorted(missing)!r}."
+                )
+        visiting: set[str] = set()
+        visited: set[str] = set()
+
+        def visit(revision_id: str) -> None:
+            if revision_id in visiting:
+                raise ValueError("history archive contains a revision ancestry cycle.")
+            if revision_id in visited:
+                return
+            visiting.add(revision_id)
+            for parent_id in indexed[revision_id].record.parent_revision_ids:
+                visit(parent_id)
+            visiting.remove(revision_id)
+            visited.add(revision_id)
+
+        for revision_id in indexed:
+            visit(revision_id)
+        reachable: set[str] = set()
+        pending = [self.head_revision_id]
+        while pending:
+            current = pending.pop()
+            if current in reachable:
+                continue
+            reachable.add(current)
+            pending.extend(indexed[current].record.parent_revision_ids)
+        if reachable != set(indexed):
+            raise ValueError("history archive contains revisions outside the selected head ancestry.")
+        object.__setattr__(self, "revisions", tuple(self.revisions))
+
+    @property
+    def head(self) -> ProjectHistoryRecord:
+        return next(item.record for item in self.revisions if item.record.revision_id == self.head_revision_id)
+
+    @property
+    def project_id(self) -> str:
+        return self.head.project_id
+
+    @property
+    def revision_id(self) -> str:
+        return self.head.revision_id
+
+    @property
+    def parent_revision_ids(self) -> tuple[str, ...]:
+        return self.head.parent_revision_ids
+
+    def snapshot_for(self, revision_id: str) -> Mapping[str, Any]:
+        for item in self.revisions:
+            if item.record.revision_id == revision_id:
+                return item.snapshot
+        raise KeyError(f"Unknown project history revision {revision_id!r}.")
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "schema": self.schema,
+            "head_revision_id": self.head_revision_id,
+            "revisions": [item.to_dict() for item in self.revisions],
+        }
+
+    @classmethod
+    def from_dict(cls, data: Mapping[str, Any]) -> "ProjectHistoryArchive":
+        if not isinstance(data, Mapping):
+            raise TypeError("project history archive must be an object.")
+        if set(data) != {"schema", "head_revision_id", "revisions"}:
+            raise ValueError("project history archive fields must be exactly schema, head_revision_id, revisions.")
+        revisions_data = data["revisions"]
+        if not isinstance(revisions_data, list):
+            raise TypeError("project history archive revisions must be an array.")
+        revisions = []
+        for index, item in enumerate(revisions_data):
+            if not isinstance(item, Mapping) or set(item) != {"record", "snapshot"}:
+                raise ValueError(f"history archive revision at index {index} is malformed.")
+            revisions.append(
+                ProjectHistorySnapshot(
+                    record=ProjectHistoryRecord.from_dict(item["record"]),
+                    snapshot=item["snapshot"],
+                )
+            )
+        return cls(
+            schema=data["schema"],
+            head_revision_id=data["head_revision_id"],
+            revisions=tuple(revisions),
+        )
+
+    @classmethod
+    def create_root(cls, project_data: Mapping[str, Any]) -> "ProjectHistoryArchive":
+        snapshot = {key: _thaw_history_value(value) for key, value in project_data.items() if key != "history"}
+        record = ProjectHistoryRecord.create(snapshot)
+        return cls(
+            head_revision_id=record.revision_id,
+            revisions=(ProjectHistorySnapshot(record, snapshot),),
+        )
+
+    def append(
+        self,
+        project_data: Mapping[str, Any],
+        parent_revision_ids: tuple[str, ...] | None = None,
+    ) -> "ProjectHistoryArchive":
+        parents = parent_revision_ids if parent_revision_ids is not None else (self.head_revision_id,)
+        if not isinstance(parents, tuple) or not parents:
+            raise ValueError("A non-root revision must have one or more explicit parent revision IDs.")
+        known = {item.record.revision_id for item in self.revisions}
+        if any(parent not in known for parent in parents):
+            raise ValueError("A new revision cannot reference a parent absent from the history archive.")
+        snapshot = {key: _thaw_history_value(value) for key, value in project_data.items() if key != "history"}
+        record = ProjectHistoryRecord.create(snapshot, parents)
+        if any(item.record.revision_id == record.revision_id for item in self.revisions):
+            return ProjectHistoryArchive(record.revision_id, self.revisions)
+        return ProjectHistoryArchive(
+            head_revision_id=record.revision_id,
+            revisions=self.revisions + (ProjectHistorySnapshot(record, snapshot),),
+        )
+
+
 __all__ = [
     "PROJECT_HISTORY_SCHEMA",
     "ProjectHistoryRecord",
+    "ProjectHistorySnapshot",
+    "ProjectHistoryArchive",
     "canonical_project_snapshot_bytes",
     "project_snapshot_digest",
 ]
