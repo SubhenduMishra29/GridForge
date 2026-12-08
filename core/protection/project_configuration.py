@@ -125,6 +125,55 @@ class ProtectionFunctionConfiguration:
             if not isinstance(setting_name, str) or not setting_name.strip():
                 raise ValueError("setting names must be non-empty strings.")
             validate_setting_value(setting_value, f"settings.{setting_name}")
+        if self.function_code == "67":
+            polarization = self.settings.get("directional_polarization")
+            if polarization is not None:
+                required = {
+                    "schema", "current_phase", "voltage_phase_pair",
+                    "characteristic", "forward_angle_deg", "operating_tolerance_deg",
+                }
+                if not isinstance(polarization, Mapping) or set(polarization) != required:
+                    raise ValueError(
+                        "ANSI 67 directional_polarization requires the complete schema-2 phase and characteristic contract."
+                    )
+                schema = polarization.get("schema")
+                if isinstance(schema, bool) or not isinstance(schema, int) or schema != 2:
+                    raise ValueError("ANSI 67 directional_polarization schema must be 2.")
+                current_phase = polarization.get("current_phase")
+                voltage_pair = polarization.get("voltage_phase_pair")
+                characteristic = polarization.get("characteristic")
+                if not all(isinstance(value, str) for value in (current_phase, voltage_pair, characteristic)):
+                    raise TypeError("ANSI 67 phase identities and characteristic must be strings.")
+                current_phase = current_phase.strip().upper()
+                voltage_pair = voltage_pair.strip().upper()
+                characteristic = characteristic.strip().upper()
+                expected_pair = {"A": "BC", "B": "CA", "C": "AB"}.get(current_phase)
+                if expected_pair is None or voltage_pair != expected_pair:
+                    raise ValueError("ANSI 67 supports only the explicit cross-phase mappings A-BC, B-CA and C-AB.")
+                if characteristic != "PHASE_ANGLE_COMPARATOR":
+                    raise ValueError("Only the explicitly defined PHASE_ANGLE_COMPARATOR characteristic is supported.")
+                forward_angle = polarization.get("forward_angle_deg")
+                tolerance = polarization.get("operating_tolerance_deg")
+                for name, value in (("forward_angle_deg", forward_angle), ("operating_tolerance_deg", tolerance)):
+                    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+                        raise ValueError(f"ANSI 67 {name} must be a finite real number.")
+                if not -180.0 <= float(forward_angle) < 180.0:
+                    raise ValueError("ANSI 67 forward_angle_deg must be in [-180, 180).")
+                if not 0.0 < float(tolerance) < 90.0:
+                    raise ValueError("ANSI 67 operating_tolerance_deg must be greater than 0 and less than 90 degrees.")
+                if set(self.input_channel_ids) != {"current", "voltage"}:
+                    raise ValueError("Configured ANSI 67 polarization requires exactly current and voltage channel inputs.")
+                object.__setattr__(self, "settings", _freeze_value({
+                    **dict(self.settings),
+                    "directional_polarization": {
+                        "schema": 2,
+                        "current_phase": current_phase,
+                        "voltage_phase_pair": voltage_pair,
+                        "characteristic": characteristic,
+                        "forward_angle_deg": float(forward_angle),
+                        "operating_tolerance_deg": float(tolerance),
+                    },
+                }))
         for input_name, channel_id in self.input_channel_ids.items():
             if not isinstance(input_name, str) or not input_name.strip():
                 raise ValueError("input_channel_ids keys must be non-empty strings.")
