@@ -916,3 +916,24 @@ def test_application_branch_replacement_undo_redo_restores_exact_draft_wire():
         "wire-executor-from", "wire-executor-to"
     }
     assert app.draft_network.require_equipment("branch-executor").equipment_type == "line"
+
+
+def test_draft_equipment_recursively_freezes_nested_payloads_and_thaws_for_serialization():
+    item = _branch_equipment(
+        "branch-nested-freeze",
+        "line",
+        {"routing_mode": "orthogonal", "ownership": "engineer", "points": [[1.0, 2.0]]},
+    )
+
+    nested_route = item.presentation["branch_replacement"]["route"]
+    with pytest.raises(TypeError):
+        nested_route["points"][0][0] = 99.0
+
+    payload = item.to_dict()
+    points = payload["presentation"]["branch_replacement"]["route"]["points"]
+    assert points == [[1.0, 2.0]]
+    points[0][0] = 99.0
+    assert item.presentation["branch_replacement"]["route"]["points"][0][0] == 1.0
+
+    restored = DraftEquipment.from_dict(item.to_dict())
+    assert restored.to_dict() == item.to_dict()
