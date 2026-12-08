@@ -24,6 +24,10 @@ _IDENTITY_COLLECTIONS: dict[tuple[str, ...], tuple[str, ...]] = {
     ("network", "connectivity", "junctions"): ("junction_id",),
     ("network", "connectivity", "simple_wires"): ("connection_id",),
     ("presentations", "documents"): ("document_id",),
+    ("presentations", "documents", "*", "model", "nodes"): ("node_id",),
+    ("presentations", "documents", "*", "model", "connections"): ("connection_id",),
+    ("presentations", "documents", "*", "annotation_blocks"): ("block_id",),
+    ("presentations", "documents", "*", "layers"): ("layer_id",),
 }
 
 
@@ -420,7 +424,15 @@ class ProjectMergeComparison:
                     merged[key] = child
             return merged
 
-        identity_fields = _IDENTITY_COLLECTIONS.get(path)
+        # A document is selected by its stable identity before recursively
+        # merging its SLD collections. Normalize only that identity segment;
+        # all remaining path components must match an explicitly supported
+        # collection contract.
+        identity_path = tuple(
+            "*" if segment.startswith("@document_id=") else segment
+            for segment in path
+        )
+        identity_fields = _IDENTITY_COLLECTIONS.get(identity_path)
         if identity_fields is not None and all(
             isinstance(value, (list, tuple)) for value in (ancestor, baseline, incoming)
         ):
