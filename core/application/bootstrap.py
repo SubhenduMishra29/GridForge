@@ -46,6 +46,7 @@ from core.solver.power_flow.result import PowerFlowResult
 from core.solver.short_circuit.fault_types import FaultType
 
 from .application import Application
+from .instrumentation import ProjectInstrumentationCollection, validate_instrumentation_targets
 from .command import Command
 from .protection_execution_audit import ProtectionExecutionAuditStore
 from .control_dispatch import ControlTripBatchCommand
@@ -76,6 +77,7 @@ from .services.temperature_acquisition_service import TemperatureAcquisitionServ
 from .services.instrumentation_wiring_service import InstrumentationWiringService, InstrumentationWiringCommandHandlers
 from .services.instrumentation_receiver_compatibility import validate_inventory_receiver_bindings
 from .services.temperature_instrument_service import TemperatureInstrumentService, TemperatureInstrumentCommandHandlers
+from .services.project_instrumentation_service import ProjectInstrumentationService
 from .synchronism_check import (
     BypassAuthorization,
     ProjectScopedSynchronismAuditSink,
@@ -113,6 +115,7 @@ def create_application(
     # Application-scoped configuration checks. Study execution never uses this
     # provider; studies capture an explicit detached ProjectSnapshot.
     lifecycle = None
+    initial_instrumentation = ProjectInstrumentationCollection(initial_context.project_id)
     measurement_channel_service = MeasurementChannelService(
         source_verifier=measurement_source_verifier,
         clock=measurement_clock,
@@ -143,6 +146,11 @@ def create_application(
 
     control_service = ControlApplicationService(ControlConfiguration.empty(initial_context.project_id))
     instrumentation_wiring_service = InstrumentationWiringService()
+    project_instrumentation_service = ProjectInstrumentationService()
+    project_instrumentation_service.activate(initial_context, initial_instrumentation, network=network, generation=1)
+    project_instrumentation_service.bind_channel_transition_validator(
+        measurement_channel_service.validate_physical_instrumentation_transition
+    )
     temperature_instrument_service = TemperatureInstrumentService(instrumentation_wiring_service)
     measurement_channel_service.bind_instrumentation_wiring_provider(
         lambda: instrumentation_wiring_service.inventory
@@ -261,6 +269,7 @@ def create_application(
         register_handlers(handlers, SimpleWireConnectionCommandHandlers().handlers(), "simple wire connectivity")
         register_handlers(handlers, InstrumentationWiringCommandHandlers(instrumentation_wiring_service).handlers(), "instrumentation wiring")
         register_handlers(handlers, TemperatureInstrumentCommandHandlers(temperature_instrument_service).handlers(), "temperature instruments")
+        register_handlers(handlers, project_instrumentation_service.handlers(), "project physical instrumentation")
         register_handlers(handlers, PhaseDomainConductorNetworkCommandHandlers().handlers(), "phase-domain conductor network")
         register_handlers(handlers, JunctionCommandHandlers().handlers(), "junction topology")
         register_handlers(
@@ -779,6 +788,7 @@ def create_application(
         protection_execution_audit_store=protection_execution_audit_store,
         instrumentation_wiring_service=instrumentation_wiring_service,
         temperature_instrument_service=temperature_instrument_service,
+        project_instrumentation_service=project_instrumentation_service,
     )
     measurement_channel_service.bind_execution_lock(application._execution_lock)
     application.acquisition_health_service = (
@@ -901,6 +911,19 @@ def create_application(
         """Install project-scoped protection/dynamic runtime state transactionally."""
         nonlocal synchronism_guard, active_acquisition_profiles
         previous_acquisition_profiles = active_acquisition_profiles
+        previous_project_instrumentation_state = project_instrumentation_service.snapshot_state()
+        candidate_instrumentation = (
+            None if context is None else (
+                loaded.instrumentation if loaded is not None and loaded.instrumentation is not None
+                else ProjectInstrumentationCollection(context.project_id)
+            )
+        )
+        if candidate_instrumentation is not None:
+            if not isinstance(candidate_instrumentation, ProjectInstrumentationCollection):
+                raise TypeError("Loaded project instrumentation must be a ProjectInstrumentationCollection.")
+            if candidate_instrumentation.project_id != context.project_id:
+                raise ValueError("Candidate physical instrumentation belongs to a different project.")
+            validate_instrumentation_targets(candidate_instrumentation, network)
         previous_acquisition_registry_state = acquisition_profile_registry.snapshot_state()
         previous_configuration = protection_configuration_service.configuration
         previous_synchronism_guard = synchronism_guard
@@ -937,6 +960,7 @@ def create_application(
         def restore_project_state() -> None:
             nonlocal synchronism_guard, active_acquisition_profiles
             active_acquisition_profiles = previous_acquisition_profiles
+            project_instrumentation_service.restore_state(previous_project_instrumentation_state)
             acquisition_profile_registry.restore_state(previous_acquisition_registry_state)
             synchronism_guard = previous_synchronism_guard
             measurement_channel_service.restore_state(previous_measurement_state)
@@ -956,6 +980,11 @@ def create_application(
             restore_control_runtime()
 
         try:
+            project_instrumentation_service.activate(
+                context, candidate_instrumentation,
+                network=network if context is not None else None,
+                generation=generation,
+            )
             # Rebuild the candidate project's measurement registry before
             # validating protection bindings or composing ProtectionRuntime.
             # The loaded definitions are configuration only; activation binds
@@ -977,6 +1006,7 @@ def create_application(
                 network,
                 loaded.measurement_definitions if context is not None and loaded is not None else (),
                 generation=generation,
+                instrumentation=candidate_instrumentation,
             )
             temperature_instrument_service.validate_measurement_channels()
             if context is None:
@@ -1107,7 +1137,6 @@ def create_application(
                     )
                     for case in (getattr(loaded, "study_cases", ()) if loaded is not None else ())
                 }
-
         except Exception as transition_error:
             try:
                 restore_project_state()
@@ -1236,6 +1265,10 @@ def create_application(
             temperature_instruments=temperature_instrument_service.inventory,
             configuration_reviews=application.configuration_reviews,
             acquisition_profiles=acquisition_profile_registry.serialize_definitions(),
+            instrumentation=(
+                project_instrumentation_service.collection
+                if project_instrumentation_service.project_id is not None else None
+            ),
             protection_presentation=(                application.protection_presentation.to_dict()
                 if callable(getattr(getattr(application, "protection_presentation", None), "to_dict", None))
                 else getattr(application, "protection_presentation", None)

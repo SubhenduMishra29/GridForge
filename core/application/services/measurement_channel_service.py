@@ -14,6 +14,7 @@ from threading import RLock
 from typing import Any, Callable
 
 from core.application.endpoint_resolver import resolve_terminal_reference
+from core.application.instrumentation import ProjectInstrumentationCollection, validate_instrumentation_targets
 from core.application.results import ApplicationResult
 from core.application.transaction import Transaction
 from core.model import CurrentTransformer, EndpointReference, EquipmentType
@@ -24,6 +25,7 @@ from core.measurement.measurement_channel import (
     MeasurementSignalType,
 )
 from core.measurement.measurement_provisioning import MeasurementProvisioning
+from core.measurement.measurement_source_reference import MeasurementSourceReference
 from core.network.network import Network
 from core.network.voltage_instrument_measurement_association import VoltageInstrumentMeasurementAssociationResolver
 
@@ -369,12 +371,72 @@ class MeasurementChannelService:
             quality=quality, available=False,
         )
 
+    def validate_physical_instrumentation_transition(
+        self,
+        previous: ProjectInstrumentationCollection,
+        replacement: ProjectInstrumentationCollection,
+    ) -> None:
+        """Reject inventory edits that would stale an active physical-source channel."""
+        if not isinstance(previous, ProjectInstrumentationCollection) or not isinstance(replacement, ProjectInstrumentationCollection):
+            raise TypeError("Physical instrumentation transition requires project collections.")
+        if previous.project_id != replacement.project_id:
+            raise ValueError("Physical instrumentation transition cannot change project identity.")
+        for channel in self._channels.values():
+            reference = getattr(channel, "source_reference", None)
+            if not isinstance(reference, MeasurementSourceReference):
+                continue
+            try:
+                previous_source = previous.source(reference.source_id)
+                replacement_source = replacement.source(reference.source_id)
+            except KeyError as exc:
+                raise ValueError(
+                    f"Physical source used by MeasurementChannel {channel.id!r} cannot be removed while the channel exists."
+                ) from exc
+            if channel.source != previous_source:
+                raise RuntimeError(
+                    f"MeasurementChannel {channel.id!r} no longer matches the active physical source inventory."
+                )
+            if replacement_source != previous_source:
+                raise ValueError(
+                    f"Physical source {reference.source_id!r} is referenced by MeasurementChannel {channel.id!r}; "
+                    "replace or delete the channel before changing its source definition."
+                )
+            try:
+                previous_interface = previous_source.interface(reference.interface_id)
+                replacement_interface = replacement_source.interface(reference.interface_id)
+            except KeyError as exc:
+                raise ValueError(
+                    f"Physical interface used by MeasurementChannel {channel.id!r} cannot be removed."
+                ) from exc
+            if replacement_interface != previous_interface:
+                raise ValueError(
+                    f"Physical interface {reference.interface_id!r} is referenced by MeasurementChannel {channel.id!r}; "
+                    "replace or delete the channel before changing its interface contract."
+                )
+            installation_id = channel.source_installation_id
+            previous_installations = [
+                item for item in previous.installations if item.installation_id == installation_id
+            ]
+            replacement_installations = [
+                item for item in replacement.installations if item.installation_id == installation_id
+            ]
+            if len(previous_installations) != 1 or len(replacement_installations) != 1:
+                raise ValueError(
+                    f"Installation {installation_id!r} used by MeasurementChannel {channel.id!r} must remain unique."
+                )
+            if replacement_installations[0] != previous_installations[0]:
+                raise ValueError(
+                    f"Physical installation {installation_id!r} is referenced by MeasurementChannel {channel.id!r}; "
+                    "replace or delete the channel before changing its monitored point."
+                )
+
     def activate(
         self,
         context: Any | None,
         network: Network,
         definitions: Sequence[Mapping[str, Any]] = (),
         generation: int = 0,
+        instrumentation: ProjectInstrumentationCollection | None = None,
     ) -> Any:
         """Reconstruct candidate project channels and return one rollback callback."""
         if isinstance(generation, bool) or not isinstance(generation, int) or generation < 0:
@@ -384,18 +446,34 @@ class MeasurementChannelService:
         if context is None:
             if definitions:
                 raise ValueError("A project-less measurement activation cannot contain channel definitions.")
+            if instrumentation is not None:
+                raise ValueError("A project-less measurement activation cannot contain physical instrumentation.")
             next_channels: dict[str, MeasurementChannel] = {}
             next_project_id = None
         else:
             if not isinstance(network, Network):
                 raise TypeError("network must be a Network.")
+            if instrumentation is None:
+                instrumentation = ProjectInstrumentationCollection(context.project_id)
+            if not isinstance(instrumentation, ProjectInstrumentationCollection):
+                raise TypeError("instrumentation must be a ProjectInstrumentationCollection.")
+            if instrumentation.project_id != context.project_id:
+                raise ValueError("Candidate physical instrumentation belongs to a different project.")
+            validate_instrumentation_targets(instrumentation, network)
             next_channels = {}
             next_project_id = context.project_id
+            provisioned_source_installations: set[str] = set()
             for definition in definitions:
-                channel = self._provision_definition(context, network, definition)
+                channel = self._provision_definition(context, network, definition, instrumentation=instrumentation)
                 if channel.id in next_channels:
                     raise ValueError(f"Duplicate measurement channel ID: {channel.id}")
-                if isinstance(channel.source, CurrentTransformer):
+                if channel.source_reference is not None:
+                    installation_id = channel.source_installation_id
+                    if installation_id in provisioned_source_installations:
+                        raise ValueError(f"Physical source installation {installation_id!r} is assigned to more than one MeasurementChannel.")
+                    provisioned_source_installations.add(installation_id)
+                    channel.reset(0.0, quality=MeasurementQuality.UNKNOWN, available=False, timestamp=None, sample_sequence=None)
+                elif isinstance(channel.source, CurrentTransformer):
                     self._validate_ct_channel_definition(definition, channel, existing_channels=next_channels)
                     channel.reset(
                         0.0, quality=MeasurementQuality.UNKNOWN, available=False,
@@ -956,10 +1034,104 @@ class MeasurementChannelService:
                     f"already has measurement channel {existing_id!r}."
                 )
 
-    def _provision_definition(self, context: Any, network: Network, definition: Mapping[str, Any]) -> MeasurementChannel:
+    def _provision_definition(
+        self, context: Any, network: Network, definition: Mapping[str, Any],
+        *, instrumentation: ProjectInstrumentationCollection | None = None,
+    ) -> MeasurementChannel:
         if not isinstance(definition, Mapping):
             raise TypeError("Measurement channel definition must be a mapping.")
         channel_id = self._normalize_id(definition.get("channel_id", definition.get("id")))
+        physical_reference_data = definition.get("source_reference")
+        if physical_reference_data is not None:
+            if definition.get("source_terminal") is not None or definition.get("source_terminal_reference") is not None:
+                raise ValueError("A physical source channel cannot also declare an electrical source terminal.")
+            reference = MeasurementSourceReference.from_mapping(physical_reference_data)
+            supplied_source_id = definition.get("source", definition.get("source_id"))
+            if supplied_source_id is not None and self._normalize_id(supplied_source_id) != reference.source_id:
+                raise ValueError("Physical source ID conflicts with the canonical source_reference.")
+            if not isinstance(instrumentation, ProjectInstrumentationCollection):
+                raise ValueError("Physical source channel provisioning requires the candidate project instrumentation collection.")
+            source = instrumentation.source(reference.source_id)
+            raw_installation_id = definition.get("source_installation_id")
+            installation_id = self._normalize_id(raw_installation_id)
+            if raw_installation_id != installation_id:
+                raise ValueError("Physical source installation identity must be canonical.")
+            matches = [item for item in instrumentation.installations if item.installation_id == installation_id]
+            if len(matches) != 1:
+                raise ValueError(f"Physical source installation {installation_id!r} is not uniquely registered in this project.")
+            installation = matches[0]
+            if installation.source_id != reference.source_id or installation.interface_id != reference.interface_id:
+                raise ValueError("Physical source installation does not match the configured source interface.")
+            interface = source.interface(reference.interface_id)
+            declared_unit = definition.get("unit")
+            if declared_unit is not None and (
+                not isinstance(declared_unit, str)
+                or declared_unit.strip().casefold() != interface.unit.casefold()
+            ):
+                raise ValueError("Configured channel unit conflicts with the physical source interface unit.")
+            analog_signal_type = None
+            if interface.quantity.endswith("_temperature") or interface.quantity == "temperature":
+                analog_signal_type = MeasurementSignalType.TEMPERATURE
+            elif interface.quantity.endswith("_current"):
+                analog_signal_type = MeasurementSignalType.CURRENT
+            elif interface.quantity.endswith("_voltage"):
+                analog_signal_type = MeasurementSignalType.VOLTAGE
+            elif interface.quantity.endswith("_frequency"):
+                analog_signal_type = MeasurementSignalType.FREQUENCY
+            elif interface.quantity.endswith("_phase_angle"):
+                analog_signal_type = MeasurementSignalType.PHASE_ANGLE
+            elif interface.quantity.endswith("_power"):
+                analog_signal_type = MeasurementSignalType.POWER
+            elif interface.quantity.endswith("_impedance"):
+                analog_signal_type = MeasurementSignalType.IMPEDANCE
+            else:
+                analog_signal_type = {
+                    "current": MeasurementSignalType.CURRENT,
+                    "voltage": MeasurementSignalType.VOLTAGE,
+                    "frequency": MeasurementSignalType.FREQUENCY,
+                    "phase_angle": MeasurementSignalType.PHASE_ANGLE,
+                    "power": MeasurementSignalType.POWER,
+                    "impedance": MeasurementSignalType.IMPEDANCE,
+                }.get(interface.quantity)
+            if interface.signal_kind == "analog":
+                signal_type = analog_signal_type or MeasurementSignalType.CUSTOM
+            elif interface.signal_kind == "digital":
+                if analog_signal_type is not None:
+                    raise ValueError("Digital physical interfaces cannot declare continuous analog quantities.")
+                signal_type = MeasurementSignalType.DIGITAL
+            else:
+                signal_type = MeasurementSignalType.CUSTOM
+            if "signal_type" in definition and self._enum_value(MeasurementSignalType, definition["signal_type"], "signal_type") is not signal_type:
+                raise ValueError("Configured signal_type conflicts with the physical source interface quantity.")
+            producer_id = self._normalize_optional_id(definition.get("producer_id"))
+            if producer_id is None:
+                raise ValueError("Physical sensor channels require an explicit producer_id.")
+            timestamp_domain = definition.get("timestamp_domain")
+            if not isinstance(timestamp_domain, str) or not timestamp_domain.strip() or timestamp_domain != timestamp_domain.strip():
+                raise ValueError("Physical sensor channels require an explicit canonical timestamp_domain.")
+            if self._clock_domain is not None and timestamp_domain != self._clock_domain:
+                raise ValueError("Physical sensor timestamp_domain must match the configured trusted Application clock domain.")
+            if "stale_after" not in definition:
+                raise ValueError("Physical sensor channels require an explicit stale_after duration.")
+            try:
+                stale_after = float(definition["stale_after"])
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValueError("Physical sensor stale_after must be numeric.") from exc
+            if not math.isfinite(stale_after) or stale_after <= 0:
+                raise ValueError("Physical sensor stale_after must be finite and positive.")
+            phase = self._enum_value(MeasurementPhase, definition.get("phase", interface.phase or MeasurementPhase.NONE.value), "phase")
+            if interface.phase is not None and phase.value != interface.phase.upper():
+                raise ValueError("Configured channel phase conflicts with the physical source interface.")
+            return MeasurementProvisioning.provision_physical_source_channel(
+                source=source, source_reference=reference, source_installation_id=installation_id,
+                channel_id=channel_id, signal_type=signal_type, name=str(definition.get("name", "")),
+                phase=phase, unit=interface.unit,
+                nominal_value=float(definition.get("nominal_value", 0.0)),
+                scale=float(definition.get("scale", 1.0)),
+                polarity=float(definition.get("polarity", 1.0)),
+                timestamp_domain=timestamp_domain, stale_after=stale_after,
+                available=False, quality=MeasurementQuality.UNKNOWN,
+            )
         source_id = self._normalize_id(definition.get("source", definition.get("source_id")))
         terminal_data = definition.get("source_terminal", definition.get("source_terminal_reference"))
         if not isinstance(terminal_data, Mapping):
@@ -1065,6 +1237,24 @@ class MeasurementChannelService:
 
     @staticmethod
     def _serialize_channel(channel: MeasurementChannel) -> dict[str, Any]:
+        physical_reference = getattr(channel, "source_reference", None)
+        if isinstance(physical_reference, MeasurementSourceReference):
+            return {
+                "channel_id": channel.id,
+                "signal_type": channel.signal_type.value,
+                "name": channel.name,
+                "source": channel.source_id,
+                "source_reference": physical_reference.to_mapping(),
+                "source_installation_id": channel.source_installation_id,
+                "phase": channel.phase.value,
+                "unit": channel.unit,
+                "nominal_value": channel.nominal_value,
+                "scale": channel.scale,
+                "polarity": channel.polarity,
+                "timestamp_domain": channel.timestamp_domain,
+                "stale_after": channel.stale_after,
+                "producer_id": getattr(channel, "producer_id", None),
+            }
         source_reference = channel.source_terminal
         if not isinstance(source_reference, EndpointReference):
             raise ValueError(f"MeasurementChannel '{channel.id}' has no canonical source EndpointReference.")

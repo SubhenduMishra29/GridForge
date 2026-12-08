@@ -20,6 +20,7 @@ from typing import Any, Mapping, Sequence
 
 from core.analysis.dynamic_model_association import DynamicMachineModelAssociation
 from core.application.project import ProjectContext
+from core.application.instrumentation import ProjectInstrumentationCollection
 from core.application.configuration_review import ConfigurationReviewRecord
 from core.application.revision import ProjectRevision
 from core.application.study import StudyCaseDefinition
@@ -85,6 +86,7 @@ class LoadedProject:
     temperature_instruments: TemperatureInstrumentInventory = TemperatureInstrumentInventory()
     configuration_reviews: tuple[ConfigurationReviewRecord, ...] = ()
     acquisition_profiles: tuple[Mapping[str, Any], ...] = ()
+    instrumentation: ProjectInstrumentationCollection | None = None
 
 
 def _reject_duplicate_json_object_members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -259,6 +261,16 @@ class ProjectPersistenceService:
         except (TypeError, ValueError, KeyError) as exc:
             raise ProjectPersistenceError(f"Invalid persisted configuration review register: {exc}") from exc
 
+        try:
+            instrumentation_data = project.get("instrumentation")
+            instrumentation = (
+                ProjectInstrumentationCollection.from_mapping(instrumentation_data, project_id=project_id)
+                if instrumentation_data is not None
+                else ProjectInstrumentationCollection(project_id)
+            )
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid persisted physical instrumentation collection: {exc}") from exc
+
         context = ProjectContext(project_id=project_id, name=name, path=package)
         self._validate_project_state(
             context, network, presentation, presentation_collection,
@@ -283,6 +295,7 @@ class ProjectPersistenceService:
             temperature_instruments=temperature_instruments,
             configuration_reviews=configuration_reviews,
             acquisition_profiles=tuple(dict(item) for item in acquisition_profile_data["profiles"]),
+            instrumentation=instrumentation,
         )
 
     def save(self, context: ProjectContext, network: Network,
@@ -301,7 +314,8 @@ class ProjectPersistenceService:
              instrumentation_wiring: InstrumentationWiringInventory | None = None,
              temperature_instruments: TemperatureInstrumentInventory | None = None,
              configuration_reviews: Sequence[ConfigurationReviewRecord] = (),
-             acquisition_profiles: Sequence[Mapping[str, Any]] = ()) -> None:
+             acquisition_profiles: Sequence[Mapping[str, Any]] = (),
+             instrumentation: ProjectInstrumentationCollection | None = None) -> None:
         if path is None:
             path = presentation
             presentation = None
@@ -375,6 +389,12 @@ class ProjectPersistenceService:
             raise TypeError("instrumentation_wiring must be an InstrumentationWiringInventory or None.")
         if instrumentation_wiring is None:
             instrumentation_wiring = InstrumentationWiringInventory()
+        if instrumentation is None:
+            instrumentation = ProjectInstrumentationCollection(context.project_id)
+        elif not isinstance(instrumentation, ProjectInstrumentationCollection):
+            raise TypeError("instrumentation must be a ProjectInstrumentationCollection or None.")
+        if instrumentation.project_id != context.project_id:
+            raise ProjectPersistenceError("Physical instrumentation collection project_id does not match the project.")
         if temperature_instruments is not None and not isinstance(temperature_instruments, TemperatureInstrumentInventory):
             raise TypeError("temperature_instruments must be a TemperatureInstrumentInventory or None.")
         if temperature_instruments is None:
@@ -474,6 +494,7 @@ class ProjectPersistenceService:
             "instrumentation_wiring": serialize_instrumentation_wiring(instrumentation_wiring),
             "temperature_instruments": serialize_temperature_instruments(temperature_instruments),
             "acquisition_profiles": acquisition_profile_data,
+            "instrumentation": instrumentation.to_mapping(),
             "configuration_reviews": [item.to_dict() for item in configuration_reviews],
         }
         if protection_snapshot is not None:
@@ -826,7 +847,7 @@ class ProjectPersistenceService:
             "schema", "project", "network", "presentations", "dynamic_models",
             "measurement", "control", "control_signal_mapping", "protection", "protection_presentation",
             "draft_network", "draft_networks", "study_cases", "instrumentation_wiring", "temperature_instruments",
-            "configuration_reviews", "acquisition_profiles",
+            "configuration_reviews", "acquisition_profiles", "instrumentation",
         }
         unknown = sorted(set(project) - allowed)
         if unknown:
@@ -907,6 +928,13 @@ class ProjectPersistenceService:
             deserialize_acquisition_profiles(acquisition_profiles)
         except (TypeError, ValueError, KeyError) as exc:
             raise ProjectPersistenceError(f"Invalid canonical acquisition_profiles: {exc}") from exc
+        instrumentation = project.get("instrumentation")
+        if not isinstance(instrumentation, Mapping):
+            raise ProjectPersistenceError("Canonical physical instrumentation collection must be an object.")
+        try:
+            ProjectInstrumentationCollection.from_mapping(instrumentation, project_id=project_id)
+        except (TypeError, ValueError, KeyError) as exc:
+            raise ProjectPersistenceError(f"Invalid canonical physical instrumentation collection: {exc}") from exc
         study_cases = project.get("study_cases", [])
         if not isinstance(study_cases, list) or any(not isinstance(item, Mapping) for item in study_cases):
             raise ProjectPersistenceError("Canonical study_cases must be an array of objects.")

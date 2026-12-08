@@ -13426,3 +13426,129 @@ Verification boundary:
   overlapping-wire scenarios, insertion rollback, group undo/redo and GUI
   feedback were not run. #884 remains open pending GUI acceptance.
 ======================================================================
+
+======================================================================
+GridForge V2 — Establish non-electrical measurement-source terminal identity
+Date: 2026-12-08
+Issue: #1305 / #1203 (reconciliation slice)
+
+Correction:
+- Added immutable MeasurementSourceReference and
+  MeasurementSourceTerminalReference contracts for identifying a physical
+  instrument output interface and its authored physical terminals.
+- Kept instrument terminal identity separate from Core EndpointReference,
+  electrical Network equipment identity, and topology connectivity.
+- References carry source family, source ID, interface ID, terminal ID and
+  explicit terminal role. Strict mappings reject missing or extra fields.
+- The contract does not register equipment, infer wiring, resolve a source,
+  provision MeasurementChannels, or claim a physical carrier route. Those
+  operations remain Application-owned and require the active project's
+  canonical instrumentation inventory.
+
+Verification boundary:
+- Static contract review and GitHub fetch-back only. No tests, imports,
+  compilation, CI, runtime, GUI, persistence round-trip or engineering
+  validation executed. The project inventory, source-terminal resolution,
+  carrier binding, MeasurementChannel provisioning and save/restore lifecycle
+  remain follow-up integration work.
+======================================================================
+
+======================================================================
+GridForge V2 — Add project-scoped physical instrumentation inventory lifecycle
+Date: 2026-12-08
+Issue: #1305 / #1203 (reconciliation slice)
+
+Correction:
+- Added typed Core physical measurement source, interface and installation
+  value objects, plus immutable ProjectInstrumentationCollection owned by
+  Application project scope. This collection is not Network equipment.
+- Added strict project/source/interface/installation identity checks,
+  duplicate rejection, and validation of monitored equipment against the
+  active Network. Transformer winding associations resolve only through
+  canonical Core Transformer winding identity and explicit connection data.
+- Added reversible SetProjectInstrumentationCommand and
+  ProjectInstrumentationService with add/update/remove command preparation,
+  active-project/generation checks, transactional rollback and stale-undo
+  rejection.
+- Registered the service with the single Application CommandManager and
+  exposed its active immutable collection through the Application facade.
+- Added project save/load serialization and schema 11-to-12 migration.
+  Historical projects receive an explicit empty physical instrumentation
+  collection; no sensors or installations are inferred from electrical
+  equipment or legacy MeasurementChannels.
+- Project activation validates candidate instrumentation against its candidate
+  Network and restores the previous inventory on activation rollback.
+
+Architectural boundary:
+- Physical source/interface/installation identity remains distinct from Core
+  electrical EndpointReference and topology.
+- The inventory does not yet resolve source output terminals to physical cable
+  carriers or provision MeasurementChannels from physical source references.
+  That bridge remains the next integration slice.
+
+Verification boundary:
+- Static source inspection and GitHub fetch-back only. Tests, imports,
+  compilation, CI, migration execution, persistence round-trip, runtime, GUI
+  and numerical/engineering validation were not run.
+======================================================================
+
+======================================================================
+GridForge V2 — Bridge physical source interfaces to MeasurementChannel restore
+Date: 2026-12-08
+Related: #1305 / #1203 / #1189; preceding physical inventory entry above.
+
+Correction:
+- Extended Core MeasurementChannel with immutable physical
+  MeasurementSourceReference, source installation identity and declared
+  engineering bounds. Electrical source_terminal/secondary_terminal references
+  remain mutually exclusive with physical source references.
+- Added Core MeasurementProvisioning.provision_physical_source_channel;
+  Application resolves the project source and installation before invoking it.
+- Extended MeasurementChannelService project activation to accept the
+  candidate ProjectInstrumentationCollection, validate it against the
+  candidate Network, resolve source/interface/installation identities,
+  reject duplicate installation-to-channel assignment, and restore physical
+  source channels as unavailable until authenticated samples arrive.
+- Serialized physical source_reference and source_installation_id alongside
+  the existing channel engineering contract; preserved CT/PT/CVT terminal
+  provisioning and PT complementary-secondary behavior.
+- Sample updates now enforce physical interface minimum/maximum bounds.
+- Candidate instrumentation is passed from the Application project transition
+  into MeasurementChannelService activation, keeping project replacement and
+  rollback boundaries aligned.
+
+Remaining boundary:
+- Physical source channel command CRUD is not yet exposed through the existing
+  create/update/delete command path.
+- MeasurementSourceTerminalReference is not yet bound to a carrier/cable
+  endpoint; physical output terminal → carrier → Signal → MeasurementChannel
+  continuity remains unresolved.
+- No automatic conversion of physical sensors into electrical Network
+  equipment or terminals is permitted.
+
+Verification boundary:
+- Static source inspection and GitHub fetch-back only; no tests, imports,
+  compilation, CI, migration execution, persistence round-trip, runtime, GUI
+  or engineering validation were run.
+======================================================================
+
+======================================================================
+GridForge V2 — Guard physical instrumentation edits against channel orphaning
+Date: 2026-12-08
+Related: #1305 / #1203 / #1189.
+
+Correction:
+- Bound ProjectInstrumentationService mutations to
+  MeasurementChannelService.validate_physical_instrumentation_transition.
+- Add/update/remove commands now reject changes that remove or alter a source,
+  interface engineering contract, or installation/monitored point while an
+  active MeasurementChannel still references it.
+- Unrelated inventory additions/removals remain eligible; project activation
+  deliberately bypasses the active-channel transition validator because the
+  candidate channel registry is rebuilt in the same project activation
+  transaction and restored together on rollback.
+
+Verification boundary:
+- Static source inspection and GitHub fetch-back only; no tests, imports,
+  compilation, CI, runtime, GUI or persistence round-trip were run.
+======================================================================
