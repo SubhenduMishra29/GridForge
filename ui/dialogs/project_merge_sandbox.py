@@ -15,6 +15,7 @@ from core.application.project_merge import (
     ProjectMergeResolvedCandidate,
 )
 from ui.core.qt import (
+    QBrush,
     QColor,
     QDialog,
     QDialogButtonBox,
@@ -168,8 +169,8 @@ class ProjectMergeSandboxDialog(QDialog):
             return
         for conflict in self._preview.conflicts:
             item = QListWidgetItem(f"●  {conflict.kind.value.upper()}  {conflict.path}")
-            item.setBackground(QColor(_CONFLICT_BACKGROUND))
-            item.setForeground(QColor(_CONFLICT_FOREGROUND))
+            item.setBackground(QBrush(QColor(_CONFLICT_BACKGROUND)))
+            item.setForeground(QBrush(QColor(_CONFLICT_FOREGROUND)))
             self._conflict_list.addItem(item)
         self._conflict_list.setCurrentRow(0)
         self._update_decision_status()
@@ -184,13 +185,6 @@ class ProjectMergeSandboxDialog(QDialog):
         self._baseline_button.setEnabled(True)
         self._incoming_button.setEnabled(True)
         self._details.setPlainText(self._format_conflict(conflict))
-        decision = self._decisions.get(conflict.path)
-        if decision is None:
-            self._decision_status.setText("Selected conflict: unresolved")
-        else:
-            self._decision_status.setText(
-                f"Selected conflict: {decision.choice.value.upper()} selected"
-            )
 
     @staticmethod
     def _format_conflict(conflict: ProjectMergeConflict) -> str:
