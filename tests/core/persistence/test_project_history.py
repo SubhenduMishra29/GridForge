@@ -1,6 +1,7 @@
 """Regression coverage for canonical persisted project history metadata."""
 
 import copy
+from types import MappingProxyType
 
 import pytest
 
@@ -120,3 +121,28 @@ def test_history_digest_rejects_non_string_object_keys():
 
     with pytest.raises(ValueError, match="non-string object key"):
         project_snapshot_digest(project)
+
+
+def test_history_digest_accepts_recursively_immutable_mapping_snapshots():
+    project = _project()
+    immutable = MappingProxyType({
+        "schema": project["schema"],
+        "project": MappingProxyType(project["project"]),
+        "network": MappingProxyType({
+            "schema": 1,
+            "elements": (
+                MappingProxyType({
+                    "type": "BUS",
+                    "id": "BUS-1",
+                    "state": MappingProxyType({"voltage_kv": 11.0}),
+                }),
+            ),
+        }),
+    })
+
+    assert project_snapshot_digest(immutable) == project_snapshot_digest(project)
+
+
+def test_history_rejects_noncanonical_whitespace_in_parent_revision_ids():
+    with pytest.raises(ValueError, match="canonical non-empty strings"):
+        ProjectHistoryRecord.create(_project(), (" parent ",))
