@@ -80,6 +80,9 @@ def test_save_open_restores_sld_and_reopens_clean(tmp_path):
     first_history = ProjectPersistenceService().load(path).project_history
     assert first_history is not None
     assert first_history.parent_revision_ids == ()
+    first_archive = ProjectPersistenceService().load(path).project_history_archive
+    assert first_archive is not None
+    assert len(first_archive.revisions) == 1
 
     result = application.execute(SetSLDNodePositionCommand(node_id="SLD-NODE-001", x=777.0, y=888.0))
     assert result.success is True
@@ -90,6 +93,9 @@ def test_save_open_restores_sld_and_reopens_clean(tmp_path):
     second_history = ProjectPersistenceService().load(path).project_history
     assert second_history is not None
     assert second_history.parent_revision_ids == (first_history.revision_id,)
+    second_archive = ProjectPersistenceService().load(path).project_history_archive
+    assert second_archive is not None
+    assert len(second_archive.revisions) == 2
     application.close_project()
     assert application.project_lifecycle.has_project is False
 
