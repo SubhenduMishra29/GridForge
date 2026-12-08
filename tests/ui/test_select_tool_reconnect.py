@@ -8,6 +8,7 @@ def _tool_with_selected_draft_wire():
     tool._selected_draft_wire_hit = object()
     tool._reconnect_armed = False
     tool._reconnect_end = None
+    tool.get_selection_manager = lambda: tool.selection_manager
     tool._ensure_active = lambda: None
     tool._event_key = lambda event: event
     tool._event_modifiers = lambda event: 0
@@ -221,6 +222,8 @@ def test_multi_selection_drag_does_not_start_transient_wire_insertion():
 
 
 def test_multi_selection_release_cancels_single_item_insertion_and_moves_group():
+    from types import SimpleNamespace
+
     tool, messages = _tool_with_multi_node_selection()
     from ui.canvas.canvas_hit import CanvasHitKind
 
