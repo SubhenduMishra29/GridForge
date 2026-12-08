@@ -12612,3 +12612,26 @@ Verification boundary:
 - No tests, imports, startup verifier, CI or Qt runtime were executed.
 - Local Windows startup/recovery acceptance remains pending.
 ======================================================================
+
+
+
+======================================================================
+GridForge V2 — Dispose registered CanvasComposition on partial startup failure
+Date: 2026-12-08
+Repository: SubhenduMishra29/GridForge
+
+Correction:
+- Startup-failure cleanup now explicitly disposes a registered
+  CanvasComposition after workspace/editor teardown has been attempted and
+  before disposing the shared SLDController.
+- This covers failures after CanvasComposer.compose() returns but before
+  UILifecycle/editor-host ownership is fully established.
+- The fallback is safe after normal editor unregistration because
+  CanvasComposition.dispose() is idempotent; cleanup remains failure-isolated.
+
+Verification boundary:
+- Source-level ownership, cleanup-order and diff review only.
+- No tests, imports, startup verifier, CI or Qt runtime were executed.
+- Local Windows startup/recovery acceptance remains pending.
+======================================================================
+
