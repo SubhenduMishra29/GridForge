@@ -456,13 +456,12 @@ class SLDCanvasRenderSystem:
         if isinstance(entity_ids, str):
             raise TypeError("entity_ids must be an iterable of IDs, not a string.")
         try:
-            requested = tuple(dict.fromkeys(
-                value.strip()
-                for value in entity_ids
-                if isinstance(value, str) and value.strip()
-            ))
+            supplied = tuple(entity_ids)
         except TypeError as exc:
             raise TypeError("entity_ids must be an iterable of non-empty strings.") from exc
+        if any(not isinstance(value, str) or not value.strip() for value in supplied):
+            raise ValueError("entity_ids must contain only non-empty strings.")
+        requested = tuple(sorted({value.strip() for value in supplied}))
         self.clear_merge_conflict_highlight()
         matched: list[str] = []
         for entity_id in requested:
