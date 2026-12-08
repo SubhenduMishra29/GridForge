@@ -2769,7 +2769,7 @@ class Application:
                     sample.phase_or_sequence != binding.phase_or_sequence
                     or sample.phase_or_sequence != channel_phase
                     or sample.quantity_key != binding.result_quantity
-                    or sample.unit != getattr(channel, "unit", None)
+                    or str(sample.unit).strip().upper() != str(getattr(channel, "unit", "")).strip().upper()
                 ):
                     diagnostics.append(
                         f"{prefix}: phase/sequence, result member or engineering unit does not match the binding/channel."
