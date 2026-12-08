@@ -224,9 +224,12 @@ def _build_application_impl(
     branding = BrandingService()
     resources["branding"] = branding
 
-    # Establish the application identity before constructing/showing the splash
-    # or any application window. BrandingService is the single resource authority.
-    branding.apply_application_identity(app)
+    # Application identity belongs to the shared QApplication. A recovery
+    # candidate reuses the active shell's instance and must not mutate its
+    # product metadata or global window icon before candidate validation/commit.
+    # The initial visible shell establishes identity exactly once.
+    if show_window:
+        branding.apply_application_identity(app)
     viewport_preference_store = ViewportPreferenceStore()
     resources["viewport_preference_store"] = viewport_preference_store
 
