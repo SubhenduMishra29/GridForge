@@ -82,3 +82,25 @@ def test_merge_sandbox_accepts_conflict_free_preview(qapp):
     assert dialog._conflict_list.isEnabled() is False
     assert dialog.resolved_candidate().candidate["project"]["project_id"] == "sandbox-project"
     dialog.close()
+
+
+def test_merge_sandbox_embeds_detached_comparison_widget_and_keeps_conflict_callback(qapp):
+    from ui.core.qt import QWidget
+
+    preview = ProjectMergeComparison.compare(
+        _snapshot(0.1),
+        _snapshot(0.2),
+        _snapshot(0.3),
+    )
+    comparison_widget = QWidget()
+    selected = []
+    dialog = ProjectMergeSandboxDialog(
+        preview,
+        comparison_widget=comparison_widget,
+        on_conflict_selected=selected.append,
+    )
+
+    assert comparison_widget.parent() is dialog
+    assert len(selected) == 1
+    assert selected[0].path == preview.conflicts[0].path
+    dialog.close()
