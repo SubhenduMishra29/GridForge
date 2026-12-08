@@ -12769,7 +12769,9 @@ Ported correction:
   document ID when applicable.
 - SLD presentation and DraftNetwork editing commands are document-scoped; Core
   model commands and Draft-to-Core commit remain project-scoped even while an
-  SLD document is active.
+  SLD document is active. Mixed project-scoped commands retain their originating
+  SLD document_id; their Undo/Redo is enabled only while that owner document is
+  active, and redo revalidates project plus document ownership before replay.
 - Mixed SLD selection batches containing Core deletions are project-scoped;
   presentation-only selection batches remain document-scoped.
 - DraftChanged history events carry the owning persistent document_id. The
