@@ -48,3 +48,15 @@ def test_application_exposes_command_history_through_canonical_facade():
     assert application.undo_commands() == ()
     assert application.redo_commands() == ()
     application.clear_history()
+
+
+
+def test_document_history_fails_closed_when_no_sld_document_is_active():
+    application = Application(command_manager=FakeCommandManager())
+
+    assert application.can_undo() is False
+    assert application.can_redo() is False
+    assert application.undo_count() == 0
+    assert application.redo_count() == 0
+    assert application.undo_commands() == ()
+    assert application.redo_commands() == ()
