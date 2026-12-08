@@ -13606,3 +13606,31 @@ Boundaries:
 - No tests, imports, CI, package round-trip, or runtime merge simulation were
   executed. #835 remains open.
 ======================================================================
+
+======================================================================
+GridForge V2 — Application lifecycle project-history head propagation
+Date: 2026-12-08
+Issue: #835
+
+Correction:
+- ProjectLifecycleService now retains the ProjectHistoryRecord belonging to
+  the active LoadedProject.
+- Project activation installs the candidate history head only when activation
+  commits; failed activation restores the previous head with the other lifecycle
+  state.
+- Application save passes its expected project_history head to the configured
+  saver. The saver returns the newly persisted ProjectHistoryRecord; lifecycle
+  advances its head only after the save returns and the active project/network/
+  generation guard still matches.
+- Bootstrap's persistence callback forwards the history token to
+  ProjectPersistenceService and returns the persisted record.
+- Extended the project lifecycle integration regression source to assert that
+  the first Application save creates a root revision and the next save creates
+  a child whose parent is the first revision.
+
+Boundaries:
+- This is an in-process optimistic head token. Cross-process locking and
+  atomic compare-and-swap across concurrent writers are not implemented.
+- No tests, imports, CI, package round-trip, or runtime merge simulation were
+  executed. #835 remains open.
+======================================================================
