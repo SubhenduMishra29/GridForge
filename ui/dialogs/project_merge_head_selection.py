@@ -25,6 +25,7 @@ class ProjectMergeHeadSelectionDialog(QDialog):
         *,
         application: Any,
         revision_records: tuple[Any, ...],
+        comparison_widget_factory: Any = None,
         parent: Any = None,
     ) -> None:
         super().__init__(parent)
@@ -39,8 +40,11 @@ class ProjectMergeHeadSelectionDialog(QDialog):
             for item in revision_records
         ):
             raise TypeError("Every revision record must expose a non-empty revision_id.")
+        if comparison_widget_factory is not None and not callable(comparison_widget_factory):
+            raise TypeError("comparison_widget_factory must be callable or None.")
         self._application = application
         self._records = revision_records
+        self._comparison_widget_factory = comparison_widget_factory
         self.setObjectName("ProjectMergeHeadSelectionDialog")
         self.setWindowTitle("Compare Project Revisions")
         self.setMinimumWidth(620)
@@ -100,13 +104,33 @@ class ProjectMergeHeadSelectionDialog(QDialog):
             return
 
         comparison = head_preview.comparison
+        comparison_widget = None
+        if callable(self._comparison_widget_factory):
+            try:
+                comparison_widget = self._comparison_widget_factory(comparison)
+            except (KeyError, RuntimeError, TypeError, ValueError) as exc:
+                self._status.setText(f"Unable to render detached SLD comparison: {exc}")
+                return
         self._status.setText(
             f"Common ancestor: {head_preview.merge_base_revision_id} · "
             f"{len(comparison.changes)} independent changes · "
             f"{len(comparison.conflicts)} conflicts"
         )
-        sandbox = ProjectMergeSandboxDialog(comparison, parent=self)
+        def _highlight_conflict(conflict: Any) -> None:
+            if comparison_widget is None:
+                return
+            entity_ids = comparison.sld_entity_ids_for_conflict(conflict.path)
+            comparison_widget.highlight_merge_conflicts(entity_ids)
+
+        sandbox = ProjectMergeSandboxDialog(
+            comparison,
+            on_conflict_selected=_highlight_conflict if comparison_widget is not None else None,
+            comparison_widget=comparison_widget,
+            parent=self,
+        )
         sandbox.exec()
+        if comparison_widget is not None:
+            comparison_widget.dispose()
 
 
 __all__ = ["ProjectMergeHeadSelectionDialog"]
