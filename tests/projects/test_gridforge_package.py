@@ -1,10 +1,14 @@
 """Canonical project-persistence regression tests."""
 
+import json
+
+import pytest
+
 from core.application.project import ProjectContext
 from core.model.bus import Bus
 from core.model.transformer import Transformer
 from core.network.network import Network
-from core.persistence.project_persistence import ProjectPersistenceService
+from core.persistence.project_persistence import ProjectPersistenceError, ProjectPersistenceService
 from core.persistence.migration import AmbiguousElectricalDataError, LegacyElectricalDataMigration
 
 
@@ -58,3 +62,42 @@ def test_legacy_transformer_without_explicit_basis_is_rejected():
     except AmbiguousElectricalDataError:
         return
     raise AssertionError("Ambiguous legacy transformer impedance must not be inferred.")
+
+
+def test_project_history_is_persisted_and_each_save_advances_ancestry(tmp_path):
+    service = ProjectPersistenceService()
+    context = ProjectContext("PROJECT-HISTORY", "History", None)
+    path = tmp_path / "history.gridforge"
+    network = Network()
+
+    service.save(context, network, path=path)
+    first = service.load(path).project_history
+
+    assert first is not None
+    assert first.project_id == context.project_id
+    assert first.parent_revision_ids == ()
+
+    service.save(context, network, path=path, project_history=first)
+    second = service.load(path).project_history
+
+    assert second is not None
+    assert second.revision_id != first.revision_id
+    assert second.parent_revision_ids == (first.revision_id,)
+
+    with pytest.raises(ProjectPersistenceError, match="history changed since it was loaded"):
+        service.save(context, network, path=path, project_history=first)
+
+
+def test_project_history_detects_project_json_tampering_on_load(tmp_path):
+    service = ProjectPersistenceService()
+    context = ProjectContext("PROJECT-HISTORY-TAMPER", "History integrity", None)
+    path = tmp_path / "history-tamper.gridforge"
+    service.save(context, Network(), path=path)
+
+    project_path = path / "project.json"
+    project = json.loads(project_path.read_text(encoding="utf-8"))
+    project["project"]["name"] = "Modified without revision"
+    project_path.write_text(json.dumps(project), encoding="utf-8")
+
+    with pytest.raises(ProjectPersistenceError, match="snapshot digest"):
+        service.load(path)
