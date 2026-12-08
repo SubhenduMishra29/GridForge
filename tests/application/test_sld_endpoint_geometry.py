@@ -217,3 +217,124 @@ def test_reconcile_insertion_rejects_before_transaction_or_sld_mutation_without_
     assert model.mutations == []
     assert model.old.connection_id == "sld-wire-core-wire"
     assert document.modified is False
+
+
+
+def test_bootstrap_resolves_equipment_anchor_from_persisted_symbol_transform():
+    from types import SimpleNamespace
+
+    from ui.bootstrap.presentation_bootstrap import PresentationBootstrap
+    from ui.sld.sld_model import SLDEndpoint, SLDEndpointKind
+
+    definition = SimpleNamespace(
+        get_terminal_anchor=lambda role: (10.0, 20.0) if role == "A" else None
+    )
+    bootstrap = SimpleNamespace(
+        symbol_registry=SimpleNamespace(require=lambda symbol_id: definition)
+    )
+    node = SimpleNamespace(
+        node_id="node-1",
+        equipment_id="breaker-1",
+        position=(100.0, 200.0),
+        properties={},
+        presentation=SimpleNamespace(
+            symbol_id="breaker",
+            rotation=90.0,
+            scale=2.0,
+            properties={"mirror_x": True},
+        ),
+    )
+    endpoint = SLDEndpoint(
+        kind=SLDEndpointKind.EQUIPMENT,
+        node_id="node-1",
+        equipment_id="breaker-1",
+        terminal_role="A",
+    )
+
+    actual = PresentationBootstrap.resolve_sld_endpoint_anchor(
+        bootstrap, node, endpoint
+    )
+
+    assert actual == pytest.approx(
+        transform_local_anchor(
+            (100.0, 200.0),
+            (10.0, 20.0),
+            rotation_deg=90.0,
+            scale=2.0,
+            mirror_x=True,
+        )
+    )
+
+
+def test_bootstrap_resolves_bus_attachment_after_bus_and_symbol_transforms():
+    from types import SimpleNamespace
+
+    from ui.bootstrap.presentation_bootstrap import PresentationBootstrap
+    from ui.sld.sld_model import SLDEndpoint, SLDEndpointKind
+
+    bootstrap = SimpleNamespace()
+    node = SimpleNamespace(
+        node_id="bus-node",
+        equipment_id="BUS-001",
+        position=(50.0, 75.0),
+        properties={
+            "half_length": 100.0,
+            "attachment_count": 5,
+            "orientation": 30.0,
+        },
+        presentation=SimpleNamespace(
+            rotation=90.0,
+            scale=1.5,
+            properties={"mirror_y": True},
+        ),
+    )
+    endpoint = SLDEndpoint(
+        kind=SLDEndpointKind.BUS,
+        node_id="bus-node",
+        bus_id="BUS-001",
+        attachment_id="attachment-1",
+    )
+
+    actual = PresentationBootstrap.resolve_sld_endpoint_anchor(
+        bootstrap, node, endpoint
+    )
+    local = SLDBusPresentationDefinition.from_mapping(
+        node.properties
+    ).attachment_position("attachment-1")
+
+    assert actual == pytest.approx(
+        transform_local_anchor(
+            node.position,
+            local,
+            rotation_deg=90.0,
+            scale=1.5,
+            mirror_y=True,
+        )
+    )
+
+
+def test_bootstrap_rejects_endpoint_from_another_sld_node():
+    from types import SimpleNamespace
+
+    from ui.bootstrap.presentation_bootstrap import PresentationBootstrap
+    from ui.sld.sld_model import SLDEndpoint, SLDEndpointKind
+
+    bootstrap = SimpleNamespace()
+    node = SimpleNamespace(
+        node_id="node-1",
+        equipment_id="breaker-1",
+        position=(0.0, 0.0),
+        properties={},
+        presentation=None,
+    )
+    endpoint = SLDEndpoint(
+        kind=SLDEndpointKind.BUS,
+        node_id="node-2",
+        bus_id="BUS-001",
+        attachment_id="attachment-0",
+    )
+
+    with pytest.raises(ValueError, match="node identity"):
+        PresentationBootstrap.resolve_sld_endpoint_anchor(
+            bootstrap, node, endpoint
+        )
