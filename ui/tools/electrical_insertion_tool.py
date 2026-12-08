@@ -175,14 +175,28 @@ class ElectricalInsertionTool(ToolBase):
         )
         try:
             result = self.execute_command(command)
-        except (ApplicationError, RuntimeError) as exc:
-            # The Application transaction has rolled back. Keep the insertion
-            # intent and rebuild its preview at the attempted target so the
-            # user can reposition and retry without returning to the palette.
+        except ApplicationError as exc:
+            # CommandManager rolls back before surfacing a structured
+            # Application error. Keep the insertion intent and preview.
             self._set_target(target)
             detail = str(getattr(exc, "message", "") or exc)
             self._report_feedback(
                 f"Electrical insertion was not committed; preview retained: {detail}"
+            )
+            return False
+        except RuntimeError as exc:
+            # Application.execute also uses RuntimeError for its pre-command
+            # save/commit gate. Do not swallow unrelated post-commit/runtime
+            # failures because those may follow a successful Core commit.
+            detail = str(exc)
+            if not detail.startswith((
+                "Another DraftNetwork commit is in progress",
+                "Project persistence is in progress",
+            )):
+                raise
+            self._set_target(target)
+            self._report_feedback(
+                f"Electrical insertion is temporarily blocked; preview retained: {detail}"
             )
             return False
         if not getattr(result, "success", False):
@@ -429,11 +443,8 @@ class ElectricalInsertionTool(ToolBase):
             self._report_feedback(f"{self._equipment_type} attached in shunt across two explicit endpoints.")
             self._clear_shunt_state()
             return True
-        except (ApplicationError, KeyError, TypeError, ValueError, RuntimeError) as exc:
-            self._show_shunt_preview(endpoint_b_position)
-            self._report_feedback(
-                f"PT/CVT shunt attachment was not committed; preview retained: {exc}"
-            )
+        except (KeyError, TypeError, ValueError, RuntimeError) as exc:
+            self._report_feedback(f"PT/CVT shunt attachment rejected: {exc}")
             return False
 
     def _clear_shunt_state(self) -> None:
