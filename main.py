@@ -124,16 +124,6 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> None:
         workspace = resources.get(key)
         if isinstance(workspace, workspace_type):
             _invoke_cleanup(workspace.dispose, errors, context=f"{key}.dispose")
-    window = resources.get("window")
-    if isinstance(window, MainWindow):
-        _invoke_cleanup(window.hide, errors, context="MainWindow.hide")
-        _invoke_cleanup(window.deleteLater, errors, context="MainWindow.deleteLater")
-    sld_controller = resources.get("sld_controller")
-    if isinstance(sld_controller, SLDController):
-        _invoke_cleanup(sld_controller.dispose, errors, context="SLDController.dispose")
-    startup_splash = resources.get("startup_splash")
-    if isinstance(startup_splash, StartupSplash):
-        _invoke_cleanup(startup_splash.close, errors, context="StartupSplash.close")
     ui_lifecycle = resources.get("ui_lifecycle")
     workspace_controller = resources.get("workspace_controller")
     if isinstance(ui_lifecycle, UILifecycle):
@@ -146,6 +136,22 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> None:
             _invoke_cleanup(adapter.close_project, errors, context="ProjectWorkspaceApplicationAdapter.close_project")
         if isinstance(workspace_controller, WorkspaceController):
             _invoke_cleanup(workspace_controller.close, errors, context="WorkspaceController.close")
+
+    # The workspace lifecycle unregisters/deactivates the SLD editor and its
+    # CanvasComposition. Dispose the SLD controller only after those consumers
+    # have released their document and interaction bindings.
+    sld_controller = resources.get("sld_controller")
+    if isinstance(sld_controller, SLDController):
+        _invoke_cleanup(sld_controller.dispose, errors, context="SLDController.dispose")
+
+    # Keep the shell alive until all editor/workspace teardown has completed.
+    window = resources.get("window")
+    if isinstance(window, MainWindow):
+        _invoke_cleanup(window.hide, errors, context="MainWindow.hide")
+        _invoke_cleanup(window.deleteLater, errors, context="MainWindow.deleteLater")
+    startup_splash = resources.get("startup_splash")
+    if isinstance(startup_splash, StartupSplash):
+        _invoke_cleanup(startup_splash.close, errors, context="StartupSplash.close")
     application = resources.get("application")
     if isinstance(application, Application):
         _invoke_cleanup(application.shutdown, errors, context="Application.shutdown")
