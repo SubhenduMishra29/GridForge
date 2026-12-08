@@ -148,6 +148,9 @@ def create_application(
     instrumentation_wiring_service = InstrumentationWiringService()
     project_instrumentation_service = ProjectInstrumentationService()
     project_instrumentation_service.activate(initial_context, initial_instrumentation, network=network, generation=1)
+    project_instrumentation_service.bind_channel_transition_validator(
+        measurement_channel_service.validate_physical_instrumentation_transition
+    )
     temperature_instrument_service = TemperatureInstrumentService(instrumentation_wiring_service)
     measurement_channel_service.bind_instrumentation_wiring_provider(
         lambda: instrumentation_wiring_service.inventory
