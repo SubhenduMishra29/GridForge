@@ -12710,3 +12710,25 @@ Verification boundary:
   rollback, viewport focus, undo/redo or save/reopen execution was performed.
 - Local Windows engineer acceptance remains pending.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Switching equipment insertion initial-state validation
+Date: 2026-12-08
+Issue: #774 (breaker/disconnector insertion state subproblem)
+Repository: SubhenduMishra29/GridForge
+
+Correction:
+- ElectricalInsertionService now requires actual bool values for breaker
+  closed/in_service/failed and disconnector closed/in_service insertion state.
+- Strings, integers, None and other truthy/falsy substitutes are rejected at
+  the Application insertion boundary; explicit False remains valid.
+- Added regression source for malformed values and explicit False values.
+- No topology defaults or Core switching-state behavior were changed.
+
+Verification boundary:
+- Source and test diff reviewed against current authoritative main.
+- No tests, imports, CI, GUI, topology rebuild, solver, undo/redo or save/reopen
+  acceptance was executed.
+- Issue #774 remains open for complete inline insertion lifecycle acceptance.
+======================================================================

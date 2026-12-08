@@ -281,3 +281,42 @@ def test_electrical_insertion_handlers_register_and_delegate_pt_cvt_shunt():
     command, context, transaction = object(), object(), Transaction()
     assert callback(command, context, transaction) is expected
     assert calls == [(command, context, transaction)]
+
+
+@pytest.mark.parametrize(
+    "equipment_type, parameters, field",
+    (
+        ("breaker", {"closed": "false"}, "closed"),
+        ("breaker", {"in_service": 0}, "in_service"),
+        ("breaker", {"failed": None}, "failed"),
+        ("disconnector", {"closed": "0"}, "closed"),
+        ("disconnector", {"in_service": 1}, "in_service"),
+    ),
+)
+def test_switching_insertion_rejects_non_boolean_initial_state_values(
+    equipment_type, parameters, field
+):
+    with pytest.raises(ValidationError) as error:
+        ElectricalInsertionService._validate_creation_parameters(
+            equipment_type=equipment_type,
+            equipment_id="SW-1",
+            parameters=parameters,
+        )
+
+    assert error.value.code == "INVALID_INSERTION_CREATION_PARAMETERS"
+    assert error.value.details["invalid_values"][field] == "must be a boolean"
+
+
+@pytest.mark.parametrize("equipment_type", ("breaker", "disconnector"))
+def test_switching_insertion_accepts_explicit_false_initial_state_values(equipment_type):
+    parameters = {"closed": False, "in_service": False}
+    if equipment_type == "breaker":
+        parameters["failed"] = False
+    else:
+        parameters.update({"voltage_kv": 11.0, "rated_current_a": 1000.0})
+
+    ElectricalInsertionService._validate_creation_parameters(
+        equipment_type=equipment_type,
+        equipment_id="SW-2",
+        parameters=parameters,
+    )
