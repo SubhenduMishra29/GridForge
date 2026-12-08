@@ -1,3 +1,23 @@
+GridForge V2 — PT/CVT physical secondary circuit binding
+Date: 2026-12-08
+Issue: #1384
+
+- MeasurementChannelService now receives the active project's canonical
+  InstrumentationWiringService inventory through an explicit provider.
+- PT/CVT voltage-channel validation requires exactly one IN_SERVICE physical
+  secondary circuit matching instrument identity, PT/CVT kind, phase and both
+  complementary secondary terminal identities.
+- Instrumentation inventory replacement is rejected if it would remove,
+  isolate or alter a physical secondary circuit still used by a configured
+  voltage channel.
+- Bootstrap composes this guard with the existing temperature-instrument
+  wiring validator; neither validator replaces the other.
+- Added regression coverage for valid binding, missing/duplicate/out-of-service
+  circuits, phase/terminal mismatch and orphaning inventory edits.
+- Tests and Qt/project lifecycle acceptance not run; no CI triggered.
+
+======================================================================
+
 GridForge V2 — PT/CVT explicit Bus attachment snapping
 Date: 2026-12-08
 Issue: #1384
