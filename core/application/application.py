@@ -1838,8 +1838,21 @@ class Application:
                     if isinstance(timestamp, bool):
                         raise TypeError("boolean timestamp is not valid")
                     timestamp = float(timestamp)
-                    value = channel.engineering_value
+                    raw_value = channel.engineering_value
                     requirement = input_contract_for(runtime.configuration, element, input_name)
+                    value = (
+                        normalize_protection_input_unit(
+                            raw_value, getattr(channel, "unit", ""), 
+                            "voltage" if getattr(channel, "signal_type", None) is MeasurementSignalType.VOLTAGE else
+                            "current" if getattr(channel, "signal_type", None) is MeasurementSignalType.CURRENT else
+                            str(getattr(channel, "signal_type", "")).lower(),
+                        )
+                        if requirement is not None
+                        and getattr(channel, "signal_type", None) in {
+                            MeasurementSignalType.VOLTAGE, MeasurementSignalType.CURRENT
+                        }
+                        else raw_value
+                    )
                     if requirement is not None:
                         rejected_representation = validate_sample_representation(value, requirement)
                         if rejected_representation is not None:
@@ -1896,7 +1909,7 @@ class Application:
                     continue
                 sample_sequence_after = getattr(channel, "sample_sequence", None)
                 sample_fields_stable = (
-                    getattr(channel, "engineering_value", None) == value
+                    getattr(channel, "engineering_value", None) == raw_value
                     and getattr(channel, "timestamp", None) == timestamp
                     and getattr(channel, "quality", None) is quality
                     and bool(getattr(channel, "available", False)) == available
