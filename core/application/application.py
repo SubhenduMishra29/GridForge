@@ -5718,6 +5718,11 @@ class Application:
             )
         )
         document_id = command_document_id if isinstance(command_document_id, str) and command_document_id.strip() else active_document_id
+        if is_project_core_commit and command is not None:
+            if not isinstance(command_document_id, str) or not command_document_id:
+                raise RuntimeError("Project-scoped SLD/Core history requires its originating document_id.")
+            if active_document_id != command_document_id:
+                raise RuntimeError("Project-scoped SLD/Core history does not target the active document.")
         if is_document_command:
             if not isinstance(document_id, str) or not document_id.strip():
                 raise RuntimeError("SLD history mutation requires an active persistent document_id.")
@@ -5733,7 +5738,7 @@ class Application:
             "scope_kind": "project",
             "project_id": project_id or "legacy",
             "activation_generation": generation,
-            "document_id": None,
+            "document_id": command_document_id if is_project_core_commit else None,
         }
 
     def _history_scope_key(self, scope_kind: str) -> str:
@@ -5762,7 +5767,11 @@ class Application:
                     return None
                 raise
             records = self._command_manager.undo_commands(scope_key=scope_key)
-            command = records[-1].command if records else None
+            record = records[-1] if records else None
+            command = record.command if record is not None else None
+            active_document_id = getattr(self.presentation, "document_id", None) if self.presentation is not None else None
+            if record is not None and record.document_id and record.document_id != active_document_id:
+                return None
             result = self._command_manager.undo(scope_key=scope_key)
             if result is not None and result.success:
                 network = getattr(self._command_manager.context, "network", None)
@@ -5808,7 +5817,11 @@ class Application:
                     return None
                 raise
             records = self._command_manager.redo_commands(scope_key=scope_key)
-            command = records[-1].command if records else None
+            record = records[-1] if records else None
+            command = record.command if record is not None else None
+            active_document_id = getattr(self.presentation, "document_id", None) if self.presentation is not None else None
+            if record is not None and record.document_id and record.document_id != active_document_id:
+                return None
             result = self._command_manager.redo(scope_key=scope_key)
             if result is not None and result.success and command is not None:
                 network = getattr(self._command_manager.context, "network", None)
@@ -5862,11 +5875,30 @@ class Application:
         except RuntimeError:
             return False
 
+    def _can_project_history(self, *, redo: bool) -> bool:
+        scope_key = self._history_scope_key("project")
+        records = (
+            self._command_manager.redo_commands(scope_key=scope_key)
+            if redo
+            else self._command_manager.undo_commands(scope_key=scope_key)
+        )
+        if not records:
+            return False
+        owner_document_id = records[-1].document_id
+        active_document_id = getattr(self.presentation, "document_id", None) if self.presentation is not None else None
+        if owner_document_id and owner_document_id != active_document_id:
+            return False
+        return (
+            self._command_manager.can_redo(scope_key=scope_key)
+            if redo
+            else self._command_manager.can_undo(scope_key=scope_key)
+        )
+
     def can_undo_project(self) -> bool:
-        return self._command_manager.can_undo(scope_key=self._history_scope_key("project"))
+        return self._can_project_history(redo=False)
 
     def can_redo_project(self) -> bool:
-        return self._command_manager.can_redo(scope_key=self._history_scope_key("project"))
+        return self._can_project_history(redo=True)
 
     def undo_count(self) -> int:
         try:
