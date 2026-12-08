@@ -837,12 +837,15 @@ class ProjectWorkspaceApplicationAdapter:
         previous_collection_dirty = self._document_collection_dirty
         try:
             self._lifecycle.remove_document(document_id)
-            self._application.remove_draft_document(document_id)
             active = self._lifecycle.document
             if active is not None:
                 self._application.activate_presentation(active)
                 if self._presentation_activation_bridge is not None:
                     self._presentation_activation_bridge(active)
+            # Purge the closed document's draft and inverse-history closures
+            # only after the replacement presentation has activated. If
+            # activation fails, rollback must retain the document's history.
+            self._application.remove_draft_document(document_id)
             self._document_collection_dirty = True
             self._publish("close_document", self._lifecycle.state, self._lifecycle.project.project_id)
             return self._lifecycle.state
