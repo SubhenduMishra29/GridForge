@@ -13490,3 +13490,9 @@ Verification:
 - The benchmark has NOT been executed. No performance numbers are claimed. Focused tests, imports, compilation, CI and GUI runtime acceptance have not been executed.
 - Keep #834 OPEN until the benchmark is run on representative hardware and results are recorded, and independent profiling covers rendering synchronization, auto-routing, Qt hit testing and painting.
 ======================================================================
+
+2026-12-08 | Issue #839 | Protection measurement phase/vector isolation
+- core/measurement/measurement_generation.py: added complex PT/CVT post-fault secondary-voltage phasor conversion while preserving the existing magnitude-returning API for legacy consumers; unsupported non-zero PT phase-displacement compensation fails closed; CVT NORMAL/REVERSED polarity is explicit.
+- core/measurement/protection_scenario_measurement.py: scenario samples now retain the complex secondary phasor, apply channel scale/polarity once, preserve engineering units and vector provenance, and include phase/polarity in the reference-basis identity.
+- tests/core/measurement/test_protection_scenario_voltage.py: updated regression expectations for AB positive-sequence phasor angle and channel scaling/polarity.
+- Verification boundary: source/diff review only; tests, imports, numerical scenario, Qt, CI and field calibration acceptance not run. Live ANSI 67 sealed-snapshot acquisition integration and ProtectionInspector configuration contract remain separate outstanding work.
