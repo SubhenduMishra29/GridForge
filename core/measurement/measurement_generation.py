@@ -120,10 +120,17 @@ class MeasurementGeneration:
                 "the positive-sequence Power Flow contract does not provide a physical neutral potential."
             )
         phase = str(getattr(getattr(channel, "phase", None), "value", getattr(channel, "phase", ""))).strip().upper()
-        expected = f"{association.primary_a_conductor_role}{association.primary_b_conductor_role}"
-        if phase != expected:
+        expected = {
+            frozenset(("A", "B")): "AB",
+            frozenset(("B", "C")): "BC",
+            frozenset(("C", "A")): "CA",
+        }.get(frozenset((
+            association.primary_a_conductor_role,
+            association.primary_b_conductor_role,
+        )))
+        if expected is None or phase != expected:
             raise UnsupportedMeasurementQuantity(
-                f"Voltage channel phase {phase!r} does not match the authoritative PT/CVT primary pair {expected!r}."
+                f"Voltage channel phase {phase!r} does not match the canonical PT/CVT primary pair {expected!r}."
             )
         if getattr(channel, "unit", None) not in {"V", "kV"}:
             raise UnsupportedMeasurementQuantity("PT/CVT voltage channel unit must be 'V' or 'kV'.")
