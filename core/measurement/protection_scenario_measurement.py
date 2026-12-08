@@ -274,7 +274,13 @@ class ProtectionScenarioMeasurementAdapter:
             network=network,
             update_channel=False,
         )
-        value = secondary_voltage_v if channel.unit == "V" else secondary_voltage_v / 1000.0
+        unit_key = str(channel.unit).strip().upper()
+        if unit_key not in {"V", "KV"}:
+            raise ValueError(
+                f"PT/CVT voltage channel unit must be V or kV; received {channel.unit!r}."
+            )
+        output_unit = "V" if unit_key == "V" else "kV"
+        value = secondary_voltage_v if unit_key == "V" else secondary_voltage_v / 1000.0
         ordered_primary_phases = (
             f"{association.primary_a_conductor_role}-{association.primary_b_conductor_role}"
         )
@@ -304,7 +310,7 @@ class ProtectionScenarioMeasurementAdapter:
             "secondary_b_terminal": str(association.secondary_b_terminal_reference),
             "instrument_ratio": ratio,
             "secondary_voltage_v": secondary_voltage_v,
-            "secondary_voltage_unit": channel.unit,
+            "secondary_voltage_unit": output_unit,
             "voltage_base_a_kv": result.provenance.get("bus_voltage_bases_kv", {}).get(
                 association.primary_a_network_endpoint.bus_reference.object_id
             ),
@@ -312,7 +318,7 @@ class ProtectionScenarioMeasurementAdapter:
                 association.primary_b_network_endpoint.bus_reference.object_id
             ),
         }
-        basis_id = f"PT_CVT_SECONDARY_{channel.unit}:{instrument.id}:{channel.id}:{ratio:.12g}"
+        basis_id = f"PT_CVT_SECONDARY_{output_unit}:{instrument.id}:{channel.id}:{ratio:.12g}"
         return ProtectionScenarioMeasurementSample(
             scenario_id=scenario_id,
             binding_id=binding.binding_id,
@@ -323,7 +329,7 @@ class ProtectionScenarioMeasurementAdapter:
             quantity_key=binding.result_quantity,
             phase_or_sequence=phase_designation,
             value=value,
-            unit=channel.unit,
+            unit=output_unit,
             reference_basis_id=basis_id,
             provenance=provenance,
         )
