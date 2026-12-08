@@ -13136,7 +13136,8 @@ Issue: #763
 Correction:
 - UIUpdateBoundary now records bounded Application-event ingress, queued
   delivery, pending backlog, event-type counts, five-second arrival/delivery
-  rates, publisher/delivery thread IDs, queue wait and UI dispatch durations.
+  rates (bounded 100-ms buckets), publisher/delivery thread IDs, queue wait
+  and UI dispatch durations.
 - The queued Qt bridge transports a small immutable envelope containing the
   event, enqueue timestamp and publisher thread ID; it does not retain Qt
   events or alter event order.
