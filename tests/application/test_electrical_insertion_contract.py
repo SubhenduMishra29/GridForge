@@ -486,3 +486,118 @@ def test_switching_creation_validation_rejects_duplicate_normalized_pole_roles()
             equipment_id="BRK-DUPLICATE",
             parameters={"phase_domain_pole_states": {"A": True, "a": False}},
         )
+
+
+
+@pytest.mark.parametrize(
+    "equipment_type,equipment_id,creation_parameters,terminal_roles",
+    (
+        (
+            "potential_transformer",
+            "PT-SHUNT-PRESERVE",
+            {"primary_voltage_kv": 11.0, "secondary_voltage_v": 110.0},
+            ("primary_a", "primary_b"),
+        ),
+        (
+            "cvt",
+            "CVT-SHUNT-PRESERVE",
+            {
+                "rated_primary_voltage_kv": 33.0,
+                "rated_secondary_voltage_v": 110.0,
+                "frequency_hz": 50.0,
+                "polarity": "NORMAL",
+            },
+            ("H1", "H2"),
+        ),
+    ),
+)
+def test_pt_cvt_shunt_service_preserves_original_wire_and_adds_two_primary_leads(
+    monkeypatch, equipment_type, equipment_id, creation_parameters, terminal_roles
+):
+    from core.application.services import electrical_insertion_service as module
+
+    endpoint_a = EndpointReference.bus("BUS-1", "attachment-0")
+    endpoint_b = EndpointReference.bus("BUS-2", "attachment-0")
+    resolved = {endpoint_a: object(), endpoint_b: object()}
+
+    monkeypatch.setattr(
+        module.EndpointResolver,
+        "resolve",
+        staticmethod(lambda context, reference: resolved[reference]),
+    )
+
+    class _PhaseGraph:
+        def require_unique_topology_node(self, reference, *, conductor_role):
+            return None
+
+    class _Connectivity:
+        def __init__(self):
+            self.ids = {"original-simple-wire"}
+
+        def contains(self, connection_id):
+            return connection_id in self.ids
+
+        def validate(self, network):
+            return None
+
+    class _Network:
+        def __init__(self):
+            self.connectivity = _Connectivity()
+            self.equipment = None
+
+        def build_phase_domain_conductor_snapshot(self):
+            return _PhaseGraph()
+
+        def get_by_identity(self, equipment_id):
+            assert self.equipment is not None
+            assert self.equipment.id == equipment_id
+            return self.equipment
+
+        def validate(self):
+            return None
+
+    network = _Network()
+    context = SimpleNamespace(network=network)
+
+    def execute_child(child, transaction):
+        child_type = type(child).__name__
+        if child_type == "CreatePTCommand":
+            references = (child.payload["primary_a"], child.payload["primary_b"])
+        elif child_type == "CreateCapacitiveVoltageTransformerCommand":
+            references = (child.payload["h1_endpoint"], child.payload["h2_endpoint"])
+        elif child_type == "CreateSimpleWireConnectionCommand":
+            network.connectivity.ids.add(child.payload["connection_id"])
+            return SimpleNamespace(success=True, value=object(), message="", metadata={})
+        else:
+            raise AssertionError(f"Unexpected shunt child command: {child_type}")
+        network.equipment = SimpleNamespace(
+            id=equipment_id,
+            terminals=tuple(
+                SimpleNamespace(role=role, endpoint=resolved[reference])
+                for role, reference in zip(terminal_roles, references)
+            ),
+        )
+        return SimpleNamespace(
+            success=True, value=network.equipment, message="", metadata={}
+        )
+
+    service = ElectricalInsertionService(command_executor=execute_child)
+    command = _shunt_command(
+        equipment_type=equipment_type,
+        equipment_id=equipment_id,
+        primary_endpoint_a=endpoint_a,
+        primary_endpoint_b=endpoint_b,
+        creation_parameters=creation_parameters,
+    )
+
+    result = service.attach_voltage_instrument_shunt(
+        command, context, Transaction()
+    )
+
+    assert result.success
+    assert network.connectivity.ids.issuperset(
+        {"original-simple-wire"}
+    )
+    added_primary_connections = network.connectivity.ids - {"original-simple-wire"}
+    assert len(added_primary_connections) == 2
+    assert network.equipment.id == equipment_id
