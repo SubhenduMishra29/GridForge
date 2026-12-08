@@ -13874,3 +13874,6 @@ Boundaries:
 - Added regression source for renderer conflict styling, preview identity extraction, and dialog decision/read-only behavior.
 - This is a presentation component and rendering API slice only. The shell-level branch selector/open action and end-to-end binding of an active archive preview to the dialog and comparison viewport remain outstanding.
 - Verification not executed: tests, imports, Qt startup, GUI interaction, project package round-trip, and CI remain outstanding.
+
+
+- Finalized conflict highlighting contracts with deterministic sorted entity IDs, strict rejection of malformed IDs, exact per-conflict selection callbacks, and a shared #E65100 deep-orange token for both conflict list entries and SLD graphics state.
