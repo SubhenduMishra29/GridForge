@@ -3398,9 +3398,8 @@ class Application:
 
     def _purge_retired_project_history(self, context: ProjectContext | None, generation: int) -> None:
         """Release history closures only after a project activation transition commits."""
-        if context is None:
-            return
-        self._command_manager.purge_project_history(context.project_id, generation)
+        project_id = context.project_id if context is not None else "legacy"
+        self._command_manager.purge_project_history(project_id, generation)
 
     def new_project(self, name: str = "Untitled Project", *, project_id: str | None = None,
                     decision: ProjectTransitionDecision | str | None = None) -> ProjectContext:
