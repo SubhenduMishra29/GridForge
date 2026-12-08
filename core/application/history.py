@@ -489,6 +489,32 @@ class CommandHistory:
         self._undo_stack[:] = [record for record in self._undo_stack if record.scope_key != scope_key]
         self._redo_stack[:] = [record for record in self._redo_stack if record.scope_key != scope_key]
 
+    def purge_document(
+        self,
+        project_id: str,
+        activation_generation: int,
+        document_id: str,
+    ) -> None:
+        """Release all history owned by a closed document, including mixed project records."""
+        if not isinstance(document_id, str) or not document_id.strip():
+            raise ValueError("document_id must be a non-empty string.")
+        self._undo_stack[:] = [
+            record for record in self._undo_stack
+            if not (
+                record.project_id == project_id
+                and record.activation_generation == activation_generation
+                and record.document_id == document_id
+            )
+        ]
+        self._redo_stack[:] = [
+            record for record in self._redo_stack
+            if not (
+                record.project_id == project_id
+                and record.activation_generation == activation_generation
+                and record.document_id == document_id
+            )
+        ]
+
     def reset(self) -> None:
         """
         Reset all history.
