@@ -1,3 +1,21 @@
+GridForge V2 — PT/CVT protection voltage unit normalization
+Date: 2026-12-08
+Issue: #774 / #1384
+
+- Protection input contracts now accept configured PT/CVT voltage channels in V
+  or kV while retaining volts as the canonical internal relay-input unit.
+- Added one shared normalization function for live MeasurementChannel samples
+  and detached Protection Study scenario samples; kV is converted to V before
+  channel scale/polarity and relay input validation.
+- Live sample coherence checks continue comparing the original raw channel
+  value, while immutable evaluation snapshots carry the normalized value.
+- Added regression source for V/kV equivalence, current-unit preservation and
+  rejection of unsupported unit combinations.
+- Tests, ProtectionRuntime execution and GUI/project lifecycle acceptance not
+  run; no CI triggered.
+
+======================================================================
+
 GridForge V2 — PT/CVT explicit Bus attachment snapping
 Date: 2026-12-08
 Issue: #1384
