@@ -853,6 +853,24 @@ def validate_canonical_sld(data: Mapping[str, Any], *, project_id: str | None = 
             _sld_number(point[1], "route point y", context)
 
 
+class _ProjectSchema11To12(ProjectMigration):
+    """Introduce the optional, integrity-checked project history metadata field."""
+
+    source_schema = 11
+    target_schema = 12
+
+    def migrate(self, data: Mapping[str, Any]) -> Mapping[str, Any]:
+        result = deepcopy(dict(data))
+        if result.get("schema") != self.source_schema:
+            raise ProjectMigrationError("Project schema 11-to-12 received a non-schema-11 payload.")
+        if "history" in result:
+            raise ProjectMigrationError(
+                "Project schema 11 cannot contain schema-12 history metadata."
+            )
+        result["schema"] = self.target_schema
+        return result
+
+
 class PresentationCollectionMigrationError(ProjectMigrationError):
     """Raised when the persisted presentation collection cannot be migrated."""
 
@@ -874,6 +892,7 @@ class ProjectPersistenceMigration:
         8: _ProjectSchema8To9(),
         9: _ProjectSchema9To10(),
         10: _ProjectSchema10To11(),
+        11: _ProjectSchema11To12(),
     }
     _sld_steps: dict[int, SLDMigration] = {1: _SLDSchema1To2(), 2: _SLDSchema2To3(), 3: _SLDSchema3To4()}
 
