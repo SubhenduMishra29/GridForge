@@ -17,6 +17,7 @@ from typing import Any, Mapping
 from uuid import UUID, uuid4
 
 from core.control.context import ControlExecutionContext
+from .instrumentation import ProjectInstrumentationCollection
 from core.control.decision import ControlActionType, ControlDecision
 from core.control.engine import ControlEngine
 from core.model import EndpointReference, Terminal
@@ -81,6 +82,7 @@ from .services.measurement_channel_service import MeasurementChannelService
 from .services.instrumentation_wiring_service import InstrumentationWiringService
 from .instrumentation_wiring_endpoint_resolver import resolve_signal_endpoint_bindings
 from .services.temperature_instrument_service import TemperatureInstrumentService
+from .services.project_instrumentation_service import ProjectInstrumentationService
 from .protection_dependency import build_protection_dependency_registry
 from .protection_execution import (
     ProtectionExecutionResult,
@@ -131,7 +133,8 @@ class Application:
                  control_signal_mapping: ControlSignalMapping | None = None,
                  protection_execution_audit_store: ProtectionExecutionAuditStore | None = None,
                  instrumentation_wiring_service: InstrumentationWiringService | None = None,
-                 temperature_instrument_service: TemperatureInstrumentService | None = None) -> None:
+                 temperature_instrument_service: TemperatureInstrumentService | None = None,
+                 project_instrumentation_service: ProjectInstrumentationService | None = None) -> None:
         if not isinstance(command_manager, CommandManager): raise TypeError("Application command_manager must be a CommandManager.")
         if read_service is not None and not isinstance(read_service, ReadService): raise TypeError("Application read_service must implement ReadService.")
         if control_signal_mapping is not None and not isinstance(control_signal_mapping, ControlSignalMapping): raise TypeError("Application control_signal_mapping must be a ControlSignalMapping or None.")
@@ -167,6 +170,9 @@ class Application:
             self._validate_control_signal_mapping(control_signal_mapping, control_service.configuration)
         self._instrumentation_wiring_service = instrumentation_wiring_service
         self._temperature_instrument_service = temperature_instrument_service
+        if project_instrumentation_service is not None and not isinstance(project_instrumentation_service, ProjectInstrumentationService):
+            raise TypeError("project_instrumentation_service must be a ProjectInstrumentationService or None.")
+        self._project_instrumentation_service = project_instrumentation_service
         self._measurement_channel_service = measurement_channel_service
         self._measurement_channel_read_service = (
             MeasurementChannelReadService(measurement_channel_service)
@@ -183,6 +189,7 @@ class Application:
         self._workspace_dirty_provider: Callable[[], bool] | None = None
         self._draft_network: Any | None = None
         self._draft_network_collection: DraftNetworkCollection | None = None
+        self._project_instrumentation: ProjectInstrumentationCollection | None = None
         self._execution_lock = RLock()
         self._commit_executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="gridforge-network-commit")
         self._commit_state_lock = RLock()
@@ -235,6 +242,17 @@ class Application:
     def terminal_roles_by_type(self) -> Mapping[str, tuple[str, ...]]:
         """Return the immutable Core-derived terminal-role contract."""
         return self.TERMINAL_ROLES_BY_TYPE
+
+    @property
+    def project_instrumentation_service(self) -> ProjectInstrumentationService | None:
+        """Return the Application-owned project instrumentation command service."""
+        return self._project_instrumentation_service
+
+    @property
+    def project_instrumentation(self) -> ProjectInstrumentationCollection | None:
+        """Return the immutable physical-instrument collection for the active project."""
+        service = self._project_instrumentation_service
+        return service.collection if service is not None and service.project_id is not None else self._project_instrumentation
 
     @property
     def integrity_state(self) -> str:
@@ -6139,6 +6157,15 @@ class Application:
             wiring = self.read_instrumentation_wiring()
             resolutions = self.resolve_instrumentation_signal_endpoints()
             return build_instrumentation_wiring_schedules(wiring, resolutions)
+
+    def export_instrumentation_wiring_schedules(self) -> dict[str, str]:
+        """Export detached active-project instrumentation schedules as CSV documents."""
+        from core.application.instrumentation_wiring_schedule_export import (
+            export_instrumentation_wiring_schedules,
+        )
+
+        schedules = self.read_instrumentation_wiring_schedules()
+        return export_instrumentation_wiring_schedules(schedules)
 
     def resolve_instrumentation_signal_endpoints(self) -> tuple[SignalEndpointResolutionReadModel, ...]:
         """Resolve persisted wiring endpoints against one active project snapshot.
