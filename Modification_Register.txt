@@ -13527,3 +13527,23 @@ Verification:
 - The benchmark has NOT been executed. No performance numbers are claimed. Focused tests, imports, compilation, CI and GUI runtime acceptance have not been executed.
 - Keep #834 OPEN until the benchmark is run on representative hardware and results are recorded, and independent profiling covers rendering synchronization, auto-routing, Qt hit testing and painting.
 ======================================================================
+
+
+GridForge V2 — Authenticated shared acquisition-frame identity for live ANSI 67
+Date: 2026-12-08
+Issue: #839
+Branch: fix/839-authenticated-acquisition-frame
+
+Correction:
+- Added an optional canonical acquisition_frame_id to MeasurementSampleAttestation. The existing source-verifier contract receives the complete immutable attestation; deployments must include this field in the signed/authenticated envelope.
+- MeasurementChannel retains acquisition_frame_id as protected sample state; MeasurementChannelService publishes it only after successful source verification and clears it when a new sample omits the frame.
+- ProtectionRuntime refuses live ANSI 67 snapshot issuance unless current and voltage channels carry the same non-empty acquisition_frame_id, in addition to matching timestamp, timestamp domain, and stable sample sequences.
+- The opaque directional snapshot seals that shared frame identity. DirectionalRelay rechecks it against both bound channels immediately before evaluation.
+- Existing non-directional measurement producers remain compatible because the field is optional at ingress; ANSI 67 live execution fails closed when the shared frame is absent.
+
+Limitations:
+- This binds current and voltage samples to one producer-attested acquisition frame; it does not prove physical simultaneity unless the configured producer/trust adapter authenticates the frame semantics.
+- Separate CT and PT/CVT reference-basis attestation, instrument ratio/polarity/terminal revalidation, Protection Inspector UI round-trip, numerical directional acceptance, and GUI/runtime validation remain outstanding.
+
+Verification:
+- Static source readback only. No tests, imports, compilation, CI, numerical simulation, Qt/GUI, hardware, or field-calibration checks were run.
