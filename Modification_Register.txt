@@ -12778,6 +12778,8 @@ Ported correction:
 - Closing an SLD document purges its scoped undo/redo records and captured
   inverse closures.
 - Application and Controller expose explicit project-scoped Undo/Redo APIs.
+- The Edit menu routes separate Undo Project Change and Redo Project Change
+  actions through the canonical action catalog, UIActionRouter and Controller.
 
 Additional fail-closed correction:
 - An absent active SLD document no longer aliases ordinary document-scoped
