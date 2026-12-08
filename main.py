@@ -148,7 +148,7 @@ def _cleanup_startup_failure(resources: dict[str, object]) -> None:
             _invoke_cleanup(workspace_controller.close, errors, context="WorkspaceController.close")
     application = resources.get("application")
     if isinstance(application, Application):
-        _invoke_cleanup(application.shutdown_studies, errors, context="Application.shutdown_studies")
+        _invoke_cleanup(application.shutdown, errors, context="Application.shutdown")
     motor_dynamics_dashboard = resources.get("motor_dynamics_dashboard")
     if isinstance(motor_dynamics_dashboard, MotorTelemetryDashboardWidget):
         _invoke_cleanup(motor_dynamics_dashboard.close, errors, context="MotorTelemetryDashboardWidget.close")
@@ -186,7 +186,7 @@ def _shutdown_components(*, ui_lifecycle: UILifecycle, workspace_controller: Wor
     if not ui_lifecycle.closed:
         _invoke_cleanup(workspace_controller.close, errors, context="WorkspaceController.close")
     if application is not None:
-        _invoke_cleanup(application.shutdown_studies, errors, context="Application.shutdown_studies")
+        _invoke_cleanup(application.shutdown, errors, context="Application.shutdown")
     # UI subscribers are closed before their headless engineering publishers.
     if motor_dynamics_dashboard is not None:
         _invoke_cleanup(motor_dynamics_dashboard.close, errors, context="MotorTelemetryDashboardWidget.close")
