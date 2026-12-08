@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import os
+from types import SimpleNamespace
 
 import pytest
 
 from ui.core.qt import QApplication, QGraphicsScene, QPointF
 from ui.core.snap_system import SnapSystem
+from ui.plugins.canvas_plugin import CanvasPlugin
 from ui.items.bus_item import BusItem
 
 
@@ -66,6 +68,10 @@ def test_snap_metrics_report_uniform_grid_candidate_reduction_and_latency(qapp):
         snapshot = snap.last_snap_metrics
         assert snapshot["registered_item_count"] == 2
         assert snapshot["latency"]["count"] == 1
+
+        plugin = CanvasPlugin()
+        plugin._composition = SimpleNamespace(snap_system=snap)
+        assert plugin.sld_performance_metrics["snap"] == snapshot
     finally:
         snap.dispose()
         scene.clear()
