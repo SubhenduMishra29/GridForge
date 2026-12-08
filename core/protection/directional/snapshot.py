@@ -25,6 +25,12 @@ class _AuthoritativeDirectionalSnapshot:
     voltage_channel_identity: int
     current_channel_identity: int
     sample_timestamp: float
+    sample_timestamp_domain: str
+    current_phase: str
+    voltage_phase_pair: str
+    characteristic: str
+    forward_angle_deg: float
+    operating_tolerance_deg: float
     voltage_sample_sequence: Any
     current_sample_sequence: Any
     project_id: str
