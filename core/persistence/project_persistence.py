@@ -342,7 +342,8 @@ class ProjectPersistenceService:
              configuration_reviews: Sequence[ConfigurationReviewRecord] = (),
              acquisition_profiles: Sequence[Mapping[str, Any]] = (),
              project_history: ProjectHistoryRecord | None = None,
-             project_history_archive: ProjectHistoryArchive | None = None) -> ProjectHistoryArchive:
+             project_history_archive: ProjectHistoryArchive | None = None,
+             history_parent_revision_ids: tuple[str, ...] | None = None) -> ProjectHistoryArchive:
         if path is None:
             path = presentation
             presentation = None
@@ -453,6 +454,14 @@ class ProjectPersistenceService:
             if project_history_archive.project_id != context.project_id:
                 raise ProjectPersistenceError("Project history archive identity does not match the project being saved.")
 
+        if history_parent_revision_ids is not None:
+            if not isinstance(history_parent_revision_ids, tuple) or not history_parent_revision_ids:
+                raise TypeError("history_parent_revision_ids must be a non-empty tuple or None.")
+            if any(not isinstance(item, str) or not item.strip() for item in history_parent_revision_ids):
+                raise ValueError("history parent revision IDs must be non-empty strings.")
+            if len(set(history_parent_revision_ids)) != len(history_parent_revision_ids):
+                raise ValueError("history_parent_revision_ids cannot contain duplicates.")
+
         previous_history: ProjectHistoryRecord | None = None
         history_archive_base = project_history_archive
         if target.is_dir() and project_path(target).is_file():
@@ -519,9 +528,17 @@ class ProjectPersistenceService:
             history_archive_base = None
 
         parent_revision_ids = (
-            (history_archive_base.head_revision_id,) if history_archive_base is not None
-            else ((previous_history.revision_id,) if previous_history is not None else ())
+            history_parent_revision_ids
+            if history_parent_revision_ids is not None
+            else (
+                (history_archive_base.head_revision_id,) if history_archive_base is not None
+                else ((previous_history.revision_id,) if previous_history is not None else ())
+            )
         )
+        if history_parent_revision_ids is not None and history_archive_base is None:
+            raise ProjectPersistenceError(
+                "A multi-parent revision requires a complete project history archive."
+            )
         parent = target.parent
         parent.mkdir(parents=True, exist_ok=True)
         try:
