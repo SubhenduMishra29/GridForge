@@ -3895,6 +3895,21 @@ class Application:
         """Shut down the Application-owned StudyService scheduler."""
         self._study_service.shutdown(wait=wait)
 
+    def shutdown(self, *, wait: bool = True) -> None:
+        """Release all Application-owned background execution resources.
+
+        Study scheduling and DraftNetwork commit execution have independent
+        executors. Always shut down the commit executor even if StudyService
+        shutdown reports an error.
+        """
+        try:
+            self.shutdown_studies(wait=wait)
+        finally:
+            self._commit_executor.shutdown(
+                wait=wait,
+                cancel_futures=not wait,
+            )
+
     def cancel_study(self, study_id, *, project_id: str, activation_generation: int) -> bool:
         return self._study_service.cancel(study_id, project_id=project_id, activation_generation=activation_generation)
 
@@ -4623,7 +4638,10 @@ class Application:
                         else None
                     )
                     draft_rotation = (
-                        draft_presentation.get("orientation")
+                        draft_presentation.get(
+                            "rotation",
+                            draft_presentation.get("orientation"),
+                        )
                         if symbol_presentation is None and isinstance(draft_presentation, Mapping)
                         else None
                     )
@@ -5497,6 +5515,44 @@ class Application:
             if draft is None:
                 return None
             return deepcopy(draft.to_dict())
+
+    def read_draft_validation_diagnostics(
+        self,
+        document_id: str | None = None,
+    ) -> tuple[Any, ...]:
+        """Return immutable, document-scoped DraftNetwork diagnostics for fast UI preflight.
+
+        This read path and CommitNetworkHandler share the same DraftNetwork
+        diagnostic contract. Core-network-dependent checks remain authoritative
+        in the commit handler and may add further diagnostics at commit time.
+        """
+        with self._execution_lock:
+            active = self.presentation
+            active_id = getattr(active, "document_id", None) if active is not None else None
+            if document_id is not None and document_id != active_id:
+                raise RuntimeError(
+                    f"Draft diagnostics target SLD document {document_id!r}, "
+                    f"but active document is {active_id!r}."
+                )
+            draft = (
+                self._draft_network_collection.get(active_id)
+                if self._draft_network_collection is not None and active_id
+                else self._draft_network
+            )
+            if draft is None:
+                return ()
+            snapshot = DraftNetwork.from_dict(
+                draft.to_dict(),
+                project_id=draft.project_id,
+                activation_generation=draft.activation_generation,
+                revision=draft.revision,
+                snapshot_id=draft.snapshot_id,
+            )
+            return (
+                *snapshot.validation_diagnostics(document_id=active_id),
+                *snapshot.required_connection_diagnostics(document_id=active_id),
+            )
+
 
     def execute(self, command: Command) -> ApplicationResult:
         if not isinstance(command, Command):
@@ -6471,7 +6527,7 @@ class Application:
         if command.command_type in {
             "draft.add_equipment", "draft.update_equipment", "draft.remove_equipment",
             "draft.add_connection", "draft.create_connection", "draft.remove_connection",
-            "draft.paste_selection",
+            "draft.reconnect_connection", "draft.paste_selection",
         }:
             self._event_bus.publish(DraftChanged(
                 operation=operation,
