@@ -12416,3 +12416,26 @@ Verification:
 - Static execution, imports, tests, CI and Qt startup were not run.
 - Local Windows runtime acceptance remains required.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Startup verifier resource-complete teardown
+Date: 2026-12-08
+Repository: SubhenduMishra29/GridForge
+
+Correction:
+- The deterministic startup verifier now reads MainWindow's canonical
+  _gridforge_resources registry in its finally block.
+- It passes the composed Application, ControlWorkspace and
+  ProtectionWorkspace to the same shutdown routine used by production main().
+- Plugin host and Motor Dynamics dashboard resolution now uses the canonical
+  registry as a fallback to compatibility attributes.
+- This closes the verifier-only teardown gap: Application study workers and
+  workspace-owned event subscriptions are disposed after composition checks,
+  including when a startup assertion fails.
+
+Verification boundary:
+- Source diff prepared from authoritative main and statically reviewed.
+- No tests, imports, verify_startup.py, CI or Qt runtime were executed.
+- Local Windows startup and shutdown acceptance remain pending.
+======================================================================
