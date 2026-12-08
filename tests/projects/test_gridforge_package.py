@@ -11,6 +11,8 @@ from core.network.network import Network
 from core.persistence.project_persistence import ProjectPersistenceError, ProjectPersistenceService
 from core.persistence.migration import AmbiguousElectricalDataError, LegacyElectricalDataMigration
 from core.persistence.project_history import ProjectHistoryArchive
+from core.application.project_merge import ProjectMergeComparison
+from core.application.project_merge_validation import ProjectMergeCandidateValidator
 
 
 def test_project_round_trip_preserves_transformer_basis_and_identity(tmp_path):
@@ -161,3 +163,28 @@ def test_project_package_persists_full_revision_snapshots_and_branch_heads(tmp_p
     }
     assert set(restored.head.parent_revision_ids) == {baseline_revision_id, incoming_revision_id}
     assert restored.snapshot_for(baseline_revision_id)["project"]["name"] == "Baseline branch"
+
+
+def test_resolved_merge_candidate_passes_detached_persistence_and_core_validation(tmp_path):
+    service = ProjectPersistenceService()
+    path = tmp_path / "merge-validation.gridforge"
+    context = ProjectContext("PROJECT-MERGE-VALIDATION", "Merge Validation", None)
+    service.save(context, Network(), path=path)
+    archive = service.load(path).project_history_archive
+    assert archive is not None
+    canonical_snapshot = archive.snapshot_for(archive.head_revision_id)
+
+    preview = ProjectMergeComparison.compare(
+        canonical_snapshot,
+        canonical_snapshot,
+        canonical_snapshot,
+    )
+    assert preview.ready
+    resolved = ProjectMergeComparison.resolve(preview, ())
+    validated = ProjectMergeCandidateValidator.validate(resolved)
+
+    assert validated.project_id == context.project_id
+    assert validated.snapshot["schema"] == resolved.schema_version
+    assert validated.network.validate()
+    with pytest.raises(TypeError):
+        validated.snapshot["project"]["name"] = "Mutated"
