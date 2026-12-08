@@ -211,10 +211,27 @@ def test_wiring_inventory_rejects_matching_isolated_duplicate_even_when_active_c
 def test_live_voltage_sample_validation_rechecks_physical_secondary_inventory(monkeypatch):
     from core.application.services import measurement_channel_service as module
 
+    from core.model.endpoint_reference import EndpointReference, EquipmentType
+
     channel = _channel()
     source = channel.source
+    channel.source_terminal = EndpointReference.terminal(
+        equipment_type=EquipmentType.PT,
+        equipment_id="VT-1",
+        terminal_role="secondary_a",
+    )
+    channel.secondary_terminal = EndpointReference.terminal(
+        equipment_type=EquipmentType.PT,
+        equipment_id="VT-1",
+        terminal_role="secondary_b",
+    )
     service = MeasurementChannelService()
-    service._network = SimpleNamespace(get_by_identity=lambda source_id: source)
+
+    class _FakeNetwork:
+        def get_by_identity(self, source_id):
+            return source if source_id == "VT-1" else None
+
+    service._network = _FakeNetwork()
     service.bind_instrumentation_wiring_provider(
         lambda: SimpleNamespace(voltage_transformer_secondary_circuits=())
     )
@@ -227,9 +244,11 @@ def test_live_voltage_sample_validation_rechecks_physical_secondary_inventory(mo
             assert resolved_source is source
             return SimpleNamespace(in_service=True)
 
+    monkeypatch.setattr(module, "Network", _FakeNetwork)
     monkeypatch.setattr(
         module, "VoltageInstrumentMeasurementAssociationResolver", _AssociationResolver
     )
+    monkeypatch.setattr(module, "_validate_voltage_phase_binding", lambda association, phase: None)
 
     with pytest.raises(PermissionError, match="requires exactly one physical secondary circuit"):
         service._validate_live_voltage_source(channel)
