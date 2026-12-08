@@ -12635,3 +12635,38 @@ Verification boundary:
 - Local Windows startup/recovery acceptance remains pending.
 ======================================================================
 
+
+
+======================================================================
+GridForge V2 — Post-placement rotation for DraftNetwork equipment
+Date: 2026-12-08
+Issue: #1484
+Repository: SubhenduMishra29/GridForge
+
+Correction:
+- GraphicsView resolves exactly one selected DraftNetwork equipment identity
+  against the active document's Application DraftNetwork snapshot and its
+  registered scene item. Stale, cross-document and unresolved selections fail
+  closed.
+- Q/E and visible contextual clockwise/counter-clockwise controls update
+  DraftEquipment.presentation through UpdateDraftEquipmentCommand.
+- Rotation is normalized in 90-degree increments and rejects invalid or
+  non-finite current orientation values.
+- Draft equipment contextual controls expose rotation only; mirror and
+  annotation actions remain unavailable, and mixed Core + Draft group
+  transforms are not partially applied.
+- Draft projection remains the source of presentation rotation; no direct
+  QGraphicsItem transform or Core electrical topology mutation is introduced.
+- DraftNetwork commit projection now prefers canonical presentation.rotation
+  and falls back to legacy presentation.orientation, preserving rotation when
+  the draft becomes a committed SLD node.
+- Added focused command-boundary regression source for clockwise/counter-
+  clockwise rotation, wraparound, legacy orientation, non-finite rejection,
+  presentation metadata preservation and Application command failure.
+
+Verification boundary:
+- Source and regression-test changes fetched back from the working branch.
+- No tests, imports, CI, Qt GUI, terminal-anchor runtime, connected-wire route
+  refresh, undo/redo or save/reopen execution was performed.
+- Local Windows engineer acceptance remains pending.
+======================================================================
