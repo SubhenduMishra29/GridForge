@@ -112,3 +112,11 @@ def test_history_rejects_duplicate_and_self_parent_ids():
             parent_revision_ids=("same",),
             snapshot_sha256="0" * 64,
         )
+
+
+def test_history_digest_rejects_non_string_object_keys():
+    project = _project()
+    project["network"][7] = "invalid-key"
+
+    with pytest.raises(ValueError, match="non-string object key"):
+        project_snapshot_digest(project)
