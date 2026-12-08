@@ -3611,7 +3611,16 @@ class Application:
             archive = self.project_lifecycle.project_history_archive
             if archive is None:
                 return ()
-            return tuple(item.record for item in archive.revisions)
+            parented_ids = {
+                parent_id
+                for item in archive.revisions
+                for parent_id in item.record.parent_revision_ids
+            }
+            return tuple(
+                item.record
+                for item in archive.revisions
+                if item.record.revision_id not in parented_ids
+            )
 
     def preview_project_merge(self, baseline_revision_id: str, incoming_revision_id: str):
         """Compare two exact revision heads from the active project's persisted DAG."""
