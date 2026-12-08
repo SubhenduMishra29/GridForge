@@ -29,10 +29,14 @@ def test_sld_performance_metrics_exposes_viewport_property_and_application_refre
     }
     plugin.bind_application_refresh_metrics_provider(lambda: dict(refresh_metrics))
 
+    event_delivery_metrics = {"received_count": 2, "delivered_count": 1, "pending_count": 1}
+    plugin.bind_ui_event_delivery_metrics_provider(lambda: dict(event_delivery_metrics))
+
     metrics = plugin.sld_performance_metrics
 
     assert metrics["viewport"] == viewport_metrics
     assert metrics["application_refresh"] == refresh_metrics
+    assert metrics["ui_event_delivery"] == event_delivery_metrics
 
 
 def test_application_refresh_metrics_provider_must_be_callable():
@@ -40,3 +44,10 @@ def test_application_refresh_metrics_provider_must_be_callable():
 
     with pytest.raises(TypeError):
         plugin.bind_application_refresh_metrics_provider(object())
+
+
+def test_ui_event_delivery_metrics_provider_must_be_callable():
+    plugin = CanvasPlugin()
+
+    with pytest.raises(TypeError):
+        plugin.bind_ui_event_delivery_metrics_provider(object())
