@@ -126,3 +126,18 @@ def test_wiring_inventory_accepts_the_channel_matching_in_service_circuit():
     service.validate_instrumentation_wiring_inventory(
         SimpleNamespace(voltage_transformer_secondary_circuits=(_circuit(),))
     )
+
+
+def test_wiring_inventory_rejects_reversed_secondary_polarity_pair():
+    service = MeasurementChannelService()
+    channel = _channel()
+    service._channels = {channel.id: channel}
+    reversed_circuit = _circuit(
+        first_role="secondary_b",
+        second_role="secondary_a",
+    )
+
+    with pytest.raises(ValueError, match="Cannot remove, isolate or change"):
+        service.validate_instrumentation_wiring_inventory(
+            SimpleNamespace(voltage_transformer_secondary_circuits=(reversed_circuit,))
+        )
