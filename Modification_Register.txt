@@ -13724,3 +13724,11 @@ Boundaries:
 - No tests, imports, runtime, package round-trip, or CI were executed.
   #835 remains open.
 ======================================================================
+
+Additional Save As ancestry correction:
+- Explicit history_parent_revision_ids now propagate through
+  Application.save_project_as(), _save_project_scoped_locked(), and
+  ProjectLifecycleService.save_project_as() to persistence.
+- Added regression source asserting a two-parent revision can be written to
+  a new package path through the public Application Save As facade.
+- No tests or runtime were executed.
