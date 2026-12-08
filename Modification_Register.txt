@@ -13126,3 +13126,33 @@ Verification boundary:
 - Issue #774 remains OPEN pending runtime validation of breaker/disconnector
   insertion, pole operation, save/reopen and full inline replacement lifecycle.
 ======================================================================
+
+
+
+======================================================================
+GridForge V2 — Verify PT/CVT shunt attachment preserves feeder topology
+Date: 2026-12-08
+Issue: #1384 — OPEN
+
+Correction:
+- Added service-level orchestration regression source for both PT and CVT
+  shunt attachment paths.
+- The regression executes the Application shunt service with explicit
+  phase-domain endpoint roles, verifies both primary lead connections are
+  created, and verifies the original Simple Wire identity remains present.
+- Existing contract tests cover CT series versus PT/CVT shunt dispatch,
+  phase-to-phase and phase-to-neutral role validation, ambiguous/missing
+  conductor rejection, and unsupported phase-to-earth rejection.
+- PT/CVT secondary grounding, fuse and physical terminal-point requirements
+  remain owned by InstrumentationWiringService and the explicit secondary
+  circuit inventory; Protection Study conversion is handled by the merged
+  voltage measurement path.
+
+Verification boundary:
+- Regression source and service-path review only.
+- No tests, imports, CI, GUI/runtime, transaction rollback, undo/redo or
+  save/reopen acceptance were executed.
+- Issue #1384 remains OPEN pending full transaction and engineer-journey
+  acceptance for shunt preview, insertion, persistence and study behavior.
+======================================================================
+
