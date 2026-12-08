@@ -368,9 +368,6 @@ class ProjectLifecycleService:
     def activate_merge_candidate(
         self,
         validated_candidate: Any,
-        *,
-        baseline_revision_id: str,
-        incoming_revision_id: str,
     ) -> ProjectContext:
         """Activate a validated three-way merge as a two-parent history revision.
 
@@ -382,10 +379,8 @@ class ProjectLifecycleService:
 
         if not isinstance(validated_candidate, ValidatedProjectMergeCandidate):
             raise TypeError("validated_candidate must be a ValidatedProjectMergeCandidate.")
-        if not isinstance(baseline_revision_id, str) or not baseline_revision_id.strip():
-            raise ValueError("baseline_revision_id must be a non-empty revision identity.")
-        if not isinstance(incoming_revision_id, str) or not incoming_revision_id.strip():
-            raise ValueError("incoming_revision_id must be a non-empty revision identity.")
+        baseline_revision_id = validated_candidate.baseline_revision_id
+        incoming_revision_id = validated_candidate.incoming_revision_id
         if baseline_revision_id == incoming_revision_id:
             raise ValueError("A merge requires two distinct parent revisions.")
         if self._state != "ACTIVE" or self._context is None:
