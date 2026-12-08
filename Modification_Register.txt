@@ -12732,3 +12732,27 @@ Verification boundary:
   acceptance was executed.
 - Issue #774 remains open for complete inline insertion lifecycle acceptance.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Reject stale SLD route snapshots during inline insertion
+Date: 2026-12-08
+Issue: #774 (inline branch insertion route-preservation subproblem)
+Repository: SubhenduMishra29/GridForge
+
+Correction:
+- SLDService now compares the captured insertion route bend points with the
+  currently persisted SLD route before any node/connection mutation.
+- The comparison validates finite numeric point geometry and route ownership;
+  changed, missing or malformed bends are rejected with
+  INSERTION_ROUTE_GEOMETRY_STALE and a specific reason.
+- The pre-existing presentation/Core connection identity and endpoint
+  descriptor fences remain in force.
+- Added regression source for stale-bend rejection and matching-route acceptance.
+
+Verification boundary:
+- Source and regression diff reviewed against current authoritative main.
+- No tests, imports, CI, GUI, concurrent route-edit race, rollback, undo/redo or
+  save/reopen acceptance was executed.
+- Issue #774 remains open for full inline insertion lifecycle acceptance.
+======================================================================
