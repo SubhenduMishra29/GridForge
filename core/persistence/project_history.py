@@ -48,7 +48,7 @@ def _validate_json_value(value: Any, path: str = "$") -> None:
 
 
 def canonical_project_snapshot_bytes(project_data: Mapping[str, Any]) -> bytes:
-    """Serialize a project snapshot deterministically, excluding its history record."""
+    """Serialize a project snapshot deterministically, excluding both active and archived history metadata."""
     if not isinstance(project_data, Mapping):
         raise TypeError("project_data must be a mapping.")
     snapshot = dict(project_data)
@@ -366,7 +366,7 @@ class ProjectHistoryArchive:
         known = {item.record.revision_id for item in self.revisions}
         if any(parent not in known for parent in parents):
             raise ValueError("A new revision cannot reference a parent absent from the history archive.")
-        snapshot = {key: _thaw_history_value(value) for key, value in project_data.items() if key != "history"}
+        snapshot = {key: _thaw_history_value(value) for key, value in project_data.items() if key not in {"history", "history_archive"}}
         record = ProjectHistoryRecord.create(snapshot, parents)
         if any(item.record.revision_id == record.revision_id for item in self.revisions):
             return ProjectHistoryArchive(record.revision_id, self.revisions)
