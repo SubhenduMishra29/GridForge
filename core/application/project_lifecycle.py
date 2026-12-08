@@ -365,6 +365,72 @@ class ProjectLifecycleService:
         presentation, collection = self._presentation_for_loaded(loaded)
         return self._activate_candidate(loaded.context, loaded, loaded.network, presentation, presentation_collection=collection)
 
+    def activate_merge_candidate(
+        self,
+        validated_candidate: Any,
+        *,
+        baseline_revision_id: str,
+        incoming_revision_id: str,
+    ) -> ProjectContext:
+        """Activate a validated three-way merge as a two-parent history revision.
+
+        The candidate is fully detached before entry. Revision-head checks and
+        archive append occur before the existing rollback-capable activation
+        transaction; no active state is changed if either check fails.
+        """
+        from core.application.project_merge_validation import ValidatedProjectMergeCandidate
+
+        if not isinstance(validated_candidate, ValidatedProjectMergeCandidate):
+            raise TypeError("validated_candidate must be a ValidatedProjectMergeCandidate.")
+        if not isinstance(baseline_revision_id, str) or not baseline_revision_id.strip():
+            raise ValueError("baseline_revision_id must be a non-empty revision identity.")
+        if not isinstance(incoming_revision_id, str) or not incoming_revision_id.strip():
+            raise ValueError("incoming_revision_id must be a non-empty revision identity.")
+        if baseline_revision_id == incoming_revision_id:
+            raise ValueError("A merge requires two distinct parent revisions.")
+        if self._state != "ACTIVE" or self._context is None:
+            raise RuntimeError("A merge can only activate while a project is ACTIVE.")
+        archive = self._project_history_archive
+        if not isinstance(archive, ProjectHistoryArchive):
+            raise RuntimeError("Active project has no complete persisted revision archive.")
+        known = {item.record.revision_id for item in archive.revisions}
+        if baseline_revision_id not in known or incoming_revision_id not in known:
+            raise RuntimeError("A selected merge head is absent from the active project history archive.")
+        if archive.head_revision_id not in {baseline_revision_id, incoming_revision_id}:
+            raise RuntimeError(
+                "Active project history head changed; reload and recompute the merge before activation."
+            )
+        if validated_candidate.project_id != self._context.project_id:
+            raise ValueError("Validated merge candidate belongs to a different project.")
+        if validated_candidate.schema_version != archive.head.schema_version:
+            raise ValueError("Validated merge candidate schema does not match the active history schema.")
+
+        merged_archive = archive.append(
+            validated_candidate.snapshot,
+            (baseline_revision_id, incoming_revision_id),
+        )
+        loaded = replace(
+            validated_candidate.loaded_project,
+            context=ProjectContext(
+                project_id=self._context.project_id,
+                name=validated_candidate.loaded_project.context.name,
+                path=self._context.path,
+            ),
+            project_history=merged_archive.head,
+            project_history_archive=merged_archive,
+        )
+        presentation, collection = self._presentation_for_loaded(loaded)
+        activated = self._activate_candidate(
+            loaded.context,
+            loaded,
+            loaded.network,
+            presentation,
+            presentation_collection=collection,
+        )
+        if activated is None:
+            raise RuntimeError("Merge activation unexpectedly produced no active project context.")
+        return activated
+
     def discard_project_changes(self) -> ProjectContext:
         """Restore the persisted project state without manipulating command history."""
         context = self._require_context()
