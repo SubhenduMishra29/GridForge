@@ -840,6 +840,105 @@ class PropertiesPanelWidget(QWidget):
         layout.addRow(QLabel("No active SLD document.", self))
         self._refresh_inspector_tab_order()
 
+    def _add_branch_replacement_controls(self, layout: QFormLayout, controller: Any, document: Any) -> bool:
+        """Render an explicit target-model parameter form for one selected Line/Cable."""
+        manager = self._sld_selection_manager
+        if manager is None:
+            return False
+        try:
+            selected = tuple(str(value) for value in manager.get_selected_ids(domain="connection"))
+        except TypeError:
+            selected = tuple(str(value) for value in self._sld_selection_ids)
+        if len(selected) != 1:
+            return False
+        connection = document.model.get_connection_optional(selected[0])
+        if connection is None:
+            return False
+        current = str(connection.properties.get("connection_kind", "")).strip().upper()
+        if current not in {"LINE", "CABLE"}:
+            return False
+        target_type = "cable" if current == "LINE" else "line"
+        layout.addRow(QLabel(f"Selected {current.title()} branch: {connection.connection_id}", self))
+        layout.addRow(QLabel(f"Replacement model: {target_type.title()}", self))
+        fields = (
+            (("length_km", "Length (km)", 0.001, 100000.0, 3),
+             ("r1_ohm_per_km", "Positive-sequence R (Ω/km)", 0.000001, 100000.0, 6),
+             ("x1_ohm_per_km", "Positive-sequence X (Ω/km)", 0.000001, 100000.0, 6))
+            if target_type == "cable" else
+            (("resistance_ohm", "Resistance R (Ω)", 0.000001, 100000000.0, 6),
+             ("reactance_ohm", "Reactance X (Ω)", 0.000001, 100000000.0, 6))
+        )
+        controls: dict[str, QDoubleSpinBox] = {}
+        minimums: dict[str, float] = {}
+        for key, label, minimum, maximum, decimals in fields:
+            control = QDoubleSpinBox(self)
+            control.setDecimals(decimals)
+            control.setRange(0.0, maximum)
+            control.setValue(0.0)
+            control.setSpecialValueText("Required")
+            control.setObjectName(f"BranchReplacement_{key}")
+            controls[key] = control
+            minimums[key] = minimum
+            layout.addRow(label, control)
+        clear_inventory = QCheckBox(
+            "Clear inherited physical conductor inventory (explicit; use only when replacing that construction)",
+            self,
+        )
+        clear_inventory.setChecked(False)
+        layout.addRow(clear_inventory)
+        apply_button = QPushButton(f"Commit Replacement to {target_type.title()}", self)
+        apply_button.setObjectName("SLDBranchReplacementCommit")
+        apply_button.setProperty("role", "primaryAction")
+        apply_button.clicked.connect(
+            lambda _checked=False, identity=connection.connection_id, replacement=target_type,
+                   values=controls, minimum_values=minimums,
+                   clear=clear_inventory: self._apply_sld_branch_replacement(
+                       controller, identity, replacement,
+                       {
+                           **{key: control.value() for key, control in values.items()},
+                           "clear_conductor_system": clear.isChecked(),
+                       },
+                       minimum_values,
+                   )
+        )
+        layout.addRow(apply_button)
+        layout.addRow(QLabel(
+            "Review the target-model values above before committing. Units are explicit; existing Line/Cable parameters are not auto-converted.",
+            self,
+        ))
+        return True
+
+    def _apply_sld_branch_replacement(
+        self, controller: Any, connection_id: str, replacement_type: str,
+        parameters: Mapping[str, Any],
+        minimum_values: Mapping[str, float],
+    ) -> None:
+        try:
+            missing = tuple(
+                key for key, minimum in minimum_values.items()
+                if float(parameters.get(key, 0.0)) < minimum
+            )
+            if missing:
+                raise ValueError(
+                    "Enter engineering values meeting the minimum requirements before committing: "
+                    + ", ".join(missing)
+                )
+            result = controller.replace_selected_branch_model(
+                connection_id=connection_id, replacement_type=replacement_type,
+                parameters=dict(parameters),
+            )
+            if not result.success:
+                raise RuntimeError(result.message)
+        except (AttributeError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Branch replacement rejected: {exc}")
+            return
+        if self._validation_label is not None:
+            self._validation_label.setText(
+                f"{replacement_type.title()} replacement committed for {connection_id}."
+            )
+        self._refresh_sld_annotation_controls()
+
     def _refresh_sld_annotation_controls(self) -> None:
         self._refresh_symbol_variant_review_controls()
         layout = getattr(self, "_annotation_layout", None)
@@ -859,6 +958,10 @@ class PropertiesPanelWidget(QWidget):
             return
 
         if self._add_terminal_block_layout_controls(layout, controller, document):
+            self._refresh_inspector_tab_order()
+            return
+
+        if self._add_branch_replacement_controls(layout, controller, document):
             self._refresh_inspector_tab_order()
             return
 
