@@ -12,7 +12,11 @@ from .protection_system import ProtectionSystem
 from .relay_input import DerivedRelayMeasurement, RelayInput
 from .input_contracts import validate_protection_input_contracts
 from .configuration_fingerprint import canonical_configuration_value
-from .directional.snapshot import _AuthoritativeDirectionalSnapshot, _DIRECTIONAL_SNAPSHOT_SEAL
+from .directional.snapshot import (
+    _AuthoritativeDirectionalSnapshot,
+    _DIRECTIONAL_SNAPSHOT_SEAL,
+    directional_reference_basis_id,
+)
 import math
 
 
@@ -122,6 +126,10 @@ class ProtectionRuntime:
             or voltage_frame_id != current_frame_id
         ):
             raise ValueError("ANSI 67 requires a shared authenticated acquisition_frame_id on voltage and current samples.")
+        voltage_basis = directional_reference_basis_id(voltage_channel)
+        current_basis = directional_reference_basis_id(current_channel)
+        if voltage_basis == current_basis:
+            raise ValueError("ANSI 67 voltage and current reference bases must be distinct.")
         forward_angle = float(polarization["forward_angle_deg"])
         operating_tolerance = float(polarization["operating_tolerance_deg"])
         return _AuthoritativeDirectionalSnapshot(
@@ -139,6 +147,8 @@ class ProtectionRuntime:
             sample_timestamp=timestamp,
             sample_timestamp_domain=sample_timestamp_domain,
             acquisition_frame_id=voltage_frame_id,
+            voltage_reference_basis_id=voltage_basis,
+            current_reference_basis_id=current_basis,
             current_phase=current_phase,
             voltage_phase_pair=voltage_pair,
             characteristic=str(polarization["characteristic"]),
