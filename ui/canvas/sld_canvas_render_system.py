@@ -14,6 +14,7 @@ from time import perf_counter
 from types import SimpleNamespace
 from typing import Any, Callable
 
+from core.application.transient_playback import TransientPlaybackFrame
 from ui.core.qt import QGraphicsScene, QPointF, QGraphicsItem, QGraphicsRectItem, QGraphicsTextItem, Qt
 from ui.connections.connection_router import ConnectionRouter
 from ui.sld.sld_endpoint_resolver import SLDEndpointResolver
@@ -206,6 +207,8 @@ class SLDCanvasRenderSystem:
         self._signal_provenance_provider: Callable[[], dict[str, tuple[dict[str, Any], ...]]] | None = None
         self._provenance_navigation_callback: Callable[[dict[str, Any]], Any] | None = None
         self._provenance_items: dict[str, tuple[Any, ...]] = {}
+        self._transient_playback_frame: TransientPlaybackFrame | None = None
+        self._transient_playback_items: dict[str, QGraphicsTextItem] = {}
         self._render_signatures: dict[str, str] = {}
         self._unsupported_presentations: dict[str, str] = {}
         self._unsupported_connections: dict[str, str] = {}
@@ -381,6 +384,94 @@ class SLDCanvasRenderSystem:
                 except RuntimeError:
                     _LOGGER.debug("A stale SLD signal-provenance label was already destroyed.")
         self._provenance_items.clear()
+
+    def set_transient_playback_frame(self, frame: TransientPlaybackFrame | None) -> None:
+        """Project exact recorded electrical samples as disposable, read-only SLD labels."""
+        if frame is not None and not isinstance(frame, TransientPlaybackFrame):
+            raise TypeError("frame must be TransientPlaybackFrame or None.")
+        self._transient_playback_frame = frame
+        self._refresh_transient_playback_items()
+
+    def _refresh_transient_playback_items(self) -> None:
+        """Update only playback labels; never rebuild or mutate canonical SLD items."""
+        frame = self._transient_playback_frame
+        desired: dict[str, tuple[str, float, float, float, float]] = {}
+        if frame is not None:
+            branch_values: dict[str, float] = {}
+            switch_values: dict[str, bool] = {}
+            switch_availability: dict[str, bool] = {}
+            for signal in frame.signals:
+                if signal.equipment_id is None:
+                    continue
+                if (
+                    signal.quantity == "branch_current"
+                    and signal.component == "from_magnitude"
+                ):
+                    branch_values[signal.equipment_id] = signal.value
+                elif signal.quantity == "switch_conduction_state":
+                    switch_values[signal.equipment_id] = bool(signal.value)
+                elif signal.quantity == "switch_availability_state":
+                    switch_availability[signal.equipment_id] = bool(signal.value)
+
+            for render_id, items in tuple(self._items.items()):
+                if not items:
+                    continue
+                item = items[0]
+                try:
+                    bounds = item.sceneBoundingRect()
+                    if not bounds.isValid() or bounds.isNull() or not item.isVisible():
+                        continue
+                    core_connection_id = getattr(item, "core_connection_id", None)
+                    if core_connection_id is not None and str(core_connection_id) in branch_values:
+                        identity = str(core_connection_id)
+                        desired[f"branch:{render_id}"] = (
+                            f"I: {branch_values[identity]:.4g} pu",
+                            float(bounds.center().x()) + 5.0,
+                            float(bounds.center().y()) - 12.0,
+                            float(item.zValue()) + 1.0,
+                            float(item.opacity()),
+                        )
+                        continue
+                    equipment_id = getattr(item, "object_id", None)
+                    if equipment_id is not None and str(equipment_id) in switch_values:
+                        identity = str(equipment_id)
+                        available = switch_availability.get(identity, True)
+                        state = "UNAVAILABLE" if not available else (
+                            "CLOSED" if switch_values[identity] else "OPEN"
+                        )
+                        desired[f"switch:{render_id}"] = (
+                            f"SWITCH: {state}",
+                            float(bounds.right()) + 5.0,
+                            float(bounds.top()) - 16.0,
+                            float(item.zValue()) + 1.0,
+                            float(item.opacity()),
+                        )
+                except (AttributeError, RuntimeError, TypeError, ValueError):
+                    continue
+
+        for key in tuple(self._transient_playback_items):
+            if key not in desired:
+                item = self._transient_playback_items.pop(key)
+                try:
+                    if item.scene() is self._scene:
+                        self._scene.removeItem(item)
+                except RuntimeError:
+                    pass
+
+        for key, (text, x, y, z, opacity) in desired.items():
+            item = self._transient_playback_items.get(key)
+            if item is None:
+                item = QGraphicsTextItem()
+                item.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
+                item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, False)
+                self._scene.addItem(item)
+                self._transient_playback_items[key] = item
+            item.setPlainText(text)
+            item.setPos(x, y)
+            item.setZValue(z)
+            item.setScale(0.75)
+            item.setOpacity(max(0.0, min(1.0, opacity)))
+            item.setVisible(True)
 
     def _refresh_signal_provenance_items(self) -> None:
         """Rebuild transient route labels from the current resolved endpoint snapshot."""
@@ -672,6 +763,7 @@ class SLDCanvasRenderSystem:
             raise TypeError("snapshot must be an SLDCanvasSnapshot or CompositeSLDCanvasSnapshot")
         if not isinstance(draft, DraftSLDCanvasSnapshot):
             raise TypeError("CompositeSLDCanvasSnapshot.draft must be a DraftSLDCanvasSnapshot")
+        self.set_transient_playback_frame(None)
         self.clear_instrumentation_highlight()
         self._clear_signal_provenance_items()
         self._instrumentation_connection_metadata = {
@@ -1297,6 +1389,7 @@ class SLDCanvasRenderSystem:
             if callable(reconcile_selection):
                 reconcile_selection(scene=self._scene)
         self._refresh_signal_provenance_items()
+        self._refresh_transient_playback_items()
         sync_metrics["realized_item_count"] = len(self._items)
         sync_metrics["synchronize_seconds"] = max(0.0, perf_counter() - sync_started)
         self._last_sync_metrics = sync_metrics
