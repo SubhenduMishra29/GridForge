@@ -1724,8 +1724,11 @@ class SLDService:
         previous_document_modified = bool(getattr(self.document, "modified", False))
         source_node = self.document.model.get_node(old_connection.source_node_id)
         target_node = self.document.model.get_node(old_connection.target_node_id)
-        if self._endpoint_anchor_resolver is not None:
-            self._validate_endpoint_geometry_snapshot(
+        # Endpoint geometry validation is mandatory for inline insertion.
+        # A missing resolver must fail closed in _validate_endpoint_geometry_snapshot;
+        # it must never silently disable the stale-anchor guard in an alternate
+        # Application composition or test harness.
+        self._validate_endpoint_geometry_snapshot(
                 connection_id=str(connection_id),
                 presentation_id=str(old_id),
                 route_geometry=route_geometry,
