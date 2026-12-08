@@ -4631,7 +4631,10 @@ class Application:
                         else None
                     )
                     draft_rotation = (
-                        draft_presentation.get("orientation")
+                        draft_presentation.get(
+                            "rotation",
+                            draft_presentation.get("orientation"),
+                        )
                         if symbol_presentation is None and isinstance(draft_presentation, Mapping)
                         else None
                     )
