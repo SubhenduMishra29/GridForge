@@ -61,6 +61,10 @@ from .project_merge import (
     ProjectMergeResolutionDecision,
     ProjectMergeResolvedCandidate,
 )
+from .project_merge_validation import (
+    ProjectMergeCandidateValidator,
+    ValidatedProjectMergeCandidate,
+)
 from .project_merge_history import (
     ProjectMergeHeadPreview,
     ProjectMergeRevisionGraph,
