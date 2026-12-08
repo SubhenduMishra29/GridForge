@@ -87,16 +87,6 @@ def test_voltage_channel_rejects_secondary_circuit_terminals_owned_by_another_in
         service._require_voltage_secondary_circuit(channel)
 
 
-@pytest.mark.parametrize(
-    "circuits",
-    [
-        (),
-        (_circuit(state="OUT_OF_SERVICE"),),
-        (_circuit(phase="B"),),
-        (_circuit(first_role="secondary_a", second_role="secondary_a"),),
-        (_circuit(), _circuit()),
-    ],
-)
 def test_cvt_voltage_channel_requires_ordered_x1_x2_secondary_pair():
     service = MeasurementChannelService()
     channel = _channel()
@@ -134,6 +124,16 @@ def test_cvt_voltage_channel_rejects_reversed_x1_x2_secondary_pair():
         service._require_voltage_secondary_circuit(channel)
 
 
+@pytest.mark.parametrize(
+    "circuits",
+    [
+        (),
+        (_circuit(state="OUT_OF_SERVICE"),),
+        (_circuit(phase="B"),),
+        (_circuit(first_role="secondary_a", second_role="secondary_a"),),
+        (_circuit(), _circuit()),
+    ],
+)
 def test_voltage_channel_rejects_missing_ambiguous_or_incompatible_physical_circuit(circuits):
     service = MeasurementChannelService()
     service.bind_instrumentation_wiring_provider(
