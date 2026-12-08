@@ -107,3 +107,113 @@ def test_insertion_fails_closed_when_endpoint_anchor_resolver_is_unavailable():
 
     assert error.value.code == "INSERTION_ENDPOINT_GEOMETRY_STALE"
     assert error.value.details["reason"] == "current_endpoint_anchor_unavailable"
+
+
+
+def test_reconcile_insertion_rejects_before_transaction_or_sld_mutation_without_resolver():
+    from types import SimpleNamespace
+
+    class _EndpointRef:
+        def __init__(self, node_id):
+            self.node_id = node_id
+
+        def to_dict(self):
+            return {"kind": "equipment", "node_id": self.node_id}
+
+    class _Route:
+        def to_dict(self):
+            return {"routing_mode": "direct", "ownership": "auto", "points": []}
+
+    class _Connection:
+        connection_id = "sld-wire-core-wire"
+        source_node_id = "source"
+        target_node_id = "target"
+        source_endpoint = _EndpointRef("source")
+        target_endpoint = _EndpointRef("target")
+        route = _Route()
+        layer_id = "default"
+        properties = {
+            "connection_kind": "SIMPLE_WIRE",
+            "core_connection_id": "core-wire",
+        }
+
+        def to_dict(self):
+            return {
+                "connection_id": self.connection_id,
+                "source_node_id": self.source_node_id,
+                "target_node_id": self.target_node_id,
+                "properties": dict(self.properties),
+            }
+
+    class _Model:
+        def __init__(self):
+            self.old = _Connection()
+            self.mutations = []
+
+        @property
+        def connections(self):
+            return (self.old,)
+
+        def get_connection_optional(self, connection_id):
+            return self.old if connection_id == self.old.connection_id else None
+
+        def get_node_by_equipment_id_optional(self, equipment_id):
+            return None
+
+        def get_node_optional(self, node_id):
+            return None
+
+        def get_node(self, node_id):
+            return _Node(node_id)
+
+        def remove_connection(self, connection_id):
+            self.mutations.append(("remove_connection", connection_id))
+
+        def create_node(self, **kwargs):
+            self.mutations.append(("create_node", kwargs))
+
+        def create_connection(self, **kwargs):
+            self.mutations.append(("create_connection", kwargs))
+
+    class _Transaction:
+        def __init__(self):
+            self.undo_count = 0
+
+        def record_undo(self, callback):
+            self.undo_count += 1
+
+    model = _Model()
+    document = SimpleNamespace(model=model, modified=False)
+    service = SLDService(document, endpoint_anchor_resolver=None)
+    transaction = _Transaction()
+    route_geometry = {
+        "presentation_id": "sld-wire-core-wire",
+        "core_connection_id": "core-wire",
+        "source_endpoint": model.old.source_endpoint.to_dict(),
+        "target_endpoint": model.old.target_endpoint.to_dict(),
+        "source": (10.0, 20.0),
+        "target": (90.0, 20.0),
+        "points": (),
+        "route_ownership": "auto",
+    }
+
+    with pytest.raises(ValidationError) as error:
+        service.reconcile_insertion(
+            connection_id="core-wire",
+            equipment_id="new-breaker",
+            equipment_type="BREAKER",
+            insertion_position=(50.0, 20.0),
+            orientation=0.0,
+            segment_index=0,
+            input_endpoint={"kind": "terminal", "object_id": "new-breaker", "terminal_role": "A"},
+            output_endpoint={"kind": "terminal", "object_id": "new-breaker", "terminal_role": "B"},
+            replacement_connection_ids=("core-wire-a", "core-wire-b"),
+            transaction=transaction,
+            route_geometry=route_geometry,
+        )
+
+    assert error.value.code == "INSERTION_ENDPOINT_GEOMETRY_STALE"
+    assert transaction.undo_count == 0
+    assert model.mutations == []
+    assert model.old.connection_id == "sld-wire-core-wire"
+    assert document.modified is False
