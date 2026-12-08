@@ -13564,3 +13564,45 @@ Boundaries:
 - No tests, imports, CI, package round-trip, or runtime merge simulation were
   executed in this pass. #835 remains open.
 ======================================================================
+
+======================================================================
+GridForge V2 — Project history schema and persistence integration
+Date: 2026-12-08
+Issue: #835
+
+Correction:
+- Bumped PROJECT_SCHEMA_VERSION from 11 to 12.
+- Added deterministic _ProjectSchema11To12 migration. Existing schema-11
+  projects migrate without fabricated ancestry; schema-11 payloads containing
+  schema-12 history metadata are rejected.
+- Added optional ProjectHistoryRecord to LoadedProject.
+- Load now parses and verifies the raw persisted history record before
+  migration, validates canonical project data, and verifies the record again
+  against the canonical migrated snapshot.
+- Canonical project validation explicitly accepts and verifies the optional
+  top-level history member; unknown fields remain rejected.
+- Save now writes a root revision record for a new project and a child revision
+  for an existing project. It verifies the existing record and project identity
+  before replacing the package.
+- Added optional project_history input for saves from a loaded project or save
+  to a new path. When supplied against an existing package, it is an optimistic
+  concurrency token: a mismatch rejects the stale save. When omitted, save
+  derives the parent from the currently persisted package record.
+- History remains in project.json; manifest.json and ZIP member layout are
+  unchanged.
+- Added regression source for schema-11 migration, no fabricated legacy history,
+  schema-11/history mismatch rejection, persisted revision ancestry, stale-save
+  rejection when the expected record is supplied, and project.json tamper
+  detection.
+
+Boundaries:
+- This persists only revision identity, parent references and a digest. It does
+  not retain historical project snapshot bytes or reconstruct a full revision
+  DAG from packages. The repository/history adapter is still required.
+- Existing save call sites that omit project_history use the package's current
+  on-disk history as parent; they do not get stale in-memory save protection.
+  Callers must pass LoadedProject.project_history to enable the expected-head
+  check.
+- No tests, imports, CI, package round-trip, or runtime merge simulation were
+  executed. #835 remains open.
+======================================================================
