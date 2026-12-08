@@ -121,9 +121,6 @@ class ElectricalInsertionTool(ToolBase):
         target = self._resolve_target(event)
         if target is None:
             self._clear_target()
-            self._report_feedback(
-                "No eligible wire segment at the release point. Move to another segment to retry or press Esc to cancel."
-            )
             return False
         self._set_target(target)
         return True
@@ -151,6 +148,9 @@ class ElectricalInsertionTool(ToolBase):
         target = self._resolve_target(event)
         if target is None:
             self._clear_target()
+            self._report_feedback(
+                "No eligible wire segment at the release point. Move to another segment to retry or press Esc to cancel."
+            )
             return False
         anchors = self._terminal_anchors()
         required_roles = INSERTION_CONTRACTS[self._equipment_type].terminal_mapping
@@ -175,7 +175,7 @@ class ElectricalInsertionTool(ToolBase):
         )
         try:
             result = self.execute_command(command)
-        except ApplicationError as exc:
+        except (ApplicationError, RuntimeError) as exc:
             # The Application transaction has rolled back. Keep the insertion
             # intent and rebuild its preview at the attempted target so the
             # user can reposition and retry without returning to the palette.
