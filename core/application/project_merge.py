@@ -69,6 +69,37 @@ class ProjectMergeConflict:
     incoming_value: Any
 
 
+class ProjectMergeResolutionChoice(str, Enum):
+    """Explicit source selection for one conflict; numeric blending is unsupported."""
+
+    BASELINE = "baseline"
+    INCOMING = "incoming"
+
+
+@dataclass(frozen=True, slots=True)
+class ProjectMergeResolutionDecision:
+    """A human-selected source value for one exact conflict path."""
+
+    path: str
+    choice: ProjectMergeResolutionChoice
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.path, str) or not self.path.startswith("/"):
+            raise ValueError("Resolution path must be an absolute project path.")
+        if not isinstance(self.choice, ProjectMergeResolutionChoice):
+            raise TypeError("Resolution choice must be BASELINE or INCOMING.")
+
+
+@dataclass(frozen=True, slots=True)
+class ProjectMergeResolvedCandidate:
+    """Immutable candidate produced after every conflict has an explicit decision."""
+
+    project_id: str
+    schema_version: int
+    candidate: Mapping[str, Any]
+    decisions: tuple[ProjectMergeResolutionDecision, ...]
+
+
 @dataclass(frozen=True, slots=True)
 class ProjectMergePreview:
     """Read-only result of comparing ancestor, baseline and incoming snapshots."""
@@ -78,6 +109,9 @@ class ProjectMergePreview:
     changes: tuple[ProjectMergeChange, ...]
     conflicts: tuple[ProjectMergeConflict, ...]
     candidate: Mapping[str, Any] | None
+    ancestor_snapshot: Mapping[str, Any]
+    baseline_snapshot: Mapping[str, Any]
+    incoming_snapshot: Mapping[str, Any]
 
     @property
     def ready(self) -> bool:
@@ -221,6 +255,61 @@ class ProjectMergeComparison:
             changes=tuple(changes),
             conflicts=tuple(conflicts),
             candidate=candidate,
+            ancestor_snapshot=_freeze(ancestor),
+            baseline_snapshot=_freeze(baseline),
+            incoming_snapshot=_freeze(incoming),
+        )
+
+    @classmethod
+    def resolve(
+        cls,
+        preview: ProjectMergePreview,
+        decisions: tuple[ProjectMergeResolutionDecision, ...],
+    ) -> ProjectMergeResolvedCandidate:
+        """Apply explicit baseline/incoming choices; never blend conflicting values."""
+        if not isinstance(preview, ProjectMergePreview):
+            raise TypeError("preview must be a ProjectMergePreview.")
+        if not isinstance(decisions, tuple):
+            raise TypeError("decisions must be a tuple of explicit resolution decisions.")
+        if any(not isinstance(item, ProjectMergeResolutionDecision) for item in decisions):
+            raise TypeError("Every resolution must be a ProjectMergeResolutionDecision.")
+
+        by_path: dict[str, ProjectMergeResolutionChoice] = {}
+        for decision in decisions:
+            if decision.path in by_path:
+                raise ValueError(f"Duplicate resolution for conflict path {decision.path!r}.")
+            by_path[decision.path] = decision.choice
+
+        expected_paths = {item.path for item in preview.conflicts}
+        supplied_paths = set(by_path)
+        missing = expected_paths - supplied_paths
+        extra = supplied_paths - expected_paths
+        if missing or extra:
+            details = []
+            if missing:
+                details.append(f"missing decisions for {sorted(missing)!r}")
+            if extra:
+                details.append(f"decisions do not match conflicts {sorted(extra)!r}")
+            raise ValueError("Incomplete or invalid project merge decisions: " + "; ".join(details))
+
+        changes: list[ProjectMergeChange] = []
+        unresolved: list[ProjectMergeConflict] = []
+        merged = cls._merge_value(
+            preview.ancestor_snapshot,
+            preview.baseline_snapshot,
+            preview.incoming_snapshot,
+            (),
+            changes,
+            unresolved,
+            by_path,
+        )
+        if unresolved or merged is _MISSING:
+            raise RuntimeError("Explicit project merge decisions did not resolve every conflict.")
+        return ProjectMergeResolvedCandidate(
+            project_id=preview.project_id,
+            schema_version=preview.schema_version,
+            candidate=_freeze(merged),
+            decisions=decisions,
         )
 
     @staticmethod
@@ -289,7 +378,13 @@ class ProjectMergeComparison:
         path: tuple[str, ...],
         changes: list[ProjectMergeChange],
         conflicts: list[ProjectMergeConflict],
+        resolutions: Mapping[str, ProjectMergeResolutionChoice] | None = None,
     ) -> Any:
+        selected = (resolutions or {}).get(_display_path(path))
+        if selected is not None:
+            value = baseline if selected is ProjectMergeResolutionChoice.BASELINE else incoming
+            return deepcopy(value) if _exists(value) else _MISSING
+
         if all(isinstance(value, Mapping) for value in (ancestor, baseline, incoming)):
             merged: dict[str, Any] = {}
             keys = set(ancestor) | set(baseline) | set(incoming)
@@ -301,6 +396,7 @@ class ProjectMergeComparison:
                     path + (str(key),),
                     changes,
                     conflicts,
+                    resolutions,
                 )
                 if child is not _MISSING:
                     merged[key] = child
@@ -318,6 +414,7 @@ class ProjectMergeComparison:
                 identity_fields,
                 changes,
                 conflicts,
+                resolutions,
             )
 
         if _json_equal(baseline, ancestor):
@@ -378,6 +475,7 @@ class ProjectMergeComparison:
         fields: tuple[str, ...],
         changes: list[ProjectMergeChange],
         conflicts: list[ProjectMergeConflict],
+        resolutions: Mapping[str, ProjectMergeResolutionChoice] | None = None,
     ) -> list[Any] | object:
         base_map = cls._identity_map(ancestor, fields, path)
         baseline_map = cls._identity_map(baseline, fields, path)
@@ -436,6 +534,7 @@ class ProjectMergeComparison:
                 path + (segment,),
                 changes,
                 conflicts,
+                resolutions,
             )
             if merged is not _MISSING:
                 result.append(merged)
@@ -449,4 +548,7 @@ __all__ = [
     "ProjectMergeConflict",
     "ProjectMergeConflictKind",
     "ProjectMergePreview",
+    "ProjectMergeResolutionChoice",
+    "ProjectMergeResolutionDecision",
+    "ProjectMergeResolvedCandidate",
 ]
