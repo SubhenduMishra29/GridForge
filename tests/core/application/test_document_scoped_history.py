@@ -226,3 +226,51 @@ def test_draft_to_core_commit_keeps_project_history_scope():
         "activation_generation": 3,
         "document_id": None,
     }
+
+
+
+def test_sld_selection_batch_with_core_mutation_uses_project_history():
+    application = object.__new__(Application)
+    application._project_lifecycle = SimpleNamespace(
+        context=SimpleNamespace(project_id="project-1"),
+        activation_generation=3,
+        presentation=SimpleNamespace(document_id="document-A"),
+    )
+    child = Command(
+        command_type="model.delete_bus",
+        payload={"bus_id": "BUS-001"},
+        command_id=uuid4(),
+    )
+    command = Command(
+        command_type="sld.delete_selection_batch",
+        payload={"commands": (child,), "document_id": "document-A"},
+        command_id=uuid4(),
+    )
+
+    assert application._command_history_scope(command) == {
+        "scope_kind": "project",
+        "project_id": "project-1",
+        "activation_generation": 3,
+        "document_id": None,
+    }
+
+
+def test_presentation_only_selection_batch_remains_document_scoped():
+    application = object.__new__(Application)
+    application._project_lifecycle = SimpleNamespace(
+        context=SimpleNamespace(project_id="project-1"),
+        activation_generation=3,
+        presentation=SimpleNamespace(document_id="document-A"),
+    )
+    command = Command(
+        command_type="sld.delete_selection_batch",
+        payload={"commands": (), "document_id": "document-A"},
+        command_id=uuid4(),
+    )
+
+    assert application._command_history_scope(command) == {
+        "scope_kind": "document",
+        "project_id": "project-1",
+        "activation_generation": 3,
+        "document_id": "document-A",
+    }
