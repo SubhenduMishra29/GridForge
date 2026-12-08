@@ -531,3 +531,33 @@ def test_pt_cvt_power_flow_conversion_rejects_mismatched_result_bus_order() -> N
             context, source, _channel(MeasurementSignalType.VOLTAGE),
             prepared, network=network,
         )
+
+
+def test_pt_cvt_power_flow_accepts_canonical_ca_phase_pair() -> None:
+    prepared = _prepared_power_flow()
+    result = _power_flow_result(prepared)
+    source = PT("PT-CA", primary_voltage_kv=11, secondary_voltage_v=110)
+    network = _voltage_network(source, "PT", phase_roles=("C", "A"))
+    context = PreparedMeasurementContext(
+        "PT-CA",
+        _terminal(EquipmentType.PT, "PT-CA", "primary_a"),
+        "BUS-1",
+        None,
+        result,
+    )
+    channel = MeasurementChannel(
+        id="MC-PT-CA",
+        signal_type=MeasurementSignalType.VOLTAGE,
+        source=source,
+        source_terminal=_terminal(EquipmentType.PT, "PT-CA", "secondary_a"),
+        secondary_terminal=_terminal(EquipmentType.PT, "PT-CA", "secondary_b"),
+        phase=MeasurementPhase.CA,
+        unit="V",
+        quality=MeasurementQuality.UNKNOWN,
+    )
+
+    value = MeasurementGeneration().generate_voltage(
+        context, source, channel, prepared, network=network
+    )
+
+    assert value > 0.0
