@@ -22,7 +22,7 @@ Author:
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Callable, Optional
 
 from ui.core.qt import QGraphicsScene, QWidget
 
@@ -51,6 +51,16 @@ class CanvasPlugin:
         self._sld_canvas_snapshot: Optional[SLDCanvasSnapshot | CompositeSLDCanvasSnapshot] = None
         self._workspace_surface: Optional[QWidget] = None
         self._sld_canvas_render_system: Optional[SLDCanvasRenderSystem] = None
+        self._application_refresh_metrics_provider: Callable[[], dict[str, object]] | None = None
+
+    def bind_application_refresh_metrics_provider(
+        self,
+        provider: Callable[[], dict[str, object]] | None,
+    ) -> None:
+        """Bind the UI-owned event-to-canvas refresh metrics read model."""
+        if provider is not None and not callable(provider):
+            raise TypeError("provider must be callable or None.")
+        self._application_refresh_metrics_provider = provider
 
     @property
     def context(self) -> Optional[PluginContext]:
@@ -251,9 +261,12 @@ class CanvasPlugin:
                 if isinstance(renderer, SLDCanvasRenderSystem)
                 else {}
             ),
-            "viewport": (
-                view.last_view_metrics
-                if callable(getattr(view, "last_view_metrics", None))
+            # last_view_metrics is a property, not a method. Read its
+            # defensive snapshot directly; callable() hid every viewport sample.
+            "viewport": getattr(view, "last_view_metrics", {}) if view is not None else {},
+            "application_refresh": (
+                self._application_refresh_metrics_provider()
+                if self._application_refresh_metrics_provider is not None
                 else {}
             ),
         }
