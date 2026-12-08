@@ -90,14 +90,15 @@ def test_application_control_cycle_holds_command_lock_through_interlock_dispatch
     command_thread = Thread(target=run_user_command)
     command_thread.start()
     assert command_attempted.wait(2.0)
-    assert not command_entered.wait(0.2), (
-        "an Application command entered while Control's interlock/dispatch "
-        "sequence still held the precondition snapshot"
-    )
-
-    release_cycle.set()
-    control_thread.join(2.0)
-    command_thread.join(2.0)
+    try:
+        assert not command_entered.wait(0.2), (
+            "an Application command entered while Control's interlock/dispatch "
+            "sequence still held the precondition snapshot"
+        )
+    finally:
+        release_cycle.set()
+        control_thread.join(2.0)
+        command_thread.join(2.0)
 
     assert not control_thread.is_alive()
     assert not command_thread.is_alive()
