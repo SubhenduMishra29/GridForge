@@ -13034,3 +13034,22 @@ Verification boundary:
 - Application sample validation compares engineering units case-insensitively/canonically.
 - Added regression source for kV Power Flow output and V/kV/KV Protection Study sample output.
 - Static source update only; focused tests remain unexecuted.
+
+
+======================================================================
+GridForge V2 — Canonicalize PT/CVT voltage unit labels consistently
+Date: 2026-12-08
+Issue: #774
+
+Correction:
+- Protection input contract compatibility now compares engineering-unit labels
+  case-insensitively while preserving explicit unit identity (mV remains distinct
+  from V; kV/KV are equivalent).
+- Detached PT/CVT Protection Study sample validation accepts V, kV and KV label
+  variants consistently with the shared V/kV-to-volts normalizer.
+- Existing KV Protection Study regression case now exercises the corrected
+  adapter gate instead of failing before conversion.
+
+Verification boundary:
+- Static source review and branch fetch-back only. Tests and CI not run.
+======================================================================
