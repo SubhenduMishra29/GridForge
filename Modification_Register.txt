@@ -13679,3 +13679,10 @@ Boundaries:
 - No tests, imports, CI, runtime, or package round-trip were executed. #835
   remains open.
 ======================================================================
+
+Additional integration note:
+- ProjectMergeComparison now thaws immutable MappingProxyType/tuple snapshots
+  before constructing resolved candidates, so archive-backed merge previews
+  preserve the detached immutability contract without deepcopy failures.
+- The Application.save_project facade now forwards explicit multi-parent
+  revision IDs through lifecycle and bootstrap to persistence.
