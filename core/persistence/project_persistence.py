@@ -51,7 +51,7 @@ from .acquisition_profile_serializer import (
 from core.model.temperature_instrument import TemperatureInstrumentInventory
 from core.model.instrument_wiring import InstrumentationWiringInventory
 from .migration import ProjectPersistenceMigration, ProjectMigrationError, SLDMigrationError, validate_canonical_sld
-from .project_history import ProjectHistoryRecord
+from .project_history import ProjectHistoryArchive, ProjectHistoryRecord, ProjectHistorySnapshot
 from .project_package import (
     MANIFEST_NAME,
     PACKAGE_VERSION,
@@ -87,6 +87,7 @@ class LoadedProject:
     configuration_reviews: tuple[ConfigurationReviewRecord, ...] = ()
     acquisition_profiles: tuple[Mapping[str, Any], ...] = ()
     project_history: ProjectHistoryRecord | None = None
+    project_history_archive: ProjectHistoryArchive | None = None
 
 
 def _reject_duplicate_json_object_members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -140,10 +141,21 @@ class ProjectPersistenceService:
             )
             if project_history is not None:
                 project_history.verify_snapshot(raw_project)
+            raw_archive_data = raw_project.get("history_archive")
+            project_history_archive = (
+                ProjectHistoryArchive.from_dict(raw_archive_data)
+                if raw_archive_data is not None else None
+            )
+            if project_history_archive is not None:
+                if project_history is None or project_history_archive.head != project_history:
+                    raise ValueError("Project history archive head does not match the current history record.")
+                project_history_archive.head.verify_snapshot(raw_project)
             project = self._migration.migrate_project(raw_project)
             self._validate_canonical_project_data(project)
             if project_history is not None:
                 project_history.verify_snapshot(project)
+            if project_history_archive is not None:
+                project_history_archive.head.verify_snapshot(project)
         except (ProjectMigrationError, SLDMigrationError, TypeError, ValueError) as exc:
             raise ProjectPersistenceError(f"Project migration/validation failed: {exc}") from exc
 
@@ -295,6 +307,7 @@ class ProjectPersistenceService:
             configuration_reviews=configuration_reviews,
             acquisition_profiles=tuple(dict(item) for item in acquisition_profile_data["profiles"]),
             project_history=project_history,
+            project_history_archive=project_history_archive,
         )
 
     def save(self, context: ProjectContext, network: Network,
@@ -314,7 +327,8 @@ class ProjectPersistenceService:
              temperature_instruments: TemperatureInstrumentInventory | None = None,
              configuration_reviews: Sequence[ConfigurationReviewRecord] = (),
              acquisition_profiles: Sequence[Mapping[str, Any]] = (),
-             project_history: ProjectHistoryRecord | None = None) -> ProjectHistoryRecord:
+             project_history: ProjectHistoryRecord | None = None,
+             project_history_archive: ProjectHistoryArchive | None = None) -> ProjectHistoryArchive:
         if path is None:
             path = presentation
             presentation = None
@@ -416,6 +430,14 @@ class ProjectPersistenceService:
                 raise TypeError("project_history must be ProjectHistoryRecord or None.")
             if project_history.project_id != context.project_id:
                 raise ProjectPersistenceError("Project history identity does not match the project being saved.")
+
+        if project_history_archive is not None:
+            if not isinstance(project_history_archive, ProjectHistoryArchive):
+                raise TypeError("project_history_archive must be ProjectHistoryArchive or None.")
+            if project_history is not None and project_history_archive.head != project_history:
+                raise ProjectPersistenceError("Project history archive head does not match the expected history token.")
+            if project_history_archive.project_id != context.project_id:
+                raise ProjectPersistenceError("Project history archive identity does not match the project being saved.")
 
         previous_history: ProjectHistoryRecord | None = None
         if target.is_dir() and project_path(target).is_file():
@@ -880,7 +902,7 @@ class ProjectPersistenceService:
             "schema", "project", "network", "presentations", "dynamic_models",
             "measurement", "control", "control_signal_mapping", "protection", "protection_presentation",
             "draft_network", "draft_networks", "study_cases", "instrumentation_wiring", "temperature_instruments",
-            "configuration_reviews", "acquisition_profiles", "history",
+            "configuration_reviews", "acquisition_profiles", "history", "history_archive",
         }
         unknown = sorted(set(project) - allowed)
         if unknown:
