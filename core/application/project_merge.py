@@ -39,7 +39,6 @@ class ProjectMergeConflictKind(str, Enum):
     MODIFY_MODIFY = "modify_modify"
     COLLECTION_ORDER = "collection_order"
     UNSUPPORTED_COLLECTION = "unsupported_collection"
-    IDENTITY_COLLISION = "identity_collision"
 
 
 @dataclass(frozen=True, slots=True)
@@ -367,8 +366,14 @@ class ProjectMergeComparison:
         base_order = tuple(base_map)
         baseline_order = tuple(baseline_map)
         incoming_order = tuple(incoming_map)
+        baseline_common_order = tuple(item for item in baseline_order if item in base_map)
+        incoming_common_order = tuple(item for item in incoming_order if item in base_map)
 
-        if baseline_order != base_order and incoming_order != base_order and baseline_order != incoming_order:
+        if (
+            baseline_common_order != base_order
+            and incoming_common_order != base_order
+            and baseline_common_order != incoming_common_order
+        ):
             cls._record_conflict(
                 path,
                 ProjectMergeConflictKind.COLLECTION_ORDER,
@@ -379,17 +384,18 @@ class ProjectMergeComparison:
             )
             return _MISSING
 
-        if baseline_order == base_order:
+        if baseline_common_order == base_order:
             preferred_order = list(incoming_order)
-        elif incoming_order == base_order or baseline_order == incoming_order:
-            preferred_order = list(baseline_order)
+            secondary_order = baseline_order
         else:
-            preferred_order = list(base_order)
-
-        all_ids = set(base_map) | set(baseline_map) | set(incoming_map)
-        for identity in all_ids:
+            preferred_order = list(baseline_order)
+            secondary_order = incoming_order
+        for identity in (*secondary_order, *base_order):
             if identity not in preferred_order:
                 preferred_order.append(identity)
+
+        if baseline_common_order != base_order or incoming_common_order != base_order:
+            cls._record_change(path, ancestor, baseline, incoming, changes)
 
         result: list[Any] = []
         for identity in preferred_order:
