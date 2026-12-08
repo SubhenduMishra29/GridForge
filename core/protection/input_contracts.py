@@ -156,6 +156,27 @@ def validate_sample_representation(value: Any, requirement: ProtectionInputContr
     return None
 
 
+def normalize_protection_input_unit(
+    value: Any, unit: str, measurement_type: str
+) -> Any:
+    """Normalize scenario sample units to the canonical units used by relay inputs."""
+    if not isinstance(measurement_type, str):
+        raise TypeError("measurement_type must be a string.")
+    kind = measurement_type.strip().lower()
+    normalized_unit = str(unit).strip().upper()
+    if kind == "voltage":
+        if normalized_unit == "V":
+            return value
+        if normalized_unit == "KV":
+            return value * 1000.0
+        raise ValueError("Protection voltage inputs require V or kV samples.")
+    if kind == "current":
+        if normalized_unit != "A":
+            raise ValueError("Protection current inputs require A samples.")
+        return value
+    raise ValueError(f"Unsupported protection measurement type {measurement_type!r}.")
+
+
 def input_contract_for(configuration: Any, element: Any, input_name: str) -> ProtectionInputContract | None:
     """Resolve the canonical input contract for one configured element/input."""
     from core.protection.function_catalog import get_protection_function
