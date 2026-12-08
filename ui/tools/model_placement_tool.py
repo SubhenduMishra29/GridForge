@@ -379,15 +379,37 @@ class ModelPlacementTool(ToolBase):
         # candidate; Shift explicitly authorizes the insertion intent.
         if not bool(getattr(event, "insertion_intent", False)):
             return False
+        is_branch_replacement = str(draft.equipment_type).strip().lower() in {"line", "cable"}
+        hit = getattr(event, "presentation_hit", None)
+        if hit is None and isinstance(event, Mapping):
+            hit = event.get("presentation_hit", event.get("hit_target"))
+        connection_id = getattr(hit, "draft_connection_id", None) if hit is not None else None
+        hit_kind = getattr(hit, "kind", None) if hit is not None else None
+        hit_kind = getattr(hit_kind, "value", hit_kind)
+        if is_branch_replacement and (
+            str(hit_kind).strip().lower() not in {"simple_wire_segment", "simple-wire-segment"}
+            or not isinstance(connection_id, str)
+            or not connection_id.strip()
+        ):
+            self._report_feedback(
+                "BRANCH_REPLACEMENT_REJECTED: Shift Line/Cable placement requires a hit on one Draft Simple Wire."
+            )
+            return True
         manager_getter = getattr(self.controller, "get_tool_manager", None)
         if callable(manager_getter):
             tool_manager = manager_getter()
         else:
             tool_manager = getattr(self.controller, "_tool_manager", None)
         if tool_manager is None:
+            if is_branch_replacement:
+                self._report_feedback("BRANCH_REPLACEMENT_UNAVAILABLE: ToolManager is not configured.")
+                return True
             return False
         begin = getattr(tool_manager, "begin_equipment_insertion", None)
         if not callable(begin):
+            if is_branch_replacement:
+                self._report_feedback("BRANCH_REPLACEMENT_UNAVAILABLE: insertion interaction is not registered.")
+                return True
             return False
         try:
             parameters = dict(draft.snapshot_values())
@@ -403,9 +425,19 @@ class ModelPlacementTool(ToolBase):
                     orientation=orientation,
                     equipment_id=None,
                     initial_event=event,
+                    connection_id=connection_id if is_branch_replacement else None,
                 )
             )
-        except (KeyError, TypeError, ValueError, RuntimeError):
+            if is_branch_replacement and not accepted:
+                self._report_feedback(
+                    "BRANCH_REPLACEMENT_REJECTED: select one unambiguous Draft Simple Wire and retry."
+                )
+                return True
+            return accepted
+        except (KeyError, TypeError, ValueError, RuntimeError) as exc:
+            if is_branch_replacement:
+                self._report_feedback(f"BRANCH_REPLACEMENT_REJECTED: {exc}")
+                return True
             return False
 
     @staticmethod
