@@ -1,3 +1,21 @@
+GridForge V2 — Reconciled Line/Cable Branch Model Replacement
+Date: 2026-12-08
+Source: PR #1487 unique branch-model replacement tranche
+
+- Ported the explicit Line↔Cable Core replacement command, Application handler,
+  topology revision tracking, and atomic SLD connection-kind reconciliation.
+- Preserved branch ID, canonical FROM/TO endpoint object identity, name,
+  in-service state, and rating defaults. Target engineering parameters are
+  explicit and validated; no automatic unit or impedance conversion occurs.
+- Exposed the operation through the SLD Controller and Properties Inspector.
+- Moved mutation ownership into a dedicated BranchModelService; ModelService
+  remains a compatibility facade.
+- Added contract tests for both conversion directions, endpoint identity,
+  stale endpoint rejection, incomplete engineering parameters, and Core undo.
+- Not run: tests, imports, Qt GUI, runtime undo/redo, or save/reopen acceptance.
+
+======================================================================
+
 GridForge V2 — CT phase/channel isolation with internal CBCT exception
 Date: 2026-12-04
 Issue: #839
