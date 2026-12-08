@@ -5632,13 +5632,22 @@ class Application:
         active_document_id = getattr(presentation, "document_id", None) if presentation is not None else None
         payload = getattr(command, "payload", {}) if command is not None else {}
         command_document_id = payload.get("document_id") if isinstance(payload, Mapping) else None
-        is_document_command = (
-            isinstance(command_document_id, str) and bool(command_document_id.strip())
-        ) or (
+        # Draft editing belongs to one SLD document, but committing that
+        # draft mutates the shared Core network and therefore remains a
+        # deliberate project-scoped history operation.
+        is_project_core_commit = (
             command is not None
-            and str(command.command_type).startswith(("sld.", "draft."))
-        ) or (
-            command is None and isinstance(active_document_id, str) and bool(active_document_id.strip())
+            and str(command.command_type) == "network.commit_draft"
+        )
+        is_document_command = not is_project_core_commit and (
+            isinstance(command_document_id, str) and bool(command_document_id.strip())
+            or (
+                command is not None
+                and str(command.command_type).startswith(("sld.", "draft."))
+            )
+            or (
+                command is None and isinstance(active_document_id, str) and bool(active_document_id.strip())
+            )
         )
         document_id = command_document_id if isinstance(command_document_id, str) and command_document_id.strip() else active_document_id
         if is_document_command:
