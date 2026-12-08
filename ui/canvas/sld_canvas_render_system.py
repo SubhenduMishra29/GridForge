@@ -1711,9 +1711,32 @@ class SLDCanvasRenderSystem:
 
             try:
                 if self._selection_manager is not None:
-                    unregister_selection_item = getattr(self._selection_manager, "unregister_item", None)
+                    unregister_selection_item = getattr(
+                        self._selection_manager, "unregister_item", None
+                    )
                     if callable(unregister_selection_item):
-                        unregister_selection_item(item)
+                        # Equipment terminal markers are selectable child
+                        # QGraphicsItems. SelectionManager may have indexed a
+                        # child after terminal inspection even though the
+                        # renderer registers only the owning EquipmentItem.
+                        # Unregister every renderer-owned child before the
+                        # parent leaves the scene so no stale Qt wrapper stays
+                        # reachable through the identity lookup.
+                        selection_items = [item]
+                        terminal_markers = getattr(item, "terminal_markers", ())
+                        if isinstance(terminal_markers, (tuple, list)):
+                            selection_items.extend(terminal_markers)
+                        for selection_item in selection_items:
+                            try:
+                                unregister_selection_item(selection_item)
+                            except (RuntimeError, ReferenceError):
+                                pass
+                            except Exception:
+                                cleanup_failed = True
+                                _LOGGER.exception(
+                                    "Failed to unregister selection lookup item for SLD item %s",
+                                    item_id,
+                                )
             except (RuntimeError, ReferenceError):
                 pass
             except Exception:
