@@ -104,3 +104,42 @@ def test_merge_sandbox_embeds_detached_comparison_widget_and_keeps_conflict_call
     assert len(selected) == 1
     assert selected[0].path == preview.conflicts[0].path
     dialog.close()
+
+
+def test_merge_sandbox_requires_complete_decisions_before_apply_callback(qapp):
+    preview = ProjectMergeComparison.compare(
+        _snapshot(0.1),
+        _snapshot(0.2),
+        _snapshot(0.3),
+    )
+    applied = []
+    dialog = ProjectMergeSandboxDialog(
+        preview,
+        on_apply_merge=applied.append,
+    )
+
+    assert dialog._apply_button.isVisible()
+    assert not dialog._apply_button.isEnabled()
+    dialog._choose(ProjectMergeResolutionChoice.INCOMING)
+    assert dialog._apply_button.isEnabled()
+
+    dialog._apply_merge()
+
+    assert len(applied) == 1
+    assert applied[0].baseline_revision_id is None
+    assert dialog.result() == dialog.DialogCode.Accepted
+    dialog.close()
+
+
+def test_merge_sandbox_conflict_free_candidate_can_be_applied(qapp):
+    snapshot = _snapshot(0.1)
+    preview = ProjectMergeComparison.compare(snapshot, snapshot, snapshot)
+    applied = []
+    dialog = ProjectMergeSandboxDialog(preview, on_apply_merge=applied.append)
+
+    assert dialog._apply_button.isEnabled()
+    dialog._apply_merge()
+
+    assert len(applied) == 1
+    assert dialog.result() == dialog.DialogCode.Accepted
+    dialog.close()
