@@ -422,17 +422,23 @@ class SLDCanvasRenderSystem:
                     if not bounds.isValid() or bounds.isNull() or not item.isVisible():
                         continue
                     core_connection_id = getattr(item, "core_connection_id", None)
-                    if core_connection_id is not None and str(core_connection_id) in branch_values:
-                        identity = str(core_connection_id)
+                    equipment_id = getattr(item, "object_id", None)
+                    branch_identity = (
+                        str(core_connection_id)
+                        if core_connection_id is not None and str(core_connection_id) in branch_values
+                        else str(equipment_id)
+                        if equipment_id is not None and str(equipment_id) in branch_values
+                        else None
+                    )
+                    if branch_identity is not None:
                         desired[f"branch:{render_id}"] = (
-                            f"I: {branch_values[identity]:.4g} pu",
+                            f"I: {branch_values[branch_identity]:.4g} pu",
                             float(bounds.center().x()) + 5.0,
                             float(bounds.center().y()) - 12.0,
                             float(item.zValue()) + 1.0,
                             float(item.opacity()),
                         )
                         continue
-                    equipment_id = getattr(item, "object_id", None)
                     if equipment_id is not None and str(equipment_id) in switch_values:
                         identity = str(equipment_id)
                         available = switch_availability.get(identity, True)
