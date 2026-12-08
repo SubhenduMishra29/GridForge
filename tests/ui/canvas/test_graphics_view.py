@@ -229,3 +229,20 @@ def test_draft_equipment_rotation_reports_application_failure(canvas, monkeypatc
     assert canvas._rotate_selected_draft_equipment("rotate_cw") is False
     assert len(commands) == 1
     assert messages and "stale draft" in messages[-1]
+
+
+def test_failed_palette_insertion_retains_interaction_without_restoring_previous_tool(canvas, monkeypatch):
+    calls = []
+    messages = []
+    canvas.controller = FakeController()
+    canvas.controller.show_status_message = messages.append
+    monkeypatch.setattr(
+        canvas,
+        "_finish_palette_drag",
+        lambda *, restore_previous_tool: calls.append(restore_previous_tool),
+    )
+
+    canvas._retain_failed_palette_insertion("Retry on another wire segment.")
+
+    assert calls == [False]
+    assert messages == ["Retry on another wire segment."]
