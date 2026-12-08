@@ -13442,3 +13442,25 @@ Branch: reconcile/1491-current-main-20261208
 - Adds a selected-wire contextual Replace Wire action, canonical Line/Cable parameter dialog and default ToolManager factory registration.
 - Application publishes DraftChanged for execute/undo/redo so the existing draft projection refresh path runs. Commit Network retains DraftEquipment layer identity in committed SLD projection (already present on current main).
 - Static source reconciliation only. Tests, imports, Qt interaction, route splitting, rollback, undo/redo, Core commit, save/reopen and electrical-study acceptance remain pending.
+
+======================================================================
+GridForge V2 — Issue #1491 current-main unique-delta reconciliation
+Date: 2026-12-08
+Repository: SubhenduMishra29/GridForge
+Branch: reconcile/1491-current-main-20261208
+
+Additional corrections selectively audited from stale PR #1494 and ported where still absent from current main:
+- DraftEquipment engineering, presentation, validation and nested contract payloads now use recursive freeze/thaw semantics. Nested route/branch-replacement metadata can no longer be mutated through an otherwise frozen DraftEquipment, and JSON serialization remains canonical.
+- SLD add-connection undo now permits terminal-point presentation identity to be enriched after creation only when the captured canonical electrical endpoint identity is unchanged. Explicit captured terminal-point IDs remain fenced; mismatch diagnostics identify the changed field.
+- SLD association validation compares canonical electrical endpoint identity fields and does not fail solely because a presentation terminal-point ID is enriched.
+- SLD migration accepts terminal_point_id on equipment endpoints, rejects it on Bus endpoints, and accepts nullable optional symbol reference fields (including standard_reference_id).
+- The current-main DraftNetwork API is document-scoped and exposes capture_draft_network_snapshot() returning a DraftNetwork object. BranchReplacementTool was corrected to use that API; the stale PR's read_draft_network_snapshot() mapping API does not exist on current main.
+
+Scope decision:
+- The selected-wire contextual Replace Wire action is the supported entry path in this tranche and captures one exact DraftNetwork connection ID before arming BranchReplacementTool.
+- The older PR #1494 Shift-palette gesture / generic ToolManager routing / placement-draft feedback changes were reviewed but not transplanted. They are a separate interaction path and must not be mixed into the selected-wire transaction without a captured connection identity. The contextual action already supplies that identity and fences hit resolution, preview and release.
+
+Verification boundary:
+- Source fetch-back and static reconciliation only. No tests, imports, CI, Qt interaction, route-splitting execution, transaction failure injection, undo/redo execution, Commit Network, save/reopen or electrical-study acceptance performed.
+- Issue #1491 remains open pending the full engineer journey and runtime acceptance.
+======================================================================
