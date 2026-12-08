@@ -26,6 +26,7 @@ class _AuthoritativeDirectionalSnapshot:
     current_channel_identity: int
     sample_timestamp: float
     sample_timestamp_domain: str
+    acquisition_frame_id: str
     current_phase: str
     voltage_phase_pair: str
     characteristic: str
