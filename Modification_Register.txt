@@ -13887,3 +13887,6 @@ Boundaries:
 - Added UI regression source for selected-head routing and same-head rejection.
 - This slice is read-only: it does not validate or activate a resolved candidate, and does not yet synchronize selected conflict rows with a second read-only SLD viewport. Merge activation remains a separate explicit workflow.
 - Verification not executed: Python imports, pytest, Qt startup/GUI interaction, package round-trip and CI.
+
+- Hardened Application preview consistency: archive-backed comparison now rejects an overlapping asynchronous commit or in-progress save while holding the same execution/commit-state lock ordering used by merge activation.
+- Added an Application-level regression fixture proving revision selection is sourced from the active archive and returns exact baseline/incoming/merge-base provenance.
