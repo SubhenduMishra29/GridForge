@@ -787,7 +787,6 @@ def create_application(
         temperature_instrument_service=temperature_instrument_service,
         project_instrumentation_service=project_instrumentation_service,
     )
-    application._project_instrumentation = initial_instrumentation
     measurement_channel_service.bind_execution_lock(application._execution_lock)
     application.acquisition_health_service = (
         AcquisitionHealthService(measurement_channel_service, clock=measurement_clock)
