@@ -13029,3 +13029,21 @@ Verification boundary:
   measurement wiring, study and end-to-end engineer-journey acceptance.
 ======================================================================
 
+
+
+======================================================================
+GridForge V2 — PT/CVT detached sample unit-label canonicalization
+Date: 2026-12-08
+Issue: #774
+
+Correction:
+- PT/CVT detached Protection Study adapter now accepts voltage unit labels
+  case-insensitively, matching the existing Protection input contract and
+  shared unit normalizer.
+- Added lower-case "kv" to the adapter conversion regression parameter set;
+  existing "KV" case now passes the adapter's initial validation gate.
+
+Verification boundary:
+- Source and diff reviewed; branch files fetched back after update.
+- Tests, imports, CI, ProtectionRuntime, solver, GUI and save/reopen not run.
+======================================================================
