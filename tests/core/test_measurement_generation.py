@@ -430,10 +430,13 @@ def test_arbitrary_short_circuit_branch_mapping_is_rejected() -> None:
 def test_post_fault_bus_voltage_mapping_is_rejected() -> None:
     result = ShortCircuitResult(FaultType.THREE_PHASE, 1, "BUS-2", True, {"fault_current": 5 + 1j, "Vprefault": 1 + 0j})
     source = PT("PT-01")
-    channel = _channel(MeasurementSignalType.VOLTAGE)
+    channel = _voltage_channel(source)
     context = PreparedMeasurementContext("PT-01", _terminal(EquipmentType.PT, "PT-01", "primary_a"), "BUS-2", None, result)
     with pytest.raises(UnsupportedMeasurementQuantity, match="power-flow voltage"):
-        MeasurementGeneration().generate_voltage(context, source, channel, _prepared_power_flow())
+        MeasurementGeneration().generate_voltage(
+            context, source, channel, _prepared_power_flow(),
+            network=_voltage_network(source, "PT"),
+        )
 
 
 def test_measurement_generation_has_no_forbidden_dependencies() -> None:
