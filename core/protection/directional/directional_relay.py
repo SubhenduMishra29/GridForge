@@ -705,6 +705,15 @@ class DirectionalRelay(RelayBase):
             raise ValueError("Directional snapshot sample sequence is stale or belongs to a different sample.")
         if not math.isfinite(snapshot.sample_timestamp):
             raise ValueError("Directional measurement snapshot timestamp is non-finite.")
+        if (
+            not isinstance(snapshot.sample_timestamp_domain, str)
+            or not snapshot.sample_timestamp_domain.strip()
+            or getattr(voltage_channel, "timestamp_domain", None) != snapshot.sample_timestamp_domain
+            or getattr(current_channel, "timestamp_domain", None) != snapshot.sample_timestamp_domain
+            or getattr(voltage_channel, "timestamp", None) != snapshot.sample_timestamp
+            or getattr(current_channel, "timestamp", None) != snapshot.sample_timestamp
+        ):
+            raise ValueError("Directional snapshot timestamp/domain no longer matches its authoritative channels.")
         for name, value in (
             ("voltage", snapshot.voltage_value),
             ("current", snapshot.current_value),
@@ -958,6 +967,7 @@ class DirectionalRelay(RelayBase):
             "reference_difference": (
                 self._last_reference_difference
             ),
+            "reverse_reference_difference": reverse_reference_difference,
             "forward_angle": snapshot.forward_angle_deg,
             "tolerance": snapshot.operating_tolerance_deg,
             "characteristic": snapshot.characteristic,
