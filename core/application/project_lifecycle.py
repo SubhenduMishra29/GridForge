@@ -383,6 +383,25 @@ class ProjectLifecycleService:
         incoming_revision_id = validated_candidate.incoming_revision_id
         if baseline_revision_id == incoming_revision_id:
             raise ValueError("A merge requires two distinct parent revisions.")
+        from core.application.project_merge import ProjectMergeComparison
+        from core.application.project_merge_history import ProjectMergeRevisionGraph
+
+        graph = ProjectMergeRevisionGraph.from_archive(archive)
+        head_preview = graph.compare_heads(baseline_revision_id, incoming_revision_id)
+        if head_preview.merge_base_revision_id != validated_candidate.merge_base_revision_id:
+            raise RuntimeError(
+                "Validated merge base does not match the active project's revision archive; "
+                "recompute the merge preview."
+            )
+        recomputed = ProjectMergeComparison.resolve(
+            head_preview.comparison,
+            validated_candidate.decisions,
+        )
+        if recomputed.candidate != validated_candidate.snapshot:
+            raise RuntimeError(
+                "Validated merge payload does not match the selected heads in the active "
+                "revision archive; recompute and revalidate the merge."
+            )
         if self._state != "ACTIVE" or self._context is None:
             raise RuntimeError("A merge can only activate while a project is ACTIVE.")
         archive = self._project_history_archive
