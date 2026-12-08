@@ -1218,8 +1218,11 @@ def create_application(
         # installed only by the successful activation transaction.
         return persistence.load(path)
 
-    def save_project(context, active_network, presentation, path, presentation_collection=None, protection_snapshot=None):
-        persistence.save(
+    def save_project(
+        context, active_network, presentation, path,
+        presentation_collection=None, protection_snapshot=None, project_history=None,
+    ):
+        return persistence.save(
             context,
             active_network,
             presentation,
@@ -1239,7 +1242,9 @@ def create_application(
             protection_presentation=(                application.protection_presentation.to_dict()
                 if callable(getattr(getattr(application, "protection_presentation", None), "to_dict", None))
                 else getattr(application, "protection_presentation", None)
-            ),        )
+            ),
+            project_history=project_history,
+        )
 
     def new_network() -> Network:
         return Network()
