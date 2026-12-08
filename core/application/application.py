@@ -3410,7 +3410,13 @@ class Application:
             return True
         raise RuntimeError(f"Unhandled transition decision: {normalized!r}")
 
-    def _run_project_transition(self, transition: Any, *, preserve_merge_dirty_state: bool = False) -> Any:
+    def _run_project_transition(
+        self,
+        transition: Any,
+        *,
+        preserve_merge_dirty_state: bool = False,
+        merge_topology_revision: int | None = None,
+    ) -> Any:
         """Coordinate revision/validation state around one lifecycle activation transaction."""
         if not callable(transition):
             raise TypeError("transition must be callable.")
@@ -3433,10 +3439,16 @@ class Application:
             transition_error = exc
 
         if preserve_merge_dirty_state:
-            network_state = getattr(self.project_lifecycle.network, "state", None)
-            topology_revision = getattr(network_state, "topology_revision", None)
+            if (
+                isinstance(merge_topology_revision, bool)
+                or not isinstance(merge_topology_revision, int)
+                or merge_topology_revision < 0
+            ):
+                raise RuntimeError(
+                    "Merge topology revision must be validated before project activation."
+                )
             self._revision_service.initialize_after_project_merge(
-                topology_revision=topology_revision,
+                topology_revision=merge_topology_revision,
             )
         else:
             self._revision_service.reset_for_project()
@@ -3601,6 +3613,16 @@ class Application:
 
         if not isinstance(validated_candidate, ValidatedProjectMergeCandidate):
             raise TypeError("validated_candidate must be a ValidatedProjectMergeCandidate.")
+        candidate_state = getattr(validated_candidate.network, "state", None)
+        merge_topology_revision = getattr(candidate_state, "topology_revision", None)
+        if (
+            isinstance(merge_topology_revision, bool)
+            or not isinstance(merge_topology_revision, int)
+            or merge_topology_revision < 0
+        ):
+            raise ValueError(
+                "Validated merge Network must expose a non-negative integer topology_revision."
+            )
         self._study_service.ensure_no_active_studies()
         with self._execution_lock:
             self._reject_during_async_commit()
@@ -3611,6 +3633,7 @@ class Application:
             context = self._run_project_transition(
                 lambda: lifecycle.activate_merge_candidate(validated_candidate),
                 preserve_merge_dirty_state=True,
+                merge_topology_revision=merge_topology_revision,
             )
             self._event_bus.publish(ProjectLoaded(metadata={
                 "project_id": context.project_id,
