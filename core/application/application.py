@@ -5273,76 +5273,82 @@ class Application:
         anchored to the configured MeasurementChannelService clock domain.
         The supplied simulation_time must be expressed in that same domain.
         """
-        lifecycle = self.project_lifecycle
-        active_context = lifecycle.context
-        if active_context is None or not lifecycle.has_project or lifecycle.state != "ACTIVE":
-            raise RuntimeError("Control cycle execution requires an active project.")
-        configuration = self.control_service.configuration
-        if configuration.project_id != active_context.project_id:
-            raise RuntimeError("Control configuration project_id does not match the active project.")
-        if (
-            self._control_signal_mapping is not None
-            and self._control_signal_mapping_project_id != active_context.project_id
-        ):
-            raise RuntimeError("Control signal mapping belongs to a different project; reconfigure it for the active project.")
-        engine = self.control_engine
-        if engine.configuration is not configuration:
-            raise RuntimeError("ControlEngine configuration is not the active Application Control configuration.")
-        if engine.logic_engine is not self.control_service.program.engine:
-            raise RuntimeError("ControlEngine LogicEngine is not the active LadderProgram.engine.")
-        if engine.activation_generation != lifecycle.activation_generation:
-            raise RuntimeError("ControlEngine activation generation is stale for the active project.")
-        t = context.simulation_time if context is not None else simulation_time
-        measurement_bound = (
-            self._control_signal_mapping is not None
-            and any(binding.source.domain == "measurement" for binding in self._control_signal_mapping.bindings)
-        )
-        if measurement_bound:
-            trusted_domain = self.measurement_channel_service.clock_domain
-            if not isinstance(trusted_domain, str) or not trusted_domain.strip():
-                raise RuntimeError("Measurement-backed Control requires a configured trusted MeasurementChannel clock domain.")
-            if timestamp_domain is not None and timestamp_domain != trusted_domain:
-                raise ValueError("Control timestamp_domain does not match the Application MeasurementChannel clock domain.")
-            if t is None:
-                raise ValueError("Measurement-backed Control requires an explicit cycle time in the trusted clock domain.")
-            timestamp_domain = trusted_domain
-        scope = self._project_scope_metadata()
-        self._event_bus.publish(ControlExecutionStarted(metadata={**scope, "simulation_time": t}))
-        try:
-            result = self.control_cycle.execute(
-                simulation_time=simulation_time,
-                external_inputs=external_inputs,
-                context=context,
-                timestamp_domain=timestamp_domain,
-                interlock_inputs=interlock_inputs,
+        # Hold the same re-entrant boundary used by Application.execute() for
+        # the entire read/evaluate/interlock/dispatch sequence. Control dispatch
+        # re-enters Application.execute on this thread; external user/script
+        # commands must not mutate switching state between permissive evaluation
+        # and the resulting canonical switching command(s).
+        with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            active_context = lifecycle.context
+            if active_context is None or not lifecycle.has_project or lifecycle.state != "ACTIVE":
+                raise RuntimeError("Control cycle execution requires an active project.")
+            configuration = self.control_service.configuration
+            if configuration.project_id != active_context.project_id:
+                raise RuntimeError("Control configuration project_id does not match the active project.")
+            if (
+                self._control_signal_mapping is not None
+                and self._control_signal_mapping_project_id != active_context.project_id
+            ):
+                raise RuntimeError("Control signal mapping belongs to a different project; reconfigure it for the active project.")
+            engine = self.control_engine
+            if engine.configuration is not configuration:
+                raise RuntimeError("ControlEngine configuration is not the active Application Control configuration.")
+            if engine.logic_engine is not self.control_service.program.engine:
+                raise RuntimeError("ControlEngine LogicEngine is not the active LadderProgram.engine.")
+            if engine.activation_generation != lifecycle.activation_generation:
+                raise RuntimeError("ControlEngine activation generation is stale for the active project.")
+            t = context.simulation_time if context is not None else simulation_time
+            measurement_bound = (
+                self._control_signal_mapping is not None
+                and any(binding.source.domain == "measurement" for binding in self._control_signal_mapping.bindings)
             )
-        except Exception as exc:
-            failure_metadata = {
+            if measurement_bound:
+                trusted_domain = self.measurement_channel_service.clock_domain
+                if not isinstance(trusted_domain, str) or not trusted_domain.strip():
+                    raise RuntimeError("Measurement-backed Control requires a configured trusted MeasurementChannel clock domain.")
+                if timestamp_domain is not None and timestamp_domain != trusted_domain:
+                    raise ValueError("Control timestamp_domain does not match the Application MeasurementChannel clock domain.")
+                if t is None:
+                    raise ValueError("Measurement-backed Control requires an explicit cycle time in the trusted clock domain.")
+                timestamp_domain = trusted_domain
+            scope = self._project_scope_metadata()
+            self._event_bus.publish(ControlExecutionStarted(metadata={**scope, "simulation_time": t}))
+            try:
+                result = self.control_cycle.execute(
+                    simulation_time=simulation_time,
+                    external_inputs=external_inputs,
+                    context=context,
+                    timestamp_domain=timestamp_domain,
+                    interlock_inputs=interlock_inputs,
+                )
+            except Exception as exc:
+                failure_metadata = {
+                    **scope,
+                    "simulation_time": t,
+                    "error": str(exc),
+                    "error_type": type(exc).__name__,
+                }
+                if isinstance(exc, ControlSignalResolutionError):
+                    # Keep per-source resolution failures machine-readable at the
+                    # established Application event boundary; re-raise unchanged
+                    # so callers retain the original exception and traceback.
+                    failure_metadata["diagnostics"] = exc.diagnostics
+                self._event_bus.publish(ControlExecutionFailed(metadata=failure_metadata))
+                raise
+            self._event_bus.publish(ControlExecutionCompleted(metadata={
                 **scope,
-                "simulation_time": t,
-                "error": str(exc),
-                "error_type": type(exc).__name__,
-            }
-            if isinstance(exc, ControlSignalResolutionError):
-                # Keep per-source resolution failures machine-readable at the
-                # established Application event boundary; re-raise unchanged
-                # so callers retain the original exception and traceback.
-                failure_metadata["diagnostics"] = exc.diagnostics
-            self._event_bus.publish(ControlExecutionFailed(metadata=failure_metadata))
-            raise
-        self._event_bus.publish(ControlExecutionCompleted(metadata={
-            **scope,
-            "simulation_time": result.simulation_time,
-            "executed_count": len(result.execution.executed_decisions),
-            "blocked_count": len(result.execution.blocked_decisions),
-            "failed_count": len(result.execution.failed_decisions),
-        }))
-        self._event_bus.publish(ControlStateChanged(metadata={
-            **scope,
-            "simulation_time": result.simulation_time,
-            "state": "completed" if not result.execution.failed_decisions else "completed_with_failures",
-        }))
-        return result
+                "simulation_time": result.simulation_time,
+                "executed_count": len(result.execution.executed_decisions),
+                "blocked_count": len(result.execution.blocked_decisions),
+                "failed_count": len(result.execution.failed_decisions),
+            }))
+            self._event_bus.publish(ControlStateChanged(metadata={
+                **scope,
+                "simulation_time": result.simulation_time,
+                "state": "completed" if not result.execution.failed_decisions else "completed_with_failures",
+            }))
+            return result
 
     def prepare_creation_command(self, intent: CreationCommitIntent) -> Command:
         """Translate intent using the trusted Application creation contract."""
