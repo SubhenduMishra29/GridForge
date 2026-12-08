@@ -253,7 +253,7 @@ def test_sld_selection_batch_with_core_mutation_uses_project_history():
         "scope_kind": "project",
         "project_id": "project-1",
         "activation_generation": 3,
-        "document_id": None,
+        "document_id": "document-A",
     }
 
 
@@ -418,3 +418,49 @@ def test_coordinator_does_not_refresh_visible_canvas_for_inactive_draft_event():
 
     assert projection_events == [event]
     assert visible_refreshes == []
+
+
+
+def test_project_history_availability_requires_originating_document_to_be_active():
+    record = SimpleNamespace(document_id="document-A")
+    manager = SimpleNamespace(
+        undo_commands=lambda scope_key=None: (record,),
+        redo_commands=lambda scope_key=None: (),
+        can_undo=lambda scope_key=None: True,
+        can_redo=lambda scope_key=None: False,
+    )
+    application = object.__new__(Application)
+    application._command_manager = manager
+    lifecycle = SimpleNamespace(
+        context=SimpleNamespace(project_id="project-1"),
+        activation_generation=3,
+        presentation=SimpleNamespace(document_id="document-B"),
+    )
+    application._project_lifecycle = lifecycle
+
+    assert application.can_undo_project() is False
+
+    lifecycle.presentation = SimpleNamespace(document_id="document-A")
+    assert application.can_undo_project() is True
+
+
+def test_command_manager_preserves_document_owner_for_project_scoped_commands():
+    manager = CommandManager(context=object(), handlers={})
+    manager.set_history_scope_provider(
+        lambda command: {
+            "scope_kind": "project",
+            "project_id": "project-1",
+            "activation_generation": 3,
+            "document_id": "document-A",
+        }
+    )
+
+    scope = manager._history_scope(Command(
+        command_type="network.commit_draft",
+        payload={"document_id": "document-A"},
+        command_id=uuid4(),
+    ))
+
+    assert scope["scope_kind"] == "project"
+    assert scope["scope_key"] == "project:project-1:3"
+    assert scope["document_id"] == "document-A"
