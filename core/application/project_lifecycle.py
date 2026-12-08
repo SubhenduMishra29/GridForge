@@ -16,13 +16,14 @@ from uuid import uuid4
 
 from core.persistence.project_package import normalize_package_path
 from core.persistence.project_persistence import LoadedProject
+from core.persistence.project_history import ProjectHistoryRecord
 from core.protection.project_configuration import ProtectionProjectConfigurationSnapshot
 
 from .project import ProjectContext
 from .project_presentation import ProjectPresentationCollection
 
 ProjectLoader = Callable[[Path], LoadedProject]
-ProjectSaver = Callable[..., None]
+ProjectSaver = Callable[..., ProjectHistoryRecord | None]
 ProtectionSnapshotProvider = Callable[[str, int], ProtectionProjectConfigurationSnapshot]
 NetworkFactory = Callable[[], Any]
 NetworkActivator = Callable[[Any], Callable[[], None] | None]
@@ -101,6 +102,7 @@ class ProjectLifecycleService:
         self._network_factory = network_factory
         self._activate_network = activate_network
         self._context = context
+        self._project_history: ProjectHistoryRecord | None = None
         self._loader = loader
         self._saver = saver
         self._presentation = presentation
@@ -427,9 +429,16 @@ class ProjectLifecycleService:
             deepcopy(collection_data),
         )
         if self._protection_snapshot_provider is not None:
-            self._saver(*saver_arguments, protection_snapshot)
+            saved_history = self._saver(
+                *saver_arguments,
+                protection_snapshot,
+                project_history=self._project_history,
+            )
         else:
-            self._saver(*saver_arguments)
+            saved_history = self._saver(
+                *saver_arguments,
+                project_history=self._project_history,
+            )
         # A saver/serializer may call back into Application and activate another
         # project synchronously. Never let this save clean documents or rewrite
         # the path on that newly activated project.
@@ -443,6 +452,10 @@ class ProjectLifecycleService:
                 "Project activation changed during save; the saved snapshot was not "
                 "applied to the active project's baseline."
             )
+        if saved_history is not None:
+            if not isinstance(saved_history, ProjectHistoryRecord):
+                raise TypeError("Project saver must return ProjectHistoryRecord or None.")
+            self._project_history = saved_history
         if self._protection_snapshot_provider is not None:
             comparison_succeeded = False
             try:
@@ -563,6 +576,7 @@ class ProjectLifecycleService:
             raise ValueError("An empty activation cannot carry loaded project data.")
 
         old_context = self._context
+        old_project_history = self._project_history
         old_network = self._network
         old_presentation = self._presentation
         old_generation = self._activation_generation
@@ -621,6 +635,7 @@ class ProjectLifecycleService:
 
             self._network = network
             self._context = context
+            self._project_history = loaded.project_history if loaded is not None else None
             self._activation_generation = next_generation
             self._protection_saved_snapshot = candidate_protection_snapshot
             self._state = "ACTIVE" if context is not None else "NO_PROJECT"
@@ -642,6 +657,7 @@ class ProjectLifecycleService:
 
             self._network = old_network
             self._context = old_context
+            self._project_history = old_project_history
             self._activation_generation = old_generation
             self._protection_saved_snapshot = old_protection_saved_snapshot
 
