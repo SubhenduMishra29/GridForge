@@ -85,9 +85,14 @@ def test_wire_symbol_hit_metrics_identify_compatibility_full_scan(qapp):
     snap.register_item(bus)
 
     try:
-        snap.snap_endpoint(QPointF(0.0, 0.0))
+        snap.snap(
+            QPointF(0.0, 0.0),
+            allow_grid=False,
+            allow_object=True,
+            intent="WIRE_START",
+        )
         metrics = snap.last_snap_metrics
-        assert metrics["query_mode"] == "uniform_grid"
+        assert metrics["query_mode"] == "full_scan_symbol_hit"
         assert metrics["registered_item_count"] == 1
         assert metrics["broad_phase_candidate_count"] == 1
         assert metrics["evaluated_terminal_count"] == 2
