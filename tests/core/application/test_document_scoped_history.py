@@ -3,8 +3,12 @@ from __future__ import annotations
 from types import SimpleNamespace
 from uuid import uuid4
 
+import pytest
+
 from core.application.application import Application
 from core.application.command import Command
+from core.application.command_manager import CommandManager
+from core.application.results import ApplicationResult
 from core.application.history import CommandHistory
 
 
@@ -170,3 +174,33 @@ def test_core_commands_keep_project_scope_while_an_sld_is_active():
         "activation_generation": 3,
         "document_id": None,
     }
+
+
+
+def test_invalid_document_scope_is_rejected_before_handler_mutation():
+    calls = []
+
+    def handler(command, context, transaction):
+        calls.append(command.command_type)
+        return ApplicationResult.success_result(message="mutated")
+
+    manager = CommandManager(
+        context=object(),
+        handlers={"draft.add_equipment": handler},
+    )
+
+    def reject_scope(command):
+        raise RuntimeError("No active SLD document is available.")
+
+    manager.set_history_scope_provider(reject_scope)
+    command = Command(
+        command_type="draft.add_equipment",
+        payload={"document_id": "closed-document"},
+        command_id=uuid4(),
+    )
+
+    with pytest.raises(RuntimeError, match="No active SLD document"):
+        manager.execute(command)
+
+    assert calls == []
+    assert manager.undo_count() == 0
