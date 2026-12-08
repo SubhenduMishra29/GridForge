@@ -13426,3 +13426,30 @@ Verification boundary:
   overlapping-wire scenarios, insertion rollback, group undo/redo and GUI
   feedback were not run. #884 remains open pending GUI acceptance.
 ======================================================================
+
+======================================================================
+GridForge V2 — Reproducible 2D SLD snap-index benchmark harness
+Date: 2026-12-08
+Issue: #834
+
+Correction:
+- Added tools/benchmarks/benchmark_sld_spatial_snap.py to construct deterministic
+  1k/5k/10k/50k BusItem workloads in a real offscreen-capable QGraphicsScene.
+- Runs the production SnapSystem indexed broad phase and a benchmark-only
+  full-registered-candidate scan through the same exact narrow-phase resolver.
+- Uses identical query points and asserts exact result identity/position
+  equivalence before reporting performance.
+- Reports build time, snap p50/p95/max, average candidate counts, candidate
+  reduction, process RSS when psutil is installed, Python/platform/processor,
+  PySide6 version, scene index mode and workload configuration.
+- Allows JSON output for repeatable benchmark evidence.
+
+Limitations:
+- This is a synthetic BusItem microbenchmark, not an industrial project fixture.
+  It does not measure equipment-symbol mix, routing, renderer synchronization,
+  Qt hit testing/painting, viewport/DPR/zoom, or complete canvas frame time.
+- Memory is reported only when optional psutil is available; no dependency added.
+- No benchmark, tests, imports, Qt startup, or CI were executed in this pass.
+- #834 remains open until the harness is run on the target workstation and
+  representative project workloads are profiled independently.
+======================================================================
