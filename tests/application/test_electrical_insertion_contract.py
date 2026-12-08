@@ -320,3 +320,102 @@ def test_switching_insertion_accepts_explicit_false_initial_state_values(equipme
         equipment_id="SW-2",
         parameters=parameters,
     )
+
+
+
+def _phase_endpoint(bus_id):
+    from core.network.topology_endpoint_reference import TopologyEndpointReference
+
+    return TopologyEndpointReference.from_bus(
+        EndpointReference.bus(bus_id, "attachment-0")
+    )
+
+
+def test_switching_insertion_resolves_matching_physical_conductor_roles():
+    endpoint_a = _phase_endpoint("BUS-A")
+    endpoint_b = _phase_endpoint("BUS-B")
+    nodes = tuple(
+        SimpleNamespace(topology_reference=endpoint, conductor_role=role)
+        for endpoint in (endpoint_a, endpoint_b)
+        for role in ("A", "B", "C")
+    )
+    network = SimpleNamespace(
+        build_phase_domain_conductor_snapshot=lambda: SimpleNamespace(nodes=nodes)
+    )
+
+    assert ElectricalInsertionService._resolve_insertion_conductor_roles(
+        network=network, endpoint_a=endpoint_a, endpoint_b=endpoint_b
+    ) == ("A", "B", "C")
+
+
+def test_switching_insertion_rejects_mismatched_physical_conductor_roles():
+    endpoint_a = _phase_endpoint("BUS-A")
+    endpoint_b = _phase_endpoint("BUS-B")
+    nodes = tuple(
+        SimpleNamespace(topology_reference=endpoint, conductor_role=role)
+        for endpoint, roles in (
+            (endpoint_a, ("A", "B", "C")),
+            (endpoint_b, ("A", "B")),
+        )
+        for role in roles
+    )
+    network = SimpleNamespace(
+        build_phase_domain_conductor_snapshot=lambda: SimpleNamespace(nodes=nodes)
+    )
+
+    with pytest.raises(ValidationError) as error:
+        ElectricalInsertionService._resolve_insertion_conductor_roles(
+            network=network, endpoint_a=endpoint_a, endpoint_b=endpoint_b
+        )
+
+    assert error.value.code == "INSERTION_PHASE_DOMAIN_CONDUCTOR_ROLES_MISMATCH"
+
+
+def test_switching_insertion_fails_closed_without_phase_domain_snapshot():
+    endpoint_a = _phase_endpoint("BUS-A")
+    endpoint_b = _phase_endpoint("BUS-B")
+    network = SimpleNamespace(
+        build_phase_domain_conductor_snapshot=lambda: (_ for _ in ()).throw(
+            ValueError("missing physical conductor inventory")
+        )
+    )
+
+    with pytest.raises(ValidationError) as error:
+        ElectricalInsertionService._resolve_insertion_conductor_roles(
+            network=network, endpoint_a=endpoint_a, endpoint_b=endpoint_b
+        )
+
+    assert error.value.code == "INSERTION_PHASE_DOMAIN_CONSTRUCTION_UNAVAILABLE"
+
+
+def test_switching_creation_commands_carry_explicit_physical_pole_construction():
+    from core.application.commands.breaker_commands import CreateBreakerCommand
+    from core.application.commands.model_commands import CreateDisconnectorCommand
+
+    parent = SimpleNamespace(command_id=None, correlation_id=None)
+    breaker = ElectricalInsertionService._creation_command(
+        equipment_type="breaker",
+        equipment_id="BRK-1",
+        parameters={
+            "closed": False,
+            "phase_domain_pole_states": {"A": False, "B": False, "C": False},
+        },
+        command=parent,
+    )
+    disconnector = ElectricalInsertionService._creation_command(
+        equipment_type="disconnector",
+        equipment_id="DS-1",
+        parameters={
+            "voltage_kv": 11.0,
+            "rated_current_a": 400.0,
+            "phase_domain_conductor_roles": ("A", "B", "C"),
+        },
+        command=parent,
+    )
+
+    assert isinstance(breaker, CreateBreakerCommand)
+    assert breaker.payload["phase_domain_pole_states"] == {
+        "A": False, "B": False, "C": False
+    }
+    assert isinstance(disconnector, CreateDisconnectorCommand)
+    assert disconnector.payload["phase_domain_conductor_roles"] == ("A", "B", "C")
