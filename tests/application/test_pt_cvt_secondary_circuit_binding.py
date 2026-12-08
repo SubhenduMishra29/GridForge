@@ -49,6 +49,45 @@ def test_voltage_channel_requires_one_matching_in_service_physical_circuit():
 
 
 @pytest.mark.parametrize(
+    "channel_source_role,channel_return_role",
+    [
+        ("secondary_b", "secondary_a"),
+        ("secondary_a", "secondary_b"),
+    ],
+)
+def test_voltage_channel_requires_ordered_secondary_polarity_pair(
+    channel_source_role, channel_return_role
+):
+    service = MeasurementChannelService()
+    channel = _channel()
+    channel.source_terminal.terminal_role = channel_source_role
+    channel.secondary_terminal.terminal_role = channel_return_role
+    circuit = _circuit()
+    service.bind_instrumentation_wiring_provider(
+        lambda: SimpleNamespace(voltage_transformer_secondary_circuits=(circuit,))
+    )
+
+    if channel_source_role == "secondary_a":
+        assert service._require_voltage_secondary_circuit(channel) is circuit
+    else:
+        with pytest.raises(ValueError, match="terminal pair"):
+            service._require_voltage_secondary_circuit(channel)
+
+
+def test_voltage_channel_rejects_secondary_circuit_terminals_owned_by_another_instrument():
+    service = MeasurementChannelService()
+    channel = _channel()
+    circuit = _circuit()
+    circuit.secondary_a_terminal.equipment_id = "OTHER-VT"
+    service.bind_instrumentation_wiring_provider(
+        lambda: SimpleNamespace(voltage_transformer_secondary_circuits=(circuit,))
+    )
+
+    with pytest.raises(ValueError, match="terminal pair"):
+        service._require_voltage_secondary_circuit(channel)
+
+
+@pytest.mark.parametrize(
     "circuits",
     [
         (),
