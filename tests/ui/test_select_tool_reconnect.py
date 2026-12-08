@@ -181,6 +181,7 @@ def _tool_with_multi_node_selection():
         NODE="node",
         get_selected_ids=lambda *, domain=None: ("breaker-1", "bus-1"),
     )
+    tool.get_selection_manager = lambda: tool.selection_manager
     tool._ensure_active = lambda: None
     tool._event_scene_position = lambda event: (10.0, 0.0)
     tool._xy = lambda value: value
