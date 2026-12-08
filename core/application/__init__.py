@@ -62,6 +62,7 @@ from .read_models import (
     SignalEndpointResolutionReadModel,
     NetworkReadModel,
     ProtectionReadModel,
+    ProtectionTCCCurveReadModel,
     RelayInputBindingReadModel,
     RelayReadModel,
     SimpleWireReadModel,
