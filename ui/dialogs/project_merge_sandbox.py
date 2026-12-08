@@ -62,6 +62,7 @@ class ProjectMergeSandboxDialog(QDialog):
         on_decision: Callable[[ProjectMergeResolutionDecision], None] | None = None,
         on_conflict_selected: Callable[[ProjectMergeConflict], None] | None = None,
         comparison_widget: QWidget | None = None,
+        on_apply_merge: Callable[[ProjectMergeResolvedCandidate], Any] | None = None,
         parent: Any = None,
     ) -> None:
         super().__init__(parent)
@@ -73,10 +74,13 @@ class ProjectMergeSandboxDialog(QDialog):
             raise TypeError("on_conflict_selected must be callable or None.")
         if comparison_widget is not None and not isinstance(comparison_widget, QWidget):
             raise TypeError("comparison_widget must be a QWidget or None.")
+        if on_apply_merge is not None and not callable(on_apply_merge):
+            raise TypeError("on_apply_merge must be callable or None.")
         self._preview = preview
         self._on_decision = on_decision
         self._on_conflict_selected = on_conflict_selected
         self._comparison_widget = comparison_widget
+        self._on_apply_merge = on_apply_merge
         self._decisions: dict[str, ProjectMergeResolutionDecision] = {}
         self.setObjectName("ProjectMergeSandboxDialog")
         self.setWindowTitle("Project Merge — Conflict Sandbox")
@@ -129,6 +133,16 @@ class ProjectMergeSandboxDialog(QDialog):
             "engineering rules and cannot be averaged safely."
         )
         actions.addWidget(self._blend_button)
+        self._apply_button = QPushButton("Validate & Apply Merge", self)
+        self._apply_button.setObjectName("ProjectMergeValidateAndApply")
+        self._apply_button.setToolTip(
+            "Validate the fully resolved detached candidate and activate it through the "
+            "Application's transactional project lifecycle."
+        )
+        self._apply_button.setEnabled(False)
+        self._apply_button.setVisible(callable(on_apply_merge))
+        self._apply_button.clicked.connect(self._apply_merge)
+        actions.addWidget(self._apply_button)
         actions.addStretch(1)
 
         close_buttons = QDialogButtonBox(
@@ -174,6 +188,7 @@ class ProjectMergeSandboxDialog(QDialog):
             self._baseline_button.setEnabled(False)
             self._incoming_button.setEnabled(False)
             self._decision_status.setText("No conflict decisions required.")
+            self._apply_button.setEnabled(callable(self._on_apply_merge))
             self._details.setPlainText(
                 "The detached three-way comparison produced no unresolved conflicts. "
                 "Validate the candidate before Application activation."
@@ -217,6 +232,23 @@ class ProjectMergeSandboxDialog(QDialog):
         }
         return json.dumps(values, indent=2, ensure_ascii=False, allow_nan=False)
 
+    def _apply_merge(self) -> None:
+        callback = self._on_apply_merge
+        if not callable(callback) or not self.is_complete:
+            return
+        try:
+            candidate = self.resolved_candidate()
+            callback(candidate)
+        except Exception as exc:
+            self._decision_status.setText(
+                f"Merge was not activated: {type(exc).__name__}: {exc}"
+            )
+            return
+        self._decision_status.setText(
+            "Validated merge activated. Save the project to persist the two-parent revision."
+        )
+        self.accept()
+
     def _choose(self, choice: ProjectMergeResolutionChoice) -> None:
         row = self._conflict_list.currentRow()
         if row < 0 or row >= len(self._preview.conflicts):
@@ -240,6 +272,9 @@ class ProjectMergeSandboxDialog(QDialog):
             f"Resolved {selected} of {total} conflicts. "
             + ("Candidate can proceed to detached validation." if selected == total else
                "Choose Baseline or Incoming for each remaining conflict.")
+        )
+        self._apply_button.setEnabled(
+            callable(self._on_apply_merge) and selected == total
         )
 
 
