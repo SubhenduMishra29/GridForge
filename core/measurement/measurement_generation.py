@@ -174,9 +174,9 @@ class MeasurementGeneration:
             raise UnsupportedMeasurementQuantity(
                 self._unsupported_message(context, "short-circuit post-fault voltage")
             )
-        if not result.success:
+        if not result.success or str(getattr(result.status, "value", result.status)).upper() != "COMPLETE":
             raise UnsupportedMeasurementQuantity(
-                "Post-fault voltage is unavailable because the short-circuit result did not succeed."
+                "Post-fault voltage requires a complete successful short-circuit result."
             )
 
         if association.primary_connection_arrangement != "PHASE_TO_PHASE":
@@ -197,9 +197,9 @@ class MeasurementGeneration:
         values = result.values
         sequence_status = values.get("sequence_bus_voltage_status")
         status_value = str(getattr(sequence_status, "value", sequence_status)).upper()
-        if status_value in {"UNAVAILABLE", "FAILED", "NONE"}:
+        if status_value != "COMPLETE":
             raise UnsupportedMeasurementQuantity(
-                "Short-circuit result does not contain available post-fault sequence Bus voltages."
+                "Post-fault PT/CVT conversion requires COMPLETE sequence Bus-voltage coverage."
             )
         bus_sequences = values.get("sequence_bus_voltages_pu")
         if not isinstance(bus_sequences, Mapping):
