@@ -152,21 +152,35 @@ class MeasurementChannelService:
         source_reference = channel.source_terminal
         return_reference = channel.secondary_terminal
         expected_roles = (
-            {"secondary_a", "secondary_b"}
+            ("secondary_a", "secondary_b")
             if str(getattr(channel.source, "element_type", "")).upper() == "PT"
-            else {"X1", "X2"}
+            else ("X1", "X2")
         )
-        circuit_pair = {
-            (circuit.secondary_a_terminal.equipment_id, circuit.secondary_a_terminal.terminal_role),
-            (circuit.secondary_b_terminal.equipment_id, circuit.secondary_b_terminal.terminal_role),
-        }
-        channel_pair = {
-            (source_reference.equipment_id, source_reference.terminal_role),
-            (return_reference.equipment_id, return_reference.terminal_role),
-        }
+        circuit_source = (
+            str(circuit.secondary_a_terminal.equipment_id),
+            str(circuit.secondary_a_terminal.terminal_role),
+        )
+        circuit_return = (
+            str(circuit.secondary_b_terminal.equipment_id),
+            str(circuit.secondary_b_terminal.terminal_role),
+        )
+        channel_source = (
+            str(source_reference.equipment_id),
+            str(source_reference.terminal_role),
+        )
+        channel_return = (
+            str(return_reference.equipment_id),
+            str(return_reference.terminal_role),
+        )
+        expected_equipment_id = str(channel.source_id)
         if (
-            circuit_pair != channel_pair
-            or {source_reference.terminal_role, return_reference.terminal_role} != expected_roles
+            circuit_source[0] != expected_equipment_id
+            or circuit_return[0] != expected_equipment_id
+            or channel_source[0] != expected_equipment_id
+            or channel_return[0] != expected_equipment_id
+            or (circuit_source[1], circuit_return[1]) != expected_roles
+            or channel_source != circuit_source
+            or channel_return != circuit_return
         ):
             raise error_type(
                 f"PT/CVT channel {channel.id!r} terminal pair does not match the physical secondary circuit."
