@@ -390,3 +390,31 @@ def test_inactive_draft_changed_event_updates_cache_without_changing_active_proj
 
     assert projection.snapshot.nodes[0].draft_id == "document-B-updated"
     assert projection.snapshot_for_document("document-A").nodes[0].draft_id == "document-A-updated"
+
+
+
+def test_coordinator_does_not_refresh_visible_canvas_for_inactive_draft_event():
+    from ui.events.sld_update_coordinator import SLDUpdateCoordinator
+    from ui.sld.sld_document import SLDDocument
+
+    visible_refreshes = []
+    projection_events = []
+    active_document = SLDDocument("document-B", project_id="project-1")
+    coordinator = object.__new__(SLDUpdateCoordinator)
+    coordinator._disposed = False
+    coordinator._application = SimpleNamespace(presentation=active_document)
+    coordinator._document = active_document
+    coordinator._draft_projection = SimpleNamespace(
+        refresh=projection_events.append,
+    )
+    coordinator._canvas_refresh = lambda: visible_refreshes.append("refresh")
+    coordinator._last_reconciliation_error = None
+
+    event = DraftChanged(
+        operation="redo",
+        metadata={"document_id": "document-A"},
+    )
+    coordinator._refresh_event(event)
+
+    assert projection_events == [event]
+    assert visible_refreshes == []
