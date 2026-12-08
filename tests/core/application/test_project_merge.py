@@ -293,10 +293,6 @@ def test_explicit_resolution_can_select_collection_order_as_a_whole():
     preview = ProjectMergeComparison.compare(ancestor, baseline, incoming)
 
     assert any(item.kind is ProjectMergeConflictKind.COLLECTION_ORDER for item in preview.conflicts)
-    order_conflict = next(
-        item for item in preview.conflicts
-        if item.kind is ProjectMergeConflictKind.COLLECTION_ORDER
-    )
     resolved = ProjectMergeComparison.resolve(
         preview,
         tuple(
