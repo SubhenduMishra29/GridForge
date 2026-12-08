@@ -62,6 +62,13 @@ class DraftSLDCanvasConnection:
     def __post_init__(self) -> None:
         object.__setattr__(self, "source", DraftEndpointReference.from_value(self.source))
         object.__setattr__(self, "target", DraftEndpointReference.from_value(self.target))
+        connection_kind = str(self.connection_kind).strip().lower()
+        if connection_kind != "simple_wire":
+            raise ValueError(
+                "Draft SLD canvas connections represent Simple Wire only; "
+                "Line and Cable are equipment assets."
+            )
+        object.__setattr__(self, "connection_kind", connection_kind)
         object.__setattr__(
             self,
             "route",
