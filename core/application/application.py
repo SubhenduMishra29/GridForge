@@ -96,7 +96,7 @@ from .protection_execution import (
 from .protection_execution_audit import ProtectionExecutionAuditStore, ProtectionExecutionAuditRecord
 from core.protection.context import ProtectionContext
 from core.protection.runtime import ProtectionRuntime
-from core.protection.input_contracts import APPLICATION_MEASUREMENT_SNAPSHOT_AUTHORITY, validate_protection_input_contracts, validate_directional_context, validate_sample_representation, input_contract_for
+from core.protection.input_contracts import APPLICATION_MEASUREMENT_SNAPSHOT_AUTHORITY, validate_protection_input_contracts, validate_directional_context, validate_sample_representation, input_contract_for, normalize_protection_input_unit
 from core.measurement.measurement_channel import MeasurementQuality, MeasurementValidity
 from math import isfinite
 from pathlib import Path
@@ -2890,24 +2890,12 @@ class Application:
                     channel_polarity = float(getattr(channel, "polarity"))
                     if not isfinite(channel_scale) or not isfinite(channel_polarity):
                         raise ValueError("channel scale/polarity must be finite.")
-                    # Protection voltage thresholds and relay inputs are canonical
-                    # volts. Preserve the configured channel unit, but normalize
-                    # detached kV samples before applying channel scale/polarity.
-                    sample_unit = str(sample.unit).strip().upper()
-                    if measurement_type == "voltage":
-                        if sample_unit == "V":
-                            unit_to_volts = 1.0
-                        elif sample_unit == "KV":
-                            unit_to_volts = 1000.0
-                        else:
-                            raise ValueError(
-                                f"unsupported PT/CVT protection voltage unit {sample.unit!r}; expected V or kV."
-                            )
-                    else:
-                        unit_to_volts = 1.0
-                    engineering_value = (
-                        sample.value * unit_to_volts * channel_scale * channel_polarity
+                    # Relay input contracts use canonical volts/amps even
+                    # when the configured physical voltage channel is expressed in kV.
+                    normalized_value = normalize_protection_input_unit(
+                        sample.value, sample.unit, measurement_type
                     )
+                    engineering_value = normalized_value * channel_scale * channel_polarity
                 except (AttributeError, TypeError, ValueError, OverflowError) as exc:
                     diagnostics.append(f"{prefix}: channel engineering scale/polarity or unit conversion is invalid: {exc}")
                     continue
