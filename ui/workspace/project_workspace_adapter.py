@@ -844,12 +844,6 @@ class ProjectWorkspaceApplicationAdapter:
                     self._presentation_activation_bridge(active)
             self._document_collection_dirty = True
             self._publish("close_document", self._lifecycle.state, self._lifecycle.project.project_id)
-            # Retire the closed document's draft and inverse-history closures
-            # only after both replacement activation and workspace publication
-            # succeed. Any earlier failure can then restore the document with
-            # its original history still available.
-            self._application.remove_draft_document(document_id)
-            return self._lifecycle.state
         except BaseException as primary:
             self._document_collection_dirty = previous_collection_dirty
             recovery: list[tuple[str, Callable[[], None]]] = [
@@ -867,7 +861,14 @@ class ProjectWorkspaceApplicationAdapter:
             self._recover_independently(primary, tuple(recovery))
             self._restore_interaction_after_failure(None, operation="close_document")
             raise
-       
+
+        # Publication is the close transaction's commit boundary. Draft and
+        # inverse-history retirement is post-commit cleanup: if cleanup fails,
+        # do not roll the workspace back after subscribers have observed the
+        # document as closed.
+        self._application.remove_draft_document(document_id)
+        return self._lifecycle.state
+
     def is_document_dirty(self, document_id: str) -> bool:
         return self._lifecycle.documents.is_dirty(document_id)
 
