@@ -409,9 +409,10 @@ class SLDDocument(Document):
             annotation_blocks=data["annotation_blocks"],
             layers=data["layers"],
         )
-        # Persisted presentation is authored state. Defaults may only be
-        # materialized where presentation is explicitly absent.
-        document.materialize_missing_symbol_presentations()
+        # Rehydration is read-only: a missing presentation remains absent in
+        # the persisted document model. SemanticPresentationRealization can
+        # derive a renderer-only default from the Application read model and
+        # equipment registry without silently changing the serialized SLD.
         return document
 
     def clear(self) -> None:
