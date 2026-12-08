@@ -499,3 +499,42 @@ def test_document_edit_invalidates_redo_for_project_record_owned_by_that_documen
         document_id="A",
     )
     assert history.peek_redo("project:p:1") is None
+
+
+
+def test_closing_document_purges_its_mixed_project_history_records():
+    history = CommandHistory()
+    document_record = _record(
+        history,
+        "document-edit",
+        scope_key="document:p:1:A",
+        project_id="p",
+        activation_generation=1,
+        document_id="A",
+    )
+    project_record = _record(
+        history,
+        "project-commit",
+        scope_key="project:p:1",
+        scope_kind="project",
+        project_id="p",
+        activation_generation=1,
+        document_id="A",
+    )
+    other_document_record = _record(
+        history,
+        "other-document-edit",
+        scope_key="document:p:1:B",
+        project_id="p",
+        activation_generation=1,
+        document_id="B",
+    )
+    _move_latest_to_redo(history, "document:p:1:A")
+    _move_latest_to_redo(history, "project:p:1")
+    history.purge_document("p", 1, "A")
+
+    assert document_record not in history.undo_commands()
+    assert document_record not in history.redo_commands()
+    assert project_record not in history.undo_commands()
+    assert project_record not in history.redo_commands()
+    assert history.peek_undo("document:p:1:B") is other_document_record
