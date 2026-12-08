@@ -56,14 +56,15 @@ def _voltage_channel() -> MeasurementChannel:
     return MeasurementChannel(
         id="CH-V",
         signal_type=MeasurementSignalType.VOLTAGE,
-        phase=MeasurementPhase.A,
+        phase=MeasurementPhase.AB,
         unit="V",
     )
 
 def _voltage_network(source, instrument_type: str) -> Network:
     network = Network()
-    bus_a = Bus("BUS-1", nominal_voltage_kv=11.0)
-    bus_b = Bus("BUS-2", nominal_voltage_kv=11.0)
+    base_kv = source.primary_voltage_kv if instrument_type == "PT" else source.rated_primary_voltage_kv
+    bus_a = Bus("BUS-1", nominal_voltage_kv=base_kv)
+    bus_b = Bus("BUS-2", nominal_voltage_kv=base_kv)
     network.add_bus(bus_a)
     network.add_bus(bus_b)
     if instrument_type == "PT":
