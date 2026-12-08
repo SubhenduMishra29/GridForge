@@ -12856,3 +12856,11 @@ Verification boundary:
 - Sequence-domain PT/CVT conversion requires both primary leads to resolve directly to Core Buses and complete sequence Bus-voltage coverage. Phase-domain and phase-to-neutral paths remain explicitly unsupported.
 - #774 remains OPEN; no merge or runtime acceptance claimed.
 ======================================================================
+
+
+### Unit-contract refinement — PT/CVT voltage
+- Power Flow PT/CVT measurement now returns the configured engineering unit (V or kV) rather than always returning volts.
+- Detached Protection Study PT/CVT samples normalize unit labels to canonical V/kV while preserving the numeric conversion.
+- Application sample validation compares engineering units case-insensitively/canonically.
+- Added regression source for kV Power Flow output and V/kV/KV Protection Study sample output.
+- Static source update only; focused tests remain unexecuted.
