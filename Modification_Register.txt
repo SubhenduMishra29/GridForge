@@ -13493,3 +13493,36 @@ Boundaries:
 - No tests, imports, CI, persistence round-trip, or runtime merge simulation
   were executed in this pass. #835 remains open.
 ======================================================================
+
+======================================================================
+GridForge V2 — Explicit project merge conflict decisions
+Date: 2026-12-08
+Issue: #835
+
+Correction:
+- Extended ProjectMergePreview to retain immutable ancestor, baseline, and
+  incoming snapshots so explicit choices can be applied without reopening or
+  mutating source files.
+- Added ProjectMergeResolutionDecision and a closed choice set:
+  BASELINE or INCOMING. There is deliberately no generic BLEND choice.
+- Added ProjectMergeComparison.resolve(), which requires exactly one decision
+  for every conflict path, rejects duplicate/unknown/missing decisions, and
+  re-runs the detached merge with each decision applied at its exact path.
+- Supports whole-collection selection for collection-order conflicts and
+  identity-path selection for entity/property conflicts.
+- Returns a recursively immutable ProjectMergeResolvedCandidate. It does not
+  mutate the preview, source snapshots, Core Network, or project package.
+- Exported the resolution API and added regression source for incoming-value
+  selection, mandatory complete decisions, duplicate/unknown decision rejection,
+  and explicit whole-collection order selection.
+
+Boundaries:
+- This is an explicit source-selection policy, not property-specific numeric
+  blending. Engineering-value blend policies require field-specific domain
+  semantics and remain unsupported.
+- Resolved candidates are not yet schema/Core validated or persisted, and
+  accepted decisions are not yet converted to Application commands or one
+  atomic transaction with rollback/undo.
+- No tests, imports, CI, persistence round-trip, or runtime merge simulation
+  were executed in this pass. #835 remains open.
+======================================================================
