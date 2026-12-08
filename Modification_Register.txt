@@ -13389,3 +13389,24 @@ Verification boundary:
   old-project GUI rendering, save/reopen and dirty-prompt behavior were not run.
 - #882 remains open pending regression execution and legacy-project GUI acceptance.
 ======================================================================
+
+GridForge V2 — Transient SLD playback overlay integration
+Date: 2026-12-08
+Issue: #833
+
+- Extended immutable transient playback signal samples to retain the Application
+  read-model equipment identity and component, avoiding lossy parsing of display
+  labels or signal IDs during visualization.
+- Added renderer-owned, disposable SLD labels for recorded branch-current
+  magnitude and exact switch conduction/availability state. These overlays are
+  separate from persistent SLD nodes/connections and do not mutate Core state.
+- Bound the Study result playback consumer in the composition root. Each frame is
+  rejected unless study, project, activation generation, and source revision match
+  the selected completed/current transient StudyResultReadModel and active project.
+- Playback labels are updated independently of canonical item realization and are
+  cleared on frame invalidation, result replacement, project lifecycle change, or
+  renderer clear. No solver, protection, or control operation is invoked.
+- Axial thermal-gradient rendering remains deferred; this slice displays only
+  channels already recorded by the transient result contract.
+- Verification: source-level fetch-back only. No tests, imports, CI, application
+  startup, Qt runtime, or GUI playback acceptance performed.
