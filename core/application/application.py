@@ -5677,7 +5677,12 @@ class Application:
         self._reject_during_async_commit()
         with self._execution_lock:
             self._reject_during_async_commit()
-            scope_key = self._history_scope_key(scope_kind)
+            try:
+                scope_key = self._history_scope_key(scope_kind)
+            except RuntimeError:
+                if scope_kind == "document":
+                    return None
+                raise
             records = self._command_manager.undo_commands(scope_key=scope_key)
             command = records[-1].command if records else None
             result = self._command_manager.undo(scope_key=scope_key)
