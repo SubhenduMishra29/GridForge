@@ -26,7 +26,10 @@ from core.persistence.instrument_wiring_serializer import deserialize_instrument
 from core.persistence.temperature_instrument_serializer import deserialize_temperature_instruments
 from core.persistence.acquisition_profile_serializer import deserialize_acquisition_profiles
 from core.protection.project_configuration import ProtectionProjectConfiguration
-from .project_merge import ProjectMergeResolvedCandidate
+from .project_merge import (
+    ProjectMergeResolvedCandidate,
+    ProjectMergeResolutionDecision,
+)
 
 
 def _thaw(value: Any) -> Any:
@@ -57,6 +60,7 @@ class ValidatedProjectMergeCandidate:
     merge_base_revision_id: str
     baseline_revision_id: str
     incoming_revision_id: str
+    decisions: tuple[ProjectMergeResolutionDecision, ...]
 
 
 class ProjectMergeCandidateValidator:
@@ -230,6 +234,7 @@ class ProjectMergeCandidateValidator:
             merge_base_revision_id=candidate.merge_base_revision_id,
             baseline_revision_id=candidate.baseline_revision_id,
             incoming_revision_id=candidate.incoming_revision_id,
+            decisions=candidate.decisions,
         )
 
 
