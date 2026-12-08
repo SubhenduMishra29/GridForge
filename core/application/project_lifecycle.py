@@ -383,6 +383,18 @@ class ProjectLifecycleService:
         incoming_revision_id = validated_candidate.incoming_revision_id
         if baseline_revision_id == incoming_revision_id:
             raise ValueError("A merge requires two distinct parent revisions.")
+        if self._state != "ACTIVE" or self._context is None:
+            raise RuntimeError("A merge can only activate while a project is ACTIVE.")
+        archive = self._project_history_archive
+        if not isinstance(archive, ProjectHistoryArchive):
+            raise RuntimeError("Active project has no complete persisted revision archive.")
+        known = {item.record.revision_id for item in archive.revisions}
+        if baseline_revision_id not in known or incoming_revision_id not in known:
+            raise RuntimeError("A selected merge head is absent from the active project history archive.")
+        if archive.head_revision_id not in {baseline_revision_id, incoming_revision_id}:
+            raise RuntimeError(
+                "Active project history head changed; reload and recompute the merge before activation."
+            )
         from core.application.project_merge import ProjectMergeComparison
         from core.application.project_merge_history import ProjectMergeRevisionGraph
 
@@ -401,18 +413,6 @@ class ProjectLifecycleService:
             raise RuntimeError(
                 "Validated merge payload does not match the selected heads in the active "
                 "revision archive; recompute and revalidate the merge."
-            )
-        if self._state != "ACTIVE" or self._context is None:
-            raise RuntimeError("A merge can only activate while a project is ACTIVE.")
-        archive = self._project_history_archive
-        if not isinstance(archive, ProjectHistoryArchive):
-            raise RuntimeError("Active project has no complete persisted revision archive.")
-        known = {item.record.revision_id for item in archive.revisions}
-        if baseline_revision_id not in known or incoming_revision_id not in known:
-            raise RuntimeError("A selected merge head is absent from the active project history archive.")
-        if archive.head_revision_id not in {baseline_revision_id, incoming_revision_id}:
-            raise RuntimeError(
-                "Active project history head changed; reload and recompute the merge before activation."
             )
         if validated_candidate.project_id != self._context.project_id:
             raise ValueError("Validated merge candidate belongs to a different project.")
