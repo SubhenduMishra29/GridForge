@@ -13547,3 +13547,21 @@ Limitations:
 
 Verification:
 - Static source readback only. No tests, imports, compilation, CI, numerical simulation, Qt/GUI, hardware, or field-calibration checks were run.
+
+
+GridForge V2 — Separate CT and PT/CVT reference-basis identities for live ANSI 67
+Date: 2026-12-08
+Issue: #839
+Branch: fix/839-authenticated-acquisition-frame
+
+Correction:
+- Added one shared strict reference-basis identity builder in the directional snapshot module so snapshot issuance and relay consumption use identical canonicalization.
+- CT basis includes physical CT identity, secondary terminal, phase/unit, channel scale/polarity, physical P1/P2 polarity, ratio and primary endpoint orientation.
+- PT/CVT basis includes physical instrument identity, ordered secondary terminals, phase pair/unit, channel scale/polarity, physical instrument polarity, ratio, signed PT phase displacement where applicable, and primary endpoint orientation.
+- ProtectionRuntime captures two separate basis IDs and refuses identical/ambiguous bases before sealing the snapshot.
+- DirectionalRelay recomputes both basis IDs from the exact currently bound MeasurementChannels before evaluation and rejects instrument, terminal, ratio, polarity, phase, unit or scaling drift.
+- Acquisition-frame identity remains a separate sample-cycle provenance field; it is not conflated with either physical reference basis.
+
+Limitations:
+- This validates identity/configuration consistency; it does not establish field wiring correctness, CT burden/saturation, PT vector-group compensation, CVT transient response, or the ANSI 67 torque convention.
+- No Protection Inspector editor integration, instrument-setting mutation workflow, numerical forward/reverse acceptance, tests, imports, compilation, CI, Qt/GUI, hardware or field-calibration checks were performed.
