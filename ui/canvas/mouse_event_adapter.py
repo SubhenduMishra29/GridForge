@@ -177,19 +177,27 @@ class MouseEventAdapter:
         inverse, invertible = transform_getter().inverted()
         if not invertible:
             raise ValueError("Cannot convert viewport snap tolerance through a singular view transform.")
-        point = self._point(position)
-        center = inverse.map(point)
-        offsets = (
-            QPointF(float(point.x()) - radius, float(point.y())),
-            QPointF(float(point.x()) + radius, float(point.y())),
-            QPointF(float(point.x()), float(point.y()) - radius),
-            QPointF(float(point.x()), float(point.y()) + radius),
+        # The scene-space snap resolver accepts one scalar Euclidean
+        # tolerance. Use the largest singular value of the inverse affine
+        # transform so the converted radius bounds every viewport direction,
+        # including rotated non-uniform scale/shear. Sampling only the four
+        # viewport axes can underestimate the true radius when the principal
+        # stretch direction lies diagonally.
+        a = float(inverse.m11())
+        b = float(inverse.m12())
+        c = float(inverse.m21())
+        d = float(inverse.m22())
+        frobenius_squared = a * a + b * b + c * c + d * d
+        determinant = a * d - b * c
+        discriminant = max(
+            0.0,
+            frobenius_squared * frobenius_squared
+            - 4.0 * determinant * determinant,
         )
-        distances = []
-        for offset in offsets:
-            mapped = inverse.map(offset)
-            distances.append(((float(mapped.x()) - float(center.x())) ** 2 + (float(mapped.y()) - float(center.y())) ** 2) ** 0.5)
-        result = max(distances)
+        maximum_stretch = math.sqrt(
+            0.5 * (frobenius_squared + math.sqrt(discriminant))
+        )
+        result = radius * maximum_stretch
         if not math.isfinite(result) or result <= 0.0:
             raise ValueError("Converted scene snap tolerance is invalid.")
         return result
