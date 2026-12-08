@@ -113,12 +113,12 @@ def test_endpoint_snap_radius_scales_inversely_with_uniform_zoom():
     view.viewportTransform = lambda: transform
     adapter = MouseEventAdapter(view=view, scene=_SceneProbe())
 
-    assert adapter._scene_radius_for_viewport_pixels(QPointF(20.0, 30.0), 10.0) == 5.0
+    assert abs(adapter._scene_radius_for_viewport_pixels(QPointF(20.0, 30.0), 10.0) - 5.0) <= 1e-9
 
     transform = QTransform()
     transform.scale(0.5, 0.5)
     view.viewportTransform = lambda: transform
-    assert adapter._scene_radius_for_viewport_pixels(QPointF(20.0, 30.0), 10.0) == 20.0
+    assert abs(adapter._scene_radius_for_viewport_pixels(QPointF(20.0, 30.0), 10.0) - 20.0) <= 1e-9
 
 
 def test_endpoint_snap_radius_bounds_rotated_nonuniform_view_transform():
