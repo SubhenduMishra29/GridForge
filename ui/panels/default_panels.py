@@ -786,6 +786,11 @@ class PropertiesPanelWidget(QWidget):
         self._sld_controller = None
         self._sld_selection_ids = ()
         self._sld_annotations_cleared = False
+        # The diagnostic locator closes over the current CanvasComposition.
+        # Release it with the SLD inspector binding so recovery/teardown cannot
+        # retain or call a disposed canvas.
+        self._diagnostic_locator = None
+        self._last_commit_diagnostics = ()
         self._refresh_sld_annotation_controls()
 
     def _on_sld_selection_changed(self, ids: Any) -> None:
