@@ -18,6 +18,7 @@ from core.network import (
     SimpleWireConnection,
     TopologyEndpointReference,
 )
+from core.protection.input_contracts import normalize_protection_input_unit
 from core.protection.protection_measurement_binding import ProtectionMeasurementBinding
 from core.solver.short_circuit.fault_types import FaultType
 from core.solver.short_circuit.result import ContributionStatus, ShortCircuitResult
@@ -140,3 +141,30 @@ def test_protection_scenario_converts_pt_voltage_without_mutating_live_channel(u
     assert sample.provenance["electrical_side"] == "bus"
     assert sample.provenance["measurement_phase_pair"] == "AB"
     assert channel.raw_value == 0.0
+
+
+
+@pytest.mark.parametrize(
+    ("value", "unit", "measurement_type", "expected"),
+    [
+        (110.0, "V", "voltage", 110.0),
+        (0.11, "kV", "voltage", 110.0),
+        (0.11, "KV", "voltage", 110.0),
+        (5.0, "A", "current", 5.0),
+    ],
+)
+def test_protection_input_units_are_normalized_before_relay_contract_validation(
+    value: float, unit: str, measurement_type: str, expected: float
+) -> None:
+    assert normalize_protection_input_unit(value, unit, measurement_type) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    ("unit", "measurement_type"),
+    [("mV", "voltage"), ("kA", "current"), ("V", "current"), ("A", "voltage")],
+)
+def test_protection_input_unit_normalization_rejects_unsupported_units(
+    unit: str, measurement_type: str
+) -> None:
+    with pytest.raises(ValueError):
+        normalize_protection_input_unit(1.0, unit, measurement_type)
