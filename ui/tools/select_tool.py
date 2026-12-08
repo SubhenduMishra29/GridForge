@@ -59,6 +59,7 @@ class SelectTool(ToolBase):
         self._terminal_block_drag_item: Any | None = None
         self._terminal_block_drag_origin: Tuple[float, float] | None = None
         self._selected_draft_wire_hit: CanvasHitTarget | None = None
+        self._selected_draft_wire_document_id: str | None = None
         self._reconnect_armed = False
         self._reconnect_end: str | None = None
         self._reconnect_preview_owner = f"draft-wire-reconnect:{id(self)}"
@@ -84,6 +85,7 @@ class SelectTool(ToolBase):
         self._reconnect_armed = False
         self._reconnect_end = None
         self._selected_draft_wire_hit = None
+        self._selected_draft_wire_document_id = None
         self._clear_draft_wire_reconnect_preview()
         self._clear_pointer_state()
         self._grab_mode = False
@@ -97,6 +99,7 @@ class SelectTool(ToolBase):
         self._reconnect_armed = False
         self._reconnect_end = None
         self._selected_draft_wire_hit = None
+        self._selected_draft_wire_document_id = None
         self._clear_pointer_state()
         self._grab_mode = False
         self._grab_axis = None
@@ -110,6 +113,7 @@ class SelectTool(ToolBase):
         self._pressed_hit = self._event_presentation_hit(event)
         if self._pressed_hit.kind != CanvasHitKind.SIMPLE_WIRE_SEGMENT:
             self._selected_draft_wire_hit = None
+            self._selected_draft_wire_document_id = None
         self._pressed_object_id = self._selection_object_id(self._pressed_hit, event)
         self._pressed_scene_position = self._xy(self._event_scene_position(event))
         self._dragging = False
@@ -151,7 +155,16 @@ class SelectTool(ToolBase):
 
         if self._pressed_hit.kind == CanvasHitKind.SIMPLE_WIRE_SEGMENT:
             if self._pressed_hit.draft_connection_id is not None:
-                self._selected_draft_wire_hit = self._pressed_hit
+                document_id = self._active_sld_document_id()
+                if document_id is not None:
+                    self._selected_draft_wire_hit = self._pressed_hit
+                    self._selected_draft_wire_document_id = document_id
+                else:
+                    self._selected_draft_wire_hit = None
+                    self._selected_draft_wire_document_id = None
+            else:
+                self._selected_draft_wire_hit = None
+                self._selected_draft_wire_document_id = None
             connection_selection_id = (
                 self._pressed_hit.core_connection_id
                 or self._pressed_hit.draft_connection_id
@@ -396,6 +409,26 @@ class SelectTool(ToolBase):
         return had_state
 
 
+    def _active_sld_document_id(self) -> str | None:
+        presentation = getattr(self.application, "presentation", None)
+        document_id = getattr(presentation, "document_id", None)
+        return document_id.strip() if isinstance(document_id, str) and document_id.strip() else None
+
+    def _reconnect_selection_is_current(self) -> bool:
+        selected_document_id = self._selected_draft_wire_document_id
+        active_document_id = self._active_sld_document_id()
+        if selected_document_id is not None and selected_document_id == active_document_id:
+            return True
+        self._report_reconnect_status(
+            "Reconnect cancelled: the active SLD document changed after wire selection. Select the wire again."
+        )
+        self._clear_draft_wire_reconnect_preview()
+        self._reconnect_armed = False
+        self._reconnect_end = None
+        self._selected_draft_wire_hit = None
+        self._selected_draft_wire_document_id = None
+        return False
+
     def _report_reconnect_status(self, message: str) -> None:
         callback = getattr(self.controller, "show_status_message", None)
         if callable(callback):
@@ -438,6 +471,8 @@ class SelectTool(ToolBase):
     def _update_draft_wire_reconnect_preview(self, event: Any) -> bool:
         hit = self._selected_draft_wire_hit
         if hit is None or self._reconnect_end is None:
+            return False
+        if not self._reconnect_selection_is_current():
             return False
         snap_result = self._reconnect_snap(event)
         if snap_result is None:
@@ -482,6 +517,9 @@ class SelectTool(ToolBase):
         if not isinstance(connection_id, str) or not connection_id:
             self.on_cancel()
             return False
+        if not self._reconnect_selection_is_current():
+            return False
+        document_id = self._selected_draft_wire_document_id
         snap_result = self._reconnect_snap(event)
         if snap_result is None:
             self._report_reconnect_status("Reconnect rejected: click a valid electrical endpoint.")
@@ -493,7 +531,7 @@ class SelectTool(ToolBase):
             reader = getattr(self.application, "read_draft_network", None)
             if not callable(reader):
                 raise RuntimeError("Application does not expose the active DraftNetwork snapshot.")
-            snapshot = reader()
+            snapshot = reader(document_id=document_id)
             if not isinstance(snapshot, dict):
                 raise RuntimeError("No active DraftNetwork is available.")
             current = next(
@@ -507,8 +545,6 @@ class SelectTool(ToolBase):
             old_endpoint = source if self._reconnect_end == "source" else target
             if replacement == old_endpoint:
                 raise ValueError("Choose a different endpoint from the existing wire endpoint.")
-            presentation = getattr(self.application, "presentation", None)
-            document_id = getattr(presentation, "document_id", None)
             command = ReconnectDraftConnectionCommand(
                 connection_id=connection_id,
                 expected_source=source.to_dict(),
@@ -528,6 +564,7 @@ class SelectTool(ToolBase):
         self._reconnect_armed = False
         self._reconnect_end = None
         self._selected_draft_wire_hit = None
+        self._selected_draft_wire_document_id = None
         return True
 
     def _selected_transform_nodes(self) -> list[Any]:
