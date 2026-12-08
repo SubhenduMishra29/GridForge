@@ -11684,3 +11684,17 @@ Status:
 - Verification: source edit and fetch-back only; no tests, GUI, CI, runtime
   undo/redo, or save/reopen acceptance performed. PR #1487 remains draft and
   unmerged; no issue closed.
+
+
+
+[2026-12-08] Draft Simple Wire reconnect handler boundary validation
+- Harden the Application handler independently of the UI command constructor:
+  reject any reconnect end other than exactly source/target and reject a
+  replacement endpoint identical to the selected endpoint.
+- Prevent malformed/directly constructed Application commands from being
+  reported as successful no-op reconnects or incrementing DraftNetwork revision.
+- Added handler-level regressions using raw command payloads to bypass the
+  command constructor and verify identity/revision remain unchanged on reject.
+- Verification: source edits fetched back only; tests, imports, GUI, runtime,
+  undo/redo, save/reopen and CI not executed.
+- PR #1487 remains draft/open/unmerged; no issue closed.
