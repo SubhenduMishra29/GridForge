@@ -53,6 +53,7 @@ def canonical_project_snapshot_bytes(project_data: Mapping[str, Any]) -> bytes:
         raise TypeError("project_data must be a mapping.")
     snapshot = dict(project_data)
     snapshot.pop(_HISTORY_FIELD, None)
+    snapshot.pop("history_archive", None)
     _validate_json_value(snapshot)
     snapshot = _to_json_value(snapshot)
     try:
@@ -214,7 +215,7 @@ class ProjectHistorySnapshot:
         if not isinstance(self.snapshot, Mapping):
             raise TypeError("history snapshot payload must be a mapping.")
         payload = deepcopy(dict(self.snapshot))
-        if "history" in payload:
+        if "history" in payload or "history_archive" in payload:
             raise ValueError("Historical snapshot payload must not contain nested history metadata.")
         self.record.verify_snapshot(payload)
         object.__setattr__(self, "snapshot", _freeze_history_value(payload))
@@ -355,7 +356,7 @@ class ProjectHistoryArchive:
 
     @classmethod
     def create_root(cls, project_data: Mapping[str, Any]) -> "ProjectHistoryArchive":
-        snapshot = {key: _thaw_history_value(value) for key, value in project_data.items() if key != "history"}
+        snapshot = {key: _thaw_history_value(value) for key, value in project_data.items() if key not in {"history", "history_archive"}}
         record = ProjectHistoryRecord.create(snapshot)
         return cls(
             head_revision_id=record.revision_id,
