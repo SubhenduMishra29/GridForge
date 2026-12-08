@@ -17,6 +17,7 @@ from uuid import UUID
 
 from .revision import ProjectRevision
 from core.protection.decision import ProtectionDecision
+from core.protection.tcc_read_model import ProtectionTCCReadModel
 
 
 _CANONICAL_ATTRIBUTES: dict[str, tuple[str, ...]] = {
@@ -548,6 +549,30 @@ class ProtectionMeasurementBindingReadModel:
             value = getattr(self, name)
             if value is not None and (not isinstance(value, str) or not value.strip()):
                 raise ValueError(f"{name} must be non-empty or None.")
+
+
+@dataclass(frozen=True, slots=True)
+class ProtectionTCCCurveReadModel:
+    """Application-owned immutable TCC curve snapshot for one Protection element."""
+
+    element_id: str
+    relay_id: str
+    function_code: str
+    curve: ProtectionTCCReadModel | None
+    diagnostic: str = ""
+
+    def __post_init__(self) -> None:
+        for name in ("element_id", "relay_id", "function_code"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} must be a non-empty string.")
+            object.__setattr__(self, name, value.strip())
+        if self.curve is not None and not isinstance(self.curve, ProtectionTCCReadModel):
+            raise TypeError("curve must be ProtectionTCCReadModel or None.")
+        if not isinstance(self.diagnostic, str):
+            raise TypeError("diagnostic must be a string.")
+        if self.curve is not None and self.diagnostic:
+            raise ValueError("A valid TCC curve cannot also carry a refusal diagnostic.")
 
 
 @dataclass(frozen=True, slots=True)
