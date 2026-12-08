@@ -3,6 +3,7 @@
 import pytest
 
 from core.application.bootstrap import create_application
+from core.application.revision_service import RevisionService
 from core.application.project_presentation import ProjectPresentationCollection
 from core.application.commands.sld_commands import SetSLDNodePositionCommand
 from core.application.services.sld_service import SLDService
@@ -173,3 +174,21 @@ def test_application_save_rejects_a_stale_persisted_revision_head(tmp_path):
 
     with pytest.raises(ProjectPersistenceError, match="history changed since it was loaded"):
         application.save_project()
+
+
+def test_project_merge_revision_remains_dirty_until_successful_save():
+    revisions = RevisionService()
+    revisions.initialize_from_network(topology_revision=4)
+
+    merged = revisions.initialize_after_project_merge(topology_revision=9)
+
+    assert merged.model_revision == 1
+    assert merged.topology_revision == 9
+    assert merged.presentation_revision == 1
+    assert revisions.is_dirty is True
+    assert revisions.has_undo_transition is False
+    assert revisions.has_redo_transition is False
+
+    revisions.mark_persisted()
+
+    assert revisions.is_dirty is False
