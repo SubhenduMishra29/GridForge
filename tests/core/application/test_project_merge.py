@@ -365,3 +365,164 @@ def test_direct_snapshot_comparison_does_not_forge_revision_provenance():
     assert resolved.merge_base_revision_id is None
     assert resolved.baseline_revision_id is None
     assert resolved.incoming_revision_id is None
+
+
+def _sld_document(document_id, nodes, connections=None):
+    return {
+        "document_id": document_id,
+        "project_id": "merge-project",
+        "document_type": "SLD",
+        "name": "Substation SLD",
+        "metadata": {},
+        "model": {
+            "nodes": list(nodes),
+            "connections": list(connections or []),
+        },
+        "annotation_blocks": [],
+        "layers": [],
+    }
+
+
+def _sld_node(node_id, *, x=0.0, y=0.0, label=""):
+    return {
+        "node_id": node_id,
+        "equipment_id": node_id,
+        "x": x,
+        "y": y,
+        "presentation": None,
+        "properties": {"label": label},
+        "layer_id": "default",
+    }
+
+
+def test_three_way_merge_merges_sld_nodes_by_identity_not_list_position():
+    ancestor = _snapshot(extra={
+        "presentations": {
+            "documents": [
+                _sld_document("SUB-1", [_sld_node("BUS-1")]),
+            ],
+        },
+    })
+    baseline = _snapshot(extra={
+        "presentations": {
+            "documents": [
+                _sld_document("SUB-1", [
+                    _sld_node("BUS-1", x=100.0),
+                    _sld_node("CB-1", x=200.0),
+                ]),
+            ],
+        },
+    })
+    incoming = _snapshot(extra={
+        "presentations": {
+            "documents": [
+                _sld_document("SUB-1", [
+                    _sld_node("BUS-1", y=50.0),
+                    _sld_node("TR-1", x=300.0),
+                ]),
+            ],
+        },
+    })
+
+    preview = ProjectMergeComparison.compare(ancestor, baseline, incoming)
+
+    assert preview.ready
+    nodes = {
+        node["node_id"]: node
+        for node in preview.candidate["presentations"]["documents"][0]["model"]["nodes"]
+    }
+    assert set(nodes) == {"BUS-1", "CB-1", "TR-1"}
+    assert nodes["BUS-1"]["x"] == 100.0
+    assert nodes["BUS-1"]["y"] == 50.0
+
+
+def test_three_way_merge_classifies_same_sld_node_field_as_conflict():
+    ancestor = _snapshot(extra={
+        "presentations": {
+            "documents": [
+                _sld_document("SUB-1", [_sld_node("BUS-1", x=0.0)]),
+            ],
+        },
+    })
+    baseline = _snapshot(extra={
+        "presentations": {
+            "documents": [
+                _sld_document("SUB-1", [_sld_node("BUS-1", x=100.0)]),
+            ],
+        },
+    })
+    incoming = _snapshot(extra={
+        "presentations": {
+            "documents": [
+                _sld_document("SUB-1", [_sld_node("BUS-1", x=200.0)]),
+            ],
+        },
+    })
+
+    preview = ProjectMergeComparison.compare(ancestor, baseline, incoming)
+
+    assert len(preview.conflicts) == 1
+    conflict = preview.conflicts[0]
+    assert conflict.kind is ProjectMergeConflictKind.MODIFY_MODIFY
+    assert "/@node_id=BUS-1/" in conflict.path
+    assert conflict.path.endswith("/x")
+
+
+def test_three_way_merge_merges_sld_connections_and_annotations_by_identity():
+    ancestor = _snapshot(extra={
+        "presentations": {
+            "documents": [
+                _sld_document("SUB-1", [_sld_node("BUS-1"), _sld_node("CB-1")]),
+            ],
+        },
+    })
+    base_doc = _sld_document("SUB-1", [_sld_node("BUS-1"), _sld_node("CB-1")])
+    baseline_doc = {
+        **base_doc,
+        "model": {
+            **base_doc["model"],
+            "connections": [{
+                "connection_id": "WIRE-1",
+                "source_node_id": "BUS-1",
+                "target_node_id": "CB-1",
+                "properties": {"route": "baseline"},
+            }],
+        },
+        "annotation_blocks": [{
+            "block_id": "ANN-1",
+            "node_id": "BUS-1",
+            "fields": ["identity"],
+        }],
+    }
+    incoming_doc = {
+        **base_doc,
+        "model": {
+            **base_doc["model"],
+            "connections": [{
+                "connection_id": "WIRE-2",
+                "source_node_id": "BUS-1",
+                "target_node_id": "CB-1",
+                "properties": {"route": "incoming"},
+            }],
+        },
+        "annotation_blocks": [{
+            "block_id": "ANN-2",
+            "node_id": "CB-1",
+            "fields": ["type"],
+        }],
+    }
+
+    preview = ProjectMergeComparison.compare(
+        ancestor,
+        _snapshot(extra={"presentations": {"documents": [baseline_doc]}}),
+        _snapshot(extra={"presentations": {"documents": [incoming_doc]}}),
+    )
+
+    assert preview.ready
+    merged_doc = preview.candidate["presentations"]["documents"][0]
+    assert {item["connection_id"] for item in merged_doc["model"]["connections"]} == {
+        "WIRE-1", "WIRE-2"
+    }
+    assert {item["block_id"] for item in merged_doc["annotation_blocks"]} == {
+        "ANN-1", "ANN-2"
+    }
