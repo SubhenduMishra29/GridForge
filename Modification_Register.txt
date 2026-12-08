@@ -13181,3 +13181,30 @@ Verification boundary:
   worker-thread delivery, event-rate profiling, heavy-study GUI and repaint
   measurements not run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Unregister selectable terminal marker children on equipment removal
+Date: 2026-12-08
+Issue: #803
+
+Correction:
+- EquipmentItem now owns selectable EquipmentTerminalMarkerItem child graphics
+  objects. SelectionManager can index a marker independently after a terminal
+  is selected/inspected, while the renderer's canonical realization registry
+  stores only the owning EquipmentItem.
+- SLDCanvasRenderSystem._remove_realized() now unregisters the parent and all
+  exposed terminal marker children from SelectionManager before detaching the
+  parent from the active scene. This prevents stale child Qt wrappers from
+  remaining in the selection identity index after equipment deletion.
+- Existing renderer ownership is retained: terminal markers are not separately
+  added to Core, SnapSystem, or the renderer realization registry.
+- Added focused regression source for equipment child-marker cleanup and
+  generic item compatibility.
+
+Verification boundary:
+- Static source/diff review and branch fetch-back only. Tests, imports, CI,
+  Qt scene deletion, multi-terminal deletion, hover/click, pan-time interaction,
+  undo/redo and runtime wrapper lifetime were not run.
+- #803 remains open pending GUI reproduction and complete lifecycle acceptance.
+======================================================================
