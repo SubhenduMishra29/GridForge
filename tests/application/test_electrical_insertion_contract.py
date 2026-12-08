@@ -423,15 +423,16 @@ def test_switching_creation_commands_carry_explicit_physical_pole_construction()
 
 
 @pytest.mark.parametrize("closed", (True, False))
-def test_breaker_insertion_derives_each_pole_state_from_initial_closed_state(closed):
+def test_breaker_insertion_initializes_physical_poles_and_preserves_global_state(closed):
     parameters = ElectricalInsertionService._apply_switching_conductor_construction(
         equipment_type="breaker",
         parameters={"closed": closed},
         conductor_roles=("A", "B", "C"),
     )
 
+    assert parameters["closed"] is closed
     assert parameters["phase_domain_pole_states"] == {
-        "A": closed, "B": closed, "C": closed
+        "A": True, "B": True, "C": True
     }
 
 
@@ -454,3 +455,25 @@ def test_switching_insertion_rejects_explicit_pole_map_that_does_not_match_wire(
         )
 
     assert error.value.code == "INSERTION_PHASE_DOMAIN_POLE_MAPPING_MISMATCH"
+
+
+
+def test_existing_breaker_insertion_preserves_pole_states_and_rejects_missing_construction():
+    existing = SimpleNamespace(
+        id="BRK-EXISTING",
+        phase_domain_pole_states={"A": True, "B": False, "C": True},
+    )
+    ElectricalInsertionService._validate_existing_switching_conductor_construction(
+        equipment=existing,
+        equipment_type="breaker",
+        conductor_roles=("A", "B", "C"),
+    )
+
+    with pytest.raises(ValidationError) as error:
+        ElectricalInsertionService._validate_existing_switching_conductor_construction(
+            equipment=SimpleNamespace(id="BRK-MISSING", phase_domain_pole_states=None),
+            equipment_type="breaker",
+            conductor_roles=("A", "B", "C"),
+        )
+
+    assert error.value.code == "INSERTION_EXISTING_SWITCHING_CONSTRUCTION_MISMATCH"
