@@ -18,6 +18,7 @@ from core.model.instrument_wiring import InstrumentationWiringInventory
 from core.model.temperature_instrument import TemperatureInstrumentInventory
 from core.persistence.network_serializer import deserialize_network, serialize_network
 from core.persistence.project_persistence import (
+    LoadedProject,
     ProjectPersistenceError,
     ProjectPersistenceService,
 )
@@ -52,6 +53,7 @@ class ValidatedProjectMergeCandidate:
     schema_version: int
     snapshot: Mapping[str, Any]
     network: Any
+    loaded_project: LoadedProject
 
 
 class ProjectMergeCandidateValidator:
@@ -179,11 +181,37 @@ class ProjectMergeCandidateValidator:
         if len({item.element_id for item in reviews}) != len(reviews):
             raise ProjectPersistenceError("Configuration review register contains duplicate element identities.")
 
+        # Materialize the entire detached activation payload, not just the
+        # Network. The lifecycle can now activate one coherent project state
+        # through its existing rollback-capable transaction boundary.
+        loaded_project = LoadedProject(
+            context=context,
+            network=network,
+            presentation=presentation,
+            presentation_collection=presentation_collection,
+            dynamic_models=dynamic_models,
+            protection_configuration=protection_configuration,
+            measurement_definitions=tuple(dict(item) for item in measurement_definitions),
+            control_configuration=control_configuration,
+            control_signal_mapping=(
+                ControlSignalMapping.from_dict(mapping_data)
+                if mapping_data is not None else None
+            ),
+            draft_network=draft_collection.get(active_id),
+            draft_network_collection=draft_collection,
+            protection_presentation=snapshot.get("protection_presentation"),
+            study_cases=study_cases,
+            instrumentation_wiring=wiring_data,
+            temperature_instruments=temperature_inventory,
+            configuration_reviews=reviews,
+            acquisition_profiles=tuple(dict(item) for item in acquisition_profiles["profiles"]),
+        )
         return ValidatedProjectMergeCandidate(
             project_id=candidate.project_id,
             schema_version=candidate.schema_version,
             snapshot=_freeze(snapshot),
             network=network,
+            loaded_project=loaded_project,
         )
 
 
