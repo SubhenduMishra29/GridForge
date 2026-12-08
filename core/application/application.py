@@ -1983,10 +1983,19 @@ class Application:
             if voltage_channel is current_channel or voltage_id == current_id:
                 diagnostics.append(f"{prefix}: voltage and current must be distinct configured channel identities.")
                 continue
-            if voltage_channel.phase is not current_channel.phase:
+            polarization = element.settings.get("directional_polarization")
+            if not isinstance(polarization, Mapping) or polarization.get("schema") != 2:
+                diagnostics.append(f"{prefix}: explicit persisted schema-2 ANSI 67 directional_polarization is required; legacy phase-only configuration is refused.")
+                continue
+            current_phase = str(getattr(current_channel.phase, "value", current_channel.phase)).strip().upper()
+            voltage_pair = str(getattr(voltage_channel.phase, "value", voltage_channel.phase)).strip().upper()
+            if (
+                current_phase != polarization.get("current_phase")
+                or voltage_pair != polarization.get("voltage_phase_pair")
+                or voltage_pair != {"A": "BC", "B": "CA", "C": "AB"}.get(current_phase)
+            ):
                 diagnostics.append(
-                    f"{prefix}: voltage phase {getattr(voltage_channel.phase, 'value', voltage_channel.phase)!r} "
-                    f"does not match current phase {getattr(current_channel.phase, 'value', current_channel.phase)!r}."
+                    f"{prefix}: CT phase {current_phase!r} and PT/CVT voltage pair {voltage_pair!r} do not match the persisted ANSI 67 convention."
                 )
                 continue
             if voltage_timestamp != current_timestamp:
@@ -2016,6 +2025,7 @@ class Application:
                     voltage_channel=voltage_channel,
                     current_channel=current_channel,
                     sample_timestamp=voltage_timestamp,
+                    sample_timestamp_domain=validated_measurement_snapshots[(element.element_id, "voltage")]["timestamp_domain"],
                     voltage_sample_sequence=validated_measurement_snapshots[(element.element_id, "voltage")]["sample_sequence"],
                     current_sample_sequence=validated_measurement_snapshots[(element.element_id, "current")]["sample_sequence"],
                 )
