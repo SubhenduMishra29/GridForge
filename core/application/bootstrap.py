@@ -1682,15 +1682,30 @@ def recover_application(
         # workspace, and degraded-instance integrity check has passed.
         recovery_composition.commit_replacement(replacement)
         return replacement
-    except BaseException:
+    except BaseException as recovery_error:
         # The composition owner holds UI/workspace resources that are outside
-        # the headless Application's ownership. Dispose that staged graph before
-        # releasing the candidate's executor; disposal is required to be safe
-        # even when configuration or activation failed partway through.
+        # the headless Application's ownership. Attempt both cleanup operations,
+        # but never let a cleanup failure replace the recovery failure that
+        # explains why the candidate could not be committed.
+        cleanup_errors: list[tuple[str, BaseException]] = []
         try:
             recovery_composition.dispose_replacement(replacement)
-        finally:
+        except BaseException as cleanup_error:
+            cleanup_errors.append(("candidate UI disposal", cleanup_error))
+        try:
             replacement.shutdown(wait=False)
+        except BaseException as cleanup_error:
+            cleanup_errors.append(("replacement Application shutdown", cleanup_error))
+
+        for cleanup_stage, cleanup_error in cleanup_errors:
+            try:
+                recovery_error.add_note(
+                    f"Recovery cleanup also failed during {cleanup_stage}: "
+                    f"{type(cleanup_error).__name__}: {cleanup_error}"
+                )
+            except (AttributeError, TypeError):
+                # Preserve the primary exception on runtimes without notes.
+                pass
         raise
 
 
