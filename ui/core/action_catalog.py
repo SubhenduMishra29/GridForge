@@ -24,7 +24,7 @@ _COMMON: tuple[ActionDefinition, ...] = (
     ActionDefinition("copy", "Copy", "Copy the current semantic selection.", "copy", "Ctrl+C", "edit", scope="sld", metadata={"editor_type": "sld"}),
     ActionDefinition("paste", "Paste", "Paste the current semantic clipboard.", "paste", "Ctrl+V", "edit", scope="sld", metadata={"editor_type": "sld"}),
     ActionDefinition("delete", "Delete", "Delete the current selection.", "delete", "Delete", "edit", scope="sld", metadata={"editor_type": "sld"}),
-    ActionDefinition("undo", "Undo", "Undo the last Application command.", "undo", "Ctrl+Z", "history", scope="sld", metadata={"editor_type": "sld"}),
+    ActionDefinition("undo", "Undo", "Undo the last document-scoped Application command.", "undo", "Ctrl+Z", "history", scope="sld", metadata={"editor_type": "sld"}),
     ActionDefinition("redo", "Redo", "Redo the last document-scoped Application command.", "redo", "Ctrl+Y", "history", scope="sld", metadata={"editor_type": "sld"}),
     ActionDefinition("undo_project", "Undo Project Change", "Undo the latest project-scoped Core/Application mutation.", category="history", scope="global"),
     ActionDefinition("redo_project", "Redo Project Change", "Redo the latest project-scoped Core/Application mutation.", category="history", scope="global"),
