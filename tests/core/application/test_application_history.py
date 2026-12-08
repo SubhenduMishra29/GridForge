@@ -47,6 +47,8 @@ def test_application_exposes_command_history_through_canonical_facade():
     assert application.redo_count() == 3
     assert application.undo_commands() == ()
     assert application.redo_commands() == ()
+    assert application.undo() is None
+    assert application.redo() is None
     application.clear_history()
 
 
