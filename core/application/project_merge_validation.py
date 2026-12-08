@@ -54,6 +54,9 @@ class ValidatedProjectMergeCandidate:
     snapshot: Mapping[str, Any]
     network: Any
     loaded_project: LoadedProject
+    merge_base_revision_id: str
+    baseline_revision_id: str
+    incoming_revision_id: str
 
 
 class ProjectMergeCandidateValidator:
@@ -66,6 +69,22 @@ class ProjectMergeCandidateValidator:
     ) -> ValidatedProjectMergeCandidate:
         if not isinstance(candidate, ProjectMergeResolvedCandidate):
             raise TypeError("candidate must be a ProjectMergeResolvedCandidate.")
+        provenance = (
+            candidate.merge_base_revision_id,
+            candidate.baseline_revision_id,
+            candidate.incoming_revision_id,
+        )
+        if any(not isinstance(item, str) or not item.strip() for item in provenance):
+            raise ProjectPersistenceError(
+                "Merge candidate has no revision-DAG provenance; compare selected heads "
+                "through ProjectMergeRevisionGraph before resolving and validating."
+            )
+        if candidate.baseline_revision_id == candidate.incoming_revision_id:
+            raise ProjectPersistenceError("A merge candidate must identify two distinct source heads.")
+        if candidate.merge_base_revision_id in {
+            candidate.baseline_revision_id, candidate.incoming_revision_id
+        }:
+            raise ProjectPersistenceError("Merge base must be an ancestor distinct from both selected heads.")
         snapshot = _thaw(candidate.candidate)
         if not isinstance(snapshot, dict):
             raise ProjectPersistenceError("Resolved merge candidate must be a canonical project object.")
@@ -212,6 +231,9 @@ class ProjectMergeCandidateValidator:
             snapshot=_freeze(snapshot),
             network=network,
             loaded_project=loaded_project,
+            merge_base_revision_id=candidate.merge_base_revision_id,
+            baseline_revision_id=candidate.baseline_revision_id,
+            incoming_revision_id=candidate.incoming_revision_id,
         )
 
 
