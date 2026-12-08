@@ -65,6 +65,7 @@ class SelectTool(ToolBase):
         self._reconnect_preview_layer = preview_layer or getattr(controller, "preview_layer", None)
         self._pressed_mutation_blocked: tuple[str, str] | None = None
         self._lock_feedback_reported = False
+        self._multi_selection_insertion_notice_reported = False
 
     @property
     def tool_id(self) -> str:
@@ -263,6 +264,11 @@ class SelectTool(ToolBase):
             return True
         if self._pressed_hit.kind != CanvasHitKind.NODE:
             return True
+        if self._has_multi_node_selection():
+            if self._insertion_active:
+                self._cancel_transient_insertion()
+            self._report_multi_selection_insertion_once()
+            return True
         equipment_type = self._equipment_type_for(self._pressed_object_id)
         if equipment_type not in INSERTION_CONTRACTS:
             return True
@@ -363,6 +369,9 @@ class SelectTool(ToolBase):
             elif self._pressed_hit.kind == CanvasHitKind.NONE and self._pressed_object_id is None:
                 self._box_select(self._pressed_scene_position, end, self._event_modifiers(event))
             elif self._pressed_hit.kind == CanvasHitKind.NODE and self._is_selected(self._pressed_object_id):
+                if self._insertion_active and self._has_multi_node_selection():
+                    self._cancel_transient_insertion()
+                    self._report_multi_selection_insertion_once()
                 if self._insertion_active and self._insertion_tool is not None:
                     target = self._resolve_insertion_target(end)
                     if target is not None:
@@ -1037,6 +1046,27 @@ class SelectTool(ToolBase):
         if not getattr(result, "success", False):
             raise RuntimeError(getattr(result, "message", "Failed to move selected SLD nodes."))
 
+    def _has_multi_node_selection(self) -> bool:
+        """Return whether this gesture owns more than one selected SLD node."""
+        manager = self.get_selection_manager()
+        getter = getattr(manager, "get_selected_ids", None)
+        if not callable(getter):
+            return False
+        domain = getattr(manager, "NODE", "node")
+        return len(tuple(getter(domain=domain))) > 1
+
+    def _report_multi_selection_insertion_once(self) -> None:
+        if self._multi_selection_insertion_notice_reported:
+            return
+        self._multi_selection_insertion_notice_reported = True
+        callback = getattr(self.controller, "show_status_message", None)
+        if callable(callback):
+            callback(
+                "Inline wire insertion is a single-equipment action. "
+                "A multi-selection drag moves the group without splitting wires; "
+                "select one equipment item to insert it into a wire."
+            )
+
     def _equipment_type_for(self, object_id: Any) -> str | None:
         presentation = getattr(self.application, "presentation", None)
         model = getattr(presentation, "model", None)
@@ -1461,6 +1491,7 @@ class SelectTool(ToolBase):
         self._terminal_block_drag_origin = None
         self._pressed_mutation_blocked = None
         self._lock_feedback_reported = False
+        self._multi_selection_insertion_notice_reported = False
 
     def _terminal_block_annotation_item(self, object_id: Any) -> Any | None:
         """Resolve the selected terminal-block annotation by its stable presentation identity."""
