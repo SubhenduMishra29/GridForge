@@ -763,7 +763,6 @@ class SLDCanvasRenderSystem:
             raise TypeError("snapshot must be an SLDCanvasSnapshot or CompositeSLDCanvasSnapshot")
         if not isinstance(draft, DraftSLDCanvasSnapshot):
             raise TypeError("CompositeSLDCanvasSnapshot.draft must be a DraftSLDCanvasSnapshot")
-        self.set_transient_playback_frame(None)
         self.clear_instrumentation_highlight()
         self._clear_signal_provenance_items()
         self._instrumentation_connection_metadata = {
@@ -1878,6 +1877,7 @@ class SLDCanvasRenderSystem:
 
     def clear(self) -> None:
         """Clear every tracked realization even if individual cleanup steps fail."""
+        self.set_transient_playback_frame(None)
         self.clear_instrumentation_highlight()
         self._clear_signal_provenance_items()
         self._instrumentation_connection_metadata.clear()
