@@ -13809,3 +13809,39 @@ Boundaries:
 - No tests, imports, runtime, package round-trip, or CI were executed.
   #835 remains open.
 ======================================================================
+
+======================================================================
+GridForge V2 — Preserve unsaved state after merge activation
+Date: 2026-12-08
+Issue: #835
+
+Audit finding:
+- The first Application merge activation implementation reused
+  _run_project_transition() without distinguishing a same-project merge from
+  an ordinary project switch.
+- That path reset RevisionService to a clean baseline after successful
+  activation. The in-memory two-parent archive revision could therefore be
+  lost on close without the normal unsaved-changes guard.
+
+Correction:
+- Added RevisionService.initialize_after_project_merge(). It initializes the
+  merged Core topology revision while marking model and presentation state
+  dirty against an empty persisted baseline. It clears command-level
+  undo/redo transitions because pre-merge commands cannot safely replay over
+  the replaced project snapshot.
+- Extended _run_project_transition() with an explicit
+  preserve_merge_dirty_state option. The default behavior for ordinary
+  project transitions is unchanged.
+- Application.activate_project_merge() now opts into the merge-specific
+  dirty-state initialization after lifecycle activation succeeds.
+- Added regression source asserting a merge remains dirty until mark_persisted()
+  and does not expose unsupported undo/redo transitions.
+- Corrected the merge schema guard to compare candidate schema against the
+  active archive head's canonical project snapshot schema.
+
+Boundaries:
+- Merge-specific undo/redo remains unsupported; command history is cleared.
+- The merge revision remains in memory until the user saves the project.
+- No tests, imports, runtime, package round-trip, or CI were executed.
+  #835 remains open.
+======================================================================
