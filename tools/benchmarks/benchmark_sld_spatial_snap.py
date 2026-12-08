@@ -94,8 +94,17 @@ def _benchmark_size(count: int, app: QApplication, query_count: int, seed: int) 
     rng = random.Random(seed + count)
     if len(points) > query_count:
         points = rng.sample(points, query_count)
-    while len(points) < query_count:
-        points.append(points[len(points) % len(points)])
+    elif len(points) < query_count:
+        original_points = tuple(points)
+        points.extend(
+            original_points[index % len(original_points)]
+            for index in range(query_count - len(points))
+        )
+
+    # Warm both paths before collecting timings to reduce one-time Qt/Python
+    # initialization effects. Warm-up results are intentionally not reported.
+    warmup_points = points[: min(5, len(points))]
+    _run_queries(snap, warmup_points)
 
     # Indexed path: the production broad-phase and exact narrow-phase.
     indexed_ms, indexed_candidates, indexed_results = _run_queries(snap, points)
@@ -126,6 +135,7 @@ def _benchmark_size(count: int, app: QApplication, query_count: int, seed: int) 
 
     snap._candidate_items_for_snap = full_scan.__get__(snap, SnapSystem)  # type: ignore[method-assign]
     try:
+        _run_queries(snap, warmup_points)
         full_ms, full_candidates, full_results = _run_queries(snap, points)
     finally:
         snap._candidate_items_for_snap = original  # type: ignore[method-assign]
