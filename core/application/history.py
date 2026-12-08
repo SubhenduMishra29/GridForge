@@ -489,27 +489,6 @@ class CommandHistory:
         self._undo_stack[:] = [record for record in self._undo_stack if record.scope_key != scope_key]
         self._redo_stack[:] = [record for record in self._redo_stack if record.scope_key != scope_key]
 
-    def purge_project_activation(
-        self,
-        project_id: str,
-        activation_generation: int,
-    ) -> None:
-        """Release every history record from one retired project activation."""
-        self._undo_stack[:] = [
-            record for record in self._undo_stack
-            if not (
-                record.project_id == project_id
-                and record.activation_generation == activation_generation
-            )
-        ]
-        self._redo_stack[:] = [
-            record for record in self._redo_stack
-            if not (
-                record.project_id == project_id
-                and record.activation_generation == activation_generation
-            )
-        ]
-
     def purge_document(
         self,
         project_id: str,
