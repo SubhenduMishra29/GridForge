@@ -521,11 +521,9 @@ class ProjectPersistenceService:
             if project_history is not None and history_archive_base.head != project_history:
                 raise ProjectPersistenceError("Project history archive head does not match the expected history token.")
         elif project_history is not None:
-            if project_history.parent_revision_ids:
-                raise ProjectPersistenceError(
-                    "Saving this revision to a new package requires its complete project history archive."
-                )
-            history_archive_base = None
+            raise ProjectPersistenceError(
+                "Saving a loaded revision to a new package requires its complete project history archive."
+            )
 
         parent_revision_ids = (
             history_parent_revision_ids
