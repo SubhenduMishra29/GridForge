@@ -238,7 +238,9 @@ class CommandManager:
             "scope_kind": kind,
             "project_id": project_id,
             "activation_generation": generation,
-            "document_id": document_id if kind == "document" else None,
+            # Project-scoped mixed commands retain their SLD owner so replay
+            # can be fenced to the document that supplied the draft.
+            "document_id": document_id if isinstance(document_id, str) and document_id.strip() else None,
         }
 
     def set_pre_commit_hook(self, hook: PreCommitHook | None) -> None:
@@ -861,8 +863,25 @@ class CommandManager:
             return None
 
         try:
-            current_scope = self._history_scope(record.command)
-            if current_scope["scope_key"] != record.scope_key:
+            try:
+                current_scope = self._history_scope(record.command)
+            except RuntimeError as exc:
+                raise ExecutionError(
+                    code="HISTORY_SCOPE_STALE",
+                    message="Redo record belongs to a document that is not currently active.",
+                    details={
+                        "record_scope": record.scope_key,
+                        "command_type": record.command_type,
+                        "command_id": record.command_id,
+                    },
+                ) from exc
+            if (
+                current_scope["scope_key"] != record.scope_key
+                or (
+                    record.document_id is not None
+                    and current_scope.get("document_id") != record.document_id
+                )
+            ):
                 raise ExecutionError(
                     code="HISTORY_SCOPE_STALE",
                     message="Redo record belongs to a different or retired project/document activation scope.",
