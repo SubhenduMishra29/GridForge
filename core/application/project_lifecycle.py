@@ -149,6 +149,21 @@ class ProjectLifecycleService:
             raise RuntimeError("Active project has no complete persisted revision archive.")
         from core.application.project_merge_history import ProjectMergeRevisionGraph
 
+        parented_ids = {
+            parent_id
+            for item in archive.revisions
+            for parent_id in item.record.parent_revision_ids
+        }
+        branch_tip_ids = {
+            item.record.revision_id
+            for item in archive.revisions
+            if item.record.revision_id not in parented_ids
+        }
+        if baseline_revision_id not in branch_tip_ids or incoming_revision_id not in branch_tip_ids:
+            raise ValueError(
+                "Project merge preview requires two current branch tips; select a branch head, "
+                "not an ancestor revision."
+            )
         graph = ProjectMergeRevisionGraph.from_archive(archive)
         return graph.compare_heads(baseline_revision_id, incoming_revision_id)
 
@@ -405,9 +420,21 @@ class ProjectLifecycleService:
         archive = self._project_history_archive
         if not isinstance(archive, ProjectHistoryArchive):
             raise RuntimeError("Active project has no complete persisted revision archive.")
-        known = {item.record.revision_id for item in archive.revisions}
-        if baseline_revision_id not in known or incoming_revision_id not in known:
-            raise RuntimeError("A selected merge head is absent from the active project history archive.")
+        parented_ids = {
+            parent_id
+            for item in archive.revisions
+            for parent_id in item.record.parent_revision_ids
+        }
+        branch_tip_ids = {
+            item.record.revision_id
+            for item in archive.revisions
+            if item.record.revision_id not in parented_ids
+        }
+        if baseline_revision_id not in branch_tip_ids or incoming_revision_id not in branch_tip_ids:
+            raise RuntimeError(
+                "Merge activation requires the exact current branch tips; an ancestor or stale "
+                "revision cannot be selected as a merge parent."
+            )
         if archive.head_revision_id not in {baseline_revision_id, incoming_revision_id}:
             raise RuntimeError(
                 "Active project history head changed; reload and recompute the merge before activation."
