@@ -13634,3 +13634,48 @@ Boundaries:
 - No tests, imports, CI, package round-trip, or runtime merge simulation were
   executed. #835 remains open.
 ======================================================================
+
+======================================================================
+GridForge V2 — Complete persisted revision snapshots and branch ancestry
+Date: 2026-12-08
+Issue: #835
+
+Correction:
+- Added immutable ProjectHistorySnapshot and ProjectHistoryArchive contracts.
+- The archive stores every revision's verified canonical project snapshot,
+  content-addressed ProjectHistoryRecord, and explicit parent revision IDs.
+- Archive validation rejects duplicate revision IDs, missing parents, cycles,
+  mixed project identities, malformed snapshots and an invalid active head.
+  Divergent branch tips are retained so a later merge can resolve a common
+  ancestor without guessing from timestamps.
+- Embedded history_archive alongside the active history record in project.json.
+  The .gridforge package still has only manifest.json and project.json;
+  manifest.json remains package metadata only.
+- Canonical snapshot digests exclude both history metadata fields, preventing
+  recursive digest construction while verifying each historical snapshot.
+- Load validates the active history record, complete archive, head consistency,
+  and historical snapshot digests. Legacy root records can be represented as a
+  one-node archive; a non-root legacy record without ancestor snapshots is
+  rejected rather than fabricating missing history.
+- Save appends immutable snapshots to the archive, preserves ancestry on
+  save-as, and supports explicit one-or-more parent revision IDs for merge
+  commits. Stale saves compare the expected record and archive.
+- ProjectLifecycleService retains both the active history record and archive
+  through activation/rollback, passes them to every saver path, and advances
+  them only after a successful save. Application save exposes explicit merge
+  parents; bootstrap forwards the values to persistence.
+- ProjectMergeRevisionGraph.from_archive() reconstructs the detached merge DAG
+  directly from the persistence-owned archive.
+- Added regression source for archive round-trip, tamper detection, missing
+  parent rejection, divergent branch retention, package persistence of full
+  snapshots, and merge-base comparison reconstructed from the archive.
+
+Boundaries:
+- Historical snapshots are embedded in project.json, so package size grows with
+  each distinct revision. No pruning/compaction policy is implemented.
+- Cross-process file locking and atomic compare-and-swap remain unimplemented.
+- Candidate validation, atomic Core/Application merge transaction, undo/rollback
+  integration, and visual conflict preview remain outstanding.
+- No tests, imports, CI, runtime, or package round-trip were executed. #835
+  remains open.
+======================================================================
