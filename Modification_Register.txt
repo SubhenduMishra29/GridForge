@@ -13262,3 +13262,41 @@ Verification boundary:
 - #834 remains open pending representative workload benchmarks and comparison
   against the previous full-scan baseline.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Serialize Control interlock evaluation and switching dispatch
+Date: 2026-12-08
+Issue: #840
+
+Correction:
+- Application.execute_control_cycle now holds the shared re-entrant
+  Application execution lock across project/runtime preflight, signal and
+  interlock input resolution, Control evaluation, and all resulting command
+  dispatches.
+- ControlCommandDispatcher is composed with Application.execute; the same
+  thread can re-enter the RLock for canonical switching commands while
+  independent user/script Application.execute calls wait until the complete
+  Control cycle has finished.
+- This closes the source-confirmed time-of-check/time-of-use window in which
+  an independent command could mutate switching state after interlock
+  evaluation but before the Control action was dispatched.
+- No separate global lock registry or Core/Qt lock was introduced.
+- Added a threaded regression source that blocks a Control cycle between
+  evaluation and dispatch and verifies that an independent Application
+  command cannot enter until the cycle releases the shared lock.
+
+Limitations:
+- This serializes commands routed through Application.execute. It does not
+  establish a universal physical interlock model for every switching device,
+  nor does it make a multi-action Control cycle one rollback transaction.
+- Direct unsupported mutation through lower-level Core/CommandManager APIs
+  remains outside the Application command contract. Physical interlock
+  semantics still require explicit device/topology preconditions and
+  engineering validation.
+
+Verification boundary:
+- Source and branch fetch-back only. Tests, imports, CI, concurrent runtime,
+  command rollback, physical switching interlocks, and GUI execution were not
+  run. #840 remains open pending focused execution and domain interlock design.
+======================================================================
