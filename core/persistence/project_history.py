@@ -249,7 +249,7 @@ class ProjectHistoryArchive:
     schema: int = 1
 
     def __post_init__(self) -> None:
-        if self.schema != 1 or isinstance(self.schema, bool):
+        if not isinstance(self.schema, int) or isinstance(self.schema, bool) or self.schema != 1:
             raise ValueError("Unsupported project history archive schema.")
         if not isinstance(self.head_revision_id, str) or not self.head_revision_id.strip():
             raise ValueError("history archive head_revision_id must be non-empty.")
