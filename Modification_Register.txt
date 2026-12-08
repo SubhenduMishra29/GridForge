@@ -13899,3 +13899,13 @@ Boundaries:
 - Added sandbox embedding and SLD document reconstruction regression source; exported the new comparison widget from ui.dialogs.
 - Empty-SLD revisions are represented explicitly rather than silently substituting the active project document.
 - Verification not executed: Python imports, pytest, Qt startup/GUI interaction, render lifecycle/resource disposal under repeated dialog open-close, and project package round-trip.
+
+
+2026-12-08 — Issue #835 — Branch-tip enforcement and explicit merge activation
+- Application.project_merge_revision_records now returns only DAG branch tips; ancestors are excluded from the selector.
+- ProjectLifecycleService.preview_merge_heads and activate_merge_candidate independently enforce that both selected revision IDs are current branch tips. Activation still verifies the active archive head is one selected parent and recomputes the three-way merge from the authoritative archive before accepting the candidate.
+- Added an explicit Validate & Apply Merge action. It remains disabled until every conflict has an explicit Baseline/Incoming decision (or a conflict-free preview is ready).
+- The action sends only the resolved immutable candidate to ProjectMergeCandidateValidator, then passes the validated candidate to Application.activate_project_merge. Lifecycle rollback/activation and provenance checks remain authoritative; the UI cannot supply parent IDs independently.
+- Successful activation closes the sandbox and revision selector. The merge is in-memory and dirty; user must save through the normal project save workflow to persist the two-parent revision.
+- Added regression source for apply gating, conflict-free apply, branch-tip listing and ancestor rejection.
+- Verification not executed: pytest, imports, Qt GUI interaction, actual industrial project merge, save/reopen round-trip or CI.
