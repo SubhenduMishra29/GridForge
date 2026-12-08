@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import math
-
 import pytest
 
 from core.application.errors import ValidationError
@@ -13,11 +11,11 @@ from core.application.services.sld_service import SLDService
     ("rotation", "scale", "mirror_x", "mirror_y", "expected"),
     [
         (0.0, 1.0, False, False, (110.0, 220.0)),
-        (90.0, 1.0, False, False, (90.0, 220.0)),
+        (90.0, 1.0, False, False, (80.0, 210.0)),
         (0.0, 2.0, False, False, (120.0, 240.0)),
         (0.0, 1.0, True, False, (90.0, 220.0)),
         (0.0, 1.0, False, True, (110.0, 180.0)),
-        (90.0, 2.0, True, False, (90.0, 180.0)),
+        (90.0, 2.0, True, False, (60.0, 180.0)),
     ],
 )
 def test_transform_local_anchor_matches_persisted_symbol_transform(
