@@ -12790,8 +12790,9 @@ Ported correction:
   re-executing the original command.
 - History scope is resolved before handler execution/transaction commit, so a
   missing or stale document identity cannot be discovered after Core mutation.
-- Closing an SLD document purges its scoped undo/redo records and captured
-  inverse closures.
+- Closing an SLD document purges its scoped undo/redo records and any mixed
+  project-scoped records owned by that document, releasing captured inverse
+  closures from both history directions.
 - Application and Controller expose explicit project-scoped Undo/Redo APIs.
 - The Edit menu routes separate Undo Project Change and Redo Project Change
   actions through the canonical action catalog, UIActionRouter and Controller.
