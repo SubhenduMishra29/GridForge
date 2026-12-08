@@ -12531,3 +12531,23 @@ Verification boundary:
 - No tests, imports, startup verifier, CI or Qt runtime were executed.
 - Local Windows recovery acceptance remains pending.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Preserve primary recovery failure during cleanup
+Date: 2026-12-08
+Repository: SubhenduMishra29/GridForge
+
+Correction:
+- recover_application() now attempts candidate UI disposal and replacement
+  Application shutdown independently after a failed recovery transaction.
+- Cleanup failures are attached as diagnostic notes to the original recovery
+  exception rather than replacing the primary activation/validation/commit
+  failure.
+- Both cleanup stages are attempted even when the first cleanup stage fails.
+
+Verification boundary:
+- Source-level exception-path review only.
+- No tests, imports, startup verifier, CI or Qt runtime were executed.
+- Local Windows recovery acceptance remains pending.
+======================================================================
