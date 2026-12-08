@@ -60,7 +60,7 @@ def _pt_network(source: PT) -> Network:
     return network
 
 
-def _channel(source: PT, unit: str = "V") -> MeasurementChannel:
+def _channel(source: PT, unit: str = "V", *, scale: float = 1.0, polarity: float = 1.0) -> MeasurementChannel:
     return MeasurementChannel(
         id="MC-PT-SC",
         signal_type=MeasurementSignalType.VOLTAGE,
@@ -77,15 +77,28 @@ def _channel(source: PT, unit: str = "V") -> MeasurementChannel:
         ),
         phase=MeasurementPhase.AB,
         unit=unit,
+        scale=scale,
+        polarity=polarity,
         quality=MeasurementQuality.UNKNOWN,
     )
 
 
-@pytest.mark.parametrize(("unit", "expected", "output_unit"), [("V", 110.0, "V"), ("kV", 0.11, "kV"), ("KV", 0.11, "kV"), ("kv", 0.11, "kV")])
-def test_protection_scenario_converts_pt_voltage_without_mutating_live_channel(unit: str, expected: float, output_unit: str) -> None:
+@pytest.mark.parametrize(
+    ("unit", "expected", "output_unit", "scale", "polarity"),
+    [
+        ("V", 95.2627944163 + 55.0j, "V", 1.0, 1.0),
+        ("kV", 0.0952627944163 + 0.055j, "kV", 1.0, 1.0),
+        ("KV", 0.0952627944163 + 0.055j, "kV", 1.0, 1.0),
+        ("kv", 0.0952627944163 + 0.055j, "kV", 1.0, 1.0),
+        ("V", -190.5255888326 - 110.0j, "V", 2.0, -1.0),
+    ],
+)
+def test_protection_scenario_preserves_pt_voltage_phasor_and_channel_scaling(
+    unit: str, expected: complex, output_unit: str, scale: float, polarity: float
+) -> None:
     source = PT("PT-SC", primary_voltage_kv=11.0, secondary_voltage_v=110.0)
     network = _pt_network(source)
-    channel = _channel(source, unit)
+    channel = _channel(source, unit, scale=scale, polarity=polarity)
     binding = ProtectionMeasurementBinding(
         binding_id="BIND-PT-SC",
         protection_element_id="RELAY-27",
@@ -129,9 +142,13 @@ def test_protection_scenario_converts_pt_voltage_without_mutating_live_channel(u
         network=network,
     )
 
+    assert isinstance(sample.value, complex)
     assert sample.value == pytest.approx(expected)
     assert sample.unit == output_unit
     assert sample.provenance["secondary_voltage_v"] == pytest.approx(110.0)
+    assert sample.provenance["secondary_voltage_phasor_v"] == pytest.approx(95.2627944163 + 55.0j)
+    assert sample.provenance["channel_scale"] == scale
+    assert sample.provenance["channel_polarity"] == polarity
     assert sample.phase_or_sequence == "AB"
     assert sample.instrument_id == source.id
     assert sample.binding_id == binding.binding_id
