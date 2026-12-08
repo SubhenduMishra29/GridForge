@@ -69,7 +69,11 @@ class ProjectHistoryRecord:
             int(self.snapshot_sha256, 16)
         except ValueError as exc:
             raise ValueError("history.snapshot_sha256 must be hexadecimal.") from exc
-        if self.schema != PROJECT_HISTORY_SCHEMA:
+        if (
+            not isinstance(self.schema, int)
+            or isinstance(self.schema, bool)
+            or self.schema != PROJECT_HISTORY_SCHEMA
+        ):
             raise ValueError(f"Unsupported project history schema: {self.schema!r}.")
         object.__setattr__(self, "project_id", self.project_id.strip())
         object.__setattr__(self, "parent_revision_ids", tuple(self.parent_revision_ids))
