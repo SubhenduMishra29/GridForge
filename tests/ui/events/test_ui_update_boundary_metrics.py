@@ -60,7 +60,9 @@ def test_queued_boundary_reports_backlog_and_queue_wait(qapp):
     assert delivered["delivery"]["count"] == 2
     assert delivered["last_event_type"] == "NetworkChanged"
     assert delivered["last_delivery_succeeded"] is True
+    assert len(projection.events) == 2
     assert projection.events[0].operation == "model.create_bus"
+    assert projection.events[1].operation == "model.update_bus"
 
     boundary.dispose()
 
