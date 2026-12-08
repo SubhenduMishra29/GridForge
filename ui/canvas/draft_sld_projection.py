@@ -202,9 +202,9 @@ class DraftSLDProjection:
         if not isinstance(document_id, str) or not document_id.strip():
             raise ValueError("A persistent document_id is required.")
         self._active_document_id = document_id.strip()
-        snapshot = self._snapshots.get(self._active_document_id)
-        if snapshot is None:
-            snapshot = self.project(document_id=self._active_document_id)
+        # Re-read the authoritative per-document DraftNetwork on activation.
+        # The cache serves inactive projections; it is not the source of truth.
+        snapshot = self.project(document_id=self._active_document_id)
         self._snapshot = snapshot
         return snapshot
 
