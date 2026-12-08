@@ -1690,7 +1690,7 @@ def recover_application(
         try:
             recovery_composition.dispose_replacement(replacement)
         finally:
-            replacement._commit_executor.shutdown(wait=False, cancel_futures=True)
+            replacement.shutdown(wait=False)
         raise
 
 
