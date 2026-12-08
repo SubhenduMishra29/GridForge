@@ -121,14 +121,15 @@ def test_project_schema_11_migrates_to_12_without_fabricating_history():
 
 
 def test_project_schema_11_rejects_schema_12_history_metadata():
-    with pytest.raises(ProjectMigrationError, match="cannot contain schema-12 history"):
-        ProjectPersistenceMigration().migrate_project({
-            "schema": 11,
-            "history": {"schema": 1},
-            "project": {"project_id": "P-011", "name": "Invalid"},
-            "network": {"schema": 1, "elements": [], "connectivity": {
-                "schema": 4, "simple_wires": [], "junctions": [],
-                "phase_domain_nodes": [], "phase_domain_connections": [],
-            }},
-            "presentations": {"schema": 1, "documents": [], "active_document_id": None},
-        })
+    for field in ("history", "history_archive"):
+        with pytest.raises(ProjectMigrationError, match="cannot contain schema-12 history"):
+            ProjectPersistenceMigration().migrate_project({
+                "schema": 11,
+                field: {"schema": 1},
+                "project": {"project_id": "P-011", "name": "Invalid"},
+                "network": {"schema": 1, "elements": [], "connectivity": {
+                    "schema": 4, "simple_wires": [], "junctions": [],
+                    "phase_domain_nodes": [], "phase_domain_connections": [],
+                }},
+                "presentations": {"schema": 1, "documents": [], "active_document_id": None},
+            })
