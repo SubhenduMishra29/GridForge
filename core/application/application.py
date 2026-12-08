@@ -3604,6 +3604,29 @@ class Application:
         }))
         return context
 
+    @property
+    def project_merge_revision_records(self) -> tuple[Any, ...]:
+        """Return immutable revision records available for merge-head selection."""
+        with self._execution_lock:
+            archive = self.project_lifecycle.project_history_archive
+            if archive is None:
+                return ()
+            return tuple(item.record for item in archive.revisions)
+
+    def preview_project_merge(self, baseline_revision_id: str, incoming_revision_id: str):
+        """Compare two exact revision heads from the active project's persisted DAG."""
+        if not isinstance(baseline_revision_id, str) or not baseline_revision_id.strip():
+            raise ValueError("baseline_revision_id must be a non-empty string.")
+        if not isinstance(incoming_revision_id, str) or not incoming_revision_id.strip():
+            raise ValueError("incoming_revision_id must be a non-empty string.")
+        if baseline_revision_id == incoming_revision_id:
+            raise ValueError("A merge preview requires two distinct revision heads.")
+        with self._execution_lock:
+            return self.project_lifecycle.preview_merge_heads(
+                baseline_revision_id,
+                incoming_revision_id,
+            )
+
     def activate_project_merge(
         self,
         validated_candidate: Any,
