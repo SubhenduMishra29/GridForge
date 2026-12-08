@@ -40,21 +40,24 @@ def test_queued_boundary_reports_backlog_and_queue_wait(qapp):
     boundary.subscribe()
 
     bus.publish(NetworkChanged(operation="model.create_bus"))
+    bus.publish(NetworkChanged(operation="model.update_bus"))
 
     pending = boundary.delivery_metrics
-    assert pending["received_count"] == 1
+    assert pending["received_count"] == 2
     assert pending["delivered_count"] == 0
-    assert pending["pending_count"] == 1
-    assert pending["received_by_event_type"] == {"NetworkChanged": 1}
+    assert pending["pending_count"] == 2
+    assert pending["max_pending_count"] == 2
+    assert pending["received_by_event_type"] == {"NetworkChanged": 2}
 
     qapp.processEvents()
 
     delivered = boundary.delivery_metrics
-    assert delivered["received_count"] == 1
-    assert delivered["delivered_count"] == 1
+    assert delivered["received_count"] == 2
+    assert delivered["delivered_count"] == 2
     assert delivered["pending_count"] == 0
-    assert delivered["queue_wait"]["count"] == 1
-    assert delivered["delivery"]["count"] == 1
+    assert delivered["max_pending_count"] == 2
+    assert delivered["queue_wait"]["count"] == 2
+    assert delivered["delivery"]["count"] == 2
     assert delivered["last_event_type"] == "NetworkChanged"
     assert delivered["last_delivery_succeeded"] is True
     assert projection.events[0].operation == "model.create_bus"
@@ -82,7 +85,7 @@ def test_synchronous_boundary_reports_delivery_without_queue_wait():
     assert metrics["pending_count"] == 0
     assert metrics["queue_wait"]["count"] == 0
     assert metrics["delivery"]["count"] == 1
-    assert len(projection.events) == 1
+    assert len(projection.events) == 2
 
     boundary.dispose()
 
