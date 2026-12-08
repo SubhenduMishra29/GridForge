@@ -697,6 +697,7 @@ class ToolManager:
         orientation: float = 0.0,
         equipment_id: str | None = None,
         initial_event: Any | None = None,
+        connection_id: str | None = None,
         primary_connection_arrangement: str | None = None,
         primary_conductor_role_a: str | None = None,
         primary_conductor_role_b: str | None = None,
@@ -705,13 +706,20 @@ class ToolManager:
         self._ensure_active()
         if self._interaction_tool is not None:
             return False
-        tool = self.get_tool("electrical-insertion")
+        kind = str(equipment_type).strip().lower()
+        if kind in {"line", "cable"}:
+            if not isinstance(connection_id, str) or not connection_id.strip():
+                return False
+            tool = self.get_tool("branch-replacement")
+        else:
+            tool = self.get_tool("electrical-insertion")
         begin = getattr(tool, "begin", None)
         if not callable(begin):
             return False
         begin(
             equipment_type,
             equipment_id=equipment_id,
+            connection_id=connection_id,
             creation_parameters=creation_parameters,
             orientation=orientation,
             primary_connection_arrangement=primary_connection_arrangement,
