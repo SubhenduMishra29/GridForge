@@ -128,6 +128,23 @@ class ProjectMergePreview:
         """Whether the conflict-free candidate can proceed to validation."""
         return not self.conflicts and self.candidate is not None
 
+    def sld_entity_ids_for_conflict(self, conflict_path: str) -> frozenset[str]:
+        """Map one exact conflict path to any stable SLD node/connection identities."""
+        if not isinstance(conflict_path, str) or not any(
+            item.path == conflict_path for item in self.conflicts
+        ):
+            raise KeyError(f"Unknown merge conflict path: {conflict_path!r}")
+        identities: set[str] = set()
+        for segment in conflict_path.strip("/").split("/"):
+            decoded = segment.replace("~1", "/").replace("~0", "~")
+            for identity_field in ("node_id", "connection_id"):
+                prefix = f"@{identity_field}="
+                if decoded.startswith(prefix):
+                    value = decoded[len(prefix):]
+                    if value:
+                        identities.add(value)
+        return frozenset(identities)
+
     @property
     def sld_conflict_entity_ids(self) -> frozenset[str]:
         """Return stable SLD node/connection IDs implicated by path-level conflicts."""
