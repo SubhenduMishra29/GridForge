@@ -13531,3 +13531,24 @@ Verification boundary:
   compilation, CI, migration execution, persistence round-trip, runtime, GUI
   or engineering validation were run.
 ======================================================================
+
+======================================================================
+GridForge V2 — Guard physical instrumentation edits against channel orphaning
+Date: 2026-12-08
+Related: #1305 / #1203 / #1189.
+
+Correction:
+- Bound ProjectInstrumentationService mutations to
+  MeasurementChannelService.validate_physical_instrumentation_transition.
+- Add/update/remove commands now reject changes that remove or alter a source,
+  interface engineering contract, or installation/monitored point while an
+  active MeasurementChannel still references it.
+- Unrelated inventory additions/removals remain eligible; project activation
+  deliberately bypasses the active-channel transition validator because the
+  candidate channel registry is rebuilt in the same project activation
+  transaction and restored together on rollback.
+
+Verification boundary:
+- Static source inspection and GitHub fetch-back only; no tests, imports,
+  compilation, CI, runtime, GUI or persistence round-trip were run.
+======================================================================
