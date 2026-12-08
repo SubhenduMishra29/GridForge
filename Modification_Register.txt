@@ -12829,3 +12829,30 @@ Follow-up test-fixture reconciliation:
 - This removes the remaining legacy project-wide draft fixture that bypassed
   the document-scoped authoring command contract.
 - Verification remains source-only; no tests or CI were run.
+
+
+======================================================================
+GridForge V2 — Reconciled PT/CVT voltage measurement and Protection Study path
+Date: 2026-12-08
+Repository: SubhenduMishra29/GridForge
+Branch: reconcile/1558-pt-cvt-measurement-current-main
+Issue: #774
+Reconciles intended functional changes from stale draft PR #1558 onto current main.
+
+Implementation:
+- Require authoritative Core Network topology for Power Flow PT/CVT voltage conversion.
+- Verify the selected primary terminal and measured Bus belong to the same resolved primary topology component.
+- Verify the configured PT/CVT secondary channel pair in polarity order.
+- Add post-fault phase-to-phase PT/CVT conversion from complete sequence Bus-voltage results using explicit A/B/C conductor roles and authoritative Bus voltage bases.
+- Reject incomplete sequence results, unsupported fault types, non-finite phasors/bases, and phase-to-neutral arrangements without a physical neutral potential.
+- Add a detached PT/CVT Protection Study adapter that preserves the configured external measurement endpoint, primary component, phase pair, physical ratio, unit, project, activation and topology provenance.
+- Route voltage bindings through the PT/CVT adapter while retaining existing CT, neutral-CT and CBCT current routes.
+- Validate voltage sample identity, secondary polarity, primary component membership, active canonical instrument, ratio and provenance before RelayInput snapshot assembly.
+- Support real scalar voltage samples in V or kV without mutating the live MeasurementChannel during detached scenario conversion.
+
+Verification boundary:
+- Ported functional source and focused regression source onto a fresh branch from current main; files fetched back after writes.
+- Static reconciliation only. No tests, imports, CI, solver execution, Protection Study runtime, GUI, or save/reopen acceptance run.
+- Sequence-domain PT/CVT conversion requires both primary leads to resolve directly to Core Buses and complete sequence Bus-voltage coverage. Phase-domain and phase-to-neutral paths remain explicitly unsupported.
+- #774 remains OPEN; no merge or runtime acceptance claimed.
+======================================================================
