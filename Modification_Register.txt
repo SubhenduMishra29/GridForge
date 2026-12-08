@@ -13877,3 +13877,13 @@ Boundaries:
 
 
 - Finalized conflict highlighting contracts with deterministic sorted entity IDs, strict rejection of malformed IDs, exact per-conflict selection callbacks, and a shared #E65100 deep-orange token for both conflict list entries and SLD graphics state.
+
+
+2026-12-08 — Issue #835 — Application-owned revision selection entrypoint
+- Exposed the active immutable ProjectHistoryArchive from ProjectLifecycleService and added lifecycle preview_merge_heads(), which derives the three-way comparison exclusively from the persisted revision DAG.
+- Added Application.project_merge_revision_records and Application.preview_project_merge() under the execution lock. Same-head/blank identifiers are rejected; graph ancestry, project identity, missing parents and ambiguous merge bases remain enforced by ProjectMergeRevisionGraph.
+- Added ProjectMergeHeadSelectionDialog with two selectors populated only from archived ProjectHistoryRecord values. It invokes the Application preview API and opens ProjectMergeSandboxDialog with the provenance-bearing comparison.
+- Added File → Compare / Merge Revisions… routed action, enabled only when the active project has at least two persisted revisions. Added canonical action metadata so MenuPlugin can resolve its description/shortcut/check state without an unregistered action.
+- Added UI regression source for selected-head routing and same-head rejection.
+- This slice is read-only: it does not validate or activate a resolved candidate, and does not yet synchronize selected conflict rows with a second read-only SLD viewport. Merge activation remains a separate explicit workflow.
+- Verification not executed: Python imports, pytest, Qt startup/GUI interaction, package round-trip and CI.
