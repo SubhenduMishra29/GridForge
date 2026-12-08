@@ -11666,3 +11666,21 @@ Status:
 [2026-12-04] SLD reconnect interaction state regression coverage
 - Added focused SelectTool shortcut tests for requiring a selected draft wire, explicit source/target end selection, preventing the reconnect S shortcut from falling through to group scaling, and Escape cancellation/preview cleanup.
 - Tests are authored only; not executed. No CI, GUI, runtime reconnect, undo/redo, or save/reopen verification performed.
+
+
+
+[2026-12-08] SLD reconnect selection document-identity fence
+- Bind a selected Draft Simple Wire hit to the active SLD document_id at
+  selection time. Reconnect preview and commit now reject the operation if
+  the active document changes before the endpoint replacement is committed.
+- Read the DraftNetwork snapshot explicitly for the captured document and pass
+  that same captured identity to ReconnectDraftConnectionCommand. This prevents
+  a duplicate connection_id in another open document from being reconnected
+  accidentally.
+- Clear the captured document identity when selection changes, the tool
+  activates/deactivates, or a reconnect succeeds.
+- Added UI regression coverage for document-switch rejection and same-document
+  acceptance.
+- Verification: source edit and fetch-back only; no tests, GUI, CI, runtime
+  undo/redo, or save/reopen acceptance performed. PR #1487 remains draft and
+  unmerged; no issue closed.
