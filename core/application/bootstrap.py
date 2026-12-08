@@ -1003,6 +1003,7 @@ def create_application(
                 network,
                 loaded.measurement_definitions if context is not None and loaded is not None else (),
                 generation=generation,
+                instrumentation=candidate_instrumentation,
             )
             temperature_instrument_service.validate_measurement_channels()
             if context is None:
