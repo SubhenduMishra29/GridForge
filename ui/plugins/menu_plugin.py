@@ -301,6 +301,8 @@ def default_menus() -> tuple[MenuSpec, ...]:
         MenuSpec("edit", "Edit", (
             a("edit.undo", "Undo", "Ctrl+Z"),
             a("edit.redo", "Redo", "Ctrl+Y"),
+            a("edit.undo_project", "Undo Project Change", separator_before=True),
+            a("edit.redo_project", "Redo Project Change"),
             a("edit.delete_selection", "Delete Selection", "Delete", True),
             a("edit.select_all", "Select All", "Ctrl+A"),
             a("edit.copy", "Copy", "Ctrl+C"),
