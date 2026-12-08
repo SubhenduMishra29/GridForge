@@ -121,6 +121,8 @@ class DraftSLDProjection:
         if document_id is None:
             presentation = getattr(self._application, "presentation", None)
             target_id = getattr(presentation, "document_id", None) if presentation is not None else None
+            if isinstance(target_id, str) and target_id.strip():
+                self._active_document_id = target_id.strip()
             data = self._application.read_draft_network()
         else:
             if not isinstance(document_id, str) or not document_id.strip():
@@ -186,7 +188,10 @@ class DraftSLDProjection:
         if isinstance(target_id, str) and target_id.strip():
             key = target_id.strip()
             self._snapshots[key] = snapshot
-            if key == self._active_document_id:
+            active_presentation = getattr(self._application, "presentation", None)
+            active_id = getattr(active_presentation, "document_id", None) if active_presentation is not None else None
+            if key == self._active_document_id or key == active_id:
+                self._active_document_id = key
                 self._snapshot = snapshot
         else:
             self._snapshot = snapshot
