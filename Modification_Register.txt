@@ -13426,3 +13426,35 @@ Verification boundary:
   overlapping-wire scenarios, insertion rollback, group undo/redo and GUI
   feedback were not run. #884 remains open pending GUI acceptance.
 ======================================================================
+
+======================================================================
+GridForge V2 — Detached three-way project comparison model
+Date: 2026-12-08
+Issue: #835
+
+Correction:
+- Added core/application/project_merge.py as a pure, detached comparison
+  service over canonical project.json snapshots. It has no filesystem, Qt,
+  Network, persistence mutation, or command-dispatch dependency.
+- Requires matching project IDs and an identical migrated project schema.
+  The caller must supply snapshots from a real common ancestor; this service
+  does not claim to prove source-control ancestry or revision provenance.
+- Recursively merges disjoint object-field changes and identity-aware changes
+  to canonical Network elements, Junctions, simple wires, and SLD documents.
+- Uses stable identities (Network element type+ID, Junction ID, connection ID,
+  and document ID); positional array merging is prohibited.
+- Classifies add/add, delete/modify, modify/modify, collection-order, and
+  unsupported-collection conflicts. Unknown arrays changed on both branches
+  remain explicit conflicts.
+- Produces an immutable candidate only when the comparison has no conflicts.
+  No generic numeric blending or automatic engineering-value resolution exists.
+- Added regression source for independent equipment additions, same-property
+  conflicts, delete-vs-modify, unsupported arrays, project identity and schema.
+
+Boundaries:
+- This is the first read-only diff slice, not the complete merge sandbox.
+  It does not yet load branch ancestry, render a conflict UI, apply resolutions,
+  validate a candidate Network, or dispatch one atomic Application transaction.
+- No tests, imports, CI, persistence round-trip, or runtime merge simulation
+  were executed in this pass. #835 remains open.
+======================================================================
