@@ -12670,3 +12670,43 @@ Verification boundary:
   refresh, undo/redo or save/reopen execution was performed.
 - Local Windows engineer acceptance remains pending.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Typed, scoped and navigable DraftNetwork commit diagnostics
+Date: 2026-12-08
+Issue: #1486
+Repository: SubhenduMishra29/GridForge
+
+Correction:
+- Added immutable DraftValidationDiagnostic records carrying stable code,
+  severity, corrective action, document/project/activation-generation scope,
+  draft revision and snapshot identity, plus exact equipment/connection/
+  terminal/Bus-attachment navigation identity.
+- Added DraftNetwork.validation_diagnostics() and
+  required_connection_diagnostics() as non-mutating typed diagnostic sources;
+  the existing validate() and validate_required_connections() string APIs
+  remain compatible and are backed by the same diagnostic contract.
+- Added Application.read_draft_validation_diagnostics() for a document-scoped
+  fast UI preflight snapshot.
+- CommitNetworkHandler now raises DraftNetworkValidationError with structured
+  diagnostics for stale/invalid document scope, empty/stale payloads, invalid
+  creation contracts, unsupported terminal compatibility, topology blockers,
+  Core identity collisions, command-preparation failures and connection
+  preparation failures. All diagnostics are collected before the first Core
+  mutation.
+- Properties Inspector displays severity, code, message and corrective action;
+  rejects stale document/revision navigation; selects the exact target and
+  invokes a presentation-only locator to center/focus the SLD viewport.
+- Commit completion preserves expected typed validation diagnostics instead
+  of logging them as unexpected worker failures; diagnostics are discarded
+  when their captured draft snapshot becomes stale.
+- Added a main-window composition callback for selection-preserving viewport
+  focus; no Qt or scene references enter Core/Application diagnostics.
+
+Verification boundary:
+- Source-level integration and diff review only.
+- No tests, imports, compilation, startup verifier, CI, Qt GUI, async commit,
+  rollback, viewport focus, undo/redo or save/reopen execution was performed.
+- Local Windows engineer acceptance remains pending.
+======================================================================
