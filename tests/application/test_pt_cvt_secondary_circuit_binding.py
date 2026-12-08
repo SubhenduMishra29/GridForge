@@ -21,11 +21,11 @@ def _channel():
 
 
 def _circuit(*, state="IN_SERVICE", phase="A", transformer_id="VT-1",
-             first_role="secondary_a", second_role="secondary_b"):
+             transformer_kind="PT", first_role="secondary_a", second_role="secondary_b"):
     return SimpleNamespace(
         id="VT-1-SEC-A",
         transformer_id=transformer_id,
-        transformer_kind=SimpleNamespace(value="PT"),
+        transformer_kind=SimpleNamespace(value=transformer_kind),
         phase=phase,
         state=SimpleNamespace(value=state),
         secondary_a_terminal=SimpleNamespace(
@@ -97,6 +97,43 @@ def test_voltage_channel_rejects_secondary_circuit_terminals_owned_by_another_in
         (_circuit(), _circuit()),
     ],
 )
+def test_cvt_voltage_channel_requires_ordered_x1_x2_secondary_pair():
+    service = MeasurementChannelService()
+    channel = _channel()
+    channel.source.element_type = "CVT"
+    channel.source_terminal.terminal_role = "X1"
+    channel.secondary_terminal.terminal_role = "X2"
+    circuit = _circuit(
+        transformer_kind="CVT",
+        first_role="X1",
+        second_role="X2",
+    )
+    service.bind_instrumentation_wiring_provider(
+        lambda: SimpleNamespace(voltage_transformer_secondary_circuits=(circuit,))
+    )
+
+    assert service._require_voltage_secondary_circuit(channel) is circuit
+
+
+def test_cvt_voltage_channel_rejects_reversed_x1_x2_secondary_pair():
+    service = MeasurementChannelService()
+    channel = _channel()
+    channel.source.element_type = "CVT"
+    channel.source_terminal.terminal_role = "X2"
+    channel.secondary_terminal.terminal_role = "X1"
+    circuit = _circuit(
+        transformer_kind="CVT",
+        first_role="X1",
+        second_role="X2",
+    )
+    service.bind_instrumentation_wiring_provider(
+        lambda: SimpleNamespace(voltage_transformer_secondary_circuits=(circuit,))
+    )
+
+    with pytest.raises(ValueError, match="terminal pair"):
+        service._require_voltage_secondary_circuit(channel)
+
+
 def test_voltage_channel_rejects_missing_ambiguous_or_incompatible_physical_circuit(circuits):
     service = MeasurementChannelService()
     service.bind_instrumentation_wiring_provider(
