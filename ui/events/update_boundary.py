@@ -57,6 +57,7 @@ class UIUpdateBoundary:
         self._received_count = 0
         self._delivered_count = 0
         self._pending_count = 0
+        self._max_pending_count = 0
         self._received_by_event_type: dict[str, int] = {}
         self._arrival_samples: deque[float] = deque(maxlen=512)
         self._delivery_timestamp_samples: deque[float] = deque(maxlen=512)
@@ -108,9 +109,11 @@ class UIUpdateBoundary:
                 "received_count": self._received_count,
                 "delivered_count": self._delivered_count,
                 "pending_count": self._pending_count,
+                "max_pending_count": self._max_pending_count,
                 "received_last_5s": received_recent,
                 "delivered_last_5s": delivered_recent,
                 "received_rate_per_second_5s": received_recent / 5.0,
+                "delivered_rate_per_second_5s": delivered_recent / 5.0,
                 "received_by_event_type": dict(self._received_by_event_type),
                 "last_event_type": self._last_event_type,
                 "last_publisher_thread_id": self._last_publisher_thread_id,
@@ -125,6 +128,7 @@ class UIUpdateBoundary:
         with self._metrics_lock:
             self._received_count += 1
             self._pending_count += 1
+            self._max_pending_count = max(self._max_pending_count, self._pending_count)
             self._received_by_event_type[event_type] = (
                 self._received_by_event_type.get(event_type, 0) + 1
             )
