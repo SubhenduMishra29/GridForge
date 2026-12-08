@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
 from uuid import uuid4
 
+from core.application.application import Application
 from core.application.command import Command
 from core.application.history import CommandHistory
 
@@ -125,3 +127,46 @@ def test_project_replacement_uses_a_distinct_activation_scope():
 
     assert history.peek_undo("document:p:1:A") is old
     assert history.peek_undo("document:p:2:A") is new
+
+
+
+def test_draft_network_commands_are_document_scoped():
+    application = object.__new__(Application)
+    application._project_lifecycle = SimpleNamespace(
+        context=SimpleNamespace(project_id="project-1"),
+        activation_generation=3,
+        presentation=SimpleNamespace(document_id="document-A"),
+    )
+    command = Command(
+        command_type="draft.add_equipment",
+        payload={"document_id": "document-A"},
+        command_id=uuid4(),
+    )
+
+    assert application._command_history_scope(command) == {
+        "scope_kind": "document",
+        "project_id": "project-1",
+        "activation_generation": 3,
+        "document_id": "document-A",
+    }
+
+
+def test_core_commands_keep_project_scope_while_an_sld_is_active():
+    application = object.__new__(Application)
+    application._project_lifecycle = SimpleNamespace(
+        context=SimpleNamespace(project_id="project-1"),
+        activation_generation=3,
+        presentation=SimpleNamespace(document_id="document-A"),
+    )
+    command = Command(
+        command_type="model.create_bus",
+        payload={"bus_id": "BUS-001"},
+        command_id=uuid4(),
+    )
+
+    assert application._command_history_scope(command) == {
+        "scope_kind": "project",
+        "project_id": "project-1",
+        "activation_generation": 3,
+        "document_id": None,
+    }
