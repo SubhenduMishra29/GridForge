@@ -345,7 +345,7 @@ def test_voltage_generation_rejects_bus_on_opposite_pt_primary_side() -> None:
     prepared = _prepared_power_flow()
     result = _power_flow_result()
     source = PT("PT-TOPOLOGY", primary_voltage_kv=11, secondary_voltage_v=110)
-    channel = _channel(MeasurementSignalType.VOLTAGE)
+    channel = _voltage_channel(source)
     context = PreparedMeasurementContext(
         "PT-TOPOLOGY",
         _terminal(EquipmentType.PT, "PT-TOPOLOGY", "primary_a"),
@@ -364,7 +364,7 @@ def test_cvt_voltage_uses_existing_power_flow_quantity() -> None:
     prepared = _prepared_power_flow()
     result = _power_flow_result()
     source = CapacitiveVoltageTransformer("CVT-01", rated_primary_voltage_kv=220, rated_secondary_voltage_v=110)
-    channel = _channel(MeasurementSignalType.VOLTAGE)
+    channel = _voltage_channel(source)
     context = PreparedMeasurementContext("CVT-01", _terminal(EquipmentType.CAPACITIVEVOLTAGETRANSFORMER, "CVT-01", "H1"), "BUS-2", None, result)
     value = MeasurementGeneration().generate_voltage(
         context, source, channel, prepared, network=_voltage_network(source, "CVT")
