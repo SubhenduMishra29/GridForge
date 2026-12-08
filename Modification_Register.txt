@@ -12590,3 +12590,25 @@ Verification boundary:
 - No tests, imports, startup verifier, CI or Qt runtime were executed.
 - Local Windows recovery acceptance remains pending.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Release engineering plugins before Application executors
+Date: 2026-12-08
+Repository: SubhenduMishra29/GridForge
+
+Correction:
+- Startup-failure cleanup now shuts down the EngineeringPluginHost before
+  Application.shutdown().
+- Normal/recovery shell component teardown now closes UI subscribers, shuts
+  down UI plugins and engineering plugins, then shuts down Application-owned
+  study and draft-network executors.
+- This preserves the Application event bus and StudyService registration
+  surfaces while Motor Dynamics and other engineering plugins unregister
+  handlers, subscriptions and command registrations.
+
+Verification boundary:
+- Source-level lifecycle dependency and diff review only.
+- No tests, imports, startup verifier, CI or Qt runtime were executed.
+- Local Windows startup/recovery acceptance remains pending.
+======================================================================
