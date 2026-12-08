@@ -13208,3 +13208,28 @@ Verification boundary:
   undo/redo and runtime wrapper lifetime were not run.
 - #803 remains open pending GUI reproduction and complete lifecycle acceptance.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Reject duplicate JSON object members during project load
+Date: 2026-12-08
+Issue: #835
+
+Correction:
+- ProjectPersistenceService._read_json now supplies an object_pairs_hook
+  that rejects duplicate object member names at every nesting level.
+- The loader reports the affected package member filename (manifest.json or
+  project.json) and duplicate member name through ProjectPersistenceError.
+- Invalid repeated keys can no longer be silently accepted using Python
+  json.load's last-value-wins behavior.
+- Added regression source for duplicate top-level and nested keys, plus a
+  valid nested-object control case.
+- No project merge semantics, field blending, branch lineage, or merge UI
+  are claimed or introduced.
+
+Verification boundary:
+- Source/test diff and branch fetch-back only. Tests, imports, CI, malformed
+  ZIP/package execution, save/load round trip, and GUI behavior were not run.
+- #835 remains open; this is parser-integrity hardening, not implementation
+  of the proposed three-way visual merge capability.
+======================================================================

@@ -87,6 +87,16 @@ class LoadedProject:
     acquisition_profiles: tuple[Mapping[str, Any], ...] = ()
 
 
+def _reject_duplicate_json_object_members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Build a JSON object while rejecting repeated member names at every depth."""
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON object member {key!r}")
+        result[key] = value
+    return result
+
+
 class ProjectPersistenceError(RuntimeError):
     """Raised when a project package is invalid or cannot be persisted."""
 
@@ -1086,8 +1096,15 @@ class ProjectPersistenceService:
     def _read_json(path: Path) -> dict[str, Any]:
         if not path.is_file(): raise ProjectPersistenceError(f"Required project file is missing: {path.name}")
         try:
-            with path.open("r", encoding="utf-8") as handle: value = json.load(handle)
-        except (OSError, json.JSONDecodeError) as exc: raise ProjectPersistenceError(f"Unable to read {path.name}: {exc}") from exc
+            with path.open("r", encoding="utf-8") as handle:
+                value = json.load(
+                    handle,
+                    object_pairs_hook=_reject_duplicate_json_object_members,
+                )
+        except (OSError, ValueError) as exc:
+            raise ProjectPersistenceError(
+                f"Unable to read {path.name}: {exc}"
+            ) from exc
         if not isinstance(value, dict): raise ProjectPersistenceError(f"{path.name} must contain a JSON object.")
         return value
 
