@@ -114,6 +114,14 @@ class ProtectionRuntime:
             or getattr(current_channel, "timestamp", None) != timestamp
         ):
             raise RuntimeError("Directional channels no longer match the validated coherent sample timestamp/domain.")
+        voltage_frame_id = getattr(voltage_channel, "acquisition_frame_id", None)
+        current_frame_id = getattr(current_channel, "acquisition_frame_id", None)
+        if (
+            not isinstance(voltage_frame_id, str)
+            or not voltage_frame_id.strip()
+            or voltage_frame_id != current_frame_id
+        ):
+            raise ValueError("ANSI 67 requires a shared authenticated acquisition_frame_id on voltage and current samples.")
         forward_angle = float(polarization["forward_angle_deg"])
         operating_tolerance = float(polarization["operating_tolerance_deg"])
         return _AuthoritativeDirectionalSnapshot(
@@ -130,6 +138,7 @@ class ProtectionRuntime:
             current_channel_identity=id(current_channel),
             sample_timestamp=timestamp,
             sample_timestamp_domain=sample_timestamp_domain,
+            acquisition_frame_id=voltage_frame_id,
             current_phase=current_phase,
             voltage_phase_pair=voltage_pair,
             characteristic=str(polarization["characteristic"]),
