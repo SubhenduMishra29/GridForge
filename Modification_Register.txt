@@ -12983,3 +12983,49 @@ Verification boundary:
   protection study and end-to-end physical wiring acceptance.
 ======================================================================
 
+
+
+
+======================================================================
+GridForge V2 — PT/CVT voltage conversion and Protection Study measurement path
+Date: 2026-12-08
+Issues: #774 / #1384 — OPEN
+
+Correction:
+- Power Flow PT/CVT conversion now requires the authoritative Core Network,
+  verifies that the selected primary terminal and measured Bus belong to the
+  same canonical primary component, and validates the ordered complementary
+  secondary terminal pair.
+- Post-fault phase-to-phase PT/CVT voltage conversion reconstructs A/B/C phase
+  phasors from complete sequence Bus-voltage results and authoritative
+  per-Bus voltage bases. It rejects unsupported fault types, incomplete
+  sequence coverage, invalid phasors/bases and phase-to-neutral arrangements
+  without a physical neutral potential.
+- Added a detached PT/CVT Protection Study adapter that preserves external
+  measured endpoint, primary component, phase pair, physical ratio, project,
+  activation, topology and instrument provenance. CT, neutral-CT and CBCT
+  current routes remain separate and intact.
+- Protection evaluation validates active PT/CVT identity, service state,
+  primary component, secondary polarity, ratio and sample provenance before
+  RelayInput snapshot assembly.
+- Voltage engineering units V and kV are normalized to canonical volts for
+  relay evaluation. Unit compatibility is case-insensitive; current remains
+  canonical amperes. Power Flow and detached Protection Study outputs retain
+  the configured channel unit.
+- Direct post-fault generation now updates a kV channel in kV while returning
+  canonical secondary volts to detached adapters, preventing value/unit
+  mismatch.
+- Added focused regression source for topology rejection, sequence conversion,
+  unit normalization, V/kV equivalence and detached channel immutability.
+
+Verification boundary:
+- Current-main source and diff reconciliation only.
+- No tests, imports, CI, solver execution, Protection Study runtime, GUI or
+  project save/reopen acceptance were run.
+- Sequence-domain post-fault conversion currently requires both PT/CVT primary
+  leads to resolve directly to Core Buses; phase-domain and phase-to-neutral
+  conversion remain unsupported.
+- Issues #774 and #1384 remain OPEN pending physical shunt topology,
+  measurement wiring, study and end-to-end engineer-journey acceptance.
+======================================================================
+
