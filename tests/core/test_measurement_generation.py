@@ -217,6 +217,146 @@ def test_cvt_voltage_uses_existing_power_flow_quantity() -> None:
     assert value == pytest.approx(result.voltage_magnitudes[prepared.input.index_of("BUS-2")] * 11000.0 / source.voltage_ratio)
 
 
+def test_voltage_generation_rejects_reversed_pt_secondary_pair() -> None:
+    source = PT("PT-REVERSED", primary_voltage_kv=11, secondary_voltage_v=110)
+    network = _voltage_network(source, "PT")
+    context = PreparedMeasurementContext(
+        "PT-REVERSED",
+        _terminal(EquipmentType.PT, "PT-REVERSED", "primary_a"),
+        "BUS-1",
+        None,
+        _power_flow_result(),
+    )
+    channel = MeasurementChannel(
+        id="MC-PT-REVERSED",
+        signal_type=MeasurementSignalType.VOLTAGE,
+        source=source,
+        source_terminal=_terminal(EquipmentType.PT, "PT-REVERSED", "secondary_b"),
+        secondary_terminal=_terminal(EquipmentType.PT, "PT-REVERSED", "secondary_a"),
+        unit="V",
+        quality=MeasurementQuality.UNKNOWN,
+    )
+
+    with pytest.raises(UnsupportedMeasurementQuantity, match="reversed or incomplete"):
+        MeasurementGeneration().generate_voltage(
+            context, source, channel, _prepared_power_flow(), network=network
+        )
+
+
+def test_post_fault_phase_to_phase_voltage_uses_sequence_bus_phasors_and_instrument_ratio() -> None:
+    source = PT("PT-SC", primary_voltage_kv=11, secondary_voltage_v=110)
+    network = _voltage_network(source, "PT")
+    result = ShortCircuitResult(
+        FaultType.THREE_PHASE,
+        0,
+        "BUS-1",
+        True,
+        {
+            "sequence_bus_voltage_status": "COMPLETE",
+            "sequence_bus_voltages_pu": {
+                "BUS-1": {"positive": 0.8 + 0.0j},
+                "BUS-2": {"positive": 0.8 + 0.0j},
+            },
+        },
+        provenance={"bus_voltage_bases_kv": {"BUS-1": 11.0, "BUS-2": 11.0}},
+    )
+    context = PreparedMeasurementContext(
+        "PT-SC",
+        _terminal(EquipmentType.PT, "PT-SC", "primary_a"),
+        "BUS-1",
+        None,
+        result,
+    )
+    channel = MeasurementChannel(
+        id="MC-PT-SC",
+        signal_type=MeasurementSignalType.VOLTAGE,
+        source=source,
+        source_terminal=_terminal(EquipmentType.PT, "PT-SC", "secondary_a"),
+        secondary_terminal=_terminal(EquipmentType.PT, "PT-SC", "secondary_b"),
+        unit="V",
+        quality=MeasurementQuality.UNKNOWN,
+    )
+
+    value = MeasurementGeneration().generate_short_circuit_voltage(
+        context, source, channel, network=network
+    )
+
+    assert value == pytest.approx(88.0)
+    assert channel.raw_value == pytest.approx(88.0)
+
+
+def test_post_fault_voltage_rejects_phase_to_neutral_without_neutral_phasor() -> None:
+    source = PT("PT-SC-PN", primary_voltage_kv=11, secondary_voltage_v=110)
+    network = _voltage_network(source, "PT", phase_roles=("A", "N"))
+    result = ShortCircuitResult(
+        FaultType.THREE_PHASE,
+        0,
+        "BUS-1",
+        True,
+        {
+            "sequence_bus_voltage_status": "COMPLETE",
+            "sequence_bus_voltages_pu": {
+                "BUS-1": {"positive": 1.0 + 0.0j},
+                "BUS-2": {"positive": 0.0 + 0.0j},
+            },
+        },
+        provenance={"bus_voltage_bases_kv": {"BUS-1": 11.0, "BUS-2": 11.0}},
+    )
+    context = PreparedMeasurementContext(
+        "PT-SC-PN",
+        _terminal(EquipmentType.PT, "PT-SC-PN", "primary_a"),
+        "BUS-1",
+        None,
+        result,
+    )
+    channel = MeasurementChannel(
+        id="MC-PT-SC-PN",
+        signal_type=MeasurementSignalType.VOLTAGE,
+        source=source,
+        source_terminal=_terminal(EquipmentType.PT, "PT-SC-PN", "secondary_a"),
+        secondary_terminal=_terminal(EquipmentType.PT, "PT-SC-PN", "secondary_b"),
+        unit="V",
+        quality=MeasurementQuality.UNKNOWN,
+    )
+
+    with pytest.raises(UnsupportedMeasurementQuantity, match="physical neutral-conductor voltage"):
+        MeasurementGeneration().generate_short_circuit_voltage(
+            context, source, channel, network=network
+        )
+
+
+def test_voltage_generation_rejects_bus_on_opposite_pt_primary_side() -> None:
+    prepared = _prepared_power_flow()
+    result = _power_flow_result()
+    source = PT("PT-TOPOLOGY", primary_voltage_kv=11, secondary_voltage_v=110)
+    channel = _channel(MeasurementSignalType.VOLTAGE)
+    context = PreparedMeasurementContext(
+        "PT-TOPOLOGY",
+        _terminal(EquipmentType.PT, "PT-TOPOLOGY", "primary_a"),
+        "BUS-2",
+        None,
+        result,
+    )
+    with pytest.raises(UnsupportedMeasurementQuantity, match="not connected"):
+        MeasurementGeneration().generate_voltage(
+            context, source, channel, prepared,
+            network=_voltage_network(source, "PT"),
+        )
+
+
+def test_cvt_voltage_uses_existing_power_flow_quantity() -> None:
+    prepared = _prepared_power_flow()
+    result = _power_flow_result()
+    source = CapacitiveVoltageTransformer("CVT-01", rated_primary_voltage_kv=220, rated_secondary_voltage_v=110)
+    channel = _channel(MeasurementSignalType.VOLTAGE)
+    context = PreparedMeasurementContext("CVT-01", _terminal(EquipmentType.CAPACITIVEVOLTAGETRANSFORMER, "CVT-01", "H1"), "BUS-2", None, result)
+    value = MeasurementGeneration().generate_voltage(
+        context, source, channel, prepared, network=_voltage_network(source, "CVT")
+    )
+    assert value == pytest.approx(result.voltage_magnitudes[prepared.input.index_of("BUS-2")] * 11000.0 / source.voltage_ratio)
+
+
+
 def test_ct_polarity_is_taken_from_authoritative_source() -> None:
     result = LineFlowResult("L1", "BUS-1", "BUS-2", 2 + 0j, 0j, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0)
     source = CurrentTransformer("CT-01", primary_rated_current_a=100, secondary_rated_current_a=5, polarity=CTPolarity.P2_P1)
