@@ -3495,7 +3495,13 @@ class Application:
         }))
         return context
 
-    def _save_project_scoped(self, path: str | None = None, *, save_as: bool = False) -> ProjectContext:
+    def _save_project_scoped(
+        self,
+        path: str | None = None,
+        *,
+        save_as: bool = False,
+        history_parent_revision_ids: tuple[str, ...] | None = None,
+    ) -> ProjectContext:
         """Serialize persistence against all Application-owned network mutations."""
         with self._execution_lock:
             with self._commit_state_lock:
@@ -3505,12 +3511,22 @@ class Application:
                     raise RuntimeError("A project save is already in progress.")
                 self._save_in_progress = True
             try:
-                return self._save_project_scoped_locked(path, save_as=save_as)
+                return self._save_project_scoped_locked(
+                    path,
+                    save_as=save_as,
+                    history_parent_revision_ids=history_parent_revision_ids,
+                )
             finally:
                 with self._commit_state_lock:
                     self._save_in_progress = False
 
-    def _save_project_scoped_locked(self, path: str | None = None, *, save_as: bool = False) -> ProjectContext:
+    def _save_project_scoped_locked(
+        self,
+        path: str | None = None,
+        *,
+        save_as: bool = False,
+        history_parent_revision_ids: tuple[str, ...] | None = None,
+    ) -> ProjectContext:
         """Persist one captured project activation without contaminating a later activation.
 
         The lifecycle saver is synchronous today, but serializers/savers may call
@@ -3528,7 +3544,10 @@ class Application:
 
         context = (
             lifecycle.save_project_as(path) if save_as
-            else lifecycle.save_project(path)
+            else lifecycle.save_project(
+                path,
+                history_parent_revision_ids=history_parent_revision_ids,
+            )
         )
 
         # Do not advance the persisted baseline if a re-entrant callback changed
@@ -3563,8 +3582,16 @@ class Application:
         }))
         return context
 
-    def save_project(self, path: str | None = None) -> ProjectContext:
-        return self._save_project_scoped(path)
+    def save_project(
+        self,
+        path: str | None = None,
+        *,
+        history_parent_revision_ids: tuple[str, ...] | None = None,
+    ) -> ProjectContext:
+        return self._save_project_scoped(
+            path,
+            history_parent_revision_ids=history_parent_revision_ids,
+        )
 
     def save_project_as(self, path: str) -> ProjectContext:
         return self._save_project_scoped(path, save_as=True)
