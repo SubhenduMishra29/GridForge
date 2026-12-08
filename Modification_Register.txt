@@ -12486,3 +12486,28 @@ Verification boundary:
 - No tests, imports, startup verifier, CI or Qt runtime were executed.
 - Local Windows startup-failure and normal shutdown acceptance remain pending.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Failure-isolated UI lifecycle teardown
+Date: 2026-12-08
+Repository: SubhenduMishra29/GridForge
+
+Correction:
+- UILifecycle.close() now attempts document close, workspace teardown and
+  presentation cleanup independently.
+- A failure in document close no longer skips workspace/editor cleanup.
+- A failure in workspace teardown no longer skips final presentation cleanup.
+- The lifecycle reaches CLOSED after all teardown stages have been attempted.
+- The first exception remains the raised exception for caller compatibility;
+  additional teardown failures are attached as diagnostic notes.
+
+Regression coverage:
+- Added a focused test covering simultaneous document-close and workspace-
+  teardown failures while verifying that final cleanup still executes.
+
+Verification boundary:
+- Source-level review only; regression test was added but not executed.
+- No imports, startup verifier, CI or Qt runtime were run.
+- Local Windows lifecycle acceptance remains pending.
+======================================================================
