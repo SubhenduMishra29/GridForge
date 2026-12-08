@@ -82,6 +82,7 @@ from .services.measurement_channel_service import MeasurementChannelService
 from .services.instrumentation_wiring_service import InstrumentationWiringService
 from .instrumentation_wiring_endpoint_resolver import resolve_signal_endpoint_bindings
 from .services.temperature_instrument_service import TemperatureInstrumentService
+from .services.project_instrumentation_service import ProjectInstrumentationService
 from .protection_dependency import build_protection_dependency_registry
 from .protection_execution import (
     ProtectionExecutionResult,
@@ -132,7 +133,8 @@ class Application:
                  control_signal_mapping: ControlSignalMapping | None = None,
                  protection_execution_audit_store: ProtectionExecutionAuditStore | None = None,
                  instrumentation_wiring_service: InstrumentationWiringService | None = None,
-                 temperature_instrument_service: TemperatureInstrumentService | None = None) -> None:
+                 temperature_instrument_service: TemperatureInstrumentService | None = None,
+                 project_instrumentation_service: ProjectInstrumentationService | None = None) -> None:
         if not isinstance(command_manager, CommandManager): raise TypeError("Application command_manager must be a CommandManager.")
         if read_service is not None and not isinstance(read_service, ReadService): raise TypeError("Application read_service must implement ReadService.")
         if control_signal_mapping is not None and not isinstance(control_signal_mapping, ControlSignalMapping): raise TypeError("Application control_signal_mapping must be a ControlSignalMapping or None.")
@@ -168,6 +170,9 @@ class Application:
             self._validate_control_signal_mapping(control_signal_mapping, control_service.configuration)
         self._instrumentation_wiring_service = instrumentation_wiring_service
         self._temperature_instrument_service = temperature_instrument_service
+        if project_instrumentation_service is not None and not isinstance(project_instrumentation_service, ProjectInstrumentationService):
+            raise TypeError("project_instrumentation_service must be a ProjectInstrumentationService or None.")
+        self._project_instrumentation_service = project_instrumentation_service
         self._measurement_channel_service = measurement_channel_service
         self._measurement_channel_read_service = (
             MeasurementChannelReadService(measurement_channel_service)
@@ -241,7 +246,8 @@ class Application:
     @property
     def project_instrumentation(self) -> ProjectInstrumentationCollection | None:
         """Return the immutable physical-instrument collection for the active project."""
-        return self._project_instrumentation
+        service = self._project_instrumentation_service
+        return service.collection if service is not None and service.project_id is not None else self._project_instrumentation
 
     @property
     def integrity_state(self) -> str:
