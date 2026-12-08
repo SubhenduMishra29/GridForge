@@ -937,3 +937,29 @@ def test_draft_equipment_recursively_freezes_nested_payloads_and_thaws_for_seria
 
     restored = DraftEquipment.from_dict(item.to_dict())
     assert restored.to_dict() == item.to_dict()
+
+
+def test_model_placement_requires_exact_draft_simple_wire_hit_for_line_cable():
+    from types import SimpleNamespace
+    from ui.canvas.canvas_hit import CanvasHitKind, CanvasHitTarget
+    from ui.tools.model_placement_tool import ModelPlacementTool
+
+    wire = SimpleNamespace(
+        kind=CanvasHitKind.SIMPLE_WIRE_SEGMENT,
+        draft_connection_id="draft-wire-9",
+    )
+    assert ModelPlacementTool._draft_wire_connection_id(
+        SimpleNamespace(presentation_hit=wire)
+    ) == "draft-wire-9"
+    assert ModelPlacementTool._draft_wire_connection_id(
+        {"presentation_hit": wire}
+    ) == "draft-wire-9"
+    assert ModelPlacementTool._draft_wire_connection_id(
+        SimpleNamespace(presentation_hit=CanvasHitTarget.connection("core-connection"))
+    ) is None
+    assert ModelPlacementTool._draft_wire_connection_id(
+        SimpleNamespace(presentation_hit=SimpleNamespace(
+            kind=CanvasHitKind.SIMPLE_WIRE_SEGMENT,
+            draft_connection_id=None,
+        ))
+    ) is None
