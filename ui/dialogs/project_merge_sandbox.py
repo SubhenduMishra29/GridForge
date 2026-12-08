@@ -29,7 +29,7 @@ from ui.core.qt import (
 )
 
 
-_CONFLICT_BACKGROUND = "#8C2D00"
+_CONFLICT_BACKGROUND = "#E65100"
 _CONFLICT_FOREGROUND = "#FFFFFF"
 
 
