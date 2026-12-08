@@ -314,7 +314,7 @@ class ProjectPersistenceService:
              temperature_instruments: TemperatureInstrumentInventory | None = None,
              configuration_reviews: Sequence[ConfigurationReviewRecord] = (),
              acquisition_profiles: Sequence[Mapping[str, Any]] = (),
-             project_history: ProjectHistoryRecord | None = None) -> None:
+             project_history: ProjectHistoryRecord | None = None) -> ProjectHistoryRecord:
         if path is None:
             path = presentation
             presentation = None
@@ -567,6 +567,7 @@ class ProjectPersistenceService:
             raise ProjectPersistenceError(
                 f"Unable to save GridForge project to {target}: {exc}"
             ) from exc
+        return history_record
 
     @staticmethod
     def _normalize_presentation_collection(data: Mapping[str, Any], project_id: str) -> dict[str, Any]:
