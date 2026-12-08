@@ -48,6 +48,22 @@ def _channel(signal_type: MeasurementSignalType) -> MeasurementChannel:
     )
 
 
+def _voltage_channel(source) -> MeasurementChannel:
+    equipment_type = EquipmentType.PT if isinstance(source, PT) else EquipmentType.CVT
+    terminal_a = "secondary_a" if equipment_type is EquipmentType.PT else "X1"
+    terminal_b = "secondary_b" if equipment_type is EquipmentType.PT else "X2"
+    return MeasurementChannel(
+        id=f"MC-{source.id}",
+        signal_type=MeasurementSignalType.VOLTAGE,
+        source=source,
+        source_terminal=_terminal(equipment_type, source.id, terminal_a),
+        secondary_terminal=_terminal(equipment_type, source.id, terminal_b),
+        unit="V",
+        quality=MeasurementQuality.UNKNOWN,
+    )
+
+
+
 def _terminal(equipment_type: EquipmentType, equipment_id: str, role: str) -> EndpointReference:
     return EndpointReference.terminal(equipment_type=equipment_type, equipment_id=equipment_id, terminal_role=role)
 
@@ -200,7 +216,7 @@ def test_power_flow_voltage_uses_bus_id_and_physical_voltage_base() -> None:
     prepared = _prepared_power_flow()
     result = _power_flow_result()
     source = PT("PT-01", primary_voltage_kv=11, secondary_voltage_v=110)
-    channel = _channel(MeasurementSignalType.VOLTAGE)
+    channel = _voltage_channel(source)
     context = PreparedMeasurementContext("PT-01", _terminal(EquipmentType.PT, "PT-01", "primary_a"), "BUS-1", None, result)
     value = MeasurementGeneration().generate_voltage(context, source, channel, prepared, network=_voltage_network(source, "PT"))
     assert value == pytest.approx(result.voltage_magnitudes[prepared.input.index_of("BUS-1")] * 11000.0 / source.voltage_ratio)
@@ -211,7 +227,7 @@ def test_cvt_voltage_uses_existing_power_flow_quantity() -> None:
     prepared = _prepared_power_flow()
     result = _power_flow_result()
     source = CapacitiveVoltageTransformer("CVT-01", rated_primary_voltage_kv=220, rated_secondary_voltage_v=110)
-    channel = _channel(MeasurementSignalType.VOLTAGE)
+    channel = _voltage_channel(source)
     context = PreparedMeasurementContext("CVT-01", _terminal(EquipmentType.CAPACITIVEVOLTAGETRANSFORMER, "CVT-01", "H1"), "BUS-2", None, result)
     value = MeasurementGeneration().generate_voltage(context, source, channel, prepared, network=_voltage_network(source, "CVT"))
     assert value == pytest.approx(result.voltage_magnitudes[prepared.input.index_of("BUS-2")] * 11000.0 / source.voltage_ratio)
