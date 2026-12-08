@@ -144,29 +144,28 @@ class MeasurementGeneration:
             ) from exc
         if isinstance(index, bool):
             raise UnsupportedMeasurementQuantity("Prepared Power Flow returned an invalid Bus result index.")
-        try:
-            index = int(index)
-        except (TypeError, ValueError, OverflowError) as exc:
-            raise UnsupportedMeasurementQuantity("Prepared Power Flow returned an invalid Bus result index.") from exc
+        if not isinstance(index, int):
+            raise UnsupportedMeasurementQuantity("Prepared Power Flow returned a non-integer Bus result index.")
         if index < 0 or index >= len(result.voltage_magnitudes) or index >= len(result.voltage_angles):
             raise UnsupportedMeasurementQuantity(
                 f"Power Flow result has no voltage phasor for primary Bus {bus_id!r}."
             )
         result_bus_ids = tuple(getattr(result, "bus_ids", ()))
         prepared_bus_ids = tuple(getattr(input_data, "bus_ids", ()))
-        if result_bus_ids:
-            if len(result_bus_ids) != len(result.voltage_magnitudes):
-                raise UnsupportedMeasurementQuantity("Power Flow result Bus identities do not match its voltage phasors.")
-            if prepared_bus_ids and result_bus_ids != prepared_bus_ids:
-                raise UnsupportedMeasurementQuantity("Power Flow result Bus ordering does not match the prepared snapshot.")
-            if result_bus_ids[index] != bus_id:
-                raise UnsupportedMeasurementQuantity(
-                    f"Power Flow result index {index} identifies {result_bus_ids[index]!r}, not primary Bus {bus_id!r}."
-                )
+        if not result_bus_ids or not prepared_bus_ids:
+            raise UnsupportedMeasurementQuantity(
+                "PT/CVT Power Flow conversion requires stable Bus identities on both prepared input and result."
+            )
+        if len(result_bus_ids) != len(result.voltage_magnitudes) or result_bus_ids != prepared_bus_ids:
+            raise UnsupportedMeasurementQuantity("Power Flow result Bus ordering does not match the prepared snapshot.")
+        if result_bus_ids[index] != bus_id:
+            raise UnsupportedMeasurementQuantity(
+                f"Power Flow result index {index} identifies {result_bus_ids[index]!r}, not primary Bus {bus_id!r}."
+            )
         prepared_snapshot_id = getattr(input_data, "snapshot_id", None)
         result_snapshot_id = getattr(result, "snapshot_id", None)
-        if prepared_snapshot_id is not None and result_snapshot_id is not None and prepared_snapshot_id != result_snapshot_id:
-            raise UnsupportedMeasurementQuantity("Power Flow result does not belong to the prepared numerical snapshot.")
+        if prepared_snapshot_id is not None and result_snapshot_id != prepared_snapshot_id:
+            raise UnsupportedMeasurementQuantity("Power Flow result does not belong to the exact prepared numerical snapshot.")
         try:
             base_kv = float(prepared_power_flow.bus_voltage_bases[bus_id])
             magnitude = float(result.voltage_magnitudes[index])
