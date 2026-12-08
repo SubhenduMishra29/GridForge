@@ -23,13 +23,13 @@ import time
 import tracemalloc
 from ctypes import wintypes
 
-from ui.core.qt import QApplication, QGraphicsScene, QGraphicsView, QPointF, QTransform
+from ui.core.qt import QApplication, QGraphicsScene, QGraphicsView, QPointF, QTransform, qVersion
 from ui.core.snap_system import SnapSystem
 from ui.items.bus_item import BusItem
 
 
-def _process_rss_bytes() -> int | None:
-    """Return current process working-set/RSS bytes without a third-party package."""
+def _process_memory_bytes() -> tuple[int | None, int | None]:
+    """Return current and peak process working-set/RSS bytes without dependencies."""
     if os.name == "nt":
         class PROCESS_MEMORY_COUNTERS(ctypes.Structure):
             _fields_ = [
@@ -51,14 +51,17 @@ def _process_rss_bytes() -> int | None:
         ok = ctypes.windll.psapi.GetProcessMemoryInfo(
             process, ctypes.byref(counters), counters.cb
         )
-        return int(counters.WorkingSetSize) if ok else None
+        if not ok:
+            return None, None
+        return int(counters.WorkingSetSize), int(counters.PeakWorkingSetSize)
     try:
         import resource
 
-        value = int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
-        return value if sys.platform == "darwin" else value * 1024
+        peak = int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+        peak_bytes = peak if sys.platform == "darwin" else peak * 1024
+        return None, peak_bytes
     except (ImportError, AttributeError, OSError):
-        return None
+        return None, None
 
 
 def _percentiles(samples_ms: list[float]) -> dict[str, float]:
@@ -102,7 +105,7 @@ def _run_workload(count: int, query_count: int, zoom: float) -> dict[str, object
     columns = math.ceil(math.sqrt(count))
     buses: list[BusItem] = []
     tracemalloc.start()
-    rss_before = _process_rss_bytes()
+    rss_before, _peak_before = _process_memory_bytes()
     build_started = time.perf_counter()
     for index in range(count):
         column = index % columns
@@ -121,6 +124,16 @@ def _run_workload(count: int, query_count: int, zoom: float) -> dict[str, object
     build_ms = (time.perf_counter() - build_started) * 1000.0
     _current_heap, peak_heap = tracemalloc.get_traced_memory()
     tracemalloc.stop()
+
+    # Warm the Qt and Python call paths before collecting latency samples.
+    for warmup_index in range(min(5, query_count)):
+        warmup_target = buses[(warmup_index * 997) % count]
+        snap.snap(
+            warmup_target.attachment_position("attachment-0"),
+            allow_grid=False,
+            allow_object=True,
+            intent="PLACE",
+        )
 
     indexed_ms: list[float] = []
     full_scan_ms: list[float] = []
@@ -153,7 +166,7 @@ def _run_workload(count: int, query_count: int, zoom: float) -> dict[str, object
         ):
             mismatches += 1
 
-    rss_after = _process_rss_bytes()
+    rss_after, rss_peak = _process_memory_bytes()
     result = {
         "item_count": count,
         "query_count": query_count,
@@ -171,6 +184,9 @@ def _run_workload(count: int, query_count: int, zoom: float) -> dict[str, object
         ),
         "process_rss_after_mib": (
             round(rss_after / (1024.0 * 1024.0), 3) if rss_after is not None else None
+        ),
+        "process_rss_peak_mib": (
+            round(rss_peak / (1024.0 * 1024.0), 3) if rss_peak is not None else None
         ),
         "viewport_px": [1280, 800],
         "device_pixel_ratio": round(float(view.viewport().devicePixelRatioF()), 3),
@@ -204,6 +220,7 @@ def main() -> int:
             "platform": platform.platform(),
             "processor": platform.processor() or "not reported",
             "python": sys.version.split()[0],
+            "qt_runtime": qVersion(),
             "qt_platform_plugin": os.environ.get("QT_QPA_PLATFORM", "default"),
         },
         "method": (
