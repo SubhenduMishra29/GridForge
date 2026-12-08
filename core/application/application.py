@@ -151,6 +151,7 @@ class Application:
         # Opaque capability retained only by this Application and injected into its active runtimes.
         self._directional_snapshot_issuance_capability = object()
         self._command_manager = command_manager
+        self._command_manager.set_history_scope_provider(self._command_history_scope)
         self._read_service = read_service
         self._protection_read_service = protection_read_service
         self._validation_service = validation_service
@@ -436,6 +437,15 @@ class Application:
             self._reject_during_async_commit()
             if self._draft_network_collection is not None:
                 self._draft_network_collection.remove_document(document_id.strip())
+            lifecycle = self._project_lifecycle
+            context = lifecycle.context if lifecycle is not None else None
+            project_id = getattr(context, "project_id", None) or "legacy"
+            generation = int(lifecycle.activation_generation) if lifecycle is not None else 0
+            self._command_manager.purge_document_history(
+                project_id,
+                generation,
+                document_id.strip(),
+            )
 
     def set_draft_network(self, draft_network: DraftNetwork | None) -> None:
         """Install a detached draft snapshot for the active document or pre-document activation."""
@@ -3494,7 +3504,6 @@ class Application:
         self._study_service.ensure_no_active_studies()
         if not self._prepare_project_transition(decision, discard_before_transition=False):
             return self.project_lifecycle.context
-        previous_generation = self.project_lifecycle.activation_generation
         context = self._run_project_transition(self.project_lifecycle.close_project)
         if context is not None:
             self._event_bus.publish(ProjectClosed(metadata={
@@ -5491,20 +5500,27 @@ class Application:
                 raise RuntimeError("Project persistence is in progress; retry the mutation after save completes.")
 
     def read_draft_network(self, document_id: str | None = None) -> Mapping[str, Any] | None:
-        """Return one lock-consistent snapshot for the active or explicitly identified SLD document."""
+        """Return a lock-consistent draft snapshot for the active or named SLD document.
+
+        An explicit document_id may identify an inactive document in the current
+        project's DraftNetworkCollection. This is a read-only projection path;
+        mutation commands remain fenced to the active presentation.
+        """
         from copy import deepcopy
         with self._execution_lock:
             active = self.presentation
             active_id = getattr(active, "document_id", None) if active is not None else None
-            if document_id is not None and document_id != active_id:
-                raise RuntimeError(
-                    f"Draft read targets SLD document {document_id!r}, but active document is {active_id!r}."
-                )
-            draft = (
-                self._draft_network_collection.get(active_id)
-                if self._draft_network_collection is not None and active_id
-                else self._draft_network
-            )
+            if document_id is not None and (
+                not isinstance(document_id, str) or not document_id.strip()
+            ):
+                raise ValueError("Draft read document_id must be a non-empty string.")
+            target_id = active_id if document_id is None else document_id.strip()
+            if self._draft_network_collection is not None:
+                draft = self._draft_network_collection.get(target_id) if target_id else None
+            else:
+                # Legacy single-document state has no safe inactive-document
+                # lookup because it carries no independent document key.
+                draft = self._draft_network if target_id == active_id else None
             if draft is None:
                 return None
             return deepcopy(draft.to_dict())
@@ -5671,15 +5687,94 @@ class Application:
                 f"{type(exc).__name__}: {exc}"
             )
 
-    def undo(self) -> ApplicationResult | None:
+    def _command_history_scope(self, command: Command | None = None) -> Mapping[str, Any]:
+        """Capture project activation and active SLD document ownership for history."""
+        lifecycle = self._project_lifecycle
+        context = lifecycle.context if lifecycle is not None else None
+        project_id = getattr(context, "project_id", None)
+        generation = int(lifecycle.activation_generation) if lifecycle is not None else 0
+        presentation = lifecycle.presentation if lifecycle is not None else None
+        active_document_id = getattr(presentation, "document_id", None) if presentation is not None else None
+        payload = getattr(command, "payload", {}) if command is not None else {}
+        command_document_id = payload.get("document_id") if isinstance(payload, Mapping) else None
+        if isinstance(command_document_id, str):
+            command_document_id = command_document_id.strip()
+        # Draft editing belongs to one SLD document, but committing that
+        # draft mutates the shared Core network and therefore remains a
+        # deliberate project-scoped history operation.
+        is_project_core_commit = (
+            command is not None
+            and (
+                str(command.command_type) == "network.commit_draft"
+                or self._selection_batch_contains_core_mutation(command)
+            )
+        )
+        is_document_command = not is_project_core_commit and (
+            isinstance(command_document_id, str) and bool(command_document_id.strip())
+            or (
+                command is not None
+                and str(command.command_type).startswith(("sld.", "draft."))
+            )
+            or (
+                command is None and isinstance(active_document_id, str) and bool(active_document_id.strip())
+            )
+        )
+        document_id = command_document_id if isinstance(command_document_id, str) and command_document_id.strip() else active_document_id
+        if is_project_core_commit and command is not None:
+            if not isinstance(command_document_id, str) or not command_document_id:
+                raise RuntimeError("Project-scoped SLD/Core history requires its originating document_id.")
+            if active_document_id != command_document_id:
+                raise RuntimeError("Project-scoped SLD/Core history does not target the active document.")
+        if is_document_command:
+            if not isinstance(document_id, str) or not document_id.strip():
+                raise RuntimeError("SLD history mutation requires an active persistent document_id.")
+            if active_document_id != document_id:
+                raise RuntimeError("SLD history mutation does not target the active document.")
+            return {
+                "scope_kind": "document",
+                "project_id": project_id or "legacy",
+                "activation_generation": generation,
+                "document_id": document_id,
+            }
+        return {
+            "scope_kind": "project",
+            "project_id": project_id or "legacy",
+            "activation_generation": generation,
+            "document_id": command_document_id if is_project_core_commit else None,
+        }
+
+    def _history_scope_key(self, scope_kind: str) -> str:
+        scope = dict(self._command_history_scope(None))
+        if scope_kind == "document":
+            if scope["scope_kind"] != "document":
+                raise RuntimeError("No active SLD document is available for document-scoped history.")
+            return (
+                f"document:{scope['project_id']}:{scope['activation_generation']}:"
+                f"{scope['document_id']}"
+            )
+        if scope_kind == "project":
+            return f"project:{scope['project_id']}:{scope['activation_generation']}"
+        raise ValueError("scope_kind must be 'document' or 'project'.")
+
+    def undo(self, *, scope_kind: str = "document") -> ApplicationResult | None:
         # Fail fast while an asynchronous DraftNetwork commit owns the
         # execution lock; retain the in-lock check for race-safe serialization.
         self._reject_during_async_commit()
         with self._execution_lock:
             self._reject_during_async_commit()
-            records = self._command_manager.undo_commands()
-            command = records[-1].command if records else None
-            result = self._command_manager.undo()
+            try:
+                scope_key = self._history_scope_key(scope_kind)
+            except RuntimeError:
+                if scope_kind == "document":
+                    return None
+                raise
+            records = self._command_manager.undo_commands(scope_key=scope_key)
+            record = records[-1] if records else None
+            command = record.command if record is not None else None
+            active_document_id = getattr(self.presentation, "document_id", None) if self.presentation is not None else None
+            if record is not None and record.document_id and record.document_id != active_document_id:
+                return None
+            result = self._command_manager.undo(scope_key=scope_key)
             if result is not None and result.success:
                 network = getattr(self._command_manager.context, "network", None)
                 if command is not None and self._revision_service.has_undo_transition_for(command):
@@ -5711,15 +5806,25 @@ class Application:
             return result
 
 
-    def redo(self) -> ApplicationResult | None:
+    def redo(self, *, scope_kind: str = "document") -> ApplicationResult | None:
         # Fail fast while an asynchronous DraftNetwork commit owns the
         # execution lock; retain the in-lock check for race-safe serialization.
         self._reject_during_async_commit()
         with self._execution_lock:
             self._reject_during_async_commit()
-            records = self._command_manager.redo_commands()
-            command = records[-1].command if records else None
-            result = self._command_manager.redo()
+            try:
+                scope_key = self._history_scope_key(scope_kind)
+            except RuntimeError:
+                if scope_kind == "document":
+                    return None
+                raise
+            records = self._command_manager.redo_commands(scope_key=scope_key)
+            record = records[-1] if records else None
+            command = record.command if record is not None else None
+            active_document_id = getattr(self.presentation, "document_id", None) if self.presentation is not None else None
+            if record is not None and record.document_id and record.document_id != active_document_id:
+                return None
+            result = self._command_manager.redo(scope_key=scope_key)
             if result is not None and result.success and command is not None:
                 network = getattr(self._command_manager.context, "network", None)
                 if command is not None and self._revision_service.has_redo_transition_for(command):
@@ -5752,12 +5857,74 @@ class Application:
             return result
 
 
-    def can_undo(self) -> bool: return self._command_manager.can_undo()
-    def can_redo(self) -> bool: return self._command_manager.can_redo()
-    def undo_count(self) -> int: return self._command_manager.undo_count()
-    def redo_count(self) -> int: return self._command_manager.redo_count()
-    def undo_commands(self) -> tuple: return self._command_manager.undo_commands()
-    def redo_commands(self) -> tuple: return self._command_manager.redo_commands()
+    def undo_project(self) -> ApplicationResult | None:
+        """Undo only project-scoped Core/Application mutations."""
+        return self.undo(scope_kind="project")
+
+    def redo_project(self) -> ApplicationResult | None:
+        """Redo only project-scoped Core/Application mutations."""
+        return self.redo(scope_kind="project")
+
+    def can_undo(self) -> bool:
+        try:
+            return self._command_manager.can_undo(scope_key=self._history_scope_key("document"))
+        except RuntimeError:
+            return False
+
+    def can_redo(self) -> bool:
+        try:
+            return self._command_manager.can_redo(scope_key=self._history_scope_key("document"))
+        except RuntimeError:
+            return False
+
+    def _can_project_history(self, *, redo: bool) -> bool:
+        scope_key = self._history_scope_key("project")
+        records = (
+            self._command_manager.redo_commands(scope_key=scope_key)
+            if redo
+            else self._command_manager.undo_commands(scope_key=scope_key)
+        )
+        if not records:
+            return False
+        owner_document_id = records[-1].document_id
+        active_document_id = getattr(self.presentation, "document_id", None) if self.presentation is not None else None
+        if owner_document_id and owner_document_id != active_document_id:
+            return False
+        return (
+            self._command_manager.can_redo(scope_key=scope_key)
+            if redo
+            else self._command_manager.can_undo(scope_key=scope_key)
+        )
+
+    def can_undo_project(self) -> bool:
+        return self._can_project_history(redo=False)
+
+    def can_redo_project(self) -> bool:
+        return self._can_project_history(redo=True)
+
+    def undo_count(self) -> int:
+        try:
+            return self._command_manager.undo_count(scope_key=self._history_scope_key("document"))
+        except RuntimeError:
+            return 0
+
+    def redo_count(self) -> int:
+        try:
+            return self._command_manager.redo_count(scope_key=self._history_scope_key("document"))
+        except RuntimeError:
+            return 0
+
+    def undo_commands(self) -> tuple:
+        try:
+            return self._command_manager.undo_commands(scope_key=self._history_scope_key("document"))
+        except RuntimeError:
+            return ()
+
+    def redo_commands(self) -> tuple:
+        try:
+            return self._command_manager.redo_commands(scope_key=self._history_scope_key("document"))
+        except RuntimeError:
+            return ()
     def clear_history(self) -> None:
         """Clear command and revision journals while preserving project revisions."""
         self._command_manager.clear_history()
@@ -6325,6 +6492,14 @@ class Application:
 
     def _publish_semantic_events(self, command: Command, result: ApplicationResult, *, operation: str) -> None:
         metadata = {**dict(result.metadata), "command_id": str(command.command_id), "message": result.message, "operation": operation, **self._project_scope_metadata()}
+        command_document_id = command.payload.get("document_id") if isinstance(command.payload, Mapping) else None
+        if isinstance(command_document_id, str) and command_document_id.strip():
+            metadata["document_id"] = command_document_id.strip()
+        elif str(command.command_type).startswith(("sld.", "draft.")):
+            active_presentation = self.presentation
+            active_document_id = getattr(active_presentation, "document_id", None) if active_presentation is not None else None
+            if isinstance(active_document_id, str) and active_document_id.strip():
+                metadata["document_id"] = active_document_id.strip()
         if command.command_type in {
             "measurement.create_channel",
             "measurement.update_channel",
