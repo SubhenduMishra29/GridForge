@@ -13457,3 +13457,41 @@ Verification boundary:
 - Static source inspection and GitHub fetch-back only. No tests, imports,
   compilation, CI, GUI, runtime or engineering validation were run.
 ======================================================================
+
+======================================================================
+GridForge V2 — Reconcile active physical carrier routes and CT secondary schedules
+Date: 2026-12-08
+Source: PR #1554 / instrumentation-wiring-cable-schedule recovery.
+Related: #1203 / #767; PR #1622 physical-source lifecycle remains separate.
+
+Correction:
+- Extended SignalEndpointResolutionReadModel with an immutable ordered
+  physical_route edge list.
+- Resolver now validates carrier lifecycle, active connection-hop lineage,
+  unique active hop per current terminal-path segment, and terminal accessory
+  state. RETIRED/REPLACED hops, inactive carriers, open/unknown/removed
+  continuity accessories and disconnected/ambiguous paths fail closed.
+- Materializes ordered carrier and terminal-accessory edges, including
+  connection-hop IDs, direction and terminal-point identity; parallel physical
+  paths remain distinct and produce AMBIGUOUS rather than being collapsed by
+  graph-set projection.
+- Added endpoint reconciliation and CT secondary circuit schedules to the
+  immutable schedule read model, including S1/S2 routes, shorting link,
+  test-disconnect poles and terminal-point details.
+- Added the CT physical secondary circuit editor to DefaultPropertiesPanel;
+  authoring uses Application add/update/remove instrumentation-wiring record
+  APIs and does not operate or energize hardware.
+- Extended deterministic CSV export and completeness report to include
+  endpoint reconciliation and CT secondary circuit schedules.
+
+Boundary:
+- Route resolution currently begins at the existing terminal-backed
+  MeasurementChannel source_terminal. It does not yet map the separate
+  non-electrical MeasurementSourceTerminalReference to a carrier terminal.
+- Atomic Control-signal endpoint-binding authoring and Control/Protection
+  cross-canvas route provenance remain separate follow-up work.
+
+Verification boundary:
+- Static source inspection and GitHub fetch-back only. No tests, imports,
+  compilation, CI, GUI, runtime or engineering validation were run.
+======================================================================
