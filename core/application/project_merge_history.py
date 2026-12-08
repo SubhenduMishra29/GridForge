@@ -6,7 +6,7 @@ a merge base from timestamps or revision counters.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from types import MappingProxyType
 from typing import Any, Mapping
 
@@ -181,6 +181,12 @@ class ProjectMergeRevisionGraph:
             base.payload,
             baseline.payload,
             incoming.payload,
+        )
+        comparison = replace(
+            comparison,
+            merge_base_revision_id=base_id,
+            baseline_revision_id=baseline_revision_id,
+            incoming_revision_id=incoming_revision_id,
         )
         return ProjectMergeHeadPreview(
             merge_base_revision_id=base_id,
