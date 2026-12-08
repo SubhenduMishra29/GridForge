@@ -13073,6 +13073,28 @@ Verification boundary:
   undo/redo and save/reopen acceptance not run.
 ======================================================================
 
+
+======================================================================
+GridForge V2 — Expose complete SLD activation profiling metrics
+Date: 2026-12-08
+Issue: #760
+
+Correction:
+- CanvasPlugin.sld_performance_metrics now reads GraphicsView.last_view_metrics
+  as the property it is, instead of checking callable() and returning an empty
+  viewport metrics object on every request.
+- The CanvasPlugin aggregate now includes the SLDUpdateCoordinator's latest
+  Application event-to-canvas refresh timing via an explicit read-only metrics
+  provider bound at the composition root after coordinator construction.
+- Existing projection and renderer timing snapshots remain unchanged.
+- No cache, asynchronous projection, background QGraphicsItem realization,
+  forced repaint, or event scheduling was introduced.
+
+Verification boundary:
+- Source and diff review only. Tests, imports, CI, Qt startup, repeated
+  multi-SLD activation profiling and GUI responsiveness measurements not run.
+======================================================================
+
 ======================================================================
 GridForge V2 — Preserve physical pole state during Breaker/Disconnector insertion
 Date: 2026-12-08
