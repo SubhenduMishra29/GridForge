@@ -13233,3 +13233,32 @@ Verification boundary:
 - #835 remains open; this is parser-integrity hardening, not implementation
   of the proposed three-way visual merge capability.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Expose 2D spatial snap broad-phase performance metrics
+Date: 2026-12-08
+Issue: #834
+
+Correction:
+- SnapSystem records bounded object-snap query latency samples (last 512) and
+  exposes count/p50/p95/max milliseconds through last_snap_metrics.
+- Each query records mode (uniform-grid broad phase or intentional full scan
+  for wire-symbol interior hit testing), registered/indexed item counts,
+  broad-phase and visible candidate counts, unindexed compatibility fallback
+  count, evaluated terminal/attachment point count, result type/distance and
+  success state.
+- CanvasPlugin.sld_performance_metrics exposes the snapshot under "snap".
+- Existing deterministic registration ordering, exact narrow-phase distance,
+  terminal/attachment identity, ambiguity handling, wire-start symbol-hit
+  compatibility scan, and Core connectivity semantics are unchanged.
+- Added regression source for candidate reduction, bounded latency snapshot,
+  defensive-copy behavior, and the intentional wire-symbol full-scan path.
+
+Verification boundary:
+- Source/diff review and branch fetch-back only. Tests, imports, CI, Qt runtime,
+  1k/5k/10k/50k representative project benchmarks, memory profiling and GUI
+  interaction latency were not run.
+- #834 remains open pending representative workload benchmarks and comparison
+  against the previous full-scan baseline.
+======================================================================
