@@ -58,6 +58,11 @@ from .project_merge import (
     ProjectMergeConflictKind,
     ProjectMergePreview,
 )
+from .project_merge_history import (
+    ProjectMergeHeadPreview,
+    ProjectMergeRevisionGraph,
+    ProjectMergeRevisionNode,
+)
 from .instrumentation_wiring_endpoint_resolver import resolve_signal_endpoint_bindings
 from .instrumentation_wiring_schedules import build_instrumentation_wiring_schedules
 from .read_models import (
@@ -176,6 +181,9 @@ __all__ = [
     "ProjectMergeConflict",
     "ProjectMergeConflictKind",
     "ProjectMergePreview",
+    "ProjectMergeHeadPreview",
+    "ProjectMergeRevisionGraph",
+    "ProjectMergeRevisionNode",
     "MeasurementChannelReadModel",
     "MeasurementChannelConfigurationReadModel",
     "SignalEndpointResolutionReadModel",
