@@ -1,3 +1,21 @@
+GridForge V2 — PT/CVT protection voltage unit normalization
+Date: 2026-12-08
+Issue: #774 / #1384
+
+- Protection input contracts now accept configured PT/CVT voltage channels in V
+  or kV while retaining volts as the canonical internal relay-input unit.
+- Added one shared normalization function for live MeasurementChannel samples
+  and detached Protection Study scenario samples; kV is converted to V before
+  channel scale/polarity and relay input validation.
+- Live sample coherence checks continue comparing the original raw channel
+  value, while immutable evaluation snapshots carry the normalized value.
+- Added regression source for V/kV equivalence, current-unit preservation and
+  rejection of unsupported unit combinations.
+- Tests, ProtectionRuntime execution and GUI/project lifecycle acceptance not
+  run; no CI triggered.
+
+======================================================================
+
 GridForge V2 — PT/CVT explicit Bus attachment snapping
 Date: 2026-12-08
 Issue: #1384
@@ -12858,3 +12876,98 @@ Verification boundary:
   attachments, wire start/target and reconnect workflows.
 ======================================================================
 
+
+
+======================================================================
+GridForge V2 — Document-scoped Undo/Redo isolation (port + fail-closed correction)
+Date: 2026-12-08
+Issue: #1489 — OPEN
+Branch: fix/1489-document-scoped-history-current-main
+
+Ported correction:
+- CommandRecord stores scope kind/key, project ID, activation generation and
+  document ID when applicable.
+- SLD presentation and DraftNetwork editing commands are document-scoped; Core
+  model commands and Draft-to-Core commit remain project-scoped even while an
+  SLD document is active. Mixed project-scoped commands retain their originating
+  SLD document_id; their Undo/Redo is enabled only while that owner document is
+  active, and redo revalidates project plus document ownership before replay.
+- Mixed SLD selection batches containing Core deletions are project-scoped;
+  presentation-only selection batches remain document-scoped.
+- DraftChanged history events carry the owning persistent document_id. The
+  Application can read a named inactive document's detached draft snapshot;
+  DraftSLDProjection caches snapshots per document and restores the matching
+  snapshot on activation. Inactive events update only their own cache and do
+  not refresh the currently visible canvas.
+- Document-close history purge runs after replacement-presentation activation
+  and workspace close publication. Cleanup failure is post-commit and cannot
+  roll back a document closure already observed by workspace subscribers;
+  failed activation/publication rollback retains the closed candidate's history.
+- CommandHistory selects undo/redo records by scope while preserving the
+  chronological order within each scope.
+- Document edits invalidate redo in that document, including mixed project-
+  scoped records owned by it. Project-scoped Core mutations invalidate redo
+  across all scopes in the same project activation.
+- Redo verifies the captured project/document/activation scope before
+  re-executing the original command.
+- Project replacement/discard already passes through the canonical lifecycle
+  transition coordinator, which clears CommandHistory only after activation
+  commits; failed/cancelled transitions preserve the prior history.
+- History scope is resolved before handler execution/transaction commit, so a
+  missing or stale document identity cannot be discovered after Core mutation.
+- Closing an SLD document purges its scoped undo/redo records and any mixed
+  project-scoped records owned by that document, releasing captured inverse
+  closures from both history directions.
+- Application and Controller expose explicit project-scoped Undo/Redo APIs.
+- The Edit menu routes separate Undo Project Change and Redo Project Change
+  actions through the canonical action catalog, UIActionRouter and Controller.
+
+Additional fail-closed correction:
+- An absent active SLD document no longer aliases ordinary document-scoped
+  Undo/Redo to the project history.
+- Document-scoped availability/count/inspection APIs report no available
+  history when there is no active document. Direct document Undo/Redo calls
+  safely return without touching project history.
+- Project history remains accessible only through explicit project-scoped APIs.
+
+Verification and acceptance:
+- Source and regression-test additions are reviewed statically only.
+- No tests, imports, CI, Qt GUI, multi-document runtime, or project-replacement
+  acceptance have been executed.
+- Issue remains OPEN pending those acceptance checks and visible UI affordance
+  review for deliberate project-level history operations.
+======================================================================
+
+======================================================================
+GridForge V2 — Reconciled PT/CVT voltage measurement and Protection Study path
+Date: 2026-12-08
+Repository: SubhenduMishra29/GridForge
+Branch: reconcile/1558-pt-cvt-measurement-current-main
+Issue: #774
+Reconciles intended functional changes from stale draft PR #1558 onto current main.
+
+Implementation:
+- Require authoritative Core Network topology for Power Flow PT/CVT voltage conversion.
+- Verify the selected primary terminal and measured Bus belong to the same resolved primary topology component.
+- Verify the configured PT/CVT secondary channel pair in polarity order.
+- Add post-fault phase-to-phase PT/CVT conversion from complete sequence Bus-voltage results using explicit A/B/C conductor roles and authoritative Bus voltage bases.
+- Reject incomplete sequence results, unsupported fault types, non-finite phasors/bases, and phase-to-neutral arrangements without a physical neutral potential.
+- Add a detached PT/CVT Protection Study adapter that preserves the configured external measurement endpoint, primary component, phase pair, physical ratio, unit, project, activation and topology provenance.
+- Route voltage bindings through the PT/CVT adapter while retaining existing CT, neutral-CT and CBCT current routes.
+- Validate voltage sample identity, secondary polarity, primary component membership, active canonical instrument, ratio and provenance before RelayInput snapshot assembly.
+- Support real scalar voltage samples in V or kV without mutating the live MeasurementChannel during detached scenario conversion.
+
+Verification boundary:
+- Ported functional source and focused regression source onto a fresh branch from current main; files fetched back after writes.
+- Static reconciliation only. No tests, imports, CI, solver execution, Protection Study runtime, GUI, or save/reopen acceptance run.
+- Sequence-domain PT/CVT conversion requires both primary leads to resolve directly to Core Buses and complete sequence Bus-voltage coverage. Phase-domain and phase-to-neutral paths remain explicitly unsupported.
+- #774 remains OPEN; no merge or runtime acceptance claimed.
+======================================================================
+
+
+### Unit-contract refinement — PT/CVT voltage
+- Power Flow PT/CVT measurement now returns the configured engineering unit (V or kV) rather than always returning volts.
+- Detached Protection Study PT/CVT samples normalize unit labels to canonical V/kV while preserving the numeric conversion.
+- Application sample validation compares engineering units case-insensitively/canonically.
+- Added regression source for kV Power Flow output and V/kV/KV Protection Study sample output.
+- Static source update only; focused tests remain unexecuted.
