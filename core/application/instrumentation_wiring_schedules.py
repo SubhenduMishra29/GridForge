@@ -358,6 +358,11 @@ def build_instrumentation_wiring_schedules(
             "rated_current_a": item.get("rated_current_a"),
         }
 
+    def _terminal_payload(reference: Mapping[str, Any]) -> dict[str, Any]:
+        if not isinstance(reference, Mapping):
+            raise TypeError("CT secondary circuit terminal references must be mappings.")
+        return dict(reference)
+
     ct_secondary_circuit_schedule = []
     for circuit in sorted(
         wiring.ct_secondary_circuits,
