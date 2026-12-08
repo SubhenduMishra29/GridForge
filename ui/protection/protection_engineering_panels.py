@@ -11,7 +11,6 @@ from typing import Any
 
 from core.protection import (
     ProtectionFunctionStatus,
-    build_protection_tcc_read_model,
     get_protection_function,
     list_protection_functions,
 )
@@ -136,7 +135,9 @@ class ProtectionTCCPanel(QGroupBox):
         relay_id = str(selected[0]).split(":", 1)[0]
         try:
             protection = self._application.read_protection()
-            configurations = self._application.read_protection_configuration()
+            curve_read_models = self._application.read_protection_tcc_curves(
+                relay_id=relay_id
+            )
         except RuntimeError:
             self._summary.setText("Protection read boundary unavailable.")
             return
@@ -163,48 +164,20 @@ class ProtectionTCCPanel(QGroupBox):
         chart_points: dict[str, list[tuple[float, float]]] = {}
         curve_labels: dict[str, str] = {}
         notices: list[str] = []
-        for configuration in relay_configurations:
-            code = str(configuration.function_code).strip().upper()
-            if code not in {"51", "51N"}:
-                notices.append(
-                    f"{configuration.element_id}: ANSI {code} does not use an inverse-time TCC in this view."
-                )
+        for curve_read_model in curve_read_models:
+            code = curve_read_model.function_code
+            if curve_read_model.curve is None:
+                if curve_read_model.diagnostic:
+                    notices.append(
+                        f"{curve_read_model.element_id}: {curve_read_model.diagnostic}"
+                    )
                 continue
-            settings = dict(configuration.settings or {})
-            pickup = settings.get("pickup")
-            curve = settings.get("curve")
-            time_dial = settings.get("TMS", settings.get("time_dial"))
-            standard = settings.get("curve_standard", "IEC")
-            missing = [
-                name for name, value in (
-                    ("pickup", pickup), ("curve", curve), ("TMS/time_dial", time_dial)
-                ) if value is None
-            ]
-            if missing:
-                notices.append(
-                    f"{configuration.element_id}: TCC unavailable; missing "
-                    + ", ".join(missing)
-                    + "."
-                )
-                continue
-            try:
-                model = build_protection_tcc_read_model(
-                    pickup,
-                    curve_standard=standard,
-                    curve=curve,
-                    time_dial=time_dial,
-                    points=31,
-                )
-            except (KeyError, TypeError, ValueError, ArithmeticError) as exc:
-                notices.append(
-                    f"{configuration.element_id}: TCC refused: {type(exc).__name__}: {exc}"
-                )
-                continue
+            model = curve_read_model.curve
             curve_label = f"{model.curve_standard} {model.curve}"
-            element_id = str(configuration.element_id)
+            element_id = curve_read_model.element_id
             chart_points[element_id] = []
             curve_labels[element_id] = (
-                f"{configuration.function_code} · {model.curve_standard} {model.curve}"
+                f"{code} · {model.curve_standard} {model.curve}"
             )
             for point in model.points:
                 rows.append((
