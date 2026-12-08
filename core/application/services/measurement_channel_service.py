@@ -371,6 +371,65 @@ class MeasurementChannelService:
             quality=quality, available=False,
         )
 
+    def validate_physical_instrumentation_transition(
+        self,
+        previous: ProjectInstrumentationCollection,
+        replacement: ProjectInstrumentationCollection,
+    ) -> None:
+        """Reject inventory edits that would stale an active physical-source channel."""
+        if not isinstance(previous, ProjectInstrumentationCollection) or not isinstance(replacement, ProjectInstrumentationCollection):
+            raise TypeError("Physical instrumentation transition requires project collections.")
+        if previous.project_id != replacement.project_id:
+            raise ValueError("Physical instrumentation transition cannot change project identity.")
+        for channel in self._channels.values():
+            reference = getattr(channel, "source_reference", None)
+            if not isinstance(reference, MeasurementSourceReference):
+                continue
+            try:
+                previous_source = previous.source(reference.source_id)
+                replacement_source = replacement.source(reference.source_id)
+            except KeyError as exc:
+                raise ValueError(
+                    f"Physical source used by MeasurementChannel {channel.id!r} cannot be removed while the channel exists."
+                ) from exc
+            if channel.source != previous_source:
+                raise RuntimeError(
+                    f"MeasurementChannel {channel.id!r} no longer matches the active physical source inventory."
+                )
+            if replacement_source != previous_source:
+                raise ValueError(
+                    f"Physical source {reference.source_id!r} is referenced by MeasurementChannel {channel.id!r}; "
+                    "replace or delete the channel before changing its source definition."
+                )
+            try:
+                previous_interface = previous_source.interface(reference.interface_id)
+                replacement_interface = replacement_source.interface(reference.interface_id)
+            except KeyError as exc:
+                raise ValueError(
+                    f"Physical interface used by MeasurementChannel {channel.id!r} cannot be removed."
+                ) from exc
+            if replacement_interface != previous_interface:
+                raise ValueError(
+                    f"Physical interface {reference.interface_id!r} is referenced by MeasurementChannel {channel.id!r}; "
+                    "replace or delete the channel before changing its interface contract."
+                )
+            installation_id = channel.source_installation_id
+            previous_installations = [
+                item for item in previous.installations if item.installation_id == installation_id
+            ]
+            replacement_installations = [
+                item for item in replacement.installations if item.installation_id == installation_id
+            ]
+            if len(previous_installations) != 1 or len(replacement_installations) != 1:
+                raise ValueError(
+                    f"Installation {installation_id!r} used by MeasurementChannel {channel.id!r} must remain unique."
+                )
+            if replacement_installations[0] != previous_installations[0]:
+                raise ValueError(
+                    f"Physical installation {installation_id!r} is referenced by MeasurementChannel {channel.id!r}; "
+                    "replace or delete the channel before changing its monitored point."
+                )
+
     def activate(
         self,
         context: Any | None,
