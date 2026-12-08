@@ -3888,6 +3888,21 @@ class Application:
         """Shut down the Application-owned StudyService scheduler."""
         self._study_service.shutdown(wait=wait)
 
+    def shutdown(self, *, wait: bool = True) -> None:
+        """Release all Application-owned background execution resources.
+
+        Study scheduling and DraftNetwork commit execution have independent
+        executors. Always shut down the commit executor even if StudyService
+        shutdown reports an error.
+        """
+        try:
+            self.shutdown_studies(wait=wait)
+        finally:
+            self._commit_executor.shutdown(
+                wait=wait,
+                cancel_futures=not wait,
+            )
+
     def cancel_study(self, study_id, *, project_id: str, activation_generation: int) -> bool:
         return self._study_service.cancel(study_id, project_id=project_id, activation_generation=activation_generation)
 
