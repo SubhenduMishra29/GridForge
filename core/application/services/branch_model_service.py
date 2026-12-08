@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+import math
 from typing import Any
 
 from core.application.results import ApplicationResult
@@ -35,6 +36,9 @@ class BranchModelService(ModelServiceSupport):
         if not isinstance(parameters, Mapping):
             raise TypeError("Replacement engineering parameters must be a mapping.")
         values = dict(parameters)
+        clear_conductor_system = values.pop("clear_conductor_system", False)
+        if not isinstance(clear_conductor_system, bool):
+            raise TypeError("clear_conductor_system must be a bool.")
         old = self._network.get_by_identity(branch_id)
         old_class = Line if expected == "line" else Cable
         if not isinstance(old, old_class):
@@ -53,7 +57,17 @@ class BranchModelService(ModelServiceSupport):
             required = {"resistance_ohm", "reactance_ohm"}
             if set(values) - allowed or not required.issubset(values):
                 raise ValueError("Line replacement requires R/X and only supported Line parameters.")
-            constructor_values = {**common, "rate_mva": old.rate_mva, **values}
+            if clear_conductor_system and "conductor_system" in values:
+                raise ValueError("Cannot clear and replace the physical conductor inventory in one operation.")
+            inherited_conductor_system = (
+                None if clear_conductor_system else getattr(old, "conductor_system", None)
+            )
+            constructor_values = {
+                **common,
+                "rate_mva": old.rate_mva,
+                "conductor_system": inherited_conductor_system,
+                **values,
+            }
             candidate = Line(**constructor_values)
         else:
             allowed = {"length_km", "rated_voltage_kv", "rated_current_a",
@@ -73,7 +87,37 @@ class BranchModelService(ModelServiceSupport):
                 raise ValueError("Cable replacement length_km must be greater than zero.")
             if r1 == 0.0 and x1 == 0.0:
                 raise ValueError("Cable replacement positive-sequence impedance cannot be zero.")
-            constructor_values = {**common, "thermal_limit_mva": old.rate_mva, **values}
+            if clear_conductor_system and "conductor_system" in values:
+                raise ValueError("Cannot clear and replace the physical conductor inventory in one operation.")
+            inherited_conductor_system = (
+                None if clear_conductor_system
+                else values.get("conductor_system", getattr(old, "conductor_system", None))
+            )
+            if inherited_conductor_system is not None:
+                inventory_length = getattr(inherited_conductor_system, "length_km", None)
+                conductors = getattr(inherited_conductor_system, "conductors", None)
+                if inventory_length is None or conductors is None:
+                    raise TypeError("conductor_system must be a valid BranchConductorSystem.")
+                if not math.isclose(float(inventory_length), length_km, rel_tol=1e-9, abs_tol=1e-12):
+                    raise ValueError(
+                        "The inherited physical conductor inventory length does not match the target Cable length. "
+                        "Supply a matching conductor_system or explicitly set clear_conductor_system=True."
+                    )
+                inventory_count = len(conductors)
+                if "conductor_count" in values and values["conductor_count"] != inventory_count:
+                    raise ValueError(
+                        "conductor_count must match the inherited physical conductor inventory; "
+                        "supply a matching conductor_system or explicitly clear the inventory."
+                    )
+                values.setdefault("conductor_count", inventory_count)
+            else:
+                values.setdefault("conductor_count", 1)
+            constructor_values = {
+                **common,
+                "thermal_limit_mva": old.rate_mva,
+                "conductor_system": inherited_conductor_system,
+                **values,
+            }
             candidate = Cable(**constructor_values)
         candidate.validate()
 
