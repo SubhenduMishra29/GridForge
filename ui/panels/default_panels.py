@@ -869,6 +869,7 @@ class PropertiesPanelWidget(QWidget):
              ("reactance_ohm", "Reactance X (Ω)", 0.000001, 100000000.0, 6))
         )
         controls: dict[str, QDoubleSpinBox] = {}
+        minimums: dict[str, float] = {}
         for key, label, minimum, maximum, decimals in fields:
             control = QDoubleSpinBox(self)
             control.setDecimals(decimals)
@@ -877,6 +878,7 @@ class PropertiesPanelWidget(QWidget):
             control.setSpecialValueText("Required")
             control.setObjectName(f"BranchReplacement_{key}")
             controls[key] = control
+            minimums[key] = minimum
             layout.addRow(label, control)
         clear_inventory = QCheckBox(
             "Clear inherited physical conductor inventory (explicit; use only when replacing that construction)",
@@ -889,12 +891,14 @@ class PropertiesPanelWidget(QWidget):
         apply_button.setProperty("role", "primaryAction")
         apply_button.clicked.connect(
             lambda _checked=False, identity=connection.connection_id, replacement=target_type,
-                   values=controls, clear=clear_inventory: self._apply_sld_branch_replacement(
+                   values=controls, minimum_values=minimums,
+                   clear=clear_inventory: self._apply_sld_branch_replacement(
                        controller, identity, replacement,
                        {
                            **{key: control.value() for key, control in values.items()},
                            "clear_conductor_system": clear.isChecked(),
                        },
+                       minimum_values,
                    )
         )
         layout.addRow(apply_button)
@@ -907,15 +911,17 @@ class PropertiesPanelWidget(QWidget):
     def _apply_sld_branch_replacement(
         self, controller: Any, connection_id: str, replacement_type: str,
         parameters: Mapping[str, Any],
+        minimum_values: Mapping[str, float],
     ) -> None:
         try:
             missing = tuple(
-                key for key, value in parameters.items()
-                if not isinstance(value, bool) and float(value) <= 0.0
+                key for key, minimum in minimum_values.items()
+                if float(parameters.get(key, 0.0)) < minimum
             )
             if missing:
                 raise ValueError(
-                    "Enter positive engineering values before committing: " + ", ".join(missing)
+                    "Enter engineering values meeting the minimum requirements before committing: "
+                    + ", ".join(missing)
                 )
             result = controller.replace_selected_branch_model(
                 connection_id=connection_id, replacement_type=replacement_type,
