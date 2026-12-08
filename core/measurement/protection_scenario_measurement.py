@@ -267,7 +267,7 @@ class ProtectionScenarioMeasurementAdapter:
             electrical_side=binding.electrical_side,
             quantity=result,
         )
-        secondary_voltage_v = self._generation.generate_short_circuit_voltage(
+        secondary_voltage_phasor_v = self._generation.generate_short_circuit_voltage_phasor(
             context,
             instrument,
             channel,
@@ -279,8 +279,21 @@ class ProtectionScenarioMeasurementAdapter:
             raise ValueError(
                 f"PT/CVT voltage channel unit must be V or kV; received {channel.unit!r}."
             )
+        channel_scale = float(channel.scale)
+        channel_polarity = float(channel.polarity)
+        if (
+            not isfinite(channel_scale)
+            or not isfinite(channel_polarity)
+            or channel_scale == 0.0
+            or abs(channel_polarity) != 1.0
+        ):
+            raise ValueError("PT/CVT channel scale must be finite/nonzero and polarity must be +1 or -1.")
         output_unit = "V" if unit_key == "V" else "kV"
-        value = secondary_voltage_v if unit_key == "V" else secondary_voltage_v / 1000.0
+        value = (
+            secondary_voltage_phasor_v
+            if unit_key == "V"
+            else secondary_voltage_phasor_v / 1000.0
+        ) * channel_scale * channel_polarity
         ordered_primary_phases = (
             f"{association.primary_a_conductor_role}-{association.primary_b_conductor_role}"
         )
@@ -309,8 +322,18 @@ class ProtectionScenarioMeasurementAdapter:
             "secondary_a_terminal": str(association.secondary_a_terminal_reference),
             "secondary_b_terminal": str(association.secondary_b_terminal_reference),
             "instrument_ratio": ratio,
-            "secondary_voltage_v": secondary_voltage_v,
+            "secondary_voltage_v": abs(secondary_voltage_phasor_v),
+            "secondary_voltage_phasor_v": secondary_voltage_phasor_v,
             "secondary_voltage_unit": output_unit,
+            "channel_scale": channel_scale,
+            "channel_polarity": channel_polarity,
+            "instrument_polarity": str(
+                getattr(getattr(instrument, "polarity", "NORMAL"), "value",
+                        getattr(instrument, "polarity", "NORMAL"))
+            ).strip().upper(),
+            "pt_phase_displacement_deg": float(
+                getattr(instrument, "phase_displacement_deg", 0.0)
+            ),
             "voltage_base_a_kv": result.provenance.get("bus_voltage_bases_kv", {}).get(
                 association.primary_a_network_endpoint.bus_reference.object_id
             ),
@@ -318,7 +341,10 @@ class ProtectionScenarioMeasurementAdapter:
                 association.primary_b_network_endpoint.bus_reference.object_id
             ),
         }
-        basis_id = f"PT_CVT_SECONDARY_{output_unit}:{instrument.id}:{channel.id}:{ratio:.12g}"
+        basis_id = (
+            f"PT_CVT_SECONDARY_{output_unit}:{instrument.id}:{channel.id}:"
+            f"{ratio:.12g}:{phase_designation}:S{channel_scale:.12g}:P{channel_polarity:+.0f}"
+        )
         return ProtectionScenarioMeasurementSample(
             scenario_id=scenario_id,
             binding_id=binding.binding_id,
