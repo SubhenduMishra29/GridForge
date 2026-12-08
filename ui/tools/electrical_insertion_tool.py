@@ -10,6 +10,7 @@ import math
 from typing import Any, Mapping
 from uuid import uuid4
 
+from core.application.errors import ApplicationError
 from core.application.commands.insertion_commands import (
     AttachVoltageInstrumentShuntCommand,
     InsertEquipmentIntoConnectionCommand,
@@ -120,6 +121,9 @@ class ElectricalInsertionTool(ToolBase):
         target = self._resolve_target(event)
         if target is None:
             self._clear_target()
+            self._report_feedback(
+                "No eligible wire segment at the release point. Move to another segment to retry or press Esc to cancel."
+            )
             return False
         self._set_target(target)
         return True
@@ -169,9 +173,24 @@ class ElectricalInsertionTool(ToolBase):
             terminal_anchors=anchors,
             route_geometry=target["route_geometry"],
         )
-        result = self.execute_command(command)
+        try:
+            result = self.execute_command(command)
+        except ApplicationError as exc:
+            # The Application transaction has rolled back. Keep the insertion
+            # intent and rebuild its preview at the attempted target so the
+            # user can reposition and retry without returning to the palette.
+            self._set_target(target)
+            detail = str(getattr(exc, "message", "") or exc)
+            self._report_feedback(
+                f"Electrical insertion was not committed; preview retained: {detail}"
+            )
+            return False
         if not getattr(result, "success", False):
-            self._report_feedback(getattr(result, "message", "Electrical insertion failed."))
+            self._set_target(target)
+            detail = getattr(result, "message", "Electrical insertion failed.")
+            self._report_feedback(
+                f"Electrical insertion was not committed; preview retained: {detail}"
+            )
             return False
         equipment_id = str(result.metadata.get("equipment_id"))
         self.get_selection_manager().select_single(equipment_id)
@@ -410,8 +429,11 @@ class ElectricalInsertionTool(ToolBase):
             self._report_feedback(f"{self._equipment_type} attached in shunt across two explicit endpoints.")
             self._clear_shunt_state()
             return True
-        except (KeyError, TypeError, ValueError, RuntimeError) as exc:
-            self._report_feedback(f"PT/CVT shunt attachment rejected: {exc}")
+        except (ApplicationError, KeyError, TypeError, ValueError, RuntimeError) as exc:
+            self._show_shunt_preview(endpoint_b_position)
+            self._report_feedback(
+                f"PT/CVT shunt attachment was not committed; preview retained: {exc}"
+            )
             return False
 
     def _clear_shunt_state(self) -> None:
