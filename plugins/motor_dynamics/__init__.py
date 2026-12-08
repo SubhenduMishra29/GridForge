@@ -42,3 +42,6 @@ __all__ = [
     "VoiceCoilParameters", "VoiceCoilSimulationResult", "solve_voice_coil_transient_cpu",
     "solve_transient_cpu", "solve_transient_batch", "cuda_available",
 ]
+
+from .interoperability import motor_measurement_contracts, motor_model_capability, motor_equipment_type
+__all__ += ["motor_measurement_contracts", "motor_model_capability", "motor_equipment_type"]
