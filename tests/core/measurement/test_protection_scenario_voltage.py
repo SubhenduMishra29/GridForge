@@ -81,7 +81,7 @@ def _channel(source: PT, unit: str = "V") -> MeasurementChannel:
     )
 
 
-@pytest.mark.parametrize(("unit", "expected", "output_unit"), [("V", 110.0, "V"), ("kV", 0.11, "kV"), ("KV", 0.11, "kV")])
+@pytest.mark.parametrize(("unit", "expected", "output_unit"), [("V", 110.0, "V"), ("kV", 0.11, "kV"), ("KV", 0.11, "kV"), ("kv", 0.11, "kV")])
 def test_protection_scenario_converts_pt_voltage_without_mutating_live_channel(unit: str, expected: float, output_unit: str) -> None:
     source = PT("PT-SC", primary_voltage_kv=11.0, secondary_voltage_v=110.0)
     network = _pt_network(source)
