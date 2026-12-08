@@ -913,7 +913,9 @@ class ElectricalInsertionService:
                             "supplied_roles": tuple(sorted(normalized)),
                         },
                     )
-                updated["phase_domain_pole_states"] = normalized
+                updated["phase_domain_pole_states"] = {
+                    role: normalized[role] for role in conductor_roles
+                }
         elif equipment_type == "disconnector":
             supplied_roles = updated.get("phase_domain_conductor_roles")
             if supplied_roles is None:
@@ -931,7 +933,7 @@ class ElectricalInsertionService:
                             "supplied_roles": normalized_roles,
                         },
                     )
-                updated["phase_domain_conductor_roles"] = normalized_roles
+                updated["phase_domain_conductor_roles"] = conductor_roles
         else:
             raise ValueError(
                 f"Unsupported switching insertion equipment type: {equipment_type!r}."
@@ -1048,13 +1050,16 @@ class ElectricalInsertionService:
             pole_states = parameters["phase_domain_pole_states"]
             if not isinstance(pole_states, Mapping) or not pole_states:
                 invalid_values["phase_domain_pole_states"] = "must be a non-empty conductor-role-to-boolean mapping"
-            elif any(
-                not isinstance(role, str)
-                or role.strip().upper() not in {"A", "B", "C", "N"}
-                or type(state) is not bool
-                for role, state in pole_states.items()
+            elif (
+                any(
+                    not isinstance(role, str)
+                    or role.strip().upper() not in {"A", "B", "C", "N"}
+                    or type(state) is not bool
+                    for role, state in pole_states.items()
+                )
+                or len({str(role).strip().upper() for role in pole_states}) != len(pole_states)
             ):
-                invalid_values["phase_domain_pole_states"] = "must map A/B/C/N conductor roles to booleans"
+                invalid_values["phase_domain_pole_states"] = "must map unique A/B/C/N conductor roles to booleans"
         if equipment_type == "disconnector" and "phase_domain_conductor_roles" in parameters:
             roles = parameters["phase_domain_conductor_roles"]
             if (
