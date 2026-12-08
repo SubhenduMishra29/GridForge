@@ -12412,7 +12412,7 @@ Correction:
   routine while always disposing the core UI/Application lifecycle resources.
 
 Verification:
-- Source rewrite prepared from the latest authoritative main contents.
+- Updated main.py and fetched the resulting source back from the correction branch.
 - Static execution, imports, tests, CI and Qt startup were not run.
 - Local Windows runtime acceptance remains required.
 ======================================================================
