@@ -1729,14 +1729,14 @@ class SLDService:
         # it must never silently disable the stale-anchor guard in an alternate
         # Application composition or test harness.
         self._validate_endpoint_geometry_snapshot(
-                connection_id=str(connection_id),
-                presentation_id=str(old_id),
-                route_geometry=route_geometry,
-                source_node=source_node,
-                target_node=target_node,
-                source_endpoint=old_connection.source_endpoint,
-                target_endpoint=old_connection.target_endpoint,
-            )
+            connection_id=str(connection_id),
+            presentation_id=str(old_id),
+            route_geometry=route_geometry,
+            source_node=source_node,
+            target_node=target_node,
+            source_endpoint=old_connection.source_endpoint,
+            target_endpoint=old_connection.target_endpoint,
+        )
         position = self._validate_insertion_geometry(
             connection_id=connection_id,
             old_connection=old_connection,
