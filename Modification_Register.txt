@@ -12951,3 +12951,35 @@ Verification boundary:
   insertion rollback/undo/redo acceptance.
 ======================================================================
 
+
+
+
+======================================================================
+GridForge V2 — Bind PT/CVT voltage channels to physical secondary circuits
+Date: 2026-12-08
+Issue: #1384 — OPEN
+
+Correction:
+- MeasurementChannelService now receives the active project's canonical
+  InstrumentationWiringService inventory through an explicit provider.
+- PT/CVT voltage-channel authoring and candidate-project validation require
+  exactly one matching IN_SERVICE physical secondary circuit with the ordered
+  complementary terminal pair (PT secondary_a/secondary_b; CVT X1/X2).
+- Inventory replacement validation reuses the same authoritative check,
+  preventing channel orphaning, duplicate circuits, terminal reassignment,
+  phase mismatch and isolation.
+- Trusted voltage-sample ingress repeats the physical-circuit validation, so
+  post-authoring inventory changes cannot leave an apparently available
+  measurement channel disconnected from its physical secondary wiring.
+- Bootstrap composes this guard with the existing temperature-instrument
+  wiring validator; neither validator replaces the other.
+- Added regression source for valid binding, missing/duplicate/out-of-service
+  circuits, phase/terminal mismatch, inventory edits and live sample ingress.
+
+Verification boundary:
+- Static source and diff review only. No tests, imports, CI, Qt runtime,
+  project save/reopen or trusted measurement-sample runtime acceptance executed.
+- Issue #1384 remains OPEN pending PT/CVT shunt topology, phase arrangement,
+  protection study and end-to-end physical wiring acceptance.
+======================================================================
+
