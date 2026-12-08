@@ -9,6 +9,9 @@ from types import MappingProxyType
 from typing import Any, Mapping
 
 from core.application.project import ProjectContext
+from core.application.control_signal_mapping import ControlSignalMapping
+from core.application.configuration_review import ConfigurationReviewRecord
+from core.application.draft import DraftNetwork, DraftNetworkCollection
 from core.analysis.dynamic_model_association import DynamicMachineModelAssociation
 from core.control.configuration import ControlConfiguration
 from core.model.instrument_wiring import InstrumentationWiringInventory
@@ -138,10 +141,35 @@ class ProjectMergeCandidateValidator:
         persistence._validate_acquisition_profile_channels(
             acquisition_profiles["profiles"], measurement_definitions
         )
-        for item in snapshot.get("study_cases", ()):
+        study_cases = tuple(
             persistence._deserialize_study_case(
                 item, project_id=context.project_id, network=network
             )
+            for item in snapshot.get("study_cases", ())
+        )
+        if len({item.study_id for item in study_cases}) != len(study_cases):
+            raise ProjectPersistenceError("Resolved candidate contains duplicate Study Case identities.")
+
+        mapping_data = snapshot.get("control_signal_mapping")
+        if mapping_data is not None:
+            ControlSignalMapping.from_dict(mapping_data)
+
+        document_ids = tuple(
+            item["document_id"] for item in documents
+        )
+        draft_collection_data = snapshot.get("draft_networks")
+        legacy_draft_data = snapshot.get("draft_network")
+        if draft_collection_data is not None and legacy_draft_data is not None:
+            raise ProjectPersistenceError("Candidate cannot contain both draft_network and draft_networks.")
+        draft_collection = DraftNetworkCollection.from_dict(
+            draft_collection_data if draft_collection_data is not None else legacy_draft_data,
+            project_id=context.project_id,
+            activation_generation=1,
+            document_ids=document_ids,
+            legacy_document_id=active_id,
+        )
+        for review in snapshot.get("configuration_reviews", ()):
+            ConfigurationReviewRecord.from_dict(review)
 
         return ValidatedProjectMergeCandidate(
             project_id=candidate.project_id,
