@@ -234,8 +234,9 @@ def test_application_merge_preview_uses_exact_active_archive_revision_heads():
     preview = application.preview_project_merge(baseline_id, incoming_id)
 
     assert {record.revision_id for record in records} == {
-        root_id, baseline_id, incoming_id
+        baseline_id, incoming_id
     }
+    assert root_id not in {record.revision_id for record in records}
     assert preview.baseline_revision_id == baseline_id
     assert preview.incoming_revision_id == incoming_id
     assert preview.merge_base_revision_id == root_id
