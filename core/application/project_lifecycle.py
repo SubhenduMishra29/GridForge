@@ -402,8 +402,15 @@ class ProjectLifecycleService:
             )
         if validated_candidate.project_id != self._context.project_id:
             raise ValueError("Validated merge candidate belongs to a different project.")
-        if validated_candidate.schema_version != validated_candidate.snapshot.get("schema"):
-            raise ValueError("Validated merge candidate schema does not match the active history schema.")
+        active_snapshot = archive.snapshot_for(archive.head_revision_id)
+        active_schema = active_snapshot.get("schema")
+        if (
+            validated_candidate.schema_version != active_schema
+            or validated_candidate.snapshot.get("schema") != active_schema
+        ):
+            raise ValueError(
+                "Validated merge candidate schema does not match the active project's canonical schema."
+            )
 
         merged_archive = archive.append(
             validated_candidate.snapshot,
