@@ -70,3 +70,34 @@ def test_escape_cancels_reconnect_and_clears_preview():
     assert tool._reconnect_armed is False
     assert tool._reconnect_end is None
     assert cleared == [True]
+
+
+
+def test_reconnect_selection_is_bound_to_the_document_where_wire_was_selected():
+    tool = _tool_with_selected_draft_wire()
+    messages = []
+    tool.application = type("Application", (), {
+        "presentation": type("Presentation", (), {"document_id": "doc-B"})()
+    })()
+    tool.controller = type("Controller", (), {
+        "show_status_message": messages.append
+    })()
+    tool._selected_draft_wire_document_id = "doc-A"
+    tool._clear_draft_wire_reconnect_preview = lambda: None
+
+    assert tool._reconnect_selection_is_current() is False
+    assert tool._selected_draft_wire_hit is None
+    assert tool._selected_draft_wire_document_id is None
+    assert tool._reconnect_armed is False
+    assert tool._reconnect_end is None
+    assert messages and "active SLD document changed" in messages[-1]
+
+
+def test_reconnect_selection_accepts_only_its_original_active_document():
+    tool = _tool_with_selected_draft_wire()
+    tool.application = type("Application", (), {
+        "presentation": type("Presentation", (), {"document_id": "doc-A"})()
+    })()
+    tool._selected_draft_wire_document_id = "doc-A"
+
+    assert tool._reconnect_selection_is_current() is True
