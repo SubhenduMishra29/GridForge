@@ -31,6 +31,8 @@ from .project_persistence import ProjectPersistenceError, ProjectPersistenceServ
 from .project_history import (
     PROJECT_HISTORY_SCHEMA,
     ProjectHistoryRecord,
+    ProjectHistorySnapshot,
+    ProjectHistoryArchive,
     canonical_project_snapshot_bytes,
     project_snapshot_digest,
 )
@@ -81,6 +83,8 @@ __all__ = [
     "ProjectPersistenceService",
     "PROJECT_HISTORY_SCHEMA",
     "ProjectHistoryRecord",
+    "ProjectHistorySnapshot",
+    "ProjectHistoryArchive",
     "canonical_project_snapshot_bytes",
     "project_snapshot_digest",
     "WIRING_SCHEMA_VERSION",
