@@ -30,7 +30,43 @@ from .dae_solver import (
 from .transient_stability import (
     TransientStabilityError,
     TransientStabilityResult,
+    TransientDiscontinuity,
     TransientStabilitySolver,
+)
+from .component_contract import (
+    DynamicComponentContractError,
+    DynamicComponentInputs,
+    DynamicComponentEvaluation,
+    DynamicTerminalInjection,
+    DynamicStateComponent,
+    validate_dynamic_state_component,
+)
+from .dynamic_state_layout import (
+    DynamicSystemLayoutError,
+    DynamicStateBlockSlice,
+    DynamicSystemStateLayout,
+)
+from .component_assembly import (
+    DynamicComponentAssemblyError,
+    DynamicComponentBinding,
+    DynamicComponentBatchEvaluation,
+    evaluate_dynamic_components,
+    aggregate_dynamic_terminal_injections,
+)
+from .derivative_assembly import (
+    DynamicDerivativeAssemblyError,
+    DynamicSystemDerivativeAssembly,
+    MachineDerivativeEvaluator,
+    evaluate_composed_dynamic_derivatives,
+)
+from .network_coupling import (
+    DynamicNetworkCouplingError,
+    DynamicNetworkSolveRequest,
+    DynamicNetworkSolver,
+    validate_dynamic_network_solution,
+    DynamicNetworkStageResult,
+    TerminalInjectionEvaluator,
+    solve_dynamic_network_stage,
 )
 
 __all__ = [
@@ -42,6 +78,31 @@ __all__ = [
     "ClassicalSynchronousMachine",
     "MachineElectricalOutput",
     "MultiMachineSystem",
+    "DynamicComponentContractError",
+    "DynamicComponentInputs",
+    "DynamicComponentEvaluation",
+    "DynamicTerminalInjection",
+    "DynamicStateComponent",
+    "validate_dynamic_state_component",
+    "DynamicSystemLayoutError",
+    "DynamicStateBlockSlice",
+    "DynamicSystemStateLayout",
+    "DynamicComponentAssemblyError",
+    "DynamicComponentBinding",
+    "DynamicComponentBatchEvaluation",
+    "evaluate_dynamic_components",
+    "aggregate_dynamic_terminal_injections",
+    "DynamicDerivativeAssemblyError",
+    "DynamicSystemDerivativeAssembly",
+    "MachineDerivativeEvaluator",
+    "evaluate_composed_dynamic_derivatives",
+    "DynamicNetworkCouplingError",
+    "DynamicNetworkSolveRequest",
+    "DynamicNetworkSolver",
+    "validate_dynamic_network_solution",
+    "DynamicNetworkStageResult",
+    "TerminalInjectionEvaluator",
+    "solve_dynamic_network_stage",
     "SimulationEvent",
     "EventOperation",
     "EventBatchConflictError",
