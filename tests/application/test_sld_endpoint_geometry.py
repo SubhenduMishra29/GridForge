@@ -3,7 +3,10 @@ from __future__ import annotations
 import pytest
 
 from core.application.errors import ValidationError
-from core.application.services.sld_endpoint_geometry import (\n    transform_local_anchor,\n    transform_presentation_anchor,\n)
+from core.application.services.sld_endpoint_geometry import (
+    transform_local_anchor,
+    transform_presentation_anchor,
+)
 from core.application.services.sld_service import SLDService
 
 
