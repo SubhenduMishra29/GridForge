@@ -13494,5 +13494,6 @@ Verification:
 2026-12-08 | Issue #839 | Protection measurement phase/vector isolation
 - core/measurement/measurement_generation.py: added complex PT/CVT post-fault secondary-voltage phasor conversion while preserving the existing magnitude-returning API for legacy consumers; unsupported non-zero PT phase-displacement compensation fails closed; CVT NORMAL/REVERSED polarity is explicit.
 - core/measurement/protection_scenario_measurement.py: scenario samples now retain the complex secondary phasor in raw instrument-secondary units; Application applies channel scale/polarity exactly once at its snapshot boundary. Samples preserve engineering units and vector provenance, and include phase/polarity in the reference-basis identity.
+- core/application/application.py: reject stale PT/CVT channel scale/polarity and instrument polarity/displacement metadata between phasor capture and Application snapshot assembly.
 - tests/core/measurement/test_protection_scenario_voltage.py: updated regression expectations for AB positive-sequence phasor angle and channel scaling/polarity.
 - Verification boundary: source/diff review only; tests, imports, numerical scenario, Qt, CI and field calibration acceptance not run. Live ANSI 67 sealed-snapshot acquisition integration and ProtectionInspector configuration contract remain separate outstanding work.
