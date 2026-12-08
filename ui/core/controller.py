@@ -98,11 +98,6 @@ class Controller(QObject):
             raise RuntimeError("Controller has no canonical SLDController deletion capability.")
         try:
             return bool(controller.delete_selection())
-        except ValueError as exc:
-            # Lock-aware deletion preflight is a user interaction result, not
-            # an unhandled canvas exception. Preserve selection for inspection.
-            self.show_status_message(str(exc))
-            return False
         finally:
             self.state_changed.emit()
 
@@ -262,6 +257,26 @@ class Controller(QObject):
         finally:
             self.state_changed.emit()
 
+    def undo_project(self) -> Any:
+        """Delegate project-scoped Core history independently of the active SLD tab."""
+        try:
+            return self._require_application().undo_project()
+        finally:
+            self.state_changed.emit()
+
+    def redo_project(self) -> Any:
+        """Delegate project-scoped Core history independently of the active SLD tab."""
+        try:
+            return self._require_application().redo_project()
+        finally:
+            self.state_changed.emit()
+
+    def can_undo_project(self) -> bool:
+        return self._require_application().can_undo_project()
+
+    def can_redo_project(self) -> bool:
+        return self._require_application().can_redo_project()
+
     def can_undo(self) -> bool:
         return self._require_application().can_undo()
 
@@ -282,6 +297,8 @@ class Controller(QObject):
             "can_redo": application.can_redo(),
             "undo_count": application.undo_count(),
             "redo_count": application.redo_count(),
+            "can_undo_project": application.can_undo_project(),
+            "can_redo_project": application.can_redo_project(),
         }
 
     def reset_state(self) -> None:
