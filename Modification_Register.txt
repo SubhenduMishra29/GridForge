@@ -1,3 +1,24 @@
+GridForge V2 — Line/Cable branch replacement physical-conductor contract
+Date: 2026-12-08
+Issue: #1487 / focused replacement PR
+
+- Reconciled Line/Cable replacement onto current main.
+- Replacement preserves an existing BranchConductorSystem instead of silently
+  dropping physical conductor inventory.
+- Line-to-Cable conversion requires the inherited inventory length and
+  conductor_count to match the target Cable contract. A mismatch fails before
+  Network mutation unless the engineer explicitly selects clear_conductor_system.
+- Cable-to-Line conversion preserves the physical conductor inventory unless
+  the engineer explicitly chooses to clear it.
+- The SLD Inspector exposes that explicit clearing choice; target-model
+  electrical parameters remain separately entered and are not auto-converted.
+- Added regressions for inventory preservation, mismatched-length rejection,
+  explicit clearing, and Cable-to-Line preservation.
+- Source reconciliation only. Tests, imports, Qt interaction, rollback,
+  undo/redo, and save/reopen acceptance remain pending.
+
+======================================================================
+
 GridForge V2 — PT/CVT explicit Bus attachment snapping
 Date: 2026-12-08
 Issue: #1384
