@@ -247,14 +247,12 @@ def _build_application_impl(
         startup_splash.hold()
     style_manager = StyleManager()
     startup_splash.status("Initializing application style…")
+    # Recovery staging reuses the active shell's QApplication. Its
+    # application-wide stylesheet and style-token property are already
+    # authoritative; do not mutate them before the candidate is committed.
+    # Candidate widgets inherit the active application's existing styling.
     if show_window:
         style_manager.apply(app)
-    else:
-        # Recovery staging reuses the active shell's QApplication. Its
-        # application-wide stylesheet and style-token property are already
-        # authoritative; do not mutate them before the candidate is committed.
-        # Candidate widgets inherit the active application's existing styling.
-        pass
     startup_splash.status("Initializing engineering application…")
     gridforge_application = (
         application_override
