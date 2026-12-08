@@ -13484,3 +13484,22 @@ The Shift-palette path and contextual selected-wire action now converge on the s
 
 Verification remains source-level only. Tests/imports/CI, Qt gesture execution, transaction failure injection, undo/redo, Commit Network, save/reopen and electrical-study acceptance are still outstanding. Issue #1491 remains open.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Remove duplicate draft command declarations in #1491 reconciliation
+Date: 2026-12-08
+Repository: SubhenduMishra29/GridForge
+Branch: reconcile/1491-current-main-20261208
+PR: #1627
+
+Correction:
+- Static diff inspection found that the branch contained a second copy of the existing document-scoped Draft command helper and all pre-existing Draft command classes before the new ReplaceDraftConnectionWithBranchCommand.
+- Removed the duplicate declarations while retaining the original mainline definitions and the new branch-replacement command.
+- This avoids shadowing/rebinding the established command classes and keeps one canonical definition for each Draft command type.
+
+Verification boundary:
+- Updated file fetched back from GitHub. Confirmed exactly one _document_payload helper and one ReplaceDraftConnectionWithBranchCommand declaration remain.
+- No Python compilation, imports, tests, CI or GUI/runtime verification performed.
+- PR #1627 remains draft and issue #1491 remains open; current branch is still behind main and requires reconciliation before merge.
+======================================================================
