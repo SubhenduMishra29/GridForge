@@ -464,3 +464,38 @@ def test_command_manager_preserves_document_owner_for_project_scoped_commands():
     assert scope["scope_kind"] == "project"
     assert scope["scope_key"] == "project:project-1:3"
     assert scope["document_id"] == "document-A"
+
+
+
+def test_document_edit_invalidates_redo_for_project_record_owned_by_that_document():
+    history = CommandHistory()
+    commit = _record(
+        history,
+        "commit-A",
+        scope_key="project:p:1",
+        scope_kind="project",
+        project_id="p",
+        activation_generation=1,
+        document_id="A",
+    )
+    _move_latest_to_redo(history, "project:p:1")
+
+    _record(
+        history,
+        "edit-B",
+        scope_key="document:p:1:B",
+        project_id="p",
+        activation_generation=1,
+        document_id="B",
+    )
+    assert history.peek_redo("project:p:1") is commit
+
+    _record(
+        history,
+        "edit-A",
+        scope_key="document:p:1:A",
+        project_id="p",
+        activation_generation=1,
+        document_id="A",
+    )
+    assert history.peek_redo("project:p:1") is None
