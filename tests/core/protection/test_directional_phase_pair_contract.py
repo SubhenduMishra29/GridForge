@@ -2,7 +2,7 @@
 
 import pytest
 
-from core.protection.directional.directional_relay import DirectionalProtectionSettings
+from core.protection.directional.directional_relay import DirectionalProtectionSettings, DirectionalRelay
 from core.protection.factory import ProtectionFactory
 from core.protection.project_configuration import ProtectionFunctionConfiguration
 
@@ -71,10 +71,7 @@ def test_ansi67_configuration_rejects_unsupported_or_ambiguous_contract(override
 def test_ansi67_factory_translates_persisted_contract_into_typed_settings():
     configuration = _configuration(_polarization())
     settings = ProtectionFactory._build_settings(
-        __import__(
-            "core.protection.directional.directional_relay",
-            fromlist=["DirectionalRelay"],
-        ).DirectionalRelay,
+        DirectionalRelay,
         configuration.settings,
     )
 
