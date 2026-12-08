@@ -12783,3 +12783,13 @@ Verification boundary:
 - No tests, imports, CI, Qt GUI, undo/redo, or save/reopen execution performed.
 - PR #1493 remains unmerged; no related issue is closed.
 ======================================================================
+
+
+Follow-up implementation correction — canonical active snapshot comparison:
+- CommitNetworkHandler now recursively normalizes the Application-owned active
+  DraftNetwork snapshot through the same immutable-container thawing boundary
+  used for command payloads before stale-snapshot comparison.
+- This preserves stale revision rejection while avoiding false mismatches from
+  nested immutable-container representation.
+- The change is source-reconciled only; runtime and regression execution remain
+  pending.
