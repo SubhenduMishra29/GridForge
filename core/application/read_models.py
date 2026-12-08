@@ -1193,9 +1193,9 @@ class InstrumentationWiringSchedulesReadModel:
     instrument_loop_schedule: tuple[Mapping[str, Any], ...] = ()
     interconnection_list: tuple[Mapping[str, Any], ...] = ()
     point_to_point_list: tuple[Mapping[str, Any], ...] = ()
+    voltage_transformer_secondary_schedule: tuple[Mapping[str, Any], ...] = ()
     endpoint_reconciliation_schedule: tuple[Mapping[str, Any], ...] = ()
     ct_secondary_circuit_schedule: tuple[Mapping[str, Any], ...] = ()
-    voltage_transformer_secondary_schedule: tuple[Mapping[str, Any], ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.project_id, str) or not self.project_id.strip():
