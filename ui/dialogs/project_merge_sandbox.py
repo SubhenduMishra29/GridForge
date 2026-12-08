@@ -59,6 +59,7 @@ class ProjectMergeSandboxDialog(QDialog):
         preview: ProjectMergePreview,
         *,
         on_decision: Callable[[ProjectMergeResolutionDecision], None] | None = None,
+        on_conflict_selected: Callable[[ProjectMergeConflict], None] | None = None,
         parent: Any = None,
     ) -> None:
         super().__init__(parent)
@@ -66,8 +67,11 @@ class ProjectMergeSandboxDialog(QDialog):
             raise TypeError("preview must be a ProjectMergePreview.")
         if on_decision is not None and not callable(on_decision):
             raise TypeError("on_decision must be callable or None.")
+        if on_conflict_selected is not None and not callable(on_conflict_selected):
+            raise TypeError("on_conflict_selected must be callable or None.")
         self._preview = preview
         self._on_decision = on_decision
+        self._on_conflict_selected = on_conflict_selected
         self._decisions: dict[str, ProjectMergeResolutionDecision] = {}
         self.setObjectName("ProjectMergeSandboxDialog")
         self.setWindowTitle("Project Merge — Conflict Sandbox")
@@ -185,6 +189,8 @@ class ProjectMergeSandboxDialog(QDialog):
         self._baseline_button.setEnabled(True)
         self._incoming_button.setEnabled(True)
         self._details.setPlainText(self._format_conflict(conflict))
+        if callable(self._on_conflict_selected):
+            self._on_conflict_selected(conflict)
 
     @staticmethod
     def _format_conflict(conflict: ProjectMergeConflict) -> str:
