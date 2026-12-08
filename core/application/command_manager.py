@@ -1012,6 +1012,15 @@ class CommandManager:
             raise ValueError("scope_key must be a non-empty string.")
         self._history.purge_scope(scope_key)
 
+    def purge_document_history(
+        self,
+        project_id: str,
+        activation_generation: int,
+        document_id: str,
+    ) -> None:
+        """Release document-scoped and document-owned project history."""
+        self._history.purge_document(project_id, activation_generation, document_id)
+
     def clear_history(self) -> None:
         """Clear undo and redo history, failing closed if clearing is interrupted."""
 
