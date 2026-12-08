@@ -52,6 +52,7 @@ class CanvasPlugin:
         self._workspace_surface: Optional[QWidget] = None
         self._sld_canvas_render_system: Optional[SLDCanvasRenderSystem] = None
         self._application_refresh_metrics_provider: Callable[[], dict[str, object]] | None = None
+        self._ui_event_delivery_metrics_provider: Callable[[], dict[str, object]] | None = None
 
     def bind_application_refresh_metrics_provider(
         self,
@@ -61,6 +62,15 @@ class CanvasPlugin:
         if provider is not None and not callable(provider):
             raise TypeError("provider must be callable or None.")
         self._application_refresh_metrics_provider = provider
+
+    def bind_ui_event_delivery_metrics_provider(
+        self,
+        provider: Callable[[], dict[str, object]] | None,
+    ) -> None:
+        """Bind the UIUpdateBoundary's read-only event delivery metrics."""
+        if provider is not None and not callable(provider):
+            raise TypeError("provider must be callable or None.")
+        self._ui_event_delivery_metrics_provider = provider
 
     @property
     def context(self) -> Optional[PluginContext]:
@@ -267,6 +277,11 @@ class CanvasPlugin:
             "application_refresh": (
                 self._application_refresh_metrics_provider()
                 if self._application_refresh_metrics_provider is not None
+                else {}
+            ),
+            "ui_event_delivery": (
+                self._ui_event_delivery_metrics_provider()
+                if self._ui_event_delivery_metrics_provider is not None
                 else {}
             ),
         }
