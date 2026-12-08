@@ -30,6 +30,7 @@ from ui.instrumentation_wiring_navigation import InstrumentationWiringNavigator
 from ui.canvas.grid_scene import GridScene
 from ui.canvas.sld_canvas_projection import SLDCanvasProjection
 from ui.canvas.sld_canvas_render_system import SLDCanvasRenderSystem
+from ui.canvas.transient_playback_overlay import TransientSLDPlaybackOverlay
 from ui.canvas.symbol_preview_item import SymbolPreviewItem
 from ui.controllers.study_case_controller import StudyCaseController
 from ui.core.controller import Controller
@@ -2165,6 +2166,41 @@ def _build_application_impl(
 
     if callable(getattr(controller, "tool_changed", None).connect if getattr(controller, "tool_changed", None) is not None else None):
         controller.tool_changed.connect(_on_controller_tool_changed)
+    def _playback_frame_is_current(frame: object) -> bool:
+        """Revalidate the complete Application project scope for every UI frame."""
+        lifecycle = getattr(gridforge_application, "project_lifecycle", None)
+        context = getattr(lifecycle, "context", None)
+        generation = getattr(lifecycle, "activation_generation", None)
+        revision = getattr(gridforge_application, "revision", None)
+        active_document = project_workspace_lifecycle.documents.active_document
+        active_project = project_workspace_lifecycle.project
+        matches_revision = getattr(
+            getattr(frame, "source_revision", None),
+            "matches_study_state",
+            None,
+        )
+        return bool(
+            context is not None
+            and active_project is not None
+            and active_document is not None
+            and getattr(context, "project_id", None) == getattr(frame, "project_id", None)
+            and getattr(active_project, "project_id", None) == getattr(frame, "project_id", None)
+            and getattr(active_document, "project_id", None) == getattr(frame, "project_id", None)
+            and generation == getattr(frame, "activation_generation", None)
+            and callable(matches_revision)
+            and matches_revision(revision)
+        )
+
+    transient_sld_playback_overlay = TransientSLDPlaybackOverlay(
+        scene=canvas_composition.view.graphics_scene(),
+        selection_manager=canvas_composition.selection_manager,
+        frame_is_current=_playback_frame_is_current,
+    )
+    study_cases_panel.set_transient_playback_frame_handler(
+        transient_sld_playback_overlay.apply_frame
+    )
+    resources["transient_sld_playback_overlay"] = transient_sld_playback_overlay
+
     def _update_study_result_overlay(result: object | None) -> None:
         """Refresh the SLD only when the selected result snapshot changes."""
         if sld_canvas_projection.set_study_result(result):
@@ -2195,6 +2231,9 @@ def _build_application_impl(
         workspace_surface_host.editor_host.unregister_editor("sld-editor")
 
     def _cleanup_presentation() -> None:
+        # Playback labels are transient child items; release them before the
+        # canonical SLD scene and its equipment items are disposed.
+        transient_sld_playback_overlay.clear()
         # UILifecycle owns presentation teardown only. Application executors
         # remain alive until EngineeringPluginHost has unregistered every
         # plugin-owned study handler and event-bus callback.
