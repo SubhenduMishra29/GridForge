@@ -12767,6 +12767,8 @@ Branch: fix/1489-document-scoped-history-current-main
 Ported correction:
 - CommandRecord stores scope kind/key, project ID, activation generation and
   document ID when applicable.
+- SLD presentation and DraftNetwork commands are document-scoped; Core model
+  commands remain project-scoped even while an SLD document is active.
 - CommandHistory selects undo/redo records by scope while preserving the
   chronological order within each scope.
 - Document edits invalidate redo only in that document. Project-scoped Core
