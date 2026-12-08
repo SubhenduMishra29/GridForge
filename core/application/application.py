@@ -6446,6 +6446,14 @@ class Application:
 
     def _publish_semantic_events(self, command: Command, result: ApplicationResult, *, operation: str) -> None:
         metadata = {**dict(result.metadata), "command_id": str(command.command_id), "message": result.message, "operation": operation, **self._project_scope_metadata()}
+        command_document_id = command.payload.get("document_id") if isinstance(command.payload, Mapping) else None
+        if isinstance(command_document_id, str) and command_document_id.strip():
+            metadata["document_id"] = command_document_id.strip()
+        elif str(command.command_type).startswith(("sld.", "draft.")):
+            active_presentation = self.presentation
+            active_document_id = getattr(active_presentation, "document_id", None) if active_presentation is not None else None
+            if isinstance(active_document_id, str) and active_document_id.strip():
+                metadata["document_id"] = active_document_id.strip()
         if command.command_type in {
             "measurement.create_channel",
             "measurement.update_channel",
