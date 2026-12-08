@@ -711,6 +711,13 @@ class DirectionalRelay(RelayBase):
         if not math.isfinite(snapshot.sample_timestamp):
             raise ValueError("Directional measurement snapshot timestamp is non-finite.")
         if (
+            not isinstance(snapshot.acquisition_frame_id, str)
+            or not snapshot.acquisition_frame_id.strip()
+            or getattr(voltage_channel, "acquisition_frame_id", None) != snapshot.acquisition_frame_id
+            or getattr(current_channel, "acquisition_frame_id", None) != snapshot.acquisition_frame_id
+        ):
+            raise ValueError("Directional snapshot acquisition frame no longer matches its authenticated bound channels.")
+        if (
             not isinstance(snapshot.sample_timestamp_domain, str)
             or not snapshot.sample_timestamp_domain.strip()
             or getattr(voltage_channel, "timestamp_domain", None) != snapshot.sample_timestamp_domain
