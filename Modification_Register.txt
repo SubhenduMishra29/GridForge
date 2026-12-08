@@ -12779,8 +12779,10 @@ Ported correction:
   DraftSLDProjection caches snapshots per document and restores the matching
   snapshot on activation. Inactive events update only their own cache and do
   not refresh the currently visible canvas.
-- Document-close history purge runs after replacement-presentation activation;
-  failed activation rollback retains the closed candidate's history.
+- Document-close history purge runs after replacement-presentation activation
+  and workspace close publication. Cleanup failure is post-commit and cannot
+  roll back a document closure already observed by workspace subscribers;
+  failed activation/publication rollback retains the closed candidate's history.
 - CommandHistory selects undo/redo records by scope while preserving the
   chronological order within each scope.
 - Document edits invalidate redo in that document, including mixed project-
