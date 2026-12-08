@@ -146,7 +146,13 @@ class MeasurementGeneration:
 
         base_voltage_kv = self._voltage_base_kv(prepared_power_flow, context.bus_id)
         primary_voltage_kv = result.voltage_magnitudes[index] * base_voltage_kv
-        value = primary_voltage_kv * 1000.0 / self._ratio(source, "voltage")
+        secondary_voltage_v = primary_voltage_kv * 1000.0 / self._ratio(source, "voltage")
+        unit = str(getattr(channel, "unit", "")).strip().upper()
+        if unit not in {"V", "KV"}:
+            raise UnsupportedMeasurementQuantity(
+                f"PT/CVT voltage channel unit must be V or kV; received {getattr(channel, 'unit', None)!r}."
+            )
+        value = secondary_voltage_v if unit == "V" else secondary_voltage_v / 1000.0
         channel.update(value, available=bool(getattr(source, "in_service", True)))
         return value
 
