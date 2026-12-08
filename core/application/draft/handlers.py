@@ -185,7 +185,12 @@ class DraftCommandHandlers:
             raise ValueError(
                 f"{connection_id}: reconnect rejected because the selected wire endpoints changed."
             )
-        end = str(payload["end"])
+        end = payload.get("end")
+        if end not in {"source", "target"}:
+            raise ValueError("Draft reconnect end must be exactly 'source' or 'target'.")
+        selected_endpoint = current.source if end == "source" else current.target
+        if replacement_endpoint == selected_endpoint:
+            raise ValueError("Draft reconnect replacement must differ from the selected endpoint.")
         source = replacement_endpoint if end == "source" else current.source
         target = replacement_endpoint if end == "target" else current.target
         candidate = DraftConnection(
