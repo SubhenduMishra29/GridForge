@@ -1,0 +1,157 @@
+"""Validation gate for detached project merge candidates.
+
+A candidate is validated without activating it or mutating the live Network.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import Any, Mapping
+
+from core.application.project import ProjectContext
+from core.analysis.dynamic_model_association import DynamicMachineModelAssociation
+from core.control.configuration import ControlConfiguration
+from core.model.instrument_wiring import InstrumentationWiringInventory
+from core.model.temperature_instrument import TemperatureInstrumentInventory
+from core.persistence.network_serializer import deserialize_network, serialize_network
+from core.persistence.project_persistence import (
+    ProjectPersistenceError,
+    ProjectPersistenceService,
+)
+from core.persistence.instrument_wiring_serializer import deserialize_instrumentation_wiring
+from core.persistence.temperature_instrument_serializer import deserialize_temperature_instruments
+from core.persistence.acquisition_profile_serializer import deserialize_acquisition_profiles
+from core.protection.project_configuration import ProtectionProjectConfiguration
+from .project_merge import ProjectMergeResolvedCandidate
+
+
+def _thaw(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return {key: _thaw(item) for key, item in value.items()}
+    if isinstance(value, (tuple, list)):
+        return [_thaw(item) for item in value]
+    return value
+
+
+def _freeze(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return MappingProxyType({key: _freeze(item) for key, item in value.items()})
+    if isinstance(value, list):
+        return tuple(_freeze(item) for item in value)
+    return value
+
+
+@dataclass(frozen=True, slots=True)
+class ValidatedProjectMergeCandidate:
+    """Canonical immutable snapshot plus a detached, validated Core Network."""
+
+    project_id: str
+    schema_version: int
+    snapshot: Mapping[str, Any]
+    network: Any
+
+
+class ProjectMergeCandidateValidator:
+    """Run canonical persistence and Core validation before a merge can commit."""
+
+    @classmethod
+    def validate(
+        cls,
+        candidate: ProjectMergeResolvedCandidate,
+    ) -> ValidatedProjectMergeCandidate:
+        if not isinstance(candidate, ProjectMergeResolvedCandidate):
+            raise TypeError("candidate must be a ProjectMergeResolvedCandidate.")
+        snapshot = _thaw(candidate.candidate)
+        if not isinstance(snapshot, dict):
+            raise ProjectPersistenceError("Resolved merge candidate must be a canonical project object.")
+        ProjectPersistenceService._validate_canonical_project_data(snapshot)
+
+        metadata = snapshot["project"]
+        if metadata["project_id"] != candidate.project_id:
+            raise ProjectPersistenceError("Resolved candidate project identity changed after comparison.")
+        if snapshot["schema"] != candidate.schema_version:
+            raise ProjectPersistenceError("Resolved candidate schema changed after comparison.")
+
+        network = deserialize_network(snapshot["network"])
+        network.validate()
+        # Re-serialization must preserve the complete Core DTO. This catches
+        # candidate payloads that deserialize only by dropping unknown state.
+        if serialize_network(network) != snapshot["network"]:
+            raise ProjectPersistenceError(
+                "Resolved candidate Network does not round-trip through canonical Core serialization."
+            )
+
+        context = ProjectContext(
+            project_id=metadata["project_id"],
+            name=metadata["name"],
+            path=None,
+        )
+        persistence = ProjectPersistenceService()
+        presentation_collection = persistence._normalize_presentation_collection(
+            snapshot["presentations"], context.project_id
+        )
+        active_id = presentation_collection["active_document_id"]
+        documents = presentation_collection["documents"]
+        presentation = next(
+            (item for item in documents if item["document_id"] == active_id),
+            documents[0] if documents else None,
+        )
+        dynamic_models = tuple(
+            DynamicMachineModelAssociation.from_dict(item, project_id=context.project_id)
+            for item in snapshot["dynamic_models"]
+        )
+        measurement_definitions = snapshot["measurement"]["channels"]
+
+        control_data = snapshot.get("control")
+        control_configuration = (
+            ControlConfiguration.from_dict(control_data)
+            if control_data is not None
+            else ControlConfiguration.empty(context.project_id)
+        )
+        control_configuration.validate()
+        protection_data = snapshot.get("protection")
+        protection_configuration = (
+            ProtectionProjectConfiguration.from_dict(protection_data)
+            if protection_data is not None else None
+        )
+        persistence._validate_project_state(
+            context,
+            network,
+            presentation,
+            presentation_collection,
+            dynamic_models,
+            protection_configuration,
+            control_configuration,
+            measurement_definitions,
+        )
+
+        wiring_data = deserialize_instrumentation_wiring(snapshot["instrumentation_wiring"])
+        if not isinstance(wiring_data, InstrumentationWiringInventory):
+            raise ProjectPersistenceError("Instrumentation wiring did not reconstruct to its Core inventory.")
+        temperature_inventory = deserialize_temperature_instruments(snapshot["temperature_instruments"])
+        if not isinstance(temperature_inventory, TemperatureInstrumentInventory):
+            raise ProjectPersistenceError("Temperature instruments did not reconstruct to their Core inventory.")
+        persistence._validate_temperature_instrument_channels(
+            temperature_inventory, measurement_definitions
+        )
+        acquisition_profiles = deserialize_acquisition_profiles(snapshot["acquisition_profiles"])
+        persistence._validate_acquisition_profile_channels(
+            acquisition_profiles["profiles"], measurement_definitions
+        )
+        for item in snapshot.get("study_cases", ()):
+            persistence._deserialize_study_case(
+                item, project_id=context.project_id, network=network
+            )
+
+        return ValidatedProjectMergeCandidate(
+            project_id=candidate.project_id,
+            schema_version=candidate.schema_version,
+            snapshot=_freeze(snapshot),
+            network=network,
+        )
+
+
+__all__ = [
+    "ProjectMergeCandidateValidator",
+    "ValidatedProjectMergeCandidate",
+]
