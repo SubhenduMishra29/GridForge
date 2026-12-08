@@ -13427,6 +13427,74 @@ Verification boundary:
   feedback were not run. #884 remains open pending GUI acceptance.
 ======================================================================
 
+======================================================================
+GridForge V2 — Add user-triggered instrumentation wiring schedule export
+Date: 2026-12-08
+Source: PR #1554 / #1386 reconciliation against current main.
+Issue: #1203 (schedule and physical-carrier traceability tranche).
+
+Correction:
+- Added deterministic UTF-8 CSV serialization for the current canonical
+  Application InstrumentationWiringSchedulesReadModel.
+- Added Application.export_instrumentation_wiring_schedules() over the
+  locked/detached schedule read model.
+- Added an engineering properties panel with explicit folder selection,
+  filename/header validation, staging and atomic no-overwrite publication.
+- Integrated the export panel into the existing DefaultPropertiesPanel.
+- Export set is limited to schedules currently present in the current-main
+  read model: cable, core, terminal-block, voltage-transformer secondary,
+  interconnection, point-to-point and instrument-loop schedules. Endpoint
+  reconciliation and CT secondary circuit schedules remain deferred until
+  their read-model contracts are reconciled.
+
+Architecture:
+- The exporter serializes detached Application read models only; it does not
+  infer routes or mutate Core/Application engineering state.
+- Existing Core equipment, instrumentation wiring inventory and carrier
+  authorities remain unchanged.
+
+Verification boundary:
+- Static source inspection and GitHub fetch-back only. No tests, imports,
+  compilation, CI, GUI, runtime or engineering validation were run.
+======================================================================
+
+======================================================================
+GridForge V2 — Reconcile active physical carrier routes and CT secondary schedules
+Date: 2026-12-08
+Source: PR #1554 / instrumentation-wiring-cable-schedule recovery.
+Related: #1203 / #767; PR #1622 physical-source lifecycle remains separate.
+
+Correction:
+- Extended SignalEndpointResolutionReadModel with an immutable ordered
+  physical_route edge list.
+- Resolver now validates carrier lifecycle, active connection-hop lineage,
+  unique active hop per current terminal-path segment, and terminal accessory
+  state. RETIRED/REPLACED hops, inactive carriers, open/unknown/removed
+  continuity accessories and disconnected/ambiguous paths fail closed.
+- Materializes ordered carrier and terminal-accessory edges, including
+  connection-hop IDs, direction and terminal-point identity; parallel physical
+  paths remain distinct and produce AMBIGUOUS rather than being collapsed by
+  graph-set projection.
+- Added endpoint reconciliation and CT secondary circuit schedules to the
+  immutable schedule read model, including S1/S2 routes, shorting link,
+  test-disconnect poles and terminal-point details.
+- Added the CT physical secondary circuit editor to DefaultPropertiesPanel;
+  authoring uses Application add/update/remove instrumentation-wiring record
+  APIs and does not operate or energize hardware.
+- Extended deterministic CSV export and completeness report to include
+  endpoint reconciliation and CT secondary circuit schedules.
+
+Boundary:
+- Route resolution currently begins at the existing terminal-backed
+  MeasurementChannel source_terminal. It does not yet map the separate
+  non-electrical MeasurementSourceTerminalReference to a carrier terminal.
+- Atomic Control-signal endpoint-binding authoring and Control/Protection
+  cross-canvas route provenance remain separate follow-up work.
+
+Verification boundary:
+- Static source inspection and GitHub fetch-back only. No tests, imports,
+  compilation, CI, GUI, runtime or engineering validation were run.
+======================================================================
 
 ======================================================================
 GridForge V2 — Transient playback to read-only SLD overlay bridge

@@ -37,7 +37,9 @@ from .properties_panel import PropertiesPanel
 from .engineering_parameter_editor import EngineeringParameterEditor
 from .transformer_configuration_editor import TransformerConfigurationEditor
 from .ct_secondary_channel_editor import CTSecondaryChannelEditor
+from .ct_secondary_circuit_panel import CTSecondaryCircuitPanel
 from .voltage_transformer_secondary_circuit_panel import VoltageTransformerSecondaryCircuitPanel
+from .instrumentation_wiring_schedule_export_panel import InstrumentationWiringScheduleExportPanel
 from .study_cases_panel import StudyCasesPanelWidget
 
 
@@ -363,7 +365,9 @@ class PropertiesPanelWidget(QWidget):
         self._engineering_editor: EngineeringParameterEditor | None = None
         self._transformer_configuration_editor = TransformerConfigurationEditor(self)
         self._ct_secondary_channel_editor = CTSecondaryChannelEditor(self)
+        self._ct_secondary_circuit_panel = CTSecondaryCircuitPanel(self)
         self._voltage_transformer_secondary_circuit_panel = VoltageTransformerSecondaryCircuitPanel(self)
+        self._instrumentation_schedule_export_panel = InstrumentationWiringScheduleExportPanel(self)
         self._application: Any | None = None
         self._parameter_controls: dict[str, QWidget] = {}
         self._parameter_states: dict[str, EngineeringParameterState] = {}
@@ -406,7 +410,9 @@ class PropertiesPanelWidget(QWidget):
         single_layout.addLayout(self._form_layout)
         single_layout.addWidget(self._transformer_configuration_editor)
         single_layout.addWidget(self._ct_secondary_channel_editor)
+        single_layout.addWidget(self._ct_secondary_circuit_panel)
         single_layout.addWidget(self._voltage_transformer_secondary_circuit_panel)
+        single_layout.addWidget(self._instrumentation_schedule_export_panel)
         self._annotation_layout = QFormLayout()
         single_layout.addWidget(QLabel("SLD Data Annotations", self))
         single_layout.addLayout(self._annotation_layout)
@@ -511,7 +517,10 @@ class PropertiesPanelWidget(QWidget):
         self._transformer_configuration_editor.bind_application(application)
         self._ct_secondary_channel_editor.bind_application(application)
         self._ct_secondary_channel_editor.set_target(self.logical_panel.target)
+        self._ct_secondary_circuit_panel.bind_application(application)
+        self._ct_secondary_circuit_panel.set_target(self.logical_panel.target)
         self._voltage_transformer_secondary_circuit_panel.bind_application(application)
+        self._instrumentation_schedule_export_panel.bind_application(application)
         self._voltage_transformer_secondary_circuit_panel.set_target(self.logical_panel.target)
         self._creation_context = creation_context
         self._creation_controller = controller
@@ -1966,6 +1975,7 @@ class PropertiesPanelWidget(QWidget):
     def _render_projection(self, target: ProjectionState | None) -> None:
         self._transformer_configuration_editor.set_target(target)
         self._ct_secondary_channel_editor.set_target(target)
+        self._ct_secondary_circuit_panel.set_target(target)
         self._voltage_transformer_secondary_circuit_panel.set_target(target)
         self._clear_parameter_controls()
         if target is None:
@@ -2451,6 +2461,7 @@ class PropertiesPanelWidget(QWidget):
     def _render_creation_draft(self, draft: CreationDraft) -> None:
         self._transformer_configuration_editor.set_target(None)
         self._ct_secondary_channel_editor.set_target(None)
+        self._ct_secondary_circuit_panel.set_target(None)
         self._voltage_transformer_secondary_circuit_panel.set_target(None)
         self._clear_parameter_controls()
         assert self._form_layout is not None
