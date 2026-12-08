@@ -13300,3 +13300,30 @@ Verification boundary:
   command rollback, physical switching interlocks, and GUI execution were not
   run. #840 remains open pending focused execution and domain interlock design.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Route TCC curve construction through the Application read boundary
+Date: 2026-12-08
+Issue: #868
+
+Correction:
+- Added immutable Application ProtectionTCCCurveReadModel snapshots carrying
+  relay/function identity, a standard-labelled immutable IEC/IEEE TCC curve,
+  or a fail-closed diagnostic.
+- Added Application.read_protection_tcc_curves(), which builds curves from
+  canonical ProtectionFunctionConfigurationReadModel values and exposes
+  deterministic per-element results for ANSI 51/51N and explicit diagnostics
+  for unsupported function types or incomplete/invalid settings.
+- ProtectionTCCPanel now consumes only Application.read_protection_tcc_curves()
+  and no longer calls the Core TCC builder or interprets raw domain
+  Protection configuration itself.
+- Preserved the existing IEC/IEEE formulas, current/time samples, log10
+  chart projection, curve overlays and tabular output.
+- Exported the new Application read model and updated this register.
+
+Verification boundary:
+- Static source and branch fetch-back only. Tests, imports, CI, Qt startup,
+  chart rendering, save/reopen and engineering TCC validation were not run.
+- #868 remains open pending regression execution and local GUI acceptance.
+======================================================================

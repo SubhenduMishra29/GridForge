@@ -69,7 +69,7 @@ from .project import ProjectContext, ProjectSnapshot
 from .project_lifecycle import ProjectLifecycleService
 from .project_transition import ProjectTransitionDecision, ProjectTransitionRequired
 from .recovery import ApplicationRecoveryStatus
-from .read_models import (ConfigurationReviewReadModel, ElementReadModel, MeasurementChannelReadModel, MeasurementChannelConfigurationReadModel, NetworkReadModel, ProtectionReadModel, RelayReadModel, SimpleWireReadModel, InstrumentationWiringReadModel, SignalEndpointResolutionReadModel, PhysicalRelayConfigurationReadModel, ProtectionSettingValueReadModel, ProtectionFunctionConfigurationReadModel, ProtectionMeasurementBindingReadModel)
+from .read_models import (ConfigurationReviewReadModel, ElementReadModel, MeasurementChannelReadModel, MeasurementChannelConfigurationReadModel, NetworkReadModel, ProtectionReadModel, RelayReadModel, SimpleWireReadModel, InstrumentationWiringReadModel, SignalEndpointResolutionReadModel, PhysicalRelayConfigurationReadModel, ProtectionSettingValueReadModel, ProtectionFunctionConfigurationReadModel, ProtectionMeasurementBindingReadModel, ProtectionTCCCurveReadModel)
 from .read_service import MeasurementChannelReadService, ProtectionReadService, ReadService, StudyReadService
 from .results import ApplicationResult
 from core.persistence.network_serializer import deserialize_network, serialize_network
@@ -6445,6 +6445,84 @@ class Application:
                 implementation_status=(
                     specification.status.value if specification is not None else "UNKNOWN"
                 ),
+            ))
+        return tuple(result)
+
+    def read_protection_tcc_curves(
+        self, *, relay_id: str | None = None
+    ) -> tuple[ProtectionTCCCurveReadModel, ...]:
+        """Return Application-owned IEC/IEEE inverse-time TCC snapshots."""
+        from core.protection.tcc_read_model import build_protection_tcc_read_model
+
+        if relay_id is not None and (
+            not isinstance(relay_id, str) or not relay_id.strip()
+        ):
+            raise ValueError("relay_id must be a non-empty string or None.")
+
+        configurations = self.read_protection_function_configurations(
+            relay_id=relay_id
+        )
+        result: list[ProtectionTCCCurveReadModel] = []
+        for configuration in configurations:
+            element_id = configuration.element_id
+            owner_relay_id = configuration.relay_id
+            function_code = configuration.function_code.strip().upper()
+            if function_code not in {"51", "51N"}:
+                result.append(ProtectionTCCCurveReadModel(
+                    element_id=element_id,
+                    relay_id=owner_relay_id,
+                    function_code=function_code,
+                    curve=None,
+                    diagnostic=(
+                        f"ANSI {function_code} does not use an inverse-time TCC in this view."
+                    ),
+                ))
+                continue
+
+            settings = {item.key: item.value for item in configuration.settings}
+            pickup = settings.get("pickup")
+            curve = settings.get("curve")
+            time_dial = settings.get("TMS", settings.get("time_dial"))
+            curve_standard = settings.get("curve_standard", "IEC")
+            missing = [
+                name for name, value in (
+                    ("pickup", pickup),
+                    ("curve", curve),
+                    ("TMS/time_dial", time_dial),
+                )
+                if value is None
+            ]
+            if missing:
+                result.append(ProtectionTCCCurveReadModel(
+                    element_id=element_id,
+                    relay_id=owner_relay_id,
+                    function_code=function_code,
+                    curve=None,
+                    diagnostic="TCC unavailable; missing " + ", ".join(missing) + ".",
+                ))
+                continue
+            try:
+                model = build_protection_tcc_read_model(
+                    pickup,
+                    curve_standard=curve_standard,
+                    curve=curve,
+                    time_dial=time_dial,
+                    points=31,
+                )
+            except (KeyError, TypeError, ValueError, ArithmeticError) as exc:
+                result.append(ProtectionTCCCurveReadModel(
+                    element_id=element_id,
+                    relay_id=owner_relay_id,
+                    function_code=function_code,
+                    curve=None,
+                    diagnostic=f"TCC refused: {type(exc).__name__}: {exc}",
+                ))
+                continue
+            result.append(ProtectionTCCCurveReadModel(
+                element_id=element_id,
+                relay_id=owner_relay_id,
+                function_code=function_code,
+                curve=model,
             ))
         return tuple(result)
 
