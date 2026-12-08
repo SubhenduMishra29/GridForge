@@ -12395,3 +12395,24 @@ Verification:
 - Automated test execution and application startup verification remain pending.
 - Issue #1526 remains open pending workflow and application acceptance.
 ======================================================================
+
+======================================================================
+GridForge V2 — Startup lifecycle invariant cleanup guard
+Date: 2026-12-08
+Repository: SubhenduMishra29/GridForge
+Branch: startup/guard-composition-invariant-cleanup
+
+Correction:
+- Moved post-composition lifecycle-resource invariant checks inside main()'s
+  try/finally shutdown boundary so a missing retained plugin host or dashboard
+  cannot bypass normal component teardown.
+- Resolve lifecycle resources from the canonical MainWindow composition
+  resource registry as a fallback to compatibility attributes.
+- Pass only validated optional plugin/dashboard resources to the shutdown
+  routine while always disposing the core UI/Application lifecycle resources.
+
+Verification:
+- Updated main.py and fetched the resulting source back from the correction branch.
+- Static execution, imports, tests, CI and Qt startup were not run.
+- Local Windows runtime acceptance remains required.
+======================================================================

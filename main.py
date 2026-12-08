@@ -2393,22 +2393,41 @@ def recover_application_shell(
 
 def main() -> int:
     app, window, plugin_manager, workspace_controller, ui_update_boundary, ui_lifecycle = build_application()
-    engineering_plugin_host = getattr(window, "_engineering_plugin_host", None)
-    if not isinstance(engineering_plugin_host, EngineeringPluginHost):
-        raise RuntimeError("EngineeringPluginHost was not retained by the composition root.")
-    motor_dynamics_dashboard = getattr(window, "_motor_dynamics_dashboard", None)
-    if not isinstance(motor_dynamics_dashboard, MotorTelemetryDashboardWidget):
-        raise RuntimeError("Motor Dynamics dashboard was not retained by the composition root.")
-    try: return int(app.exec())
+    resources = getattr(window, "_gridforge_resources", {})
+    if not isinstance(resources, dict):
+        resources = {}
+    # Resolve lifecycle resources from the authoritative composition registry
+    # as well as the compatibility attributes on MainWindow. Keep invariant
+    # checks inside the shutdown guard so a degraded composition cannot bypass
+    # teardown merely because one retained UI attribute is missing.
+    engineering_plugin_host = getattr(
+        window, "_engineering_plugin_host", resources.get("engineering_plugin_host")
+    )
+    motor_dynamics_dashboard = getattr(
+        window, "_motor_dynamics_dashboard", resources.get("motor_dynamics_dashboard")
+    )
+    try:
+        if not isinstance(engineering_plugin_host, EngineeringPluginHost):
+            raise RuntimeError("EngineeringPluginHost was not retained by the composition root.")
+        if not isinstance(motor_dynamics_dashboard, MotorTelemetryDashboardWidget):
+            raise RuntimeError("Motor Dynamics dashboard was not retained by the composition root.")
+        return int(app.exec())
     finally:
-        resources = getattr(window, "_gridforge_resources", {})
         _shutdown_components(
             ui_lifecycle=ui_lifecycle,
             workspace_controller=workspace_controller,
             ui_update_boundary=ui_update_boundary,
             plugin_manager=plugin_manager,
-            engineering_plugin_host=engineering_plugin_host,
-            motor_dynamics_dashboard=motor_dynamics_dashboard,
+            engineering_plugin_host=(
+                engineering_plugin_host
+                if isinstance(engineering_plugin_host, EngineeringPluginHost)
+                else None
+            ),
+            motor_dynamics_dashboard=(
+                motor_dynamics_dashboard
+                if isinstance(motor_dynamics_dashboard, MotorTelemetryDashboardWidget)
+                else None
+            ),
             application=resources.get("application") if isinstance(resources.get("application"), Application) else None,
             control_workspace=resources.get("control_workspace") if isinstance(resources.get("control_workspace"), ControlWorkspace) else None,
             protection_workspace=resources.get("protection_workspace") if isinstance(resources.get("protection_workspace"), ProtectionWorkspace) else None,
