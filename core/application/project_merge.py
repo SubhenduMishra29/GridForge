@@ -366,13 +366,18 @@ class ProjectMergeComparison:
         base_order = tuple(base_map)
         baseline_order = tuple(baseline_map)
         incoming_order = tuple(incoming_map)
-        baseline_common_order = tuple(item for item in baseline_order if item in base_map)
-        incoming_common_order = tuple(item for item in incoming_order if item in base_map)
+        shared_base_order = tuple(
+            item for item in base_order
+            if item in baseline_map and item in incoming_map
+        )
+        shared_ids = set(shared_base_order)
+        baseline_shared_order = tuple(item for item in baseline_order if item in shared_ids)
+        incoming_shared_order = tuple(item for item in incoming_order if item in shared_ids)
 
         if (
-            baseline_common_order != base_order
-            and incoming_common_order != base_order
-            and baseline_common_order != incoming_common_order
+            baseline_shared_order != shared_base_order
+            and incoming_shared_order != shared_base_order
+            and baseline_shared_order != incoming_shared_order
         ):
             cls._record_conflict(
                 path,
@@ -384,7 +389,7 @@ class ProjectMergeComparison:
             )
             return _MISSING
 
-        if baseline_common_order == base_order:
+        if baseline_shared_order == shared_base_order:
             preferred_order = list(incoming_order)
             secondary_order = baseline_order
         else:
@@ -394,7 +399,7 @@ class ProjectMergeComparison:
             if identity not in preferred_order:
                 preferred_order.append(identity)
 
-        if baseline_common_order != base_order or incoming_common_order != base_order:
+        if baseline_shared_order != shared_base_order or incoming_shared_order != shared_base_order:
             cls._record_change(path, ancestor, baseline, incoming, changes)
 
         result: list[Any] = []
