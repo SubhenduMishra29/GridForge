@@ -377,7 +377,12 @@ class ProjectLifecycleService:
         presentation, collection = self._presentation_for_loaded(loaded)
         return self._activate_candidate(loaded.context, loaded, loaded.network, presentation, presentation_collection=collection)
 
-    def save_project(self, path: str | Path | None = None) -> ProjectContext:
+    def save_project(
+        self,
+        path: str | Path | None = None,
+        *,
+        history_parent_revision_ids: tuple[str, ...] | None = None,
+    ) -> ProjectContext:
         context = self._require_context()
         starting_generation = self._activation_generation
         starting_network = self._network
@@ -435,6 +440,7 @@ class ProjectLifecycleService:
                 protection_snapshot,
                 project_history=self._project_history,
                 project_history_archive=self._project_history_archive,
+                history_parent_revision_ids=history_parent_revision_ids,
             )
         else:
             saved_history = self._saver(
