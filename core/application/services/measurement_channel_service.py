@@ -196,10 +196,10 @@ class MeasurementChannelService:
                 item.transformer_id,
                 str(item.transformer_kind.value).upper(),
                 str(item.phase).strip().upper(),
-                frozenset({
+                (
                     (item.secondary_a_terminal.equipment_id, item.secondary_a_terminal.terminal_role),
                     (item.secondary_b_terminal.equipment_id, item.secondary_b_terminal.terminal_role),
-                }),
+                ),
                 str(item.state.value).upper(),
             )
             for item in inventory.voltage_transformer_secondary_circuits
@@ -212,10 +212,10 @@ class MeasurementChannelService:
                 channel.source_id,
                 source_type,
                 str(getattr(channel.phase, "value", channel.phase)).strip().upper(),
-                frozenset({
+                (
                     (channel.source_terminal.equipment_id, channel.source_terminal.terminal_role),
                     (channel.secondary_terminal.equipment_id, channel.secondary_terminal.terminal_role),
-                }),
+                ),
                 "IN_SERVICE",
             )
             if key not in circuit_keys:
