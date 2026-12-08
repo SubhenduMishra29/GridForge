@@ -65,3 +65,5 @@ def test_document_history_fails_closed_when_no_sld_document_is_active():
     assert application.redo_count() == 0
     assert application.undo_commands() == ()
     assert application.redo_commands() == ()
+    assert application.undo() is None
+    assert application.redo() is None
