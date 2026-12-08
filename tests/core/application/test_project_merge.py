@@ -572,3 +572,7 @@ def test_merge_preview_exposes_conflicting_sld_node_and_connection_identities():
     )
 
     assert preview.sld_conflict_entity_ids == frozenset({"BUS-1", "WIRE-1"})
+    node_conflict = next(
+        item for item in preview.conflicts if "@node_id=BUS-1" in item.path
+    )
+    assert preview.sld_entity_ids_for_conflict(node_conflict.path) == frozenset({"BUS-1"})
