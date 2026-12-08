@@ -359,3 +359,35 @@ def test_project_package_round_trip_preserves_layer_registry_and_all_memberships
     service.save(context, _network(), first.to_dict(), path)
     second = SLDDocument.from_dict(service.load(path).presentation)
     assert second.to_dict() == first.to_dict()
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        '{"project_id": "PROJECT-001", "project_id": "PROJECT-002"}',
+        '{"project": {"name": "Baseline", "name": "Incoming"}}',
+    ],
+)
+def test_project_json_rejects_duplicate_object_members_with_file_context(tmp_path, payload):
+    path = tmp_path / "project.json"
+    path.write_text(payload, encoding="utf-8")
+
+    with pytest.raises(
+        ProjectPersistenceError,
+        match=r"project\\.json.*duplicate JSON object member",
+    ):
+        ProjectPersistenceService._read_json(path)
+
+
+def test_project_json_accepts_distinct_nested_object_members(tmp_path):
+    path = tmp_path / "project.json"
+    path.write_text(
+        '{"project": {"project_id": "PROJECT-001", "name": "Main"}, '
+        '"schema_version": 1}',
+        encoding="utf-8",
+    )
+
+    assert ProjectPersistenceService._read_json(path) == {
+        "project": {"project_id": "PROJECT-001", "name": "Main"},
+        "schema_version": 1,
+    }
