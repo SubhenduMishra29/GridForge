@@ -128,6 +128,21 @@ class ProjectMergePreview:
         """Whether the conflict-free candidate can proceed to validation."""
         return not self.conflicts and self.candidate is not None
 
+    @property
+    def sld_conflict_entity_ids(self) -> frozenset[str]:
+        """Return stable SLD node/connection IDs implicated by path-level conflicts."""
+        identities: set[str] = set()
+        for conflict in self.conflicts:
+            for segment in conflict.path.strip("/").split("/"):
+                decoded = segment.replace("~1", "/").replace("~0", "~")
+                for identity_field in ("node_id", "connection_id"):
+                    prefix = f"@{identity_field}="
+                    if decoded.startswith(prefix):
+                        value = decoded[len(prefix):]
+                        if value:
+                            identities.add(value)
+        return frozenset(identities)
+
 
 def _validate_json_value(value: Any, path: str = "$") -> None:
     """Reject non-JSON containers, non-string keys, and non-finite numbers."""
