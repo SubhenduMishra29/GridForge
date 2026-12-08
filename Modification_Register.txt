@@ -12232,527 +12232,87 @@ Measurement boundary:
   runtime profiling and CI were not run.
 ======================================================================
 
-
 ======================================================================
-GridForge V2 — CT and Breaker insertion feedback correction
+GridForge V2 — Multi-document command-history scope isolation
 Date: 2026-12-05
-Repository: SubhenduMishra29/GridForge
-Branch: main
-Source PR: #1495
+Issue: #1489 — OPEN
+Branch: fix/issue-1489-document-scoped-history
 
 Correction:
-- CT insertion completion feedback now identifies the P1-P2 series primary path and states that S1/S2 remain separate for measurement wiring.
-- Breaker insertion completion feedback now explains that the original connection becomes two independently addressable connections.
-- Disconnector and transformer insertion feedback also identifies the series operation and relevant engineering follow-up.
-- Added source regressions for CT primary-only preview anchors and CT/Breaker completion feedback.
+- CommandRecord now captures immutable history scope metadata: scope kind/key,
+  project ID, project activation generation and SLD document ID where
+  applicable.
+- Application classifies SLD presentation and DraftNetwork commands into the
+  active document scope. Other Core/Application commands use the explicit
+  project scope.
+- CommandHistory retains chronological order within each scope while exposing
+  scoped undo/redo selection. A new document command invalidates redo only for
+  that document. A project-level Core command invalidates redo across every
+  scope in the same project activation, preventing stale document redo after
+  shared Core state changes.
+- Application.undo()/redo() operate only on the active document scope when an
+  SLD document is active. Explicit undo_project()/redo_project() APIs preserve
+  project-level Core history as a separate deliberate operation.
+- CommandManager rejects redo when the record's captured project/document/
+  activation scope no longer matches the current scope.
+- Closing an SLD document purges its history records and inverse closures.
+  Project replacement/activation-generation changes make prior scope keys
+  unreachable; bounded history retention remains in force.
+- UI Controller exposes the separate project-scoped operations and state
+  without exposing CommandManager or Core authority.
+- No Qt, Core topology, or SLD presentation ownership moved across the
+  Application boundary.
 
-Verification boundary:
-- Source fetched back from authoritative main after commit.
-- No tests, imports, CI, Qt runtime or GUI workflow were executed, per current instruction.
-- PT/CVT remain on the separate SHUNT_PRIMARY workflow.
-
-
-======================================================================
-GridForge V2 — Reject ambiguous equidistant Bus attachment snaps
-Date: 2026-12-05
-Repository: SubhenduMishra29/GridForge
-Branch: main
-Source PR: #1519
-Issue: #1402
-
-Correction:
-- Preserve all equally-near Bus attachment candidates in normal in-tolerance
-  snapping; do not collapse distinct attachment IDs by discovery order.
-- Preserve all equally-near Bus attachment candidates in symbol-body fallback.
-- The shared endpoint identity resolver now rejects a tie between distinct
-  canonical endpoints while still allowing duplicate representations of the
-  same endpoint.
-- Unique nearest endpoints and strictly closer candidates retain existing
-  behavior. Snap tolerance conversion and insertion-corridor policy are
-  unchanged.
-
-Verification boundary:
-- Static fetch-back from authoritative main.
-- No tests, imports, CI, Qt GUI, high-DPI, multi-zoom or electrical runtime
-  acceptance were run. Issue #1402 remains open pending full acceptance.
-
-
-======================================================================
-GridForge V2 — Preserve equipment draft rotation during wire insertion
-Date: 2026-12-05
-Repository: SubhenduMishra29/GridForge
-Branch: main
-Source PR: #1520
-Issue: #1483
-
-Correction:
-- ModelPlacementTool now reads canonical CreationDraft.orientation when
-  transferring an active placement draft into electrical wire insertion.
-- Rejects non-finite orientation before beginning the insertion interaction.
-- Adds regression source coverage for 0, 90, 180 and 270 degree handoff and
-  non-finite orientation rejection.
-- ElectricalInsertionTool remains the single consumer of the supplied
-  orientation for preview, terminal-anchor rotation and insertion command.
-
-Verification boundary:
-- Source and regression file fetched back from authoritative main.
-- No tests, imports, CI, Qt GUI, cancellation/failure recovery, undo/redo or
-  save/reopen acceptance were run. Issue #1483 remains open pending runtime
-  engineering acceptance.
-
-
-======================================================================
-GridForge V2 — Navigable DraftNetwork required-terminal commit diagnostics
-Date: 2026-12-05
-Repository: SubhenduMishra29/GridForge
-Branch: main
-Source PR: #1522
-Issue: #1486
-
-Correction:
-- Required-terminal preflight findings now retain stable DraftNetwork
-  equipment identity and terminal role instead of plain display strings.
-- Properties Inspector presents each finding as a selectable diagnostic.
-- Navigation emits the exact DraftEndpointMarkerItem identity
-  (draft_id, "DRAFT_TERMINAL", terminal_role) through the terminal selection
-  domain; committed Core terminal identity is not reused.
-- Ambiguous or missing navigation identity is non-navigable and reports why.
-- Commit remains disabled while required-terminal cardinality blockers exist.
-
-Verification boundary:
-- Production source, focused regression source and this register entry
-  fetched back from authoritative main.
-- No tests, imports, CI, Qt GUI, canvas focus/scroll, stale-target, Application
-  preflight, rollback, undo/redo or save/reopen acceptance were run.
-- Application-only diagnostics remain text-only; a unified structured
-  diagnostic contract and full error taxonomy are still outstanding.
-- Issue #1486 remains open pending runtime and full diagnostic acceptance.
-======================================================================
-
-======================================================================
-GridForge V2 — SLD first-run workspace, navigation, context menu and lifecycle follow-up
-Date: 2026-12-05
-Repository: SubhenduMishra29/GridForge
-Branch: main
-Source PRs: #1540, #1543, #1547, #1548, #1549, #1550, #1551
-Issues: #1539, #1541, #1545, #1482, #1399, #1401, #1485
-
-Corrections merged to authoritative main:
-- #1540: First-run SLD workspace now exposes the populated Explorer,
-  Properties Inspector and Messages regions. Production composition validates
-  required region widgets instead of silently accepting empty QWidget
-  placeholders. Issue #1539 remains open for interactive acceptance.
-- #1543: Added Help -> Command Palette (Ctrl+K) and Getting Started. Search
-  uses canonical UIActionRouter definitions, live enabled state and router
-  dispatch; no parallel action registry was introduced. Issue #1541 remains
-  open for keyboard and GUI acceptance.
-- #1547: SLD canvas context menu now exposes Copy, Cut, Delete, Rotate, Mirror
-  and Paste through UIActionRouter while preserving Manage SLD Layers. Issue
-  #1545 remains open for GUI acceptance.
-- #1548: Confirmed stale equipment-terminal owner/role identities are removed
-  from SelectionManager while unrelated additive selection domains are
-  preserved. Issue #1482 closed after fetch-back from main.
-- #1549: Added MOTOR, SYNCHRONOUS_MACHINE, REACTOR and SOLAR to the shared
-  Application-owned typed equipment-delete capability registry, reusing
-  existing commands and transactional model services. Issue #1399 closed
-  after fetch-back from main.
-- #1550: Draft SymbolPreviewItem now inherits the active scene terminal-marker
-  visibility mode and zoom level when attached after editor preferences have
-  already been applied. Issue #1401 remains open for visual collision
-  decluttering and interactive acceptance.
-- #1551: Exported ReconnectDraftConnectionCommand and its constant from the
-  draft_commands module public API; added focused Application, SelectTool and
-  canvas-hit regression coverage for the reconnect implementation already
-  present on main. Issue #1485 remains open for full GUI reconnect, undo/redo,
-  commit and save/reopen acceptance.
-
-Verification boundary:
-- All source changes and the public command export were fetched back from
-  authoritative main after merge.
-- Regression tests were added but not executed. No imports/compilation, CI,
-  Qt startup, GUI, interactive acceptance, undo/redo or save/reopen execution
-  was performed in this pass.
-- No CI workflow was changed or run.
-======================================================================
-
-======================================================================
-GridForge V2 — PT/CVT shunt handler registration startup blocker
-Date: 2026-12-06
-Repository: SubhenduMishra29/GridForge
-Branch: application/issue-1526-pt-cvt-handler-registration
-Issue: #1526
-
-Correction:
-- Added the missing ElectricalInsertionCommandHandlers.attach_voltage_instrument_shunt
-  adapter and delegated to the existing ElectricalInsertionService method.
-- Kept PT/CVT shunt validation, phase mapping, transactional mutation and rollback
-  in the existing canonical Application service; no duplicate service was created.
-- Added focused handler-registry and dispatch-delegation coverage to the existing
-  electrical insertion contract tests.
+Remaining acceptance:
+- Verify interleaved A/B edits, switch-before-undo/redo, redo after switching
+  back, close-document history purge, and project replacement.
+- Verify project Core undo/redo remains available through the explicit
+  project-scoped Controller/Application API and project mutations invalidate
+  redo in all same-activation document scopes.
+- Verify SLD presentation projection is refreshed after reactivating a
+  document whose scoped inverse operations were applied.
+- Existing GUI shortcut/menu affordances must be reviewed to ensure users can
+  deliberately invoke project-scoped history separately from active-document
+  history; no claim of full UI affordance completion until accepted.
 
 Verification:
-- Source and test changes fetched back from the correction branch.
-- Automated test execution and application startup verification remain pending.
-- Issue #1526 remains open pending workflow and application acceptance.
+- Source and Modification_Register.txt fetched back from the dedicated branch
+  for static inspection.
+- No tests, imports, CI, Qt GUI, multi-document runtime, project replacement,
+  or persistence acceptance performed. Issue #1489 remains OPEN.
 ======================================================================
 
+
 ======================================================================
-GridForge V2 — Startup lifecycle invariant cleanup guard
+GridForge V2 — Document-scoped Undo/Redo isolation (port + fail-closed correction)
 Date: 2026-12-08
-Repository: SubhenduMishra29/GridForge
-Branch: startup/guard-composition-invariant-cleanup
+Issue: #1489 — OPEN
+Branch: fix/1489-document-scoped-history-current-main
 
-Correction:
-- Moved post-composition lifecycle-resource invariant checks inside main()'s
-  try/finally shutdown boundary so a missing retained plugin host or dashboard
-  cannot bypass normal component teardown.
-- Resolve lifecycle resources from the canonical MainWindow composition
-  resource registry as a fallback to compatibility attributes.
-- Pass only validated optional plugin/dashboard resources to the shutdown
-  routine while always disposing the core UI/Application lifecycle resources.
+Ported correction:
+- CommandRecord stores scope kind/key, project ID, activation generation and
+  document ID when applicable.
+- CommandHistory selects undo/redo records by scope while preserving the
+  chronological order within each scope.
+- Document edits invalidate redo only in that document. Project-scoped Core
+  mutations invalidate redo across all scopes in the same project activation.
+- Redo verifies the captured project/document/activation scope before
+  re-executing the original command.
+- Closing an SLD document purges its scoped undo/redo records and captured
+  inverse closures.
+- Application and Controller expose explicit project-scoped Undo/Redo APIs.
 
-Verification:
-- Updated main.py and fetched the resulting source back from the correction branch.
-- Static execution, imports, tests, CI and Qt startup were not run.
-- Local Windows runtime acceptance remains required.
-======================================================================
+Additional fail-closed correction:
+- An absent active SLD document no longer aliases ordinary document-scoped
+  Undo/Redo to the project history.
+- Document-scoped availability/count/inspection APIs report no available
+  history when there is no active document. Project history remains accessible
+  only through the explicit project-scoped APIs.
 
-
-======================================================================
-GridForge V2 — Startup verifier resource-complete teardown
-Date: 2026-12-08
-Repository: SubhenduMishra29/GridForge
-
-Correction:
-- The deterministic startup verifier now reads MainWindow's canonical
-  _gridforge_resources registry in its finally block.
-- It passes the composed Application, ControlWorkspace and
-  ProtectionWorkspace to the same shutdown routine used by production main().
-- Plugin host and Motor Dynamics dashboard resolution now uses the canonical
-  registry as a fallback to compatibility attributes.
-- This closes the verifier-only teardown gap: Application study workers and
-  workspace-owned event subscriptions are disposed after composition checks,
-  including when a startup assertion fails.
-
-Verification boundary:
-- Source diff prepared from authoritative main and statically reviewed.
-- No tests, imports, verify_startup.py, CI or Qt runtime were executed.
-- Local Windows startup and shutdown acceptance remain pending.
-======================================================================
-
-
-======================================================================
-GridForge V2 — Complete Application background executor shutdown
-Date: 2026-12-08
-Repository: SubhenduMishra29/GridForge
-
-Correction:
-- Added Application.shutdown() as the single owner-level teardown entry point.
-- It shuts down the StudyService scheduler and the separate single-worker
-  DraftNetwork commit executor; the executor is released even if study
-  scheduler shutdown raises.
-- Normal application exit and partial-startup cleanup now call Application.shutdown()
-  instead of shutting down only study scheduling.
-- Failed recovery composition now calls the public Application shutdown
-  contract, releasing both background execution resources instead of reaching
-  into the private commit executor directly.
-
-Verification boundary:
-- Source changes and call-site reconciliation only.
-- No tests, imports, startup verifier, CI or Qt runtime were executed.
-- Runtime behavior for in-flight commit shutdown and local Windows acceptance
-  remains pending.
-======================================================================
-
-
-======================================================================
-GridForge V2 — Startup-failure teardown dependency ordering
-Date: 2026-12-08
-Repository: SubhenduMishra29/GridForge
-
-Correction:
-- Startup-failure cleanup now closes UILifecycle and the WorkspaceController
-  before disposing SLDController.
-- This lets workspace teardown deactivate/unregister the SLD editor and release
-  CanvasComposition consumers while their canonical SLD controller is still
-  alive.
-- MainWindow hide/deleteLater is deferred until editor and workspace teardown
-  has completed; splash closure follows shell teardown.
-- Existing best-effort cleanup aggregation and fallback workspace cleanup are
-  preserved.
-
-Verification boundary:
-- Source-level dependency/order review only.
-- No tests, imports, startup verifier, CI or Qt runtime were executed.
-- Local Windows startup-failure and normal shutdown acceptance remain pending.
-======================================================================
-
-
-======================================================================
-GridForge V2 — Failure-isolated UI lifecycle teardown
-Date: 2026-12-08
-Repository: SubhenduMishra29/GridForge
-
-Correction:
-- UILifecycle.close() now attempts document close, workspace teardown and
-  presentation cleanup independently.
-- A failure in document close no longer skips workspace/editor cleanup.
-- A failure in workspace teardown no longer skips final presentation cleanup.
-- The lifecycle reaches CLOSED after all teardown stages have been attempted.
-- The first exception remains the raised exception for caller compatibility;
-  additional teardown failures are attached as diagnostic notes.
-
-Regression coverage:
-- Added a focused test covering simultaneous document-close and workspace-
-  teardown failures while verifying that final cleanup still executes.
-
-Verification boundary:
-- Source-level review only; regression test was added but not executed.
-- No imports, startup verifier, CI or Qt runtime were run.
-- Local Windows lifecycle acceptance remains pending.
-======================================================================
-
-
-======================================================================
-GridForge V2 — Recovery old-shell SLD teardown ordering
-Date: 2026-12-08
-Repository: SubhenduMishra29/GridForge
-
-Correction:
-- Recovery now retains the old SLDController while the old UILifecycle and
-  WorkspaceController tear down the old editor and release canvas consumers.
-- Old SLDController disposal runs after old-shell shutdown has been attempted.
-- Controller disposal is independently guarded so it still runs when another
-  old-shell resource reports a shutdown failure.
-- MainWindow deletion remains after old-shell lifecycle/resource teardown.
-
-Verification boundary:
-- Source-level recovery/teardown ordering review only.
-- No tests, imports, startup verifier, CI or Qt runtime were executed.
-- Local Windows recovery acceptance remains pending.
-======================================================================
-
-
-======================================================================
-GridForge V2 — Preserve primary recovery failure during cleanup
-Date: 2026-12-08
-Repository: SubhenduMishra29/GridForge
-
-Correction:
-- recover_application() now attempts candidate UI disposal and replacement
-  Application shutdown independently after a failed recovery transaction.
-- Cleanup failures are attached as diagnostic notes to the original recovery
-  exception rather than replacing the primary activation/validation/commit
-  failure.
-- Both cleanup stages are attempted even when the first cleanup stage fails.
-
-Verification boundary:
-- Source-level exception-path review only.
-- No tests, imports, startup verifier, CI or Qt runtime were executed.
-- Local Windows recovery acceptance remains pending.
-======================================================================
-
-
-======================================================================
-GridForge V2 — Isolate recovery candidate from global Qt styling
-Date: 2026-12-08
-Repository: SubhenduMishra29/GridForge
-
-Correction:
-- _build_application_impl() no longer reapplies QApplication-wide styling
-  when show_window=False for a recovery candidate.
-- The candidate reuses the active QApplication stylesheet and style-token
-  property, preventing a failed candidate from changing the visible shell
-  before recovery validation and commit.
-
-Verification boundary:
-- Source-level call-path review and merged-diff review only.
-- No tests, imports, startup verifier, CI or Qt runtime were executed.
-- Local Windows recovery acceptance remains pending.
-======================================================================
-
-
-======================================================================
-GridForge V2 — Isolate recovery candidate from global Qt application identity
-Date: 2026-12-08
-Repository: SubhenduMishra29/GridForge
-
-Correction:
-- _build_application_impl() now applies product name, display name, version
-  and the QApplication-wide window icon only for the visible initial shell.
-- Recovery candidates reuse the active QApplication without mutating its
-  global application identity before validation and commit.
-- Candidate widgets continue to inherit the active shell's application icon
-  and identity; no duplicate per-candidate QApplication configuration is added.
-
-Verification boundary:
-- Source-level call-path and diff review only.
-- No tests, imports, startup verifier, CI or Qt runtime were executed.
-- Local Windows recovery acceptance remains pending.
-======================================================================
-
-
-======================================================================
-GridForge V2 — Release engineering plugins before Application executors
-Date: 2026-12-08
-Repository: SubhenduMishra29/GridForge
-
-Correction:
-- Startup-failure cleanup now shuts down the EngineeringPluginHost before
-  Application.shutdown().
-- Normal/recovery shell component teardown now closes UI subscribers, shuts
-  down UI plugins and engineering plugins, then shuts down Application-owned
-  study and draft-network executors.
-- This preserves the Application event bus and StudyService registration
-  surfaces while Motor Dynamics and other engineering plugins unregister
-  handlers, subscriptions and command registrations.
-
-Verification boundary:
-- Source-level lifecycle dependency and diff review only.
-- No tests, imports, startup verifier, CI or Qt runtime were executed.
-- Local Windows startup/recovery acceptance remains pending.
-======================================================================
-
-
-
-======================================================================
-GridForge V2 — Dispose registered CanvasComposition on partial startup failure
-Date: 2026-12-08
-Repository: SubhenduMishra29/GridForge
-
-Correction:
-- Startup-failure cleanup now explicitly disposes a registered
-  CanvasComposition after workspace/editor teardown has been attempted and
-  before disposing the shared SLDController.
-- This covers failures after CanvasComposer.compose() returns but before
-  UILifecycle/editor-host ownership is fully established.
-- The fallback is safe after normal editor unregistration because
-  CanvasComposition.dispose() is idempotent; cleanup remains failure-isolated.
-
-Verification boundary:
-- Source-level ownership, cleanup-order and diff review only.
-- No tests, imports, startup verifier, CI or Qt runtime were executed.
-- Local Windows startup/recovery acceptance remains pending.
-======================================================================
-
-
-
-======================================================================
-GridForge V2 — Post-placement rotation for DraftNetwork equipment
-Date: 2026-12-08
-Issue: #1484
-Repository: SubhenduMishra29/GridForge
-
-Correction:
-- GraphicsView resolves exactly one selected DraftNetwork equipment identity
-  against the active document's Application DraftNetwork snapshot and its
-  registered scene item. Stale, cross-document and unresolved selections fail
-  closed.
-- Q/E and visible contextual clockwise/counter-clockwise controls update
-  DraftEquipment.presentation through UpdateDraftEquipmentCommand.
-- Rotation is normalized in 90-degree increments and rejects invalid or
-  non-finite current orientation values.
-- Draft equipment contextual controls expose rotation only; mirror and
-  annotation actions remain unavailable, and mixed Core + Draft group
-  transforms are not partially applied.
-- Draft projection remains the source of presentation rotation; no direct
-  QGraphicsItem transform or Core electrical topology mutation is introduced.
-- DraftNetwork commit projection now prefers canonical presentation.rotation
-  and falls back to legacy presentation.orientation, preserving rotation when
-  the draft becomes a committed SLD node.
-- Added focused command-boundary regression source for clockwise/counter-
-  clockwise rotation, wraparound, legacy orientation, non-finite rejection,
-  presentation metadata preservation and Application command failure.
-
-Verification boundary:
-- Source and regression-test changes fetched back from the working branch.
-- No tests, imports, CI, Qt GUI, terminal-anchor runtime, connected-wire route
-  refresh, undo/redo or save/reopen execution was performed.
-- Local Windows engineer acceptance remains pending.
-======================================================================
-
-
-======================================================================
-GridForge V2 — Typed, scoped and navigable DraftNetwork commit diagnostics
-Date: 2026-12-08
-Issue: #1486
-Repository: SubhenduMishra29/GridForge
-
-Correction:
-- Added immutable DraftValidationDiagnostic records carrying stable code,
-  severity, corrective action, document/project/activation-generation scope,
-  draft revision and snapshot identity, plus exact equipment/connection/
-  terminal/Bus-attachment navigation identity.
-- Added DraftNetwork.validation_diagnostics() and
-  required_connection_diagnostics() as non-mutating typed diagnostic sources;
-  the existing validate() and validate_required_connections() string APIs
-  remain compatible and are backed by the same diagnostic contract.
-- Added Application.read_draft_validation_diagnostics() for a document-scoped
-  fast UI preflight snapshot.
-- CommitNetworkHandler now raises DraftNetworkValidationError with structured
-  diagnostics for stale/invalid document scope, empty/stale payloads, invalid
-  creation contracts, unsupported terminal compatibility, topology blockers,
-  Core identity collisions, command-preparation failures and connection
-  preparation failures. All diagnostics are collected before the first Core
-  mutation.
-- Properties Inspector displays severity, code, message and corrective action;
-  rejects stale document/revision navigation; selects the exact target and
-  invokes a presentation-only locator to center/focus the SLD viewport.
-- Commit completion preserves expected typed validation diagnostics instead
-  of logging them as unexpected worker failures; diagnostics are discarded
-  when their captured draft snapshot becomes stale.
-- Added a main-window composition callback for selection-preserving viewport
-  focus; no Qt or scene references enter Core/Application diagnostics.
-
-Verification boundary:
-- Source-level integration and diff review only.
-- No tests, imports, compilation, startup verifier, CI, Qt GUI, async commit,
-  rollback, viewport focus, undo/redo or save/reopen execution was performed.
-- Local Windows engineer acceptance remains pending.
-======================================================================
-
-
-======================================================================
-GridForge V2 — Switching equipment insertion initial-state validation
-Date: 2026-12-08
-Issue: #774 (breaker/disconnector insertion state subproblem)
-Repository: SubhenduMishra29/GridForge
-
-Correction:
-- ElectricalInsertionService now requires actual bool values for breaker
-  closed/in_service/failed and disconnector closed/in_service insertion state.
-- Strings, integers, None and other truthy/falsy substitutes are rejected at
-  the Application insertion boundary; explicit False remains valid.
-- Added regression source for malformed values and explicit False values.
-- No topology defaults or Core switching-state behavior were changed.
-
-Verification boundary:
-- Source and test diff reviewed against current authoritative main.
-- No tests, imports, CI, GUI, topology rebuild, solver, undo/redo or save/reopen
-  acceptance was executed.
-- Issue #774 remains open for complete inline insertion lifecycle acceptance.
-======================================================================
-
-
-======================================================================
-GridForge V2 — Reject stale SLD route snapshots during inline insertion
-Date: 2026-12-08
-Issue: #774 (inline branch insertion route-preservation subproblem)
-Repository: SubhenduMishra29/GridForge
-
-Correction:
-- SLDService now compares the captured insertion route bend points with the
-  currently persisted SLD route before any node/connection mutation.
-- The comparison validates finite numeric point geometry and route ownership;
-  changed, missing or malformed bends are rejected with
-  INSERTION_ROUTE_GEOMETRY_STALE and a specific reason.
-- The pre-existing presentation/Core connection identity and endpoint
-  descriptor fences remain in force.
-- Added regression source for stale-bend rejection and matching-route acceptance.
-
-Verification boundary:
-- Source and regression diff reviewed against current authoritative main.
-- No tests, imports, CI, GUI, concurrent route-edit race, rollback, undo/redo or
-  save/reopen acceptance was executed.
-- Issue #774 remains open for full inline insertion lifecycle acceptance.
+Verification and acceptance:
+- Source and regression-test additions are reviewed statically only.
+- No tests, imports, CI, Qt GUI, multi-document runtime, or project-replacement
+  acceptance have been executed.
+- Issue remains OPEN pending those acceptance checks and visible UI affordance
+  review for deliberate project-level history operations.
 ======================================================================
