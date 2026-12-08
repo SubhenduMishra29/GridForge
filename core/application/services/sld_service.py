@@ -16,6 +16,7 @@ from ..command import Command
 from ..errors import ValidationError
 from ..results import ApplicationResult
 from ..transaction import Transaction
+from .sld_endpoint_geometry import transform_local_anchor, transform_presentation_anchor
 from ui.sld.sld_model import SLDEndpoint, SLDPresentationLayer
 
 
@@ -1772,19 +1773,37 @@ class SLDService:
         input_role = str(input_endpoint.get("terminal_role") or "")
         output_role = str(output_endpoint.get("terminal_role") or "")
 
-        def rotated_anchor(role: str) -> tuple[float, float]:
+        # The terminal anchors and the rendered symbol must share one
+        # persisted transform. Preserve an existing symbol's scale/mirroring,
+        # apply the insertion's explicit orientation, and materialize the
+        # canonical default presentation for newly inserted equipment.
+        if existing_node is not None and existing_node.presentation is not None:
+            presentation = existing_node.presentation.to_dict()
+        else:
+            presentation = None
+        if presentation is None and self._symbol_presentation_factory is not None:
+            presentation = dict(self._symbol_presentation_factory(equipment_type))
+        elif presentation is not None:
+            presentation = dict(presentation)
+        if presentation is not None:
+            presentation["rotation"] = float(orientation)
+        elif float(orientation) != 0.0:
+            raise ValidationError(
+                code="INSERTION_SYMBOL_PRESENTATION_UNAVAILABLE",
+                message="A persisted symbol presentation is required to apply non-zero insertion orientation.",
+                details={"equipment_id": str(equipment_id), "orientation": float(orientation)},
+            )
+
+        def transformed_anchor(role: str) -> tuple[float, float]:
             local = anchors.get(role)
             if local is None:
                 return position
-            lx, ly = float(local[0]), float(local[1])
-            radians = math.radians(float(orientation))
-            return (
-                position[0] + lx * math.cos(radians) - ly * math.sin(radians),
-                position[1] + lx * math.sin(radians) + ly * math.cos(radians),
-            )
+            if presentation is None:
+                return transform_local_anchor(position, local, rotation_deg=float(orientation))
+            return transform_presentation_anchor(position, local, presentation)
 
-        input_anchor = rotated_anchor(input_role)
-        output_anchor = rotated_anchor(output_role)
+        input_anchor = transformed_anchor(input_role)
+        output_anchor = transformed_anchor(output_role)
         first_polyline = [*polyline[: segment_index + 1], position, input_anchor]
         second_polyline = [output_anchor, position, *polyline[segment_index + 1 :]]
 
@@ -1878,10 +1897,6 @@ class SLDService:
                 "rotation": float(orientation),
                 "insertion_parent_connection_id": connection_id,
             }
-        presentation = None
-        if existing_node is None and self._symbol_presentation_factory is not None:
-            presentation = self._symbol_presentation_factory(equipment_type)
-
         # Capture exact identities as each object is successfully inserted.
         # The inverse is registered before mutation, so signature checks are
         # limited to the narrow window where construction may have inserted an
@@ -2002,6 +2017,8 @@ class SLDService:
             created_node_ref.append(self.document.model.get_node(node_id))
         else:
             existing_node.set_position(position[0], position[1])
+            if presentation is not None:
+                existing_node.set_presentation(presentation)
             existing_node.properties.update(node_properties)
         self.document.model.create_connection(
             connection_id=first_id,
