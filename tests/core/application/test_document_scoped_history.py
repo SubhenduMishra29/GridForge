@@ -394,6 +394,7 @@ def test_inactive_draft_changed_event_updates_cache_without_changing_active_proj
 
 
 def test_coordinator_does_not_refresh_visible_canvas_for_inactive_draft_event():
+    from core.application.events import DraftChanged
     from ui.events.sld_update_coordinator import SLDUpdateCoordinator
     from ui.sld.sld_document import SLDDocument
 
