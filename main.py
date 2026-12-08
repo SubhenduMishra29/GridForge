@@ -38,6 +38,7 @@ from ui.core.action_definition import ActionDefinition
 from ui.core.action_catalog import build_action_definitions, surface_action_definitions
 from ui.dialogs.command_palette import CommandPaletteDialog, GettingStartedDialog
 from ui.dialogs.project_merge_head_selection import ProjectMergeHeadSelectionDialog
+from ui.dialogs.project_merge_sld_comparison import ProjectMergeSLDComparisonWidget
 from ui.core.tool_manager import ToolManager
 from ui.bootstrap.presentation_bootstrap import PresentationBootstrap
 from ui.core.qt import QApplication, QFileDialog, QMessageBox, QWidget, QGraphicsView, QVBoxLayout, QTabWidget, QTimer
@@ -726,9 +727,40 @@ def _build_application_impl(
                 "revision before creating a second branch to compare.",
             )
             return
+        def _create_merge_comparison_widget(preview):
+            """Build two isolated read-only SLD projections from archived snapshots."""
+            def _viewport_factory(parent):
+                scene = GridScene()
+                projection = SLDCanvasProjection(
+                    read_model_provider=sld_projection_manager.read_model,
+                )
+                renderer = SLDCanvasRenderSystem(
+                    scene=scene,
+                    item_factory=presentation_bootstrap.sld_graphics_item_factory,
+                    semantic_realization=presentation_bootstrap.semantic_realization,
+                )
+                return ReadOnlySLDViewport(
+                    scene=scene,
+                    projection=projection,
+                    render_system=renderer,
+                    document_resolver=lambda _document_id: None,
+                    parent=parent,
+                )
+
+            return ProjectMergeSLDComparisonWidget(
+                baseline_snapshot=preview.baseline_snapshot,
+                incoming_snapshot=preview.incoming_snapshot,
+                viewport_factory=_viewport_factory,
+                default_symbol_presentation_factory=(
+                    presentation_bootstrap.default_symbol_presentation
+                ),
+                parent=None,
+            )
+
         ProjectMergeHeadSelectionDialog(
             application=gridforge_application,
             revision_records=records,
+            comparison_widget_factory=_create_merge_comparison_widget,
             parent=window,
         ).exec()
 
