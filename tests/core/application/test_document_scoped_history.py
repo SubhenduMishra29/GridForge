@@ -204,3 +204,25 @@ def test_invalid_document_scope_is_rejected_before_handler_mutation():
 
     assert calls == []
     assert manager.undo_count() == 0
+
+
+
+def test_draft_to_core_commit_keeps_project_history_scope():
+    application = object.__new__(Application)
+    application._project_lifecycle = SimpleNamespace(
+        context=SimpleNamespace(project_id="project-1"),
+        activation_generation=3,
+        presentation=SimpleNamespace(document_id="document-A"),
+    )
+    command = Command(
+        command_type="network.commit_draft",
+        payload={"document_id": "document-A"},
+        command_id=uuid4(),
+    )
+
+    assert application._command_history_scope(command) == {
+        "scope_kind": "project",
+        "project_id": "project-1",
+        "activation_generation": 3,
+        "document_id": None,
+    }
