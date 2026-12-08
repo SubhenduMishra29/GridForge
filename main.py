@@ -2375,8 +2375,6 @@ def recover_application_shell(
     # dispose only its UI resources after the candidate has been revealed.
     setattr(bundle[1], "_recovered_from_application", degraded_application)
     old_sld_controller = current_resources.get("sld_controller")
-    if isinstance(old_sld_controller, SLDController):
-        old_sld_controller.dispose()
     try:
         _shutdown_components(
             ui_lifecycle=current_lifecycle,
@@ -2393,6 +2391,17 @@ def recover_application_shell(
         logging.getLogger(__name__).exception(
             "Recovered shell is active, but old-shell resource teardown reported an error."
         )
+    # Keep the old SLD controller alive until UILifecycle and workspace
+    # teardown have deactivated the editor and released its canvas consumers.
+    # Controller disposal is independent and must still run if another old-shell
+    # resource failed to shut down.
+    if isinstance(old_sld_controller, SLDController):
+        try:
+            old_sld_controller.dispose()
+        except BaseException:
+            logging.getLogger(__name__).exception(
+                "Recovered shell is active, but old SLDController disposal failed."
+            )
     current_window.deleteLater()
     return bundle
 
