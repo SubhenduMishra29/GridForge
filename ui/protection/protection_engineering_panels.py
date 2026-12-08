@@ -148,13 +148,7 @@ class ProtectionTCCPanel(QGroupBox):
         if relay is None:
             self._summary.setText("The selected presentation object is not a relay.")
             return
-        # A physical relay can host multiple independent protection elements.
-        # Resolve each function by its canonical element configuration rather
-        # than assuming one function_type per physical relay.
-        relay_configurations = tuple(
-            item for item in configurations if str(item.relay_id) == relay_id
-        )
-        if not relay_configurations:
+        if not curve_read_models:
             self._summary.setText(
                 f"Relay {relay_id} has no configured protection-function elements."
             )
