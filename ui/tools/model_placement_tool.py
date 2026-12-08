@@ -16,6 +16,7 @@ from uuid import uuid4
 
 from .tool_base import ToolBase
 from ui.canvas.symbol_preview_item import SymbolPreviewItem
+from ui.canvas.canvas_hit import CanvasHitKind
 from ui.creation.creation_context import CreationContext, CreationDraft
 from core.application.commands.draft_commands import AddDraftEquipmentCommand
 from .endpoint_identity_adapter import EndpointIdentityAdapter
@@ -374,23 +375,27 @@ class ModelPlacementTool(ToolBase):
         self._endpoint_acquired_this_interaction = True
         return True
 
+    @staticmethod
+    def _draft_wire_connection_id(event: Any) -> str | None:
+        """Return only an exact DraftNetwork Simple Wire hit identity."""
+        hit = getattr(event, "presentation_hit", None)
+        if hit is None and isinstance(event, Mapping):
+            hit = event.get("presentation_hit", event.get("hit_target"))
+        if hit is None or getattr(hit, "kind", None) != CanvasHitKind.SIMPLE_WIRE_SEGMENT:
+            return None
+        connection_id = getattr(hit, "draft_connection_id", None)
+        if not isinstance(connection_id, str) or not connection_id.strip():
+            return None
+        return connection_id.strip()
+
     def _try_begin_wire_insertion(self, event: Any, draft: CreationDraft) -> bool:
         # Electrical insertion is a distinct gesture. A nearby wire is only a
         # candidate; Shift explicitly authorizes the insertion intent.
         if not bool(getattr(event, "insertion_intent", False)):
             return False
         is_branch_replacement = str(draft.equipment_type).strip().lower() in {"line", "cable"}
-        hit = getattr(event, "presentation_hit", None)
-        if hit is None and isinstance(event, Mapping):
-            hit = event.get("presentation_hit", event.get("hit_target"))
-        connection_id = getattr(hit, "draft_connection_id", None) if hit is not None else None
-        hit_kind = getattr(hit, "kind", None) if hit is not None else None
-        hit_kind = getattr(hit_kind, "value", hit_kind)
-        if is_branch_replacement and (
-            str(hit_kind).strip().lower() not in {"simple_wire_segment", "simple-wire-segment"}
-            or not isinstance(connection_id, str)
-            or not connection_id.strip()
-        ):
+        connection_id = self._draft_wire_connection_id(event) if is_branch_replacement else None
+        if is_branch_replacement and connection_id is None:
             self._report_feedback(
                 "BRANCH_REPLACEMENT_REJECTED: Shift Line/Cable placement requires a hit on one Draft Simple Wire."
             )
