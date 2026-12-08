@@ -12439,3 +12439,27 @@ Verification boundary:
 - No tests, imports, verify_startup.py, CI or Qt runtime were executed.
 - Local Windows startup and shutdown acceptance remain pending.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Complete Application background executor shutdown
+Date: 2026-12-08
+Repository: SubhenduMishra29/GridForge
+
+Correction:
+- Added Application.shutdown() as the single owner-level teardown entry point.
+- It shuts down the StudyService scheduler and the separate single-worker
+  DraftNetwork commit executor; the executor is released even if study
+  scheduler shutdown raises.
+- Normal application exit and partial-startup cleanup now call Application.shutdown()
+  instead of shutting down only study scheduling.
+- Failed recovery composition now calls the public Application shutdown
+  contract, releasing both background execution resources instead of reaching
+  into the private commit executor directly.
+
+Verification boundary:
+- Source changes and call-site reconciliation only.
+- No tests, imports, startup verifier, CI or Qt runtime were executed.
+- Runtime behavior for in-flight commit shutdown and local Windows acceptance
+  remains pending.
+======================================================================
