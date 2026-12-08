@@ -526,3 +526,49 @@ def test_three_way_merge_merges_sld_connections_and_annotations_by_identity():
     assert {item["block_id"] for item in merged_doc["annotation_blocks"]} == {
         "ANN-1", "ANN-2"
     }
+
+
+def test_merge_preview_exposes_conflicting_sld_node_and_connection_identities():
+    ancestor_doc = _sld_document(
+        "SUB-1",
+        [_sld_node("BUS-1"), _sld_node("CB-1")],
+        [{
+            "connection_id": "WIRE-1",
+            "source_node_id": "BUS-1",
+            "target_node_id": "CB-1",
+            "properties": {"route": "base"},
+        }],
+    )
+    baseline_doc = {
+        **ancestor_doc,
+        "model": {
+            **ancestor_doc["model"],
+            "nodes": [_sld_node("BUS-1", x=10.0), _sld_node("CB-1")],
+            "connections": [{
+                "connection_id": "WIRE-1",
+                "source_node_id": "BUS-1",
+                "target_node_id": "CB-1",
+                "properties": {"route": "baseline"},
+            }],
+        },
+    }
+    incoming_doc = {
+        **ancestor_doc,
+        "model": {
+            **ancestor_doc["model"],
+            "nodes": [_sld_node("BUS-1", x=20.0), _sld_node("CB-1")],
+            "connections": [{
+                "connection_id": "WIRE-1",
+                "source_node_id": "BUS-1",
+                "target_node_id": "CB-1",
+                "properties": {"route": "incoming"},
+            }],
+        },
+    }
+    preview = ProjectMergeComparison.compare(
+        _snapshot(extra={"presentations": {"documents": [ancestor_doc]}}),
+        _snapshot(extra={"presentations": {"documents": [baseline_doc]}}),
+        _snapshot(extra={"presentations": {"documents": [incoming_doc]}}),
+    )
+
+    assert preview.sld_conflict_entity_ids == frozenset({"BUS-1", "WIRE-1"})
