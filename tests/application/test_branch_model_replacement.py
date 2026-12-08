@@ -157,3 +157,34 @@ def test_cable_to_line_replacement_allows_explicit_rate_override():
 
     assert isinstance(result.value, Line)
     assert result.value.rate_mva == 9.0
+
+
+@pytest.mark.parametrize(
+    "parameters, message",
+    [
+        (
+            {"length_km": 0.0, "r1_ohm_per_km": 0.1, "x1_ohm_per_km": 0.2},
+            "length_km must be greater than zero",
+        ),
+        (
+            {"length_km": 1.0, "r1_ohm_per_km": 0.0, "x1_ohm_per_km": 0.0},
+            "impedance cannot be zero",
+        ),
+    ],
+)
+def test_line_to_cable_replacement_rejects_nonphysical_cable_values(parameters, message):
+    network, source, target = _network_with_buses()
+    original = Line(
+        id="BR-7", endpoint_from=source, endpoint_to=target,
+        resistance_ohm=0.12, reactance_ohm=0.24,
+    )
+    network.add_line(original)
+
+    with pytest.raises(ValueError, match=message):
+        ModelService(network).replace_branch_model(
+            branch_id="BR-7", expected_type="line", replacement_type="cable",
+            endpoint_from=source, endpoint_to=target,
+            parameters=parameters, transaction=Transaction(),
+        )
+
+    assert network.get_by_identity("BR-7") is original
