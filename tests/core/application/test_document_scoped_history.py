@@ -8,6 +8,8 @@ import pytest
 from core.application.application import Application
 from core.application.command import Command
 from core.application.command_manager import CommandManager
+from core.application.draft.collection import DraftNetworkCollection
+from core.application.draft.network import DraftNetwork
 from core.application.results import ApplicationResult
 from core.application.history import CommandHistory
 
@@ -299,5 +301,92 @@ def test_draft_history_events_identify_the_owning_sld_document():
     )
 
     assert len(published) == 1
-    assert published[0].metadata["document_id"] == "document-A"
-    assert published[0].metadata["operation"] == "undo"
+    assert published[0].payload["document_id"] == "document-A"
+    assert published[0].payload["operation"] == "undo"
+
+
+
+def test_application_can_read_inactive_document_draft_without_switching_tabs():
+    from threading import RLock
+
+    application = object.__new__(Application)
+    application._execution_lock = RLock()
+    application._project_lifecycle = SimpleNamespace(
+        context=SimpleNamespace(project_id="project-1"),
+        activation_generation=3,
+        presentation=SimpleNamespace(document_id="document-B"),
+    )
+    collection = DraftNetworkCollection("project-1", 3)
+    collection.set("document-A", DraftNetwork.empty("project-1", 3))
+    collection.set("document-B", DraftNetwork.empty("project-1", 3))
+    application._draft_network_collection = collection
+    application._draft_network = None
+
+    snapshot = application.read_draft_network(document_id="document-A")
+
+    assert snapshot is not None
+    assert application.presentation.document_id == "document-B"
+
+
+def test_draft_projection_caches_inactive_document_without_replacing_active_snapshot():
+    from ui.canvas.draft_sld_projection import DraftSLDProjection
+
+    class FakeApplication:
+        presentation = SimpleNamespace(document_id="document-B")
+
+        def read_draft_network(self, document_id=None):
+            target = document_id or self.presentation.document_id
+            return {
+                "equipment": [{
+                    "draft_id": f"{target}-equipment",
+                    "equipment_type": "bus",
+                    "placement": (1.0, 2.0),
+                    "presentation": {},
+                    "terminal_contract": (),
+                }],
+                "connections": [],
+            }
+
+    projection = DraftSLDProjection(application=FakeApplication())
+    active = projection.activate_document("document-B")
+    inactive = projection.project(document_id="document-A")
+
+    assert active.nodes[0].draft_id == "document-B-equipment"
+    assert inactive.nodes[0].draft_id == "document-A-equipment"
+    assert projection.snapshot.nodes[0].draft_id == "document-B-equipment"
+
+    projection.activate_document("document-A")
+    assert projection.snapshot.nodes[0].draft_id == "document-A-equipment"
+
+
+def test_inactive_draft_changed_event_updates_cache_without_changing_active_projection():
+    from core.application.events import DraftChanged
+    from ui.canvas.draft_sld_projection import DraftSLDProjection
+
+    class FakeApplication:
+        presentation = SimpleNamespace(document_id="document-B")
+
+        def read_draft_network(self, document_id=None):
+            target = document_id or self.presentation.document_id
+            return {
+                "equipment": [{
+                    "draft_id": f"{target}-updated",
+                    "equipment_type": "bus",
+                    "placement": (1.0, 2.0),
+                    "presentation": {},
+                    "terminal_contract": (),
+                }],
+                "connections": [],
+            }
+
+    projection = DraftSLDProjection(application=FakeApplication())
+    projection.activate_document("document-B")
+    event = DraftChanged(
+        operation="undo",
+        metadata={"document_id": "document-A"},
+    )
+
+    projection.refresh(event)
+
+    assert projection.snapshot.nodes[0].draft_id == "document-B-updated"
+    assert projection.snapshot_for_document("document-A").nodes[0].draft_id == "document-A-updated"
