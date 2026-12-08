@@ -13060,8 +13060,10 @@ Correction:
   endpoints to expose the same explicit A/B/C/N conductor-role set.
 - Breaker insertion passes an explicit per-pole state mapping through
   ElectricalInsertionService -> CreateBreakerCommand -> ModelCommandHandlers
-  -> SwitchingModelService -> Breaker. Missing mappings are initialized from
-  the engineer's requested initial closed state for each resolved pole.
+  -> SwitchingModelService -> Breaker. Missing mappings initialize each
+  resolved physical pole as available/closed-capable; the global Breaker.closed
+  value independently preserves the engineer's requested initial operating
+  state.
 - Disconnector insertion passes the same resolved physical conductor-role set
   through CreateDisconnectorCommand and SwitchingModelService into the Core
   Disconnector construction contract.
