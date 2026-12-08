@@ -13426,3 +13426,19 @@ Verification boundary:
   overlapping-wire scenarios, insertion rollback, group undo/redo and GUI
   feedback were not run. #884 remains open pending GUI acceptance.
 ======================================================================
+
+======================================================================
+
+GridForge V2 — Engineer-facing Simple Wire to Line/Cable branch replacement
+Date: 2026-12-08
+Issue: #1491
+Branch: reconcile/1491-current-main-20261208
+
+- Reconciles the selected DraftNetwork Simple Wire replacement workflow onto current main.
+- Adds an immutable document-scoped Application command and atomic DraftNetwork handler to replace one Simple Wire with one Line/Cable DraftEquipment object and exactly two directed terminal leads.
+- Fences the captured document, DraftNetwork snapshot/revision and complete authoring graph; validates canonical creation parameters, FROM/TO terminal contract, endpoint direction, lead identities, route and layer metadata, and the complete candidate graph before mutation.
+- Uses one rollback/undo inverse for the original wire, equipment and both leads. Core remains unchanged until Commit Network.
+- Adds BranchReplacementTool with exact selected DraftNetwork connection identity, endpoint semantic validation, route geometry checks, preview and explicit PT/CVT-settings rejection.
+- Adds a selected-wire contextual Replace Wire action, canonical Line/Cable parameter dialog and default ToolManager factory registration.
+- Application publishes DraftChanged for execute/undo/redo so the existing draft projection refresh path runs. Commit Network retains DraftEquipment layer identity in committed SLD projection (already present on current main).
+- Static source reconciliation only. Tests, imports, Qt interaction, route splitting, rollback, undo/redo, Core commit, save/reopen and electrical-study acceptance remain pending.
