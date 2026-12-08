@@ -51,6 +51,7 @@ from .acquisition_profile_serializer import (
 from core.model.temperature_instrument import TemperatureInstrumentInventory
 from core.model.instrument_wiring import InstrumentationWiringInventory
 from .migration import ProjectPersistenceMigration, ProjectMigrationError, SLDMigrationError, validate_canonical_sld
+from .project_history import ProjectHistoryRecord
 from .project_package import (
     MANIFEST_NAME,
     PACKAGE_VERSION,
@@ -85,6 +86,7 @@ class LoadedProject:
     temperature_instruments: TemperatureInstrumentInventory = TemperatureInstrumentInventory()
     configuration_reviews: tuple[ConfigurationReviewRecord, ...] = ()
     acquisition_profiles: tuple[Mapping[str, Any], ...] = ()
+    project_history: ProjectHistoryRecord | None = None
 
 
 def _reject_duplicate_json_object_members(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -131,8 +133,17 @@ class ProjectPersistenceService:
 
         raw_project = self._read_json(project_path(package))
         try:
+            raw_history_data = raw_project.get("history")
+            project_history = (
+                ProjectHistoryRecord.from_dict(raw_history_data)
+                if raw_history_data is not None else None
+            )
+            if project_history is not None:
+                project_history.verify_snapshot(raw_project)
             project = self._migration.migrate_project(raw_project)
             self._validate_canonical_project_data(project)
+            if project_history is not None:
+                project_history.verify_snapshot(project)
         except (ProjectMigrationError, SLDMigrationError, TypeError, ValueError) as exc:
             raise ProjectPersistenceError(f"Project migration/validation failed: {exc}") from exc
 
@@ -283,6 +294,7 @@ class ProjectPersistenceService:
             temperature_instruments=temperature_instruments,
             configuration_reviews=configuration_reviews,
             acquisition_profiles=tuple(dict(item) for item in acquisition_profile_data["profiles"]),
+            project_history=project_history,
         )
 
     def save(self, context: ProjectContext, network: Network,
@@ -301,7 +313,8 @@ class ProjectPersistenceService:
              instrumentation_wiring: InstrumentationWiringInventory | None = None,
              temperature_instruments: TemperatureInstrumentInventory | None = None,
              configuration_reviews: Sequence[ConfigurationReviewRecord] = (),
-             acquisition_profiles: Sequence[Mapping[str, Any]] = ()) -> None:
+             acquisition_profiles: Sequence[Mapping[str, Any]] = (),
+             project_history: ProjectHistoryRecord | None = None) -> None:
         if path is None:
             path = presentation
             presentation = None
@@ -398,6 +411,44 @@ class ProjectPersistenceService:
             raise ProjectPersistenceError(f"Invalid acquisition profiles: {exc}") from exc
 
         target = normalize_package_path(path)
+        if project_history is not None:
+            if not isinstance(project_history, ProjectHistoryRecord):
+                raise TypeError("project_history must be ProjectHistoryRecord or None.")
+            if project_history.project_id != context.project_id:
+                raise ProjectPersistenceError("Project history identity does not match the project being saved.")
+
+        previous_history: ProjectHistoryRecord | None = None
+        if target.is_dir() and project_path(target).is_file():
+            try:
+                previous_raw = self._read_json(project_path(target))
+                previous_history_data = previous_raw.get("history")
+                if previous_history_data is not None:
+                    previous_history = ProjectHistoryRecord.from_dict(previous_history_data)
+                    previous_history.verify_snapshot(previous_raw)
+                previous_project = previous_raw.get("project")
+                previous_project_id = (
+                    previous_project.get("project_id")
+                    if isinstance(previous_project, Mapping) else None
+                )
+                if previous_project_id != context.project_id:
+                    raise ProjectPersistenceError(
+                        "Refusing to replace a package belonging to a different project identity."
+                    )
+                if project_history is not None and previous_history != project_history:
+                    raise ProjectPersistenceError(
+                        "Project history changed since it was loaded; refusing a stale save."
+                    )
+            except (TypeError, ValueError, KeyError) as exc:
+                raise ProjectPersistenceError(
+                    f"Existing project history cannot be verified before save: {exc}"
+                ) from exc
+        elif project_history is not None:
+            # Saving a loaded project to a new path preserves its ancestry.
+            previous_history = project_history
+
+        parent_revision_ids = (
+            (previous_history.revision_id,) if previous_history is not None else ()
+        )
         parent = target.parent
         parent.mkdir(parents=True, exist_ok=True)
         try:
@@ -485,6 +536,8 @@ class ProjectPersistenceService:
         if control_signal_mapping is not None:
             project["control_signal_mapping"] = control_signal_mapping.to_dict()
         project["draft_networks"] = canonical_draft_collection.to_dict()
+        history_record = ProjectHistoryRecord.create(project, parent_revision_ids)
+        project["history"] = history_record.to_dict()
 
         manifest = {"format": "GridForgeProject", "package_version": PACKAGE_VERSION}
         temp_dir = Path(tempfile.mkdtemp(prefix=f".{target.name}.", dir=parent))
@@ -826,7 +879,7 @@ class ProjectPersistenceService:
             "schema", "project", "network", "presentations", "dynamic_models",
             "measurement", "control", "control_signal_mapping", "protection", "protection_presentation",
             "draft_network", "draft_networks", "study_cases", "instrumentation_wiring", "temperature_instruments",
-            "configuration_reviews", "acquisition_profiles",
+            "configuration_reviews", "acquisition_profiles", "history",
         }
         unknown = sorted(set(project) - allowed)
         if unknown:
@@ -844,6 +897,13 @@ class ProjectPersistenceService:
                 raise ProjectPersistenceError(
                     f"Invalid canonical configuration review record at index {index}: {exc}"
                 ) from exc
+
+        history_data = project.get("history")
+        if history_data is not None:
+            try:
+                ProjectHistoryRecord.from_dict(history_data).verify_snapshot(project)
+            except (TypeError, ValueError, KeyError) as exc:
+                raise ProjectPersistenceError(f"Invalid canonical project history: {exc}") from exc
 
         if project.get("schema") != PROJECT_SCHEMA_VERSION:
             raise ProjectPersistenceError(
