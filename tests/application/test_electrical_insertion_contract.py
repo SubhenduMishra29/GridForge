@@ -419,3 +419,38 @@ def test_switching_creation_commands_carry_explicit_physical_pole_construction()
     }
     assert isinstance(disconnector, CreateDisconnectorCommand)
     assert disconnector.payload["phase_domain_conductor_roles"] == ("A", "B", "C")
+
+
+
+@pytest.mark.parametrize("closed", (True, False))
+def test_breaker_insertion_derives_each_pole_state_from_initial_closed_state(closed):
+    parameters = ElectricalInsertionService._apply_switching_conductor_construction(
+        equipment_type="breaker",
+        parameters={"closed": closed},
+        conductor_roles=("A", "B", "C"),
+    )
+
+    assert parameters["phase_domain_pole_states"] == {
+        "A": closed, "B": closed, "C": closed
+    }
+
+
+def test_disconnector_insertion_derives_physical_conductor_roles():
+    parameters = ElectricalInsertionService._apply_switching_conductor_construction(
+        equipment_type="disconnector",
+        parameters={"closed": False},
+        conductor_roles=("A", "B", "N"),
+    )
+
+    assert parameters["phase_domain_conductor_roles"] == ("A", "B", "N")
+
+
+def test_switching_insertion_rejects_explicit_pole_map_that_does_not_match_wire():
+    with pytest.raises(ValidationError) as error:
+        ElectricalInsertionService._apply_switching_conductor_construction(
+            equipment_type="breaker",
+            parameters={"phase_domain_pole_states": {"A": True, "B": True}},
+            conductor_roles=("A", "B", "C"),
+        )
+
+    assert error.value.code == "INSERTION_PHASE_DOMAIN_POLE_MAPPING_MISMATCH"
