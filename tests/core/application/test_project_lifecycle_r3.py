@@ -8,6 +8,7 @@ from core.application.commands.sld_commands import SetSLDNodePositionCommand
 from core.application.services.sld_service import SLDService
 from core.model.bus import Bus
 from core.network import Network
+from core.persistence.project_persistence import ProjectPersistenceService
 from ui.sld.sld_document import SLDDocument
 
 
@@ -76,6 +77,9 @@ def test_save_open_restores_sld_and_reopens_clean(tmp_path):
     path = tmp_path / "lifecycle.gridforge"
     application.save_project_as(str(path))
     assert application.is_dirty is False
+    first_history = ProjectPersistenceService().load(path).project_history
+    assert first_history is not None
+    assert first_history.parent_revision_ids == ()
 
     result = application.execute(SetSLDNodePositionCommand(node_id="SLD-NODE-001", x=777.0, y=888.0))
     assert result.success is True
@@ -83,6 +87,9 @@ def test_save_open_restores_sld_and_reopens_clean(tmp_path):
 
     application.save_project()
     assert application.is_dirty is False
+    second_history = ProjectPersistenceService().load(path).project_history
+    assert second_history is not None
+    assert second_history.parent_revision_ids == (first_history.revision_id,)
     application.close_project()
     assert application.project_lifecycle.has_project is False
 
