@@ -13860,3 +13860,5 @@ Boundaries:
 - Strengthened activation integrity: lifecycle rebuilds the revision DAG from the active persisted archive, recomputes the selected-head comparison and explicit conflict decisions, and rejects a candidate whose merge base or resolved payload differs. This prevents forged/stale external graphs from being used to activate a merge under valid-looking revision IDs.
 
 - Updated the detached-candidate validation regression fixture to construct two real archive branches and resolve through ProjectMergeRevisionGraph; a raw snapshot-only preview is intentionally insufficient for validation.
+
+- Hardened the post-activation dirty-state boundary: the detached candidate's topology revision is validated before lifecycle activation and passed into revision reconciliation. A missing/invalid topology counter can no longer cause the Application transition to fail only after the merged project has already become active.
