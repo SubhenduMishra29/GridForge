@@ -435,7 +435,7 @@ class ProjectMergeComparison:
             return _thaw(baseline) if _exists(baseline) else _MISSING
         if _json_equal(baseline, incoming):
             cls._record_change(path, ancestor, baseline, incoming, changes)
-            return deepcopy(baseline) if _exists(baseline) else _MISSING
+            return _thaw(baseline) if _exists(baseline) else _MISSING
 
         if ancestor is _MISSING:
             kind = ProjectMergeConflictKind.ADD_ADD
