@@ -863,7 +863,7 @@ class _ProjectSchema11To12(ProjectMigration):
         result = deepcopy(dict(data))
         if result.get("schema") != self.source_schema:
             raise ProjectMigrationError("Project schema 11-to-12 received a non-schema-11 payload.")
-        if "history" in result:
+        if "history" in result or "history_archive" in result:
             raise ProjectMigrationError(
                 "Project schema 11 cannot contain schema-12 history metadata."
             )
