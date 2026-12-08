@@ -1444,6 +1444,8 @@ def _build_application_impl(
         "delete": _delete_selection,
         "undo": controller.undo,
         "redo": controller.redo,
+        "undo_project": controller.undo_project,
+        "redo_project": controller.redo_project,
         "sld_select": lambda: controller.set_tool("select", cancel_active_creation=True),
         "sld_move": _activate_select_for_editing,
         "sld_wire": lambda: controller.set_tool("wire", cancel_active_creation=True),
@@ -1514,6 +1516,7 @@ def _build_application_impl(
     # Existing surface IDs are compatibility aliases only.
     for alias, canonical in {
         "edit.undo": "undo", "edit.redo": "redo",
+        "edit.undo_project": "undo_project", "edit.redo_project": "redo_project",
         "edit.delete_selection": "delete", "edit.copy": "copy", "edit.paste": "paste",
         "view.zoom_in": "zoom_in", "view.zoom_out": "zoom_out",
         "view.fit": "fit_view", "view.pan": "pan",
@@ -1586,6 +1589,10 @@ def _build_application_impl(
             return project_active and bool(getattr(controller, "can_undo", lambda: False)())
         if action_id in {"redo", "edit.redo"}:
             return project_active and bool(getattr(controller, "can_redo", lambda: False)())
+        if action_id in {"undo_project", "edit.undo_project"}:
+            return project_active and bool(getattr(controller, "can_undo_project", lambda: False)())
+        if action_id in {"redo_project", "edit.redo_project"}:
+            return project_active and bool(getattr(controller, "can_redo_project", lambda: False)())
         if action_id == "network.commit_draft":
             if not project_active or discipline != "sld":
                 return False
