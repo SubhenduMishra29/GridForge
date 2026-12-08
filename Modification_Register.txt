@@ -13464,3 +13464,23 @@ Verification boundary:
 - Source fetch-back and static reconciliation only. No tests, imports, CI, Qt interaction, route-splitting execution, transaction failure injection, undo/redo execution, Commit Network, save/reopen or electrical-study acceptance performed.
 - Issue #1491 remains open pending the full engineer journey and runtime acceptance.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Shift-palette Line/Cable insertion identity reconciliation
+Date: 2026-12-08
+Issue: #1491
+Branch: reconcile/1491-current-main-20261208
+
+Completed the separate Shift-palette gesture delta audited from stale PR #1494, while retaining the same atomic branch-replacement transaction:
+- ModelPlacementTool now requires a semantic SIMPLE_WIRE_SEGMENT hit carrying a non-empty DraftNetwork connection_id before Line/Cable Shift insertion can start.
+- The captured Draft connection ID is passed unchanged through ToolManager to BranchReplacementTool; no nearest-wire substitution, Core connection fallback, or geometry-only target selection is permitted.
+- ToolManager routes only Line/Cable to branch-replacement and preserves the ElectricalInsertionTool call contract for breakers and other series/shunt insertion equipment.
+- Invalid hit, missing ToolManager, unavailable branch tool, or rejected interaction produces explicit feedback and consumes the Shift insertion gesture rather than silently falling back to ordinary Line/Cable placement.
+- Adds the BR tool glyph and regression source for exact hit identity, Line/Cable routing, missing-identity rejection and preservation of breaker insertion routing.
+- The runtime engineering smoke already supplies the required captured document_id to CommitNetworkCommand on current main; no duplicate patch was necessary.
+
+The Shift-palette path and contextual selected-wire action now converge on the same BranchReplacementTool and exact-ID fence. PR #1494's remaining unique interaction delta has therefore been transplanted; the old PR is superseded by current-main PR #1627.
+
+Verification remains source-level only. Tests/imports/CI, Qt gesture execution, transaction failure injection, undo/redo, Commit Network, save/reopen and electrical-study acceptance are still outstanding. Issue #1491 remains open.
+======================================================================
