@@ -13327,3 +13327,32 @@ Verification boundary:
   chart rendering, save/reopen and engineering TCC validation were not run.
 - #868 remains open pending regression execution and local GUI acceptance.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Preserve palette insertion interaction after transaction rejection
+Date: 2026-12-08
+Issue: #878
+
+Correction:
+- GraphicsView.dropEvent now distinguishes a failed insertion from a failed
+  ordinary palette placement. When the ElectricalInsertionTool has started,
+  an invalid release target or failed command ends only Qt's one-shot palette
+  drag bookkeeping; it does not cancel the active insertion interaction.
+- The preview remains owned by ElectricalInsertionTool and normal pointer
+  movement can reposition it for another release attempt. Escape remains the
+  explicit cancellation path. Ordinary non-insertion palette drops retain
+  their existing restore/cancel behavior.
+- ElectricalInsertionTool catches structured ApplicationError failures from
+  Application.execute after CommandManager rollback, restores the attempted
+  wire target preview and reports the structured cause. Non-success results
+  follow the same recoverable path.
+- Added focused regression source for retained insertion interaction and
+  structured transaction-error preview recovery.
+
+Verification boundary:
+- Static source and branch fetch-back only. Tests, imports, CI, Qt drag/drop,
+  transaction rollback runtime, retry on adjacent segment, Escape cancellation,
+  undo/redo and save/reopen were not run. #878 remains open pending GUI
+  acceptance of the full retry lifecycle.
+======================================================================

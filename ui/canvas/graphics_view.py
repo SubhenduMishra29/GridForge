@@ -1001,6 +1001,14 @@ class GraphicsView(QGraphicsView):
         except (KeyError, TypeError, ValueError, RuntimeError):
             return False
 
+    def _retain_failed_palette_insertion(self, message: str | None = None) -> None:
+        """End Qt's one-shot palette drag but retain the active insertion interaction."""
+        self._finish_palette_drag(restore_previous_tool=False)
+        if message:
+            callback = getattr(self.controller, "show_status_message", None)
+            if callable(callback):
+                callback(message)
+
     def _finish_palette_drag(self, *, restore_previous_tool: bool) -> None:
         previous_tool_id = self._palette_drag_previous_tool_id
         try:
@@ -1101,7 +1109,12 @@ class GraphicsView(QGraphicsView):
                 self._palette_drag_insertion_started = True
             semantic = self._adapt_palette_event(event)
             if semantic is None or not self._palette_drag_insertion_started:
-                self._finish_palette_drag(restore_previous_tool=True)
+                if self._palette_drag_insertion_started:
+                    self._retain_failed_palette_insertion(
+                        "Insertion target could not be resolved. The insertion preview is retained; move to another wire segment to retry or press Esc to cancel."
+                    )
+                else:
+                    self._finish_palette_drag(restore_previous_tool=True)
                 event.ignore()
                 return
             hit = semantic.hit_target
@@ -1116,7 +1129,9 @@ class GraphicsView(QGraphicsView):
                 and hit_connection_id
                 and str(candidate.get("connection_id", "")) != str(hit_connection_id)
             ):
-                self._finish_palette_drag(restore_previous_tool=True)
+                self._retain_failed_palette_insertion(
+                    "The release target is no longer the wire selected for insertion. Preview retained; move to an eligible segment and retry or press Esc to cancel."
+                )
                 event.ignore()
                 return
             handled = self.interaction_manager.mouse_release(semantic)
@@ -1131,6 +1146,12 @@ class GraphicsView(QGraphicsView):
         if handled:
             self._finish_palette_drag(restore_previous_tool=False)
             event.acceptProposedAction()
+        elif self._palette_drag_insertion_started:
+            # Qt's palette drag is one-shot, but the ElectricalInsertionTool
+            # interaction must remain active after a rolled-back command so
+            # the engineer can move the preview and retry without re-dragging.
+            self._retain_failed_palette_insertion()
+            event.ignore()
         else:
             self._finish_palette_drag(restore_previous_tool=True)
             event.ignore()

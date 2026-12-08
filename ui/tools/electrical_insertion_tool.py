@@ -10,6 +10,7 @@ import math
 from typing import Any, Mapping
 from uuid import uuid4
 
+from core.application.errors import ApplicationError
 from core.application.commands.insertion_commands import (
     AttachVoltageInstrumentShuntCommand,
     InsertEquipmentIntoConnectionCommand,
@@ -147,6 +148,9 @@ class ElectricalInsertionTool(ToolBase):
         target = self._resolve_target(event)
         if target is None:
             self._clear_target()
+            self._report_feedback(
+                "No eligible wire segment at the release point. Move to another segment to retry or press Esc to cancel."
+            )
             return False
         anchors = self._terminal_anchors()
         required_roles = INSERTION_CONTRACTS[self._equipment_type].terminal_mapping
@@ -169,9 +173,38 @@ class ElectricalInsertionTool(ToolBase):
             terminal_anchors=anchors,
             route_geometry=target["route_geometry"],
         )
-        result = self.execute_command(command)
+        try:
+            result = self.execute_command(command)
+        except ApplicationError as exc:
+            # CommandManager rolls back before surfacing a structured
+            # Application error. Keep the insertion intent and preview.
+            self._set_target(target)
+            detail = str(getattr(exc, "message", "") or exc)
+            self._report_feedback(
+                f"Electrical insertion was not committed; preview retained: {detail}"
+            )
+            return False
+        except RuntimeError as exc:
+            # Application.execute also uses RuntimeError for its pre-command
+            # save/commit gate. Do not swallow unrelated post-commit/runtime
+            # failures because those may follow a successful Core commit.
+            detail = str(exc)
+            if not detail.startswith((
+                "Another DraftNetwork commit is in progress",
+                "Project persistence is in progress",
+            )):
+                raise
+            self._set_target(target)
+            self._report_feedback(
+                f"Electrical insertion is temporarily blocked; preview retained: {detail}"
+            )
+            return False
         if not getattr(result, "success", False):
-            self._report_feedback(getattr(result, "message", "Electrical insertion failed."))
+            self._set_target(target)
+            detail = getattr(result, "message", "Electrical insertion failed.")
+            self._report_feedback(
+                f"Electrical insertion was not committed; preview retained: {detail}"
+            )
             return False
         equipment_id = str(result.metadata.get("equipment_id"))
         self.get_selection_manager().select_single(equipment_id)
