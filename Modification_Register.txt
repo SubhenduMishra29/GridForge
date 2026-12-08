@@ -13526,3 +13526,41 @@ Boundaries:
 - No tests, imports, CI, persistence round-trip, or runtime merge simulation
   were executed in this pass. #835 remains open.
 ======================================================================
+
+======================================================================
+GridForge V2 — Canonical project history metadata contract
+Date: 2026-12-08
+Issue: #835
+
+Correction:
+- Added core/persistence/project_history.py with an immutable
+  ProjectHistoryRecord for project identity, content-addressed revision ID,
+  parent revision IDs, history schema, and canonical snapshot SHA-256.
+- Canonical snapshot hashing sorts object keys, preserves array order, excludes
+  only the top-level history member, rejects non-string object keys, rejects
+  non-JSON values and non-finite floats, and uses UTF-8 canonical JSON bytes.
+- Revision IDs are deterministic SHA-256 values over the project ID, history
+  schema, exact parent revision IDs, and canonical snapshot digest.
+- Added strict parsing/serialization and verification. Verification rejects
+  project identity mismatch, changed snapshot content, or revision IDs that do
+  not match the snapshot digest and parent references.
+- The history record is designed as an optional top-level project.json member.
+  It does not add a ZIP member and does not change manifest.json.
+- Exported the contract through core.persistence.
+- Added regression source for round-trip verification, parent-sensitive
+  revision identity, object-key ordering, tampering, malformed fields,
+  non-finite/non-JSON values, non-string keys, duplicate parents and self-parent.
+
+Boundaries:
+- This is the persistence-owned metadata contract only. ProjectPersistenceService
+  load/save, canonical schema validation, schema migration, and LoadedProject
+  have not yet been wired to read/write this member.
+- No project schema version bump was made; integration must add a deterministic
+  migration and preserve backward compatibility before any history member is
+  written to project.json.
+- Historical snapshot bytes and complete ancestry still require a repository/
+  history adapter. The record supplies a verifiable content reference and
+  parent IDs; it does not embed the full revision DAG or duplicate snapshots.
+- No tests, imports, CI, package round-trip, or runtime merge simulation were
+  executed in this pass. #835 remains open.
+======================================================================
