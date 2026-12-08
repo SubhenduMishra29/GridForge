@@ -13347,8 +13347,6 @@ Correction:
   Application.execute after CommandManager rollback, restores the attempted
   wire target preview and reports the structured cause. Non-success results
   follow the same recoverable path.
-- PT/CVT shunt insertion also retains its two-endpoint preview when the
-  Application command rejects.
 - Added focused regression source for retained insertion interaction and
   structured transaction-error preview recovery.
 
