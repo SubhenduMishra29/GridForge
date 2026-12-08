@@ -473,6 +473,10 @@ class CommandManager:
         self._require_healthy()
         self._validate_command(command)
 
+        # Resolve immutable history ownership before invoking the handler.
+        # A stale/missing document identity must fail before Core mutation,
+        # never after Transaction.commit().
+        history_scope = self._history_scope(command)
         handler = self._resolve_handler(command)
 
         transaction = Transaction()
@@ -603,7 +607,7 @@ class CommandManager:
                 result=result,
                 undo_journal=undo_journal,
                 clear_redo=clear_redo,
-                history_scope=self._history_scope(command),
+                history_scope=history_scope,
             )
 
         except BaseException as exc:
