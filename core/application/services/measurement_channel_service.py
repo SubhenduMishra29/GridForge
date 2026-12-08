@@ -191,8 +191,9 @@ class MeasurementChannelService:
         """Reject wiring edits that orphan an active PT/CVT voltage channel."""
         if not hasattr(inventory, "voltage_transformer_secondary_circuits"):
             raise TypeError("inventory must expose PT/CVT secondary circuits.")
-        circuit_keys = {
-            (
+        circuit_counts: dict[tuple[Any, ...], int] = {}
+        for item in inventory.voltage_transformer_secondary_circuits:
+            key = (
                 item.transformer_id,
                 str(item.transformer_kind.value).upper(),
                 str(item.phase).strip().upper(),
@@ -202,8 +203,7 @@ class MeasurementChannelService:
                 ),
                 str(item.state.value).upper(),
             )
-            for item in inventory.voltage_transformer_secondary_circuits
-        }
+            circuit_counts[key] = circuit_counts.get(key, 0) + 1
         for channel in self._channels.values():
             if not self._is_voltage_instrument_channel(channel):
                 continue
@@ -218,10 +218,10 @@ class MeasurementChannelService:
                 ),
                 "IN_SERVICE",
             )
-            if key not in circuit_keys:
+            if circuit_counts.get(key, 0) != 1:
                 raise ValueError(
-                    f"Cannot remove, isolate or change PT/CVT secondary wiring while voltage channel "
-                    f"{channel.id!r} still depends on its in-service physical circuit."
+                    f"Cannot remove, duplicate, isolate or change PT/CVT secondary wiring while voltage channel "
+                    f"{channel.id!r} still depends on exactly one in-service physical circuit."
                 )
 
 
