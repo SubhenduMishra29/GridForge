@@ -185,6 +185,34 @@ def test_pt_conversion_is_pu_to_primary_voltage_to_secondary_voltage() -> None:
     assert value == pytest.approx(121.0)
 
 
+def test_pt_power_flow_voltage_respects_kv_channel_unit() -> None:
+    source = PT("PT-KV", primary_voltage_kv=11.0, secondary_voltage_v=110.0)
+    channel = _voltage_channel(source)
+    channel.unit = "kV"
+    context = PreparedMeasurementContext(
+        "PT-KV",
+        EndpointReference.terminal(
+            equipment_type=EquipmentType.PT,
+            equipment_id=source.id,
+            terminal_role="primary_a",
+        ),
+        "BUS-1",
+        None,
+        _power_flow_result(),
+    )
+
+    value = MeasurementGeneration().generate_voltage(
+        context,
+        source,
+        channel,
+        _prepared_power_flow(),
+        network=_voltage_network(source, "PT"),
+    )
+
+    assert value == pytest.approx(0.11)
+    assert channel.raw_value == pytest.approx(0.11)
+
+
 def test_cvt_uses_declared_voltage_ratio_not_a_pu_ratio_shortcut() -> None:
     source = CapacitiveVoltageTransformer(
         "CVT-1",
