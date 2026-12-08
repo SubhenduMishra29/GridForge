@@ -13426,3 +13426,19 @@ Verification boundary:
   overlapping-wire scenarios, insertion rollback, group undo/redo and GUI
   feedback were not run. #884 remains open pending GUI acceptance.
 ======================================================================
+
+======================================================================
+
+GridForge V2 — Transactional Line/Cable model replacement
+Date: 2026-12-08
+Issue: #1487 / focused Line-Cable replacement reconciliation
+Branch: reconcile/1487-current-main-20261208
+
+- Reconciles the Line/Cable model replacement path onto the current main baseline.
+- Preserves canonical branch identity, exact FROM/TO endpoint objects and service/name state.
+- Requires explicit target-model engineering parameters; no automatic R/X conversion is claimed.
+- Preserves physical conductor inventory when compatible; rejects mismatched Cable length/count unless the engineer explicitly clears the inventory.
+- Applies Core replacement and SLD semantic-kind reconciliation in the same Application transaction, with rollback entries for both aggregates.
+- Exposes the selected branch replacement form in the SLD Inspector and enforces declared minimum engineering values before dispatch.
+- Adds Core service regression source for identity, endpoint, rollback, engineering-contract and conductor-inventory behavior.
+- Static source reconciliation only. Tests, imports, application startup, Qt interaction, save/reopen and full undo/redo acceptance remain pending.
