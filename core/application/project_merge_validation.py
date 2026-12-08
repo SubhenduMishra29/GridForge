@@ -81,10 +81,6 @@ class ProjectMergeCandidateValidator:
             )
         if candidate.baseline_revision_id == candidate.incoming_revision_id:
             raise ProjectPersistenceError("A merge candidate must identify two distinct source heads.")
-        if candidate.merge_base_revision_id in {
-            candidate.baseline_revision_id, candidate.incoming_revision_id
-        }:
-            raise ProjectPersistenceError("Merge base must be an ancestor distinct from both selected heads.")
         snapshot = _thaw(candidate.candidate)
         if not isinstance(snapshot, dict):
             raise ProjectPersistenceError("Resolved merge candidate must be a canonical project object.")
