@@ -104,11 +104,11 @@ class GeneratorDynamicsPlugin(GridForgePlugin):
         )
 
         application = context.application
-        composition = services.get("generator_dynamics_composition")
+        composition = services.get("electrical_dynamics_composition")
         if composition is None:
             raise RuntimeError(
                 "Generator dynamics activation requires the Application-owned "
-                "'generator_dynamics_composition' service; no parallel service is created."
+                "'electrical_dynamics_composition' service; no parallel service is created."
             )
         register_extension = getattr(composition, "register_generator_extension", None)
         if not callable(register_extension):
