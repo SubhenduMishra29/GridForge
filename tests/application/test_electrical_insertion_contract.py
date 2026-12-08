@@ -392,7 +392,7 @@ def test_switching_creation_commands_carry_explicit_physical_pole_construction()
     from core.application.commands.breaker_commands import CreateBreakerCommand
     from core.application.commands.model_commands import CreateDisconnectorCommand
 
-    parent = SimpleNamespace(command_id=None, correlation_id=None)
+    parent = SimpleNamespace(command_id=None, correlation_id=None, causation_id=None)
     breaker = ElectricalInsertionService._creation_command(
         equipment_type="breaker",
         equipment_id="BRK-1",
@@ -477,3 +477,12 @@ def test_existing_breaker_insertion_preserves_pole_states_and_rejects_missing_co
         )
 
     assert error.value.code == "INSERTION_EXISTING_SWITCHING_CONSTRUCTION_MISMATCH"
+
+
+def test_switching_creation_validation_rejects_duplicate_normalized_pole_roles():
+    with pytest.raises(ValidationError):
+        ElectricalInsertionService._validate_creation_parameters(
+            equipment_type="breaker",
+            equipment_id="BRK-DUPLICATE",
+            parameters={"phase_domain_pole_states": {"A": True, "a": False}},
+        )
