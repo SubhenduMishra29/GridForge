@@ -13448,8 +13448,9 @@ Correction:
   remain explicit conflicts.
 - Produces an immutable candidate only when the comparison has no conflicts.
   No generic numeric blending or automatic engineering-value resolution exists.
-- Added regression source for independent equipment additions, same-property
-  conflicts, delete-vs-modify, unsupported arrays, project identity and schema.
+- Added regression source for independent equipment additions/deletions,
+  disjoint parameter edits, same-property conflicts, delete-vs-modify,
+  unsupported arrays, duplicate identities, project identity and schema.
 
 Boundaries:
 - This is the first read-only diff slice, not the complete merge sandbox.
