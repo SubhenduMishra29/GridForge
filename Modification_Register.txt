@@ -13491,3 +13491,43 @@ Verification boundary:
   compilation, CI, migration execution, persistence round-trip, runtime, GUI
   and numerical/engineering validation were not run.
 ======================================================================
+
+======================================================================
+GridForge V2 — Bridge physical source interfaces to MeasurementChannel restore
+Date: 2026-12-08
+Related: #1305 / #1203 / #1189; preceding physical inventory entry above.
+
+Correction:
+- Extended Core MeasurementChannel with immutable physical
+  MeasurementSourceReference, source installation identity and declared
+  engineering bounds. Electrical source_terminal/secondary_terminal references
+  remain mutually exclusive with physical source references.
+- Added Core MeasurementProvisioning.provision_physical_source_channel;
+  Application resolves the project source and installation before invoking it.
+- Extended MeasurementChannelService project activation to accept the
+  candidate ProjectInstrumentationCollection, validate it against the
+  candidate Network, resolve source/interface/installation identities,
+  reject duplicate installation-to-channel assignment, and restore physical
+  source channels as unavailable until authenticated samples arrive.
+- Serialized physical source_reference and source_installation_id alongside
+  the existing channel engineering contract; preserved CT/PT/CVT terminal
+  provisioning and PT complementary-secondary behavior.
+- Sample updates now enforce physical interface minimum/maximum bounds.
+- Candidate instrumentation is passed from the Application project transition
+  into MeasurementChannelService activation, keeping project replacement and
+  rollback boundaries aligned.
+
+Remaining boundary:
+- Physical source channel command CRUD is not yet exposed through the existing
+  create/update/delete command path.
+- MeasurementSourceTerminalReference is not yet bound to a carrier/cable
+  endpoint; physical output terminal → carrier → Signal → MeasurementChannel
+  continuity remains unresolved.
+- No automatic conversion of physical sensors into electrical Network
+  equipment or terminals is permitted.
+
+Verification boundary:
+- Static source inspection and GitHub fetch-back only; no tests, imports,
+  compilation, CI, migration execution, persistence round-trip, runtime, GUI
+  or engineering validation were run.
+======================================================================
