@@ -270,6 +270,7 @@ def test_bootstrap_resolves_bus_attachment_after_bus_and_symbol_transforms():
     from types import SimpleNamespace
 
     from ui.bootstrap.presentation_bootstrap import PresentationBootstrap
+    from ui.sld.bus_presentation import SLDBusPresentationDefinition
     from ui.sld.sld_model import SLDEndpoint, SLDEndpointKind
 
     bootstrap = SimpleNamespace()
