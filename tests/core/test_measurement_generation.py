@@ -493,8 +493,13 @@ def test_pt_cvt_power_flow_conversion_supports_kv_channel_units() -> None:
         context, source, channel, prepared, network=network
     )
 
-    assert value == pytest.approx(0.1)
-    assert channel.raw_value == pytest.approx(0.1)
+    index_a = prepared.input.index_of("BUS-1")
+    index_b = prepared.input.index_of("BUS-2")
+    phase_a = result.voltage_magnitudes[index_a] * np.exp(1j * result.voltage_angles[index_a]) * 11000.0 / np.sqrt(3.0)
+    phase_b = result.voltage_magnitudes[index_b] * np.exp(1j * result.voltage_angles[index_b]) * np.exp(-2j * np.pi / 3.0) * 11000.0 / np.sqrt(3.0)
+    expected_kv = abs(phase_a - phase_b) / source.voltage_ratio / 1000.0
+    assert value == pytest.approx(expected_kv)
+    assert channel.raw_value == pytest.approx(expected_kv)
 
 
 def test_pt_cvt_power_flow_conversion_rejects_mismatched_result_bus_order() -> None:
