@@ -14571,3 +14571,17 @@ Verification:
 - Source fetch-back and diff review only. No tests, imports, Qt runtime,
   application startup, GUI interaction, persistence round-trip or CI were run.
 ======================================================================
+
+
+GridForge V2 — Phase-domain conductor SLD overlay projection
+Date: 2026-12-09
+Issue: #937
+
+- Added a renderer-neutral phase-domain SLD projection DTO for committed physical-conductor graph nodes and segments.
+- Resolved equipment-terminal and Bus-conductor anchors only from canonical topology references and existing SLD equipment/Bus presentation identities.
+- Added deterministic, transient halo placement for unanchored earth/fault/intermediate nodes when the graph has at least one SLD anchor. These coordinates are presentation-only and are never written to Core or persistence.
+- Added fail-closed diagnostics when no graph anchor exists or a segment endpoint cannot be positioned.
+- Extended SLDCanvasSnapshot with a separate phase_domain_overlay field; conventional Simple Wire and instrumentation connection collections remain unchanged.
+- Wired the Application-owned read_phase_domain_conductor_graph() snapshot into both document and composite SLD projection paths.
+- Rendering of the overlay as a distinct visible SLD graphic, selection behavior, and manual save/reopen verification remain outstanding; this tranche establishes projection data only.
+- No tests, imports, GUI startup, persistence round-trip, or CI were run.
