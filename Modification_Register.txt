@@ -13892,3 +13892,29 @@ Issue: #833
 - Static source review only. No tests, imports, CI, application startup, Qt
   runtime or GUI playback were executed.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — CT nonlinear transient model and engineering-data manager
+Date: 2026-12-09
+Issue: #842
+Branch: feature/issue-842-ct-transient-model
+
+- Added immutable typed CT excitation-curve, transient-model, primary-sample,
+  secondary-sample and result contracts. Engineer-supplied flux-linkage versus
+  magnetizing-current points are validated for origin and strict monotonicity.
+- Added a project-scoped CTTransientModelManager API to configure, revise,
+  retrieve, list, remove and export engineer-authored model records. It does
+  not synthesize manufacturer curves or equipment data.
+- Added a backward-Euler nonlinear CT equivalent-circuit engine with implicit
+  flux-state solution, secondary winding-plus-burden resistance, burden
+  inductance, magnetizing-current interpolation and explicit remanent-flux
+  initial state.
+- Bounded first implementation tranche only: project-package persistence,
+  Application command/undo integration, Inspector/data-entry UI, CT/PT/CVT
+  shared manager integration, hysteresis-loop and frequency-dependent core
+  loss models remain outstanding. The single-valued excitation curve does
+  not claim hysteresis-loop physics.
+- Regression tests added but not run. No imports, CI, numerical reference-case
+  validation, Qt GUI, persistence round-trip or runtime study was executed.
+======================================================================
