@@ -13869,3 +13869,40 @@ Verification:
 - Four new tests have not been executed; full test suite, imports, type checks
   and CI remain pending.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Motor Dynamics Solver Provider Registration
+Date: 2026-12-09
+Branch: feature/versioned-solver-provider-orchestrator-2026-12-09
+
+Implemented:
+- Added a stable versioned-provider bridge for gridforge.plugin.motor_dynamics.
+- MotorDynamicsPlugin.initialize() now registers a provider when its
+  Application-owned motor_dynamics_composition explicitly supplies
+  create_motor_solver_provider(backend). The returned teardown is retained
+  and unwound with the plugin lifecycle; partial initialization also attempts
+  provider cleanup.
+- Added provider teardown protection while motor solver instances remain active.
+- Added four focused registration tests for independent CPU instances,
+  exchange publication, teardown ordering, duplicate registration and backend
+  capability rejection.
+
+Backend boundary:
+- The current motor transient CUDA implementation is batch-oriented (multiple
+  independent motor trajectories), whereas the present orchestrator advances
+  one independent SolverPlugin instance at a time. GPU is therefore not
+  advertised by this per-instance provider until a batch-aware orchestration
+  contract exists.
+- NPU remains inference-only; it is not claimed for recurrent physical motor
+  transient integration.
+- CPU is the only currently declared per-instance motor provider backend.
+- The existing StudyService motor_transient path remains unchanged when the
+  composition does not supply the new provider factory.
+
+Verification:
+- Provider bridge, plugin lifecycle integration, and focused tests were
+  fetched back for static review.
+- Tests, imports, type checks, full CI, numerical reference cases and
+  accelerator hardware validation have not been executed.
+======================================================================
