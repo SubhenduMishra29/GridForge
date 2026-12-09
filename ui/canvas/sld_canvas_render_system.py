@@ -397,15 +397,18 @@ class SLDCanvasRenderSystem:
         frame = self._transient_playback_frame
         desired: dict[str, tuple[str, float, float, float, float]] = {}
         if frame is not None and frame.playback_state == "playing":
-            branch_values: dict[str, float] = {}
+            branch_values: dict[str, dict[str, float]] = {}
+            conductor_temperatures: dict[str, list[tuple[str, float]]] = {}
             switch_values: dict[str, bool] = {}
             switch_availability: dict[str, bool] = {}
             for signal in frame.signals:
                 identity = signal.equipment_id
                 if identity is None:
                     continue
-                if signal.quantity == "branch_current" and signal.component == "from_magnitude":
-                    branch_values[identity] = signal.value
+                if signal.quantity == "branch_current" and signal.component in {"from_magnitude", "to_magnitude"}:
+                    branch_values.setdefault(identity, {})[signal.component] = signal.value
+                elif signal.quantity == "conductor_temperature":
+                    conductor_temperatures.setdefault(identity, []).append((signal.component or "conductor", signal.value))
                 elif signal.quantity == "switch_conduction_state":
                     switch_values[identity] = bool(signal.value)
                 elif signal.quantity == "switch_availability_state":
@@ -423,19 +426,28 @@ class SLDCanvasRenderSystem:
                     equipment_id = getattr(item, "object_id", None)
                     branch_identity = (
                         str(core_connection_id)
-                        if core_connection_id is not None and str(core_connection_id) in branch_values
+                        if core_connection_id is not None and (str(core_connection_id) in branch_values or str(core_connection_id) in conductor_temperatures)
                         else str(equipment_id)
-                        if equipment_id is not None and str(equipment_id) in branch_values
+                        if equipment_id is not None and (str(equipment_id) in branch_values or str(equipment_id) in conductor_temperatures)
                         else None
                     )
                     if branch_identity is not None:
-                        desired[f"branch:{render_id}"] = (
-                            f"I: {branch_values[branch_identity]:.4g} pu",
-                            float(bounds.center().x()) + 5.0,
-                            float(bounds.center().y()) - 12.0,
-                            float(item.zValue()) + 1.0,
-                            float(item.opacity()),
-                        )
+                        lines = []
+                        currents = branch_values.get(branch_identity, {})
+                        if "from_magnitude" in currents:
+                            lines.append(f"I(from): {currents['from_magnitude']:.4g} pu")
+                        if "to_magnitude" in currents:
+                            lines.append(f"I(to): {currents['to_magnitude']:.4g} pu")
+                        for conductor_id, temperature in sorted(conductor_temperatures.get(branch_identity, ())):
+                            lines.append(f"T({conductor_id}): {temperature:.4g} °C")
+                        if lines:
+                            desired[f"branch:{render_id}"] = (
+                                "\n".join(lines[:6]),
+                                float(bounds.center().x()) + 5.0,
+                                float(bounds.center().y()) - 12.0,
+                                float(item.zValue()) + 1.0,
+                                float(item.opacity()),
+                            )
                         continue
                     if equipment_id is not None and str(equipment_id) in switch_values:
                         identity = str(equipment_id)
