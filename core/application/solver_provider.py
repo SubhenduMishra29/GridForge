@@ -14,7 +14,7 @@ from types import MappingProxyType
 from typing import Any, Callable, Mapping, Protocol, runtime_checkable
 
 
-SOLVER_PROVIDER_CONTRACT_VERSION = "1.0"
+SOLVER_PROVIDER_CONTRACT_VERSION = "1.0.0"
 
 
 class SolverProviderError(RuntimeError):
@@ -43,8 +43,12 @@ def _valid_version(value: str, label: str) -> tuple[int, int, int]:
     if not isinstance(value, str):
         raise TypeError(f"{label} must be a semantic-version string.")
     parts = value.split(".")
-    if len(parts) != 3 or any(not part.isdigit() for part in parts):
-        raise ValueError(f"{label} must use MAJOR.MINOR.PATCH semantic versioning.")
+    if (
+        len(parts) != 3
+        or any(not part.isdigit() for part in parts)
+        or any(len(part) > 1 and part.startswith("0") for part in parts)
+    ):
+        raise ValueError(f"{label} must use canonical MAJOR.MINOR.PATCH semantic versioning.")
     return tuple(int(part) for part in parts)  # type: ignore[return-value]
 
 
