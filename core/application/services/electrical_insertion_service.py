@@ -794,6 +794,53 @@ class ElectricalInsertionService:
         try:
             network.connectivity.validate(network)
             network.validate()
+            # Reconstruct the association from committed Core connectivity.
+            # The command payload is not accepted as proof that both independent
+            # primary leads retained the selected conductor roles.
+            from core.network import VoltageInstrumentMeasurementAssociationResolver
+
+            association = VoltageInstrumentMeasurementAssociationResolver(network).resolve(
+                created_equipment
+            )
+            expected_arrangement = str(
+                getattr(arrangement, "value", arrangement)
+            ).strip().upper()
+            expected_role_a = str(
+                getattr(conductor_role_a, "value", conductor_role_a)
+            ).strip().upper()
+            expected_role_b = str(
+                getattr(conductor_role_b, "value", conductor_role_b)
+            ).strip().upper()
+            actual_arrangement = str(
+                getattr(
+                    association.primary_connection_arrangement,
+                    "value",
+                    association.primary_connection_arrangement,
+                )
+            ).strip().upper()
+            actual_role_a = str(
+                getattr(
+                    association.primary_a_conductor_role,
+                    "value",
+                    association.primary_a_conductor_role,
+                )
+            ).strip().upper()
+            actual_role_b = str(
+                getattr(
+                    association.primary_b_conductor_role,
+                    "value",
+                    association.primary_b_conductor_role,
+                )
+            ).strip().upper()
+            if (
+                actual_arrangement != expected_arrangement
+                or actual_role_a != expected_role_a
+                or actual_role_b != expected_role_b
+            ):
+                raise ValueError(
+                    "Committed PT/CVT primary association does not match the "
+                    "explicit endpoint conductor mapping."
+                )
         except Exception as exc:
             raise ValidationError(code="SHUNT_PRIMARY_TOPOLOGY_INVALID", message=f"PT/CVT shunt topology failed Core validation: {exc}", details={"equipment_id": equipment_id}) from exc
 
