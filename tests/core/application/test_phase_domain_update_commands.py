@@ -95,3 +95,20 @@ def test_update_connection_command_rejects_identity_change():
         assert "preserve its canonical connection_id" in str(exc)
     else:
         raise AssertionError("Segment identity changes must be rejected.")
+
+from core.application.services.phase_domain_conductor_service import (
+    PhaseDomainConductorNetworkCommandHandlers,
+)
+
+
+def test_handler_registry_exposes_all_phase_domain_mutation_commands():
+    handlers = PhaseDomainConductorNetworkCommandHandlers().handlers()
+
+    assert set(handlers) == {
+        "connectivity.create_phase_domain_node",
+        "connectivity.update_phase_domain_node",
+        "connectivity.remove_phase_domain_node",
+        "connectivity.create_phase_domain_connection",
+        "connectivity.update_phase_domain_connection",
+        "connectivity.remove_phase_domain_connection",
+    }
