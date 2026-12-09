@@ -230,3 +230,48 @@ def test_dynamic_machine_association_round_trips_explicit_machine_mva_base():
 
     assert restored.machine_base_mva == 125.0
     assert restored.to_dict()["machine_base_mva"] == 125.0
+
+
+def test_island_coi_is_unavailable_when_no_synchronous_machine_is_connected():
+    from core.solver.dynamics.dae_solver import AlgebraicNetworkSolution
+
+    quality = AlgebraicNetworkSolution(
+        bus_voltages={"BUS-1": 0j},
+        status="UNVERIFIED",
+        accepted=True,
+        quality_verified=False,
+        solver_name="test-fixture",
+        simulation_time=0.0,
+        study_provenance={
+            "machine_base_mva": {},
+            "machine_inertia_constants": {},
+            "island_partition": {
+                "islands": (
+                    {
+                        "island_id": "island-empty",
+                        "source_ids": (),
+                        "solve_status": "ZERO_VOLTAGE_POLICY_APPLIED",
+                    },
+                )
+            },
+        },
+    )
+    result = TransientStabilityResult(
+        time=np.asarray([0.0]),
+        states=np.zeros((1, 2)),
+        terminal_voltages=({},),
+        electrical_powers=({},),
+        provenance={
+            "machine_frequency": {
+                "nominal_frequency_hz": 50.0,
+                "machine_state_slices": {"G-1": {"start": 0, "stop": 2}},
+            }
+        },
+        algebraic_quality=(quality,),
+    )
+
+    model = result.machine_frequency_read_model
+
+    assert model.coi_status == "UNAVAILABLE"
+    assert model.island_samples[0] == {}
+    assert model.island_statuses[0]["island-empty"] == "UNAVAILABLE_NO_CONNECTED_SYNCHRONOUS_MACHINE"
