@@ -14727,3 +14727,10 @@ Verification:
   update-segment command types are now registered alongside create/remove.
   Added a regression assertion that all six mutation command types are exposed;
   this closes a dispatch gap that otherwise rejected the new editor save actions.
+
+
+2026-12-09 | Issue #937 / PR #1674 | Core fail-closed Bus attachment identity
+- Required every BUS_CONDUCTOR node to carry an exact canonical Bus attachment topology_reference matching its bus_id.
+- Added regression coverage for missing attachment identity and cross-Bus attachment mismatch.
+- This deliberately rejects incomplete editor-created Bus nodes until the UI obtains the attachment identity from the active SLD presentation; no attachment IDs or coordinates are fabricated in Core/Application.
+- Validation: source change and test assertions added; tests not executed.
