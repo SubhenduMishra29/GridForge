@@ -427,7 +427,10 @@ class PhaseDomainConductorPanel(QWidget):
         return False
 
     def clear_selection(self) -> None:
-        """Clear only the inspector's transient record selection."""
+        """Clear the inspector and editor-session transient record selection."""
+        session = self._session
+        if session is not None:
+            session.select_node(None)
         self._records.setCurrentRow(-1)
         self._records.clearSelection()
         self._on_selection_changed(None, None)
