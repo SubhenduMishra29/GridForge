@@ -269,6 +269,10 @@ class MultiPluginSolverOrchestrator:
             except ValueError as exc:
                 raise SolverProviderRegistrationError(f"Unsupported solver backend {backend!r}.") from exc
             solver = self._registry.create(provider_id, selected_backend)
+            if any(existing.solver is solver for existing in self._instances.values()):
+                raise SolverProviderRegistrationError(
+                    f"Provider {provider_id!r} reused an active solver object; each plugin instance must be independent."
+                )
             config = MappingProxyType(dict(configuration or {}))
             solver.initialize(instance_id=instance_id, initial_time=self._frame.time, configuration=config)
             self._instances[instance_id] = _SolverInstance(
