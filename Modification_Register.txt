@@ -13692,7 +13692,7 @@ Focused regression tests added:
 
 Verification:
 - Source and tests committed to an isolated branch based on current Subhendu main.
-- CI has not yet run; local test execution is not available through the GitHub connector.
+- First dedicated CI attempt reached the focused job but test collection stopped before importing project code because the job omitted the `libegl1` runtime dependency required by the shared `tests/conftest.py` Qt import. The job now installs `libegl1`; rerun pending. No test result is claimed yet.
 - No changes to #839, PR #1628, or any existing PR/branch.
 - No winding model, transformer Core fields, Network topology, or MeasurementChannel authority was changed.
 ======================================================================
