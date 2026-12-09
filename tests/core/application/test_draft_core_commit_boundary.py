@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from core.application.bootstrap import create_application
-from core.application.errors import ExecutionError
+from core.application.errors import ValidationError
 from core.application.commands.draft_commands import (
     AddDraftEquipmentCommand,
     CommitNetworkCommand,
@@ -535,7 +535,7 @@ def test_commit_rejects_stale_snapshot_without_discarding_newer_draft_changes():
         document_id=app.presentation.document_id,
     ))
 
-    with pytest.raises(ExecutionError, match="current active DraftNetwork snapshot"):
+    with pytest.raises(ValidationError, match="current active DraftNetwork snapshot"):
         app.execute(
             CommitNetworkCommand(
                 project_id=draft.project_id,
