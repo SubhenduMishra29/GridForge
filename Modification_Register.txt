@@ -14651,3 +14651,75 @@ Verification:
   segments can be loaded into their typed forms and committed through the new
   revision-fenced update commands. Stable IDs remain read-only during edits;
   existing Bus attachment topology references are preserved.
+
+GridForge V2 — Phase-domain conductor SLD overlay projection
+Date: 2026-12-09
+Issue: #937
+
+- Added a renderer-neutral phase-domain SLD projection DTO for committed physical-conductor graph nodes and segments.
+- Resolved equipment-terminal and Bus-conductor anchors only from canonical topology references and existing SLD equipment/Bus presentation identities.
+- Added deterministic, transient halo placement for unanchored earth/fault/intermediate nodes when the graph has at least one SLD anchor. These coordinates are presentation-only and are never written to Core or persistence.
+- Added fail-closed diagnostics when no graph anchor exists or a segment endpoint cannot be positioned.
+- Extended SLDCanvasSnapshot with a separate phase_domain_overlay field; conventional Simple Wire and instrumentation connection collections remain unchanged.
+- Wired the Application-owned read_phase_domain_conductor_graph() snapshot into both document and composite SLD projection paths.
+- Rendered physical segments as a dashed/dotted overlay distinct from conventional Simple Wire and instrumentation paths; rendered graph nodes as separate markers with engineer-readable tooltips.
+- Added idempotent renderer reconciliation for overlay nodes and segments; presentation-only coordinates are never persisted as electrical truth.
+- Overlay selection/edit interactions and manual save/reopen verification remain outstanding.
+- No tests, imports, GUI startup, persistence round-trip, or CI were run.
+
+
+GridForge V2 — Phase-domain SLD terminal-pin anchoring
+Date: 2026-12-09
+Issue: #937
+
+- Replaced equipment-ID/presentation-centre fallback anchoring with unique canonical TopologyEndpointReference resolution.
+- Phase-domain equipment-terminal nodes now retain the exact SLD symbol identity and terminal role needed for terminal-pin projection.
+- SLD rendering resolves those identities through SLDEndpointResolver and the realized equipment item's canonical snap points.
+- If an equipment terminal cannot be resolved uniquely, the phase-domain node and dependent segment are withheld with an explicit renderer diagnostic; the symbol centre is never substituted.
+- Bus-conductor anchoring remains Bus-level because the current phase-domain Bus node schema does not identify a specific Bus attachment; no attachment is inferred.
+- All resolved coordinates remain transient presentation data and do not modify Core topology or persistence.
+- Overlay selection/Properties integration and save/reopen verification remain outstanding.
+- No tests, imports, GUI startup, persistence round-trip, or CI were run.
+
+- Follow-up reconciliation: Bus anchors resolve through the SLDNode.equipment_id association used by the existing Bus symbol model; no non-existent properties.bus_id field is assumed.
+- Transient halo placement is restricted to explicit EARTH_NODE, EARTH_REFERENCE and FAULT_NODE records. Unresolved equipment-terminal and Bus-conductor nodes are withheld rather than displayed at invented positions.
+
+GridForge V2 — Phase-domain SLD selection and Properties bridge
+Date: 2026-12-09
+Issue: #937
+
+- Made phase-domain overlay nodes and segments selectable graphics with stable namespaced presentation identities.
+- Reused MouseEventAdapter and SelectTool semantic node-hit handling; no independent Qt click/mutation path was introduced.
+- Extended SelectionProjectionCoordinator to route namespaced phase-domain selections to the existing PropertiesPanelWidget.
+- Added exact record selection and clear-selection APIs to PhaseDomainConductorPanel; clearing canvas focus also clears the editor-session selection.
+- The Properties inspector now selects the corresponding physical-conductor node/segment and exposes its existing details and add/remove workflows.
+- In-place modification of existing node/segment fields, Bus attachment-level anchoring, save/reopen and runtime verification remain outstanding.
+- No tests, imports, GUI startup, persistence round-trip, or CI were run.
+
+- Follow-up UI reconciliation: phase-domain canvas focus now clears any stale equipment Properties target before selecting the matching graph record, and clearing selection resets both the inspector row and editor-session selection.
+
+
+======================================================================
+GridForge V2 — Phase-domain Bus attachment-level SLD anchoring
+Date: 2026-12-09
+Issue: #937
+Branch: fix/937-phase-domain-sld-overlay-attachment-anchors
+
+Correction:
+- Carry canonical Bus ID and bus_attachment_id from the phase-domain topology
+  reference into the renderer-neutral SLD overlay node descriptor.
+- Resolve Bus-conductor overlay nodes through SLDEndpointResolver using the
+  exact Bus attachment identity and the realized BusItem snap-point registry.
+- Do not use the Bus symbol centre as a physical conductor anchor. Missing or
+  ambiguous attachment candidates withhold the node and dependent overlay
+  segments with diagnostics.
+- Preserve the equipment-terminal pin resolver path. All resolved coordinates
+  remain transient presentation data and never become electrical truth.
+
+Verification:
+- Source-level reconciliation against TopologyEndpointReference, BusItem
+  snap_points(), SLDEndpoint and SLDEndpointResolver.
+- Tests, imports, Qt runtime, GUI and persistence round-trip were not run.
+======================================================================
+
+- Added the SLD selection bridge: exact phase-domain node/segment hits select the corresponding Properties-inspector record; cleared/stale SLD selection clears transient inspector selection.
