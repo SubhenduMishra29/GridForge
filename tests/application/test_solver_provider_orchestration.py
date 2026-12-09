@@ -168,3 +168,187 @@ def test_orchestrator_rejects_provider_factory_that_reuses_solver_object():
         orchestrator.add_solver(
             instance_id="second", provider_id="vendor.generator", backend=SolverBackend.CPU
         )
+
+
+def test_registry_resolves_backend_by_workload_precision_and_coupling_mode():
+    registry = SolverProviderRegistry()
+    registry.register(
+        SolverProviderDescriptor(
+            provider_id="vendor.motor.cuda",
+            plugin_id="vendor.motor",
+            provider_version="1.0.0",
+            supported_backends=(SolverBackend.GPU,),
+            workloads=frozenset({"ode"}),
+            precisions=frozenset({"float64"}),
+            coupling_modes=frozenset({"partitioned"}),
+        ),
+        lambda backend: FakeSolver(backend),
+    )
+
+    resolution = registry.resolve(
+        SolverRequest(
+            plugin_id="vendor.motor",
+            workload="ode",
+            precision="float64",
+            coupling_mode="partitioned",
+            requested_backend=SolverBackend.GPU,
+        )
+    )
+
+    assert resolution.provider_id == "vendor.motor.cuda"
+    assert resolution.selected_backend is SolverBackend.GPU
+    assert resolution.fallback_used is False
+
+    with pytest.raises(SolverProviderRegistrationError, match="No registered solver"):
+        registry.resolve(
+            SolverRequest(
+                plugin_id="vendor.motor",
+                workload="dae",
+                precision="float64",
+                coupling_mode="partitioned",
+            )
+        )
+
+
+def test_registry_cpu_fallback_requires_matching_numerical_contract_and_tolerance():
+    registry = SolverProviderRegistry()
+    registry.register(
+        SolverProviderDescriptor(
+            provider_id="vendor.motor.cpu",
+            plugin_id="vendor.motor",
+            provider_version="1.0.0",
+            supported_backends=(SolverBackend.CPU,),
+            workloads=frozenset({"ode"}),
+            numerical_contract_id="motor.induction.ode.v1",
+            numerical_equivalence_tolerance=1e-8,
+        ),
+        lambda backend: FakeSolver(backend),
+    )
+
+    resolution = registry.resolve(
+        SolverRequest(
+            plugin_id="vendor.motor",
+            workload="ode",
+            requested_backend=SolverBackend.GPU,
+            numerical_contract_id="motor.induction.ode.v1",
+            maximum_equivalence_tolerance=1e-7,
+        )
+    )
+    assert resolution.selected_backend is SolverBackend.CPU
+    assert resolution.fallback_used is True
+    assert resolution.reason == "requested_backend_unavailable_cpu_fallback"
+
+    with pytest.raises(SolverProviderRegistrationError, match="numerical equivalence"):
+        registry.resolve(
+            SolverRequest(
+                plugin_id="vendor.motor",
+                workload="ode",
+                requested_backend=SolverBackend.GPU,
+            )
+        )
+
+
+def test_unavailable_or_non_checkpointable_provider_is_not_selected_or_instantiated():
+    registry = SolverProviderRegistry()
+    registry.register(
+        SolverProviderDescriptor(
+            provider_id="vendor.motor.gpu",
+            plugin_id="vendor.motor",
+            provider_version="1.0.0",
+            supported_backends=(SolverBackend.GPU,),
+            available=False,
+        ),
+        lambda backend: FakeSolver(backend),
+    )
+    with pytest.raises(SolverProviderRegistrationError, match="No registered solver"):
+        registry.resolve(SolverRequest(plugin_id="vendor.motor", workload="ode"))
+
+    registry.register(
+        SolverProviderDescriptor(
+            provider_id="vendor.motor.no-rollback",
+            plugin_id="vendor.motor",
+            provider_version="1.0.0",
+            supported_backends=(SolverBackend.CPU,),
+            supports_checkpoint=True,
+            supports_rollback=False,
+        ),
+        lambda backend: FakeSolver(backend),
+    )
+    orchestrator = MultiPluginSolverOrchestrator(registry)
+    with pytest.raises(SolverProviderRegistrationError, match="checkpoint and rollback"):
+        orchestrator.add_solver(
+            instance_id="motor",
+            provider_id="vendor.motor.no-rollback",
+            backend=SolverBackend.CPU,
+        )
+
+
+def test_electrical_exchange_frame_carries_per_unit_context_and_freezes_payloads():
+    payload = {"phasors": {"A": 1 + 0j}, "labels": ["phase-A"]}
+    exchange = ElectricalExchange("motor-1", "terminal-state", payload)
+    frame = ElectricalExchangeFrame(
+        epoch=1,
+        time=0.1,
+        exchanges=(exchange,),
+        bus_voltages_pu={"BUS-1": 1 + 0j},
+        current_injections_pu={"BUS-1": 0.2 - 0.1j},
+        voltage_base_kv_by_bus={"BUS-1": 11.0},
+        current_base_a_by_bus={"BUS-1": 100.0},
+        phase_ids_by_bus={"BUS-1": ("A", "B", "C")},
+        power_base_mva=10.0,
+        frequency_hz=50.0,
+        topology_revision=7,
+    )
+
+    assert frame.bus_voltages_pu["BUS-1"] == 1 + 0j
+    assert frame.current_injections_pu["BUS-1"] == 0.2 - 0.1j
+    assert frame.topology_revision == 7
+    assert frame.plugin_outputs == {}
+    with pytest.raises(TypeError):
+        exchange.payload["new"] = 1
+    with pytest.raises(TypeError):
+        exchange.payload["phasors"]["A"] = 0j
+
+
+def test_network_exchange_resolution_is_part_of_atomic_solver_barrier():
+    created = []
+    registry = _registry(lambda backend: created.append(FakeSolver(backend)) or created[-1])
+    orchestrator = MultiPluginSolverOrchestrator(registry)
+    orchestrator.add_solver(
+        instance_id="generator-1",
+        provider_id="vendor.generator",
+        backend=SolverBackend.CPU,
+    )
+
+    def network_solver(frame):
+        assert frame.time == 0.25
+        assert frame.plugin_outputs["generator-1"]["terminal-voltage"]["value"] == 1
+        return {"BUS-1": 1.01 + 0.0j}
+
+    frame = orchestrator.advance_to(0.25, network_solver=network_solver)
+
+    assert frame.bus_voltages_pu["BUS-1"] == 1.01 + 0.0j
+    assert frame.epoch == 1
+    assert created[0].time == 0.25
+
+
+def test_network_solver_failure_rolls_back_plugin_state_and_exchange_frame():
+    created = []
+    registry = _registry(lambda backend: created.append(FakeSolver(backend)) or created[-1])
+    orchestrator = MultiPluginSolverOrchestrator(registry)
+    orchestrator.add_solver(
+        instance_id="generator-1",
+        provider_id="vendor.generator",
+        backend=SolverBackend.CPU,
+    )
+    previous = orchestrator.exchange_frame
+
+    def failed_network_solver(frame):
+        raise RuntimeError("network algebraic solve failed")
+
+    with pytest.raises(RuntimeError, match="network algebraic solve failed"):
+        orchestrator.advance_to(0.5, network_solver=failed_network_solver)
+
+    assert orchestrator.exchange_frame == previous
+    assert created[0].time == 0.0
+    assert created[0].steps == 0
