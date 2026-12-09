@@ -14269,8 +14269,9 @@ PR: Subhendu #1645 / Madhuri mirror #260
 - Teardown is retryable: provider unregistration remains owned when active
   generator solver instances prevent removal; the host retains the plugin
   until instances stop and shutdown succeeds.
-- Added lifecycle coverage for active-instance teardown refusal/retry and
-  duplicate provider registration rollback.
+- Added lifecycle coverage for active-instance teardown refusal/retry,
+  duplicate provider registration rollback, and independent generator/motor
+  provider instances advancing together at one Application barrier.
 - Deliberately did not activate the historical GeneratorDynamicsPlugin
   StudyService adapter. Current Application composition does not provide
   generator_dynamics_composition, a canonical generator transient solver,
