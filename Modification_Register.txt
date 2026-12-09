@@ -13885,9 +13885,10 @@ Issue: #833
 - Bound the existing lifecycle-validated Application playback frame callback
   to both the equipment/event overlay and the renderer-owned branch/switch
   overlay. Existing frame-scope validation remains the single eligibility gate.
-- No current direction, unsampled state, or thermal gradient is inferred.
-  Branch current magnitude is displayed in its recorded per-unit channel;
-  explicit switch conduction/availability values are shown as states.
+- Both recorded branch-end current magnitudes are displayed in their per-unit channels;
+  exact per-conductor scalar temperatures are shown where present, and explicit
+  switch conduction/availability values are shown as states. No current direction,
+  unsampled state, or spatial thermal gradient is inferred.
 - Static source review only. No tests, imports, CI, application startup, Qt
   runtime or GUI playback were executed.
 ======================================================================
