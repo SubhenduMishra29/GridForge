@@ -14454,8 +14454,13 @@ PR: pending
 - Focused tests cover multi-source aggregation, demand/state channel isolation,
   stale topology, ambiguous terminal bindings, missing phase mappings,
   malformed payloads, sign convention, and non-finite currents.
-- Verification pending CI. First-party generator/motor plugins do not yet
-  publish this current-injection contract; that requires plugin-owned terminal
-  current calculations and explicit terminal binding configuration.
+- Generator incremental adapter now forwards an optional typed current batch
+  returned by its plugin-owned numerical stepper; malformed output fails the
+  step and triggers existing state/exchange rollback. The bundled generator
+  stepper does not yet calculate such a batch, and motor remains state-only.
+  Load ZIP remains a P/Q demand envelope, intentionally not a current.
+- Explicit phase-domain terminal nodes are still required for each supported
+  machine/load terminal before the resolver can route that equipment family.
+- Verification pending the updated focused CI run.
 
 ======================================================================
