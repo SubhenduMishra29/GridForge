@@ -464,7 +464,7 @@ class TransientStabilityResult:
                 MappingProxyType({"*": "UNAVAILABLE_MACHINE_BASE_PROVENANCE_CHANGED_DURING_STUDY"})
                 for _ in range(self.time.size)
             )
-            return unavailable, reasons, "UNAVAILABLE"
+            return unavailable, reasons, tuple(MappingProxyType({}) for _ in range(self.time.size)), "UNAVAILABLE"
 
         any_available = False
         any_unavailable = False
