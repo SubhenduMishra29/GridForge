@@ -14147,3 +14147,50 @@ Base: fe632eaf5a73cfe81c85f70fc40de576dccace33
   startup and full-suite stages are skipped. The DraftNetwork regression job
   remains a separate inherited failure and is not caused by provider files.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Incremental generator SolverPlugin adapter
+Date: 2026-12-09
+Issue: #1649
+Branch: feature/versioned-solver-provider-orchestrator-2026-12-09
+
+Implementation:
+- Added plugins/generator_dynamics/incremental_solver.py implementing the
+  versioned Application SolverPlugin protocol with plugin-owned accepted
+  state, simulation clock and bounded incremental stepping.
+- The adapter factory is plugin-owned and supplies the existing generator
+  augmented DAE stepper; no generator physics or accelerator runtime is
+  imported into Core.
+- Committed ElectricalExchangeFrame input is bound through an explicit
+  callback. Transactional checkpoint/restore hooks cover the adapter's
+  exchange-binding context. The frame is checked against the solver clock
+  and configured topology revision before stepping.
+- Each accepted substep is validated for finite state, fixed state-layout
+  size and exact requested simulation time. A failed step restores the
+  previous state, clock and bound exchange context.
+- Checkpoints include a schema version, accepted state, clock, topology
+  revision and opaque exchange-context token.
+- Publishes only a versioned generator augmented-state envelope. Terminal
+  current injection is explicitly not published until terminal identity,
+  phase mapping, bases and sign convention are validated by the generator
+  network integration.
+- Updated provider registration to default to the executable CPU adapter.
+  GPU is no longer advertised because no independent per-instance generator
+  GPU implementation/parity evidence exists; NPU remains inference-only.
+- Added focused tests for incremental stepping, independent instances,
+  checkpoint/restore, failed-step rollback, stale topology and frame-clock
+  rejection. Added these tests to the dedicated provider CI workflow.
+
+Remaining integration:
+- The divergent preserved generator package still requires a host composition
+  to construct the augmented DAE adapter and implement the explicit exchange
+  frame binder/checkpoint/restore callbacks from canonical project terminals.
+- GeneratorDynamicsPlugin lifecycle wiring is not yet activated on this
+  branch because its full package remains on the divergent integration branch.
+- GPU/NPU physical solver execution and terminal-current injection remain
+  unclaimed.
+
+Verification: source and test changes committed; awaiting focused GitHub
+Actions execution. No runtime or numerical parity claim until CI and host
+composition integration complete.
