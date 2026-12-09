@@ -858,6 +858,14 @@ class TransientNetworkSolver:
                 "project_id": self.network_state.project_id,
                 "activation_generation": self.network_state.activation_generation,
                 "source_revision": self.network_state.source_revision,
+                "machine_connection_states": {
+                    machine.machine_id: bool(self.network_state.is_machine_connected(machine.machine_id))
+                    for machine in self.machine_system.machines
+                },
+                "machine_connection_paths": {
+                    machine_id: tuple(path)
+                    for machine_id, path in self.network_state.machine_connection_paths.items()
+                },
                 "island_partition": {
                     "schema_version": 1,
                     "topology_revision": self.network_state.topology_revision,
