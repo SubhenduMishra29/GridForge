@@ -14400,3 +14400,33 @@ Verification boundary:
   pass. Existing DraftNetwork/history and startup cleanup defects remain
   separately tracked; this entry does not claim they are fixed.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Document-scoped Simple Wire candidate preflight
+Date: 2026-12-09
+Branch: fix/application-document-scoped-connection-preflight-20261209
+Reconciliation source: PR #1528, selected Application/DraftNetwork preflight tranche
+
+Implemented:
+- Added a public, read-only Application.preflight_connection_candidate API
+  bound to the currently active SLD document.
+- Returns typed findings and the exact DraftNetwork snapshot/revision token;
+  rejects inactive documents, unavailable/stale project activations and stale
+  preview tokens without creating or mutating DraftNetwork state.
+- Extracted shared candidate validation for preview and final command
+  execution. It reuses DraftNetwork electrical compatibility, endpoint
+  membership, duplicate-pair and draft-terminal occupancy checks, and adds
+  Core terminal occupancy checks through the active Core ConnectivityStore.
+- Preserves the final immutable Application command as mutation authority;
+  command handler repeats the same validator before registering transaction
+  undo state.
+- Added focused regression coverage for accepted no-mutation preflight and
+  stale document/snapshot rejection.
+
+Verification boundary:
+- Source, handler, test and register changes fetched from current main before
+  editing; changes are isolated from the heavily diverged PR #1528 branch.
+- GitHub fetch-back and diff review are required after commit.
+- No tests, imports, CI, Qt runtime or GUI acceptance have been run in this pass.
+======================================================================
