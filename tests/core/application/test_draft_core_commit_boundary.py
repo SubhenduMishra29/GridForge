@@ -606,10 +606,12 @@ def test_draft_connection_presentation_layer_round_trips_and_survives_route_upda
     source = DraftEndpointReference.bus(
         bus_id="layered-source",
         attachment_id="attachment-0",
+        scope="core",
     )
     target = DraftEndpointReference.bus(
         bus_id="layered-target",
         attachment_id="attachment-0",
+        scope="core",
     )
     connection = DraftConnection(
         connection_id="layered-wire",
@@ -956,7 +958,11 @@ def test_model_placement_requires_exact_draft_simple_wire_hit_for_line_cable():
         {"presentation_hit": wire}
     ) == "draft-wire-9"
     assert ModelPlacementTool._draft_wire_connection_id(
-        SimpleNamespace(presentation_hit=CanvasHitTarget.connection("core-connection"))
+        SimpleNamespace(presentation_hit=CanvasHitTarget.connection(
+                object_id="core-connection",
+                presentation_id="core-connection",
+                core_connection_id="core-connection",
+            ))
     ) is None
     assert ModelPlacementTool._draft_wire_connection_id(
         SimpleNamespace(presentation_hit=SimpleNamespace(
