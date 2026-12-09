@@ -197,6 +197,18 @@ class SolverProviderRegistry:
                     f"Unknown solver provider {provider_id!r}."
                 ) from exc
 
+    def unregister(self, provider_id: str, *, expected_factory: SolverFactory | None = None) -> None:
+        """Remove a provider only when its owner still matches the registration."""
+        with self._lock:
+            registration = self._registrations.get(provider_id)
+            if registration is None:
+                raise SolverProviderRegistrationError(f"Unknown solver provider {provider_id!r}.")
+            if expected_factory is not None and registration.factory is not expected_factory:
+                raise SolverProviderRegistrationError(
+                    f"Solver provider {provider_id!r} is owned by a different factory."
+                )
+            del self._registrations[provider_id]
+
     def create(self, provider_id: str, backend: SolverBackend) -> SolverPlugin:
         try:
             backend = SolverBackend(backend)
@@ -255,6 +267,11 @@ class MultiPluginSolverOrchestrator:
     def instance_ids(self) -> tuple[str, ...]:
         with self._lock:
             return tuple(sorted(self._instances))
+
+    def has_provider_instances(self, provider_id: str) -> bool:
+        """Return whether an active solver instance still depends on a provider."""
+        with self._lock:
+            return any(item.descriptor.provider_id == provider_id for item in self._instances.values())
 
     def add_solver(self, *, instance_id: str, provider_id: str, backend: SolverBackend,
                    configuration: Mapping[str, Any] | None = None) -> None:
