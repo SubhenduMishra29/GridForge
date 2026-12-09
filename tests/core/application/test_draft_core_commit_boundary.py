@@ -600,15 +600,16 @@ def test_draft_equipment_persists_presentation_layer_without_changing_core_contr
 
 
 def test_draft_connection_presentation_layer_round_trips_and_survives_route_update():
-    source = DraftEndpointReference.terminal(
-        draft_id="layered-source",
-        equipment_type="breaker",
-        terminal_role="from",
+    # This test is about presentation-layer persistence, not draft-equipment
+    # terminal resolution. Use committed Bus endpoints so the fixture does not
+    # invent terminal references to absent DraftEquipment objects.
+    source = DraftEndpointReference.bus(
+        bus_id="layered-source",
+        attachment_id="attachment-0",
     )
-    target = DraftEndpointReference.terminal(
-        draft_id="layered-target",
-        equipment_type="breaker",
-        terminal_role="to",
+    target = DraftEndpointReference.bus(
+        bus_id="layered-target",
+        attachment_id="attachment-0",
     )
     connection = DraftConnection(
         connection_id="layered-wire",
