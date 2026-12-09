@@ -14430,3 +14430,17 @@ Verification boundary:
 - GitHub fetch-back and diff review are required after commit.
 - No tests, imports, CI, Qt runtime or GUI acceptance have been run in this pass.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — WireTool Application preflight integration
+Date: 2026-12-09
+Branch: fix/ui-wire-tool-application-preflight-20261209
+
+- Integrated document-scoped Application.preflight_connection_candidate into draft-involved Simple Wire hover validation and final click/commit.
+- Captures the active SLD document and DraftNetwork snapshot/revision token on the first draft candidate; subsequent hover/commit checks are fenced against that token. A changed document or draft revision is rejected.
+- Mixed Core/Draft endpoints are normalized through DraftEndpointReference and validated against Core terminal occupancy and DraftNetwork rules.
+- Core-to-Core Simple Wire remains on the existing Core command path.
+- Preview remains read-only; the immutable Application command remains mutation authority and repeats validation at commit.
+- Verification boundary: source-level implementation and GitHub readback only; tests, imports, runtime, GUI and CI were not run.
+======================================================================
