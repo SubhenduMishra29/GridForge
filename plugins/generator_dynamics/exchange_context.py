@@ -58,7 +58,10 @@ class GeneratorElectricalExchangeContext:
                 raise ValueError("machine identities must be non-empty strings")
             if not isinstance(bus_id, str) or not bus_id.strip():
                 raise ValueError("machine bus identities must be non-empty strings")
-            machines[machine_id] = bus_id
+            normalized_machine = machine_id.strip()
+            if normalized_machine in machines:
+                raise ValueError("machine identities must be unique after normalization")
+            machines[normalized_machine] = bus_id.strip()
         if not isinstance(voltage_base_kv_by_bus, Mapping) or not voltage_base_kv_by_bus:
             raise TypeError("voltage_base_kv_by_bus must be a non-empty mapping")
         if not isinstance(current_base_a_by_bus, Mapping) or not current_base_a_by_bus:
@@ -66,14 +69,19 @@ class GeneratorElectricalExchangeContext:
         if not isinstance(phase_ids_by_bus, Mapping) or not phase_ids_by_bus:
             raise TypeError("phase_ids_by_bus must be a non-empty mapping")
 
-        voltage_bases = {
-            str(bus): _positive_number(value, f"voltage base for {bus}")
-            for bus, value in voltage_base_kv_by_bus.items()
-        }
-        current_bases = {
-            str(bus): _positive_number(value, f"current base for {bus}")
-            for bus, value in current_base_a_by_bus.items()
-        }
+        def normalize_base_map(source: Mapping[str, float], name: str) -> dict[str, float]:
+            result: dict[str, float] = {}
+            for bus, value in source.items():
+                if not isinstance(bus, str) or not bus.strip():
+                    raise ValueError(f"{name} keys must be non-empty bus identities")
+                normalized_bus = bus.strip()
+                if normalized_bus in result:
+                    raise ValueError(f"{name} keys must be unique after normalization")
+                result[normalized_bus] = _positive_number(value, f"{name}[{normalized_bus}]")
+            return result
+
+        voltage_bases = normalize_base_map(voltage_base_kv_by_bus, "voltage_base_kv_by_bus")
+        current_bases = normalize_base_map(current_base_a_by_bus, "current_base_a_by_bus")
         phases = {}
         for bus, values in phase_ids_by_bus.items():
             if not isinstance(bus, str) or not bus.strip():
