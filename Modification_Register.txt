@@ -13832,3 +13832,40 @@ Verification:
 - Tests, imports, type checks, CI and numerical plugin execution have not been
   run in this environment. Do not mark runtime acceptance complete.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Generator Dynamics Solver Provider Registration
+Date: 2026-12-09
+Branch: feature/versioned-solver-provider-orchestrator-2026-12-09
+
+Implemented:
+- Added a generator-plugin registration bridge for the versioned
+  Application-owned SolverProviderRegistry.
+- Stable provider identity: gridforge.plugin.generator_dynamics.solver.
+- Generator plugin supplies its own solver factory; each provider request
+  creates an independent plugin-owned solver implementing SolverPlugin.
+- Explicit backend registration supports CPU/GPU for physical generator
+  transient solving. NPU remains limited to inference under the existing
+  generator compute policy and is rejected for this physical solver provider.
+- Added identity-safe provider unregistration and an orchestrator guard that
+  prevents provider teardown while any of its solver instances remain active.
+- Added four focused tests covering CPU/GPU registration, independent solver
+  instances, lifecycle teardown, NPU rejection and duplicate registration.
+
+Integration boundary:
+- The adapter does not import generator physics or accelerator runtimes into
+  Core. It does not force the generator plugin to use a shared numerical method.
+- The existing generator-dynamics plugin branch is substantially divergent
+  from current upstream (381 ahead / 769 behind in the comparison performed).
+  Its full plugin package has not been copied or merged. This registration
+  bridge is staged on the upstream-aligned feature branch for a controlled
+  follow-up wiring into GeneratorDynamicsPlugin.initialize().
+- Existing generator study handlers and numerical implementations remain
+  unchanged on their source branch.
+
+Verification:
+- New files and Core provider lifecycle changes fetched back for static review.
+- Four new tests have not been executed; full test suite, imports, type checks
+  and CI remain pending.
+======================================================================
