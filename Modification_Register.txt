@@ -14604,3 +14604,15 @@ Issue: #937
 
 - Follow-up reconciliation: Bus anchors resolve through the SLDNode.equipment_id association used by the existing Bus symbol model; no non-existent properties.bus_id field is assumed.
 - Transient halo placement is restricted to explicit EARTH_NODE, EARTH_REFERENCE and FAULT_NODE records. Unresolved equipment-terminal and Bus-conductor nodes are withheld rather than displayed at invented positions.
+
+GridForge V2 — Phase-domain SLD selection and Properties bridge
+Date: 2026-12-09
+Issue: #937
+
+- Made phase-domain overlay nodes and segments selectable graphics with stable namespaced presentation identities.
+- Reused MouseEventAdapter and SelectTool semantic node-hit handling; no independent Qt click/mutation path was introduced.
+- Extended SelectionProjectionCoordinator to route namespaced phase-domain selections to the existing PropertiesPanelWidget.
+- Added exact record selection and clear-selection APIs to PhaseDomainConductorPanel; clearing canvas focus also clears the editor-session selection.
+- The Properties inspector now selects the corresponding physical-conductor node/segment and exposes its existing details and add/remove workflows.
+- In-place modification of existing node/segment fields, Bus attachment-level anchoring, save/reopen and runtime verification remain outstanding.
+- No tests, imports, GUI startup, persistence round-trip, or CI were run.
