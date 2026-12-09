@@ -13976,11 +13976,11 @@ Branch: feature/versioned-solver-provider-orchestrator-2026-12-09
 
 Implemented:
 - Added a stable versioned-provider bridge for gridforge.plugin.motor_dynamics.
-- MotorDynamicsPlugin.initialize() now registers a provider when its
-  Application-owned motor_dynamics_composition explicitly supplies
-  create_motor_solver_provider(backend). The returned teardown is retained
-  and unwound with the plugin lifecycle; partial initialization also attempts
-  provider cleanup.
+- MotorDynamicsPlugin.initialize() now registers the plugin-owned incremental
+  induction-DQ SolverPlugin through the Application registry. The Application
+  receives a factory and lifecycle handle only; motor physics remains inside
+  plugins/motor_dynamics. The returned teardown is retained and unwound with
+  plugin lifecycle rollback/shutdown.
 - Added provider teardown protection while motor solver instances remain active.
 - Added four focused registration tests for independent CPU instances,
   exchange publication, teardown ordering, duplicate registration and backend
@@ -13995,8 +13995,8 @@ Backend boundary:
 - NPU remains inference-only; it is not claimed for recurrent physical motor
   transient integration.
 - CPU is the only currently declared per-instance motor provider backend.
-- The existing StudyService motor_transient path remains unchanged when the
-  composition does not supply the new provider factory.
+- The existing StudyService motor_transient study path remains available; the
+  new solver-provider path is an additional incremental execution surface.
 
 Verification:
 - Provider bridge, plugin lifecycle integration, and focused tests were
@@ -14058,4 +14058,47 @@ Verification:
   verification branch.
 - No test, import, type-check, numerical reference-case or accelerator
   hardware result is claimed at this stage.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Incremental Induction Motor Solver Provider
+Date: 2026-12-09
+Branch: feature/versioned-solver-provider-orchestrator-2026-12-09
+
+Implemented:
+- Added InductionMotorSolverPlugin as a plugin-owned SolverPlugin adapter.
+- Reuses the existing motor plugin's induction-DQ derivative and
+  core.numerics.ode NumericalProblem/RK4 primitive; it does not duplicate motor
+  equations or place motor physics in Core.
+- Each independent motor instance owns its own state vector, clock, input
+  resolver and step-size policy. advance_to() advances only from the last
+  accepted state to the requested barrier.
+- Consumes committed ElectricalExchangeFrame channels through an optional
+  plugin-owned input_resolver, with validated static dq voltage/frequency/torque
+  defaults.
+- Emits a detached motor.induction_dq.state exchange with named machine state,
+  electrical frequency and load torque.
+- Implements checkpoint(), restore() and close(); provider unregistration
+  remains blocked while instances are active.
+- MotorDynamicsPlugin.initialize() now registers this default CPU provider
+  directly. The existing CUDA solver remains a batch workload (minimum batch
+  size eight) and is not misrepresented as a per-instance GPU backend. NPU
+  remains inference-only.
+- Added two integration tests for incremental stepping/checkpoint restore and
+  exchange-frame input resolution.
+
+Scope boundary:
+- This first provider implements the induction-DQ family only. Other motor
+  families remain in the existing motor transient solver and will need their
+  own explicit incremental SolverPlugin adapters before they can join a
+  multi-plugin composition.
+- The state exchange is not yet a terminal-current injection adapter; bus
+  phase mapping, electrical bases and injection sign remain a follow-on
+  integration contract. No fabricated network injection is emitted.
+
+Verification:
+- Focused workflow previously passed the then-current 23 tests; the two new
+  induction-motor integration tests and current plugin lifecycle wiring are
+  pending a fresh run.
 ======================================================================
