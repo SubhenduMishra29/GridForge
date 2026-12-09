@@ -1351,6 +1351,9 @@ class SLDCanvasRenderSystem:
                         else Qt.PenStyle.DotLine
                     )
                     line.setPen(pen)
+                    line.object_id = render_id
+                    line.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, True)
+                    line.setAcceptedMouseButtons(Qt.MouseButton.LeftButton)
                     line.setZValue(self._layer_z(0, self.CONNECTION_Z_VALUE + 0.15))
                     line.setToolTip(
                         f"Phase-domain {segment.conductor_role} · {segment.connection_kind} "
@@ -1381,6 +1384,9 @@ class SLDCanvasRenderSystem:
                     pen.setWidthF(1.5)
                     marker.setPen(pen)
                     marker.setBrush(QBrush(QColor("#e7f4f5")))
+                    marker.object_id = render_id
+                    marker.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, True)
+                    marker.setAcceptedMouseButtons(Qt.MouseButton.LeftButton)
                     marker.setZValue(self._layer_z(0, self.CONNECTION_Z_VALUE + 0.25))
                     marker.setToolTip(
                         f"Phase-domain node · {node.kind} · conductor {node.conductor_role}"
