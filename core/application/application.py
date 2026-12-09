@@ -6515,6 +6515,43 @@ class Application:
                 connections=network.phase_domain_connections,
             )
 
+    def execute_phase_domain_command(
+        self,
+        command: Command,
+        *,
+        project_id: str,
+        activation_generation: int,
+        topology_revision: int,
+    ) -> ApplicationResult:
+        """Execute a phase-domain edit only against the exact previewed graph scope."""
+        allowed = {
+            "connectivity.create_phase_domain_node",
+            "connectivity.remove_phase_domain_node",
+            "connectivity.create_phase_domain_connection",
+            "connectivity.remove_phase_domain_connection",
+        }
+        if not isinstance(command, Command) or command.command_type not in allowed:
+            raise TypeError("Only canonical phase-domain conductor commands are accepted.")
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ValueError("project_id must be a non-empty string.")
+        if isinstance(activation_generation, bool) or not isinstance(activation_generation, int) or activation_generation < 1:
+            raise ValueError("activation_generation must be a positive integer.")
+        if isinstance(topology_revision, bool) or not isinstance(topology_revision, int) or topology_revision < 0:
+            raise ValueError("topology_revision must be a non-negative integer.")
+        with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            context = lifecycle.context
+            network = lifecycle.network
+            if not lifecycle.has_project or lifecycle.state != "ACTIVE" or context is None or network is None:
+                raise RuntimeError("Phase-domain edits require an active project.")
+            if (
+                context.project_id != project_id.strip()
+                or lifecycle.activation_generation != activation_generation
+                or network.topology_revision != topology_revision
+            ):
+                raise RuntimeError("Phase-domain edit rejected: project activation or topology revision changed after preview.")
+            return self.execute(command)
+
     def read_phase_domain_endpoint_catalog(self) -> PhaseDomainEndpointCatalog:
         """Return canonical terminal and Bus choices for phase-domain authoring.
 
