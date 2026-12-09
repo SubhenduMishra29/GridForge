@@ -31,7 +31,7 @@ class FakeGeneratorSolver:
         self.steps += 1
         return SolverAdvanceResult(
             target_time,
-            (ElectricalExchange(self.instance_id, "generator-p", {"p_pu": 0.8}),),
+            (ElectricalExchange(self.instance_id, "generator-state", {"state": [1.0]}),),
         )
 
     def checkpoint(self):
@@ -58,35 +58,31 @@ def test_generator_provider_registers_independent_cpu_solver_instances():
         created.append(solver)
         return solver
 
-    unregister = register_generator_solver_provider(
-        application,
-        solver_factory=factory,
-        supported_backends=(SolverBackend.CPU, SolverBackend.GPU),
-    )
-    descriptor = application.solver_provider_registry.descriptor(
-        GENERATOR_SOLVER_PROVIDER_ID
-    )
-
+    unregister = register_generator_solver_provider(application, solver_factory=factory)
+    descriptor = application.solver_provider_registry.descriptor(GENERATOR_SOLVER_PROVIDER_ID)
     assert descriptor.plugin_id == "gridforge.plugin.generator_dynamics"
     assert descriptor.supported_backends == (SolverBackend.CPU,)
 
     application.multi_plugin_solver_orchestrator.add_solver(
-        instance_id="generator-cpu",
+        instance_id="generator-1",
         provider_id=GENERATOR_SOLVER_PROVIDER_ID,
         backend=SolverBackend.CPU,
     )
     application.multi_plugin_solver_orchestrator.add_solver(
-        instance_id="generator-gpu",
+        instance_id="generator-2",
         provider_id=GENERATOR_SOLVER_PROVIDER_ID,
-        backend=SolverBackend.GPU,
+        backend=SolverBackend.CPU,
     )
     assert created[0] is not created[1]
     frame = application.multi_plugin_solver_orchestrator.advance_to(0.01)
     assert frame.time == 0.01
     assert {item.source_instance_id for item in frame.exchanges} == {
-        "generator-cpu",
-        "generator-gpu",
+        "generator-1",
+        "generator-2",
     }
+    application.multi_plugin_solver_orchestrator.remove_solver("generator-1")
+    application.multi_plugin_solver_orchestrator.remove_solver("generator-2")
+    unregister()
 
 
 def test_generator_provider_teardown_is_blocked_until_instances_are_removed():
@@ -111,15 +107,17 @@ def test_generator_provider_teardown_is_blocked_until_instances_are_removed():
         application.solver_provider_registry.descriptor(GENERATOR_SOLVER_PROVIDER_ID)
 
 
-def test_generator_physical_solver_does_not_register_npu_inference_backend():
+def test_generator_provider_does_not_advertise_unverified_gpu_or_npu():
     application = FakeApplication()
+    factory = lambda backend: FakeGeneratorSolver(backend)
 
-    with pytest.raises(ValueError, match="NPU remains inference-only"):
-        register_generator_solver_provider(
-            application,
-            solver_factory=lambda backend: FakeGeneratorSolver(backend),
-            supported_backends=(SolverBackend.CPU, SolverBackend.NPU),
-        )
+    for backend in (SolverBackend.GPU, SolverBackend.NPU):
+        with pytest.raises(ValueError, match="no executable backend"):
+            register_generator_solver_provider(
+                application,
+                solver_factory=factory,
+                supported_backends=(SolverBackend.CPU, backend),
+            )
 
 
 def test_generator_provider_rejects_duplicate_registration():
