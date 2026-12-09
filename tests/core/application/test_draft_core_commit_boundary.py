@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 from core.application.bootstrap import create_application
+from core.application.errors import ExecutionError
 from core.application.commands.draft_commands import (
     AddDraftEquipmentCommand,
     CommitNetworkCommand,
@@ -156,6 +157,7 @@ def _application_for_project(project_id: str, *, symbol_factory=None):
             lambda element_type: {
                 "symbol_id": f"test-symbol-{element_type}",
                 "definition_id": f"test-definition-{element_type}",
+                "standard_reference_id": f"test-standard-reference-{element_type}",
             }
         ),
     ))
@@ -377,11 +379,11 @@ def test_commit_undo_restores_draft_and_redo_recommits():
     assert not app.draft_network.equipment
     assert any(element.object_id == "bus-b1" for element in app.read_network().elements)
 
-    assert app.undo().success
+    assert app.undo_project().success
     assert len(app.draft_network.equipment) == 1
     assert not app.read_network().elements
 
-    assert app.redo().success
+    assert app.redo_project().success
     assert not app.draft_network.equipment
     assert any(element.object_id == "bus-b1" for element in app.read_network().elements)
 
@@ -490,10 +492,10 @@ def test_commit_route_undo_redo_restores_the_same_persistent_sld_route():
     assert result.success
     assert document.model.get_connection("sld-wire-wire-history").route.to_dict() == authored_route
 
-    assert app.undo().success
+    assert app.undo_project().success
     assert document.model.get_connection_optional("sld-wire-wire-history") is None
 
-    assert app.redo().success
+    assert app.redo_project().success
     assert document.model.get_connection("sld-wire-wire-history").route.to_dict() == authored_route
 
 
@@ -532,7 +534,7 @@ def test_commit_rejects_stale_snapshot_without_discarding_newer_draft_changes():
         document_id=app.presentation.document_id,
     ))
 
-    with pytest.raises(ValueError, match="current active DraftNetwork snapshot"):
+    with pytest.raises(ExecutionError, match="current active DraftNetwork snapshot"):
         app.execute(
             CommitNetworkCommand(
                 project_id=draft.project_id,
