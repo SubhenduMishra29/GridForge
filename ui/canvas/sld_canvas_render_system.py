@@ -26,6 +26,7 @@ from .sld_graphics_item_factory import SLDGraphicsItemFactory
 from .draft_sld_projection import DraftSLDCanvasSnapshot, DraftSLDCanvasNode, DraftSLDCanvasConnection
 from .draft_presentation_factory import DraftPresentationFactory
 from ui.styling.presentation_style import VisualState
+from core.application.transient_playback import TransientPlaybackFrame
 
 
 _LOGGER = logging.getLogger(__name__)
@@ -206,6 +207,8 @@ class SLDCanvasRenderSystem:
         self._signal_provenance_provider: Callable[[], dict[str, tuple[dict[str, Any], ...]]] | None = None
         self._provenance_navigation_callback: Callable[[dict[str, Any]], Any] | None = None
         self._provenance_items: dict[str, tuple[Any, ...]] = {}
+        self._transient_playback_frame: TransientPlaybackFrame | None = None
+        self._transient_playback_items: dict[str, QGraphicsTextItem] = {}
         self._render_signatures: dict[str, str] = {}
         self._unsupported_presentations: dict[str, str] = {}
         self._unsupported_connections: dict[str, str] = {}
@@ -381,6 +384,110 @@ class SLDCanvasRenderSystem:
                 except RuntimeError:
                     _LOGGER.debug("A stale SLD signal-provenance label was already destroyed.")
         self._provenance_items.clear()
+
+    def set_transient_playback_frame(self, frame: TransientPlaybackFrame | None) -> None:
+        """Set the exact-sample frame used by disposable branch/switch labels."""
+        if frame is not None and not isinstance(frame, TransientPlaybackFrame):
+            raise TypeError("frame must be TransientPlaybackFrame or None.")
+        self._transient_playback_frame = frame
+        self._refresh_transient_playback_items()
+
+    def _refresh_transient_playback_items(self) -> None:
+        """Project only recorded branch-current and switch-state channels."""
+        frame = self._transient_playback_frame
+        desired: dict[str, tuple[str, float, float, float, float]] = {}
+        if frame is not None and frame.playback_state == "playing":
+            branch_values: dict[str, dict[str, float]] = {}
+            conductor_temperatures: dict[str, list[tuple[str, float]]] = {}
+            switch_values: dict[str, bool] = {}
+            switch_availability: dict[str, bool] = {}
+            for signal in frame.signals:
+                identity = signal.equipment_id
+                if identity is None:
+                    continue
+                if signal.quantity == "branch_current" and signal.component in {"from_magnitude", "to_magnitude"}:
+                    branch_values.setdefault(identity, {})[signal.component] = signal.value
+                elif signal.quantity == "conductor_temperature":
+                    conductor_temperatures.setdefault(identity, []).append((signal.component or "conductor", signal.value))
+                elif signal.quantity == "switch_conduction_state":
+                    switch_values[identity] = bool(signal.value)
+                elif signal.quantity == "switch_availability_state":
+                    switch_availability[identity] = bool(signal.value)
+
+            for render_id, items in tuple(self._items.items()):
+                if not items:
+                    continue
+                item = items[0]
+                try:
+                    bounds = item.sceneBoundingRect()
+                    if not bounds.isValid() or bounds.isNull() or not item.isVisible():
+                        continue
+                    core_connection_id = getattr(item, "core_connection_id", None)
+                    equipment_id = getattr(item, "object_id", None)
+                    branch_identity = (
+                        str(core_connection_id)
+                        if core_connection_id is not None and (str(core_connection_id) in branch_values or str(core_connection_id) in conductor_temperatures)
+                        else str(equipment_id)
+                        if equipment_id is not None and (str(equipment_id) in branch_values or str(equipment_id) in conductor_temperatures)
+                        else None
+                    )
+                    if branch_identity is not None:
+                        lines = []
+                        currents = branch_values.get(branch_identity, {})
+                        if "from_magnitude" in currents:
+                            lines.append(f"I(from): {currents['from_magnitude']:.4g} pu")
+                        if "to_magnitude" in currents:
+                            lines.append(f"I(to): {currents['to_magnitude']:.4g} pu")
+                        for conductor_id, temperature in sorted(conductor_temperatures.get(branch_identity, ())):
+                            lines.append(f"T({conductor_id}): {temperature:.4g} °C")
+                        if lines:
+                            desired[f"branch:{render_id}"] = (
+                                "\n".join(lines[:6]),
+                                float(bounds.center().x()) + 5.0,
+                                float(bounds.center().y()) - 12.0,
+                                float(item.zValue()) + 1.0,
+                                float(item.opacity()),
+                            )
+                        continue
+                    if equipment_id is not None and str(equipment_id) in switch_values:
+                        identity = str(equipment_id)
+                        available = switch_availability.get(identity, True)
+                        state = "UNAVAILABLE" if not available else (
+                            "CLOSED" if switch_values[identity] else "OPEN"
+                        )
+                        desired[f"switch:{render_id}"] = (
+                            f"SWITCH: {state}",
+                            float(bounds.right()) + 5.0,
+                            float(bounds.top()) - 16.0,
+                            float(item.zValue()) + 1.0,
+                            float(item.opacity()),
+                        )
+                except (AttributeError, RuntimeError, TypeError, ValueError):
+                    continue
+
+        for key in tuple(self._transient_playback_items):
+            if key not in desired:
+                item = self._transient_playback_items.pop(key)
+                try:
+                    if item.scene() is self._scene:
+                        self._scene.removeItem(item)
+                except (RuntimeError, ReferenceError):
+                    continue
+
+        for key, (label_text, x, y, z, opacity) in desired.items():
+            item = self._transient_playback_items.get(key)
+            if item is None:
+                item = QGraphicsTextItem()
+                item.setAcceptedMouseButtons(Qt.NoButton)
+                item.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, False)
+                self._scene.addItem(item)
+                self._transient_playback_items[key] = item
+            item.setPlainText(label_text)
+            item.setPos(x, y)
+            item.setZValue(z)
+            item.setScale(0.75)
+            item.setOpacity(max(0.0, min(1.0, opacity)))
+            item.setVisible(True)
 
     def _refresh_signal_provenance_items(self) -> None:
         """Rebuild transient route labels from the current resolved endpoint snapshot."""
@@ -1297,6 +1404,7 @@ class SLDCanvasRenderSystem:
             if callable(reconcile_selection):
                 reconcile_selection(scene=self._scene)
         self._refresh_signal_provenance_items()
+        self._refresh_transient_playback_items()
         sync_metrics["realized_item_count"] = len(self._items)
         sync_metrics["synchronize_seconds"] = max(0.0, perf_counter() - sync_started)
         self._last_sync_metrics = sync_metrics
@@ -1787,6 +1895,8 @@ class SLDCanvasRenderSystem:
         """Clear every tracked realization even if individual cleanup steps fail."""
         self.clear_instrumentation_highlight()
         self._clear_signal_provenance_items()
+        self._transient_playback_frame = None
+        self._refresh_transient_playback_items()
         self._instrumentation_connection_metadata.clear()
         self._connection_label_signal_ids.clear()
         for item_id in tuple(self._items):

@@ -13869,3 +13869,26 @@ Issue: #961
   in per-island status maps.
 - Test source correction only; no test execution or CI run.
 ======================================================================
+
+======================================================================
+GridForge V2 — Transient SLD branch-current and switch-state projection
+Date: 2026-12-09
+Issue: #833
+
+- Extended the canonical SLD render system with disposable, non-selectable
+  labels for exact recorded branch-current magnitude and switch conduction /
+  availability channels. Branch labels resolve through the rendered connection's
+  Core connection identity; switch labels resolve through equipment identity.
+- The render projection accepts only a playing TransientPlaybackFrame, removes
+  labels on pause/stop/invalidation, and refreshes positions after canvas
+  synchronization. Renderer clear disposes all playback labels.
+- Bound the existing lifecycle-validated Application playback frame callback
+  to both the equipment/event overlay and the renderer-owned branch/switch
+  overlay. Existing frame-scope validation remains the single eligibility gate.
+- Both recorded branch-end current magnitudes are displayed in their per-unit channels;
+  exact per-conductor scalar temperatures are shown where present, and explicit
+  switch conduction/availability values are shown as states. No current direction,
+  unsampled state, or spatial thermal gradient is inferred.
+- Static source review only. No tests, imports, CI, application startup, Qt
+  runtime or GUI playback were executed.
+======================================================================
