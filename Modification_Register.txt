@@ -14538,6 +14538,40 @@ Verification:
   Qt GUI, persistence round-trip or CI were run.
 ======================================================================
 
+
+======================================================================
+GridForge V2 — Engineer-facing phase-domain node and segment authoring
+Date: 2026-12-09
+Issue: #937
+Branch: feat/issue-937-phase-domain-authoring-forms-20261209
+
+Correction:
+- Expanded the SLD Properties inspector with separate Add Node and Add Segment
+  tabs while retaining the canonical graph inspection/removal view.
+- Node authoring selects actual existing equipment terminals or canonical Bus
+  identities from the Application endpoint catalog. The selected terminal's
+  exact TopologyEndpointReference is carried into the typed Core node record.
+- Node-kind controls expose the corresponding required Bus/terminal/conductor
+  identity fields. EARTH roles are restricted to explicit earth-domain nodes;
+  fault-star nodes use OTHER and cannot be treated as ordinary conductor paths.
+- Segment authoring requires explicit source/target node IDs, connection kind,
+  resistance and reactance in ohms, visible in-service state and optional source
+  reference. No impedance or grounding data is synthesized from canvas routes.
+- Candidate validation is read-only; commit uses the revision-fenced
+  Application command boundary and Core repeats authoritative graph,
+  equipment-terminal and physical-inventory validation.
+
+Remaining:
+- Structured per-field diagnostics, richer neutral/earth construction
+  guidance, explicit SLD physical-path projection, and documented save/reopen
+  workflow remain outstanding. GUI/runtime acceptance is not claimed.
+- Issue #937 remains OPEN.
+
+Verification:
+- Source fetch-back and diff review only. No tests, imports, Qt runtime,
+  application startup, GUI interaction, persistence round-trip or CI were run.
+======================================================================
+
 GridForge V2 — Explicit single-terminal phase-domain equipment construction
 Date: 2026-12-09
 PR: replacement for stale branch
