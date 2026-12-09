@@ -125,7 +125,7 @@ class DynamicMachineModelAssociation:
             disconnected_rotor_policy=str(data.get("disconnected_rotor_policy", "continue_with_zero_electrical_power")),
             model_type=str(data.get("model_type", "")),
             mechanical_power=float(data.get("mechanical_power", 0.0)),
-            machine_base_mva=(None if data.get("machine_base_mva") is None else float(data["machine_base_mva"])),
+            machine_base_mva=data.get("machine_base_mva"),
             parameters=ClassicalMachineParameters(
                 H=float(parameters["H"]), Xd_prime=float(parameters["Xd_prime"]),
                 D=float(parameters.get("D", 0.0)), Efd=float(parameters.get("Efd", 1.0)),
