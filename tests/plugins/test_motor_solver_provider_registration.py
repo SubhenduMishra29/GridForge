@@ -4,6 +4,7 @@ import pytest
 
 from core.application.solver_provider import (
     ElectricalExchange,
+    ElectricalExchangeFrame,
     MultiPluginSolverOrchestrator,
     SolverAdvanceResult,
     SolverBackend,
