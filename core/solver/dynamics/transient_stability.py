@@ -449,7 +449,7 @@ class TransientStabilityResult:
                 MappingProxyType({"*": "UNAVAILABLE_MALFORMED_MACHINE_BASE_PROVENANCE"})
                 for _ in range(self.time.size)
             )
-            return unavailable, reasons, "UNAVAILABLE"
+            return unavailable, reasons, tuple(MappingProxyType({}) for _ in range(self.time.size)), "UNAVAILABLE"
         reference_bases = dict(raw_reference_bases)
         reference_inertias = dict(raw_reference_inertias)
         if any(
@@ -494,20 +494,25 @@ class TransientStabilityResult:
                 if not isinstance(raw_bus_ids, (tuple, list)):
                     sample_statuses[island_id] = "UNAVAILABLE_INVALID_ISLAND_BUS_MEMBERSHIP"
                     continue
-                sample_metadata[island_id] = MappingProxyType({
-                    "bus_ids": tuple(str(value) for value in raw_bus_ids),
-                    "source_ids": tuple(str(value) for value in raw_source_ids) if isinstance(raw_source_ids, (tuple, list)) else (),
-                    "topology_revision": int(island.get("topology_revision", study.get("topology_revision", 0))),
-                    "source_classification": str(island.get("source_classification", "")),
-                    "solve_status": str(island.get("solve_status", "")),
-                })
                 if not isinstance(raw_source_ids, (tuple, list)):
                     sample_statuses[island_id] = "UNAVAILABLE_INVALID_ISLAND_SOURCE_MEMBERSHIP"
                     continue
                 source_ids = tuple(str(value).strip() for value in raw_source_ids)
-                if any(not value for value in source_ids):
-                    sample_statuses[island_id] = "UNAVAILABLE_INVALID_ISLAND_SOURCE_MEMBERSHIP"
+                bus_ids = tuple(str(value).strip() for value in raw_bus_ids)
+                if any(not value for value in (*source_ids, *bus_ids)):
+                    sample_statuses[island_id] = "UNAVAILABLE_INVALID_ISLAND_MEMBERSHIP"
                     continue
+                raw_revision = island.get("topology_revision", study.get("topology_revision", 0))
+                if isinstance(raw_revision, bool) or not isinstance(raw_revision, int) or raw_revision < 0:
+                    sample_statuses[island_id] = "UNAVAILABLE_INVALID_TOPOLOGY_REVISION"
+                    continue
+                sample_metadata[island_id] = MappingProxyType({
+                    "bus_ids": bus_ids,
+                    "source_ids": source_ids,
+                    "topology_revision": raw_revision,
+                    "source_classification": str(island.get("source_classification", "")),
+                    "solve_status": str(island.get("solve_status", "")),
+                })
                 if not source_ids:
                     sample_statuses[island_id] = "UNAVAILABLE_NO_CONNECTED_SYNCHRONOUS_MACHINE"
                     continue
