@@ -13674,19 +13674,6 @@ Branch: reconcile/1487-current-main-20261208
 - Exposes the selected branch replacement form in the SLD Inspector and enforces declared minimum engineering values before dispatch.
 - Adds Core service regression source for identity, endpoint, rollback, engineering-contract and conductor-inventory behavior.
 - Static source reconciliation only. Tests, imports, application startup, Qt interaction, save/reopen and full undo/redo acceptance remain pending.
-
-GridForge V2 — PT/CVT shunt insertion endpoint and association hardening
-Date: 2026-12-09
-Issue: #1481 / #1384
-
-- core/application/services/electrical_insertion_service.py: after both PT/CVT primary leads are created and Core topology validates, reconstruct the voltage-instrument association from canonical committed connectivity and compare arrangement plus both conductor roles with the explicit command intent. Any mismatch fails the transaction.
-- ui/tools/electrical_insertion_tool.py: resolve shunt endpoints only from the explicit presentation hit. Equipment terminals use equipment_id + terminal_role (terminal_id is a consistency check); Bus hits are constrained to that Bus and optional attachment identity. No global nearest-endpoint fallback is allowed.
-- ui/tools/electrical_insertion_tool.py: re-resolve the release hit and require the same canonical endpoint selected on press before accepting either primary endpoint.
-- ui/canvas/graphics_view.py: treat PT/CVT palette drop as explicit shunt placement intent; no Shift insertion modifier is required. CT series insertion remains unchanged.
-- tests/ui/tools/test_electrical_insertion_preview.py: add exact equipment-terminal hit, Bus/attachment constraint and changed-release-identity regression source.
-- Verification boundary: source fetch-back and diff review only. Tests, imports, compilation, CI, Qt GUI, transaction rollback, undo/redo and project save/reopen were not run. Keep #1481/#1384 open pending full engineer-journey acceptance.
-======================================================================
-
 GridForge V2 — PT/CVT shunt insertion contract hardening
 Date: 2026-12-09
 Issue: #1481 / #1384
