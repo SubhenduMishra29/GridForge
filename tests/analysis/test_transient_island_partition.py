@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+import numpy as np
+
 from core.analysis.transient_network import TransientNetworkSolver
 
 
@@ -46,3 +48,47 @@ def test_unavailable_closed_switch_does_not_join_detached_islands():
     result = TransientNetworkSolver._partition_islands(state, machines, buses, ("A", "B"))
 
     assert [item["bus_ids"] for item in result] == [("A",), ("B",)]
+
+
+def test_independent_island_solves_preserve_other_island_when_one_is_singular():
+    matrix = np.asarray(
+        [
+            [1.0, 0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0, 0.0],
+            [0.0, 0.0, 2.0, 0.0],
+            [0.0, 0.0, 0.0, 3.0],
+        ],
+        dtype=np.complex128,
+    )
+    source = np.asarray([1.0, 1.0, 4.0, 9.0], dtype=np.complex128)
+    islands = (
+        {
+            "island_id": "island-A", "bus_ids": ("A1", "A2"),
+            "indices": (0, 1), "supported_dynamic_source_present": True,
+        },
+        {
+            "island_id": "island-B", "bus_ids": ("B1",),
+            "indices": (2,), "supported_dynamic_source_present": True,
+        },
+        {
+            "island_id": "island-C", "bus_ids": ("C1",),
+            "indices": (3,), "supported_dynamic_source_present": False,
+        },
+    )
+
+    (
+        voltages, records, overall_status, condition, absolute_residual,
+        normalized_residual, diagnostics,
+    ) = TransientNetworkSolver._solve_island_blocks(
+        matrix, source, islands, residual_tolerance=1e-10, condition_limit=1e12
+    )
+
+    assert overall_status == "SINGULAR"
+    assert records[0]["solve_status"] == "SINGULAR"
+    assert records[1]["solve_status"] == "ACCEPTED"
+    assert records[2]["solve_status"] == "ZERO_VOLTAGE_POLICY_APPLIED"
+    assert voltages[2] == 2.0 + 0.0j
+    assert voltages[3] == 0.0 + 0.0j
+    assert np.isinf(condition)
+    assert any("island-A" in item and "A1" in item for item in diagnostics)
+    assert records[1]["normalized_residual"] == 0.0

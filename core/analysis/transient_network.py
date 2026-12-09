@@ -813,34 +813,38 @@ class TransientNetworkSolver:
             source[index] += admittance * e_internal
             source_ids.append(str(machine.machine_id))
 
-        # Partition after detached switch contraction. Source-less components
-        # have no supported dynamic source; they must not make an unrelated
-        # energized component singular or receive a fabricated reference.
+        # Partition after detached switch contraction. Each supported-source
+        # island is solved independently so a singular block cannot hide the
+        # result and diagnostics of another island.
         island_partition = self._partition_islands(
             self.network_state, self.machine_system, bus_to_index, reduced_bus_ids
         )
-        for island in island_partition:
-            if island["supported_dynamic_source_present"]:
-                continue
-            for index in island["indices"]:
-                matrix[index, :] = 0.0 + 0.0j
-                matrix[:, index] = 0.0 + 0.0j
-                matrix[index, index] = 1.0 + 0.0j
-                source[index] = 0.0 + 0.0j
+        if not np.all(np.isfinite(matrix.real)) or not np.all(np.isfinite(matrix.imag)):
+            raise ValueError(
+                f"Transient algebraic matrix contains non-finite coefficients; "
+                f"buses={tuple(reduced_bus_ids)}, topology_revision={self.network_state.topology_revision}."
+            )
+        if not np.all(np.isfinite(source.real)) or not np.all(np.isfinite(source.imag)):
+            raise ValueError(
+                f"Transient algebraic source vector contains non-finite values; "
+                f"buses={tuple(reduced_bus_ids)}, topology_revision={self.network_state.topology_revision}."
+            )
 
-        # A disconnected generator terminal can become an isolated Bus after
-        # its breaker opens. Such a node has no defined network voltage and
-        # contributes no coupling to any other node; pin only that zero row /
-        # column to 0 pu so it cannot make the remaining energized network
-        # singular. This is a numerical reference for a floating isolated
-        # node, not an electrical shunt or a live-project mutation.
-        for index in range(matrix.shape[0]):
-            if (
-                not np.any(np.abs(matrix[index, :]) > 1e-14)
-                and not np.any(np.abs(matrix[:, index]) > 1e-14)
-            ):
-                matrix[index, index] = 1.0 + 0.0j
-                source[index] = 0.0 + 0.0j
+        (
+            voltages,
+            island_solve_records,
+            overall_status,
+            aggregate_condition,
+            aggregate_absolute_residual,
+            aggregate_normalized_residual,
+            diagnostics,
+        ) = self._solve_island_blocks(
+            matrix,
+            source,
+            island_partition,
+            residual_tolerance=self.residual_tolerance,
+            condition_limit=self.condition_limit,
+        )
 
         context = {
             "topology_revision": self.network_state.topology_revision,
@@ -869,127 +873,184 @@ class TransientNetworkSolver:
                 "island_partition": {
                     "schema_version": 1,
                     "topology_revision": self.network_state.topology_revision,
-                    "islands": tuple({
-                        key: value for key, value in island.items() if key != "indices"
-                    } for island in island_partition),
+                    "supported_source_types": ("classical_synchronous_machine_norton",),
+                    "aggregate_condition_policy": "maximum_of_island_condition_numbers",
+                    "aggregate_residual_policy": "maximum_of_island_normalized_backward_errors",
+                    "islands": tuple(island_solve_records),
                 },
             },
             "switch_states": dict(self.network_state.breaker_states),
             "switch_availability_states": dict(self.network_state.switch_available_states),
             "equipment_states": dict(self.network_state.equipment_states),
         }
-        if not np.all(np.isfinite(matrix.real)) or not np.all(np.isfinite(matrix.imag)):
-            raise ValueError(
-                f"Transient algebraic matrix contains non-finite coefficients; "
-                f"buses={tuple(reduced_bus_ids)}, topology_revision={self.network_state.topology_revision}."
-            )
-        if not np.all(np.isfinite(source.real)) or not np.all(np.isfinite(source.imag)):
-            raise ValueError(
-                f"Transient algebraic source vector contains non-finite values; "
-                f"buses={tuple(reduced_bus_ids)}, topology_revision={self.network_state.topology_revision}."
-            )
-
-        try:
-            condition_number = float(np.linalg.cond(matrix, p=np.inf))
-        except np.linalg.LinAlgError as exc:
-            return AlgebraicNetworkSolution(
-                bus_voltages={},
-                status="SINGULAR",
-                accepted=False,
-                quality_verified=True,
-                solver_name="numpy.linalg.solve",
-                condition_number=float("inf"),
-                condition_limit=self.condition_limit,
-                diagnostics=(f"Condition estimation failed: {exc}",),
-                **context,
-            )
-        if not np.isfinite(condition_number):
-            return AlgebraicNetworkSolution(
-                bus_voltages={},
-                status="SINGULAR",
-                accepted=False,
-                quality_verified=True,
-                solver_name="numpy.linalg.solve",
-                condition_number=condition_number,
-                condition_limit=self.condition_limit,
-                diagnostics=("The assembled algebraic matrix is singular (infinite condition estimate).",),
-                **context,
-            )
-
-        try:
-            voltages = np.linalg.solve(matrix, source)
-        except np.linalg.LinAlgError as exc:
-            return AlgebraicNetworkSolution(
-                bus_voltages={},
-                status="SINGULAR",
-                accepted=False,
-                quality_verified=True,
-                solver_name="numpy.linalg.solve",
-                condition_number=condition_number,
-                condition_limit=self.condition_limit,
-                diagnostics=(f"Direct algebraic solve failed: {exc}",),
-                **context,
-            )
-
-        if not np.all(np.isfinite(voltages.real)) or not np.all(np.isfinite(voltages.imag)):
-            return AlgebraicNetworkSolution(
-                bus_voltages={},
-                status="NON_FINITE",
-                accepted=False,
-                quality_verified=True,
-                solver_name="numpy.linalg.solve",
-                condition_number=condition_number,
-                condition_limit=self.condition_limit,
-                diagnostics=("Direct algebraic solve returned non-finite bus voltages.",),
-                **context,
-            )
-
-        residual = matrix @ voltages - source
-        absolute_residual = float(np.linalg.norm(residual, ord=np.inf))
-        matrix_norm = float(np.linalg.norm(matrix, ord=np.inf))
-        voltage_norm = float(np.linalg.norm(voltages, ord=np.inf))
-        source_norm = float(np.linalg.norm(source, ord=np.inf))
-        scale = matrix_norm * voltage_norm + source_norm
-        normalized_residual = (
-            absolute_residual / scale if scale > 0.0
-            else (0.0 if absolute_residual == 0.0 else float("inf"))
-        )
-
-        diagnostics: list[str] = []
-        status = "ACCEPTED"
-        if condition_number > self.condition_limit:
-            status = "ILL_CONDITIONED"
-            diagnostics.append(
-                f"Matrix condition estimate {condition_number:.6g} exceeds configured limit "
-                f"{self.condition_limit:.6g}."
-            )
-        if normalized_residual > self.residual_tolerance:
-            if status == "ACCEPTED":
-                status = "RESIDUAL_REJECTED"
-            diagnostics.append(
-                f"Normalized backward error {normalized_residual:.6g} exceeds tolerance "
-                f"{self.residual_tolerance:.6g}."
-            )
-
         return AlgebraicNetworkSolution(
             bus_voltages={
                 bus_id: complex(voltages[bus_to_index[bus_id]])
                 for bus_id in passive.bus_ids
             },
-            status=status,
-            accepted=status == "ACCEPTED",
+            status=overall_status,
+            accepted=overall_status == "ACCEPTED",
             quality_verified=True,
             solver_name="numpy.linalg.solve",
-            absolute_residual_norm=absolute_residual,
-            normalized_residual=normalized_residual,
+            absolute_residual_norm=aggregate_absolute_residual,
+            normalized_residual=aggregate_normalized_residual,
             residual_tolerance=self.residual_tolerance,
-            condition_number=condition_number,
+            condition_number=aggregate_condition,
             condition_limit=self.condition_limit,
             diagnostics=tuple(diagnostics),
             branch_currents=self._calculate_branch_currents({
                 bus_id: complex(voltages[bus_to_index[bus_id]]) for bus_id in passive.bus_ids
             }),
             **context,
+        )
+
+    @staticmethod
+    def _solve_island_blocks(
+        matrix: np.ndarray,
+        source: np.ndarray,
+        island_partition: tuple[dict[str, object], ...],
+        *,
+        residual_tolerance: float,
+        condition_limit: float,
+    ) -> tuple[
+        np.ndarray,
+        tuple[dict[str, object], ...],
+        str,
+        float,
+        float,
+        float,
+        tuple[str, ...],
+    ]:
+        """Solve each supported-source island independently and retain local quality."""
+        voltages = np.zeros(len(source), dtype=np.complex128)
+        solve_records: list[dict[str, object]] = []
+        aggregate_condition = 1.0
+        aggregate_absolute_residual = 0.0
+        aggregate_normalized_residual = 0.0
+        overall_status = "ACCEPTED"
+        diagnostics: list[str] = []
+        status_priority = {
+            "ACCEPTED": 0,
+            "RESIDUAL_REJECTED": 1,
+            "ILL_CONDITIONED": 2,
+            "NON_FINITE": 3,
+            "SINGULAR": 4,
+        }
+
+        for island in island_partition:
+            indices = np.asarray(island["indices"], dtype=int)
+            record = {key: value for key, value in island.items() if key != "indices"}
+            if not island["supported_dynamic_source_present"]:
+                record.update({
+                    "solve_status": "ZERO_VOLTAGE_POLICY_APPLIED",
+                    "accepted": True,
+                    "condition_number": None,
+                    "absolute_residual_norm": None,
+                    "normalized_residual": None,
+                    "diagnostics": (),
+                })
+                solve_records.append(record)
+                continue
+
+            local_matrix = matrix[np.ix_(indices, indices)]
+            local_source = source[indices]
+            island_status = "ACCEPTED"
+            island_diagnostics: list[str] = []
+            local_condition: float | None = None
+            local_absolute_residual: float | None = None
+            local_normalized_residual: float | None = None
+            local_voltages: np.ndarray | None = None
+
+            try:
+                local_condition = float(np.linalg.cond(local_matrix, p=np.inf))
+            except np.linalg.LinAlgError as exc:
+                island_status = "SINGULAR"
+                local_condition = float("inf")
+                island_diagnostics.append(f"Condition estimation failed: {exc}")
+
+            if island_status == "ACCEPTED" and (
+                local_condition is None or not np.isfinite(local_condition)
+            ):
+                island_status = "SINGULAR"
+                local_condition = float("inf")
+                island_diagnostics.append(
+                    "The island algebraic matrix is singular (infinite condition estimate)."
+                )
+
+            if island_status == "ACCEPTED":
+                try:
+                    local_voltages = np.linalg.solve(local_matrix, local_source)
+                except np.linalg.LinAlgError as exc:
+                    island_status = "SINGULAR"
+                    local_condition = float("inf")
+                    island_diagnostics.append(f"Direct island solve failed: {exc}")
+
+            if island_status == "ACCEPTED" and local_voltages is not None:
+                if not np.all(np.isfinite(local_voltages.real)) or not np.all(np.isfinite(local_voltages.imag)):
+                    island_status = "NON_FINITE"
+                    island_diagnostics.append("Island solve returned non-finite bus voltages.")
+                else:
+                    local_residual = local_matrix @ local_voltages - local_source
+                    local_absolute_residual = float(np.linalg.norm(local_residual, ord=np.inf))
+                    matrix_norm = float(np.linalg.norm(local_matrix, ord=np.inf))
+                    voltage_norm = float(np.linalg.norm(local_voltages, ord=np.inf))
+                    source_norm = float(np.linalg.norm(local_source, ord=np.inf))
+                    scale = matrix_norm * voltage_norm + source_norm
+                    local_normalized_residual = (
+                        local_absolute_residual / scale if scale > 0.0
+                        else (0.0 if local_absolute_residual == 0.0 else float("inf"))
+                    )
+                    if not np.isfinite(local_absolute_residual) or not np.isfinite(local_normalized_residual):
+                        island_status = "NON_FINITE"
+                        local_absolute_residual = None
+                        local_normalized_residual = None
+                        island_diagnostics.append("Island residual evaluation produced non-finite values.")
+                    else:
+                        if local_condition is not None and local_condition > condition_limit:
+                            island_status = "ILL_CONDITIONED"
+                            island_diagnostics.append(
+                                f"Island condition estimate {local_condition:.6g} exceeds limit {condition_limit:.6g}."
+                            )
+                        if local_normalized_residual > residual_tolerance:
+                            if island_status == "ACCEPTED":
+                                island_status = "RESIDUAL_REJECTED"
+                            island_diagnostics.append(
+                                f"Island normalized backward error {local_normalized_residual:.6g} exceeds tolerance {residual_tolerance:.6g}."
+                            )
+                        voltages[indices] = local_voltages
+
+            if local_condition is not None:
+                if np.isinf(local_condition):
+                    aggregate_condition = float("inf")
+                elif np.isfinite(aggregate_condition):
+                    aggregate_condition = max(aggregate_condition, local_condition)
+            if local_absolute_residual is not None:
+                aggregate_absolute_residual = max(aggregate_absolute_residual, local_absolute_residual)
+            if local_normalized_residual is not None and np.isfinite(local_normalized_residual):
+                aggregate_normalized_residual = max(aggregate_normalized_residual, local_normalized_residual)
+            if status_priority[island_status] > status_priority[overall_status]:
+                overall_status = island_status
+
+            for message in island_diagnostics:
+                diagnostics.append(f"{island['island_id']} buses={island['bus_ids']}: {message}")
+            record.update({
+                "solve_status": island_status,
+                "accepted": island_status == "ACCEPTED",
+                "condition_number": local_condition,
+                "absolute_residual_norm": local_absolute_residual,
+                "normalized_residual": local_normalized_residual,
+                "diagnostics": tuple(island_diagnostics),
+            })
+            solve_records.append(record)
+
+        return (
+            voltages,
+            tuple(solve_records),
+            overall_status,
+            aggregate_condition,
+            aggregate_absolute_residual,
+            aggregate_normalized_residual,
+            tuple(diagnostics),
         )
 
     @staticmethod

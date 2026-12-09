@@ -13772,3 +13772,25 @@ Issue: #955 (completion correction tranche)
 - Static source review only; tests, imports, CI, transient simulation, event
   replay, numerical checks and runtime execution were not run.
 ======================================================================
+
+======================================================================
+GridForge V2 — Independent detached transient island solves
+Date: 2026-12-09
+Issue: #957 (second implementation tranche)
+
+- Each supported dynamic-source island is now solved using its own reduced
+  algebraic matrix/source block after detached switch contraction.
+- A singular, non-finite, ill-conditioned or residual-rejected island receives
+  its own solve status, condition estimate, residuals and diagnostics; other
+  islands continue to be solved and retain their voltage samples.
+- Aggregate AlgebraicNetworkSolution status is rejected if any supported
+  island fails, while study provenance retains each island's independent
+  result, Bus/equipment/source identities, active fault and topology revision.
+- Components without a supported dynamic-machine source retain the explicit
+  zero-voltage model policy and are not passed through a singular numerical
+  solve.
+- Added regression source for a singular island coexisting with a separately
+  accepted island and an unsupported-source zero-voltage island.
+- Static source review only; tests, imports, CI, numerical transient studies,
+  persistence round-trip and runtime execution were not run.
+======================================================================
