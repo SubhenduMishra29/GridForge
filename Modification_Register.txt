@@ -13648,3 +13648,13 @@ Boundaries:
 - core/application/application.py: reject stale PT/CVT channel scale/polarity and instrument polarity/displacement metadata between phasor capture and Application snapshot assembly.
 - tests/core/measurement/test_protection_scenario_voltage.py: updated regression expectations for AB positive-sequence phasor angle and channel scaling/polarity.
 - Verification boundary: source/diff review only; tests, imports, numerical scenario, Qt, CI and field calibration acceptance not run. Live ANSI 67 sealed-snapshot acquisition integration and ProtectionInspector configuration contract remain separate outstanding work.
+
+GridForge V2 — Protection Inspector ANSI 67 directional settings editor
+Date: 2026-12-09
+Issue: #839
+
+- ui/protection/protection_workspace.py: expose the persisted schema-2 ANSI 67 directional_polarization contract in Protection Inspector, including CT current phase, constrained 90-degree PT/CVT voltage pair, PHASE_ANGLE_COMPARATOR, signed forward reference angle and operating tolerance.
+- Keep unconfigured settings unset until explicitly selected/entered; validate A-BC/B-CA/C-AB mapping and finite angle/tolerance ranges before submitting.
+- Persist through Application.update_protection_function_settings() and the existing canonical Protection configuration command path; no UI-side Core mutation.
+- Verification boundary: source fetch-back and static inspection only. No Qt interaction, tests, imports, compilation, CI, save/reopen or numerical directional acceptance performed. Issue #839 remains open.
+======================================================================
