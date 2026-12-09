@@ -9,11 +9,11 @@ on:
       - "core/application/solver_provider.py"
       - "core/application/application.py"
       - "core/application/__init__.py"
-      - "plugins/generator_dynamics/solver_provider.py"
+      - "plugins/generator_dynamics/solver_provider.py"\n      - "plugins/generator_dynamics/incremental_solver.py"
       - "plugins/motor_dynamics/solver_provider.py"
       - "plugins/motor_dynamics/plugin.py"
       - "tests/application/test_solver_provider_orchestration.py"
-      - "tests/plugins/test_generator_solver_provider_registration.py"
+      - "tests/plugins/test_generator_solver_provider_registration.py"\n      - "tests/plugins/test_generator_incremental_solver.py"
       - "tests/plugins/test_motor_solver_provider_registration.py"
 
 jobs:
