@@ -13892,3 +13892,27 @@ Issue: #833
 - Static source review only. No tests, imports, CI, application startup, Qt
   runtime or GUI playback were executed.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Sampling, anti-alias FIR and protection RMS contracts
+Date: 2026-12-09
+Issue: #843
+Branch: feature/issue-843-sampling-filter
+- Added typed sampling/filter configuration with explicit input sampling rate,
+  cutoff, odd FIR tap count, decimation factor and revision.
+- Added windowed-sinc Blackman FIR design with unity DC gain and linear phase.
+  Filtering is performed on the full input grid before decimation; cutoff is
+  constrained below the post-decimation Nyquist frequency.
+- Added stateful processor with strict uniform-grid validation, warm-up
+  suppression and explicit group-delay/timestamp reporting.
+- Added engineer-configurable sampling-profile manager and sliding-window RMS
+  processor with integer sample-window validation.
+- Important boundary: a digital FIR cannot reverse aliasing already introduced
+  by a hardware ADC or under-resolved solver. Producer must provide adequate
+  pre-filter sample grid; hardware front-end analog response remains a separate
+  physical model. This tranche does not yet wire outputs into acquisition
+  runtime, project persistence, SLD editor or relay decision pipeline.
+- Regression source added but not run. No imports, CI, numerical reference
+  comparison, runtime, GUI or hardware acceptance performed.
+======================================================================
