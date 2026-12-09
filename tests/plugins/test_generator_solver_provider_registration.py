@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import pytest
 
+from core.plugin_sdk import EngineeringPluginHost
+from plugins.generator_dynamics.solver_plugin import GeneratorSolverProviderPlugin
+
 from core.application.solver_provider import (
     ElectricalExchange,
     MultiPluginSolverOrchestrator,
@@ -127,3 +130,47 @@ def test_generator_provider_rejects_duplicate_registration():
 
     with pytest.raises(SolverProviderRegistrationError, match="already registered"):
         register_generator_solver_provider(application, solver_factory=factory)
+
+
+
+def test_generator_provider_plugin_lifecycle_retries_shutdown_after_active_instances_stop():
+    application = FakeApplication()
+    host = EngineeringPluginHost(application)
+    plugin = GeneratorSolverProviderPlugin()
+
+    host.activate(plugin, services={})
+    assert host.active_plugin_ids == ("gridforge.plugin.generator_dynamics",)
+    assert application.solver_provider_registry.descriptor(
+        GENERATOR_SOLVER_PROVIDER_ID
+    ).plugin_id == "gridforge.plugin.generator_dynamics"
+
+    application.multi_plugin_solver_orchestrator.add_solver(
+        instance_id="generator-live",
+        provider_id=GENERATOR_SOLVER_PROVIDER_ID,
+        backend=SolverBackend.CPU,
+    )
+    with pytest.raises(RuntimeError, match="shutdown incomplete"):
+        host.shutdown_all()
+
+    # Failed teardown retains both plugin ownership and its unregister handle.
+    assert host.active_plugin_ids == ("gridforge.plugin.generator_dynamics",)
+    application.multi_plugin_solver_orchestrator.remove_solver("generator-live")
+    host.shutdown_all()
+    assert host.active_plugin_ids == ()
+    with pytest.raises(SolverProviderRegistrationError, match="Unknown solver provider"):
+        application.solver_provider_registry.descriptor(GENERATOR_SOLVER_PROVIDER_ID)
+
+
+def test_generator_provider_plugin_duplicate_registration_rolls_back_cleanly():
+    application = FakeApplication()
+    existing_unhook = register_generator_solver_provider(application)
+    host = EngineeringPluginHost(application)
+    plugin = GeneratorSolverProviderPlugin()
+
+    with pytest.raises(SolverProviderRegistrationError, match="already registered"):
+        host.activate(plugin, services={})
+
+    assert host.active_plugin_ids == ()
+    existing_unhook()
+    host.activate(plugin, services={})
+    host.shutdown_all()
