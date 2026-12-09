@@ -1,0 +1,149 @@
+"""Renderer-neutral projection of explicit phase-domain conductors onto the SLD.
+
+The graph remains Application/Core-owned. This module derives only transient
+screen positions from SLD equipment placement; it never writes coordinates
+back to Core or treats geometry as electrical connectivity.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+import math
+from typing import Mapping
+
+from core.network.phase_domain_conductor_network import (
+    PhaseDomainConductorNetwork,
+    PhaseDomainNodeKind,
+)
+from ui.sld.sld_model import SLDNode
+
+
+@dataclass(frozen=True, slots=True)
+class PhaseDomainCanvasNode:
+    node_id: str
+    x: float
+    y: float
+    conductor_role: str
+    kind: str
+    anchored: bool
+
+
+@dataclass(frozen=True, slots=True)
+class PhaseDomainCanvasSegment:
+    connection_id: str
+    source_node_id: str
+    target_node_id: str
+    source: tuple[float, float]
+    target: tuple[float, float]
+    conductor_role: str
+    connection_kind: str
+    in_service: bool
+    impedance_ohm: complex
+    source_reference: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class PhaseDomainCanvasOverlay:
+    nodes: tuple[PhaseDomainCanvasNode, ...]
+    segments: tuple[PhaseDomainCanvasSegment, ...]
+    diagnostics: tuple[str, ...] = ()
+
+
+class PhaseDomainSLDProjection:
+    """Project graph identities to transient SLD positions without mutating either model."""
+
+    @staticmethod
+    def project(
+        graph: PhaseDomainConductorNetwork,
+        sld_nodes: tuple[SLDNode, ...] | list[SLDNode],
+    ) -> PhaseDomainCanvasOverlay:
+        if not isinstance(graph, PhaseDomainConductorNetwork):
+            raise TypeError("graph must be an Application-provided PhaseDomainConductorNetwork.")
+        if not isinstance(sld_nodes, (tuple, list)) or any(not isinstance(n, SLDNode) for n in sld_nodes):
+            raise TypeError("sld_nodes must contain SLDNode records.")
+        equipment_positions: dict[str, tuple[float, float]] = {}
+        bus_positions: dict[str, tuple[float, float]] = {}
+        for item in sld_nodes:
+            point = (float(item.x), float(item.y))
+            if not all(math.isfinite(v) for v in point):
+                continue
+            if item.equipment_id:
+                equipment_positions.setdefault(item.equipment_id, point)
+            properties = item.properties if isinstance(item.properties, Mapping) else {}
+            bus_id = properties.get("bus_id")
+            if isinstance(bus_id, str) and bus_id.strip():
+                bus_positions.setdefault(bus_id, point)
+
+        projected: dict[str, PhaseDomainCanvasNode] = {}
+        diagnostics: list[str] = []
+        anchored_points: list[tuple[float, float]] = []
+        for node in graph.nodes:
+            anchor = None
+            reference = node.topology_reference
+            if reference is not None and reference.is_terminal:
+                anchor = equipment_positions.get(reference.terminal_reference.equipment_id)
+            elif reference is not None and reference.is_bus:
+                anchor = bus_positions.get(reference.bus_reference.object_id)
+            if anchor is None and node.equipment_id:
+                anchor = equipment_positions.get(node.equipment_id)
+            if anchor is None and node.bus_id:
+                anchor = bus_positions.get(node.bus_id)
+            if anchor is not None:
+                projected[node.node_id] = PhaseDomainCanvasNode(
+                    node.node_id, anchor[0], anchor[1], node.conductor_role,
+                    node.kind.value, True,
+                )
+                anchored_points.append(anchor)
+
+        # Layout unanchored physical nodes as a deterministic presentation-only
+        # halo around the anchored graph. The stable ordering avoids jitter.
+        unanchored = sorted(
+            (node for node in graph.nodes if node.node_id not in projected),
+            key=lambda node: node.node_id,
+        )
+        if unanchored and anchored_points:
+            center_x = sum(p[0] for p in anchored_points) / len(anchored_points)
+            center_y = sum(p[1] for p in anchored_points) / len(anchored_points)
+            radius = max(54.0, 24.0 * len(unanchored))
+            for index, node in enumerate(unanchored):
+                angle = (2.0 * math.pi * index) / max(1, len(unanchored))
+                x = center_x + radius * math.cos(angle)
+                y = center_y + radius * math.sin(angle)
+                projected[node.node_id] = PhaseDomainCanvasNode(
+                    node.node_id, x, y, node.conductor_role, node.kind.value, False,
+                )
+        elif unanchored:
+            diagnostics.append(
+                "Phase-domain graph has no SLD-anchored equipment or Bus node; "
+                "physical overlay is withheld until an explicit topology reference is available."
+            )
+
+        segments: list[PhaseDomainCanvasSegment] = []
+        for connection in graph.connections:
+            source = projected.get(connection.from_node_id)
+            target = projected.get(connection.to_node_id)
+            if source is None or target is None:
+                diagnostics.append(
+                    f"Phase-domain connection {connection.connection_id}: endpoint position unavailable; overlay segment withheld."
+                )
+                continue
+            source_core = next(n for n in graph.nodes if n.node_id == connection.from_node_id)
+            segments.append(PhaseDomainCanvasSegment(
+                connection.connection_id, connection.from_node_id, connection.to_node_id,
+                (source.x, source.y), (target.x, target.y),
+                source_core.conductor_role, connection.kind.value,
+                connection.in_service, connection.impedance_ohm,
+                connection.source_reference,
+            ))
+        return PhaseDomainCanvasOverlay(
+            tuple(projected[key] for key in sorted(projected)),
+            tuple(segments),
+            tuple(diagnostics),
+        )
+
+
+__all__ = [
+    "PhaseDomainCanvasNode",
+    "PhaseDomainCanvasSegment",
+    "PhaseDomainCanvasOverlay",
+    "PhaseDomainSLDProjection",
+]
