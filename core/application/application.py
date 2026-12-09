@@ -22,6 +22,7 @@ from core.control.engine import ControlEngine
 from core.model import EndpointReference, Terminal
 from core.network import TopologyEndpointReference
 from core.network.topology_snapshot import TopologySnapshot
+from core.network.phase_domain_conductor_network import PhaseDomainConductorNetwork
 
 from .command import Command
 from .configuration_review import ConfigurationReviewRecord
@@ -6488,6 +6489,29 @@ class Application:
             return replace(
                 network,
                 elements=tuple(self._with_configuration_review(item) for item in network.elements),
+            )
+
+    def read_phase_domain_conductor_graph(self) -> PhaseDomainConductorNetwork:
+        """Return an immutable, project-scoped snapshot of the physical conductor graph.
+
+        The UI receives detached graph records through this query and must use
+        typed Application commands for every mutation. No live Network object
+        crosses the Application boundary.
+        """
+        lifecycle = self.project_lifecycle
+        if not lifecycle.has_project or lifecycle.state != "ACTIVE":
+            raise RuntimeError("Phase-domain conductor reads require an active project.")
+        with self._execution_lock:
+            context = lifecycle.context
+            network = lifecycle.network
+            if context is None or network is None:
+                raise RuntimeError("The active project Network is unavailable.")
+            return PhaseDomainConductorNetwork(
+                project_id=context.project_id,
+                activation_generation=lifecycle.activation_generation,
+                topology_revision=network.topology_revision,
+                nodes=network.phase_domain_nodes,
+                connections=network.phase_domain_connections,
             )
 
     def read_element(self, element_type: str, object_id: str) -> ElementReadModel:
