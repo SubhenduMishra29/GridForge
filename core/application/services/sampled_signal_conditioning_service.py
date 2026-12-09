@@ -114,13 +114,21 @@ class SampledSignalConditioningService:
             else:
                 if configured != profile:
                     configured = self._profiles.configure(profile)
-            self._pipelines[channel_id.strip()] = _ChannelPipeline(
+            channel_key = channel_id.strip()
+            previous = self._pipelines.get(channel_key)
+            self._pipelines[channel_key] = _ChannelPipeline(
                 profile=configured,
                 filter_processor=pipeline.filter_processor,
                 rms_processor=pipeline.rms_processor,
                 window_cycles=float(window_cycles),
                 nominal_frequency_hz=float(nominal_frequency_hz),
             )
+            if previous is not None and previous.profile.profile_id != configured.profile_id:
+                if not any(
+                    item.profile.profile_id == previous.profile.profile_id
+                    for item in self._pipelines.values()
+                ):
+                    self._profiles.remove(previous.profile.profile_id)
             return configured
 
     def process(

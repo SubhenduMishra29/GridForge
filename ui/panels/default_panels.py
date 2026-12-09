@@ -1884,6 +1884,7 @@ class PropertiesPanelWidget(QWidget):
         self._scroll_area.show()
         self._action_footer.show()
         self.logical_panel.set_target(target)
+        self._sampling_filter_profile_editor.refresh()
         self._render_projection(target)
 
     def set_batch_targets(self, targets: tuple[ProjectionState, ...] | list[ProjectionState]) -> None:

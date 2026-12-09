@@ -81,3 +81,46 @@ def test_project_configuration_round_trip_restores_fresh_processor_state():
     )
     assert result.filtered_samples == ()
     assert result.rms_windows == ()
+
+
+
+def test_shared_profile_is_retained_until_last_channel_binding_is_removed():
+    service = SampledSignalConditioningService()
+    service.activate_project("P-01")
+    service.configure_channel(
+        channel_id="CH-A", profile=_profile(),
+        window_cycles=1.0, nominal_frequency_hz=50.0,
+    )
+    service.configure_channel(
+        channel_id="CH-B", profile=_profile(),
+        window_cycles=1.0, nominal_frequency_hz=50.0,
+    )
+    assert service.channels_for_profile("relay-A") == ("CH-A", "CH-B")
+    service.remove_channel("CH-A")
+    assert service.profiles.require("relay-A") == _profile()
+    service.remove_channel("CH-B")
+    with pytest.raises(KeyError, match="not configured"):
+        service.profiles.require("relay-A")
+
+
+def test_project_activation_rollback_restores_previous_profile_configuration():
+    service = SampledSignalConditioningService()
+    service.activate_project("P-01")
+    service.configure_channel(
+        channel_id="CH-A", profile=_profile(),
+        window_cycles=1.0, nominal_frequency_hz=50.0,
+    )
+    previous = service.snapshot_state()
+    service.activate_project("P-02")
+    service.configure_channel(
+        channel_id="CH-B",
+        profile=SamplingFilterConfiguration(
+            profile_id="relay-B", sampling_frequency_hz=4000.0,
+            cutoff_frequency_hz=800.0, tap_count=31,
+            decimation_factor=2, revision=1,
+        ),
+        window_cycles=1.0, nominal_frequency_hz=50.0,
+    )
+    service.restore_state(previous)
+    assert service.project_id == "P-01"
+    assert service.snapshot_project_configuration()[0]["channel_id"] == "CH-A"

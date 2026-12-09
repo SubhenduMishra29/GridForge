@@ -13987,3 +13987,10 @@ Branch: feature/issue-843-sampling-filter
 - Static source review only. No tests, imports, startup, Qt runtime, GUI,
   numerical reference, ADC or relay integration verification performed.
 ======================================================================
+
+- Follow-up static review hardened profile replacement: replacing a channel's
+  profile identity releases an unreferenced old registry entry; shared profile
+  entries remain until their final channel binding is removed. Profile revision
+  advances when either filter coefficients or RMS window configuration changes.
+- SLD inspector refreshes the channel/profile inventory when its target is
+  rebound, including after project projection changes.

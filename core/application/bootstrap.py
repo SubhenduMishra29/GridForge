@@ -1300,13 +1300,19 @@ def create_application(
             previous = sampled_signal_conditioning_service.binding_for_channel(channel_id)
             previous_profile = previous["profile"]
         except KeyError:
+            previous = None
             previous_profile = None
         revision = 1
         if previous_profile is not None and previous_profile.profile_id == profile_id:
             candidate_values = dict(profile_data)
             candidate_values["revision"] = previous_profile.revision
             candidate = SamplingFilterConfiguration(**candidate_values)
-            revision = previous_profile.revision if candidate == previous_profile else previous_profile.revision + 1
+            unchanged = (
+                candidate == previous_profile
+                and float(binding["window_cycles"]) == previous["window_cycles"]
+                and float(binding["nominal_frequency_hz"]) == previous["nominal_frequency_hz"]
+            )
+            revision = previous_profile.revision if unchanged else previous_profile.revision + 1
         candidate = SamplingFilterConfiguration(
             profile_id=profile_id,
             sampling_frequency_hz=profile_data["sampling_frequency_hz"],
