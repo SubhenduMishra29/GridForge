@@ -288,8 +288,214 @@ class HardwareWaveformProducerAdapter(_WaveformProducerAdapter):
             return result
 
 
+
+class WaveformExtractionStatus(Enum):
+    AVAILABLE = "AVAILABLE"
+    NOT_EVALUABLE = "NOT_EVALUABLE"
+
+
+@dataclass(frozen=True, slots=True)
+class WaveformExtractionDiagnostic:
+    status: WaveformExtractionStatus
+    code: str
+    message: str
+    channel_id: str
+    source_result_type: str
+
+    def __post_init__(self) -> None:
+        if self.status is not WaveformExtractionStatus.NOT_EVALUABLE:
+            raise ValueError("Extraction diagnostics are reserved for non-evaluable sources.")
+        for name in ("code", "message", "channel_id", "source_result_type"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} must be a non-empty string.")
+
+
+@dataclass(frozen=True, slots=True)
+class SolverWaveformSourceBinding:
+    """Engineer-authored mapping from an EMT branch end through a CT to a channel."""
+
+    binding_id: str
+    channel_id: str
+    branch_id: str
+    branch_terminal: str
+    producer_id: str
+    ct_equipment_id: str
+    ct_primary_secondary_ratio: float
+    polarity_multiplier: int
+    revision: int = 1
+
+    def __post_init__(self) -> None:
+        for name in ("binding_id", "channel_id", "branch_id", "producer_id", "ct_equipment_id"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip() or value != value.strip():
+                raise ValueError(f"{name} must be a canonical non-empty string.")
+        if self.branch_terminal not in {"FROM", "TO"}:
+            raise ValueError("branch_terminal must explicitly select FROM or TO.")
+        ratio = float(self.ct_primary_secondary_ratio)
+        if not math.isfinite(ratio) or ratio <= 0.0:
+            raise ValueError("CT primary/secondary ratio must be finite and positive.")
+        if isinstance(self.polarity_multiplier, bool) or self.polarity_multiplier not in {-1, 1}:
+            raise ValueError("polarity_multiplier must be explicitly configured as -1 or +1.")
+        if isinstance(self.revision, bool) or not isinstance(self.revision, int) or self.revision < 1:
+            raise ValueError("revision must be a positive integer.")
+        object.__setattr__(self, "ct_primary_secondary_ratio", ratio)
+
+
+@dataclass(frozen=True, slots=True)
+class TimeDomainBranchCurrentResult:
+    """Explicit EMT contract: instantaneous primary branch currents in amperes."""
+
+    project_id: str
+    activation_generation: int
+    study_id: str
+    study_revision: int
+    solver_id: str
+    time_s: tuple[float, ...]
+    branch_currents_a: tuple[Mapping[str, tuple[float, float]], ...]
+    waveform_model: str = "EMT_INSTANTANEOUS"
+
+    def __post_init__(self) -> None:
+        for name in ("project_id", "study_id", "solver_id"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} must be a non-empty string.")
+        for name in ("activation_generation", "study_revision"):
+            value = getattr(self, name)
+            if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                raise ValueError(f"{name} must be a positive integer.")
+        if self.waveform_model != "EMT_INSTANTANEOUS":
+            raise ValueError("Only explicitly declared instantaneous EMT current results are accepted.")
+        times = tuple(float(value) for value in self.time_s)
+        if len(times) < 2 or any(not math.isfinite(value) for value in times):
+            raise ValueError("An EMT waveform requires at least two finite timestamps.")
+        if any(right <= left for left, right in zip(times, times[1:])):
+            raise ValueError("EMT timestamps must be strictly increasing.")
+        samples = tuple(self.branch_currents_a)
+        if len(samples) != len(times):
+            raise ValueError("Each EMT timestamp must have one branch-current sample.")
+        expected = None
+        frozen = []
+        for index, sample in enumerate(samples):
+            if not isinstance(sample, Mapping):
+                raise TypeError("EMT branch-current samples must be mappings.")
+            keys = set(sample)
+            if expected is None:
+                expected = keys
+            elif keys != expected:
+                raise ValueError(f"EMT branch identities changed at sample {index}.")
+            converted = {}
+            for branch_id, pair in sample.items():
+                if not isinstance(pair, (tuple, list)) or len(pair) != 2:
+                    raise ValueError("Each branch current must contain explicit FROM and TO values.")
+                values = tuple(float(value) for value in pair)
+                if any(not math.isfinite(value) for value in values):
+                    raise ValueError("EMT branch current values must be finite.")
+                converted[str(branch_id)] = values
+            frozen.append(MappingProxyType(converted))
+        object.__setattr__(self, "time_s", times)
+        object.__setattr__(self, "branch_currents_a", tuple(frozen))
+
+
+class SolverWaveformSourceManager:
+    """Project-scoped authoring and extraction manager; no electrical values are inferred."""
+
+    def __init__(self, project_id: str, activation_generation: int) -> None:
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ValueError("project_id must be a non-empty string.")
+        if isinstance(activation_generation, bool) or not isinstance(activation_generation, int) or activation_generation < 1:
+            raise ValueError("activation_generation must be a positive integer.")
+        self.project_id = project_id
+        self.activation_generation = activation_generation
+        self._bindings: dict[str, SolverWaveformSourceBinding] = {}
+
+    @property
+    def bindings(self) -> tuple[SolverWaveformSourceBinding, ...]:
+        return tuple(self._bindings[key] for key in sorted(self._bindings))
+
+    def upsert(self, binding: SolverWaveformSourceBinding) -> SolverWaveformSourceBinding:
+        if not isinstance(binding, SolverWaveformSourceBinding):
+            raise TypeError("binding must be SolverWaveformSourceBinding.")
+        current = self._bindings.get(binding.channel_id)
+        revision = 1 if current is None else current.revision + 1
+        updated = SolverWaveformSourceBinding(
+            binding_id=binding.binding_id, channel_id=binding.channel_id,
+            branch_id=binding.branch_id, branch_terminal=binding.branch_terminal,
+            producer_id=binding.producer_id, ct_equipment_id=binding.ct_equipment_id,
+            ct_primary_secondary_ratio=binding.ct_primary_secondary_ratio,
+            polarity_multiplier=binding.polarity_multiplier, revision=revision,
+        )
+        self._bindings[binding.channel_id] = updated
+        return updated
+
+    def remove(self, channel_id: str) -> None:
+        try:
+            del self._bindings[channel_id]
+        except KeyError as exc:
+            raise KeyError(f"No solver waveform binding exists for channel {channel_id!r}.") from exc
+
+    def extract(self, result: Any, *, channel_id: str) -> SampledWaveformBatch | WaveformExtractionDiagnostic:
+        binding = self._bindings.get(channel_id)
+        if binding is None:
+            return WaveformExtractionDiagnostic(
+                WaveformExtractionStatus.NOT_EVALUABLE, "SOURCE_BINDING_MISSING",
+                "No engineer-authored branch-end/CT/channel association exists.",
+                channel_id, type(result).__name__,
+            )
+        if not isinstance(result, TimeDomainBranchCurrentResult):
+            return WaveformExtractionDiagnostic(
+                WaveformExtractionStatus.NOT_EVALUABLE, "TIME_DOMAIN_WAVEFORM_UNAVAILABLE",
+                "The supplied study result is not an instantaneous EMT waveform. Phasor trajectories cannot be converted into samples by taking magnitude/real part or by interpolation.",
+                channel_id, type(result).__name__,
+            )
+        if result.project_id != self.project_id or result.activation_generation != self.activation_generation:
+            return WaveformExtractionDiagnostic(
+                WaveformExtractionStatus.NOT_EVALUABLE, "STALE_PROJECT_ACTIVATION",
+                "EMT result belongs to a different project activation.",
+                channel_id, type(result).__name__,
+            )
+        values = []
+        side_index = 0 if binding.branch_terminal == "FROM" else 1
+        for index, sample in enumerate(result.branch_currents_a):
+            pair = sample.get(binding.branch_id)
+            if pair is None:
+                return WaveformExtractionDiagnostic(
+                    WaveformExtractionStatus.NOT_EVALUABLE, "BRANCH_OUTPUT_MISSING",
+                    f"Branch {binding.branch_id!r} is absent from EMT sample {index}.",
+                    channel_id, type(result).__name__,
+                )
+            secondary_a = pair[side_index] * binding.polarity_multiplier / binding.ct_primary_secondary_ratio
+            values.append(SampledValue(result.time_s[index], secondary_a))
+        return SampledWaveformBatch(
+            source_kind=WaveformSourceKind.SOLVER,
+            project_id=result.project_id,
+            activation_generation=result.activation_generation,
+            channel_id=binding.channel_id,
+            producer_id=binding.producer_id,
+            quantity_id=f"CT:{binding.ct_equipment_id}:I_SECONDARY",
+            unit="A",
+            timestamp_domain="SIMULATION_TIME",
+            samples=tuple(values),
+            provenance={
+                "study_id": result.study_id,
+                "study_revision": result.study_revision,
+                "solver_id": result.solver_id,
+                "source_equipment_id": binding.ct_equipment_id,
+                "branch_id": binding.branch_id,
+                "branch_terminal": binding.branch_terminal,
+                "binding_id": binding.binding_id,
+                "binding_revision": binding.revision,
+                "ct_primary_secondary_ratio": binding.ct_primary_secondary_ratio,
+                "polarity_multiplier": binding.polarity_multiplier,
+                "source_current_unit": "A",
+                "waveform_model": result.waveform_model,
+            },
+        )
+
+
 __all__ = [
     "WaveformSourceKind", "WaveformAcquisitionAdapter", "SampledWaveformBatch", "WaveformConditioningResult",
     "SolverWaveformProducerAdapter", "HardwareWaveformProducerAdapter",
-    "waveform_payload_digest",
+    "waveform_payload_digest", "WaveformExtractionStatus", "WaveformExtractionDiagnostic",
+    "SolverWaveformSourceBinding", "TimeDomainBranchCurrentResult", "SolverWaveformSourceManager",
 ]

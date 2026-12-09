@@ -14028,3 +14028,27 @@ Branch: feature/issue-843-sampling-filter
   frame sequence or backwards timestamps after signature verification.
 - Added a hardware waveform adapter Protocol for DAQ implementations. Tests
   added for replay rejection; no test execution performed.
+
+
+======================================================================
+GridForge V2 — Explicit EMT solver waveform extraction and CT association
+Date: 2026-12-09
+Issue: #843
+Branch: feature/issue-843-sampling-filter
+
+- Added a project-scoped SolverWaveformSourceManager for engineer-authored
+  channel-to-branch-end/CT associations, including explicit FROM/TO selection,
+  CT ratio, polarity multiplier and revisioned binding identity.
+- Added a strict instantaneous EMT branch-current result contract in amperes.
+  The extractor converts selected primary current to CT secondary amperes
+  using only the engineer-configured ratio and polarity, preserving exact
+  simulation timestamps and study/solver/source provenance.
+- Added typed NOT_EVALUABLE diagnostics for missing mappings, stale project
+  activation, absent branch outputs and non-EMT study results.
+- Explicitly rejects TransientStabilityResult phasor trajectories as waveform
+  inputs. Complex per-unit phasors are not instantaneous samples; no magnitude,
+  real-part, interpolation or synthetic waveform conversion is performed.
+- No project persistence, SLD editor, authenticated relay publication,
+  numerical reference validation or runtime execution is claimed in this tranche.
+- Regression tests not run; no imports, CI, GUI or solver runtime acceptance.
+======================================================================
