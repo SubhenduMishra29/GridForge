@@ -22,12 +22,13 @@ from core.application.solver_provider import (
     SolverProviderDescriptor,
     SolverProviderRegistry,
 )
-from .catalog import LoadDemandProfile, LoadNameplate, ZIPLoadModel
+from .catalog import LoadDemandProfile, LoadFamily, LoadNameplate, ZIPLoadModel
 
 LOAD_PLUGIN_ID = "gridforge.plugin.load_dynamics"
 LOAD_SOLVER_PROVIDER_ID = "gridforge.plugin.load_dynamics.zip_demand"
 LOAD_SOLVER_PROVIDER_VERSION = "0.1.0"
 LOAD_SOLVER_BACKENDS = frozenset({SolverBackend.CPU})
+ZIP_SUPPORTED_LOAD_FAMILIES = frozenset({LoadFamily.RESISTIVE, LoadFamily.LIGHTING})
 
 
 def _finite_number(value: Any, name: str, *, positive: bool = False, nonnegative: bool = False) -> float:
@@ -87,6 +88,11 @@ class LoadZIPSolverPlugin(SolverPlugin):
             raise ValueError("bus_id must be an explicit canonical Bus identity")
         if not isinstance(nameplate, LoadNameplate):
             raise TypeError("nameplate must be a LoadNameplate")
+        if nameplate.family not in ZIP_SUPPORTED_LOAD_FAMILIES:
+            raise ValueError(
+                "ZIP demand solver supports only explicitly modelled resistive and lighting loads; "
+                f"{nameplate.family.value!r} requires its own numerical adapter"
+            )
         if not isinstance(zip_model, ZIPLoadModel):
             raise TypeError("zip_model must be a ZIPLoadModel")
         if profile is not None and not isinstance(profile, LoadDemandProfile):
@@ -163,6 +169,7 @@ class LoadZIPSolverPlugin(SolverPlugin):
             "load_id": self._load_id,
             "bus_id": self._bus_id,
             "model": "zip",
+            "phase_aggregation": "aggregate_demand_envelope",
             "sample_time_s": target,
             "input_frame_epoch": exchanges.epoch,
             "input_frame_time_s": exchanges.time,
@@ -266,6 +273,7 @@ __all__ = [
     "LOAD_SOLVER_PROVIDER_ID",
     "LOAD_SOLVER_PROVIDER_VERSION",
     "LOAD_SOLVER_BACKENDS",
+    "ZIP_SUPPORTED_LOAD_FAMILIES",
     "LoadZIPSolverPlugin",
     "create_load_zip_solver",
     "register_load_solver_provider",
