@@ -105,13 +105,16 @@ class GeneratorIncrementalSolverPlugin:
 
         exchange_context = configuration.get("exchange_context")
         if exchange_context is not None:
-            binder = getattr(exchange_context, "bind", None)
-            checkpoint_exchange = getattr(exchange_context, "checkpoint", None)
-            restore_exchange = getattr(exchange_context, "restore", None)
-            if not all(callable(item) for item in (binder, checkpoint_exchange, restore_exchange)):
+            bind_context = getattr(exchange_context, "bind", None)
+            checkpoint_context = getattr(exchange_context, "checkpoint", None)
+            restore_context = getattr(exchange_context, "restore", None)
+            if not all(callable(item) for item in (bind_context, checkpoint_context, restore_context)):
                 raise TypeError(
                     "exchange_context must expose bind(frame), checkpoint() and restore(token)"
                 )
+            binder = lambda _adapter, frame: bind_context(frame)
+            checkpoint_exchange = lambda _adapter: checkpoint_context()
+            restore_exchange = lambda _adapter, token: restore_context(token)
         else:
             binder = configuration.get("exchange_frame_binder")
             checkpoint_exchange = configuration.get("exchange_state_checkpoint")
