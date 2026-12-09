@@ -14475,3 +14475,33 @@ Verification:
 - Source changes and remote fetch-back/diff review only. No tests, imports,
   runtime, Qt GUI, persistence round-trip or CI were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Phase-domain conductor Properties inspector
+Date: 2026-12-09
+Issue: #937
+Branch: feat/issue-937-phase-domain-inspector-20261209
+
+Correction:
+- Added a Properties inspector panel bound to the active Application and
+  canonical phase-domain editor session.
+- Displays canonical node and segment identities, conductor roles, endpoint
+  references, impedance, in-service state and source provenance.
+- Selection is transient and resolves against the current immutable graph
+  snapshot. Removal uses the existing typed Application commands and
+  transaction/undo path; Core rejects removal of nodes with dependent segments.
+- Added explicit refresh and stale-selection/error feedback. No graphical
+  route or symbol coordinate is interpreted as an electrical relationship.
+
+Remaining:
+- The inspector currently provides graph inspection and removal only.
+- Engineer-facing node/segment creation forms, supported endpoint pickers,
+  impedance/basis and grounding editors, structured diagnostics, SLD physical
+  path projection, and save/reopen workflow remain outstanding.
+- Issue #937 remains OPEN.
+
+Verification:
+- Source fetch-back and diff review only. No tests, imports, Qt runtime,
+  application startup, GUI interaction, persistence round-trip or CI were run.
+======================================================================
