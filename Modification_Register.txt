@@ -14642,3 +14642,7 @@ Verification:
 - Source fetch-back and diff reconciliation pending.
 - Tests, imports, runtime, GUI, persistence round-trip and CI not run.
 ======================================================================
+- Added editor-session preview/commit methods for replacing selected node/segment
+  snapshots while preserving stable identities and the revision-fenced command path.
+- Exported the new update command constants and classes from the Application
+  command package for consistent public imports.
