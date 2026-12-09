@@ -136,7 +136,9 @@ def test_generator_provider_rejects_duplicate_registration():
 def test_generator_provider_plugin_lifecycle_retries_shutdown_after_active_instances_stop():
     application = FakeApplication()
     host = EngineeringPluginHost(application)
-    plugin = GeneratorSolverProviderPlugin()
+    plugin = GeneratorSolverProviderPlugin(
+        solver_factory=lambda backend: FakeGeneratorSolver(backend)
+    )
 
     host.activate(plugin, services={})
     assert host.active_plugin_ids == ("gridforge.plugin.generator_dynamics",)
