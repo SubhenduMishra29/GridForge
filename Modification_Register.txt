@@ -14723,3 +14723,7 @@ Verification:
 ======================================================================
 
 - Added the SLD selection bridge: exact phase-domain node/segment hits select the corresponding Properties-inspector record; cleared/stale SLD selection clears transient inspector selection.
+- Corrected the phase-domain Application handler registry: update-node and
+  update-segment command types are now registered alongside create/remove.
+  Added a regression assertion that all six mutation command types are exposed;
+  this closes a dispatch gap that otherwise rejected the new editor save actions.
