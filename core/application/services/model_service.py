@@ -8,6 +8,7 @@ from typing import Callable
 from core.application.results import ApplicationResult
 from core.application.services._model_service_support import ModelServiceSupport
 from core.application.services.battery_model_service import BatteryModelService
+from core.application.services.branch_model_service import BranchModelService
 from core.application.services.bus_model_service import BusModelService
 from core.application.services.cable_model_service import CableModelService
 from core.application.services.generator_model_service import GeneratorModelService
@@ -54,6 +55,7 @@ class ModelService(ModelServiceSupport):
         self._line_service = LineModelService(network)
         self._transformer_service = TransformerModelService(network)
         self._cable_service = CableModelService(network)
+        self._branch_model_service = BranchModelService(network)
         self._switching_service = SwitchingModelService(
             network,
             breaker_close_authorizer=breaker_close_authorizer,
@@ -127,6 +129,7 @@ class ModelService(ModelServiceSupport):
     def delete_capacitor(self, **kwargs): return self._shunt_service.delete_capacitor(**kwargs)
     def put_capacitor_in_service(self, **kwargs): return self._shunt_service.put_capacitor_in_service(**kwargs)
     def take_capacitor_out_of_service(self, **kwargs): return self._shunt_service.take_capacitor_out_of_service(**kwargs)
+    def replace_branch_model(self, **kwargs): return self._branch_model_service.replace_branch_model(**kwargs)
     def create_line(self, **kwargs): return self._line_service.create_line(**kwargs)
     def update_line(self, **kwargs): return self._line_service.update_line(**kwargs)
     def delete_line(self, **kwargs): return self._line_service.delete_line(**kwargs)
