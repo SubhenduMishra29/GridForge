@@ -516,6 +516,31 @@ class PhaseDomainConductorPanel(QWidget):
             self._edit_button.setEnabled(False)
             self._remove_button.setEnabled(False)
 
+    def select_record(self, record_type: str, record_id: str) -> bool:
+        """Select one exact Core graph record from an external SLD hit."""
+        if record_type not in {"node", "connection"}:
+            raise ValueError("record_type must be 'node' or 'connection'.")
+        if not isinstance(record_id, str) or not record_id.strip():
+            raise ValueError("record_id must be a non-empty string.")
+        self.refresh()
+        identity = (record_type, record_id)
+        for index in range(self._records.count()):
+            item = self._records.item(index)
+            if item.data(Qt.UserRole) == identity:
+                self._records.setCurrentItem(item)
+                return True
+        self.clear_selection()
+        return False
+
+    def clear_selection(self) -> None:
+        """Clear the inspector and editor-session transient record selection."""
+        session = self._session
+        if session is not None:
+            session.select_node(None)
+        self._records.setCurrentRow(-1)
+        self._records.clearSelection()
+        self._on_selection_changed(None, None)
+
     def load_selected_for_edit(self) -> None:
         current = self._records.currentItem()
         if current is None or self._session is None:
