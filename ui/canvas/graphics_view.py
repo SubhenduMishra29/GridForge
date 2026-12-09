@@ -1143,8 +1143,6 @@ class GraphicsView(QGraphicsView):
         draft = creation_context.require_draft()
         contract = INSERTION_CONTRACTS.get(self._palette_drag_equipment_type)
         shunt_primary = contract is not None and contract.insertion_mode == "SHUNT_PRIMARY"
-        if shunt_primary and not bool(getattr(semantic, "insertion_intent", False)):
-            return False
         insertion_tool = self.tool_manager.get_tool("electrical-insertion")
         parameters = dict(draft.snapshot_values())
         orientation = float(draft.orientation)
