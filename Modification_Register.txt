@@ -13968,3 +13968,58 @@ Verification:
 - Tests, imports, type checks, full CI, numerical reference cases and
   accelerator hardware validation have not been executed.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Solver Provider Contract Reconciliation and Electrical Exchange
+Date: 2026-12-09
+Branch: feature/versioned-solver-provider-orchestrator-2026-12-09
+
+Cross-branch reconciliation:
+- Reviewed Madhuri branch work/motor-load-electrical-dae-coupling-20261209
+  against Subhendu main e919171014f88b9a389474b5caee04203cce908f:
+  44 commits ahead / 4 behind; it contains an earlier
+  plugins/dynamics/solver_provider.py and
+  core/application/electrical_dynamics_composition.py.
+- Did not merge the branch wholesale or retain a second registry. Its
+  useful contract metadata was reconciled into the single Core/Application
+  provider registry: workload, precision, coupling mode, availability,
+  determinism, checkpoint/rollback declarations, numerical-equivalence
+  identity/tolerance, SolverRequest, SolverResolution and explicit CPU
+  fallback selection.
+- Migrated the electrical exchange context into the Application-owned
+  exchange frame: per-unit bus voltages/current injections, voltage/current
+  bases, phase identities, power/frequency bases, topology revision, plugin
+  outputs and current sign convention.
+- Added an optional network-solve barrier callback. A failed network solve
+  rolls back every plugin solver and leaves the prior exchange frame published.
+- Added initial exchange-frame binding, topology-revision fail-closed checks,
+  safe solver removal/close, and cleanup when plugin initialization fails.
+- The earlier branch remains preserved for further selective comparison.
+  No competing plugins/dynamics registry or second Application orchestrator
+  was introduced.
+
+Three-repository dynamics scan:
+- Madhuri load-dynamics-plugin branch: 65 ahead / 770 behind latest upstream.
+  Preserved; no wholesale merge. Its plugin package is absent from current main.
+- Madhuri electrical-dynamics-unified-current: 417 ahead / 770 behind.
+  Preserved; not used as a merge source.
+- Subhendu feature/motor-dynamics-extension-v2: 318 ahead / 2275 behind.
+  Subhendu integration/motor-dynamics-family-models: 0 ahead / 464 behind.
+  Both preserved; current main motor plugin is the authoritative base.
+- Panda Raseswari repo has no matching dynamics/solver/instrumentation branches
+  or indexed generator/motor/load solver-provider files. Its main is stale
+  relative to current Subhendu main; no Panda content was merged.
+
+Verification:
+- Added focused tests for capability filtering, numerical-equivalence fallback,
+  unavailable backends, typed electrical exchange immutability, network solve
+  rollback, topology revision binding and solver lifecycle teardown.
+- Total authored focused tests: 15 Application orchestration/provider tests,
+  4 generator registration tests and 4 motor registration tests.
+- Added .github/workflows/solver-provider-contract.yml to run these tests and
+  compile the touched Python packages. Execution is pending on the dedicated
+  verification branch.
+- No test, import, type-check, numerical reference-case or accelerator
+  hardware result is claimed at this stage.
+======================================================================
