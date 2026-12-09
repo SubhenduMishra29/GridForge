@@ -49,7 +49,7 @@ class FakeApplication:
         )
 
 
-def test_generator_provider_registers_independent_cpu_gpu_solver_instances():
+def test_generator_provider_registers_independent_cpu_solver_instances():
     application = FakeApplication()
     created = []
 
@@ -68,7 +68,7 @@ def test_generator_provider_registers_independent_cpu_gpu_solver_instances():
     )
 
     assert descriptor.plugin_id == "gridforge.plugin.generator_dynamics"
-    assert descriptor.supported_backends == (SolverBackend.CPU, SolverBackend.GPU)
+    assert descriptor.supported_backends == (SolverBackend.CPU,)
 
     application.multi_plugin_solver_orchestrator.add_solver(
         instance_id="generator-cpu",
