@@ -14639,8 +14639,9 @@ Correction:
   editing and committing existing records remain the next UI integration step.
 
 Verification:
-- Source fetch-back and diff reconciliation pending.
-- Tests, imports, runtime, GUI, persistence round-trip and CI not run.
+- Source fetch-back confirmed all 10 changed files; branch compares 12 commits ahead / 0 behind current main.
+- Focused tests are added but not executed. Imports, Qt runtime, GUI acceptance,
+  persistence round-trip and CI were not run.
 ======================================================================
 - Added editor-session preview/commit methods for replacing selected node/segment
   snapshots while preserving stable identities and the revision-fenced command path.
