@@ -77,6 +77,8 @@ def test_motor_provider_registers_independent_cpu_solver_instances():
     frame = application.multi_plugin_solver_orchestrator.advance_to(0.02)
     assert frame.time == 0.02
     assert {item.source_instance_id for item in frame.exchanges} == {"motor-1", "motor-2"}
+    application.multi_plugin_solver_orchestrator.remove_solver("motor-1")
+    application.multi_plugin_solver_orchestrator.remove_solver("motor-2")
     unregister()
 
 
