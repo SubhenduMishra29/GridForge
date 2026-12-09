@@ -11,6 +11,7 @@ import math
 
 from core.network.phase_domain_conductor_network import (
     PhaseDomainConductorNetwork,
+    PhaseDomainNodeKind,
 )
 from ui.sld.sld_model import SLDNode
 
