@@ -57,7 +57,7 @@ class TerminalCurrentInjection:
         if not isinstance(self.phase_identity, str) or not self.phase_identity.strip():
             raise ValueError("phase_identity must be an explicit non-empty bus phase identity.")
         object.__setattr__(self, "phase_identity", self.phase_identity.strip())
-        if isinstance(self.current_a, bool):
+        if isinstance(self.current_a, bool) or not isinstance(self.current_a, (int, float, complex)):
             raise TypeError("current_a must be a finite complex numeric value.")
         try:
             current = complex(self.current_a)
