@@ -36,11 +36,11 @@ class DynamicMachineModelAssociation:
     parameters: ClassicalMachineParameters
     connection_path: tuple[str, ...] = ()
     mechanical_power: float = 0.0
-    machine_base_mva: float | None = None
     disconnected_rotor_policy: str = "continue_with_zero_electrical_power"
     metadata: Mapping[str, Any] = MappingProxyType({})
     project_id: str = ""
     activation_generation: int = 0
+    machine_base_mva: float | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.machine_id, str) or not self.machine_id.strip():
