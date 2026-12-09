@@ -42,7 +42,10 @@ class MachineFrequencyReadModel:
     status: str
     nominal_frequency_hz: float | None
     unavailable_machines: Mapping[str, str] = field(default_factory=dict)
-    coi_status: str = "UNAVAILABLE_REQUIRES_ISLAND_PARTITION_AND_MACHINE_MVA_BASES"
+    coi_status: str = "UNAVAILABLE"
+    island_samples: tuple[Mapping[str, float], ...] = ()
+    island_statuses: tuple[Mapping[str, str], ...] = ()
+    base_convention: str = "H_i_times_machine_base_mva"
 
     def __post_init__(self) -> None:
         time = np.asarray(self.time, dtype=float).copy()
@@ -82,11 +85,42 @@ class MachineFrequencyReadModel:
             unavailable[key] = message
         if not isinstance(self.coi_status, str) or not self.coi_status.strip():
             raise ValueError("coi_status must be a non-empty status string.")
+        island_samples = tuple(self.island_samples) if self.island_samples else tuple({} for _ in range(time.size))
+        island_statuses = tuple(self.island_statuses) if self.island_statuses else tuple({} for _ in range(time.size))
+        if len(island_samples) != time.size or len(island_statuses) != time.size:
+            raise ValueError("Island COI values and statuses must align exactly with transient time samples.")
+        frozen_island_samples = []
+        frozen_island_statuses = []
+        for index, sample in enumerate(island_samples):
+            if not isinstance(sample, Mapping):
+                raise TypeError("Each island COI sample must be a mapping.")
+            converted = {}
+            for island_id, raw in sample.items():
+                key, value = str(island_id).strip(), float(raw)
+                if not key or not math.isfinite(value):
+                    raise ValueError(f"Island COI sample {index} contains an invalid identity or value.")
+                converted[key] = value
+            frozen_island_samples.append(MappingProxyType(converted))
+        for index, sample in enumerate(island_statuses):
+            if not isinstance(sample, Mapping):
+                raise TypeError("Each island COI status sample must be a mapping.")
+            converted = {}
+            for island_id, raw in sample.items():
+                key, value = str(island_id).strip(), str(raw).strip()
+                if not key or not value:
+                    raise ValueError(f"Island COI status sample {index} contains an invalid identity or status.")
+                converted[key] = value
+            frozen_island_statuses.append(MappingProxyType(converted))
+        if not isinstance(self.base_convention, str) or not self.base_convention.strip():
+            raise ValueError("base_convention must be a non-empty string.")
         time.setflags(write=False)
         object.__setattr__(self, "time", time)
         object.__setattr__(self, "samples", tuple(frozen_samples))
         object.__setattr__(self, "nominal_frequency_hz", nominal)
         object.__setattr__(self, "unavailable_machines", MappingProxyType(unavailable))
+        object.__setattr__(self, "island_samples", tuple(frozen_island_samples))
+        object.__setattr__(self, "island_statuses", tuple(frozen_island_statuses))
+        object.__setattr__(self, "base_convention", self.base_convention.strip())
 
 
 class TransientStabilityError(RuntimeError):
@@ -338,6 +372,103 @@ class TransientStabilityResult:
             samples.append(MappingProxyType(sample))
         return tuple(samples)
 
+    def _island_coi_samples(
+        self,
+        machine_samples: tuple[Mapping[str, float], ...],
+    ) -> tuple[tuple[Mapping[str, float], ...], tuple[Mapping[str, str], ...], str]:
+        """Derive independent inertia-weighted COI traces from each sample's island partition."""
+        values_by_sample: list[Mapping[str, float]] = []
+        statuses_by_sample: list[Mapping[str, str]] = []
+        if len(self.algebraic_quality) != self.time.size:
+            unavailable = tuple(
+                MappingProxyType({}) for _ in range(self.time.size)
+            )
+            reasons = tuple(
+                MappingProxyType({"*": "UNAVAILABLE_NO_ALGEBRAIC_ISLAND_PROVENANCE"})
+                for _ in range(self.time.size)
+            )
+            return unavailable, reasons, "UNAVAILABLE"
+
+        any_available = False
+        any_unavailable = False
+        for sample_index, quality in enumerate(self.algebraic_quality):
+            study = quality.study_provenance
+            partition = study.get("island_partition", {})
+            islands = partition.get("islands", ()) if isinstance(partition, Mapping) else ()
+            bases = study.get("machine_base_mva", {})
+            inertias = study.get("machine_inertia_constants", {})
+            sample_values: dict[str, float] = {}
+            sample_statuses: dict[str, str] = {}
+            if not isinstance(islands, (tuple, list)):
+                islands = ()
+            if not islands:
+                sample_statuses["*"] = "UNAVAILABLE_NO_ISLAND_PARTITION"
+            for island in islands:
+                if not isinstance(island, Mapping):
+                    continue
+                island_id = str(island.get("island_id", "")).strip()
+                if not island_id:
+                    continue
+                source_ids = tuple(str(value) for value in island.get("source_ids", ()))
+                if not source_ids:
+                    sample_statuses[island_id] = "UNAVAILABLE_NO_CONNECTED_SYNCHRONOUS_MACHINE"
+                    continue
+                if island.get("solve_status") != "ACCEPTED":
+                    sample_statuses[island_id] = "UNAVAILABLE_ISLAND_SOLVE_NOT_ACCEPTED"
+                    continue
+                if not isinstance(bases, Mapping) or not isinstance(inertias, Mapping):
+                    sample_statuses[island_id] = "UNAVAILABLE_MISSING_MACHINE_BASE_PROVENANCE"
+                    continue
+                missing_frequency = tuple(machine_id for machine_id in source_ids if machine_id not in machine_samples[sample_index])
+                if missing_frequency:
+                    sample_statuses[island_id] = "UNAVAILABLE_MISSING_MACHINE_FREQUENCY"
+                    continue
+                missing_base = tuple(machine_id for machine_id in source_ids if machine_id not in bases)
+                if missing_base:
+                    sample_statuses[island_id] = "UNAVAILABLE_MISSING_MACHINE_MVA_BASE"
+                    continue
+                missing_inertia = tuple(machine_id for machine_id in source_ids if machine_id not in inertias)
+                if missing_inertia:
+                    sample_statuses[island_id] = "UNAVAILABLE_MISSING_MACHINE_INERTIA"
+                    continue
+                weights: dict[str, float] = {}
+                invalid = False
+                for machine_id in source_ids:
+                    raw_base, raw_inertia = bases[machine_id], inertias[machine_id]
+                    if isinstance(raw_base, bool) or isinstance(raw_inertia, bool):
+                        invalid = True
+                        break
+                    base, inertia = float(raw_base), float(raw_inertia)
+                    weight = base * inertia
+                    if not math.isfinite(base) or base <= 0.0 or not math.isfinite(inertia) or inertia <= 0.0 or not math.isfinite(weight) or weight <= 0.0:
+                        invalid = True
+                        break
+                    weights[machine_id] = weight
+                if invalid:
+                    sample_statuses[island_id] = "UNAVAILABLE_INVALID_MACHINE_MVA_BASE_OR_INERTIA"
+                    continue
+                total_weight = sum(weights.values())
+                if not math.isfinite(total_weight) or total_weight <= 0.0:
+                    sample_statuses[island_id] = "UNAVAILABLE_ZERO_OR_INVALID_AGGREGATE_INERTIA"
+                    continue
+                coi = sum(
+                    weights[machine_id] * float(machine_samples[sample_index][machine_id])
+                    for machine_id in source_ids
+                ) / total_weight
+                if not math.isfinite(coi) or coi <= 0.0:
+                    sample_statuses[island_id] = "UNAVAILABLE_INVALID_COI_FREQUENCY"
+                    continue
+                sample_values[island_id] = float(coi)
+                sample_statuses[island_id] = "AVAILABLE"
+            if any(value == "AVAILABLE" for value in sample_statuses.values()):
+                any_available = True
+            if any(value != "AVAILABLE" for value in sample_statuses.values()):
+                any_unavailable = True
+            values_by_sample.append(MappingProxyType(sample_values))
+            statuses_by_sample.append(MappingProxyType(sample_statuses))
+        status = "AVAILABLE" if any_available and not any_unavailable else ("PARTIAL" if any_available else "UNAVAILABLE")
+        return tuple(values_by_sample), tuple(statuses_by_sample), status
+
     @property
     def machine_frequency_read_model(self) -> MachineFrequencyReadModel:
         """Return rotor-frequency traces without conflating per-machine and COI frequency."""
@@ -397,9 +528,14 @@ class TransientStabilityResult:
             for index in range(self.time.size)
         )
         status = "AVAILABLE" if columns and not unavailable else ("PARTIAL" if columns else "UNAVAILABLE")
+        island_samples, island_statuses, coi_status = self._island_coi_samples(samples)
         return MachineFrequencyReadModel(
             time=self.time, samples=samples, status=status, nominal_frequency_hz=nominal,
             unavailable_machines=unavailable,
+            coi_status=coi_status,
+            island_samples=island_samples,
+            island_statuses=island_statuses,
+            base_convention="H_i_times_machine_base_mva",
         )
 
     @property
