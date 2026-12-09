@@ -323,6 +323,7 @@ class SolverWaveformSourceBinding:
     ct_equipment_id: str
     ct_primary_secondary_ratio: float
     polarity_multiplier: int
+    ct_conversion_model: str
     revision: int = 1
 
     def __post_init__(self) -> None:
@@ -332,11 +333,15 @@ class SolverWaveformSourceBinding:
                 raise ValueError(f"{name} must be a canonical non-empty string.")
         if self.branch_terminal not in {"FROM", "TO"}:
             raise ValueError("branch_terminal must explicitly select FROM or TO.")
+        if isinstance(self.ct_primary_secondary_ratio, bool):
+            raise TypeError("CT primary/secondary ratio must be numeric.")
         ratio = float(self.ct_primary_secondary_ratio)
         if not math.isfinite(ratio) or ratio <= 0.0:
             raise ValueError("CT primary/secondary ratio must be finite and positive.")
         if isinstance(self.polarity_multiplier, bool) or self.polarity_multiplier not in {-1, 1}:
             raise ValueError("polarity_multiplier must be explicitly configured as -1 or +1.")
+        if self.ct_conversion_model != "IDEAL_LINEAR":
+            raise ValueError("ct_conversion_model must explicitly select IDEAL_LINEAR; nonlinear saturation requires the CT dynamic model path.")
         if isinstance(self.revision, bool) or not isinstance(self.revision, int) or self.revision < 1:
             raise ValueError("revision must be a positive integer.")
         object.__setattr__(self, "ct_primary_secondary_ratio", ratio)
@@ -423,7 +428,7 @@ class SolverWaveformSourceManager:
             branch_id=binding.branch_id, branch_terminal=binding.branch_terminal,
             producer_id=binding.producer_id, ct_equipment_id=binding.ct_equipment_id,
             ct_primary_secondary_ratio=binding.ct_primary_secondary_ratio,
-            polarity_multiplier=binding.polarity_multiplier, revision=revision,
+            polarity_multiplier=binding.polarity_multiplier, ct_conversion_model=binding.ct_conversion_model, revision=revision,
         )
         self._bindings[binding.channel_id] = updated
         return updated
@@ -487,6 +492,7 @@ class SolverWaveformSourceManager:
                 "binding_revision": binding.revision,
                 "ct_primary_secondary_ratio": binding.ct_primary_secondary_ratio,
                 "polarity_multiplier": binding.polarity_multiplier,
+                "ct_conversion_model": binding.ct_conversion_model,
                 "source_current_unit": "A",
                 "waveform_model": result.waveform_model,
             },

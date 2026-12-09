@@ -14052,3 +14052,8 @@ Branch: feature/issue-843-sampling-filter
   numerical reference validation or runtime execution is claimed in this tranche.
 - Regression tests not run; no imports, CI, GUI or solver runtime acceptance.
 ======================================================================
+
+- CT source binding now requires an explicit IDEAL_LINEAR conversion-model
+  selection; it does not claim to represent CT excitation, remanence or
+  saturation. Nonlinear CT studies remain on the dedicated CT dynamic-model
+  integration path (#842).
