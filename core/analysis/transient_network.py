@@ -163,6 +163,8 @@ class DetachedTransientNetworkState:
         for machine_id, policy in policies.items():
             if policy != "continue_with_zero_electrical_power":
                 raise ValueError(f"Machine '{machine_id}' has unsupported disconnected rotor policy {policy!r}.")
+        if not isinstance(self.machine_base_mva, Mapping):
+            raise TypeError("machine_base_mva must be a mapping.")
         machine_bases: dict[str, float] = {}
         for machine_id, raw_base in self.machine_base_mva.items():
             key = str(machine_id).strip()
