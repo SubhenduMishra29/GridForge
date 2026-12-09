@@ -13794,3 +13794,24 @@ Issue: #957 (second implementation tranche)
 - Static source review only; tests, imports, CI, numerical transient studies,
   persistence round-trip and runtime execution were not run.
 ======================================================================
+
+======================================================================
+GridForge V2 — Machine MVA base provenance for island COI frequency
+Date: 2026-12-09
+Issue: #961 (base-data tranche)
+
+- DynamicMachineModelAssociation now persists an optional explicit
+  machine_base_mva. Missing legacy values remain None and therefore make COI
+  unavailable rather than falling back to the system base or H-only weights.
+- Study preparation propagates configured machine bases into the detached
+  transient snapshot; detached event views preserve the same machine/base map.
+- Detached snapshot validation rejects unknown machine IDs, booleans, zero,
+  negative and non-finite MVA bases.
+- Each algebraic sample records machine MVA bases and machine inertia constants
+  alongside the already-recorded island membership and nominal frequency
+  provenance. This provides the inputs for H_i*S_i COI weighting.
+- No frequency or COI aggregate is fabricated by this tranche; the typed
+  island-scoped COI read model follows separately.
+- Static source review only; tests, imports, persistence round-trip, CI and
+  transient runtime execution were not run.
+======================================================================
