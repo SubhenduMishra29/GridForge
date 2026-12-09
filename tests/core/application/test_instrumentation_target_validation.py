@@ -11,15 +11,15 @@ from core.measurement.measurement_source import (
     MeasurementSourceInterface,
     PhysicalMeasurementSource,
 )
-from core.model.motor import Motor
+from core.model.bus import Bus
 from core.model.transformer import Transformer, TransformerWindingConnection
 from core.network.network import Network
 
 
 def _collection(
     *,
-    equipment_id: str = "motor-01",
-    equipment_type: str = "motor",
+    equipment_id: str = "bus-01",
+    equipment_type: str = "bus",
     point_id: str = "bearing_drive_end",
     winding_id: str | None = None,
     phase: str | None = None,
@@ -75,6 +75,9 @@ def _transformer(
         impedance_base_voltage_kv=11.0,
         hv_winding_connection=hv_connection,
         lv_winding_connection=lv_connection,
+        hv_neutral_grounding_impedance_ohm=(
+            0j if hv_connection is TransformerWindingConnection.WYE_GROUNDED else None
+        ),
         hv_phase_roles=hv_phase_roles,
         lv_phase_roles=("A", "B", "C"),
     )
@@ -97,18 +100,25 @@ def test_target_validation_rejects_equipment_type_mismatch():
 def test_target_validation_accepts_matching_non_winding_equipment():
     collection = _collection()
 
-    validate_instrumentation_targets(collection, _network(Motor(id="motor-01")))
+    validate_instrumentation_targets(
+        collection,
+        _network(Bus(id="bus-01", nominal_voltage_kv=11.0)),
+    )
 
 
 def test_winding_target_rejects_non_transformer_equipment():
     collection = _collection(
-        equipment_type="motor",
+        equipment_id="bus-01",
+        equipment_type="bus",
         point_id="HV",
         winding_id="HV",
     )
 
     with pytest.raises(ValueError, match="must monitor Core Transformer"):
-        validate_instrumentation_targets(collection, _network(Motor(id="motor-01")))
+        validate_instrumentation_targets(
+            collection,
+            _network(Bus(id="bus-01", nominal_voltage_kv=11.0)),
+        )
 
 
 @pytest.mark.parametrize("winding_id", ["tertiary", "HV1", "hv"])
