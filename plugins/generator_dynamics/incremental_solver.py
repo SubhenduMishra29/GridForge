@@ -98,17 +98,29 @@ class GeneratorIncrementalSolverPlugin:
             raise TypeError("generator solver configuration must be a mapping")
 
         factory = configuration.get("adapter_factory")
-        binder = configuration.get("exchange_frame_binder")
-        checkpoint_exchange = configuration.get("exchange_state_checkpoint")
-        restore_exchange = configuration.get("exchange_state_restore")
-        for name, callback in (
-            ("adapter_factory", factory),
-            ("exchange_frame_binder", binder),
-            ("exchange_state_checkpoint", checkpoint_exchange),
-            ("exchange_state_restore", restore_exchange),
-        ):
-            if not callable(callback):
-                raise TypeError(f"{name} must be callable")
+        if not callable(factory):
+            raise TypeError("adapter_factory must be callable")
+
+        exchange_context = configuration.get("exchange_context")
+        if exchange_context is not None:
+            binder = getattr(exchange_context, "bind", None)
+            checkpoint_exchange = getattr(exchange_context, "checkpoint", None)
+            restore_exchange = getattr(exchange_context, "restore", None)
+            if not all(callable(item) for item in (binder, checkpoint_exchange, restore_exchange)):
+                raise TypeError(
+                    "exchange_context must expose bind(frame), checkpoint() and restore(token)"
+                )
+        else:
+            binder = configuration.get("exchange_frame_binder")
+            checkpoint_exchange = configuration.get("exchange_state_checkpoint")
+            restore_exchange = configuration.get("exchange_state_restore")
+            for name, callback in (
+                ("exchange_frame_binder", binder),
+                ("exchange_state_checkpoint", checkpoint_exchange),
+                ("exchange_state_restore", restore_exchange),
+            ):
+                if not callable(callback):
+                    raise TypeError(f"{name} must be callable")
 
         maximum_step = _finite_time(configuration.get("maximum_step_s", 0.001), "maximum_step_s")
         if maximum_step <= 0.0:
