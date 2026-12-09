@@ -26,9 +26,9 @@ def test_partition_is_deterministic_and_classifies_source_less_islands():
 
     assert first == second
     assert [item["bus_ids"] for item in first] == [("A", "B"), ("C", "D", "E"), ("F",)]
-    assert [item["energized"] for item in first] == [True, False, False]
+    assert [item["supported_dynamic_source_present"] for item in first] == [True, False, False]
     assert first[0]["source_ids"] == ("G-A",)
-    assert first[1]["classification"] == "DEENERGIZED_NO_SUPPORTED_DYNAMIC_SOURCE"
+    assert first[1]["source_classification"] == "NO_SUPPORTED_DYNAMIC_SOURCE"
     assert all(item["topology_revision"] == 12 for item in first)
 
 
