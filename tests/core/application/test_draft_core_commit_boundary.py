@@ -406,6 +406,7 @@ def _commit_with_sld(draft: DraftNetwork):
         symbol_factory=lambda element_type: {
             "symbol_id": f"test-symbol-{element_type}",
             "definition_id": f"test-definition-{element_type}",
+            "standard_reference_id": f"test-standard-reference-{element_type}",
         },
     )
     document = app.presentation
