@@ -2923,6 +2923,31 @@ class Application:
                     channel_polarity = float(getattr(channel, "polarity"))
                     if not isfinite(channel_scale) or not isfinite(channel_polarity):
                         raise ValueError("channel scale/polarity must be finite.")
+                    if measurement_type == "voltage":
+                        if (
+                            provenance.get("channel_scale") != channel_scale
+                            or provenance.get("channel_polarity") != channel_polarity
+                        ):
+                            raise ValueError(
+                                "PT/CVT scenario channel scale/polarity changed after phasor capture."
+                            )
+                        active_instrument_polarity = str(
+                            getattr(
+                                getattr(active_instrument, "polarity", "NORMAL"),
+                                "value",
+                                getattr(active_instrument, "polarity", "NORMAL"),
+                            )
+                        ).strip().upper()
+                        active_phase_displacement = float(
+                            getattr(active_instrument, "phase_displacement_deg", 0.0)
+                        )
+                        if (
+                            provenance.get("instrument_polarity") != active_instrument_polarity
+                            or provenance.get("pt_phase_displacement_deg") != active_phase_displacement
+                        ):
+                            raise ValueError(
+                                "PT/CVT polarity or phase-displacement metadata changed after phasor capture."
+                            )
                     # Relay input contracts use canonical volts/amps even
                     # when the configured physical voltage channel is expressed in kV.
                     normalized_value = normalize_protection_input_unit(
