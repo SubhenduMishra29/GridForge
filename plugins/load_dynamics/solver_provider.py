@@ -91,7 +91,7 @@ class LoadZIPSolverPlugin(SolverPlugin):
             raise TypeError("zip_model must be a ZIPLoadModel")
         if profile is not None and not isinstance(profile, LoadDemandProfile):
             raise TypeError("demand_profile must be LoadDemandProfile or None")
-        if reactive_sign not in {"lagging", "leading", "none"}:
+        if not isinstance(reactive_sign, str) or reactive_sign not in {"lagging", "leading", "none"}:
             raise ValueError("reactive_power_sign must be 'lagging', 'leading', or 'none'")
 
         start = _finite_number(initial_time, "initial_time", nonnegative=True)
