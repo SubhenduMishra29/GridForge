@@ -14102,3 +14102,29 @@ Verification:
   induction-motor integration tests and current plugin lifecycle wiring are
   pending a fresh run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Solver Provider Focused CI Verification
+Date: 2026-12-09
+Branch: feature/versioned-solver-provider-orchestrator-2026-12-09
+Subhendu PR: #1645
+
+Verification result:
+- Dedicated solver-provider workflow completed successfully on Subhendu PR
+  head 887c8422b1f755a440bfea8636869c8de85d8510 (workflow run #7).
+- Python compileall completed successfully for core/application,
+  plugins/generator_dynamics and plugins/motor_dynamics.
+- Focused pytest result: 25 passed in 1.62s.
+- Covered Application registry/orchestrator, version and backend resolution,
+  numerical-equivalence fallback, atomic rollback, electrical exchange frames,
+  network-solve rollback, topology revision, lifecycle cleanup, generator
+  registration and motor registration/incremental induction-DQ stepping.
+- The separate Subhendu startup workflow remains red on the pre-existing
+  breaker creation-contract field phase_domain_pole_states; the DraftNetwork
+  commit-boundary job also remains red on its existing regression cases.
+  Those failures are outside the provider PR's changed source files and are
+  tracked in the existing issue #994 thread.
+- Numerical benchmark/reference validation and GPU/NPU hardware execution
+  remain outstanding. This verification is not a claim of accelerator parity.
+======================================================================
