@@ -3,7 +3,7 @@
 # GridForge V2 — Simple Wired Connection Tool
 # Author: Subhendu Mishra
 # ============================================================
-"""Create a logical endpoint-to-endpoint connection without Line/Cable semantics."""
+"""Create a Simple Wire direct-connectivity relationship without a Line/Cable model."""
 
 from __future__ import annotations
 
@@ -53,11 +53,11 @@ class WireTool(ToolBase):
 
     @property
     def name(self) -> str:
-        return "Simple Wired Connection"
+        return "Simple Wire (direct connection)"
 
     @property
     def description(self) -> str:
-        return "Connect two SLD endpoints without creating a Line or Cable object."
+        return "Direct endpoint connectivity only; no conductor impedance or physical cable/line model."
 
     def on_activate(self) -> None:
         self._last_snap_result = None
