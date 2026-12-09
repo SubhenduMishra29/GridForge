@@ -67,3 +67,31 @@ def test_missing_nominal_frequency_does_not_fabricate_a_frequency():
     assert model.status == "UNAVAILABLE"
     assert model.samples == ({}, {})
     assert set(model.unavailable_machines) == {"G-A", "G-B"}
+
+
+
+def test_transient_result_exposes_disconnection_separately_from_zero_power():
+    from core.solver.dynamics.dae_solver import AlgebraicNetworkSolution
+
+    quality = AlgebraicNetworkSolution(
+        bus_voltages={"BUS-1": 0j},
+        status="UNVERIFIED",
+        accepted=True,
+        quality_verified=False,
+        solver_name="test-fixture",
+        study_provenance={
+            "machine_connection_states": {"G-1": False},
+            "machine_connection_paths": {"G-1": ("CB-1", "DS-1")},
+        },
+    )
+    result = TransientStabilityResult(
+        time=np.asarray([0.0]),
+        states=np.zeros((1, 2)),
+        terminal_voltages=({"BUS-1": 0j},),
+        electrical_powers=({"G-1": (0.0, 0.0)},),
+        algebraic_quality=(quality,),
+    )
+
+    assert result.electrical_powers[0]["G-1"] == (0.0, 0.0)
+    assert result.machine_connection_states == ({"G-1": False},)
+    assert result.algebraic_quality[0].study_provenance["machine_connection_paths"]["G-1"] == ("CB-1", "DS-1")
