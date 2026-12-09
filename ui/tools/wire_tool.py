@@ -371,14 +371,17 @@ class WireTool(ToolBase):
         if not (isinstance(endpoint_from, DraftEndpointReference) or isinstance(endpoint_to, DraftEndpointReference)):
             return None
         preflight = getattr(self.application, "preflight_connection_candidate", None)
+        from types import SimpleNamespace
+        def rejected(reason: str) -> Any:
+            return SimpleNamespace(accepted=False, reason=reason, draft_snapshot_id="", draft_revision=-1)
         if not callable(preflight):
-            raise ApplicationError("Application draft connection preflight is unavailable.")
+            return rejected("Application draft connection preflight is unavailable.")
         presentation = getattr(self.application, "presentation", None)
         document_id = getattr(presentation, "document_id", None)
         if not isinstance(document_id, str) or not document_id.strip():
-            raise ApplicationError("Draft Simple Wire requires an active SLD document.")
+            return rejected("Draft Simple Wire requires an active SLD document.")
         if self._preflight_document_id is not None and self._preflight_document_id != document_id:
-            raise ApplicationError("The active SLD document changed during wire preview. Cancel and restart the wire.")
+            return rejected("The active SLD document changed during wire preview. Cancel and restart the wire.")
         self._preflight_document_id = document_id
         try:
             result = preflight(
