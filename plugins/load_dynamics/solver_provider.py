@@ -7,7 +7,7 @@ it does not fabricate terminal-current injections or mutate Core equipment.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
-from math import acos, isfinite, tan
+from math import acos, isclose, isfinite, tan
 from types import MappingProxyType
 from typing import Any
 
@@ -128,6 +128,14 @@ class LoadZIPSolverPlugin(SolverPlugin):
         voltage = abs(complex(exchanges.bus_voltages_pu[self._bus_id]))
         if not isfinite(voltage) or voltage <= 0.0:
             raise ValueError("load Bus voltage magnitude must be positive and finite")
+        voltage_base = exchanges.voltage_base_kv_by_bus.get(self._bus_id)
+        if voltage_base is None or not isclose(
+            voltage_base, self._nameplate.rated_voltage_kv, rel_tol=1e-6, abs_tol=0.0
+        ):
+            raise ValueError("load Bus voltage base must explicitly match the load nameplate voltage")
+        phase_ids = tuple(exchanges.phase_ids_by_bus.get(self._bus_id, ()))
+        if not phase_ids:
+            raise ValueError("load Bus requires explicit phase identities in the committed exchange frame")
 
         active_multiplier, reactive_multiplier = (
             (1.0, 1.0)
@@ -159,6 +167,8 @@ class LoadZIPSolverPlugin(SolverPlugin):
             "input_frame_epoch": exchanges.epoch,
             "input_frame_time_s": exchanges.time,
             "voltage_magnitude_pu": voltage,
+            "voltage_base_kv": voltage_base,
+            "phase_ids": phase_ids,
             "active_multiplier": active_multiplier,
             "reactive_multiplier": reactive_multiplier,
             "active_demand_kw": p_kw,
