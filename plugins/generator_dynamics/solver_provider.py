@@ -1,16 +1,17 @@
 """Application registration bridge for the independent generator solver plugin.
 
 The generator plugin supplies its own solver factory and numerical method.
-This module only publishes that implementation through the stable
-Application-owned provider contract; it imports no accelerator runtime and
-does not place generator physics in Core.
+This module publishes that implementation through the stable Application
+provider contract; it imports no accelerator runtime and puts no generator
+physics in Core.
 """
 from __future__ import annotations
 
 from collections.abc import Iterable
 from typing import Callable
 
-from .incremental_solver import create_generator_incremental_solver\n\nfrom core.application.solver_provider import (
+from .incremental_solver import create_generator_incremental_solver
+from core.application.solver_provider import (
     SOLVER_PROVIDER_CONTRACT_VERSION,
     MultiPluginSolverOrchestrator,
     SolverBackend,
@@ -21,7 +22,9 @@ from .incremental_solver import create_generator_incremental_solver\n\nfrom core
 
 GENERATOR_SOLVER_PROVIDER_ID = "gridforge.plugin.generator_dynamics.solver"
 GENERATOR_PLUGIN_ID = "gridforge.plugin.generator_dynamics"
-GENERATOR_SOLVER_PROVIDER_VERSION = "0.1.0"
+GENERATOR_SOLVER_PROVIDER_VERSION = "0.2.0"
+# Only an executable per-instance backend is advertised. GPU parity is not
+# claimed until a distinct generator GPU implementation has been validated.
 GENERATOR_SOLVER_BACKENDS = frozenset({SolverBackend.CPU})
 
 GeneratorSolverFactory = Callable[[SolverBackend], SolverPlugin]
@@ -30,18 +33,14 @@ GeneratorSolverFactory = Callable[[SolverBackend], SolverPlugin]
 def register_generator_solver_provider(
     application: object,
     *,
-    solver_factory: GeneratorSolverFactory,
+    solver_factory: GeneratorSolverFactory = create_generator_incremental_solver,
     supported_backends: Iterable[SolverBackend] = (SolverBackend.CPU,),
 ) -> Callable[[], None]:
-    """Register the generator's independent solver with Application.
+    """Register the generator's independent incremental solver with Application.
 
-    solver_factory must construct a fresh plugin-owned implementation of
-    SolverPlugin for every backend request. The registry and orchestrator
-    validate the contract and reject shared active solver objects.
-
-    NPU inference remains a separate generator workload policy; this provider
-    represents authoritative physical transient simulation, for which the
-    current generator compute policy permits CPU/GPU only.
+    The default factory creates the plugin-owned CPU adapter. A host may
+    inject a different factory for a separately verified backend. Every factory
+    must return a fresh SolverPlugin instance.
     """
     if not callable(solver_factory):
         raise TypeError("solver_factory must be callable")
@@ -63,8 +62,8 @@ def register_generator_solver_provider(
     if unsupported:
         names = ", ".join(sorted(item.value for item in unsupported))
         raise ValueError(
-            f"generator physical solver cannot register unsupported backend(s): {names}; "
-            "NPU remains inference-only"
+            f"generator incremental solver has no executable backend(s): {names}; "
+            "GPU parity is unverified and NPU remains inference-only"
         )
 
     descriptor = SolverProviderDescriptor(
@@ -79,8 +78,6 @@ def register_generator_solver_provider(
     )
 
     def create_solver(backend: SolverBackend) -> SolverPlugin:
-        # The registry performs canonical method-contract validation. This
-        # bridge deliberately does not wrap or replace plugin solver state.
         return solver_factory(backend)
 
     registry.register(descriptor, create_solver)
@@ -101,4 +98,5 @@ __all__ = [
     "GENERATOR_SOLVER_PROVIDER_VERSION",
     "GENERATOR_SOLVER_BACKENDS",
     "register_generator_solver_provider",
+    "create_generator_incremental_solver",
 ]
