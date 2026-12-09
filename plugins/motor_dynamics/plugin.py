@@ -172,15 +172,10 @@ class MotorDynamicsPlugin(GridForgePlugin):
                     "for the registered motor command handlers."
                 )
 
-            # The Application provider contract is an additive integration.
-            # Existing StudyService execution remains intact until the host
-            # composition supplies a plugin-owned independent solver factory.
-            provider_factory = getattr(composition, "create_motor_solver_provider", None)
-            if callable(provider_factory):
-                solver_provider_unhook = register_motor_solver_provider(
-                    application,
-                    solver_factory=provider_factory,
-                )
+            # The motor plugin owns its incremental induction solver. The
+            # Application receives only the provider factory and lifecycle
+            # handle; it does not import or implement motor physics.
+            solver_provider_unhook = register_motor_solver_provider(application)
 
             persistence = MotorPluginPersistenceHandler(application)
             event_bus = getattr(application, "event_bus", None) or getattr(context, "event_bus", None)
