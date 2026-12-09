@@ -14282,6 +14282,11 @@ PR: Subhendu #1645 / Madhuri mirror #260
   transient composition/adapter factory from canonical project topology and
   equipment records, then selectively connect StudyService lifecycle without
   importing the divergent generator package wholesale.
-- Verification pending CI for this lifecycle commit; no local runtime or GUI
-  experiment is claimed.
+- Verification: solver-provider PR workflow succeeded on
+  d7ba6f27d060950a32afa9cc79c1d915a565b8ff; compileall succeeded and all
+  40 focused provider/orchestration/lifecycle tests passed in 1.92 seconds.
+  The separate startup workflow remains red on existing unrelated defects:
+  breaker creation-contract disposition for `phase_domain_pole_states`, and
+  DraftNetwork regressions (including stale Bus fixture and obsolete
+  CanvasHitTarget.connection call). No local runtime or GUI experiment is claimed.
 ======================================================================
