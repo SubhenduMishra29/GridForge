@@ -13700,3 +13700,41 @@ PR source: #1488 (selective current-main reconciliation)
 - The runtime smoke script already passes its captured document_id to CommitNetworkCommand on current main; no duplicate change was made there. DraftConnection and DraftSLDCanvasConnection already enforce simple_wire-only semantics on current main.
 - Verification boundary: static fetch-back only. Tests, imports, compilation, CI, runtime smoke, GUI and save/reopen were not run.
 ======================================================================
+
+GridForge V2 — Project instrumentation target validation
+Date: 2026-12-09
+Repository: madhuri196mishra-cpu/GridForge
+Base: Subhendu main `56f836a733a97ce88aa40d785522e75ad3ab261a`
+Branch: reconcile/instrumentation-target-validation-2026-12-09
+
+Scope:
+- Preserve physical measurement source/interface and project installation value objects as a distinct instrumentation inventory.
+- Validate every installation against the canonical Core Network identity resolver.
+- Reject missing monitored equipment and equipment-type mismatches.
+- Validate transformer winding associations only against the current Core Transformer's explicit two-winding HV/LV model.
+- Reject arbitrary/tertiary winding identities because current Core has no general winding registry.
+- Require an explicit winding connection; when a phase is declared, require an explicit phase-role inventory and membership.
+- Keep instrumentation associations separate from electrical terminals and topology.
+
+Corrections from the #1628 draft validator:
+- Removed the unsupported `Transformer.winding(winding_id)` call; that method is absent from current main.
+- Removed silent acceptance of phase-bound targets when phase-role data is missing.
+- Added strict HV/LV identity handling and fail-closed behavior for unsupported winding identities.
+- Use the concrete Core `Network` and its `get_by_identity` contract rather than an untyped network duck type.
+
+Focused regression tests added:
+- Missing equipment.
+- Equipment type mismatch and matching equipment acceptance.
+- Winding target attached to non-transformer equipment.
+- Unsupported/noncanonical winding identities.
+- Installation point/interface winding identity mismatch.
+- Missing explicit winding connection.
+- Missing phase-role inventory.
+- Phase-role mismatch and valid HV/phase association.
+
+Verification:
+- Source and tests committed to an isolated branch based on current Subhendu main.
+- First dedicated CI attempt reached the focused job but test collection stopped before importing project code because the job omitted the `libegl1` runtime dependency required by the shared `tests/conftest.py` Qt import; the job now installs `libegl1`. The next run executed the tests and exposed fixture issues: the Core Transformer requires explicit neutral-grounding and neutral-earth-return impedances for grounded-wye, the current Motor constructor fails on an unrelated missing helper, and the equipment-type mismatch fixture initially referenced a different identity. Tests now declare both neutral impedances as `0j`, use a valid Core Bus fixture, and match the equipment identity. The latest focused run reported 9 failed / 4 passed, with the remaining failures caused by the Core Transformer requiring a passive, non-zero grounded-wye neutral-earth-return impedance. The fixture now supplies `1.0 + 0j` for that field (and `0j` for neutral grounding). Follow-up CI run `48227082537` passed the dedicated instrumentation target validation job: **13 passed in 1.68s**. After reconciliation onto Subhendu main `7250f4ebb5f2d9a9bba4954cd6b7ecd6fb58581f`, the dedicated instrumentation target validation job passed **13 tests in 2.17s** (run `48228016165`, current reconciled head `665b4d71d677f2888e4bd002dd44dad6eb67c783`). The independent startup job failed on the unrelated missing `breaker.phase_domain_pole_states` disposition. The independent DraftNetwork job reported 15 failed / 9 passed, including that disposition, a `CanvasHitTarget.connection()` signature mismatch, and an existing layered-draft equipment fixture failure. These failures are outside the instrumentation files and were not folded into this change.
+- No changes to #839, PR #1628, or any existing PR/branch.
+- No winding model, transformer Core fields, Network topology, or MeasurementChannel authority was changed.
+======================================================================
