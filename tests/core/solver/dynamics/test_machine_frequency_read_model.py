@@ -134,11 +134,15 @@ def test_machine_frequency_read_model_calculates_independent_island_coi_with_mac
                     "islands": (
                         {
                             "island_id": "island-A",
+                            "bus_ids": ("BUS-1", "BUS-2"),
+                            "topology_revision": 4,
                             "source_ids": ("G-A", "G-B"),
                             "solve_status": "ACCEPTED",
                         },
                         {
                             "island_id": "island-B",
+                            "bus_ids": ("BUS-3",),
+                            "topology_revision": 4,
                             "source_ids": ("G-C",),
                             "solve_status": "ACCEPTED",
                         },
@@ -161,6 +165,8 @@ def test_machine_frequency_read_model_calculates_independent_island_coi_with_mac
     assert read_model.coi_status == "AVAILABLE"
     assert read_model.base_convention == "H_i_times_machine_base_mva"
     assert read_model.island_samples[0] == {"island-A": 50.0, "island-B": 50.0}
+    assert read_model.island_metadata[0]["island-A"]["bus_ids"] == ("BUS-1", "BUS-2")
+    assert read_model.island_metadata[1]["island-A"]["topology_revision"] == 4
     assert read_model.island_samples[1] == {"island-A": 50.0, "island-B": 48.0}
     assert all(status == "AVAILABLE" for status in read_model.island_statuses[1].values())
 
@@ -181,8 +187,8 @@ def test_island_coi_fails_closed_when_machine_mva_base_is_missing():
             "machine_inertia_constants": {"G-A": 4.0, "G-B": 3.0},
             "island_partition": {
                 "islands": (
-                    {"island_id": "island-A", "source_ids": ("G-A",), "solve_status": "ACCEPTED"},
-                    {"island_id": "island-B", "source_ids": ("G-B",), "solve_status": "ACCEPTED"},
+                    {"island_id": "island-A", "bus_ids": ("BUS-1",), "topology_revision": 1, "source_ids": ("G-A",), "solve_status": "ACCEPTED"},
+                    {"island_id": "island-B", "bus_ids": ("BUS-2",), "topology_revision": 1, "source_ids": ("G-B",), "solve_status": "ACCEPTED"},
                 )
             },
         },
@@ -249,6 +255,8 @@ def test_island_coi_is_unavailable_when_no_synchronous_machine_is_connected():
                 "islands": (
                     {
                         "island_id": "island-empty",
+                        "bus_ids": ("BUS-1",),
+                        "topology_revision": 0,
                         "source_ids": (),
                         "solve_status": "ZERO_VOLTAGE_POLICY_APPLIED",
                     },
