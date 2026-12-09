@@ -14601,3 +14601,6 @@ Issue: #937
 - All resolved coordinates remain transient presentation data and do not modify Core topology or persistence.
 - Overlay selection/Properties integration and save/reopen verification remain outstanding.
 - No tests, imports, GUI startup, persistence round-trip, or CI were run.
+
+- Follow-up reconciliation: Bus anchors resolve through the SLDNode.equipment_id association used by the existing Bus symbol model; no non-existent properties.bus_id field is assumed.
+- Transient halo placement is restricted to explicit EARTH_NODE, EARTH_REFERENCE and FAULT_NODE records. Unresolved equipment-terminal and Bus-conductor nodes are withheld rather than displayed at invented positions.
