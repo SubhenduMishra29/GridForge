@@ -14191,6 +14191,8 @@ Remaining integration:
 - GPU/NPU physical solver execution and terminal-current injection remain
   unclaimed.
 
-Verification: source and test changes committed; awaiting focused GitHub
-Actions execution. No runtime or numerical parity claim until CI and host
-composition integration complete.
+Verification: dedicated provider workflow passed on code head
+c77e2e073817f412afccd05986d116281986896b: compileall succeeded and all
+31 focused tests passed in 1.77 seconds. A later workflow-file-only head is
+being rechecked. No numerical reference parity or hardware execution claim
+is made; host composition integration remains outstanding.
