@@ -87,8 +87,8 @@ class MachineFrequencyReadModel:
             if not key or not message:
                 raise ValueError("Unavailable machine-frequency diagnostics require identity and reason.")
             unavailable[key] = message
-        if not isinstance(self.coi_status, str) or not self.coi_status.strip():
-            raise ValueError("coi_status must be a non-empty status string.")
+        if self.coi_status not in {"AVAILABLE", "PARTIAL", "UNAVAILABLE"}:
+            raise ValueError("Unsupported island COI read-model status.")
         island_samples = tuple(self.island_samples) if self.island_samples else tuple({} for _ in range(time.size))
         island_statuses = tuple(self.island_statuses) if self.island_statuses else tuple({} for _ in range(time.size))
         if len(island_samples) != time.size or len(island_statuses) != time.size:
@@ -101,8 +101,8 @@ class MachineFrequencyReadModel:
             converted = {}
             for island_id, raw in sample.items():
                 key, value = str(island_id).strip(), float(raw)
-                if not key or not math.isfinite(value):
-                    raise ValueError(f"Island COI sample {index} contains an invalid identity or value.")
+                if not key or not math.isfinite(value) or value <= 0.0:
+                    raise ValueError(f"Island COI sample {index} contains an invalid identity or non-positive/non-finite value.")
                 converted[key] = value
             frozen_island_samples.append(MappingProxyType(converted))
         for index, sample in enumerate(island_statuses):
@@ -402,7 +402,7 @@ class TransientStabilityResult:
         """Derive independent inertia-weighted COI traces from each sample's island partition."""
         values_by_sample: list[Mapping[str, float]] = []
         statuses_by_sample: list[Mapping[str, str]] = []
-        if len(self.algebraic_quality) != self.time.size:
+        if len(self.algebraic_quality) != self.time.size or not self.algebraic_quality:
             unavailable = tuple(
                 MappingProxyType({}) for _ in range(self.time.size)
             )
