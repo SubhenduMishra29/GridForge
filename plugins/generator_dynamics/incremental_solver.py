@@ -131,10 +131,8 @@ class GeneratorIncrementalSolverPlugin:
         if maximum_step <= 0.0:
             raise ValueError("maximum_step_s must be positive")
         topology = configuration.get("topology_revision")
-        if topology is not None and (
-            isinstance(topology, bool) or not isinstance(topology, int) or topology < 0
-        ):
-            raise ValueError("topology_revision must be a non-negative integer or None")
+        if isinstance(topology, bool) or not isinstance(topology, int) or topology < 0:
+            raise ValueError("topology_revision must be an explicit non-negative integer")
 
         state = _finite_state(configuration.get("initial_state"))
         adapter = factory(configuration)
