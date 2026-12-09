@@ -13856,3 +13856,16 @@ Issue: #961 (COI implementation tranche)
   with each frequency sample; nested membership records are frozen.
 - Malformed bus/source membership and invalid topology revisions now produce
   explicit unavailable statuses rather than leaking malformed metadata.
+
+======================================================================
+GridForge V2 — COI unavailable default regression expectation
+Date: 2026-12-09
+Issue: #961
+
+- Updated the original per-machine frequency regression to expect the
+  normalized COI status UNAVAILABLE when no algebraic island provenance is
+  present. The island-scoped COI implementation uses the stable
+  AVAILABLE/PARTIAL/UNAVAILABLE status vocabulary and keeps detailed reasons
+  in per-island status maps.
+- Test source correction only; no test execution or CI run.
+======================================================================
