@@ -217,3 +217,29 @@ def test_zip_load_provider_fails_closed_without_explicit_phase_identity():
     assert application.multi_plugin_solver_orchestrator.exchange_frame.time == 0.0
     application.multi_plugin_solver_orchestrator.remove_solver("load-instance-1")
     unregister()
+
+
+
+def test_zip_load_provider_rejects_motor_family_instead_of_substituting_static_zip_physics():
+    application = FakeApplication()
+    unregister = register_load_solver_provider(application)
+    invalid = _configuration()
+    invalid["nameplate"] = LoadNameplate(
+        family=LoadFamily.INDUCTION_MOTOR,
+        rated_active_power_kw=100.0,
+        rated_voltage_kv=11.0,
+        connection=LoadConnection.THREE_PHASE_STAR,
+        rated_power_factor=0.8,
+        phase_count=3,
+    )
+
+    with pytest.raises(ValueError, match="requires its own numerical adapter"):
+        application.multi_plugin_solver_orchestrator.add_solver(
+            instance_id="motor-load-as-zip",
+            provider_id=LOAD_SOLVER_PROVIDER_ID,
+            backend=SolverBackend.CPU,
+            configuration=invalid,
+        )
+
+    assert application.multi_plugin_solver_orchestrator.instance_ids == ()
+    unregister()
