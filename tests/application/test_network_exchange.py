@@ -195,3 +195,13 @@ def test_terminal_current_contract_rejects_wrong_sign_and_non_finite_values():
             phase_identity="phase-A",
             current_a=complex(float("inf"), 0.0),
         )
+
+
+def test_terminal_current_contract_rejects_non_numeric_payload():
+    with pytest.raises(TypeError, match="finite complex numeric"):
+        TerminalCurrentInjection(
+            terminal_reference=_terminal_reference(),
+            conductor_role="A",
+            phase_identity="phase-A",
+            current_a="12.5",
+        )
