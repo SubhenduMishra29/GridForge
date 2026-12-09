@@ -962,7 +962,7 @@ def test_model_placement_requires_exact_draft_simple_wire_hit_for_line_cable():
     assert ModelPlacementTool._draft_wire_connection_id(
         SimpleNamespace(presentation_hit=core_connection_hit)
     ) is None
-    assert CanvasHitTarget.connection("") is CanvasHitTarget.none()
+    assert CanvasHitTarget.connection("") == CanvasHitTarget.none()
     assert ModelPlacementTool._draft_wire_connection_id(
         SimpleNamespace(presentation_hit=SimpleNamespace(
             kind=CanvasHitKind.SIMPLE_WIRE_SEGMENT,
