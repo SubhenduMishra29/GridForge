@@ -1287,6 +1287,10 @@ class SLDCanvasRenderSystem:
             for segment in phase_domain_overlay.segments:
                 render_id = f"phase-domain:connection:{segment.connection_id}"
                 try:
+                    signature = repr(segment)
+                    if self._render_signatures.get(render_id) == signature and render_id in self._items:
+                        continue
+                    self._remove_realized(render_id)
                     line = QGraphicsLineItem(
                         float(segment.source[0]), float(segment.source[1]),
                         float(segment.target[0]), float(segment.target[1]),
@@ -1306,12 +1310,16 @@ class SLDCanvasRenderSystem:
                     )
                     self._attach_realized_item(line)
                     self._items[render_id] = (line,)
-                    self._render_signatures[render_id] = repr(segment)
+                    self._render_signatures[render_id] = signature
                 except (TypeError, ValueError, RuntimeError) as exc:
                     self._unsupported_connections[render_id] = f"{type(exc).__name__}: {exc}"
             for node in phase_domain_overlay.nodes:
                 render_id = f"phase-domain:node:{node.node_id}"
                 try:
+                    signature = repr(node)
+                    if self._render_signatures.get(render_id) == signature and render_id in self._items:
+                        continue
+                    self._remove_realized(render_id)
                     marker = QGraphicsEllipseItem(
                         float(node.x) - 4.0, float(node.y) - 4.0, 8.0, 8.0
                     )
@@ -1326,7 +1334,7 @@ class SLDCanvasRenderSystem:
                     )
                     self._attach_realized_item(marker)
                     self._items[render_id] = (marker,)
-                    self._render_signatures[render_id] = repr(node)
+                    self._render_signatures[render_id] = signature
                 except (TypeError, ValueError, RuntimeError) as exc:
                     self._unsupported_connections[render_id] = f"{type(exc).__name__}: {exc}"
 
