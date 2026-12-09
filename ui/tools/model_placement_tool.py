@@ -16,6 +16,7 @@ from uuid import uuid4
 
 from .tool_base import ToolBase
 from ui.canvas.symbol_preview_item import SymbolPreviewItem
+from ui.canvas.canvas_hit import CanvasHitKind
 from ui.creation.creation_context import CreationContext, CreationDraft
 from core.application.commands.draft_commands import AddDraftEquipmentCommand
 from .endpoint_identity_adapter import EndpointIdentityAdapter
@@ -374,20 +375,46 @@ class ModelPlacementTool(ToolBase):
         self._endpoint_acquired_this_interaction = True
         return True
 
+    @staticmethod
+    def _draft_wire_connection_id(event: Any) -> str | None:
+        """Return only an exact DraftNetwork Simple Wire hit identity."""
+        hit = getattr(event, "presentation_hit", None)
+        if hit is None and isinstance(event, Mapping):
+            hit = event.get("presentation_hit", event.get("hit_target"))
+        if hit is None or getattr(hit, "kind", None) != CanvasHitKind.SIMPLE_WIRE_SEGMENT:
+            return None
+        connection_id = getattr(hit, "draft_connection_id", None)
+        if not isinstance(connection_id, str) or not connection_id.strip():
+            return None
+        return connection_id.strip()
+
     def _try_begin_wire_insertion(self, event: Any, draft: CreationDraft) -> bool:
         # Electrical insertion is a distinct gesture. A nearby wire is only a
         # candidate; Shift explicitly authorizes the insertion intent.
         if not bool(getattr(event, "insertion_intent", False)):
             return False
+        is_branch_replacement = str(draft.equipment_type).strip().lower() in {"line", "cable"}
+        connection_id = self._draft_wire_connection_id(event) if is_branch_replacement else None
+        if is_branch_replacement and connection_id is None:
+            self._report_feedback(
+                "BRANCH_REPLACEMENT_REJECTED: Shift Line/Cable placement requires a hit on one Draft Simple Wire."
+            )
+            return True
         manager_getter = getattr(self.controller, "get_tool_manager", None)
         if callable(manager_getter):
             tool_manager = manager_getter()
         else:
             tool_manager = getattr(self.controller, "_tool_manager", None)
         if tool_manager is None:
+            if is_branch_replacement:
+                self._report_feedback("BRANCH_REPLACEMENT_UNAVAILABLE: ToolManager is not configured.")
+                return True
             return False
         begin = getattr(tool_manager, "begin_equipment_insertion", None)
         if not callable(begin):
+            if is_branch_replacement:
+                self._report_feedback("BRANCH_REPLACEMENT_UNAVAILABLE: insertion interaction is not registered.")
+                return True
             return False
         try:
             parameters = dict(draft.snapshot_values())
@@ -396,16 +423,25 @@ class ModelPlacementTool(ToolBase):
             orientation = float(draft.orientation)
             if not math.isfinite(orientation):
                 return False
-            return bool(
-                begin(
-                    draft.equipment_type,
-                    creation_parameters=parameters,
-                    orientation=orientation,
-                    equipment_id=None,
-                    initial_event=event,
+            begin_arguments = {
+                "creation_parameters": parameters,
+                "orientation": orientation,
+                "equipment_id": None,
+                "initial_event": event,
+            }
+            if is_branch_replacement:
+                begin_arguments["connection_id"] = connection_id
+            accepted = bool(begin(draft.equipment_type, **begin_arguments))
+            if is_branch_replacement and not accepted:
+                self._report_feedback(
+                    "BRANCH_REPLACEMENT_REJECTED: select one unambiguous Draft Simple Wire and retry."
                 )
-            )
-        except (KeyError, TypeError, ValueError, RuntimeError):
+                return True
+            return accepted
+        except (KeyError, TypeError, ValueError, RuntimeError) as exc:
+            if is_branch_replacement:
+                self._report_feedback(f"BRANCH_REPLACEMENT_REJECTED: {exc}")
+                return True
             return False
 
     @staticmethod

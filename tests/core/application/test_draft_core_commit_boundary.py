@@ -6,11 +6,13 @@ from core.application.bootstrap import create_application
 from core.application.commands.draft_commands import (
     AddDraftEquipmentCommand,
     CommitNetworkCommand,
+    ReplaceDraftConnectionWithBranchCommand,
 )
 from core.application.creation import CreationCommitIntent, CreationCommandPreparer
 from core.application.creation_schema import creation_contracts_from_definitions
 
 _CANONICAL_CREATION_CONTRACTS = creation_contracts_from_definitions()
+from core.application.draft.handlers import DraftCommandHandlers
 from core.application.draft.network import (
     DraftConnection,
     DraftEndpointReference,
@@ -655,3 +657,309 @@ def test_commit_network_command_requires_captured_document_identity():
             draft_network={"equipment": [], "connections": []},
             document_id="   ",
         )
+
+
+class _DraftUndoRecorder:
+    def __init__(self):
+        self.callbacks = []
+
+    def record_undo(self, callback):
+        self.callbacks.append(callback)
+
+
+def _branch_equipment(draft_id: str, equipment_type: str, route: dict) -> DraftEquipment:
+    contract = _CANONICAL_CREATION_CONTRACTS[equipment_type]
+    values = (
+        {
+            "resistance_ohm": 0.05,
+            "reactance_ohm": 0.4,
+            "rate_mva": 100.0,
+            "shunt_susceptance_siemens": 0.0,
+            "name": "L-Branch",
+        }
+        if equipment_type == "line"
+        else {
+            "length_km": 0.2,
+            "r1_ohm_per_km": 0.1,
+            "x1_ohm_per_km": 0.08,
+            "b1_us_per_km": 0.0,
+            "conductor_count": 1,
+            "name": "C-Branch",
+        }
+    )
+    item = _equipment(
+        draft_id=draft_id,
+        equipment_type=equipment_type,
+        command_type=contract["command_type"],
+        id_field=contract["id_field"],
+        terminal_contract=tuple(contract["terminal_contract"]),
+        values=values,
+        parameter_mapping=dict(contract["parameter_mapping"]),
+        endpoint_mapping=dict(contract["endpoint_mapping"]),
+    )
+    data = item.to_dict()
+    data["presentation"] = {
+        "branch_replacement": {
+            "connection_id": "wire-original",
+            "route": route,
+            "layer_id": "default",
+        }
+    }
+    return DraftEquipment.from_dict(data)
+
+
+@pytest.mark.parametrize("equipment_type", ("line", "cable"))
+def test_draft_branch_replacement_is_atomic_and_reversible(equipment_type):
+    draft = DraftNetwork("project-branch-replacement", 1)
+    draft.add_equipment(_bus("bus-source"))
+    draft.add_equipment(_bus("bus-target"))
+    original = DraftConnection(
+        connection_id="wire-original",
+        source=DraftEndpointReference.bus(bus_id="bus-source", attachment_id="attachment-0"),
+        target=DraftEndpointReference.bus(bus_id="bus-target", attachment_id="attachment-0"),
+        route={"points": ((10.0, 10.0), (20.0, 10.0))},
+        layer_id="default",
+    )
+    draft.add_connection(original)
+    equipment = _branch_equipment("branch-1", equipment_type, dict(original.route))
+    from_ref = DraftEndpointReference.terminal(
+        draft_id="branch-1", equipment_type=equipment_type, terminal_role="FROM"
+    )
+    to_ref = DraftEndpointReference.terminal(
+        draft_id="branch-1", equipment_type=equipment_type, terminal_role="TO"
+    )
+    leads = (
+        DraftConnection(
+            connection_id="wire-source-branch",
+            source=original.source,
+            target=from_ref,
+            layer_id="default",
+        ),
+        DraftConnection(
+            connection_id="wire-branch-target",
+            source=to_ref,
+            target=original.target,
+            layer_id="default",
+        ),
+    )
+    command = ReplaceDraftConnectionWithBranchCommand(
+        connection_id=original.connection_id,
+        equipment=equipment.to_dict(),
+        connections=tuple(item.to_dict() for item in leads),
+        expected_snapshot_id=draft.snapshot_id,
+        expected_revision=draft.revision,
+        expected_draft_snapshot=draft.to_dict(),
+        document_id="sld-document",
+    )
+    transaction = _DraftUndoRecorder()
+    handlers = DraftCommandHandlers(lambda document_id: draft)
+
+    result = handlers.replace_connection_with_branch(
+        command, type("Context", (), {"network": None})(), transaction
+    )
+
+    assert result.success
+    assert len(transaction.callbacks) == 1
+    assert draft.require_equipment("branch-1").equipment_type == equipment_type
+    assert {item.connection_id for item in draft.connections} == {
+        "wire-source-branch", "wire-branch-target"
+    }
+    transaction.callbacks[0]()
+    assert draft.require_equipment("bus-source").equipment_type == "bus"
+    assert draft.require_equipment("bus-target").equipment_type == "bus"
+    assert {item.connection_id for item in draft.connections} == {"wire-original"}
+    assert draft.connections[0].to_dict() == original.to_dict()
+
+
+def test_draft_branch_replacement_rejects_invalid_second_lead_without_mutation():
+    draft = DraftNetwork("project-branch-replacement-invalid", 1)
+    draft.add_equipment(_bus("bus-source"))
+    draft.add_equipment(_bus("bus-target"))
+    draft.add_equipment(_bus("bus-wrong-target"))
+    original = DraftConnection(
+        connection_id="wire-original",
+        source=DraftEndpointReference.bus(bus_id="bus-source", attachment_id="attachment-0"),
+        target=DraftEndpointReference.bus(bus_id="bus-target", attachment_id="attachment-0"),
+        route={"points": ((10.0, 10.0),)},
+        layer_id="default",
+    )
+    draft.add_connection(original)
+    equipment = _branch_equipment("branch-1", "line", dict(original.route))
+    from_ref = DraftEndpointReference.terminal(
+        draft_id="branch-1", equipment_type="line", terminal_role="FROM"
+    )
+    to_ref = DraftEndpointReference.terminal(
+        draft_id="branch-1", equipment_type="line", terminal_role="TO"
+    )
+    leads = (
+        DraftConnection("wire-source-branch", original.source, from_ref),
+        DraftConnection(
+            "wire-branch-target",
+            to_ref,
+            DraftEndpointReference.bus(bus_id="bus-wrong-target", attachment_id="attachment-0"),
+        ),
+    )
+    command = ReplaceDraftConnectionWithBranchCommand(
+        connection_id=original.connection_id,
+        equipment=equipment.to_dict(),
+        connections=tuple(item.to_dict() for item in leads),
+        expected_snapshot_id=draft.snapshot_id,
+        expected_revision=draft.revision,
+        expected_draft_snapshot=draft.to_dict(),
+        document_id="sld-document",
+    )
+    transaction = _DraftUndoRecorder()
+    handlers = DraftCommandHandlers(lambda document_id: draft)
+
+    with pytest.raises(ValueError, match="preserve source"):
+        handlers.replace_connection_with_branch(
+            command, type("Context", (), {"network": None})(), transaction
+        )
+
+    assert transaction.callbacks == []
+    assert draft.connections == (original,)
+    assert all(item.draft_id != "branch-1" for item in draft.equipment)
+
+
+def test_draft_branch_replacement_rejects_authoring_graph_change_after_capture():
+    draft = DraftNetwork("project-branch-stale", 1)
+    draft.add_equipment(_bus("bus-source"))
+    draft.add_equipment(_bus("bus-target"))
+    original = DraftConnection(
+        connection_id="wire-stale-original",
+        source=DraftEndpointReference.bus(bus_id="bus-source", attachment_id="attachment-0"),
+        target=DraftEndpointReference.bus(bus_id="bus-target", attachment_id="attachment-0"),
+    )
+    draft.add_connection(original)
+    equipment = _branch_equipment("branch-stale", "line", {})
+    from_ref = DraftEndpointReference.terminal(
+        draft_id="branch-stale", equipment_type="line", terminal_role="FROM"
+    )
+    to_ref = DraftEndpointReference.terminal(
+        draft_id="branch-stale", equipment_type="line", terminal_role="TO"
+    )
+    leads = (
+        DraftConnection("wire-stale-from", original.source, from_ref),
+        DraftConnection("wire-stale-to", to_ref, original.target),
+    )
+    command = ReplaceDraftConnectionWithBranchCommand(
+        connection_id=original.connection_id,
+        equipment=equipment.to_dict(),
+        connections=tuple(item.to_dict() for item in leads),
+        expected_snapshot_id=draft.snapshot_id,
+        expected_revision=draft.revision,
+        expected_draft_snapshot=draft.to_dict(),
+        document_id="sld-document",
+    )
+    draft.add_equipment(_bus("bus-added-after-capture"))
+    transaction = _DraftUndoRecorder()
+    handlers = DraftCommandHandlers(lambda document_id: draft)
+
+    with pytest.raises(ValueError, match="authoring graph differs"):
+        handlers.replace_connection_with_branch(
+            command, type("Context", (), {"network": None})(), transaction
+        )
+
+    assert transaction.callbacks == []
+    assert draft.connections == (original,)
+    assert all(item.draft_id != "branch-stale" for item in draft.equipment)
+
+
+def test_application_branch_replacement_undo_redo_restores_exact_draft_wire():
+    project_id = "project-branch-executor"
+    app = _application_for_project(project_id)
+    document = app.presentation
+    draft = DraftNetwork(project_id, app.project_lifecycle.activation_generation)
+    draft.add_equipment(_bus("bus-source"))
+    draft.add_equipment(_bus("bus-target"))
+    original = DraftConnection(
+        connection_id="wire-original",
+        source=DraftEndpointReference.bus(bus_id="bus-source", attachment_id="attachment-0"),
+        target=DraftEndpointReference.bus(bus_id="bus-target", attachment_id="attachment-0"),
+        route={"points": ((10.0, 10.0), (20.0, 10.0))},
+        layer_id="default",
+    )
+    draft.add_connection(original)
+    app.set_draft_network(draft)
+    snapshot = app.capture_draft_network_snapshot(document.document_id)
+    equipment = _branch_equipment("branch-executor", "line", dict(original.route))
+    from_ref = DraftEndpointReference.terminal(
+        draft_id="branch-executor", equipment_type="line", terminal_role="FROM"
+    )
+    to_ref = DraftEndpointReference.terminal(
+        draft_id="branch-executor", equipment_type="line", terminal_role="TO"
+    )
+    leads = (
+        DraftConnection("wire-executor-from", original.source, from_ref, layer_id=original.layer_id),
+        DraftConnection("wire-executor-to", to_ref, original.target, layer_id=original.layer_id),
+    )
+    command = ReplaceDraftConnectionWithBranchCommand(
+        connection_id=original.connection_id,
+        equipment=equipment.to_dict(),
+        connections=tuple(item.to_dict() for item in leads),
+        expected_snapshot_id=snapshot.snapshot_id,
+        expected_revision=snapshot.revision,
+        expected_draft_snapshot=snapshot.to_dict(),
+        document_id=document.document_id,
+    )
+
+    assert app.execute(command).success
+    assert {item.connection_id for item in app.draft_network.connections} == {
+        "wire-executor-from", "wire-executor-to"
+    }
+    assert app.undo().success
+    assert app.draft_network.connections == (original,)
+    assert all(item.draft_id != "branch-executor" for item in app.draft_network.equipment)
+
+    assert app.redo().success
+    assert {item.connection_id for item in app.draft_network.connections} == {
+        "wire-executor-from", "wire-executor-to"
+    }
+    assert app.draft_network.require_equipment("branch-executor").equipment_type == "line"
+
+
+def test_draft_equipment_recursively_freezes_nested_payloads_and_thaws_for_serialization():
+    item = _branch_equipment(
+        "branch-nested-freeze",
+        "line",
+        {"routing_mode": "orthogonal", "ownership": "engineer", "points": [[1.0, 2.0]]},
+    )
+
+    nested_route = item.presentation["branch_replacement"]["route"]
+    with pytest.raises(TypeError):
+        nested_route["points"][0][0] = 99.0
+
+    payload = item.to_dict()
+    points = payload["presentation"]["branch_replacement"]["route"]["points"]
+    assert points == [[1.0, 2.0]]
+    points[0][0] = 99.0
+    assert item.presentation["branch_replacement"]["route"]["points"][0][0] == 1.0
+
+    restored = DraftEquipment.from_dict(item.to_dict())
+    assert restored.to_dict() == item.to_dict()
+
+
+def test_model_placement_requires_exact_draft_simple_wire_hit_for_line_cable():
+    from types import SimpleNamespace
+    from ui.canvas.canvas_hit import CanvasHitKind, CanvasHitTarget
+    from ui.tools.model_placement_tool import ModelPlacementTool
+
+    wire = SimpleNamespace(
+        kind=CanvasHitKind.SIMPLE_WIRE_SEGMENT,
+        draft_connection_id="draft-wire-9",
+    )
+    assert ModelPlacementTool._draft_wire_connection_id(
+        SimpleNamespace(presentation_hit=wire)
+    ) == "draft-wire-9"
+    assert ModelPlacementTool._draft_wire_connection_id(
+        {"presentation_hit": wire}
+    ) == "draft-wire-9"
+    assert ModelPlacementTool._draft_wire_connection_id(
+        SimpleNamespace(presentation_hit=CanvasHitTarget.connection("core-connection"))
+    ) is None
+    assert ModelPlacementTool._draft_wire_connection_id(
+        SimpleNamespace(presentation_hit=SimpleNamespace(
+            kind=CanvasHitKind.SIMPLE_WIRE_SEGMENT,
+            draft_connection_id=None,
+        ))
+    ) is None
