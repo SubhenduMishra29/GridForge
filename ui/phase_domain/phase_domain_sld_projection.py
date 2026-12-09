@@ -24,6 +24,9 @@ class PhaseDomainCanvasNode:
     conductor_role: str
     kind: str
     anchored: bool
+    anchor_node_id: str | None = None
+    anchor_equipment_id: str | None = None
+    terminal_role: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,37 +62,59 @@ class PhaseDomainSLDProjection:
             raise TypeError("graph must be an Application-provided PhaseDomainConductorNetwork.")
         if not isinstance(sld_nodes, (tuple, list)) or any(not isinstance(n, SLDNode) for n in sld_nodes):
             raise TypeError("sld_nodes must contain SLDNode records.")
-        equipment_positions: dict[str, tuple[float, float]] = {}
+        equipment_nodes: dict[str, list[SLDNode]] = {}
         bus_positions: dict[str, tuple[float, float]] = {}
+        bus_node_counts: dict[str, int] = {}
         for item in sld_nodes:
             point = (float(item.x), float(item.y))
             if not all(math.isfinite(v) for v in point):
                 continue
             if item.equipment_id:
-                equipment_positions.setdefault(item.equipment_id, point)
+                equipment_nodes.setdefault(item.equipment_id, []).append(item)
             properties = item.properties if isinstance(item.properties, Mapping) else {}
             bus_id = properties.get("bus_id")
             if isinstance(bus_id, str) and bus_id.strip():
+                bus_node_counts[bus_id] = bus_node_counts.get(bus_id, 0) + 1
                 bus_positions.setdefault(bus_id, point)
+        bus_positions = {
+            bus_id: point for bus_id, point in bus_positions.items()
+            if bus_node_counts.get(bus_id) == 1
+        }
 
         projected: dict[str, PhaseDomainCanvasNode] = {}
         diagnostics: list[str] = []
         anchored_points: list[tuple[float, float]] = []
         for node in graph.nodes:
             anchor = None
+            anchor_node_id = None
+            anchor_equipment_id = None
+            terminal_role = None
             reference = node.topology_reference
             if reference is not None and reference.is_terminal:
-                anchor = equipment_positions.get(reference.terminal_reference.equipment_id)
+                terminal = reference.terminal_reference
+                candidates = equipment_nodes.get(terminal.equipment_id, ())
+                if len(candidates) == 1:
+                    anchor_node = candidates[0]
+                    anchor = (float(anchor_node.x), float(anchor_node.y))
+                    anchor_node_id = anchor_node.node_id
+                    anchor_equipment_id = terminal.equipment_id
+                    terminal_role = terminal.terminal_role
+                elif len(candidates) > 1:
+                    diagnostics.append(
+                        f"Phase-domain node {node.node_id}: equipment {terminal.equipment_id!r} maps to multiple SLD symbols; terminal anchor is ambiguous."
+                    )
             elif reference is not None and reference.is_bus:
-                anchor = bus_positions.get(reference.bus_reference.object_id)
-            if anchor is None and node.equipment_id:
-                anchor = equipment_positions.get(node.equipment_id)
-            if anchor is None and node.bus_id:
-                anchor = bus_positions.get(node.bus_id)
+                bus_id = reference.bus_reference.object_id
+                anchor = bus_positions.get(bus_id)
+                if anchor is None and bus_node_counts.get(bus_id, 0) > 1:
+                    diagnostics.append(
+                        f"Phase-domain node {node.node_id}: Bus {bus_id!r} maps to multiple SLD symbols; Bus anchor is ambiguous."
+                    )
             if anchor is not None:
                 projected[node.node_id] = PhaseDomainCanvasNode(
                     node.node_id, anchor[0], anchor[1], node.conductor_role,
-                    node.kind.value, True,
+                    node.kind.value, True, anchor_node_id,
+                    anchor_equipment_id, terminal_role,
                 )
                 anchored_points.append(anchor)
 
@@ -112,8 +137,8 @@ class PhaseDomainSLDProjection:
                 )
         elif unanchored:
             diagnostics.append(
-                "Phase-domain graph has no SLD-anchored equipment or Bus node; "
-                "physical overlay is withheld until an explicit topology reference is available."
+                "Phase-domain graph has no uniquely SLD-anchored canonical equipment terminal or Bus; "
+                "physical overlay is withheld until an explicit topology reference and unique SLD symbol are available."
             )
 
         segments: list[PhaseDomainCanvasSegment] = []
