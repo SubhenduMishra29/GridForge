@@ -321,6 +321,24 @@ class TransientStabilityResult:
         object.__setattr__(self, "provenance", _freeze_provenance_value(self.provenance))
 
     @property
+    def machine_connection_states(self) -> tuple[Mapping[str, bool], ...]:
+        """Return exact per-sample detached connection state, separate from zero P/Q."""
+        samples = []
+        for quality in self.algebraic_quality:
+            raw = quality.study_provenance.get("machine_connection_states", {})
+            if not isinstance(raw, Mapping):
+                raw = {}
+            sample = {}
+            for machine_id, connected in raw.items():
+                if type(connected) is not bool:
+                    raise ValueError(
+                        f"Transient machine connection state for {machine_id!r} must be an explicit bool."
+                    )
+                sample[str(machine_id)] = connected
+            samples.append(MappingProxyType(sample))
+        return tuple(samples)
+
+    @property
     def machine_frequency_read_model(self) -> MachineFrequencyReadModel:
         """Return rotor-frequency traces without conflating per-machine and COI frequency."""
         metadata = self.provenance.get("machine_frequency")

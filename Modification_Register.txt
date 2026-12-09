@@ -13751,3 +13751,24 @@ Issue: #957 (first implementation tranche)
 - Static source review only; tests, imports, numerical island cases, CI and
   runtime execution were not run.
 ======================================================================
+
+======================================================================
+GridForge V2 — Machine connection availability and result observability
+Date: 2026-12-09
+Issue: #955 (completion correction tranche)
+
+- Align TransientEventState.is_machine_connected with the canonical detached
+  network contract: every switch in a machine path must be both conducting and
+  available. A closed-but-unavailable switch now fails closed for rotor
+  electrical coupling, matching Norton-source gating.
+- Record per-sample machine connection booleans and the exact captured switch
+  path in AlgebraicNetworkSolution study provenance.
+- Expose immutable TransientStabilityResult.machine_connection_states aligned
+  to algebraic-quality samples, so zero P/Q for a disconnected machine is
+  distinguishable from a connected machine that genuinely measures zero power.
+- The existing disconnected-rotor policy remains explicit:
+  rotor differential states continue with zero electrical power; rotor state
+  continuity is not reset by electrical disconnection.
+- Static source review only; tests, imports, CI, transient simulation, event
+  replay, numerical checks and runtime execution were not run.
+======================================================================
