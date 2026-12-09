@@ -258,7 +258,7 @@ class ElectricalExchangeFrame:
         if isinstance(self.time, bool) or not isinstance(self.time, (int, float)) or not isfinite(float(self.time)):
             raise ValueError("Exchange frame time must be finite.")
         object.__setattr__(self, "time", float(self.time))
-        if self.schema_version != 1:
+        if isinstance(self.schema_version, bool) or self.schema_version != 1:
             raise ValueError("Unsupported electrical exchange frame schema version.")
         if self.current_sign_convention != "positive_into_network":
             raise ValueError("current_sign_convention must be positive_into_network.")
@@ -305,6 +305,8 @@ class ElectricalExchangeFrame:
             raise TypeError("phase_ids_by_bus must be a mapping.")
         for identity, raw_phases in self.phase_ids_by_bus.items():
             key = str(identity).strip()
+            if isinstance(raw_phases, (str, bytes)):
+                raise TypeError("phase_ids_by_bus values must be ordered phase collections.")
             values = tuple(str(item).strip() for item in raw_phases)
             if not key or not values or any(not item for item in values):
                 raise ValueError("phase_ids_by_bus must contain non-empty bus and phase identities.")
@@ -641,8 +643,21 @@ class MultiPluginSolverOrchestrator:
                 raise SolverProviderRegistrationError(
                     f"Provider {provider_id!r} reused an active solver object; each plugin instance must be independent."
                 )
+            if configuration is not None and not isinstance(configuration, Mapping):
+                raise TypeError("solver configuration must be a mapping when supplied.")
             config = MappingProxyType(dict(configuration or {}))
-            solver.initialize(instance_id=instance_id, initial_time=self._frame.time, configuration=config)
+            try:
+                solver.initialize(instance_id=instance_id, initial_time=self._frame.time, configuration=config)
+            except Exception as initialization_error:
+                close = getattr(solver, "close", None)
+                if callable(close):
+                    try:
+                        close()
+                    except Exception as cleanup_error:
+                        raise SolverRollbackError(
+                            f"Solver {instance_id!r} initialization failed and cleanup also failed."
+                        ) from initialization_error
+                raise
             self._instances[instance_id] = _SolverInstance(
                 instance_id, descriptor, selected_backend, solver, self._frame.time
             )
