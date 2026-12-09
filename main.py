@@ -2196,8 +2196,14 @@ def _build_application_impl(
         selection_manager=canvas_composition.selection_manager,
         frame_is_current=_playback_frame_is_current,
     )
+    def _apply_transient_playback_frame(frame: object | None) -> bool:
+        """Update read-only equipment annotations and branch/switch playback labels."""
+        current = transient_sld_playback_overlay.apply_frame(frame)
+        sld_canvas_render_system.set_transient_playback_frame(frame)
+        return current
+
     study_cases_panel.set_transient_playback_frame_handler(
-        transient_sld_playback_overlay.apply_frame
+        _apply_transient_playback_frame
     )
     resources["transient_sld_playback_overlay"] = transient_sld_playback_overlay
 
