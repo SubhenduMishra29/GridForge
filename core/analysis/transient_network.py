@@ -873,6 +873,9 @@ class TransientNetworkSolver:
                 "island_partition": {
                     "schema_version": 1,
                     "topology_revision": self.network_state.topology_revision,
+                    "supported_source_types": ("classical_synchronous_machine_norton",),
+                    "aggregate_condition_policy": "maximum_of_island_condition_numbers",
+                    "aggregate_residual_policy": "maximum_of_island_normalized_backward_errors",
                     "islands": tuple(island_solve_records),
                 },
             },
