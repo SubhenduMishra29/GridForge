@@ -200,3 +200,14 @@ def test_winding_target_accepts_declared_hv_identity_connection_and_phase():
     )
 
     validate_instrumentation_targets(collection, _network(_transformer()))
+
+def test_winding_target_accepts_declared_lv_identity_connection_and_phase():
+    collection = _collection(
+        equipment_id="transformer-01",
+        equipment_type="transformer",
+        point_id="LV",
+        winding_id="LV",
+        phase="B",
+    )
+
+    validate_instrumentation_targets(collection, _network(_transformer()))
