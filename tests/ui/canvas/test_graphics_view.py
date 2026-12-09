@@ -304,3 +304,45 @@ def test_contextual_replace_wire_requires_one_selected_editable_draft_connection
     Manager.selection_manager.get_selected_ids = lambda **_: ("draft-wire-1",)
     SelectTool._locked_layer_for_hit = staticmethod(lambda _hit: ("layer-protection", "locked"))
     assert canvas._selected_draft_wire_item() is None
+
+def test_pt_cvt_palette_drop_starts_shunt_without_shift_insertion_intent(canvas):
+    from types import SimpleNamespace
+
+    calls = []
+    semantic = SimpleNamespace(
+        hit_target=SimpleNamespace(kind=SimpleNamespace(value="none"), core_connection_id=None),
+        insertion_intent=False,
+    )
+    draft = SimpleNamespace(
+        snapshot_values=lambda: {"primary_voltage_kv": 11.0, "secondary_voltage_v": 110.0},
+        orientation=0.0,
+    )
+    creation_context = SimpleNamespace(active=True, require_draft=lambda: draft)
+
+    class InsertionTool:
+        def begin(self, *_args, **_kwargs):
+            calls.append("begin")
+
+        def insertion_target(self, _event):
+            return {"closest_point": (10.0, 20.0)}
+
+    insertion_tool = InsertionTool()
+    canvas._palette_drag_equipment_type = "potential_transformer"
+    canvas._adapt_palette_event = lambda _event: semantic
+    canvas._request_pt_cvt_primary_configuration = lambda: {
+        "primary_connection_arrangement": "PHASE_TO_PHASE",
+        "primary_conductor_role_a": "A",
+        "primary_conductor_role_b": "B",
+    }
+    canvas.tool_manager = SimpleNamespace(
+        creation_context=creation_context,
+        get_tool=lambda tool_id: insertion_tool if tool_id == "electrical-insertion" else None,
+        begin_equipment_insertion=lambda *args, **kwargs: (calls.append(kwargs) or True),
+    )
+
+    assert canvas._begin_palette_insertion(object()) is True
+    assert calls[0] == "begin"
+    assert calls[1]["primary_connection_arrangement"] == "PHASE_TO_PHASE"
+    assert calls[1]["primary_conductor_role_a"] == "A"
+    assert calls[1]["primary_conductor_role_b"] == "B"
+
