@@ -813,6 +813,21 @@ class TransientNetworkSolver:
             source[index] += admittance * e_internal
             source_ids.append(str(machine.machine_id))
 
+        # Partition after detached switch contraction. Source-less components
+        # have no supported dynamic source; they must not make an unrelated
+        # energized component singular or receive a fabricated reference.
+        island_partition = self._partition_islands(
+            self.network_state, self.machine_system, bus_to_index, reduced_bus_ids
+        )
+        for island in island_partition:
+            if island["supported_dynamic_source_present"]:
+                continue
+            for index in island["indices"]:
+                matrix[index, :] = 0.0 + 0.0j
+                matrix[:, index] = 0.0 + 0.0j
+                matrix[index, index] = 1.0 + 0.0j
+                source[index] = 0.0 + 0.0j
+
         # A disconnected generator terminal can become an isolated Bus after
         # its breaker opens. Such a node has no defined network voltage and
         # contributes no coupling to any other node; pin only that zero row /
@@ -843,6 +858,13 @@ class TransientNetworkSolver:
                 "project_id": self.network_state.project_id,
                 "activation_generation": self.network_state.activation_generation,
                 "source_revision": self.network_state.source_revision,
+                "island_partition": {
+                    "schema_version": 1,
+                    "topology_revision": self.network_state.topology_revision,
+                    "islands": tuple({
+                        key: value for key, value in island.items() if key != "indices"
+                    } for island in island_partition),
+                },
             },
             "switch_states": dict(self.network_state.breaker_states),
             "switch_availability_states": dict(self.network_state.switch_available_states),
@@ -961,6 +983,101 @@ class TransientNetworkSolver:
             }),
             **context,
         )
+
+    @staticmethod
+    def _partition_islands(
+        network_state: DetachedTransientNetworkState,
+        machine_system: MultiMachineSystem,
+        bus_to_index: Mapping[str, int],
+        reduced_bus_ids: tuple[str, ...],
+    ) -> tuple[dict[str, object], ...]:
+        """Build deterministic components from the effective detached conductive network."""
+        parent = {index: index for index in range(len(reduced_bus_ids))}
+
+        def find(index: int) -> int:
+            while parent[index] != index:
+                parent[index] = parent[parent[index]]
+                index = parent[index]
+            return index
+
+        def union(first: int, second: int) -> None:
+            a, b = find(first), find(second)
+            if a != b:
+                low, high = sorted((a, b))
+                parent[high] = low
+
+        active_branches = []
+        for branch in network_state.branches:
+            if not branch.in_service or not network_state.is_element_conducting(branch.branch_id, branch.in_service):
+                continue
+            union(bus_to_index[branch.from_bus_id], bus_to_index[branch.to_bus_id])
+            active_branches.append(branch)
+
+        active_transformers = []
+        for transformer in network_state.transformers:
+            if not transformer.in_service or not network_state.is_element_conducting(transformer.branch_id, transformer.in_service):
+                continue
+            union(bus_to_index[transformer.from_bus_id], bus_to_index[transformer.to_bus_id])
+            active_transformers.append(transformer)
+
+        for switch_id, (from_bus, to_bus) in network_state.switch_connections.items():
+            if network_state.breaker_states[switch_id] and network_state.switch_available_states[switch_id]:
+                union(bus_to_index[from_bus], bus_to_index[to_bus])
+
+        buses_by_root: dict[int, list[str]] = {}
+        for bus_id, index in bus_to_index.items():
+            buses_by_root.setdefault(find(index), []).append(str(bus_id))
+
+        branches_by_root: dict[int, list[str]] = {root: [] for root in buses_by_root}
+        transformers_by_root: dict[int, list[str]] = {root: [] for root in buses_by_root}
+        shunts_by_root: dict[int, list[str]] = {root: [] for root in buses_by_root}
+        for branch in active_branches:
+            branches_by_root[find(bus_to_index[branch.from_bus_id])].append(str(branch.branch_id))
+        for transformer in active_transformers:
+            transformers_by_root[find(bus_to_index[transformer.from_bus_id])].append(str(transformer.branch_id))
+        for shunt in network_state.shunts:
+            if shunt.in_service and network_state.is_element_conducting(shunt.shunt_id, shunt.in_service):
+                shunts_by_root[find(bus_to_index[shunt.bus_id])].append(str(shunt.shunt_id))
+
+        sources_by_root: dict[int, list[str]] = {root: [] for root in buses_by_root}
+        for machine in machine_system.machines:
+            if not network_state.is_machine_connected(machine.machine_id):
+                continue
+            bus_id = str(machine.bus_id)
+            if bus_id not in bus_to_index:
+                raise ValueError(
+                    f"Dynamic machine '{machine.machine_id}' references unknown island Bus '{bus_id}'."
+                )
+            sources_by_root[find(bus_to_index[bus_id])].append(str(machine.machine_id))
+
+        records = []
+        ordered_roots = sorted(buses_by_root, key=lambda root: tuple(sorted(buses_by_root[root])))
+        for ordinal, root in enumerate(ordered_roots, start=1):
+            bus_ids = tuple(sorted(buses_by_root[root]))
+            source_ids = tuple(sorted(sources_by_root[root]))
+            energized = bool(source_ids)
+            island_digest = hashlib.sha256("\\0".join(bus_ids).encode("utf-8")).hexdigest()[:16]
+            records.append({
+                "island_id": f"island-{island_digest}",
+                "ordinal": ordinal,
+                "bus_ids": bus_ids,
+                "branch_ids": tuple(sorted(branches_by_root[root])),
+                "transformer_ids": tuple(sorted(transformers_by_root[root])),
+                "shunt_ids": tuple(sorted(shunts_by_root[root])),
+                "source_ids": source_ids,
+                "supported_dynamic_source_present": energized,
+                "source_classification": "SUPPORTED_DYNAMIC_SOURCE_PRESENT" if energized else "NO_SUPPORTED_DYNAMIC_SOURCE",
+                "solve_status": "GLOBAL_SOLVE_NOT_ISLAND_SCOPED" if energized else "ZERO_VOLTAGE_POLICY_APPLIED",
+                "topology_revision": network_state.topology_revision,
+                "active_fault_id": (
+                    str(getattr(network_state.active_fault, "fault_id", ""))
+                    if network_state.active_fault is not None
+                    and str(getattr(network_state.active_fault, "bus_id", "")) in bus_ids
+                    else None
+                ),
+                "indices": tuple(sorted(index for index in range(len(reduced_bus_ids)) if find(index) == root)),
+            })
+        return tuple(records)
 
     def _calculate_branch_currents(self, bus_voltages: Mapping[str, complex]) -> Mapping[str, tuple[complex, complex]]:
         """Calculate physical two-terminal series/charging currents in per-unit.
