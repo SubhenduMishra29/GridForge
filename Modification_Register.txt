@@ -14571,3 +14571,24 @@ Verification:
 - Source fetch-back and diff review only. No tests, imports, Qt runtime,
   application startup, GUI interaction, persistence round-trip or CI were run.
 ======================================================================
+
+======================================================================
+GridForge V2 — Canvas connection hit factory contract (#1650)
+Date: 2026-12-09
+Branch: fix/1650-canvas-hit-connection-factory
+
+Correction:
+- Aligned CanvasHitTarget.connection() with its existing positional Core
+  connection-ID caller while preserving keyword-only presentation metadata.
+- Kept generic CONNECTION hits distinct from SIMPLE_WIRE_SEGMENT hits; the
+  factory does not invent a DraftNetwork connection identity or promote an
+  arbitrary Core connection into an eligible Line/Cable insertion target.
+- Expanded the Line/Cable draft-wire target regression to cover the positional
+  Core connection hit, invalid/missing draft identity, and ambiguous terminal
+  hits. Exact Draft Simple Wire identity remains mandatory.
+
+Verification:
+- Source-level reconciliation against MouseEventAdapter and
+  ModelPlacementTool._draft_wire_connection_id.
+- Tests, imports, GUI runtime and CI were not run. No acceptance/closure claim.
+======================================================================
