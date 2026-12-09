@@ -155,3 +155,16 @@ def test_solver_must_reach_exact_common_barrier():
     with pytest.raises(SolverSynchronizationError):
         orchestrator.advance_to(1.0)
     assert orchestrator.exchange_frame.time == 0.0
+
+
+def test_orchestrator_rejects_provider_factory_that_reuses_solver_object():
+    shared = FakeSolver(SolverBackend.CPU)
+    registry = _registry(lambda backend: shared)
+    orchestrator = MultiPluginSolverOrchestrator(registry)
+    orchestrator.add_solver(
+        instance_id="first", provider_id="vendor.generator", backend=SolverBackend.CPU
+    )
+    with pytest.raises(SolverProviderRegistrationError, match="must be independent"):
+        orchestrator.add_solver(
+            instance_id="second", provider_id="vendor.generator", backend=SolverBackend.CPU
+        )
