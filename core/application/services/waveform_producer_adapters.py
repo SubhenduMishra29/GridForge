@@ -12,7 +12,8 @@ import hashlib
 import json
 import math
 from types import MappingProxyType
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Mapping, Protocol, runtime_checkable
+from threading import RLock
 
 from core.application.services.measurement_channel_service import MeasurementSampleAttestation
 from core.measurement.measurement_channel import MeasurementQuality
@@ -55,6 +56,18 @@ def waveform_payload_digest(
     }
     encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+
+@runtime_checkable
+class WaveformAcquisitionAdapter(Protocol):
+    """Hardware/DAQ adapter contract for one authenticated waveform frame."""
+
+    @property
+    def adapter_id(self) -> str: ...
+
+    def acquire_waveform(self, profile: Any) -> "SampledWaveformBatch":
+        """Return a complete timestamped frame and its signed frame envelope."""
+        ...
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,8 +117,11 @@ class SampledWaveformBatch:
             raise ValueError("acquisition_frame_id must be None or a canonical non-empty string.")
         if self.source_kind is WaveformSourceKind.SOLVER and self.attestation is not None:
             raise ValueError("Solver waveform batches use solver provenance, not hardware attestations.")
-        if self.source_kind is WaveformSourceKind.HARDWARE and not isinstance(self.attestation, MeasurementSampleAttestation):
-            raise TypeError("Hardware waveform batches require a trusted MeasurementSampleAttestation.")
+        if self.source_kind is WaveformSourceKind.HARDWARE:
+            if not isinstance(self.attestation, MeasurementSampleAttestation):
+                raise TypeError("Hardware waveform batches require a trusted MeasurementSampleAttestation.")
+            if not self.acquisition_frame_id:
+                raise ValueError("Hardware waveform batches require an acquisition_frame_id.")
         object.__setattr__(self, "samples", samples)
         object.__setattr__(self, "provenance", _freeze(self.provenance))
 
@@ -216,6 +232,8 @@ class HardwareWaveformProducerAdapter(_WaveformProducerAdapter):
         if attestation_verifier is not None and not callable(attestation_verifier):
             raise TypeError("attestation_verifier must be callable or None.")
         self._attestation_verifier = attestation_verifier
+        self._sequence_lock = RLock()
+        self._last_frame_by_channel: dict[tuple[str, int, str], tuple[int, float]] = {}
 
     def condition(self, batch: SampledWaveformBatch) -> WaveformConditioningResult:
         if not isinstance(batch, SampledWaveformBatch) or batch.source_kind is not WaveformSourceKind.HARDWARE:
@@ -254,11 +272,21 @@ class HardwareWaveformProducerAdapter(_WaveformProducerAdapter):
             raise PermissionError("Hardware waveform attestation does not bind this exact frame and active channel.")
         if self._attestation_verifier(attestation, channel, digest) is not True:
             raise PermissionError("Hardware waveform-frame attestation was not authenticated.")
-        return self._condition(batch)
+        key = (batch.project_id, batch.activation_generation, batch.channel_id)
+        with self._sequence_lock:
+            previous = self._last_frame_by_channel.get(key)
+            if previous is not None:
+                if attestation.sample_sequence <= previous[0]:
+                    raise PermissionError("Hardware waveform frame sequence must increase monotonically.")
+                if attestation.timestamp < previous[1]:
+                    raise PermissionError("Hardware waveform frame timestamp cannot move backwards.")
+            result = self._condition(batch)
+            self._last_frame_by_channel[key] = (attestation.sample_sequence, attestation.timestamp)
+            return result
 
 
 __all__ = [
-    "WaveformSourceKind", "SampledWaveformBatch", "WaveformConditioningResult",
+    "WaveformSourceKind", "WaveformAcquisitionAdapter", "SampledWaveformBatch", "WaveformConditioningResult",
     "SolverWaveformProducerAdapter", "HardwareWaveformProducerAdapter",
     "waveform_payload_digest",
 ]

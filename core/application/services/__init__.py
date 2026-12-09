@@ -68,6 +68,7 @@ __all__ = [
     "SampledSignalConditioningService",
     "SampledWaveformBatch",
     "WaveformSourceKind",
+    "WaveformAcquisitionAdapter",
     "WaveformConditioningResult",
     "SolverWaveformProducerAdapter",
     "HardwareWaveformProducerAdapter",

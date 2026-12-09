@@ -14022,3 +14022,9 @@ Branch: feature/issue-843-sampling-filter
 - Static source review only. No tests, imports, solver/hardware runtime, trust
   verifier, Qt, relay decision or numerical reference validation performed.
 ======================================================================
+
+- Hardware waveform adapter now requires a stable acquisition-frame identity,
+  serializes frame acceptance per channel, and rejects replayed/non-monotonic
+  frame sequence or backwards timestamps after signature verification.
+- Added a hardware waveform adapter Protocol for DAQ implementations. Tests
+  added for replay rejection; no test execution performed.

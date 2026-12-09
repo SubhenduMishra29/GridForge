@@ -254,3 +254,44 @@ def test_hardware_waveform_adapter_fails_closed_without_verifier():
         attestation_verifier=None)
     with pytest.raises(PermissionError, match="verifier is not configured"):
         adapter.condition(batch)
+
+
+def test_hardware_waveform_adapter_rejects_replayed_frame_sequence():
+    from types import SimpleNamespace
+    from core.application.services.measurement_channel_service import MeasurementSampleAttestation
+    from core.application.services.waveform_producer_adapters import (
+        HardwareWaveformProducerAdapter, SampledWaveformBatch,
+        WaveformSourceKind, waveform_payload_digest,
+    )
+    from core.measurement.measurement_channel import MeasurementQuality
+    service = SampledSignalConditioningService()
+    service.activate_project("P-HW")
+    service.configure_channel(channel_id="CH-A", profile=_profile(),
+        window_cycles=1.0, nominal_frequency_hz=50.0)
+    samples = (SampledValue(0.0, 1.0), SampledValue(1 / 4000.0, 1.0))
+    def make_batch(sequence):
+        frame_id = f"FRAME-{sequence}"
+        digest = waveform_payload_digest(
+            project_id="P-HW", activation_generation=1, channel_id="CH-A",
+            producer_id="DAQ-01", quantity_id="current", unit="A",
+            timestamp_domain="DAQ-CLOCK", samples=samples,
+            acquisition_frame_id=frame_id)
+        attestation = MeasurementSampleAttestation(
+            producer_id="DAQ-01", project_id="P-HW", activation_generation=1,
+            timestamp=samples[-1].timestamp_s, timestamp_domain="DAQ-CLOCK",
+            sample_sequence=sequence, signature="signed", channel_id="CH-A",
+            quality=MeasurementQuality.GOOD, available=True,
+            payload_digest=digest, acquisition_frame_id=frame_id)
+        return SampledWaveformBatch(
+            source_kind=WaveformSourceKind.HARDWARE, project_id="P-HW",
+            activation_generation=1, channel_id="CH-A", producer_id="DAQ-01",
+            quantity_id="current", unit="A", timestamp_domain="DAQ-CLOCK",
+            samples=samples, provenance={"device_id": "DAQ-01"},
+            attestation=attestation, acquisition_frame_id=frame_id)
+    adapter = HardwareWaveformProducerAdapter(
+        service, lambda channel_id: SimpleNamespace(
+            unit="A", producer_id="DAQ-01", timestamp_domain="DAQ-CLOCK"),
+        attestation_verifier=lambda *_args: True)
+    adapter.condition(make_batch(1))
+    with pytest.raises(PermissionError, match="sequence must increase"):
+        adapter.condition(make_batch(1))
