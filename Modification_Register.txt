@@ -13916,3 +13916,26 @@ Branch: feature/issue-843-sampling-filter
 - Regression source added but not run. No imports, CI, numerical reference
   comparison, runtime, GUI or hardware acceptance performed.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Application sampled-signal conditioning integration
+Date: 2026-12-09
+Issue: #843
+Branch: feature/issue-843-sampling-filter
+- Added Application-owned SampledSignalConditioningService with explicit
+  project activation/deactivation and per-channel FIR/RMS state lifecycle.
+- Bound engineer-configured filter profiles to logical channel identities;
+  produces immutable filtered samples and relay RMS windows with profile
+  revision provenance.
+- Project deactivation clears active channel processors to prevent filter
+  history leaking between projects. Candidate filter/RMS processors are
+  constructed before profile-registry mutation.
+- The service does not mutate MeasurementChannel or manufacture source
+  attestations. The normal authenticated measurement ingress remains the
+  publication authority; solver/hardware producers must attest their own
+  waveform source and sampling clock.
+- Regression source added but not run. No tests, imports, CI, numerical
+  reference comparison, application startup, runtime, Qt GUI or hardware
+  acceptance performed.
+======================================================================

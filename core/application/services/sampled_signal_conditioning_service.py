@@ -88,20 +88,25 @@ class SampledSignalConditioningService:
         with self._lock:
             if self._project_id is None:
                 raise RuntimeError("No active project; sampled-signal profiles cannot be configured.")
-            configured = self._profiles.configure(profile)
+            # Build the full candidate pipeline before mutating the profile registry.
             output_frequency = (
-                configured.sampling_frequency_hz / configured.decimation_factor
+                profile.sampling_frequency_hz / profile.decimation_factor
             )
             pipeline = _ChannelPipeline(
-                profile=configured,
-                filter_processor=SamplingFilterProcessor(configured),
+                profile=profile,
+                filter_processor=SamplingFilterProcessor(profile),
                 rms_processor=RMSWindowProcessor(
                     sampling_frequency_hz=output_frequency,
                     window_cycles=window_cycles,
                     nominal_frequency_hz=nominal_frequency_hz,
                 ),
             )
-            self._pipelines[channel_id.strip()] = pipeline
+            configured = self._profiles.configure(profile)
+            self._pipelines[channel_id.strip()] = _ChannelPipeline(
+                profile=configured,
+                filter_processor=pipeline.filter_processor,
+                rms_processor=pipeline.rms_processor,
+            )
             return configured
 
     def process(
@@ -134,7 +139,7 @@ class SampledSignalConditioningService:
     def reset_channel(self, channel_id: str) -> None:
         with self._lock:
             try:
-                pipeline = self._pipelines[channel_id]
+                pipeline = self._pipelines[channel_id.strip()]
             except KeyError as exc:
                 raise KeyError(f"No sampled-signal pipeline for channel {channel_id!r}.") from exc
             pipeline.filter_processor.reset()

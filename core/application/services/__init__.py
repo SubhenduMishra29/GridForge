@@ -23,7 +23,10 @@ from .acquisition_adapter import (
     MeasurementChannelHealth, AcquisitionHealthService,
     AcquisitionCycleResult, AcquisitionRuntimeService, acquisition_payload_digest,
 )
-from .sampled_signal_conditioning_service import (\n    ConditionedSignalResult, SampledSignalConditioningService,\n)\nfrom .acquisition_profile_registry import (
+from .sampled_signal_conditioning_service import (
+    ConditionedSignalResult, SampledSignalConditioningService,
+)
+from .acquisition_profile_registry import (
     AcquisitionProfileRegistry, AcquisitionProfileRegistryError,
     RegisteredAcquisitionProfile,
 )
@@ -61,7 +64,9 @@ __all__ = [
     "AcquisitionCycleResult",
     "AcquisitionRuntimeService",
     "acquisition_payload_digest",
-    "ConditionedSignalResult",\n    "SampledSignalConditioningService",\n    "AcquisitionProfileRegistry",
+    "ConditionedSignalResult",
+    "SampledSignalConditioningService",
+    "AcquisitionProfileRegistry",
     "AcquisitionProfileRegistryError",
     "RegisteredAcquisitionProfile",
     "CTMeasurementAssociationService",
