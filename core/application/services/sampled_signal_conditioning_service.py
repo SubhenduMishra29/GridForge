@@ -28,6 +28,7 @@ class ConditionedSignalResult:
     channel_id: str
     profile_id: str
     profile_revision: int
+    activation_generation: int
     filtered_samples: tuple[FilteredSample, ...]
     rms_windows: tuple[RMSWindow, ...]
 
@@ -53,6 +54,7 @@ class SampledSignalConditioningService:
     def __init__(self, profiles: SamplingProfileManager | None = None) -> None:
         self._profiles = profiles or SamplingProfileManager()
         self._project_id: str | None = None
+        self._activation_generation = 0
         self._pipelines: dict[str, _ChannelPipeline] = {}
         self._lock = RLock()
 
@@ -65,17 +67,26 @@ class SampledSignalConditioningService:
     def profiles(self) -> SamplingProfileManager:
         return self._profiles
 
-    def activate_project(self, project_id: str) -> None:
+    @property
+    def activation_generation(self) -> int:
+        with self._lock:
+            return self._activation_generation
+
+    def activate_project(self, project_id: str, *, activation_generation: int = 1) -> None:
         if not isinstance(project_id, str) or not project_id.strip():
             raise ValueError("project_id must be a non-empty stable identity.")
+        if isinstance(activation_generation, bool) or not isinstance(activation_generation, int) or activation_generation < 1:
+            raise ValueError("activation_generation must be a positive integer.")
         with self._lock:
             self._project_id = project_id.strip()
+            self._activation_generation = activation_generation
             self._pipelines.clear()
             self._profiles.clear()
 
     def deactivate_project(self) -> None:
         with self._lock:
             self._project_id = None
+            self._activation_generation = 0
             self._pipelines.clear()
             self._profiles.clear()
 
@@ -154,6 +165,7 @@ class SampledSignalConditioningService:
                 channel_id=channel_id.strip(),
                 profile_id=pipeline.profile.profile_id,
                 profile_revision=pipeline.profile.revision,
+                activation_generation=self._activation_generation,
                 filtered_samples=filtered,
                 rms_windows=rms,
             )
@@ -170,19 +182,22 @@ class SampledSignalConditioningService:
     def snapshot_state(self) -> tuple[Any, ...]:
         """Capture exact project and processor ownership for lifecycle rollback."""
         with self._lock:
-            return self._project_id, dict(self._pipelines), self._profiles.export_profiles()
+            return self._project_id, self._activation_generation, dict(self._pipelines), self._profiles.export_profiles()
 
     def restore_state(self, state: tuple[Any, ...]) -> None:
-        if not isinstance(state, tuple) or len(state) != 3:
+        if not isinstance(state, tuple) or len(state) != 4:
             raise TypeError("sampled-signal conditioning state is invalid.")
-        project_id, pipelines, profiles = state
+        project_id, activation_generation, pipelines, profiles = state
         if project_id is not None and (not isinstance(project_id, str) or not project_id.strip()):
             raise ValueError("sampled-signal state project identity is invalid.")
+        if isinstance(activation_generation, bool) or not isinstance(activation_generation, int) or activation_generation < 0:
+            raise ValueError("sampled-signal state activation generation is invalid.")
         if not isinstance(pipelines, dict):
             raise TypeError("sampled-signal state pipelines must be a mapping.")
         with self._lock:
             self._profiles.replace_all(profiles)
             self._project_id = project_id
+            self._activation_generation = activation_generation
             self._pipelines = dict(pipelines)
 
     def binding_for_channel(self, channel_id: str) -> dict[str, Any]:

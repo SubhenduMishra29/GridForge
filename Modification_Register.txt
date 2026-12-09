@@ -13994,3 +13994,31 @@ Branch: feature/issue-843-sampling-filter
   advances when either filter coefficients or RMS window configuration changes.
 - SLD inspector refreshes the channel/profile inventory when its target is
   rebound, including after project projection changes.
+
+
+======================================================================
+GridForge V2 — Solver/hardware sampled-waveform producer adapters
+Date: 2026-12-09
+Issue: #843
+Branch: feature/issue-843-sampling-filter
+
+- Added an immutable sampled-waveform batch contract with source kind,
+  project activation generation, channel/producer/quantity identities, unit,
+  timestamp domain, exact sample records and detached source provenance.
+- Added solver adapter requiring study ID/revision, solver identity and source
+  equipment identity; requires explicit MeasurementChannel unit/producer match.
+- Added hardware adapter requiring a frame attestation over a canonical SHA-256
+  digest of the complete sample/time/unit/identity payload and an injected
+  deployment waveform-signature verifier. It fails closed when no verifier is
+  configured.
+- Both adapters reject stale project activations, mismatched channels/units,
+  and an initial sample interval inconsistent with the configured input rate;
+  the stateful FIR processor enforces the complete uniform grid.
+- Conditioning results preserve source provenance and exact payload digest.
+  Neither adapter mutates MeasurementChannel nor bypasses authenticated relay
+  publication. Source-specific CT/PT ratio/base conversion and solver waveform
+  extraction remain explicit producer responsibilities; no conversion factors
+  or resampling are guessed.
+- Static source review only. No tests, imports, solver/hardware runtime, trust
+  verifier, Qt, relay decision or numerical reference validation performed.
+======================================================================

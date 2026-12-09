@@ -73,6 +73,9 @@ from .services.acquisition_profile_registry import AcquisitionProfileRegistry
 from .services.acquisition_adapter import AcquisitionHealthService, AcquisitionRuntimeService
 from .services.analog_acquisition_service import AnalogAcquisitionService
 from .services.sampled_signal_conditioning_service import SampledSignalConditioningService
+from .services.waveform_producer_adapters import (
+    HardwareWaveformProducerAdapter, SolverWaveformProducerAdapter,
+)
 from core.measurement.sampling_filter import SamplingFilterConfiguration
 from .services.temperature_acquisition_service import TemperatureAcquisitionService
 from .services.instrumentation_wiring_service import InstrumentationWiringService, InstrumentationWiringCommandHandlers
@@ -103,12 +106,15 @@ def create_application(
     measurement_clock_domain: str | None = None,
     max_measurement_source_clock_skew_seconds: float = 2.0,
     synchronism_bypass_provider: Callable[[Breaker], BypassAuthorization | None] | None = None,
+    waveform_source_verifier: Callable[[Any, Any, str], bool] | None = None,
 ) -> Application:
     """Construct the fully configured headless GridForge Application facade."""
     if network is None:
         raise ValueError("network is required.")
     if synchronism_bypass_provider is not None and not callable(synchronism_bypass_provider):
         raise TypeError("synchronism_bypass_provider must be callable when supplied.")
+    if waveform_source_verifier is not None and not callable(waveform_source_verifier):
+        raise TypeError("waveform_source_verifier must be callable when supplied.")
 
     initial_context = ProjectContext(project_id=str(uuid4()), name="Untitled Project", path=None)
     # The protection service may resolve the active Network for its own
@@ -898,7 +904,7 @@ def create_application(
     analog_acquisition_service = AnalogAcquisitionService(measurement_channel_service)
     temperature_acquisition_service = TemperatureAcquisitionService(measurement_channel_service)
     sampled_signal_conditioning_service = SampledSignalConditioningService()
-    sampled_signal_conditioning_service.activate_project(initial_context.project_id)
+    sampled_signal_conditioning_service.activate_project(initial_context.project_id, activation_generation=1)
     active_acquisition_profiles: tuple[Mapping[str, Any], ...] = ()
 
     def activate_project_state(context: ProjectContext | None, loaded, network: Network, generation: int):
@@ -988,7 +994,7 @@ def create_application(
             if context is None:
                 sampled_signal_conditioning_service.deactivate_project()
             else:
-                sampled_signal_conditioning_service.activate_project(context.project_id)
+                sampled_signal_conditioning_service.activate_project(context.project_id, activation_generation=generation)
                 sampled_signal_conditioning_service.restore_project_configuration(
                     loaded.sampling_filter_profiles if loaded is not None else ()
                 )
@@ -1340,6 +1346,13 @@ def create_application(
     application.remove_acquisition_profile = remove_acquisition_profile
     application.acquisition_profile_registry = acquisition_profile_registry
     application.sampled_signal_conditioning_service = sampled_signal_conditioning_service
+    application.solver_waveform_adapter = SolverWaveformProducerAdapter(
+        sampled_signal_conditioning_service, measurement_channel_service.require,
+    )
+    application.hardware_waveform_adapter = HardwareWaveformProducerAdapter(
+        sampled_signal_conditioning_service, measurement_channel_service.require,
+        attestation_verifier=waveform_source_verifier,
+    )
     application.upsert_sampling_filter_profile = upsert_sampling_filter_profile
     application.remove_sampling_filter_profile = remove_sampling_filter_profile
     application.analog_acquisition_service = analog_acquisition_service
