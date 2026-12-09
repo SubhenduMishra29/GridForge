@@ -14192,7 +14192,7 @@ Remaining integration:
   unclaimed.
 
 Verification: dedicated provider workflow passed on code head
-c77e2e073817f412afccd05986d116281986896b: compileall succeeded and all
-31 focused tests passed in 1.77 seconds. A later workflow-file-only head is
-being rechecked. No numerical reference parity or hardware execution claim
+026db484d579f3a7dd87c5c47515de746dafd668: compileall succeeded and all
+31 focused tests passed in 1.37 seconds. The dedicated workflow completed
+successfully on that code/workflow head. No numerical reference parity or hardware execution claim
 is made; host composition integration remains outstanding.
