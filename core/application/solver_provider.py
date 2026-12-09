@@ -50,31 +50,127 @@ def _valid_version(value: str, label: str) -> tuple[int, int, int]:
 
 @dataclass(frozen=True, slots=True)
 class SolverProviderDescriptor:
-    """Stable identity and compatibility declaration for one plugin provider."""
+    """Stable identity and capability declaration for one plugin provider."""
 
     provider_id: str
     provider_version: str
     contract_version: str = SOLVER_PROVIDER_CONTRACT_VERSION
     supported_backends: tuple[SolverBackend, ...] = (SolverBackend.CPU,)
     plugin_id: str = ""
+    workloads: frozenset[str] = frozenset({"ode", "dae", "algebraic", "discrete", "inference", "co_simulation"})
+    precisions: frozenset[str] = frozenset({"float64"})
+    coupling_modes: frozenset[str] = frozenset({"partitioned", "co_simulation"})
+    numerical_contract_id: str | None = None
+    numerical_equivalence_tolerance: float | None = None
+    available: bool = True
+    deterministic: bool = True
+    supports_checkpoint: bool = True
+    supports_rollback: bool = True
 
     def __post_init__(self) -> None:
-        if not self.provider_id or not self.provider_id.strip():
-            raise ValueError("Solver provider_id must be non-empty.")
-        if not self.plugin_id or not self.plugin_id.strip():
-            raise ValueError("Solver plugin_id must be non-empty.")
-        provider_version = _valid_version(self.provider_version, "provider_version")
+        for name in ("provider_id", "plugin_id"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip() or value != value.strip():
+                raise ValueError(f"Solver {name} must be a canonical non-empty string.")
+        _valid_version(self.provider_version, "provider_version")
         contract_version = _valid_version(self.contract_version, "contract_version")
-        if contract_version[0] != _valid_version(SOLVER_PROVIDER_CONTRACT_VERSION, "supported contract")[0]:
+        supported_contract = _valid_version(SOLVER_PROVIDER_CONTRACT_VERSION, "supported contract")
+        if contract_version[0] != supported_contract[0]:
             raise ValueError(
                 f"Unsupported solver-provider contract major version {self.contract_version!r}; "
                 f"supported contract is {SOLVER_PROVIDER_CONTRACT_VERSION}."
             )
-        del provider_version
         backends = tuple(SolverBackend(item) for item in self.supported_backends)
         if not backends or len(backends) != len(set(backends)):
             raise ValueError("A provider must declare unique supported backends.")
         object.__setattr__(self, "supported_backends", backends)
+
+        allowed_workloads = {"ode", "dae", "algebraic", "discrete", "inference", "co_simulation"}
+        allowed_coupling = {"monolithic", "partitioned", "co_simulation"}
+        for name, values, allowed in (
+            ("workloads", self.workloads, allowed_workloads),
+            ("precisions", self.precisions, None),
+            ("coupling_modes", self.coupling_modes, allowed_coupling),
+        ):
+            if not isinstance(values, frozenset) or not values:
+                raise TypeError(f"{name} must be a non-empty frozenset.")
+            if any(not isinstance(value, str) or not value.strip() for value in values):
+                raise ValueError(f"{name} must contain non-empty strings.")
+            if allowed is not None and not values.issubset(allowed):
+                raise ValueError(f"{name} contains an unsupported capability.")
+
+        if (self.numerical_contract_id is None) != (self.numerical_equivalence_tolerance is None):
+            raise ValueError("numerical contract ID and equivalence tolerance must be declared together.")
+        if self.numerical_contract_id is not None:
+            if not isinstance(self.numerical_contract_id, str) or not self.numerical_contract_id.strip():
+                raise ValueError("numerical_contract_id must be a non-empty string.")
+            tolerance = self.numerical_equivalence_tolerance
+            if isinstance(tolerance, bool) or not isinstance(tolerance, (int, float)):
+                raise TypeError("numerical_equivalence_tolerance must be numeric.")
+            if not isfinite(float(tolerance)) or float(tolerance) <= 0.0:
+                raise ValueError("numerical_equivalence_tolerance must be positive and finite.")
+            object.__setattr__(self, "numerical_equivalence_tolerance", float(tolerance))
+
+        for name in ("available", "deterministic", "supports_checkpoint", "supports_rollback"):
+            if type(getattr(self, name)) is not bool:
+                raise TypeError(f"{name} must be bool.")
+        if self.supports_rollback and not self.supports_checkpoint:
+            raise ValueError("rollback support requires checkpoint support.")
+
+
+@dataclass(frozen=True, slots=True)
+class SolverRequest:
+    """Capability request used to select a plugin solver/backend variant."""
+
+    plugin_id: str
+    workload: str
+    precision: str = "float64"
+    coupling_mode: str = "partitioned"
+    requested_backend: SolverBackend | str = "auto"
+    backend_preference: tuple[SolverBackend, ...] = (
+        SolverBackend.GPU, SolverBackend.NPU, SolverBackend.CPU
+    )
+    contract_version: str = SOLVER_PROVIDER_CONTRACT_VERSION
+    numerical_contract_id: str | None = None
+    maximum_equivalence_tolerance: float | None = None
+
+    def __post_init__(self) -> None:
+        for name in ("plugin_id", "workload", "precision", "contract_version"):
+            value = getattr(self, name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(f"{name} must be a non-empty string.")
+        _valid_version(self.contract_version, "contract_version")
+        if self.coupling_mode not in {"monolithic", "partitioned", "co_simulation"}:
+            raise ValueError("unsupported coupling_mode.")
+        if self.requested_backend != "auto":
+            object.__setattr__(self, "requested_backend", SolverBackend(self.requested_backend))
+        preferences = tuple(SolverBackend(item) for item in self.backend_preference)
+        if not preferences or len(preferences) != len(set(preferences)):
+            raise ValueError("backend_preference must be non-empty and contain no duplicates.")
+        object.__setattr__(self, "backend_preference", preferences)
+        if (self.numerical_contract_id is None) != (self.maximum_equivalence_tolerance is None):
+            raise ValueError("numerical contract ID and maximum equivalence tolerance must be declared together.")
+        if self.numerical_contract_id is not None:
+            if not isinstance(self.numerical_contract_id, str) or not self.numerical_contract_id.strip():
+                raise ValueError("numerical_contract_id must be a non-empty string.")
+            tolerance = self.maximum_equivalence_tolerance
+            if isinstance(tolerance, bool) or not isinstance(tolerance, (int, float)):
+                raise TypeError("maximum_equivalence_tolerance must be numeric.")
+            if not isfinite(float(tolerance)) or float(tolerance) <= 0.0:
+                raise ValueError("maximum_equivalence_tolerance must be positive and finite.")
+            object.__setattr__(self, "maximum_equivalence_tolerance", float(tolerance))
+
+
+@dataclass(frozen=True, slots=True)
+class SolverResolution:
+    """Resolved provider variant and explicit fallback provenance."""
+
+    provider_id: str
+    descriptor: SolverProviderDescriptor
+    selected_backend: SolverBackend
+    requested_backend: SolverBackend | str
+    fallback_used: bool
+    reason: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -209,6 +305,85 @@ class SolverProviderRegistry:
                 )
             del self._registrations[provider_id]
 
+    def descriptors(self, plugin_id: str | None = None) -> tuple[SolverProviderDescriptor, ...]:
+        with self._lock:
+            values = [
+                item.descriptor for item in self._registrations.values()
+                if plugin_id is None or item.descriptor.plugin_id == plugin_id
+            ]
+        return tuple(sorted(values, key=lambda item: (item.plugin_id, item.provider_id, item.provider_version)))
+
+    def resolve(self, request: SolverRequest) -> SolverResolution:
+        if not isinstance(request, SolverRequest):
+            raise TypeError("request must be a SolverRequest.")
+        with self._lock:
+            candidates = [
+                (provider_id, item.descriptor)
+                for provider_id, item in self._registrations.items()
+                if item.descriptor.plugin_id == request.plugin_id
+                and item.descriptor.contract_version == request.contract_version
+                and item.descriptor.available
+                and request.workload in item.descriptor.workloads
+                and request.precision in item.descriptor.precisions
+                and request.coupling_mode in item.descriptor.coupling_modes
+            ]
+        if request.requested_backend != "auto":
+            exact = sorted(
+                (
+                    (provider_id, descriptor)
+                    for provider_id, descriptor in candidates
+                    if request.requested_backend in descriptor.supported_backends
+                ),
+                key=lambda item: (item[0], item[1].provider_version),
+            )
+            if exact:
+                provider_id, descriptor = exact[0]
+                return SolverResolution(
+                    provider_id, descriptor, request.requested_backend,
+                    request.requested_backend, False, "explicit_backend_supported",
+                )
+            fallback = []
+            for provider_id, descriptor in candidates:
+                if SolverBackend.CPU not in descriptor.supported_backends:
+                    continue
+                if request.numerical_contract_id is None:
+                    continue
+                if descriptor.numerical_contract_id != request.numerical_contract_id:
+                    continue
+                if descriptor.numerical_equivalence_tolerance is None:
+                    continue
+                if descriptor.numerical_equivalence_tolerance > request.maximum_equivalence_tolerance:
+                    continue
+                fallback.append((provider_id, descriptor))
+            if not fallback:
+                raise SolverProviderRegistrationError(
+                    "Requested backend is unsupported and no CPU provider declares the "
+                    "requested numerical equivalence within tolerance."
+                )
+            provider_id, descriptor = sorted(
+                fallback, key=lambda item: (item[0], item[1].provider_version)
+            )[0]
+            return SolverResolution(
+                provider_id, descriptor, SolverBackend.CPU,
+                request.requested_backend, True,
+                "requested_backend_unavailable_cpu_fallback",
+            )
+
+        rank = {backend: index for index, backend in enumerate(request.backend_preference)}
+        choices = []
+        for provider_id, descriptor in candidates:
+            for backend in descriptor.supported_backends:
+                choices.append((rank.get(backend, len(rank)), provider_id, descriptor, backend))
+        if not choices:
+            raise SolverProviderRegistrationError("No registered solver satisfies the requested capabilities.")
+        _, provider_id, descriptor, backend = sorted(
+            choices, key=lambda item: (item[0], item[1], item[2].provider_version)
+        )[0]
+        return SolverResolution(
+            provider_id, descriptor, backend, "auto", False,
+            "capability_based_selection",
+        )
+
     def create(self, provider_id: str, backend: SolverBackend) -> SolverPlugin:
         try:
             backend = SolverBackend(backend)
@@ -292,6 +467,14 @@ class MultiPluginSolverOrchestrator:
             if instance_id in self._instances:
                 raise SolverProviderRegistrationError(f"Solver instance {instance_id!r} already exists.")
             descriptor = self._registry.descriptor(provider_id)
+            if not descriptor.available:
+                raise SolverProviderRegistrationError(
+                    f"Solver provider {provider_id!r} is declared unavailable."
+                )
+            if not descriptor.supports_checkpoint or not descriptor.supports_rollback:
+                raise SolverProviderRegistrationError(
+                    f"Solver provider {provider_id!r} must declare checkpoint and rollback support."
+                )
             try:
                 selected_backend = SolverBackend(backend)
             except ValueError as exc:
