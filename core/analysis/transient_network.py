@@ -81,6 +81,7 @@ class DetachedTransientNetworkState:
     machine_connection_paths: Mapping[str, tuple[str, ...]] = MappingProxyType({})
     machine_rotor_policies: Mapping[str, str] = MappingProxyType({})
     machine_base_mva: Mapping[str, float] = MappingProxyType({})
+    nominal_frequency_hz: float | None = None
     project_id: str | None = None
     activation_generation: int | None = None
     source_revision: tuple[int, int, int, int] | None = None
@@ -183,6 +184,14 @@ class DetachedTransientNetworkState:
         object.__setattr__(self, "machine_connection_paths", MappingProxyType(paths))
         object.__setattr__(self, "machine_rotor_policies", MappingProxyType(policies))
         object.__setattr__(self, "machine_base_mva", MappingProxyType(machine_bases))
+        nominal_frequency = self.nominal_frequency_hz
+        if nominal_frequency is not None:
+            if isinstance(nominal_frequency, bool):
+                raise TypeError("Transient nominal_frequency_hz must be numeric or None.")
+            nominal_frequency = float(nominal_frequency)
+            if not np.isfinite(nominal_frequency) or nominal_frequency <= 0.0:
+                raise ValueError("Transient nominal_frequency_hz must be positive and finite.")
+        object.__setattr__(self, "nominal_frequency_hz", nominal_frequency)
         if self.project_id is not None and (not isinstance(self.project_id, str) or not self.project_id.strip()):
             raise ValueError("Detached transient project_id must be non-empty when supplied.")
         if self.activation_generation is not None and (
@@ -630,6 +639,7 @@ class PreparedTransientStability:
             machine_connection_paths=machine_connection_paths,
             machine_rotor_policies=machine_rotor_policies,
             machine_base_mva=machine_base_mva or {},
+            nominal_frequency_hz=float(prepared_power_flow.nominal_frequency_hz),
             project_id=project_id,
             activation_generation=activation_generation,
             source_revision=source_revision,
@@ -888,6 +898,7 @@ class TransientNetworkSolver:
                     for machine_id, path in self.network_state.machine_connection_paths.items()
                 },
                 "machine_base_mva": dict(self.network_state.machine_base_mva),
+                "nominal_frequency_hz": self.network_state.nominal_frequency_hz,
                 "machine_inertia_constants": {
                     machine.machine_id: float(machine.parameters.H)
                     for machine in self.machine_system.machines
