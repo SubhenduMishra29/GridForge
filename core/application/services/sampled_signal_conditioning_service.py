@@ -72,12 +72,12 @@ class SampledSignalConditioningService:
             self._project_id = project_id.strip()
             self._pipelines.clear()
             self._profiles.clear()
-            self._profiles.clear()
 
     def deactivate_project(self) -> None:
         with self._lock:
             self._project_id = None
             self._pipelines.clear()
+            self._profiles.clear()
 
     def configure_channel(
         self,
@@ -104,6 +104,8 @@ class SampledSignalConditioningService:
                     window_cycles=window_cycles,
                     nominal_frequency_hz=nominal_frequency_hz,
                 ),
+                window_cycles=float(window_cycles),
+                nominal_frequency_hz=float(nominal_frequency_hz),
             )
             try:
                 configured = self._profiles.require(profile.profile_id)

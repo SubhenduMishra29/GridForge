@@ -60,3 +60,24 @@ def test_project_deactivation_discards_channel_filter_state():
     service.activate_project("P-02")
     with pytest.raises(KeyError):
         service.process(channel_id="CH-A", samples=())
+
+
+
+def test_project_configuration_round_trip_restores_fresh_processor_state():
+    service = SampledSignalConditioningService()
+    service.activate_project("P-01")
+    service.configure_channel(
+        channel_id="CH-A", profile=_profile(),
+        window_cycles=1.0, nominal_frequency_hz=50.0,
+    )
+    persisted = service.snapshot_project_configuration()
+    service.deactivate_project()
+    service.activate_project("P-02")
+    service.restore_project_configuration(persisted)
+    assert service.snapshot_project_configuration() == persisted
+    result = service.process(
+        channel_id="CH-A",
+        samples=(SampledValue(0.0, 1.0),),
+    )
+    assert result.filtered_samples == ()
+    assert result.rms_windows == ()

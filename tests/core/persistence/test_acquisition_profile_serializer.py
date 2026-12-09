@@ -77,8 +77,9 @@ def test_project_schema_10_migrates_to_empty_acquisition_inventory():
         },
         "configuration_reviews": [],
     })
-    assert migrated["schema"] == 11
+    assert migrated["schema"] == 12
     assert migrated["acquisition_profiles"] == {"schema": 1, "profiles": []}
+    assert migrated["sampling_filter_profiles"] == {"schema": 1, "bindings": []}
 
 def test_profile_channel_reference_must_belong_to_project():
     from core.persistence.project_persistence import ProjectPersistenceError, ProjectPersistenceService
