@@ -201,6 +201,21 @@ class SamplingProfileManager:
             except KeyError as exc:
                 raise KeyError(f"Sampling profile {profile_id!r} is not configured.") from exc
 
+    def replace_all(self, configurations: Iterable[SamplingFilterConfiguration]) -> None:
+        candidates = {}
+        for configuration in configurations:
+            if not isinstance(configuration, SamplingFilterConfiguration):
+                raise TypeError("all restored profiles must be SamplingFilterConfiguration values.")
+            if configuration.profile_id in candidates:
+                raise ValueError(f"Duplicate restored sampling profile {configuration.profile_id!r}.")
+            candidates[configuration.profile_id] = configuration
+        with self._lock:
+            self._profiles = candidates
+
+    def clear(self) -> None:
+        with self._lock:
+            self._profiles.clear()
+
     def export_profiles(self) -> tuple[SamplingFilterConfiguration, ...]:
         with self._lock:
             return tuple(self._profiles[key] for key in sorted(self._profiles))

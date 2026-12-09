@@ -13939,3 +13939,27 @@ Branch: feature/issue-843-sampling-filter
   reference comparison, application startup, runtime, Qt GUI or hardware
   acceptance performed.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Sampling-filter profile project persistence
+Date: 2026-12-09
+Issue: #843
+Branch: feature/issue-843-sampling-filter
+
+- Added strict project-owned sampling-filter configuration serialization for
+  channel bindings, profile identity/revision, input rate, cutoff, FIR tap
+  count, decimation and relay RMS window configuration.
+- Advanced project.json schema to 12 with deterministic 11-to-12 migration;
+  legacy projects receive an empty inventory and no engineering values are
+  inferred. manifest.json and package-version semantics remain unchanged.
+- ProjectPersistenceService validates channel references and round-trips
+  sampling-filter configuration through project.json.
+- SampledSignalConditioningService exports durable configuration and restores
+  it into fresh FIR/RMS processors. Transient filter history and partial RMS
+  windows are not persisted.
+- Shared profile IDs can bind multiple channels only at an identical profile
+  revision; conflicting profile configurations are rejected.
+- Static source review only. No tests, imports, package round-trip execution,
+  CI, startup, runtime, GUI or numerical reference validation performed.
+======================================================================

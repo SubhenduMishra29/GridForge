@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from threading import RLock
-from typing import Iterable
+from typing import Iterable, Mapping, Any
 
 from core.measurement.sampling_filter import (
     FilteredSample,
@@ -37,6 +37,8 @@ class _ChannelPipeline:
     profile: SamplingFilterConfiguration
     filter_processor: SamplingFilterProcessor
     rms_processor: RMSWindowProcessor
+    window_cycles: float
+    nominal_frequency_hz: float
 
 
 class SampledSignalConditioningService:
@@ -69,6 +71,8 @@ class SampledSignalConditioningService:
         with self._lock:
             self._project_id = project_id.strip()
             self._pipelines.clear()
+            self._profiles.clear()
+            self._profiles.clear()
 
     def deactivate_project(self) -> None:
         with self._lock:
@@ -101,11 +105,19 @@ class SampledSignalConditioningService:
                     nominal_frequency_hz=nominal_frequency_hz,
                 ),
             )
-            configured = self._profiles.configure(profile)
+            try:
+                configured = self._profiles.require(profile.profile_id)
+            except KeyError:
+                configured = self._profiles.configure(profile)
+            else:
+                if configured != profile:
+                    configured = self._profiles.configure(profile)
             self._pipelines[channel_id.strip()] = _ChannelPipeline(
                 profile=configured,
                 filter_processor=pipeline.filter_processor,
                 rms_processor=pipeline.rms_processor,
+                window_cycles=float(window_cycles),
+                nominal_frequency_hz=float(nominal_frequency_hz),
             )
             return configured
 
@@ -147,6 +159,60 @@ class SampledSignalConditioningService:
 
     def snapshot_profiles(self) -> tuple[SamplingFilterConfiguration, ...]:
         return self._profiles.export_profiles()
+
+    def snapshot_project_configuration(self) -> tuple[dict[str, Any], ...]:
+        """Return durable engineer configuration; session filter/RMS history is excluded."""
+        with self._lock:
+            return tuple({
+                "channel_id": channel_id,
+                "profile": {
+                    "profile_id": item.profile.profile_id,
+                    "sampling_frequency_hz": item.profile.sampling_frequency_hz,
+                    "cutoff_frequency_hz": item.profile.cutoff_frequency_hz,
+                    "tap_count": item.profile.tap_count,
+                    "decimation_factor": item.profile.decimation_factor,
+                    "revision": item.profile.revision,
+                },
+                "window_cycles": item.window_cycles,
+                "nominal_frequency_hz": item.nominal_frequency_hz,
+            } for channel_id, item in sorted(self._pipelines.items()))
+
+    def restore_project_configuration(self, bindings: Iterable[Mapping[str, Any]]) -> None:
+        """Restore project profiles into fresh processors with empty transient state."""
+        pipelines: dict[str, _ChannelPipeline] = {}
+        profiles: dict[str, SamplingFilterConfiguration] = {}
+        for raw in bindings:
+            if not isinstance(raw, Mapping) or not isinstance(raw.get("profile"), Mapping):
+                raise TypeError("sampling-filter binding/profile must be mappings.")
+            profile = SamplingFilterConfiguration(**dict(raw["profile"]))
+            channel_id = raw.get("channel_id")
+            if not isinstance(channel_id, str) or not channel_id.strip():
+                raise ValueError("channel_id must be a non-empty stable identity.")
+            channel_id = channel_id.strip()
+            if channel_id in pipelines:
+                raise ValueError(f"Duplicate sampling-filter channel binding {channel_id!r}.")
+            cycles, nominal = float(raw["window_cycles"]), float(raw["nominal_frequency_hz"])
+            output_rate = profile.sampling_frequency_hz / profile.decimation_factor
+            pipelines[channel_id] = _ChannelPipeline(
+                profile=profile,
+                filter_processor=SamplingFilterProcessor(profile),
+                rms_processor=RMSWindowProcessor(
+                    sampling_frequency_hz=output_rate,
+                    window_cycles=cycles,
+                    nominal_frequency_hz=nominal,
+                ),
+                window_cycles=cycles,
+                nominal_frequency_hz=nominal,
+            )
+            prior = profiles.get(profile.profile_id)
+            if prior is not None and prior != profile:
+                raise ValueError(f"Conflicting persisted revisions for profile {profile.profile_id!r}.")
+            profiles[profile.profile_id] = profile
+        with self._lock:
+            if self._project_id is None:
+                raise RuntimeError("Activate a project before restoring sampled-signal configuration.")
+            self._profiles.replace_all(profiles.values())
+            self._pipelines = pipelines
 
 
 __all__ = ["ConditionedSignalResult", "SampledSignalConditioningService"]

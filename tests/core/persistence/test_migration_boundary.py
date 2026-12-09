@@ -30,3 +30,24 @@ def test_explicit_legacy_representation_is_detached_without_interpretation():
     assert result.values["r"] == 0.01
     assert result.values["impedance_units"] == "pu"
     assert result.migrated is True
+
+
+from core.persistence.migration import ProjectPersistenceMigration
+
+
+def test_project_schema_11_migrates_empty_sampling_filter_inventory():
+    migrated = ProjectPersistenceMigration().migrate_project({
+        "schema": 11, "project": {"project_id": "P-001", "name": "Legacy"},
+        "network": {"schema": 1, "elements": [], "connectivity": {
+            "schema": 4, "simple_wires": [], "junctions": [],
+            "phase_domain_nodes": [], "phase_domain_connections": [],
+        }},
+        "presentations": {"schema": 1, "documents": [], "active_document_id": None},
+        "dynamic_models": [], "measurement": {"channels": []}, "study_cases": [],
+        "instrumentation_wiring": {"schema": 4, "cables": [], "cores": [], "panel_wires": [],
+            "signals": [], "signal_bindings": [], "tag_policy": [], "connection_hops": []},
+        "temperature_instruments": {"schema": 1, "instruments": [], "interfaces": [], "alarm_trip_bindings": []},
+        "configuration_reviews": [], "acquisition_profiles": {"schema": 1, "profiles": []},
+    })
+    assert migrated["schema"] == 12
+    assert migrated["sampling_filter_profiles"] == {"schema": 1, "bindings": []}
