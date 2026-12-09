@@ -1869,6 +1869,7 @@ class PropertiesPanelWidget(QWidget):
 
     def select_phase_domain_record(self, record_type: str, record_id: str) -> bool:
         """Route an SLD phase-domain hit to the existing physical-conductor inspector."""
+        self.set_target(None)
         return self._phase_domain_conductor_panel.select_record(record_type, record_id)
 
     def clear_phase_domain_selection(self) -> None:
