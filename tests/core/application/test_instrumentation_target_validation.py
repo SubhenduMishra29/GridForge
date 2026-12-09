@@ -79,7 +79,7 @@ def _transformer(
             0j if hv_connection is TransformerWindingConnection.WYE_GROUNDED else None
         ),
         hv_neutral_earth_return_impedance_ohm=(
-            0j if hv_connection is TransformerWindingConnection.WYE_GROUNDED else None
+            1.0 + 0j if hv_connection is TransformerWindingConnection.WYE_GROUNDED else None
         ),
         hv_phase_roles=hv_phase_roles,
         lv_phase_roles=("A", "B", "C"),
