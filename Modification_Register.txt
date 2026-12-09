@@ -14616,3 +14616,5 @@ Issue: #937
 - The Properties inspector now selects the corresponding physical-conductor node/segment and exposes its existing details and add/remove workflows.
 - In-place modification of existing node/segment fields, Bus attachment-level anchoring, save/reopen and runtime verification remain outstanding.
 - No tests, imports, GUI startup, persistence round-trip, or CI were run.
+
+- Follow-up UI reconciliation: phase-domain canvas focus now clears any stale equipment Properties target before selecting the matching graph record, and clearing selection resets both the inspector row and editor-session selection.
