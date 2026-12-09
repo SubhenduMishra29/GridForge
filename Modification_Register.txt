@@ -13842,3 +13842,9 @@ Issue: #961 (COI implementation tranche)
   inertia constants, island COI values, per-island statuses and the explicit
   H_i*S_i base convention. Base/inertia provenance changes during one study
   fail closed instead of silently changing COI weights.
+
+- Corrected the result-provenance path so the authoritative nominal frequency
+  captured by Power Flow preparation is retained on the detached transient
+  snapshot and exposed by TransientNetworkRuntime.provenance. This is required
+  for the existing per-machine frequency conversion to return AVAILABLE
+  rather than UNAVAILABLE due to a missing nominal-frequency input.
