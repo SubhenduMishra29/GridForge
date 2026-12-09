@@ -13490,3 +13490,80 @@ Verification:
 - The benchmark has NOT been executed. No performance numbers are claimed. Focused tests, imports, compilation, CI and GUI runtime acceptance have not been executed.
 - Keep #834 OPEN until the benchmark is run on representative hardware and results are recorded, and independent profiling covers rendering synchronization, auto-routing, Qt hit testing and painting.
 ======================================================================
+
+======================================================================
+
+GridForge V2 — Engineer-facing Simple Wire to Line/Cable branch replacement
+Date: 2026-12-08
+Issue: #1491
+Branch: reconcile/1491-current-main-20261208
+
+- Reconciles the selected DraftNetwork Simple Wire replacement workflow onto current main.
+- Adds an immutable document-scoped Application command and atomic DraftNetwork handler to replace one Simple Wire with one Line/Cable DraftEquipment object and exactly two directed terminal leads.
+- Fences the captured document, DraftNetwork snapshot/revision and complete authoring graph; validates canonical creation parameters, FROM/TO terminal contract, endpoint direction, lead identities, route and layer metadata, and the complete candidate graph before mutation.
+- Uses one rollback/undo inverse for the original wire, equipment and both leads. Core remains unchanged until Commit Network.
+- Adds BranchReplacementTool with exact selected DraftNetwork connection identity, endpoint semantic validation, route geometry checks, preview and explicit PT/CVT-settings rejection.
+- Adds a selected-wire contextual Replace Wire action, canonical Line/Cable parameter dialog and default ToolManager factory registration.
+- Application publishes DraftChanged for execute/undo/redo so the existing draft projection refresh path runs. Commit Network retains DraftEquipment layer identity in committed SLD projection (already present on current main).
+- Static source reconciliation only. Tests, imports, Qt interaction, route splitting, rollback, undo/redo, Core commit, save/reopen and electrical-study acceptance remain pending.
+
+======================================================================
+GridForge V2 — Issue #1491 current-main unique-delta reconciliation
+Date: 2026-12-08
+Repository: SubhenduMishra29/GridForge
+Branch: reconcile/1491-current-main-20261208
+
+Additional corrections selectively audited from stale PR #1494 and ported where still absent from current main:
+- DraftEquipment engineering, presentation, validation and nested contract payloads now use recursive freeze/thaw semantics. Nested route/branch-replacement metadata can no longer be mutated through an otherwise frozen DraftEquipment, and JSON serialization remains canonical.
+- SLD add-connection undo now permits terminal-point presentation identity to be enriched after creation only when the captured canonical electrical endpoint identity is unchanged. Explicit captured terminal-point IDs remain fenced; mismatch diagnostics identify the changed field.
+- SLD association validation compares canonical electrical endpoint identity fields and does not fail solely because a presentation terminal-point ID is enriched.
+- SLD migration accepts terminal_point_id on equipment endpoints, rejects it on Bus endpoints, and accepts nullable optional symbol reference fields (including standard_reference_id).
+- The current-main DraftNetwork API is document-scoped and exposes capture_draft_network_snapshot() returning a DraftNetwork object. BranchReplacementTool was corrected to use that API; the stale PR's read_draft_network_snapshot() mapping API does not exist on current main.
+
+Scope decision:
+- The selected-wire contextual Replace Wire action is the supported entry path in this tranche and captures one exact DraftNetwork connection ID before arming BranchReplacementTool.
+- The older PR #1494 Shift-palette gesture / generic ToolManager routing / placement-draft feedback changes were reviewed but not transplanted. They are a separate interaction path and must not be mixed into the selected-wire transaction without a captured connection identity. The contextual action already supplies that identity and fences hit resolution, preview and release.
+
+Verification boundary:
+- Source fetch-back and static reconciliation only. No tests, imports, CI, Qt interaction, route-splitting execution, transaction failure injection, undo/redo execution, Commit Network, save/reopen or electrical-study acceptance performed.
+- Issue #1491 remains open pending the full engineer journey and runtime acceptance.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Shift-palette Line/Cable insertion identity reconciliation
+Date: 2026-12-08
+Issue: #1491
+Branch: reconcile/1491-current-main-20261208
+
+Completed the separate Shift-palette gesture delta audited from stale PR #1494, while retaining the same atomic branch-replacement transaction:
+- ModelPlacementTool now requires a semantic SIMPLE_WIRE_SEGMENT hit carrying a non-empty DraftNetwork connection_id before Line/Cable Shift insertion can start.
+- The captured Draft connection ID is passed unchanged through ToolManager to BranchReplacementTool; no nearest-wire substitution, Core connection fallback, or geometry-only target selection is permitted.
+- ToolManager routes only Line/Cable to branch-replacement and preserves the ElectricalInsertionTool call contract for breakers and other series/shunt insertion equipment.
+- Invalid hit, missing ToolManager, unavailable branch tool, or rejected interaction produces explicit feedback and consumes the Shift insertion gesture rather than silently falling back to ordinary Line/Cable placement.
+- Adds the BR tool glyph and regression source for exact hit identity, Line/Cable routing, missing-identity rejection and preservation of breaker insertion routing.
+- The runtime engineering smoke already supplies the required captured document_id to CommitNetworkCommand on current main; no duplicate patch was necessary.
+
+The Shift-palette path and contextual selected-wire action now converge on the same BranchReplacementTool and exact-ID fence. PR #1494's remaining unique interaction delta has therefore been transplanted; the old PR is superseded by current-main PR #1627.
+
+Verification remains source-level only. Tests/imports/CI, Qt gesture execution, transaction failure injection, undo/redo, Commit Network, save/reopen and electrical-study acceptance are still outstanding. Issue #1491 remains open.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Remove duplicate draft command declarations in #1491 reconciliation
+Date: 2026-12-08
+Repository: SubhenduMishra29/GridForge
+Branch: reconcile/1491-current-main-20261208
+PR: #1627
+
+Correction:
+- Static diff inspection found that the branch contained a second copy of the existing document-scoped Draft command helper and all pre-existing Draft command classes before the new ReplaceDraftConnectionWithBranchCommand.
+- Removed the duplicate declarations while retaining the original mainline definitions and the new branch-replacement command.
+- This avoids shadowing/rebinding the established command classes and keeps one canonical definition for each Draft command type.
+
+Verification boundary:
+- Updated file fetched back from GitHub. Confirmed exactly one _document_payload helper and one ReplaceDraftConnectionWithBranchCommand declaration remain.
+- No Python compilation, imports, tests, CI or GUI/runtime verification performed.
+- PR #1627 remains draft and issue #1491 remains open; current branch is still behind main and requires reconciliation before merge.
+======================================================================
