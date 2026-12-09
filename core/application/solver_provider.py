@@ -273,6 +273,17 @@ class MultiPluginSolverOrchestrator:
         with self._lock:
             return any(item.descriptor.provider_id == provider_id for item in self._instances.values())
 
+    def unregister_provider(
+        self, provider_id: str, *, expected_factory: SolverFactory | None = None
+    ) -> None:
+        """Atomically prevent new instances and unregister an unused provider."""
+        with self._lock:
+            if self.has_provider_instances(provider_id):
+                raise SolverProviderRegistrationError(
+                    f"Cannot unregister solver provider {provider_id!r} while its instances are active."
+                )
+            self._registry.unregister(provider_id, expected_factory=expected_factory)
+
     def add_solver(self, *, instance_id: str, provider_id: str, backend: SolverBackend,
                    configuration: Mapping[str, Any] | None = None) -> None:
         if not instance_id or not instance_id.strip():
