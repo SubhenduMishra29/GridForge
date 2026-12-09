@@ -155,3 +155,44 @@ def test_default_generator_provider_runs_through_application_orchestrator():
     assert committed.exchanges[0].channel == "generator.augmented_dae.state"
     orchestrator.remove_solver("generator-orchestrated")
     unregister()
+
+
+def test_generator_incremental_solver_accepts_validated_exchange_context():
+    from plugins.generator_dynamics.exchange_context import GeneratorElectricalExchangeContext
+
+    adapter = FakeGeneratorStepper()
+    context = GeneratorElectricalExchangeContext(
+        machine_bus_ids={"G1": "B1"},
+        voltage_base_kv_by_bus={"B1": 13.8},
+        current_base_a_by_bus={"B1": 100.0},
+        phase_ids_by_bus={"B1": ("A", "B", "C")},
+        power_base_mva=10.0,
+        frequency_hz=50.0,
+        topology_revision=7,
+    )
+    solver = GeneratorIncrementalSolverPlugin(SolverBackend.CPU)
+    solver.initialize(
+        instance_id="generator-context",
+        initial_time=0.0,
+        configuration={
+            "adapter_factory": lambda _config: adapter,
+            "initial_state": [0.0, 1.0],
+            "maximum_step_s": 0.1,
+            "topology_revision": 7,
+            "exchange_context": context,
+        },
+    )
+    committed_frame = ElectricalExchangeFrame(
+        epoch=0,
+        time=0.0,
+        bus_voltages_pu={"B1": 1.0 + 0.0j},
+        current_injections_pu={"B1": 0.1 + 0.0j},
+        voltage_base_kv_by_bus={"B1": 13.8},
+        current_base_a_by_bus={"B1": 100.0},
+        phase_ids_by_bus={"B1": ("A", "B", "C")},
+        power_base_mva=10.0,
+        frequency_hz=50.0,
+        topology_revision=7,
+    )
+    solver.advance_to(target_time=0.1, exchanges=committed_frame)
+    assert context.frame is committed_frame
