@@ -139,8 +139,10 @@ class PhaseDomainConductorNetworkCommandHandlers:
     def handlers(self) -> Mapping[str, Any]:
         return {
             CREATE_PHASE_DOMAIN_NODE: self.execute,
+            UPDATE_PHASE_DOMAIN_NODE: self.execute,
             REMOVE_PHASE_DOMAIN_NODE: self.execute,
             CREATE_PHASE_DOMAIN_CONNECTION: self.execute,
+            UPDATE_PHASE_DOMAIN_CONNECTION: self.execute,
             REMOVE_PHASE_DOMAIN_CONNECTION: self.execute,
         }
 
