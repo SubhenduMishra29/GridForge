@@ -3,7 +3,8 @@ name: Solver provider contract verification (generator exchange rollback)
 on:
   push:
     branches:
-      - remediation/solver-provider-contract-verification\n      - feature/versioned-solver-provider-orchestrator-2026-12-09
+      - remediation/solver-provider-contract-verification
+      - feature/versioned-solver-provider-orchestrator-2026-12-09
   pull_request:
     paths:
       - "core/application/solver_provider.py"
