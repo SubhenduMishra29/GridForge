@@ -278,8 +278,46 @@ class ElectricalInsertionTool(ToolBase):
             return None
 
     def _snap_shunt_endpoint(self, event: Any) -> tuple[Any, tuple[float, float]] | None:
+        """Resolve only the endpoint explicitly hit by the engineer.
+
+        Equipment terminals use canonical equipment_id/terminal_role identity.
+        A Bus-body hit is constrained to that Bus and resolves one unique
+        attachment; all other hit kinds, including ambiguous terminals, fail
+        closed. There is deliberately no global nearest-endpoint fallback.
+        """
         try:
-            snap = self.snap_system.snap_endpoint(self.event_position(event))
+            hit = getattr(event, "presentation_hit", None)
+            tolerance = getattr(event, "endpoint_snap_tolerance_scene", None)
+            if tolerance is None:
+                tolerance = getattr(event, "insertion_tolerance_scene", None)
+            if isinstance(event, dict):
+                hit = event.get("presentation_hit", hit)
+                tolerance = event.get(
+                    "endpoint_snap_tolerance_scene",
+                    event.get("insertion_tolerance_scene", tolerance),
+                )
+            if tolerance is None:
+                tolerance = getattr(self.snap_system, "tolerance", None)
+            kind_value = getattr(hit, "kind", None)
+            kind = getattr(kind_value, "value", kind_value)
+            position = self.event_position(event)
+            if kind == "terminal" and getattr(hit, "terminal_kind", None) == "equipment_terminal":
+                snap = self.snap_system.snap_equipment_terminal(
+                    position,
+                    equipment_id=hit.equipment_id,
+                    terminal_role=hit.terminal_role,
+                    terminal_id=hit.terminal_id,
+                    object_tolerance=tolerance,
+                )
+            elif kind == "node" and isinstance(getattr(hit, "object_id", None), str):
+                snap = self.snap_system.snap_bus_attachment(
+                    position,
+                    bus_id=hit.object_id,
+                    attachment_id=getattr(hit, "attachment_id", None),
+                    object_tolerance=tolerance,
+                )
+            else:
+                return None
             if snap is None or getattr(snap, "position", None) is None:
                 return None
             return EndpointIdentityAdapter.from_snap_result(snap), self._position_tuple(snap.position)
@@ -331,8 +369,19 @@ class ElectricalInsertionTool(ToolBase):
             return True
         if self._pending_shunt_endpoint is None:
             return False
-        endpoint, position = self._pending_shunt_endpoint
+        pressed_endpoint, _pressed_position = self._pending_shunt_endpoint
         self._pending_shunt_endpoint = None
+        # The release point must still identify the same explicit canonical
+        # endpoint selected on press. A drag-away, stale marker, or changed
+        # hit target cannot authorize a shunt attachment.
+        released = self._snap_shunt_endpoint(event)
+        if released is None or released[0] != pressed_endpoint:
+            self._report_feedback(
+                "PT/CVT endpoint selection changed before release; select the endpoint again."
+            )
+            self._show_shunt_preview()
+            return False
+        endpoint, position = released
         if self._shunt_endpoint_a is None:
             self._shunt_endpoint_a = endpoint
             self._shunt_endpoint_a_position = position

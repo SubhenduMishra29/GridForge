@@ -13674,3 +13674,14 @@ Branch: reconcile/1487-current-main-20261208
 - Exposes the selected branch replacement form in the SLD Inspector and enforces declared minimum engineering values before dispatch.
 - Adds Core service regression source for identity, endpoint, rollback, engineering-contract and conductor-inventory behavior.
 - Static source reconciliation only. Tests, imports, application startup, Qt interaction, save/reopen and full undo/redo acceptance remain pending.
+GridForge V2 — PT/CVT shunt insertion contract hardening
+Date: 2026-12-09
+Issue: #1481 / #1384
+
+- core/application/services/electrical_insertion_service.py: reconstruct the committed PT/CVT association from canonical Core connectivity after the two primary leads are created; compare actual arrangement and ordered conductor roles with the explicit command intent before transaction success.
+- ui/tools/electrical_insertion_tool.py: resolve equipment-terminal hits by canonical equipment_id + terminal_role with terminal_id only as a consistency check; constrain Bus-body attachment snapping to the hit Bus and optional attachment_id; reject all other hit kinds without a global nearest-endpoint fallback.
+- ui/tools/electrical_insertion_tool.py: re-resolve the release hit and require the same endpoint identity as mouse-press before accepting a primary endpoint.
+- ui/canvas/graphics_view.py: treat PT/CVT palette drop as placement intent without requiring Shift; CT series insertion behavior is unchanged.
+- Tests added/updated for association reconstruction, exact equipment-terminal hit, Bus/attachment constraint, changed release identity and no-Shift PT/CVT palette drop.
+- Verification boundary: source fetch-back and static diff review only. Tests, imports, compilation, CI, Qt GUI, rollback, undo/redo and package save/reopen not run. Keep #1481/#1384 open pending end-to-end engineer-journey acceptance.
+======================================================================

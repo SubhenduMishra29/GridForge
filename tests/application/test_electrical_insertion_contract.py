@@ -558,6 +558,27 @@ def test_pt_cvt_shunt_service_preserves_original_wire_and_adds_two_primary_leads
 
     network = _Network()
     context = SimpleNamespace(network=network)
+    from core import network as network_module
+
+    association_calls = []
+
+    class _AssociationResolver:
+        def __init__(self, active_network):
+            assert active_network is network
+
+        def resolve(self, instrument):
+            association_calls.append(instrument)
+            return SimpleNamespace(
+                primary_connection_arrangement="PHASE_TO_PHASE",
+                primary_a_conductor_role="A",
+                primary_b_conductor_role="B",
+            )
+
+    monkeypatch.setattr(
+        network_module,
+        "VoltageInstrumentMeasurementAssociationResolver",
+        _AssociationResolver,
+    )
 
     def execute_child(child, transaction):
         child_type = type(child).__name__
@@ -601,3 +622,4 @@ def test_pt_cvt_shunt_service_preserves_original_wire_and_adds_two_primary_leads
     added_primary_connections = network.connectivity.ids - {"original-simple-wire"}
     assert len(added_primary_connections) == 2
     assert network.equipment.id == equipment_id
+    assert association_calls == [network.equipment]
