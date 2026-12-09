@@ -14253,3 +14253,35 @@ Verification:
 - This entry records source reconciliation only; no generator host lifecycle
   code was changed or claimed complete.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Generator solver provider lifecycle activation
+Date: 2026-12-09
+PR: Subhendu #1645 / Madhuri mirror #260
+
+- Added GeneratorSolverProviderPlugin as a narrow EngineeringPluginHost
+  lifecycle adapter for the existing Application-owned solver registry and
+  multi-plugin orchestrator.
+- Activated the generator provider from the canonical main.py composition
+  root beside Motor Dynamics. No second registry, orchestrator, StudyService,
+  solver scheduler, or numerical method was introduced.
+- Teardown is retryable: provider unregistration remains owned when active
+  generator solver instances prevent removal; the host retains the plugin
+  until instances stop and shutdown succeeds.
+- Added lifecycle coverage for active-instance teardown refusal/retry and
+  duplicate provider registration rollback.
+- Deliberately did not activate the historical GeneratorDynamicsPlugin
+  StudyService adapter. Current Application composition does not provide
+  generator_dynamics_composition, a canonical generator transient solver,
+  or a project-derived augmented adapter/exchange binder. The existing
+  sampled_ggov1 default and augmented_dae opt-in remain unchanged.
+- The generator provider advertises CPU only. No GPU/NPU execution, numerical
+  reference parity, or physical terminal-current injection is claimed.
+- Next prerequisite: implement and validate the Application-owned generator
+  transient composition/adapter factory from canonical project topology and
+  equipment records, then selectively connect StudyService lifecycle without
+  importing the divergent generator package wholesale.
+- Verification pending CI for this lifecycle commit; no local runtime or GUI
+  experiment is claimed.
+======================================================================
