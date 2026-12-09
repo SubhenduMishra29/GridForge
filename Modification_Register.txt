@@ -13726,3 +13726,28 @@ Issues: #859 / #961 (first implementation tranche)
   tests, imports, CI, numerical transient studies and runtime execution were
   not run. #859/#961 remain open for island-scoped COI and acceptance.
 ======================================================================
+
+======================================================================
+GridForge V2 — Detached transient island partition and source-less policy
+Date: 2026-12-09
+Issue: #957 (first implementation tranche)
+
+- Partition the effective detached transient network after switch contraction,
+  using only in-service conducting branches/transformers and closed, available
+  switching connections. Shunts do not join Bus components.
+- Assign deterministic content-derived island IDs, sorted Bus/equipment/source
+  identities, and the detached topology revision.
+- Classify energization only from explicitly connected dynamic-machine Norton
+  sources; a nonzero Y-bus diagonal or shunt is not treated as an energizing
+  source.
+- Source-less islands receive an explicit zero-voltage policy by replacing
+  their passive matrix block with an identity block and zero source vector.
+  No reference/slack source is fabricated and live project topology is untouched.
+- Attach the partition and classification to algebraic study provenance.
+- Limitation: energized islands still share the current global numerical solve;
+  per-island residual/conditioning outcomes and independent failure isolation
+  remain outstanding. Unsupported external/static source types remain
+  unclassified as energized until explicitly modelled.
+- Static source review only; tests, imports, numerical island cases, CI and
+  runtime execution were not run.
+======================================================================
