@@ -243,3 +243,29 @@ def test_zip_load_provider_rejects_motor_family_instead_of_substituting_static_z
 
     assert application.multi_plugin_solver_orchestrator.instance_ids == ()
     unregister()
+
+
+
+def test_zip_load_provider_rejects_single_phase_until_phase_specific_model_exists():
+    application = FakeApplication()
+    unregister = register_load_solver_provider(application)
+    invalid = _configuration()
+    invalid["nameplate"] = LoadNameplate(
+        family=LoadFamily.RESISTIVE,
+        rated_active_power_kw=10.0,
+        rated_voltage_kv=0.23,
+        connection=LoadConnection.SINGLE_PHASE_LN,
+        rated_power_factor=1.0,
+        phase_count=1,
+    )
+
+    with pytest.raises(ValueError, match="balanced three-phase"):
+        application.multi_plugin_solver_orchestrator.add_solver(
+            instance_id="single-phase-load",
+            provider_id=LOAD_SOLVER_PROVIDER_ID,
+            backend=SolverBackend.CPU,
+            configuration=invalid,
+        )
+
+    assert application.multi_plugin_solver_orchestrator.instance_ids == ()
+    unregister()
