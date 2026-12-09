@@ -820,7 +820,7 @@ class TransientNetworkSolver:
             self.network_state, self.machine_system, bus_to_index, reduced_bus_ids
         )
         for island in island_partition:
-            if island["energized"]:
+            if island["supported_dynamic_source_present"]:
                 continue
             for index in island["indices"]:
                 matrix[index, :] = 0.0 + 0.0j
@@ -1065,9 +1065,9 @@ class TransientNetworkSolver:
                 "transformer_ids": tuple(sorted(transformers_by_root[root])),
                 "shunt_ids": tuple(sorted(shunts_by_root[root])),
                 "source_ids": source_ids,
-                "energized": energized,
-                "classification": "ENERGIZED_DYNAMIC_SOURCE" if energized else "DEENERGIZED_NO_SUPPORTED_DYNAMIC_SOURCE",
-                "solve_status": "PENDING_GLOBAL_ASSEMBLED_SOLVE" if energized else "ZERO_VOLTAGE_NO_SUPPORTED_DYNAMIC_SOURCE",
+                "supported_dynamic_source_present": energized,
+                "source_classification": "SUPPORTED_DYNAMIC_SOURCE_PRESENT" if energized else "NO_SUPPORTED_DYNAMIC_SOURCE",
+                "solve_status": "PENDING_GLOBAL_ASSEMBLED_SOLVE" if energized else "ZERO_VOLTAGE_NO_SUPPORTED_DYNAMIC_SOURCE_MODEL",
                 "topology_revision": network_state.topology_revision,
                 "active_fault_id": (
                     str(getattr(network_state.active_fault, "fault_id", ""))
