@@ -275,3 +275,24 @@ def test_island_coi_is_unavailable_when_no_synchronous_machine_is_connected():
     assert model.coi_status == "UNAVAILABLE"
     assert model.island_samples[0] == {}
     assert model.island_statuses[0]["island-empty"] == "UNAVAILABLE_NO_CONNECTED_SYNCHRONOUS_MACHINE"
+
+
+def test_dynamic_machine_association_without_base_remains_loadable_but_has_no_base():
+    from core.analysis.dynamic_model_association import DynamicMachineModelAssociation
+    from core.solver.dynamics.machine_models import ClassicalMachineParameters
+
+    legacy = {
+        "project_id": "project-legacy",
+        "activation_generation": 1,
+        "machine_id": "G-LEGACY",
+        "bus_id": "BUS-1",
+        "model_type": "classical_synchronous_machine",
+        "connection_path": ["CB-1"],
+        "parameters": {"H": 3.0, "Xd_prime": 0.3, "D": 0.0, "Efd": 1.0,
+                       "initial_delta": 0.0, "initial_omega": 0.0},
+    }
+
+    restored = DynamicMachineModelAssociation.from_dict(legacy)
+
+    assert restored.machine_base_mva is None
+    assert restored.to_dict()["machine_base_mva"] is None
