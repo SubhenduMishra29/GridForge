@@ -35,7 +35,7 @@ def test_machine_frequency_uses_nominal_frequency_and_per_unit_speed_deviation()
     assert model.nominal_frequency_hz == 50.0
     assert model.samples[0] == {"G-A": 50.0, "G-B": 50.0}
     assert model.samples[1] == {"G-A": 51.0, "G-B": 49.5}
-    assert model.coi_status == "UNAVAILABLE_REQUIRES_ISLAND_PARTITION_AND_MACHINE_MVA_BASES"
+    assert model.coi_status == "UNAVAILABLE"
 
 
 def test_machine_frequency_samples_are_immutable_and_time_aligned():
