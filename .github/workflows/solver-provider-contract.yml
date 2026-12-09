@@ -1,4 +1,4 @@
-name: Solver provider contract verification (generator identity hardening v2)
+name: Solver provider contract verification (generator exchange rollback)
 
 on:
   push:
