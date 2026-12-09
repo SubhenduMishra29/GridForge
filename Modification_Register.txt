@@ -14618,3 +14618,27 @@ Verification:
   ModelPlacementTool._draft_wire_connection_id.
 - Tests, imports, GUI runtime and CI were not run. No acceptance/closure claim.
 ======================================================================
+
+======================================================================
+GridForge V2 — Transactional phase-domain in-place update commands
+Date: 2026-12-09
+Issue: #937
+Branch: feat/937-transactional-phase-domain-update-commands
+
+Correction:
+- Add typed reversible update commands for existing phase-domain conductor
+  nodes and physical-conductor segments. Canonical node_id/connection_id
+  identities are immutable across an update.
+- Add Core Network replacement operations that validate the complete
+  candidate graph and canonical equipment/Bus ownership before mutation.
+- Add Application service handlers with immutable previous-snapshot checks,
+  transaction undo registration and update result metadata.
+- Extend the revision-fenced phase-domain command boundary and topology
+  revision allowlist so edits reject stale project or graph snapshots.
+- This is the Application/Core update foundation; editor controls for loading,
+  editing and committing existing records remain the next UI integration step.
+
+Verification:
+- Source fetch-back and diff reconciliation pending.
+- Tests, imports, runtime, GUI, persistence round-trip and CI not run.
+======================================================================
