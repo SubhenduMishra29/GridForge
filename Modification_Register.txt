@@ -13794,3 +13794,65 @@ Issue: #957 (second implementation tranche)
 - Static source review only; tests, imports, CI, numerical transient studies,
   persistence round-trip and runtime execution were not run.
 ======================================================================
+
+======================================================================
+GridForge V2 — Machine MVA base provenance for island COI frequency
+Date: 2026-12-09
+Issue: #961 (base-data tranche)
+
+- DynamicMachineModelAssociation now persists an optional explicit
+  machine_base_mva. Missing legacy values remain None and therefore make COI
+  unavailable rather than falling back to the system base or H-only weights.
+- Study preparation propagates configured machine bases into the detached
+  transient snapshot; detached event views preserve the same machine/base map.
+- Detached snapshot validation rejects unknown machine IDs, booleans, zero,
+  negative and non-finite MVA bases.
+- Each algebraic sample records machine MVA bases and machine inertia constants
+  alongside the already-recorded island membership and nominal frequency
+  provenance. This provides the inputs for H_i*S_i COI weighting.
+- No frequency or COI aggregate is fabricated by this tranche; the typed
+  island-scoped COI read model follows separately.
+- Static source review only; tests, imports, persistence round-trip, CI and
+  transient runtime execution were not run.
+======================================================================
+
+======================================================================
+GridForge V2 — Island-scoped centre-of-inertia frequency read model
+Date: 2026-12-09
+Issue: #961 (COI implementation tranche)
+
+- Dynamic machine associations can persist an explicit machine_base_mva; old
+  associations without a base remain loadable but cannot participate in COI.
+- Machine MVA bases and inertia constants are carried in detached algebraic
+  sample provenance together with the post-switching island partition.
+- MachineFrequencyReadModel now exposes per-sample island COI values and
+  per-island availability statuses using the documented H_i*S_i weighting:
+  f_COI,island = sum(H_i*S_i*f_i) / sum(H_i*S_i).
+- COI uses only connected dynamic machines in that sample's own island.
+  Different islands are never combined. Missing/invalid MVA bases, missing
+  inertia, no connected synchronous machine, or a non-accepted island solve
+  produce explicit unavailable statuses rather than nominal-frequency fallback.
+- Added regression source for two independent islands with different rotor
+  speeds and for a missing machine MVA base.
+- Static source review only; tests, imports, CI, save/reopen, transient numerical
+  studies and runtime event-boundary acceptance were not run.
+======================================================================
+
+- The immutable read model exposes frequency/speed units, machine MVA bases,
+  inertia constants, island COI values, per-island statuses and the explicit
+  H_i*S_i base convention. Base/inertia provenance changes during one study
+  fail closed instead of silently changing COI weights.
+
+- Corrected the result-provenance path so the authoritative nominal frequency
+  captured by Power Flow preparation is retained on the detached transient
+  snapshot and exposed by TransientNetworkRuntime.provenance. This is required
+  for the existing per-machine frequency conversion to return AVAILABLE
+  rather than UNAVAILABLE due to a missing nominal-frequency input.
+
+- Extended the immutable COI read model with per-sample island membership:
+  deterministic island ID, bus IDs, connected dynamic-machine source IDs,
+  source classification, solve status and detached topology revision. This
+  keeps post-switching island identity and event-boundary provenance aligned
+  with each frequency sample; nested membership records are frozen.
+- Malformed bus/source membership and invalid topology revisions now produce
+  explicit unavailable statuses rather than leaking malformed metadata.

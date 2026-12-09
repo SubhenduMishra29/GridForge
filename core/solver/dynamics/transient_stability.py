@@ -42,7 +42,15 @@ class MachineFrequencyReadModel:
     status: str
     nominal_frequency_hz: float | None
     unavailable_machines: Mapping[str, str] = field(default_factory=dict)
-    coi_status: str = "UNAVAILABLE_REQUIRES_ISLAND_PARTITION_AND_MACHINE_MVA_BASES"
+    coi_status: str = "UNAVAILABLE"
+    island_samples: tuple[Mapping[str, float], ...] = ()
+    island_statuses: tuple[Mapping[str, str], ...] = ()
+    island_metadata: tuple[Mapping[str, Mapping[str, object]], ...] = ()
+    base_convention: str = "H_i_times_machine_base_mva"
+    frequency_unit: str = "Hz"
+    speed_deviation_unit: str = "pu"
+    machine_base_mva: Mapping[str, float] = field(default_factory=dict)
+    machine_inertia_constants: Mapping[str, float] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         time = np.asarray(self.time, dtype=float).copy()
@@ -80,13 +88,89 @@ class MachineFrequencyReadModel:
             if not key or not message:
                 raise ValueError("Unavailable machine-frequency diagnostics require identity and reason.")
             unavailable[key] = message
-        if not isinstance(self.coi_status, str) or not self.coi_status.strip():
-            raise ValueError("coi_status must be a non-empty status string.")
+        if self.coi_status not in {"AVAILABLE", "PARTIAL", "UNAVAILABLE"}:
+            raise ValueError("Unsupported island COI read-model status.")
+        island_samples = tuple(self.island_samples) if self.island_samples else tuple({} for _ in range(time.size))
+        island_statuses = tuple(self.island_statuses) if self.island_statuses else tuple({} for _ in range(time.size))
+        island_metadata = tuple(self.island_metadata) if self.island_metadata else tuple({} for _ in range(time.size))
+        if len(island_samples) != time.size or len(island_statuses) != time.size or len(island_metadata) != time.size:
+            raise ValueError("Island COI values, statuses and membership metadata must align exactly with transient time samples.")
+        frozen_island_samples = []
+        frozen_island_statuses = []
+        for index, sample in enumerate(island_samples):
+            if not isinstance(sample, Mapping):
+                raise TypeError("Each island COI sample must be a mapping.")
+            converted = {}
+            for island_id, raw in sample.items():
+                key, value = str(island_id).strip(), float(raw)
+                if not key or not math.isfinite(value) or value <= 0.0:
+                    raise ValueError(f"Island COI sample {index} contains an invalid identity or non-positive/non-finite value.")
+                converted[key] = value
+            frozen_island_samples.append(MappingProxyType(converted))
+        frozen_island_metadata = []
+        for index, sample in enumerate(island_metadata):
+            if not isinstance(sample, Mapping):
+                raise TypeError("Each island membership sample must be a mapping.")
+            converted = {}
+            for island_id, raw in sample.items():
+                key = str(island_id).strip()
+                if not key or not isinstance(raw, Mapping):
+                    raise ValueError(f"Island membership sample {index} contains an invalid island record.")
+                bus_ids = tuple(str(value).strip() for value in raw.get("bus_ids", ()))
+                source_ids = tuple(str(value).strip() for value in raw.get("source_ids", ()))
+                revision = raw.get("topology_revision")
+                if any(not value for value in (*bus_ids, *source_ids)):
+                    raise ValueError(f"Island membership sample {index} contains an empty bus or source identity.")
+                if isinstance(revision, bool) or not isinstance(revision, int) or revision < 0:
+                    raise ValueError(f"Island membership sample {index} contains an invalid topology revision.")
+                converted[key] = MappingProxyType({
+                    "bus_ids": bus_ids,
+                    "source_ids": source_ids,
+                    "topology_revision": revision,
+                    "source_classification": str(raw.get("source_classification", "")),
+                    "solve_status": str(raw.get("solve_status", "")),
+                })
+            frozen_island_metadata.append(MappingProxyType(converted))
+        for index, sample in enumerate(island_statuses):
+            if not isinstance(sample, Mapping):
+                raise TypeError("Each island COI status sample must be a mapping.")
+            converted = {}
+            for island_id, raw in sample.items():
+                key, value = str(island_id).strip(), str(raw).strip()
+                if not key or not value:
+                    raise ValueError(f"Island COI status sample {index} contains an invalid identity or status.")
+                converted[key] = value
+            frozen_island_statuses.append(MappingProxyType(converted))
+        if not isinstance(self.base_convention, str) or not self.base_convention.strip():
+            raise ValueError("base_convention must be a non-empty string.")
+        if self.frequency_unit != "Hz" or self.speed_deviation_unit != "pu":
+            raise ValueError("Machine frequency read model units must be Hz and pu.")
+        def freeze_positive_values(values: Mapping[str, float], name: str) -> Mapping[str, float]:
+            if not isinstance(values, Mapping):
+                raise TypeError(f"{name} must be a mapping.")
+            frozen = {}
+            for identity, raw in values.items():
+                key = str(identity).strip()
+                if isinstance(raw, bool):
+                    raise TypeError(f"{name}[{key!r}] must be numeric.")
+                number = float(raw)
+                if not key or not math.isfinite(number) or number <= 0.0:
+                    raise ValueError(f"{name} contains an invalid identity or non-positive/non-finite value.")
+                frozen[key] = number
+            return MappingProxyType(frozen)
+        machine_bases = freeze_positive_values(self.machine_base_mva, "machine_base_mva")
+        machine_inertias = freeze_positive_values(self.machine_inertia_constants, "machine_inertia_constants")
         time.setflags(write=False)
         object.__setattr__(self, "time", time)
         object.__setattr__(self, "samples", tuple(frozen_samples))
         object.__setattr__(self, "nominal_frequency_hz", nominal)
         object.__setattr__(self, "unavailable_machines", MappingProxyType(unavailable))
+        object.__setattr__(self, "island_samples", tuple(frozen_island_samples))
+        object.__setattr__(self, "island_statuses", tuple(frozen_island_statuses))
+        object.__setattr__(self, "island_metadata", tuple(frozen_island_metadata))
+        object.__setattr__(self, "base_convention", self.base_convention.strip())
+        object.__setattr__(self, "machine_base_mva", machine_bases)
+        object.__setattr__(self, "machine_inertia_constants", machine_inertias)
 
 
 class TransientStabilityError(RuntimeError):
@@ -338,6 +422,163 @@ class TransientStabilityResult:
             samples.append(MappingProxyType(sample))
         return tuple(samples)
 
+    def _island_coi_samples(
+        self,
+        machine_samples: tuple[Mapping[str, float], ...],
+    ) -> tuple[tuple[Mapping[str, float], ...], tuple[Mapping[str, str], ...], tuple[Mapping[str, Mapping[str, object]], ...], str]:
+        """Derive island COI traces and preserve each sample's topology membership."""
+        values_by_sample: list[Mapping[str, float]] = []
+        statuses_by_sample: list[Mapping[str, str]] = []
+        metadata_by_sample: list[Mapping[str, Mapping[str, object]]] = []
+        if len(self.algebraic_quality) != self.time.size or not self.algebraic_quality:
+            unavailable = tuple(
+                MappingProxyType({}) for _ in range(self.time.size)
+            )
+            reasons = tuple(
+                MappingProxyType({"*": "UNAVAILABLE_NO_ALGEBRAIC_ISLAND_PROVENANCE"})
+                for _ in range(self.time.size)
+            )
+            return unavailable, reasons, tuple(MappingProxyType({}) for _ in range(self.time.size)), "UNAVAILABLE"
+
+        first_study = self.algebraic_quality[0].study_provenance
+        raw_reference_bases = first_study.get("machine_base_mva", {})
+        raw_reference_inertias = first_study.get("machine_inertia_constants", {})
+        if not isinstance(raw_reference_bases, Mapping) or not isinstance(raw_reference_inertias, Mapping):
+            unavailable = tuple(MappingProxyType({}) for _ in range(self.time.size))
+            reasons = tuple(
+                MappingProxyType({"*": "UNAVAILABLE_MALFORMED_MACHINE_BASE_PROVENANCE"})
+                for _ in range(self.time.size)
+            )
+            return unavailable, reasons, tuple(MappingProxyType({}) for _ in range(self.time.size)), "UNAVAILABLE"
+        reference_bases = dict(raw_reference_bases)
+        reference_inertias = dict(raw_reference_inertias)
+        if any(
+            not isinstance(item.study_provenance.get("machine_base_mva", {}), Mapping)
+            or not isinstance(item.study_provenance.get("machine_inertia_constants", {}), Mapping)
+            or dict(item.study_provenance.get("machine_base_mva", {})) != reference_bases
+            or dict(item.study_provenance.get("machine_inertia_constants", {})) != reference_inertias
+            for item in self.algebraic_quality[1:]
+        ):
+            unavailable = tuple(MappingProxyType({}) for _ in range(self.time.size))
+            reasons = tuple(
+                MappingProxyType({"*": "UNAVAILABLE_MACHINE_BASE_PROVENANCE_CHANGED_DURING_STUDY"})
+                for _ in range(self.time.size)
+            )
+            return unavailable, reasons, tuple(MappingProxyType({}) for _ in range(self.time.size)), "UNAVAILABLE"
+
+        any_available = False
+        any_unavailable = False
+        for sample_index, quality in enumerate(self.algebraic_quality):
+            study = quality.study_provenance
+            partition = study.get("island_partition", {})
+            islands = partition.get("islands", ()) if isinstance(partition, Mapping) else ()
+            bases = study.get("machine_base_mva", {})
+            inertias = study.get("machine_inertia_constants", {})
+            sample_values: dict[str, float] = {}
+            sample_statuses: dict[str, str] = {}
+            sample_metadata: dict[str, Mapping[str, object]] = {}
+            if not isinstance(islands, (tuple, list)):
+                islands = ()
+            if not islands:
+                sample_statuses["*"] = "UNAVAILABLE_NO_ISLAND_PARTITION"
+            for island in islands:
+                if not isinstance(island, Mapping):
+                    sample_statuses["*"] = "UNAVAILABLE_INVALID_ISLAND_PARTITION_RECORD"
+                    continue
+                island_id = str(island.get("island_id", "")).strip()
+                if not island_id:
+                    sample_statuses["*"] = "UNAVAILABLE_INVALID_ISLAND_ID"
+                    continue
+                raw_source_ids = island.get("source_ids", ())
+                raw_bus_ids = island.get("bus_ids", ())
+                if not isinstance(raw_bus_ids, (tuple, list)):
+                    sample_statuses[island_id] = "UNAVAILABLE_INVALID_ISLAND_BUS_MEMBERSHIP"
+                    continue
+                if not isinstance(raw_source_ids, (tuple, list)):
+                    sample_statuses[island_id] = "UNAVAILABLE_INVALID_ISLAND_SOURCE_MEMBERSHIP"
+                    continue
+                source_ids = tuple(str(value).strip() for value in raw_source_ids)
+                bus_ids = tuple(str(value).strip() for value in raw_bus_ids)
+                if any(not value for value in (*source_ids, *bus_ids)):
+                    sample_statuses[island_id] = "UNAVAILABLE_INVALID_ISLAND_MEMBERSHIP"
+                    continue
+                raw_revision = island.get("topology_revision", study.get("topology_revision", 0))
+                if isinstance(raw_revision, bool) or not isinstance(raw_revision, int) or raw_revision < 0:
+                    sample_statuses[island_id] = "UNAVAILABLE_INVALID_TOPOLOGY_REVISION"
+                    continue
+                sample_metadata[island_id] = MappingProxyType({
+                    "bus_ids": bus_ids,
+                    "source_ids": source_ids,
+                    "topology_revision": raw_revision,
+                    "source_classification": str(island.get("source_classification", "")),
+                    "solve_status": str(island.get("solve_status", "")),
+                })
+                if not source_ids:
+                    sample_statuses[island_id] = "UNAVAILABLE_NO_CONNECTED_SYNCHRONOUS_MACHINE"
+                    continue
+                if island.get("solve_status") != "ACCEPTED":
+                    sample_statuses[island_id] = "UNAVAILABLE_ISLAND_SOLVE_NOT_ACCEPTED"
+                    continue
+                if not isinstance(bases, Mapping) or not isinstance(inertias, Mapping):
+                    sample_statuses[island_id] = "UNAVAILABLE_MISSING_MACHINE_BASE_PROVENANCE"
+                    continue
+                missing_frequency = tuple(machine_id for machine_id in source_ids if machine_id not in machine_samples[sample_index])
+                if missing_frequency:
+                    sample_statuses[island_id] = "UNAVAILABLE_MISSING_MACHINE_FREQUENCY"
+                    continue
+                missing_base = tuple(machine_id for machine_id in source_ids if machine_id not in bases)
+                if missing_base:
+                    sample_statuses[island_id] = "UNAVAILABLE_MISSING_MACHINE_MVA_BASE"
+                    continue
+                missing_inertia = tuple(machine_id for machine_id in source_ids if machine_id not in inertias)
+                if missing_inertia:
+                    sample_statuses[island_id] = "UNAVAILABLE_MISSING_MACHINE_INERTIA"
+                    continue
+                weights: dict[str, float] = {}
+                invalid = False
+                for machine_id in source_ids:
+                    raw_base, raw_inertia = bases[machine_id], inertias[machine_id]
+                    if isinstance(raw_base, bool) or isinstance(raw_inertia, bool):
+                        invalid = True
+                        break
+                    try:
+                        base, inertia = float(raw_base), float(raw_inertia)
+                    except (TypeError, ValueError, OverflowError):
+                        invalid = True
+                        break
+                    weight = base * inertia
+                    if not math.isfinite(base) or base <= 0.0 or not math.isfinite(inertia) or inertia <= 0.0 or not math.isfinite(weight) or weight <= 0.0:
+                        invalid = True
+                        break
+                    weights[machine_id] = weight
+                if invalid:
+                    sample_statuses[island_id] = "UNAVAILABLE_INVALID_MACHINE_MVA_BASE_OR_INERTIA"
+                    continue
+                total_weight = sum(weights.values())
+                if not math.isfinite(total_weight) or total_weight <= 0.0:
+                    sample_statuses[island_id] = "UNAVAILABLE_ZERO_OR_INVALID_AGGREGATE_INERTIA"
+                    continue
+                coi = sum(
+                    weights[machine_id] * float(machine_samples[sample_index][machine_id])
+                    for machine_id in source_ids
+                ) / total_weight
+                if not math.isfinite(coi) or coi <= 0.0:
+                    sample_statuses[island_id] = "UNAVAILABLE_INVALID_COI_FREQUENCY"
+                    continue
+                sample_values[island_id] = float(coi)
+                sample_statuses[island_id] = "AVAILABLE"
+            if not sample_statuses:
+                sample_statuses["*"] = "UNAVAILABLE_INVALID_ISLAND_PARTITION_RECORD"
+            if any(value == "AVAILABLE" for value in sample_statuses.values()):
+                any_available = True
+            if any(value != "AVAILABLE" for value in sample_statuses.values()):
+                any_unavailable = True
+            values_by_sample.append(MappingProxyType(sample_values))
+            statuses_by_sample.append(MappingProxyType(sample_statuses))
+            metadata_by_sample.append(MappingProxyType(sample_metadata))
+        status = "AVAILABLE" if any_available and not any_unavailable else ("PARTIAL" if any_available else "UNAVAILABLE")
+        return tuple(values_by_sample), tuple(statuses_by_sample), tuple(metadata_by_sample), status
+
     @property
     def machine_frequency_read_model(self) -> MachineFrequencyReadModel:
         """Return rotor-frequency traces without conflating per-machine and COI frequency."""
@@ -397,9 +638,38 @@ class TransientStabilityResult:
             for index in range(self.time.size)
         )
         status = "AVAILABLE" if columns and not unavailable else ("PARTIAL" if columns else "UNAVAILABLE")
+        island_samples, island_statuses, island_metadata, coi_status = self._island_coi_samples(samples)
+        first_quality = self.algebraic_quality[0] if self.algebraic_quality else None
+        first_study = first_quality.study_provenance if first_quality is not None else {}
+        raw_bases = first_study.get("machine_base_mva", {}) if isinstance(first_study, Mapping) else {}
+        raw_inertias = first_study.get("machine_inertia_constants", {}) if isinstance(first_study, Mapping) else {}
+        def safe_positive_mapping(raw: object) -> Mapping[str, float]:
+            if not isinstance(raw, Mapping):
+                return {}
+            valid = {}
+            for identity, value in raw.items():
+                if isinstance(value, bool):
+                    continue
+                try:
+                    number = float(value)
+                except (TypeError, ValueError, OverflowError):
+                    continue
+                key = str(identity).strip()
+                if key and math.isfinite(number) and number > 0.0:
+                    valid[key] = number
+            return valid
         return MachineFrequencyReadModel(
             time=self.time, samples=samples, status=status, nominal_frequency_hz=nominal,
             unavailable_machines=unavailable,
+            coi_status=coi_status,
+            island_samples=island_samples,
+            island_statuses=island_statuses,
+            island_metadata=island_metadata,
+            base_convention="H_i_times_machine_base_mva",
+            frequency_unit="Hz",
+            speed_deviation_unit="pu",
+            machine_base_mva=safe_positive_mapping(raw_bases),
+            machine_inertia_constants=safe_positive_mapping(raw_inertias),
         )
 
     @property

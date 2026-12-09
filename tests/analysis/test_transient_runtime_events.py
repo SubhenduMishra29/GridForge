@@ -140,3 +140,23 @@ def test_non_conflicting_simultaneous_events_remain_deterministic_and_sequential
     assert event_state.breaker_states["CB1"] is False
     assert event_state.breaker_states["CB2"] is False
     assert event_state.topology_revision == 3
+
+
+def test_transient_runtime_provenance_retains_nominal_frequency_and_machine_base():
+    snapshot = DetachedTransientNetworkState(
+        bus_ids=("B1", "B2"),
+        breaker_states={"CB1": True},
+        switch_available_states={"CB1": True},
+        switch_connections={"CB1": ("B1", "B2")},
+        machine_connection_paths={"G1": ("CB1",)},
+        machine_rotor_policies={"G1": "continue_with_zero_electrical_power"},
+        machine_base_mva={"G1": 100.0},
+        nominal_frequency_hz=50.0,
+        topology_revision=3,
+    )
+    event_state = TransientEventState.from_snapshot(snapshot)
+    machine = ClassicalSynchronousMachine("G1", "B1", H=3.0, Xd_prime=0.3, Efd=1.1)
+    runtime = TransientNetworkRuntime(event_state, MultiMachineSystem((machine,)))
+
+    assert runtime.provenance["nominal_frequency_hz"] == 50.0
+    assert runtime.provenance["machine_base_mva"] == {"G1": 100.0}

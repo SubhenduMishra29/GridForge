@@ -211,6 +211,7 @@ class StudyPreparationService:
             attachments_by_equipment.setdefault(record.equipment_id, []).append(record)
         machine_connection_paths: dict[str, tuple[str, ...]] = {}
         machine_rotor_policies: dict[str, str] = {}
+        machine_base_mva: dict[str, float] = {}
         switch_states: dict[str, bool] = {}
         switch_available_states: dict[str, bool] = {}
         switch_connections: dict[str, tuple[str, str]] = {}
@@ -340,6 +341,8 @@ class StudyPreparationService:
 
             machine_connection_paths[machine_id] = tuple(association.connection_path)
             machine_rotor_policies[machine_id] = association.disconnected_rotor_policy
+            if association.machine_base_mva is not None:
+                machine_base_mva[machine_id] = float(association.machine_base_mva)
 
         if prepared_power_flow.bus_ids != self.topology.bus_ids:
             raise ValueError(
@@ -361,6 +364,7 @@ class StudyPreparationService:
             ),
             machine_connection_paths=machine_connection_paths,
             machine_rotor_policies=machine_rotor_policies,
+            machine_base_mva=machine_base_mva,
             switch_states=switch_states,
             switch_available_states=switch_available_states,
             switch_connections=switch_connections,

@@ -49,6 +49,8 @@ class TransientNetworkRuntime:
             "activation_generation": snapshot.activation_generation,
             "source_revision": snapshot.source_revision,
             "topology_revision_at_start": snapshot.topology_revision,
+            "nominal_frequency_hz": snapshot.nominal_frequency_hz,
+            "machine_base_mva": dict(snapshot.machine_base_mva),
             "conductor_thermal_environment": None if self.thermal_environment is None else {
                 "ambient_temperature_c": self.thermal_environment.ambient_temperature_c,
                 "convective_heat_transfer_w_m2_c": self.thermal_environment.convective_heat_transfer_w_m2_c,

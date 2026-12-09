@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 from types import MappingProxyType
 from typing import Any, Mapping
 
@@ -39,6 +40,7 @@ class DynamicMachineModelAssociation:
     metadata: Mapping[str, Any] = MappingProxyType({})
     project_id: str = ""
     activation_generation: int = 0
+    machine_base_mva: float | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.machine_id, str) or not self.machine_id.strip():
@@ -80,6 +82,14 @@ class DynamicMachineModelAssociation:
             )
         object.__setattr__(self, "disconnected_rotor_policy", policy)
         object.__setattr__(self, "mechanical_power", float(self.mechanical_power))
+        machine_base = self.machine_base_mva
+        if machine_base is not None:
+            if isinstance(machine_base, bool):
+                raise TypeError("machine_base_mva must be numeric or None.")
+            machine_base = float(machine_base)
+            if not math.isfinite(machine_base) or machine_base <= 0.0:
+                raise ValueError("machine_base_mva must be positive and finite when supplied.")
+        object.__setattr__(self, "machine_base_mva", machine_base)
         object.__setattr__(self, "metadata", _freeze_metadata_value(self.metadata))
 
     def to_dict(self) -> dict[str, Any]:
@@ -93,6 +103,7 @@ class DynamicMachineModelAssociation:
             "disconnected_rotor_policy": self.disconnected_rotor_policy,
             "model_type": self.model_type,
             "mechanical_power": self.mechanical_power,
+            "machine_base_mva": self.machine_base_mva,
             "parameters": {"H": p.H, "Xd_prime": p.Xd_prime, "D": p.D, "Efd": p.Efd,
                            "initial_delta": p.initial_delta, "initial_omega": p.initial_omega},
             "metadata": dict(self.metadata),
@@ -114,6 +125,7 @@ class DynamicMachineModelAssociation:
             disconnected_rotor_policy=str(data.get("disconnected_rotor_policy", "continue_with_zero_electrical_power")),
             model_type=str(data.get("model_type", "")),
             mechanical_power=float(data.get("mechanical_power", 0.0)),
+            machine_base_mva=data.get("machine_base_mva"),
             parameters=ClassicalMachineParameters(
                 H=float(parameters["H"]), Xd_prime=float(parameters["Xd_prime"]),
                 D=float(parameters.get("D", 0.0)), Efd=float(parameters.get("Efd", 1.0)),

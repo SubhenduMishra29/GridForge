@@ -256,6 +256,8 @@ class TransientEventState:
             equipment_states=dict(self.equipment_states),
             machine_connection_paths=self.snapshot.machine_connection_paths,
             machine_rotor_policies=self.snapshot.machine_rotor_policies,
+            machine_base_mva=self.snapshot.machine_base_mva,
+            nominal_frequency_hz=self.snapshot.nominal_frequency_hz,
             project_id=self.snapshot.project_id,
             activation_generation=self.snapshot.activation_generation,
             source_revision=self.snapshot.source_revision,
