@@ -113,3 +113,44 @@ def test_generator_solver_instances_have_independent_state_and_clocks():
     left.solver.advance_to(target_time=0.2, exchanges=frame())
     assert left.solver.checkpoint()["time"] == pytest.approx(0.2)
     assert right.solver.checkpoint()["time"] == pytest.approx(0.0)
+
+
+def test_default_generator_provider_runs_through_application_orchestrator():
+    from core.application.solver_provider import (
+        MultiPluginSolverOrchestrator,
+        SolverBackend,
+        SolverProviderRegistry,
+    )
+    from plugins.generator_dynamics.solver_provider import (
+        GENERATOR_SOLVER_PROVIDER_ID,
+        register_generator_solver_provider,
+    )
+
+    registry = SolverProviderRegistry()
+    orchestrator = MultiPluginSolverOrchestrator(registry)
+
+    class Application:
+        solver_provider_registry = registry
+        multi_plugin_solver_orchestrator = orchestrator
+
+    harness = Harness()
+    unregister = register_generator_solver_provider(Application())
+    orchestrator.add_solver(
+        instance_id="generator-orchestrated",
+        provider_id=GENERATOR_SOLVER_PROVIDER_ID,
+        backend=SolverBackend.CPU,
+        configuration={
+            "adapter_factory": lambda _config: harness.adapter,
+            "initial_state": [0.0, 1.0],
+            "maximum_step_s": 0.1,
+            "topology_revision": 7,
+            "exchange_frame_binder": harness.bind,
+            "exchange_state_checkpoint": lambda adapter: adapter.bound_frame,
+            "exchange_state_restore": harness.restore_exchange,
+        },
+    )
+    committed = orchestrator.advance_to(0.2)
+    assert committed.time == pytest.approx(0.2)
+    assert committed.exchanges[0].channel == "generator.augmented_dae.state"
+    orchestrator.remove_solver("generator-orchestrated")
+    unregister()
