@@ -79,6 +79,7 @@ def test_transient_result_exposes_disconnection_separately_from_zero_power():
         accepted=True,
         quality_verified=False,
         solver_name="test-fixture",
+        simulation_time=0.0,
         study_provenance={
             "machine_connection_states": {"G-1": False},
             "machine_connection_paths": {"G-1": ("CB-1", "DS-1")},
