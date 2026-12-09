@@ -22,6 +22,16 @@ from .sampled_signal_conditioning_service import (
 )
 
 
+def _freeze(value: Any) -> Any:
+    if isinstance(value, Mapping):
+        return MappingProxyType({key: _freeze(item) for key, item in value.items()})
+    if isinstance(value, (tuple, list)):
+        return tuple(_freeze(item) for item in value)
+    if isinstance(value, (set, frozenset)):
+        return frozenset(_freeze(item) for item in value)
+    return value
+
+
 class WaveformSourceKind(Enum):
     SOLVER = "SOLVER"
     HARDWARE = "HARDWARE"
@@ -97,7 +107,7 @@ class SampledWaveformBatch:
         if self.source_kind is WaveformSourceKind.HARDWARE and not isinstance(self.attestation, MeasurementSampleAttestation):
             raise TypeError("Hardware waveform batches require a trusted MeasurementSampleAttestation.")
         object.__setattr__(self, "samples", samples)
-        object.__setattr__(self, "provenance", MappingProxyType(dict(self.provenance)))
+        object.__setattr__(self, "provenance", _freeze(self.provenance))
 
 
 @dataclass(frozen=True, slots=True)
@@ -114,7 +124,7 @@ class WaveformConditioningResult:
     def __post_init__(self) -> None:
         if not isinstance(self.conditioned, ConditionedSignalResult):
             raise TypeError("conditioned must be ConditionedSignalResult.")
-        object.__setattr__(self, "source_provenance", MappingProxyType(dict(self.source_provenance)))
+        object.__setattr__(self, "source_provenance", _freeze(self.source_provenance))
 
 
 class _WaveformProducerAdapter:
@@ -139,6 +149,8 @@ class _WaveformProducerAdapter:
         channel = self._channel_resolver(batch.channel_id)
         if getattr(channel, "unit", None) != batch.unit:
             raise ValueError("Waveform unit does not match the target MeasurementChannel engineering unit.")
+        if getattr(channel, "timestamp_domain", None) != batch.timestamp_domain:
+            raise ValueError("Waveform timestamp domain does not match the configured MeasurementChannel domain.")
         if getattr(channel, "producer_id", None) != batch.producer_id:
             raise PermissionError("Waveform producer identity does not match the configured MeasurementChannel producer.")
         binding = self._conditioning.binding_for_channel(batch.channel_id)
@@ -210,6 +222,8 @@ class HardwareWaveformProducerAdapter(_WaveformProducerAdapter):
             raise TypeError("HardwareWaveformProducerAdapter requires a HARDWARE waveform batch.")
         channel = self._validate_common(batch)
         attestation = batch.attestation
+        if not batch.acquisition_frame_id:
+            raise PermissionError("Hardware waveform frame requires a stable acquisition_frame_id.")
         if attestation is None:
             raise PermissionError("Hardware waveform frame has no trusted attestation.")
         if self._attestation_verifier is None:
