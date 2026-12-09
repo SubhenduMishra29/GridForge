@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from typing import Callable
 
-from core.application.solver_provider import (
+from .incremental_solver import create_generator_incremental_solver\n\nfrom core.application.solver_provider import (
     SOLVER_PROVIDER_CONTRACT_VERSION,
     MultiPluginSolverOrchestrator,
     SolverBackend,
@@ -22,7 +22,7 @@ from core.application.solver_provider import (
 GENERATOR_SOLVER_PROVIDER_ID = "gridforge.plugin.generator_dynamics.solver"
 GENERATOR_PLUGIN_ID = "gridforge.plugin.generator_dynamics"
 GENERATOR_SOLVER_PROVIDER_VERSION = "0.1.0"
-GENERATOR_SOLVER_BACKENDS = frozenset({SolverBackend.CPU, SolverBackend.GPU})
+GENERATOR_SOLVER_BACKENDS = frozenset({SolverBackend.CPU})
 
 GeneratorSolverFactory = Callable[[SolverBackend], SolverPlugin]
 
