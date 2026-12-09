@@ -14646,3 +14646,7 @@ Verification:
   snapshots while preserving stable identities and the revision-fenced command path.
 - Exported the new update command constants and classes from the Application
   command package for consistent public imports.
+- Added Properties-inspector "Edit selected record" workflow. Existing nodes and
+  segments can be loaded into their typed forms and committed through the new
+  revision-fenced update commands. Stable IDs remain read-only during edits;
+  existing Bus attachment topology references are preserved.
