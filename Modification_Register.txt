@@ -14292,3 +14292,43 @@ PR: Subhendu #1645 / Madhuri mirror #260
   DraftNetwork regressions (including stale Bus fixture and obsolete
   CanvasHitTarget.connection call). No local runtime or GUI experiment is claimed.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Load ZIP solver provider selective integration
+Date: 2026-12-09
+PR: Subhendu #1645 / Madhuri mirror #260
+
+- Selectively ported the immutable load nameplate, ZIP model and demand
+  profile contracts from the preserved load-dynamics-plugin branch. The
+  divergent branch itself remains intact; no wholesale merge of its 772-
+  commit-behind Application/UI changes was performed.
+- Added Application SolverPlugin implementation and provider registration
+  for an independent CPU ZIP demand solver. It consumes the last committed
+  bus-voltage frame and publishes a load-owned P/Q demand envelope with
+  positive-consumption convention and explicit sample/input-frame times.
+- Fail-closed electrical context requires the canonical Bus identity,
+  explicit voltage base matching the load nameplate, exactly three phase
+  identities and positive finite voltage. No current injection is fabricated.
+- Capability is intentionally narrow: balanced three-phase star/delta
+  resistive and lighting ZIP demand only. Motor, converter, furnace, composite,
+  single-phase and other families require their own numerical adapters.
+  GPU/NPU are not advertised for this provider.
+- Added reversible LoadSolverProviderPlugin lifecycle and activated it from
+  main.py through the existing EngineeringPluginHost and the same
+  Application-owned registry/orchestrator as generator and motor providers.
+- Added tests for ZIP voltage/profile evaluation, explicit base/phase rejection,
+  unsupported family/connection rejection, checkpoint/restore, failed-step
+  rollback, retryable lifecycle teardown and common generator/motor/load barrier.
+- Verification: solver-provider PR workflow succeeded on
+  cf5da4143ed73a6623604728ef86675135203085; compileall succeeded and all
+  48 focused provider/orchestration tests passed in 1.83 seconds.
+- The separate startup/DraftNetwork gate remains red on the previously
+  recorded breaker creation-contract and DraftNetwork test defects. These
+  failures are not attributed to the provider workflow and are not changed
+  in this load-provider increment.
+- The historical LoadDynamicsPlugin StudyService adapter is not activated:
+  no canonical host load transient solver/composition exists on this branch.
+  Other load families and physical terminal-current coupling remain open.
+
+======================================================================
