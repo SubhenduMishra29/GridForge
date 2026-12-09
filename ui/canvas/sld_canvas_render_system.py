@@ -14,7 +14,7 @@ from time import perf_counter
 from types import SimpleNamespace
 from typing import Any, Callable
 
-from ui.core.qt import QGraphicsScene, QPointF, QGraphicsItem, QGraphicsRectItem, QGraphicsTextItem, Qt
+from ui.core.qt import QGraphicsScene, QPointF, QGraphicsItem, QGraphicsRectItem, QGraphicsTextItem, QGraphicsLineItem, QGraphicsEllipseItem, QPen, QBrush, QColor, Qt
 from ui.connections.connection_router import ConnectionRouter
 from ui.sld.sld_endpoint_resolver import SLDEndpointResolver
 from ui.sld.sld_equipment_identity import equipment_type_for_semantic
@@ -845,6 +845,10 @@ class SLDCanvasRenderSystem:
 
         desired_ids = {node.node_id for node in committed.nodes}
         desired_ids.update(connection.connection_id for connection in committed.connections)
+        phase_domain_overlay = committed.phase_domain_overlay
+        if phase_domain_overlay is not None:
+            desired_ids.update(f"phase-domain:node:{node.node_id}" for node in phase_domain_overlay.nodes)
+            desired_ids.update(f"phase-domain:connection:{segment.connection_id}" for segment in phase_domain_overlay.segments)
         desired_ids.update(self._annotation_render_id(annotation.block_id) for annotation in committed.annotations)
         desired_ids.update(self._draft_render_id(node.draft_id) for node in draft.nodes)
         desired_ids.update(self._draft_render_id(connection.connection_id) for connection in draft.connections)
@@ -1275,6 +1279,56 @@ class SLDCanvasRenderSystem:
                     connection, "CONNECTION_REALIZATION_FAILED",
                     f"{type(exc).__name__}: {exc}"
                 )
+
+        # Phase-domain conductors are a separate physical overlay. They are
+        # never inserted into the conventional SLD connection collection and
+        # never participate in topology or route inference.
+        if phase_domain_overlay is not None:
+            for segment in phase_domain_overlay.segments:
+                render_id = f"phase-domain:connection:{segment.connection_id}"
+                try:
+                    line = QGraphicsLineItem(
+                        float(segment.source[0]), float(segment.source[1]),
+                        float(segment.target[0]), float(segment.target[1]),
+                    )
+                    pen = QPen(QColor("#167d8d"))
+                    pen.setWidthF(2.2)
+                    pen.setStyle(
+                        Qt.PenStyle.DashLine if segment.in_service
+                        else Qt.PenStyle.DotLine
+                    )
+                    line.setPen(pen)
+                    line.setZValue(self._layer_z(0, self.CONNECTION_Z_VALUE + 0.15))
+                    line.setToolTip(
+                        f"Phase-domain {segment.conductor_role} · {segment.connection_kind} "
+                        f"· Z={segment.impedance_ohm.real:g}+j{segment.impedance_ohm.imag:g} Ω"
+                        + (f" · Source: {segment.source_reference}" if segment.source_reference else "")
+                    )
+                    self._attach_realized_item(line)
+                    self._items[render_id] = (line,)
+                    self._render_signatures[render_id] = repr(segment)
+                except (TypeError, ValueError, RuntimeError) as exc:
+                    self._unsupported_connections[render_id] = f"{type(exc).__name__}: {exc}"
+            for node in phase_domain_overlay.nodes:
+                render_id = f"phase-domain:node:{node.node_id}"
+                try:
+                    marker = QGraphicsEllipseItem(
+                        float(node.x) - 4.0, float(node.y) - 4.0, 8.0, 8.0
+                    )
+                    pen = QPen(QColor("#167d8d"))
+                    pen.setWidthF(1.5)
+                    marker.setPen(pen)
+                    marker.setBrush(QBrush(QColor("#e7f4f5")))
+                    marker.setZValue(self._layer_z(0, self.CONNECTION_Z_VALUE + 0.25))
+                    marker.setToolTip(
+                        f"Phase-domain node · {node.kind} · conductor {node.conductor_role}"
+                        + (" · SLD anchored" if node.anchored else " · presentation layout")
+                    )
+                    self._attach_realized_item(marker)
+                    self._items[render_id] = (marker,)
+                    self._render_signatures[render_id] = repr(node)
+                except (TypeError, ValueError, RuntimeError) as exc:
+                    self._unsupported_connections[render_id] = f"{type(exc).__name__}: {exc}"
 
         for connection in draft.connections:
             render_id = self._draft_render_id(connection.connection_id)
