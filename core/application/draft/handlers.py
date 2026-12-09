@@ -16,6 +16,7 @@ from ..creation_schema import creation_definition_for
 from ..results import ApplicationResult
 from ..services.simple_wire_service import SimpleWireConnectionService
 from .network import DraftConnection, DraftEndpointReference, DraftEquipment, DraftNetwork
+from .connection_preflight import validate_connection_candidate
 from .diagnostics import DraftNetworkValidationError, DraftValidationDiagnostic
 
 
@@ -131,7 +132,9 @@ class DraftCommandHandlers:
         # A failed preflight must not trigger snapshot restoration that replaces
         # otherwise unchanged draft objects and can stale UI projection references.
         network = getattr(context, "network", None)
-        draft.validate_connection_candidate(connection, network=network)
+        findings = validate_connection_candidate(draft, connection, network=network)
+        if findings:
+            raise ValueError(findings[0].message)
         _record_draft_undo(draft, transaction)
         draft.add_connection(connection, network=network)
         return ApplicationResult.success_result(value={"connection_id": connection.connection_id})
