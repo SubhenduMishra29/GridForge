@@ -4471,7 +4471,9 @@ class Application:
         # removed entries, the original order, or the previous pre-commit hook.
         original_registry = command_manager.handler_registry_snapshot()
         original_pre_commit_hook = command_manager.pre_commit_hook
+        original_history_scope_provider = command_manager.history_scope_provider
         try:
+            command_manager.set_history_scope_provider(self._command_history_scope)
             if self._sld_service is not None:
                 for command_type, handler in SLDCommandHandlers(self._sld_service).handlers().items():
                     command_manager.register_handler(command_type, handler)
