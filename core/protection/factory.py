@@ -36,8 +36,26 @@ class ProtectionFactory:
         settings_type = cls._settings_type(implementation)
         if settings_type is None:
             return dict(settings)
+        values = dict(settings)
+        polarization = values.pop("directional_polarization", None)
+        if polarization is not None:
+            if not isinstance(polarization, Mapping):
+                raise ValueError("directional_polarization must be a validated mapping.")
+            if implementation.__name__ != "DirectionalRelay":
+                raise ValueError("directional_polarization is supported only by the ANSI 67 DirectionalRelay.")
+            translated = {
+                "current_phase": polarization.get("current_phase"),
+                "voltage_phase_pair": polarization.get("voltage_phase_pair"),
+                "characteristic": polarization.get("characteristic"),
+                "forward_angle": polarization.get("forward_angle_deg"),
+                "tolerance": polarization.get("operating_tolerance_deg"),
+            }
+            for name, value in translated.items():
+                if name in values and values[name] != value:
+                    raise ValueError(f"Conflicting legacy and schema-2 ANSI 67 setting for {name!r}.")
+                values[name] = value
         try:
-            return settings_type(**dict(settings))
+            return settings_type(**values)
         except TypeError as exc:
             raise ValueError(
                 f"Invalid settings for {implementation.__name__}: {exc}"
