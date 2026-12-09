@@ -80,6 +80,7 @@ class DetachedTransientNetworkState:
     equipment_states: Mapping[str, bool] = MappingProxyType({})
     machine_connection_paths: Mapping[str, tuple[str, ...]] = MappingProxyType({})
     machine_rotor_policies: Mapping[str, str] = MappingProxyType({})
+    machine_base_mva: Mapping[str, float] = MappingProxyType({})
     project_id: str | None = None
     activation_generation: int | None = None
     source_revision: tuple[int, int, int, int] | None = None
@@ -162,12 +163,24 @@ class DetachedTransientNetworkState:
         for machine_id, policy in policies.items():
             if policy != "continue_with_zero_electrical_power":
                 raise ValueError(f"Machine '{machine_id}' has unsupported disconnected rotor policy {policy!r}.")
+        machine_bases: dict[str, float] = {}
+        for machine_id, raw_base in self.machine_base_mva.items():
+            key = str(machine_id).strip()
+            if not key or key not in paths:
+                raise ValueError(f"Machine MVA base references unknown dynamic machine '{key or machine_id}'.")
+            if isinstance(raw_base, bool):
+                raise TypeError(f"Machine '{key}' MVA base must be numeric.")
+            base = float(raw_base)
+            if not np.isfinite(base) or base <= 0.0:
+                raise ValueError(f"Machine '{key}' MVA base must be positive and finite.")
+            machine_bases[key] = base
         object.__setattr__(self, "breaker_states", MappingProxyType(breaker_states))
         object.__setattr__(self, "switch_available_states", MappingProxyType(switch_available_states))
         object.__setattr__(self, "switch_connections", MappingProxyType(switch_connections))
         object.__setattr__(self, "equipment_states", MappingProxyType(equipment_states))
         object.__setattr__(self, "machine_connection_paths", MappingProxyType(paths))
         object.__setattr__(self, "machine_rotor_policies", MappingProxyType(policies))
+        object.__setattr__(self, "machine_base_mva", MappingProxyType(machine_bases))
         if self.project_id is not None and (not isinstance(self.project_id, str) or not self.project_id.strip()):
             raise ValueError("Detached transient project_id must be non-empty when supplied.")
         if self.activation_generation is not None and (
@@ -451,6 +464,7 @@ class PreparedTransientStability:
         source_revision: tuple[int, int, int, int],
         machine_connection_paths: Mapping[str, tuple[str, ...]],
         machine_rotor_policies: Mapping[str, str],
+        machine_base_mva: Mapping[str, float] | None = None,
         switch_states: Mapping[str, bool],
         switch_available_states: Mapping[str, bool],
         switch_connections: Mapping[str, tuple[str, str]],
@@ -613,6 +627,7 @@ class PreparedTransientStability:
             switch_connections=switch_connections,
             machine_connection_paths=machine_connection_paths,
             machine_rotor_policies=machine_rotor_policies,
+            machine_base_mva=machine_base_mva or {},
             project_id=project_id,
             activation_generation=activation_generation,
             source_revision=source_revision,
@@ -869,6 +884,11 @@ class TransientNetworkSolver:
                 "machine_connection_paths": {
                     machine_id: tuple(path)
                     for machine_id, path in self.network_state.machine_connection_paths.items()
+                },
+                "machine_base_mva": dict(self.network_state.machine_base_mva),
+                "machine_inertia_constants": {
+                    machine.machine_id: float(machine.parameters.H)
+                    for machine in self.machine_system.machines
                 },
                 "island_partition": {
                     "schema_version": 1,
