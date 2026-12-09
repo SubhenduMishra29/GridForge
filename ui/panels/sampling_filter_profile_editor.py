@@ -26,9 +26,9 @@ class SamplingFilterProfileEditor(QWidget):
         self._profile_id.setPlaceholderText("Engineer-defined profile identity")
         self._sample_rate = self._number(group, 0.0, 1.0e9, 3)
         self._cutoff = self._number(group, 0.0, 1.0e9, 3)
-        self._taps = self._number(group, 3.0, 9999.0, 0)
-        self._taps.setSingleStep(2.0)
-        self._decimation = self._number(group, 1.0, 4096.0, 0)
+        self._taps = self._number(group, 0.0, 9999.0, 0)
+        self._taps.setSingleStep(1.0)
+        self._decimation = self._number(group, 0.0, 4096.0, 0)
         self._cycles = self._number(group, 0.0, 1000.0, 4)
         self._frequency = self._number(group, 0.0, 10000.0, 4)
         for label, widget in (
@@ -130,8 +130,8 @@ class SamplingFilterProfileEditor(QWidget):
             self._profile_id.clear()
             for control in (self._sample_rate, self._cutoff, self._cycles, self._frequency):
                 control.setValue(0.0)
-            self._taps.setValue(3.0)
-            self._decimation.setValue(1.0)
+            self._taps.setValue(0.0)
+            self._decimation.setValue(0.0)
             self._remove.setEnabled(False)
             self._status.setText("No filter profile is configured. Enter the engineer's acquisition/filter data.")
             return
