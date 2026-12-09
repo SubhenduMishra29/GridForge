@@ -198,8 +198,22 @@ class PhaseDomainConductorPanel(QWidget):
             else "OTHER" if kind is PhaseDomainNodeKind.FAULT_NODE
             else None
         )
+        allowed_roles = (
+            ("EARTH",) if forced_role == "EARTH"
+            else ("OTHER",) if forced_role == "OTHER"
+            else tuple(role for role in self._CONDUCTOR_ROLES if role != "EARTH")
+        )
+        previous_role = self._conductor_role.currentData()
+        self._reset_combo(
+            self._conductor_role,
+            tuple((role, role) for role in allowed_roles),
+        )
         if forced_role is not None:
             index = self._conductor_role.findData(forced_role)
+            if index >= 0:
+                self._conductor_role.setCurrentIndex(index)
+        elif previous_role in allowed_roles:
+            index = self._conductor_role.findData(previous_role)
             if index >= 0:
                 self._conductor_role.setCurrentIndex(index)
         self._conductor_role.setEnabled(forced_role is None)
