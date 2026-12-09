@@ -6,10 +6,12 @@ from types import SimpleNamespace
 import pytest
 
 from core.application.services.insertion_contract import INSERTION_CONTRACTS
+from ui.canvas.canvas_hit import CanvasHitTarget
 from ui.canvas.symbol_preview_item import SymbolPreviewItem
-from ui.core.qt import QApplication, QGraphicsEllipseItem, QGraphicsLineItem, Qt
+from ui.core.qt import QApplication, QGraphicsEllipseItem, QGraphicsLineItem, QPointF, Qt
 from ui.equipment.symbol.symbol_definition import SymbolDefinition
 from ui.tools.electrical_insertion_tool import ElectricalInsertionTool
+from ui.tools.endpoint_identity_adapter import EndpointIdentityAdapter
 
 
 @pytest.fixture(scope="module")
@@ -285,3 +287,119 @@ def test_series_insertion_application_error_retains_preview_for_retry(qapp):
     assert tool._preview_owner in layer.items
     assert messages and "preview retained" in messages[-1]
     assert "terminal mapping rejected" in messages[-1]
+
+def test_pt_cvt_shunt_snap_uses_exact_equipment_terminal_hit(qapp, monkeypatch):
+    class RecordingSnapSystem:
+        tolerance = 9.0
+
+        def __init__(self):
+            self.call = None
+
+        def snap_equipment_terminal(self, position, **kwargs):
+            self.call = (position, kwargs)
+            return SimpleNamespace(position=QPointF(12.0, 18.0))
+
+    snap_system = RecordingSnapSystem()
+    tool = ElectricalInsertionTool(
+        controller=SimpleNamespace(),
+        application=object(),
+        selection_manager=object(),
+        snap_system=snap_system,
+    )
+    endpoint = object()
+    monkeypatch.setattr(
+        EndpointIdentityAdapter,
+        "from_snap_result",
+        staticmethod(lambda _result: endpoint),
+    )
+    hit = CanvasHitTarget.terminal(
+        ("PT-001", "H1"),
+        "equipment_terminal",
+        equipment_id="PT-001",
+        terminal_id="PT-001:H1",
+        terminal_role="H1",
+    )
+    event = SimpleNamespace(
+        scene_position=QPointF(12.0, 18.0),
+        presentation_hit=hit,
+        endpoint_snap_tolerance_scene=4.5,
+    )
+
+    resolved = tool._snap_shunt_endpoint(event)
+
+    assert resolved == (endpoint, (12.0, 18.0))
+    assert snap_system.call[1] == {
+        "equipment_id": "PT-001",
+        "terminal_role": "H1",
+        "terminal_id": "PT-001:H1",
+        "object_tolerance": 4.5,
+    }
+
+
+def test_pt_cvt_shunt_bus_hit_is_constrained_to_the_hit_bus_and_attachment(qapp, monkeypatch):
+    class RecordingSnapSystem:
+        tolerance = 8.0
+
+        def __init__(self):
+            self.call = None
+
+        def snap_bus_attachment(self, position, **kwargs):
+            self.call = (position, kwargs)
+            return SimpleNamespace(position=QPointF(20.0, 30.0))
+
+    snap_system = RecordingSnapSystem()
+    tool = ElectricalInsertionTool(
+        controller=SimpleNamespace(),
+        application=object(),
+        selection_manager=object(),
+        snap_system=snap_system,
+    )
+    endpoint = object()
+    monkeypatch.setattr(
+        EndpointIdentityAdapter,
+        "from_snap_result",
+        staticmethod(lambda _result: endpoint),
+    )
+    hit = SimpleNamespace(
+        kind=SimpleNamespace(value="node"),
+        object_id="BUS-001",
+        attachment_id="ATTACH-02",
+    )
+    event = SimpleNamespace(
+        scene_position=QPointF(20.0, 30.0),
+        presentation_hit=hit,
+        insertion_tolerance_scene=3.0,
+    )
+
+    resolved = tool._snap_shunt_endpoint(event)
+
+    assert resolved == (endpoint, (20.0, 30.0))
+    assert snap_system.call[1] == {
+        "bus_id": "BUS-001",
+        "attachment_id": "ATTACH-02",
+        "object_tolerance": 3.0,
+    }
+
+
+def test_pt_cvt_shunt_release_rejects_changed_endpoint_identity(qapp):
+    messages = []
+    tool = ElectricalInsertionTool(
+        controller=SimpleNamespace(),
+        application=object(),
+        selection_manager=object(),
+        snap_system=object(),
+    )
+    pressed_endpoint = object()
+    released_endpoint = object()
+    tool._pending_shunt_endpoint = (pressed_endpoint, (10.0, 20.0))
+    tool._snap_shunt_endpoint = lambda _event: (released_endpoint, (10.0, 20.0))
+    tool._show_shunt_preview = lambda *_args: None
+    tool._report_feedback = messages.append
+
+    handled = tool._on_shunt_mouse_release(SimpleNamespace())
+
+    assert handled is False
+    assert tool._pending_shunt_endpoint is None
+    assert tool._shunt_endpoint_a is None
+    assert messages and "selection changed before release" in messages[-1]
+
