@@ -156,7 +156,7 @@ class MeasurementGeneration:
         channel.update(value, available=bool(getattr(source, "in_service", True)))
         return value
 
-    def generate_short_circuit_voltage(
+    def generate_short_circuit_voltage_phasor(
         self,
         context: PreparedMeasurementContext,
         source: Any,
@@ -164,8 +164,14 @@ class MeasurementGeneration:
         *,
         network: Any,
         update_channel: bool = True,
-    ) -> float:
-        """Convert solved post-fault sequence Bus voltages through a PT/CVT.
+    ) -> complex:
+        """Convert solved post-fault sequence Bus voltages to a secondary phasor.
+
+        The ordered primary terminal difference is retained as a complex
+        phasor. Unsupported PT phase-displacement conventions fail closed;
+        CVT NORMAL/REVERSED polarity is applied explicitly. The optional
+        live-channel update remains magnitude-only for legacy consumers.
+        
 
         Only explicit phase-to-phase primary arrangements are supported here.
         The sequence solver does not publish a physical neutral-conductor
@@ -287,14 +293,44 @@ class MeasurementGeneration:
             association.primary_b_network_endpoint,
             association.primary_b_conductor_role,
         )
-        primary_voltage_v = abs(primary_a - primary_b)
-        secondary_voltage_v = primary_voltage_v / self._ratio(source, "voltage")
+        secondary_voltage_phasor_v = (
+            (primary_a - primary_b) / self._ratio(source, "voltage")
+        )
+        source_type = str(getattr(source, "element_type", type(source).__name__)).strip().upper()
+        instrument_polarity = "NORMAL"
+        if source_type == "PT":
+            displacement = float(getattr(source, "phase_displacement_deg", 0.0))
+            if not isfinite(displacement):
+                raise UnsupportedMeasurementQuantity(
+                    "PT phase displacement must be finite before phasor conversion."
+                )
+            if abs(displacement) > 1e-9:
+                raise UnsupportedMeasurementQuantity(
+                    "PT phase-displacement compensation is not enabled until its signed nameplate convention is verified."
+                )
+        elif source_type == "CVT":
+            polarity = getattr(source, "polarity", None)
+            instrument_polarity = str(getattr(polarity, "value", polarity)).strip().upper()
+            if instrument_polarity == "REVERSED":
+                secondary_voltage_phasor_v = -secondary_voltage_phasor_v
+            elif instrument_polarity != "NORMAL":
+                raise UnsupportedMeasurementQuantity(
+                    f"Unsupported CVT polarity convention: {instrument_polarity!r}."
+                )
+        if not (
+            isfinite(secondary_voltage_phasor_v.real)
+            and isfinite(secondary_voltage_phasor_v.imag)
+        ):
+            raise UnsupportedMeasurementQuantity(
+                "PT/CVT secondary voltage phasor is non-finite."
+            )
         if update_channel:
+            secondary_voltage_magnitude_v = abs(secondary_voltage_phasor_v)
             unit = str(getattr(channel, "unit", "")).strip().upper()
             if unit == "V":
-                channel_value = secondary_voltage_v
+                channel_value = secondary_voltage_magnitude_v
             elif unit == "KV":
-                channel_value = secondary_voltage_v / 1000.0
+                channel_value = secondary_voltage_magnitude_v / 1000.0
             else:
                 raise UnsupportedMeasurementQuantity(
                     f"PT/CVT voltage channel unit must be V or kV; received {getattr(channel, 'unit', None)!r}."
@@ -302,9 +338,22 @@ class MeasurementGeneration:
             channel.update(
                 channel_value, available=bool(getattr(source, "in_service", True))
             )
-        # Return canonical secondary volts. Detached Protection Study conversion
-        # performs its own configured-unit projection without mutating the live channel.
-        return secondary_voltage_v
+        return secondary_voltage_phasor_v
+
+    def generate_short_circuit_voltage(
+        self,
+        context: PreparedMeasurementContext,
+        source: Any,
+        channel: MeasurementChannel,
+        *,
+        network: Any,
+        update_channel: bool = True,
+    ) -> float:
+        """Return the magnitude of the post-fault PT/CVT secondary voltage."""
+        phasor = self.generate_short_circuit_voltage_phasor(
+            context, source, channel, network=network, update_channel=update_channel
+        )
+        return abs(phasor)
 
     def generate_short_circuit(
         self,
