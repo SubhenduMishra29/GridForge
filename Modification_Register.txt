@@ -13817,7 +13817,7 @@ Implemented:
   the prior exchange frame published; explicit restore is transactional.
 - Exposed registry and orchestrator from Application; exported public contract
   types from core.application.
-- Added five focused regression tests for version/backend validation,
+- Added six focused regression tests for version/backend validation,
   independent instances, synchronization, exchange publication, checkpoint
   restore and failed-step rollback.
 
