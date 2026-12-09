@@ -73,6 +73,9 @@ def register_generator_solver_provider(
         provider_version=GENERATOR_SOLVER_PROVIDER_VERSION,
         contract_version=SOLVER_PROVIDER_CONTRACT_VERSION,
         supported_backends=backends,
+        workloads=frozenset({"dae"}),
+        precisions=frozenset({"float64"}),
+        coupling_modes=frozenset({"partitioned", "co_simulation"}),
     )
 
     def create_solver(backend: SolverBackend) -> SolverPlugin:
