@@ -135,6 +135,7 @@ def test_default_generator_provider_runs_through_application_orchestrator():
 
     harness = Harness()
     unregister = register_generator_solver_provider(Application())
+    orchestrator.bind_initial_exchange_frame(frame(topology_revision=7))
     orchestrator.add_solver(
         instance_id="generator-orchestrated",
         provider_id=GENERATOR_SOLVER_PROVIDER_ID,
