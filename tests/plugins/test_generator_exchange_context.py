@@ -87,3 +87,26 @@ def test_generator_exchange_context_checkpoint_restores_previous_frame():
     assert context.frame is prior
     context.restore(None)
     assert context.frame is None
+
+
+def test_generator_exchange_context_rejects_ambiguous_normalized_identities():
+    with pytest.raises(ValueError, match="unique after normalization"):
+        GeneratorElectricalExchangeContext(
+            machine_bus_ids={"G1": "B1", " G1 ": "B1"},
+            voltage_base_kv_by_bus={"B1": 13.8},
+            current_base_a_by_bus={"B1": 100.0},
+            phase_ids_by_bus={"B1": ("A", "B", "C")},
+            power_base_mva=10.0,
+            frequency_hz=50.0,
+            topology_revision=12,
+        )
+    with pytest.raises(ValueError, match="bus identities"):
+        GeneratorElectricalExchangeContext(
+            machine_bus_ids={"G1": "B1"},
+            voltage_base_kv_by_bus={" B1 ": 13.8, "B1": 13.8},
+            current_base_a_by_bus={"B1": 100.0},
+            phase_ids_by_bus={"B1": ("A", "B", "C")},
+            power_base_mva=10.0,
+            frequency_hz=50.0,
+            topology_revision=12,
+        )
