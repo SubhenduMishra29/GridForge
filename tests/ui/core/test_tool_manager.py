@@ -251,3 +251,82 @@ def test_project_transition_discards_all_suspended_creation(dependencies):
     manager.clear_suspended_creation_states()
 
     assert manager.restore_suspended_creation_for_document("document-a") is False
+
+
+def test_line_and_cable_explicit_wire_gesture_routes_to_branch_replacement(dependencies):
+    class Interaction(Tool):
+        def __init__(self, **kwargs):
+            super().__init__(**kwargs)
+            self.started = None
+            self.pressed = None
+
+        def begin(self, equipment_type, **kwargs):
+            self.started = (equipment_type, kwargs)
+
+        def mouse_press(self, event):
+            self.pressed = event
+            return True
+
+    branch_tool = Interaction()
+    insertion_tool = Interaction()
+    manager = ToolManager(**dependencies)
+    manager.register_tool("branch-replacement", lambda **_: branch_tool)
+    manager.register_tool("electrical-insertion", lambda **_: insertion_tool)
+
+    event = {"presentation_hit": object()}
+    assert manager.begin_equipment_insertion(
+        "line",
+        creation_parameters={"resistance_ohm": 0.1},
+        orientation=90.0,
+        initial_event=event,
+        connection_id="draft-wire-1",
+    )
+    assert branch_tool.started[0] == "line"
+    assert branch_tool.started[1]["connection_id"] == "draft-wire-1"
+    assert branch_tool.pressed == event
+    assert insertion_tool.started is None
+    manager.cancel()
+
+    assert manager.begin_equipment_insertion(
+        "cable",
+        creation_parameters={"length_km": 0.2},
+        connection_id="draft-wire-2",
+    )
+    assert branch_tool.started[0] == "cable"
+    assert branch_tool.started[1]["connection_id"] == "draft-wire-2"
+    manager.cancel()
+
+
+def test_line_and_cable_gesture_without_exact_draft_wire_is_rejected(dependencies):
+    manager = ToolManager(**dependencies)
+    manager.register_tool("branch-replacement", lambda **_: Tool())
+    assert manager.begin_equipment_insertion(
+        "line",
+        creation_parameters={},
+        connection_id=None,
+    ) is False
+
+
+def test_breaker_insertion_does_not_receive_branch_replacement_arguments(dependencies):
+    class Insertion( Tool ):
+        def __init__(self, **kwargs):
+            super().__init__(**kwargs)
+            self.started = None
+
+        def begin(self, equipment_type, **kwargs):
+            self.started = (equipment_type, kwargs)
+
+    branch_tool = Tool()
+    insertion_tool = Insertion()
+    manager = ToolManager(**dependencies)
+    manager.register_tool("branch-replacement", lambda **_: branch_tool)
+    manager.register_tool("electrical-insertion", lambda **_: insertion_tool)
+
+    assert manager.begin_equipment_insertion(
+        "breaker",
+        creation_parameters={},
+    )
+    assert insertion_tool.started[0] == "breaker"
+    assert "connection_id" not in insertion_tool.started[1]
+    assert branch_tool.active is False
+    manager.cancel()
