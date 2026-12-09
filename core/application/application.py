@@ -20,6 +20,7 @@ from core.control.context import ControlExecutionContext
 from core.control.decision import ControlActionType, ControlDecision
 from core.control.engine import ControlEngine
 from core.model import EndpointReference, Terminal
+from core.model.endpoint_reference import EquipmentType
 from core.network import TopologyEndpointReference
 from core.network.topology_snapshot import TopologySnapshot
 from core.network.phase_domain_conductor_network import PhaseDomainConductorNetwork
@@ -70,7 +71,7 @@ from .project import ProjectContext, ProjectSnapshot
 from .project_lifecycle import ProjectLifecycleService
 from .project_transition import ProjectTransitionDecision, ProjectTransitionRequired
 from .recovery import ApplicationRecoveryStatus
-from .read_models import (ConfigurationReviewReadModel, ElementReadModel, MeasurementChannelReadModel, MeasurementChannelConfigurationReadModel, NetworkReadModel, ProtectionReadModel, RelayReadModel, SimpleWireReadModel, InstrumentationWiringReadModel, SignalEndpointResolutionReadModel, PhysicalRelayConfigurationReadModel, ProtectionSettingValueReadModel, ProtectionFunctionConfigurationReadModel, ProtectionMeasurementBindingReadModel, ProtectionTCCCurveReadModel)
+from .read_models import (ConfigurationReviewReadModel, ElementReadModel, MeasurementChannelReadModel, MeasurementChannelConfigurationReadModel, NetworkReadModel, PhaseDomainEndpointCatalog, ProtectionReadModel, RelayReadModel, SimpleWireReadModel, InstrumentationWiringReadModel, SignalEndpointResolutionReadModel, PhysicalRelayConfigurationReadModel, ProtectionSettingValueReadModel, ProtectionFunctionConfigurationReadModel, ProtectionMeasurementBindingReadModel, ProtectionTCCCurveReadModel)
 from .read_service import MeasurementChannelReadService, ProtectionReadService, ReadService, StudyReadService
 from .results import ApplicationResult
 from core.persistence.network_serializer import deserialize_network, serialize_network
@@ -6512,6 +6513,85 @@ class Application:
                 topology_revision=network.topology_revision,
                 nodes=network.phase_domain_nodes,
                 connections=network.phase_domain_connections,
+            )
+
+    def execute_phase_domain_command(
+        self,
+        command: Command,
+        *,
+        project_id: str,
+        activation_generation: int,
+        topology_revision: int,
+    ) -> ApplicationResult:
+        """Execute a phase-domain edit only against the exact previewed graph scope."""
+        allowed = {
+            "connectivity.create_phase_domain_node",
+            "connectivity.remove_phase_domain_node",
+            "connectivity.create_phase_domain_connection",
+            "connectivity.remove_phase_domain_connection",
+        }
+        if not isinstance(command, Command) or command.command_type not in allowed:
+            raise TypeError("Only canonical phase-domain conductor commands are accepted.")
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ValueError("project_id must be a non-empty string.")
+        if isinstance(activation_generation, bool) or not isinstance(activation_generation, int) or activation_generation < 1:
+            raise ValueError("activation_generation must be a positive integer.")
+        if isinstance(topology_revision, bool) or not isinstance(topology_revision, int) or topology_revision < 0:
+            raise ValueError("topology_revision must be a non-negative integer.")
+        with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            context = lifecycle.context
+            network = lifecycle.network
+            if not lifecycle.has_project or lifecycle.state != "ACTIVE" or context is None or network is None:
+                raise RuntimeError("Phase-domain edits require an active project.")
+            if (
+                context.project_id != project_id.strip()
+                or lifecycle.activation_generation != activation_generation
+                or network.topology_revision != topology_revision
+            ):
+                raise RuntimeError("Phase-domain edit rejected: project activation or topology revision changed after preview.")
+            return self.execute(command)
+
+    def read_phase_domain_endpoint_catalog(self) -> PhaseDomainEndpointCatalog:
+        """Return canonical terminal and Bus choices for phase-domain authoring.
+
+        The catalog is a detached snapshot scoped to the active project and
+        topology revision. It exposes identities only, never live Core
+        equipment or Terminal objects.
+        """
+        lifecycle = self.project_lifecycle
+        if not lifecycle.has_project or lifecycle.state != "ACTIVE":
+            raise RuntimeError("Phase-domain endpoint choices require an active project.")
+        with self._execution_lock:
+            context = lifecycle.context
+            network = lifecycle.network
+            if context is None or network is None:
+                raise RuntimeError("The active project Network is unavailable.")
+            collections = (
+                "batteries", "breakers", "cables", "capacitors",
+                "capacitive_voltage_transformers", "current_transformers",
+                "disconnectors", "fuses", "generators", "grids", "lines",
+                "loads", "motors", "potential_transformers", "reactors",
+                "relays", "shunts", "solar", "switches",
+                "synchronous_machines", "transformers", "rtds", "thermocouples",
+            )
+            terminal_references = []
+            for collection_name in collections:
+                for element in getattr(network, collection_name, ()):
+                    equipment_type = EquipmentType(str(element.element_type).strip().lower())
+                    for terminal in tuple(getattr(element, "terminals", ())):
+                        endpoint = EndpointReference.terminal(
+                            equipment_type=equipment_type,
+                            equipment_id=element.id,
+                            terminal_role=terminal.role,
+                        )
+                        terminal_references.append(TopologyEndpointReference.from_terminal(endpoint))
+            return PhaseDomainEndpointCatalog(
+                project_id=context.project_id,
+                activation_generation=lifecycle.activation_generation,
+                topology_revision=network.topology_revision,
+                terminal_references=tuple(terminal_references),
+                bus_ids=tuple(bus.id for bus in network.buses),
             )
 
     def read_element(self, element_type: str, object_id: str) -> ElementReadModel:

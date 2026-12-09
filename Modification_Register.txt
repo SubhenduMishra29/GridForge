@@ -14505,3 +14505,35 @@ Verification:
 - Source fetch-back and diff review only. No tests, imports, Qt runtime,
   application startup, GUI interaction, persistence round-trip or CI were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Phase-domain authoring endpoint catalog and revision fence
+Date: 2026-12-09
+Issue: #937
+Branch: feat/issue-937-phase-domain-endpoint-catalog-20261209
+
+Correction:
+- Added immutable PhaseDomainEndpointCatalog read data with active project,
+  activation generation, topology revision, canonical terminal references and
+  canonical Bus identities. Terminal choices are built from actual registered
+  Core equipment terminals, not labels or inferred SLD positions.
+- Added Application.read_phase_domain_endpoint_catalog() for engineer-facing
+  endpoint selection without exposing live equipment or Terminal objects.
+- Added Application.execute_phase_domain_command(), which validates the exact
+  project, activation generation and topology revision under the Application
+  execution lock before delegating to the normal command/transaction/event path.
+- Updated the editor session to expose the endpoint catalog and route create
+  and remove operations through the revision-fenced Application boundary.
+
+Remaining:
+- UI creation forms must consume this catalog for equipment-terminal and Bus
+  selection, collect explicit conductor role/identity and impedance, and
+  expose grounding construction and validation diagnostics.
+- SLD projection and save/reopen workflow evidence remain outstanding.
+- Issue #937 remains OPEN.
+
+Verification:
+- Remote source fetch-back and diff review only. No tests, imports, runtime,
+  Qt GUI, persistence round-trip or CI were run.
+======================================================================

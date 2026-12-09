@@ -47,8 +47,8 @@ class PhaseDomainConductorEditorSession:
     )
 
     def __init__(self, application: Any) -> None:
-        if application is None or not callable(getattr(application, "execute", None)):
-            raise TypeError("application must expose the Application.execute command boundary.")
+        if application is None or not callable(getattr(application, "execute_phase_domain_command", None)):
+            raise TypeError("application must expose the revision-fenced phase-domain command boundary.")
         if not callable(getattr(application, "read_phase_domain_conductor_graph", None)):
             raise TypeError("application must expose read_phase_domain_conductor_graph().")
         supports = getattr(application, "supports", None)
@@ -63,6 +63,9 @@ class PhaseDomainConductorEditorSession:
 
     def snapshot(self) -> PhaseDomainConductorNetwork:
         return self._application.read_phase_domain_conductor_graph()
+
+    def endpoint_catalog(self) -> Any:
+        return self._application.read_phase_domain_endpoint_catalog()
 
     def select_node(self, node_id: str | None) -> PhaseDomainEditorSelection:
         if node_id is not None and node_id not in {node.node_id for node in self.snapshot().nodes}:
@@ -105,8 +108,13 @@ class PhaseDomainConductorEditorSession:
     def commit_node(self, node: PhaseDomainConductorNode) -> Any:
         if not isinstance(node, PhaseDomainConductorNode):
             raise TypeError("node must be a PhaseDomainConductorNode.")
-        self.preview_node(node)
-        result = self._application.execute(CreatePhaseDomainNodeCommand(node=node))
+        candidate = self.preview_node(node)
+        result = self._application.execute_phase_domain_command(
+            CreatePhaseDomainNodeCommand(node=node),
+            project_id=candidate.project_id,
+            activation_generation=candidate.activation_generation,
+            topology_revision=candidate.topology_revision,
+        )
         if result.success:
             self._selection = PhaseDomainEditorSelection(node_id=node.node_id)
         return result
@@ -114,8 +122,13 @@ class PhaseDomainConductorEditorSession:
     def commit_connection(self, connection: PhaseDomainConnection) -> Any:
         if not isinstance(connection, PhaseDomainConnection):
             raise TypeError("connection must be a PhaseDomainConnection.")
-        self.preview_connection(connection)
-        result = self._application.execute(CreatePhaseDomainConnectionCommand(connection=connection))
+        candidate = self.preview_connection(connection)
+        result = self._application.execute_phase_domain_command(
+            CreatePhaseDomainConnectionCommand(connection=connection),
+            project_id=candidate.project_id,
+            activation_generation=candidate.activation_generation,
+            topology_revision=candidate.topology_revision,
+        )
         if result.success:
             self._selection = PhaseDomainEditorSelection(connection_id=connection.connection_id)
         return result
@@ -128,15 +141,23 @@ class PhaseDomainConductorEditorSession:
             if edge is None:
                 self._selection = PhaseDomainEditorSelection()
                 raise KeyError(f"Phase-domain segment no longer exists: {selection.connection_id}")
-            result = self._application.execute(
-                RemovePhaseDomainConnectionCommand(connection_id=edge.connection_id, connection=edge)
+            result = self._application.execute_phase_domain_command(
+                RemovePhaseDomainConnectionCommand(connection_id=edge.connection_id, connection=edge),
+                project_id=graph.project_id,
+                activation_generation=graph.activation_generation,
+                topology_revision=graph.topology_revision,
             )
         elif selection.node_id is not None:
             node = next((item for item in graph.nodes if item.node_id == selection.node_id), None)
             if node is None:
                 self._selection = PhaseDomainEditorSelection()
                 raise KeyError(f"Phase-domain node no longer exists: {selection.node_id}")
-            result = self._application.execute(RemovePhaseDomainNodeCommand(node_id=node.node_id, node=node))
+            result = self._application.execute_phase_domain_command(
+                RemovePhaseDomainNodeCommand(node_id=node.node_id, node=node),
+                project_id=graph.project_id,
+                activation_generation=graph.activation_generation,
+                topology_revision=graph.topology_revision,
+            )
         else:
             raise RuntimeError("Select a phase-domain node or segment before removing it.")
         if result.success:
