@@ -172,11 +172,14 @@ class _WaveformProducerAdapter:
         binding = self._conditioning.binding_for_channel(batch.channel_id)
         expected_rate = binding["profile"].sampling_frequency_hz
         if len(batch.samples) > 1:
-            interval = batch.samples[1].timestamp_s - batch.samples[0].timestamp_s
             expected = 1.0 / expected_rate
             tolerance = max(1.0e-9, expected * 1.0e-5)
-            if abs(interval - expected) > tolerance:
-                raise ValueError("Waveform sample interval does not match the configured input sampling frequency.")
+            for index, (left, right) in enumerate(zip(batch.samples, batch.samples[1:])):
+                interval = right.timestamp_s - left.timestamp_s
+                if abs(interval - expected) > tolerance:
+                    raise ValueError(
+                        f"Waveform sample interval at index {index} does not match the configured input sampling frequency."
+                    )
         return channel
 
     def _condition(self, batch: SampledWaveformBatch) -> WaveformConditioningResult:
@@ -278,8 +281,8 @@ class HardwareWaveformProducerAdapter(_WaveformProducerAdapter):
             if previous is not None:
                 if attestation.sample_sequence <= previous[0]:
                     raise PermissionError("Hardware waveform frame sequence must increase monotonically.")
-                if attestation.timestamp < previous[1]:
-                    raise PermissionError("Hardware waveform frame timestamp cannot move backwards.")
+                if attestation.timestamp <= previous[1]:
+                    raise PermissionError("Hardware waveform frame timestamp must increase monotonically.")
             result = self._condition(batch)
             self._last_frame_by_channel[key] = (attestation.sample_sequence, attestation.timestamp)
             return result
