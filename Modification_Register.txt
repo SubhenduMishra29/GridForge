@@ -14444,3 +14444,34 @@ Branch: fix/ui-wire-tool-application-preflight-20261209
 - Preview remains read-only; the immutable Application command remains mutation authority and repeats validation at commit.
 - Verification boundary: source-level implementation and GitHub readback only; tests, imports, runtime, GUI and CI were not run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Phase-domain conductor editor session foundation
+Date: 2026-12-09
+Issue: #937
+Branch: feat/issue-937-phase-domain-editor-session-20261209
+
+Correction:
+- Added an Application-owned read query returning an immutable, active-project-
+  scoped PhaseDomainConductorNetwork snapshot. No live Core Network object is
+  exposed to the UI.
+- Added a transient SLD editor-session adapter for node/segment selection,
+  non-mutating graph candidate previews, typed create commands and snapshot-
+  guarded remove commands. All committed edits use Application.execute().
+- Candidate graph validation reuses the canonical immutable Core graph
+  contract. Final equipment/Bus ownership and topology checks remain in the
+  Core Network command handler; previews do not replace those checks.
+- Editor selection and candidate previews are transient and are not persisted.
+
+Remaining:
+- This is the first authoring-session tranche, not completion of #937.
+- A Qt inspector/tool surface, terminal/phase/conductor selectors, impedance
+  and grounding property editors, diagnostics display, explicit SLD projection
+  of physical paths, and save/reopen workflow documentation remain outstanding.
+- Issue #937 remains OPEN.
+
+Verification:
+- Source changes and remote fetch-back/diff review only. No tests, imports,
+  runtime, Qt GUI, persistence round-trip or CI were run.
+======================================================================
