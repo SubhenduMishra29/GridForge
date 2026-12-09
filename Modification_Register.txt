@@ -13794,3 +13794,41 @@ Issue: #957 (second implementation tranche)
 - Static source review only; tests, imports, CI, numerical transient studies,
   persistence round-trip and runtime execution were not run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Versioned Solver Provider Contract and Application Orchestrator
+Date: 2026-12-09
+Branch: feature/versioned-solver-provider-orchestrator-2026-12-09
+
+Implemented:
+- Added versioned Solver Provider Contract 1.0 with semantic-version validation,
+  provider/plugin identities, and explicit CPU/GPU/NPU backend capabilities.
+- Added Application-owned SolverProviderRegistry. Providers register factories;
+  independent solver instances are created and validated against the contract.
+- Added MultiPluginSolverOrchestrator with independent plugin solver instances,
+  common synchronization barriers, electrical exchange frames, and atomic
+  publication only after every solver reaches the requested barrier.
+- Each plugin retains its own numerical method and opaque state. Application
+  does not import accelerator libraries or implement generator, motor or load
+  physics.
+- Added composition checkpoints containing plugin checkpoint payloads and the
+  committed exchange frame. Failed barriers restore plugin instances and leave
+  the prior exchange frame published; explicit restore is transactional.
+- Exposed registry and orchestrator from Application; exported public contract
+  types from core.application.
+- Added five focused regression tests for version/backend validation,
+  independent instances, synchronization, exchange publication, checkpoint
+  restore and failed-step rollback.
+
+Architecture boundary:
+- Core remains authoritative for engineering truth and topology.
+- Generator, motor, load and third-party plugins own their physics and solver
+  implementations.
+- Application owns provider lifecycle and cross-plugin orchestration only.
+
+Verification:
+- Source changes fetched back and statically reviewed.
+- Tests, imports, type checks, CI and numerical plugin execution have not been
+  run in this environment. Do not mark runtime acceptance complete.
+======================================================================
