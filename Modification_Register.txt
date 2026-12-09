@@ -13692,7 +13692,7 @@ Focused regression tests added:
 
 Verification:
 - Source and tests committed to an isolated branch based on current Subhendu main.
-- First dedicated CI attempt reached the focused job but test collection stopped before importing project code because the job omitted the `libegl1` runtime dependency required by the shared `tests/conftest.py` Qt import. The job now installs `libegl1`; rerun pending. No test result is claimed yet.
+- First dedicated CI attempt reached the focused job but test collection stopped before importing project code because the job omitted the `libegl1` runtime dependency required by the shared `tests/conftest.py` Qt import; the job now installs `libegl1`. The next run executed the tests and exposed fixture issues: the Core Transformer requires explicit neutral-grounding impedance for grounded-wye, the current Motor constructor fails on an unrelated missing helper, and the equipment-type mismatch fixture initially referenced a different identity. Tests now use explicit `0j` grounding, a valid Core Bus fixture, and matching equipment identity. Rerun pending; no passing result is claimed yet.
 - No changes to #839, PR #1628, or any existing PR/branch.
 - No winding model, transformer Core fields, Network topology, or MeasurementChannel authority was changed.
 ======================================================================
