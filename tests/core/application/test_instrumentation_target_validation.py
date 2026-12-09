@@ -91,7 +91,7 @@ def test_target_validation_rejects_missing_equipment():
 
 
 def test_target_validation_rejects_equipment_type_mismatch():
-    collection = _collection(equipment_type="motor")
+    collection = _collection(equipment_id="transformer-01", equipment_type="motor")
 
     with pytest.raises(ValueError, match="expects monitored equipment type 'MOTOR', found 'TRANSFORMER'"):
         validate_instrumentation_targets(collection, _network(_transformer()))
