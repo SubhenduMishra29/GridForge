@@ -60,12 +60,14 @@ class GeneratorIncrementalSolverPlugin:
     Configuration requires:
       adapter_factory(configuration) -> object exposing step(state, time, dt)
       initial_state: finite augmented state vector
-      exchange_frame_binder(adapter, frame)
-      exchange_state_checkpoint(adapter) and exchange_state_restore(adapter, token)
+      either exchange_context exposing bind/checkpoint/restore, or the three
+      explicit exchange_frame_binder / exchange_state_checkpoint /
+      exchange_state_restore callbacks.
 
-    The last two callbacks make frame binding transactional. They are
-    deliberately explicit: this adapter never guesses bus/terminal mapping,
-    bases, phase identity, or current sign convention.
+    The exchange context validates bus identity, bases, phase identity,
+    frequency, topology revision and current sign convention. The host network
+    stage closure reads its committed frame; this adapter never guesses or
+    converts electrical identities and bases.
     """
 
     def __init__(self, backend: SolverBackend = SolverBackend.CPU) -> None:
