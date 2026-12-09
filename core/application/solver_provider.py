@@ -352,8 +352,9 @@ class SolverAdvanceResult:
     exchanges: tuple[ElectricalExchange, ...] = ()
 
     def __post_init__(self) -> None:
-        if not isfinite(self.time):
-            raise ValueError("Solver advance result time must be finite.")
+        if isinstance(self.time, bool) or not isinstance(self.time, (int, float)) or not isfinite(float(self.time)):
+            raise ValueError("Solver advance result time must be finite numeric data.")
+        object.__setattr__(self, "time", float(self.time))
         object.__setattr__(self, "exchanges", tuple(self.exchanges))
 
 
@@ -365,6 +366,15 @@ class SolverCheckpoint:
     provider_id: str
     time: float
     payload: Any
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.instance_id, str) or not self.instance_id.strip():
+            raise ValueError("checkpoint instance_id must be non-empty.")
+        if not isinstance(self.provider_id, str) or not self.provider_id.strip():
+            raise ValueError("checkpoint provider_id must be non-empty.")
+        if isinstance(self.time, bool) or not isinstance(self.time, (int, float)) or not isfinite(float(self.time)):
+            raise ValueError("checkpoint time must be finite numeric data.")
+        object.__setattr__(self, "time", float(self.time))
 
 
 @runtime_checkable
@@ -391,6 +401,17 @@ class SolverCompositionCheckpoint:
 
     frame: ElectricalExchangeFrame
     solvers: tuple[SolverCheckpoint, ...]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.frame, ElectricalExchangeFrame):
+            raise TypeError("composition checkpoint frame must be ElectricalExchangeFrame.")
+        items = tuple(self.solvers)
+        if any(not isinstance(item, SolverCheckpoint) for item in items):
+            raise TypeError("composition checkpoint entries must be SolverCheckpoint values.")
+        identities = tuple(item.instance_id for item in items)
+        if len(identities) != len(set(identities)):
+            raise ValueError("composition checkpoint contains duplicate solver identities.")
+        object.__setattr__(self, "solvers", items)
 
 
 @dataclass(frozen=True, slots=True)
@@ -527,6 +548,8 @@ class SolverProviderRegistry:
             registration = self._registrations.get(provider_id)
         if registration is None:
             raise SolverProviderRegistrationError(f"Unknown solver provider {provider_id!r}.")
+        if not registration.descriptor.available:
+            raise SolverProviderRegistrationError(f"Solver provider {provider_id!r} is declared unavailable.")
         if backend not in registration.descriptor.supported_backends:
             raise SolverProviderRegistrationError(
                 f"Provider {provider_id!r} does not support backend {backend.value!r}."
