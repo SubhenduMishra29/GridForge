@@ -6,6 +6,7 @@ supplies its canonical transient solver and validated project adapter factory.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any, ClassVar
 
 from core.plugin_sdk import (
@@ -14,7 +15,7 @@ from core.plugin_sdk import (
     HostPluginContext,
     PluginDescriptor,
 )
-from .solver_provider import register_generator_solver_provider
+from .solver_provider import create_generator_incremental_solver, register_generator_solver_provider
 
 
 PLUGIN_DESCRIPTOR = PluginDescriptor(
@@ -41,7 +42,14 @@ class GeneratorSolverProviderPlugin(GridForgePlugin):
     def plugin_id(self) -> str:
         return PLUGIN_DESCRIPTOR.plugin_id
 
-    def __init__(self) -> None:
+    def __init__(
+        self,
+        *,
+        solver_factory: Callable[[Any], Any] = create_generator_incremental_solver,
+    ) -> None:
+        if not callable(solver_factory):
+            raise TypeError("solver_factory must be callable")
+        self._solver_factory = solver_factory
         self._unregister: Any | None = None
 
     def initialize(self, context: HostPluginContext) -> None:
@@ -50,7 +58,9 @@ class GeneratorSolverProviderPlugin(GridForgePlugin):
         application = getattr(context, "application", None)
         if application is None:
             raise TypeError("Generator solver provider requires the canonical Application")
-        unregister = register_generator_solver_provider(application)
+        unregister = register_generator_solver_provider(
+            application, solver_factory=self._solver_factory
+        )
         if not callable(unregister):
             raise TypeError("generator solver provider registration must return a callable teardown")
         self._unregister = unregister
