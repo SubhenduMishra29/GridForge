@@ -55,6 +55,9 @@ def register_motor_solver_provider(
         provider_version=MOTOR_SOLVER_PROVIDER_VERSION,
         contract_version=SOLVER_PROVIDER_CONTRACT_VERSION,
         supported_backends=(SolverBackend.CPU,),
+        workloads=frozenset({"ode"}),
+        precisions=frozenset({"float64"}),
+        coupling_modes=frozenset({"partitioned"}),
     )
 
     def create_solver(backend: SolverBackend) -> SolverPlugin:
