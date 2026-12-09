@@ -647,13 +647,48 @@ class MultiPluginSolverOrchestrator:
                 instance_id, descriptor, selected_backend, solver, self._frame.time
             )
 
+    def bind_initial_exchange_frame(self, frame: ElectricalExchangeFrame) -> None:
+        """Bind a detached study/network snapshot before solver instances are created."""
+        if not isinstance(frame, ElectricalExchangeFrame):
+            raise TypeError("frame must be an ElectricalExchangeFrame.")
+        with self._lock:
+            if self._instances or self._frame.epoch != 0 or self._frame.time != 0.0:
+                raise SolverProviderError("Initial exchange frame can only be bound before solver activation.")
+            self._frame = frame
+
     def remove_solver(self, instance_id: str) -> None:
         with self._lock:
-            if instance_id not in self._instances:
+            instance = self._instances.get(instance_id)
+            if instance is None:
                 raise SolverProviderRegistrationError(f"Unknown solver instance {instance_id!r}.")
+            close = getattr(instance.solver, "close", None)
+            if callable(close):
+                close()
             del self._instances[instance_id]
             retained = tuple(item for item in self._frame.exchanges if item.source_instance_id != instance_id)
-            self._frame = ElectricalExchangeFrame(self._frame.epoch + 1, self._frame.time, retained)
+            self._frame = self._frame.with_updates(epoch=self._frame.epoch + 1, exchanges=retained)
+    
+    def close(self) -> None:
+        """Close all plugin solver instances and clear the composition when successful."""
+        with self._lock:
+            errors: list[tuple[str, Exception]] = []
+            closed: list[str] = []
+            for instance_id in sorted(self._instances, reverse=True):
+                solver = self._instances[instance_id].solver
+                close = getattr(solver, "close", None)
+                if callable(close):
+                    try:
+                        close()
+                    except Exception as error:
+                        errors.append((instance_id, error))
+                        continue
+                closed.append(instance_id)
+            for instance_id in closed:
+                del self._instances[instance_id]
+            if errors:
+                detail = ", ".join(instance_id for instance_id, _ in errors)
+                raise SolverProviderError(f"Solver shutdown failed for: {detail}.") from errors[0][1]
+            self._frame = ElectricalExchangeFrame(epoch=0, time=0.0)
 
     def checkpoint(self) -> SolverCompositionCheckpoint:
         with self._lock:
@@ -732,10 +767,19 @@ class MultiPluginSolverOrchestrator:
         target_time: float,
         *,
         network_solver: Callable[[ElectricalExchangeFrame], Mapping[str, complex]] | None = None,
+        topology_revision: int | None = None,
     ) -> ElectricalExchangeFrame:
         if isinstance(target_time, bool) or not isinstance(target_time, (int, float)) or not isfinite(float(target_time)):
             raise ValueError("target_time must be finite.")
+        if topology_revision is not None and (
+            isinstance(topology_revision, bool) or not isinstance(topology_revision, int) or topology_revision < 0
+        ):
+            raise ValueError("topology_revision must be a non-negative integer when supplied.")
         with self._lock:
+            if topology_revision is not None and self._frame.topology_revision is not None and topology_revision != self._frame.topology_revision:
+                raise SolverSynchronizationError(
+                    "Electrical topology revision changed; plugin terminal bindings must be rebuilt before advancing."
+                )
             if target_time <= self._frame.time:
                 raise ValueError("target_time must be greater than the committed simulation time.")
             if not self._instances:
