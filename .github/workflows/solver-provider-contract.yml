@@ -15,11 +15,14 @@ on:
       - "plugins/generator_dynamics/exchange_context.py"
       - "plugins/motor_dynamics/solver_provider.py"
       - "plugins/motor_dynamics/plugin.py"
+      - "plugins/load_dynamics/**"
+      - "main.py"
       - "tests/application/test_solver_provider_orchestration.py"
       - "tests/plugins/test_generator_solver_provider_registration.py"
       - "tests/plugins/test_generator_incremental_solver.py"
       - "tests/plugins/test_generator_exchange_context.py"
       - "tests/plugins/test_motor_solver_provider_registration.py"
+      - "tests/plugins/test_load_solver_provider_registration.py"
 
 jobs:
   solver-provider-contract:
@@ -35,7 +38,7 @@ jobs:
       - name: Install GridForge development dependencies
         run: python -m pip install --upgrade pip && python -m pip install -e ".[dev]"
       - name: Verify Python source syntax
-        run: python -m compileall -q core/application plugins/generator_dynamics plugins/motor_dynamics
+        run: python -m compileall -q core/application plugins/generator_dynamics plugins/motor_dynamics plugins/load_dynamics
       - name: Run solver provider contract and plugin registration tests
         run: >-
           python -m pytest -q
@@ -44,3 +47,4 @@ jobs:
           tests/plugins/test_generator_incremental_solver.py
           tests/plugins/test_generator_exchange_context.py
           tests/plugins/test_motor_solver_provider_registration.py
+          tests/plugins/test_load_solver_provider_registration.py
