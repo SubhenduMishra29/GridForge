@@ -380,15 +380,24 @@ class WireTool(ToolBase):
         if self._preflight_document_id is not None and self._preflight_document_id != document_id:
             raise ApplicationError("The active SLD document changed during wire preview. Cancel and restart the wire.")
         self._preflight_document_id = document_id
-        result = preflight(
-            document_id=document_id,
-            source=self._as_draft_endpoint(endpoint_from),
-            target=self._as_draft_endpoint(endpoint_to),
-            expected_snapshot_id=self._preflight_snapshot_id,
-            expected_revision=self._preflight_revision,
-            connection_kind="simple_wire",
-            layer_id=self._wire_layer_id or "default",
-        )
+        try:
+            result = preflight(
+                document_id=document_id,
+                source=self._as_draft_endpoint(endpoint_from),
+                target=self._as_draft_endpoint(endpoint_to),
+                expected_snapshot_id=self._preflight_snapshot_id,
+                expected_revision=self._preflight_revision,
+                connection_kind="simple_wire",
+                layer_id=self._wire_layer_id or "default",
+            )
+        except (ApplicationError, TypeError, ValueError, RuntimeError) as exc:
+            from types import SimpleNamespace
+            return SimpleNamespace(
+                accepted=False,
+                reason=str(getattr(exc, "message", "") or exc).strip() or "Application rejected the draft connection preflight.",
+                draft_snapshot_id="",
+                draft_revision=-1,
+            )
         if self._preflight_snapshot_id is None and result.draft_snapshot_id:
             self._preflight_snapshot_id = result.draft_snapshot_id
             self._preflight_revision = result.draft_revision
