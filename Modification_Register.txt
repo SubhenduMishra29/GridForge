@@ -13642,3 +13642,42 @@ Boundaries:
 
 ======================================================================
 
+
+
+GridForge V2 — Project instrumentation target validation
+Date: 2026-12-09
+Repository: madhuri196mishra-cpu/GridForge
+Base: Subhendu main `cf2b0d75395b6b5181719db40a795b1d685df8ed`
+Branch: reconcile/instrumentation-target-validation-2026-12-09
+
+Scope:
+- Preserve physical measurement source/interface and project installation value objects as a distinct instrumentation inventory.
+- Validate every installation against the canonical Core Network identity resolver.
+- Reject missing monitored equipment and equipment-type mismatches.
+- Validate transformer winding associations only against the current Core Transformer's explicit two-winding HV/LV model.
+- Reject arbitrary/tertiary winding identities because current Core has no general winding registry.
+- Require an explicit winding connection; when a phase is declared, require an explicit phase-role inventory and membership.
+- Keep instrumentation associations separate from electrical terminals and topology.
+
+Corrections from the #1628 draft validator:
+- Removed the unsupported `Transformer.winding(winding_id)` call; that method is absent from current main.
+- Removed silent acceptance of phase-bound targets when phase-role data is missing.
+- Added strict HV/LV identity handling and fail-closed behavior for unsupported winding identities.
+- Use the concrete Core `Network` and its `get_by_identity` contract rather than an untyped network duck type.
+
+Focused regression tests added:
+- Missing equipment.
+- Equipment type mismatch and matching equipment acceptance.
+- Winding target attached to non-transformer equipment.
+- Unsupported/noncanonical winding identities.
+- Installation point/interface winding identity mismatch.
+- Missing explicit winding connection.
+- Missing phase-role inventory.
+- Phase-role mismatch and valid HV/phase association.
+
+Verification:
+- Source and tests committed to an isolated branch based on current Subhendu main.
+- CI has not yet run; local test execution is not available through the GitHub connector.
+- No changes to #839, PR #1628, or any existing PR/branch.
+- No winding model, transformer Core fields, Network topology, or MeasurementChannel authority was changed.
+======================================================================
