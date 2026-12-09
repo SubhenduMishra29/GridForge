@@ -13848,3 +13848,11 @@ Issue: #961 (COI implementation tranche)
   snapshot and exposed by TransientNetworkRuntime.provenance. This is required
   for the existing per-machine frequency conversion to return AVAILABLE
   rather than UNAVAILABLE due to a missing nominal-frequency input.
+
+- Extended the immutable COI read model with per-sample island membership:
+  deterministic island ID, bus IDs, connected dynamic-machine source IDs,
+  source classification, solve status and detached topology revision. This
+  keeps post-switching island identity and event-boundary provenance aligned
+  with each frequency sample; nested membership records are frozen.
+- Malformed bus/source membership and invalid topology revisions now produce
+  explicit unavailable statuses rather than leaking malformed metadata.
