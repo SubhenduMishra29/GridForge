@@ -353,3 +353,84 @@ def test_network_solver_failure_rolls_back_plugin_state_and_exchange_frame():
     assert orchestrator.exchange_frame == previous
     assert created[0].time == 0.0
     assert created[0].steps == 0
+
+
+def test_solver_request_resolution_instantiates_selected_provider_variant():
+    registry = _registry(lambda backend: FakeSolver(backend))
+    orchestrator = MultiPluginSolverOrchestrator(registry)
+
+    resolution = orchestrator.add_solver_for_request(
+        instance_id="generator-auto",
+        request=SolverRequest(
+            plugin_id="generator",
+            workload="dae",
+            requested_backend="auto",
+            backend_preference=(SolverBackend.CPU,),
+        ),
+    )
+
+    assert resolution.provider_id == "vendor.generator"
+    assert resolution.selected_backend is SolverBackend.CPU
+    assert orchestrator.instance_ids == ("generator-auto",)
+
+
+def test_topology_revision_change_fails_closed_before_plugin_advancement():
+    created = []
+    registry = _registry(lambda backend: created.append(FakeSolver(backend)) or created[-1])
+    orchestrator = MultiPluginSolverOrchestrator(registry)
+    orchestrator.bind_initial_exchange_frame(
+        ElectricalExchangeFrame(epoch=0, time=0.0, topology_revision=12)
+    )
+    orchestrator.add_solver(
+        instance_id="generator-1",
+        provider_id="vendor.generator",
+        backend=SolverBackend.CPU,
+    )
+
+    with pytest.raises(SolverSynchronizationError, match="topology revision changed"):
+        orchestrator.advance_to(0.1, topology_revision=13)
+
+    assert created[0].steps == 0
+    assert orchestrator.exchange_frame.topology_revision == 12
+
+
+def test_solver_removal_and_composition_close_preserve_or_release_lifecycle():
+    class ClosableSolver(FakeSolver):
+        def __init__(self, backend):
+            super().__init__(backend)
+            self.closed = False
+
+        def close(self):
+            self.closed = True
+
+    created = []
+    registry = _registry(lambda backend: created.append(ClosableSolver(backend)) or created[-1])
+    orchestrator = MultiPluginSolverOrchestrator(registry)
+    orchestrator.bind_initial_exchange_frame(
+        ElectricalExchangeFrame(
+            epoch=0,
+            time=0.0,
+            bus_voltages_pu={"BUS-1": 1 + 0j},
+            topology_revision=4,
+        )
+    )
+    orchestrator.add_solver(
+        instance_id="generator-1",
+        provider_id="vendor.generator",
+        backend=SolverBackend.CPU,
+    )
+    orchestrator.remove_solver("generator-1")
+
+    assert created[0].closed is True
+    assert orchestrator.exchange_frame.bus_voltages_pu["BUS-1"] == 1 + 0j
+    assert orchestrator.exchange_frame.topology_revision == 4
+
+    orchestrator.add_solver(
+        instance_id="generator-2",
+        provider_id="vendor.generator",
+        backend=SolverBackend.CPU,
+    )
+    orchestrator.close()
+    assert created[1].closed is True
+    assert orchestrator.instance_ids == ()
+    assert orchestrator.exchange_frame.time == 0.0
