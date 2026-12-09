@@ -12,6 +12,7 @@ from plugins.motor_dynamics.solver_provider import (
 
 from core.application.solver_provider import (
     ElectricalExchange,
+    ElectricalExchangeFrame,
     MultiPluginSolverOrchestrator,
     SolverAdvanceResult,
     SolverBackend,
@@ -21,6 +22,12 @@ from core.application.solver_provider import (
 from plugins.generator_dynamics.solver_provider import (
     GENERATOR_SOLVER_PROVIDER_ID,
     register_generator_solver_provider,
+)
+
+from plugins.load_dynamics.catalog import LoadConnection, LoadFamily, LoadNameplate, ZIPLoadModel
+from plugins.load_dynamics.solver_provider import (
+    LOAD_SOLVER_PROVIDER_ID,
+    register_load_solver_provider,
 )
 
 
@@ -194,8 +201,17 @@ def test_generator_provider_plugin_duplicate_registration_rolls_back_cleanly():
 
 
 
-def test_generator_and_motor_providers_share_one_application_barrier_independently():
+def test_generator_motor_and_load_providers_share_one_application_barrier_independently():
     application = FakeApplication()
+    application.multi_plugin_solver_orchestrator.bind_initial_exchange_frame(
+        ElectricalExchangeFrame(
+            epoch=0,
+            time=0.0,
+            bus_voltages_pu={"BUS-LOAD": 1.0 + 0.0j},
+            voltage_base_kv_by_bus={"BUS-LOAD": 11.0},
+            phase_ids_by_bus={"BUS-LOAD": ("A", "B", "C")},
+        )
+    )
     generator_unhook = register_generator_solver_provider(
         application,
         solver_factory=lambda backend: FakeGeneratorSolver(backend),
@@ -204,6 +220,7 @@ def test_generator_and_motor_providers_share_one_application_barrier_independent
         application,
         solver_factory=lambda backend: FakeMotorSolver(backend),
     )
+    load_unhook = register_load_solver_provider(application)
 
     application.multi_plugin_solver_orchestrator.add_solver(
         instance_id="generator-unit-1",
@@ -215,18 +232,42 @@ def test_generator_and_motor_providers_share_one_application_barrier_independent
         provider_id=MOTOR_SOLVER_PROVIDER_ID,
         backend=SolverBackend.CPU,
     )
+    application.multi_plugin_solver_orchestrator.add_solver(
+        instance_id="load-unit-1",
+        provider_id=LOAD_SOLVER_PROVIDER_ID,
+        backend=SolverBackend.CPU,
+        configuration={
+            "load_id": "LOAD-1",
+            "bus_id": "BUS-LOAD",
+            "nameplate": LoadNameplate(
+                family=LoadFamily.RESISTIVE,
+                rated_active_power_kw=50.0,
+                rated_voltage_kv=11.0,
+                connection=LoadConnection.THREE_PHASE_STAR,
+                rated_power_factor=1.0,
+            ),
+            "zip_model": ZIPLoadModel(
+                active_z=0.0, active_i=0.0, active_p=1.0,
+                reactive_z=0.0, reactive_i=0.0, reactive_p=1.0,
+            ),
+            "reactive_power_sign": "none",
+        },
+    )
 
     frame = application.multi_plugin_solver_orchestrator.advance_to(0.01)
     assert frame.time == 0.01
     assert {item.source_instance_id for item in frame.exchanges} == {
         "generator-unit-1",
         "motor-unit-1",
+        "load-unit-1",
     }
     assert {
         item.channel for item in frame.exchanges
-    } == {"generator-state", "motor-current"}
+    } == {"generator-state", "motor-current", "load.zip_demand"}
 
     application.multi_plugin_solver_orchestrator.remove_solver("generator-unit-1")
     application.multi_plugin_solver_orchestrator.remove_solver("motor-unit-1")
+    application.multi_plugin_solver_orchestrator.remove_solver("load-unit-1")
     generator_unhook()
     motor_unhook()
+    load_unhook()
