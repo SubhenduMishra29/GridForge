@@ -13837,3 +13837,8 @@ Issue: #961 (COI implementation tranche)
 - Static source review only; tests, imports, CI, save/reopen, transient numerical
   studies and runtime event-boundary acceptance were not run.
 ======================================================================
+
+- The immutable read model exposes frequency/speed units, machine MVA bases,
+  inertia constants, island COI values, per-island statuses and the explicit
+  H_i*S_i base convention. Base/inertia provenance changes during one study
+  fail closed instead of silently changing COI weights.
