@@ -830,129 +830,21 @@ class TransientNetworkSolver:
                 f"buses={tuple(reduced_bus_ids)}, topology_revision={self.network_state.topology_revision}."
             )
 
-        voltages = np.zeros(len(reduced_bus_ids), dtype=np.complex128)
-        island_solve_records: list[dict[str, object]] = []
-        aggregate_condition = 1.0
-        aggregate_absolute_residual = 0.0
-        aggregate_normalized_residual = 0.0
-        overall_status = "ACCEPTED"
-        diagnostics: list[str] = []
-        status_priority = {
-            "ACCEPTED": 0,
-            "RESIDUAL_REJECTED": 1,
-            "ILL_CONDITIONED": 2,
-            "NON_FINITE": 3,
-            "SINGULAR": 4,
-        }
-
-        for island in island_partition:
-            indices = np.asarray(island["indices"], dtype=int)
-            island_record = {
-                key: value for key, value in island.items() if key != "indices"
-            }
-            if not island["supported_dynamic_source_present"]:
-                island_record.update({
-                    "solve_status": "ZERO_VOLTAGE_POLICY_APPLIED",
-                    "accepted": True,
-                    "condition_number": None,
-                    "absolute_residual_norm": None,
-                    "normalized_residual": None,
-                    "diagnostics": (),
-                })
-                island_solve_records.append(island_record)
-                continue
-
-            local_matrix = matrix[np.ix_(indices, indices)]
-            local_source = source[indices]
-            island_status = "ACCEPTED"
-            island_diagnostics: list[str] = []
-            local_condition: float | None = None
-            local_absolute_residual: float | None = None
-            local_normalized_residual: float | None = None
-            local_voltages: np.ndarray | None = None
-
-            try:
-                local_condition = float(np.linalg.cond(local_matrix, p=np.inf))
-            except np.linalg.LinAlgError as exc:
-                island_status = "SINGULAR"
-                island_diagnostics.append(f"Condition estimation failed: {exc}")
-
-            if island_status == "ACCEPTED" and (
-                local_condition is None or not np.isfinite(local_condition)
-            ):
-                island_status = "SINGULAR"
-                local_condition = float("inf")
-                island_diagnostics.append(
-                    "The island algebraic matrix is singular (infinite condition estimate)."
-                )
-
-            if island_status == "ACCEPTED":
-                try:
-                    local_voltages = np.linalg.solve(local_matrix, local_source)
-                except np.linalg.LinAlgError as exc:
-                    island_status = "SINGULAR"
-                    local_condition = float("inf") if local_condition is None else local_condition
-                    island_diagnostics.append(f"Direct island solve failed: {exc}")
-
-            if island_status == "ACCEPTED" and local_voltages is not None:
-                if not np.all(np.isfinite(local_voltages.real)) or not np.all(np.isfinite(local_voltages.imag)):
-                    island_status = "NON_FINITE"
-                    island_diagnostics.append("Island solve returned non-finite bus voltages.")
-                else:
-                    local_residual = local_matrix @ local_voltages - local_source
-                    local_absolute_residual = float(np.linalg.norm(local_residual, ord=np.inf))
-                    matrix_norm = float(np.linalg.norm(local_matrix, ord=np.inf))
-                    voltage_norm = float(np.linalg.norm(local_voltages, ord=np.inf))
-                    source_norm = float(np.linalg.norm(local_source, ord=np.inf))
-                    scale = matrix_norm * voltage_norm + source_norm
-                    local_normalized_residual = (
-                        local_absolute_residual / scale if scale > 0.0
-                        else (0.0 if local_absolute_residual == 0.0 else float("inf"))
-                    )
-                    if not np.isfinite(local_absolute_residual) or not np.isfinite(local_normalized_residual):
-                        island_status = "NON_FINITE"
-                        local_absolute_residual = None
-                        local_normalized_residual = None
-                        island_diagnostics.append("Island residual evaluation produced non-finite values.")
-                    else:
-                        if local_condition is not None and local_condition > self.condition_limit:
-                            island_status = "ILL_CONDITIONED"
-                            island_diagnostics.append(
-                                f"Island condition estimate {local_condition:.6g} exceeds limit {self.condition_limit:.6g}."
-                            )
-                        if local_normalized_residual > self.residual_tolerance:
-                            if island_status == "ACCEPTED":
-                                island_status = "RESIDUAL_REJECTED"
-                            island_diagnostics.append(
-                                f"Island normalized backward error {local_normalized_residual:.6g} exceeds tolerance {self.residual_tolerance:.6g}."
-                            )
-                        voltages[indices] = local_voltages
-
-            if local_condition is not None:
-                if np.isinf(local_condition):
-                    aggregate_condition = float("inf")
-                elif np.isfinite(aggregate_condition):
-                    aggregate_condition = max(aggregate_condition, local_condition)
-            if local_absolute_residual is not None:
-                aggregate_absolute_residual = max(aggregate_absolute_residual, local_absolute_residual)
-            if local_normalized_residual is not None and np.isfinite(local_normalized_residual):
-                aggregate_normalized_residual = max(aggregate_normalized_residual, local_normalized_residual)
-            if status_priority[island_status] > status_priority[overall_status]:
-                overall_status = island_status
-
-            for message in island_diagnostics:
-                diagnostics.append(
-                    f"{island['island_id']} buses={island['bus_ids']}: {message}"
-                )
-            island_record.update({
-                "solve_status": island_status,
-                "accepted": island_status == "ACCEPTED",
-                "condition_number": local_condition,
-                "absolute_residual_norm": local_absolute_residual,
-                "normalized_residual": local_normalized_residual,
-                "diagnostics": tuple(island_diagnostics),
-            })
-            island_solve_records.append(island_record)
+        (
+            voltages,
+            island_solve_records,
+            overall_status,
+            aggregate_condition,
+            aggregate_absolute_residual,
+            aggregate_normalized_residual,
+            diagnostics,
+        ) = self._solve_island_blocks(
+            matrix,
+            source,
+            island_partition,
+            residual_tolerance=self.residual_tolerance,
+            condition_limit=self.condition_limit,
+        )
 
         context = {
             "topology_revision": self.network_state.topology_revision,
@@ -1007,6 +899,155 @@ class TransientNetworkSolver:
                 bus_id: complex(voltages[bus_to_index[bus_id]]) for bus_id in passive.bus_ids
             }),
             **context,
+        )
+
+    @staticmethod
+    def _solve_island_blocks(
+        matrix: np.ndarray,
+        source: np.ndarray,
+        island_partition: tuple[dict[str, object], ...],
+        *,
+        residual_tolerance: float,
+        condition_limit: float,
+    ) -> tuple[
+        np.ndarray,
+        tuple[dict[str, object], ...],
+        str,
+        float,
+        float,
+        float,
+        tuple[str, ...],
+    ]:
+        """Solve each supported-source island independently and retain local quality."""
+        voltages = np.zeros(len(source), dtype=np.complex128)
+        solve_records: list[dict[str, object]] = []
+        aggregate_condition = 1.0
+        aggregate_absolute_residual = 0.0
+        aggregate_normalized_residual = 0.0
+        overall_status = "ACCEPTED"
+        diagnostics: list[str] = []
+        status_priority = {
+            "ACCEPTED": 0,
+            "RESIDUAL_REJECTED": 1,
+            "ILL_CONDITIONED": 2,
+            "NON_FINITE": 3,
+            "SINGULAR": 4,
+        }
+
+        for island in island_partition:
+            indices = np.asarray(island["indices"], dtype=int)
+            record = {key: value for key, value in island.items() if key != "indices"}
+            if not island["supported_dynamic_source_present"]:
+                record.update({
+                    "solve_status": "ZERO_VOLTAGE_POLICY_APPLIED",
+                    "accepted": True,
+                    "condition_number": None,
+                    "absolute_residual_norm": None,
+                    "normalized_residual": None,
+                    "diagnostics": (),
+                })
+                solve_records.append(record)
+                continue
+
+            local_matrix = matrix[np.ix_(indices, indices)]
+            local_source = source[indices]
+            island_status = "ACCEPTED"
+            island_diagnostics: list[str] = []
+            local_condition: float | None = None
+            local_absolute_residual: float | None = None
+            local_normalized_residual: float | None = None
+            local_voltages: np.ndarray | None = None
+
+            try:
+                local_condition = float(np.linalg.cond(local_matrix, p=np.inf))
+            except np.linalg.LinAlgError as exc:
+                island_status = "SINGULAR"
+                local_condition = float("inf")
+                island_diagnostics.append(f"Condition estimation failed: {exc}")
+
+            if island_status == "ACCEPTED" and (
+                local_condition is None or not np.isfinite(local_condition)
+            ):
+                island_status = "SINGULAR"
+                local_condition = float("inf")
+                island_diagnostics.append(
+                    "The island algebraic matrix is singular (infinite condition estimate)."
+                )
+
+            if island_status == "ACCEPTED":
+                try:
+                    local_voltages = np.linalg.solve(local_matrix, local_source)
+                except np.linalg.LinAlgError as exc:
+                    island_status = "SINGULAR"
+                    local_condition = float("inf")
+                    island_diagnostics.append(f"Direct island solve failed: {exc}")
+
+            if island_status == "ACCEPTED" and local_voltages is not None:
+                if not np.all(np.isfinite(local_voltages.real)) or not np.all(np.isfinite(local_voltages.imag)):
+                    island_status = "NON_FINITE"
+                    island_diagnostics.append("Island solve returned non-finite bus voltages.")
+                else:
+                    local_residual = local_matrix @ local_voltages - local_source
+                    local_absolute_residual = float(np.linalg.norm(local_residual, ord=np.inf))
+                    matrix_norm = float(np.linalg.norm(local_matrix, ord=np.inf))
+                    voltage_norm = float(np.linalg.norm(local_voltages, ord=np.inf))
+                    source_norm = float(np.linalg.norm(local_source, ord=np.inf))
+                    scale = matrix_norm * voltage_norm + source_norm
+                    local_normalized_residual = (
+                        local_absolute_residual / scale if scale > 0.0
+                        else (0.0 if local_absolute_residual == 0.0 else float("inf"))
+                    )
+                    if not np.isfinite(local_absolute_residual) or not np.isfinite(local_normalized_residual):
+                        island_status = "NON_FINITE"
+                        local_absolute_residual = None
+                        local_normalized_residual = None
+                        island_diagnostics.append("Island residual evaluation produced non-finite values.")
+                    else:
+                        if local_condition is not None and local_condition > condition_limit:
+                            island_status = "ILL_CONDITIONED"
+                            island_diagnostics.append(
+                                f"Island condition estimate {local_condition:.6g} exceeds limit {condition_limit:.6g}."
+                            )
+                        if local_normalized_residual > residual_tolerance:
+                            if island_status == "ACCEPTED":
+                                island_status = "RESIDUAL_REJECTED"
+                            island_diagnostics.append(
+                                f"Island normalized backward error {local_normalized_residual:.6g} exceeds tolerance {residual_tolerance:.6g}."
+                            )
+                        voltages[indices] = local_voltages
+
+            if local_condition is not None:
+                if np.isinf(local_condition):
+                    aggregate_condition = float("inf")
+                elif np.isfinite(aggregate_condition):
+                    aggregate_condition = max(aggregate_condition, local_condition)
+            if local_absolute_residual is not None:
+                aggregate_absolute_residual = max(aggregate_absolute_residual, local_absolute_residual)
+            if local_normalized_residual is not None and np.isfinite(local_normalized_residual):
+                aggregate_normalized_residual = max(aggregate_normalized_residual, local_normalized_residual)
+            if status_priority[island_status] > status_priority[overall_status]:
+                overall_status = island_status
+
+            for message in island_diagnostics:
+                diagnostics.append(f"{island['island_id']} buses={island['bus_ids']}: {message}")
+            record.update({
+                "solve_status": island_status,
+                "accepted": island_status == "ACCEPTED",
+                "condition_number": local_condition,
+                "absolute_residual_norm": local_absolute_residual,
+                "normalized_residual": local_normalized_residual,
+                "diagnostics": tuple(island_diagnostics),
+            })
+            solve_records.append(record)
+
+        return (
+            voltages,
+            tuple(solve_records),
+            overall_status,
+            aggregate_condition,
+            aggregate_absolute_residual,
+            aggregate_normalized_residual,
+            tuple(diagnostics),
         )
 
     @staticmethod
