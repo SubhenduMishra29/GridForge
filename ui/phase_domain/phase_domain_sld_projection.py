@@ -63,23 +63,12 @@ class PhaseDomainSLDProjection:
         if not isinstance(sld_nodes, (tuple, list)) or any(not isinstance(n, SLDNode) for n in sld_nodes):
             raise TypeError("sld_nodes must contain SLDNode records.")
         equipment_nodes: dict[str, list[SLDNode]] = {}
-        bus_positions: dict[str, tuple[float, float]] = {}
-        bus_node_counts: dict[str, int] = {}
         for item in sld_nodes:
             point = (float(item.x), float(item.y))
             if not all(math.isfinite(v) for v in point):
                 continue
             if item.equipment_id:
                 equipment_nodes.setdefault(item.equipment_id, []).append(item)
-            properties = item.properties if isinstance(item.properties, Mapping) else {}
-            bus_id = properties.get("bus_id")
-            if isinstance(bus_id, str) and bus_id.strip():
-                bus_node_counts[bus_id] = bus_node_counts.get(bus_id, 0) + 1
-                bus_positions.setdefault(bus_id, point)
-        bus_positions = {
-            bus_id: point for bus_id, point in bus_positions.items()
-            if bus_node_counts.get(bus_id) == 1
-        }
 
         projected: dict[str, PhaseDomainCanvasNode] = {}
         diagnostics: list[str] = []
@@ -105,8 +94,11 @@ class PhaseDomainSLDProjection:
                     )
             elif reference is not None and reference.is_bus:
                 bus_id = reference.bus_reference.object_id
-                anchor = bus_positions.get(bus_id)
-                if anchor is None and bus_node_counts.get(bus_id, 0) > 1:
+                candidates = equipment_nodes.get(bus_id, ())
+                if len(candidates) == 1:
+                    anchor_node = candidates[0]
+                    anchor = (float(anchor_node.x), float(anchor_node.y))
+                elif len(candidates) > 1:
                     diagnostics.append(
                         f"Phase-domain node {node.node_id}: Bus {bus_id!r} maps to multiple SLD symbols; Bus anchor is ambiguous."
                     )
