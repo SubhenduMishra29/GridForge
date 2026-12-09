@@ -46,6 +46,10 @@ class MachineFrequencyReadModel:
     island_samples: tuple[Mapping[str, float], ...] = ()
     island_statuses: tuple[Mapping[str, str], ...] = ()
     base_convention: str = "H_i_times_machine_base_mva"
+    frequency_unit: str = "Hz"
+    speed_deviation_unit: str = "pu"
+    machine_base_mva: Mapping[str, float] = field(default_factory=dict)
+    machine_inertia_constants: Mapping[str, float] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         time = np.asarray(self.time, dtype=float).copy()
@@ -113,6 +117,23 @@ class MachineFrequencyReadModel:
             frozen_island_statuses.append(MappingProxyType(converted))
         if not isinstance(self.base_convention, str) or not self.base_convention.strip():
             raise ValueError("base_convention must be a non-empty string.")
+        if self.frequency_unit != "Hz" or self.speed_deviation_unit != "pu":
+            raise ValueError("Machine frequency read model units must be Hz and pu.")
+        def freeze_positive_values(values: Mapping[str, float], name: str) -> Mapping[str, float]:
+            if not isinstance(values, Mapping):
+                raise TypeError(f"{name} must be a mapping.")
+            frozen = {}
+            for identity, raw in values.items():
+                key = str(identity).strip()
+                if isinstance(raw, bool):
+                    raise TypeError(f"{name}[{key!r}] must be numeric.")
+                number = float(raw)
+                if not key or not math.isfinite(number) or number <= 0.0:
+                    raise ValueError(f"{name} contains an invalid identity or non-positive/non-finite value.")
+                frozen[key] = number
+            return MappingProxyType(frozen)
+        machine_bases = freeze_positive_values(self.machine_base_mva, "machine_base_mva")
+        machine_inertias = freeze_positive_values(self.machine_inertia_constants, "machine_inertia_constants")
         time.setflags(write=False)
         object.__setattr__(self, "time", time)
         object.__setattr__(self, "samples", tuple(frozen_samples))
@@ -121,6 +142,8 @@ class MachineFrequencyReadModel:
         object.__setattr__(self, "island_samples", tuple(frozen_island_samples))
         object.__setattr__(self, "island_statuses", tuple(frozen_island_statuses))
         object.__setattr__(self, "base_convention", self.base_convention.strip())
+        object.__setattr__(self, "machine_base_mva", machine_bases)
+        object.__setattr__(self, "machine_inertia_constants", machine_inertias)
 
 
 class TransientStabilityError(RuntimeError):
@@ -535,6 +558,10 @@ class TransientStabilityResult:
         )
         status = "AVAILABLE" if columns and not unavailable else ("PARTIAL" if columns else "UNAVAILABLE")
         island_samples, island_statuses, coi_status = self._island_coi_samples(samples)
+        first_quality = self.algebraic_quality[0] if self.algebraic_quality else None
+        first_study = first_quality.study_provenance if first_quality is not None else {}
+        raw_bases = first_study.get("machine_base_mva", {}) if isinstance(first_study, Mapping) else {}
+        raw_inertias = first_study.get("machine_inertia_constants", {}) if isinstance(first_study, Mapping) else {}
         return MachineFrequencyReadModel(
             time=self.time, samples=samples, status=status, nominal_frequency_hz=nominal,
             unavailable_machines=unavailable,
@@ -542,6 +569,10 @@ class TransientStabilityResult:
             island_samples=island_samples,
             island_statuses=island_statuses,
             base_convention="H_i_times_machine_base_mva",
+            frequency_unit="Hz",
+            speed_deviation_unit="pu",
+            machine_base_mva=raw_bases if isinstance(raw_bases, Mapping) else {},
+            machine_inertia_constants=raw_inertias if isinstance(raw_inertias, Mapping) else {},
         )
 
     @property
