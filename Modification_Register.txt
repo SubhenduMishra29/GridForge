@@ -14284,8 +14284,9 @@ PR: Subhendu #1645 / Madhuri mirror #260
   equipment records, then selectively connect StudyService lifecycle without
   importing the divergent generator package wholesale.
 - Verification: solver-provider PR workflow succeeded on
-  d7ba6f27d060950a32afa9cc79c1d915a565b8ff; compileall succeeded and all
-  40 focused provider/orchestration/lifecycle tests passed in 1.92 seconds.
+  82a50911586727e20f7e64d2bc79eeb7d7acb8ce; compileall succeeded and all
+  41 focused provider/orchestration/lifecycle tests passed in 1.82 seconds,
+  including mixed generator/motor provider instances at one common barrier.
   The separate startup workflow remains red on existing unrelated defects:
   breaker creation-contract disposition for `phase_domain_pole_states`, and
   DraftNetwork regressions (including stale Bus fixture and obsolete
