@@ -4514,6 +4514,10 @@ class Application:
                 command_manager.set_pre_commit_hook(original_pre_commit_hook)
             except BaseException as exc:
                 rollback_errors.append(("pre-commit hook", exc))
+            try:
+                command_manager.set_history_scope_provider(original_history_scope_provider)
+            except BaseException as exc:
+                rollback_errors.append(("history scope provider", exc))
             if rollback_errors:
                 failed_parts = ", ".join(part for part, _ in rollback_errors)
                 details = "; ".join(
