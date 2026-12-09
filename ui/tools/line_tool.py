@@ -3,13 +3,13 @@
 # GridForge V2 — Line Placement Tool
 # Author: Subhendu Mishra
 # ============================================================
-"""Position-first Line placement through the canonical draft lifecycle."""
+"""Place a modeled Transmission Line branch asset through the canonical draft lifecycle."""
 
 from .model_placement_tool import ModelPlacementTool
 
 
 class LineTool(ModelPlacementTool):
-    """Thin specialization of the canonical position-first placement tool."""
+    """Thin specialization for the modeled Transmission Line asset."""
 
     TOOL_ID = "line"
     MODEL_NAME = "Line"

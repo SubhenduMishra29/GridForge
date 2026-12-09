@@ -3,13 +3,13 @@
 # GridForge V2 — Cable Placement Tool
 # Author: Subhendu Mishra
 # ============================================================
-"""Position-first Cable placement through the canonical draft lifecycle."""
+"""Place a modeled Power Cable branch asset through the canonical draft lifecycle."""
 
 from .model_placement_tool import ModelPlacementTool
 
 
 class CableTool(ModelPlacementTool):
-    """Thin specialization of the canonical position-first placement tool."""
+    """Thin specialization for the modeled Power Cable asset."""
 
     TOOL_ID = "cable"
     MODEL_NAME = "Cable"

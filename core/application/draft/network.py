@@ -261,7 +261,7 @@ class DraftEquipment:
 
 @dataclass(frozen=True, slots=True)
 class DraftConnection:
-    """One immutable connection whose endpoints are the canonical draft identities."""
+    """Uncommitted Simple Wire relationship; never a Line/Cable equipment asset."""
     connection_id: str
     source: DraftEndpointReference
     target: DraftEndpointReference

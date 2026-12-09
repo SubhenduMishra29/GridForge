@@ -1213,7 +1213,7 @@ class SLDCanvasRenderSystem:
                 item.setVisible(bool(layer.visible))
                 self._apply_layer_lock_presentation(item, layer.layer_id, layer.locked)
                 if callable(getattr(item, "set_visual_state", None)):
-                    # Draft wires are authoring previews, not committed Core
+                    # Uncommitted Simple Wires are authoring previews, not committed Core
                     # connectivity. Keep them visibly distinct until commit.
                     item.set_visual_state(VisualState.PREVIEW)
                 self._scene.addItem(item)
