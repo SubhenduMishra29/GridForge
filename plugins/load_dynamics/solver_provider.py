@@ -147,6 +147,8 @@ class LoadZIPSolverPlugin(SolverPlugin):
         phase_ids = tuple(exchanges.phase_ids_by_bus.get(self._bus_id, ()))
         if not phase_ids:
             raise ValueError("load Bus requires explicit phase identities in the committed exchange frame")
+        if len(phase_ids) != 3:
+            raise ValueError("balanced three-phase ZIP demand requires exactly three explicit phase identities")
 
         active_multiplier, reactive_multiplier = (
             (1.0, 1.0)
