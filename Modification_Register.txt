@@ -14376,3 +14376,27 @@ Relationship to #833:
 Verification: documentation/source fetch and content review only. No
 implementation, tests, numerical validation, CI, runtime, GUI or hardware
 acceptance performed.
+
+
+======================================================================
+GridForge V2 — Explicit phase-domain switching creation dispositions
+Date: 2026-12-09
+Issue: #994 / reconciliation of PR #1630
+Branch: fix/draft-creation-phase-domain-dispositions-20261209
+
+Correction:
+- Added explicit later_configuration dispositions for Breaker
+  phase_domain_pole_states and Disconnector phase_domain_conductor_roles.
+- These are structured conductor-role switching configurations. They remain
+  unavailable until explicitly configured and are never inferred from an
+  aggregate open/closed state.
+- This closes the creation-contract omission that caused startup and
+  DraftNetwork setup to reject these Core constructor fields.
+- No switching runtime state, Core topology, or operational behavior changed.
+
+Verification boundary:
+- Source-level diff and GitHub fetch-back review only.
+- No tests, imports, CI, application startup or Qt runtime were run in this
+  pass. Existing DraftNetwork/history and startup cleanup defects remain
+  separately tracked; this entry does not claim they are fixed.
+======================================================================
