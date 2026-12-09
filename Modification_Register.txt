@@ -13856,3 +13856,115 @@ Issue: #961 (COI implementation tranche)
   with each frequency sample; nested membership records are frozen.
 - Malformed bus/source membership and invalid topology revisions now produce
   explicit unavailable statuses rather than leaking malformed metadata.
+
+
+======================================================================
+GridForge V2 — Versioned Solver Provider Contract and Application Orchestrator
+Date: 2026-12-09
+Branch: feature/versioned-solver-provider-orchestrator-2026-12-09
+
+Implemented:
+- Added versioned Solver Provider Contract 1.0 with semantic-version validation,
+  provider/plugin identities, and explicit CPU/GPU/NPU backend capabilities.
+- Added Application-owned SolverProviderRegistry. Providers register factories;
+  independent solver instances are created and validated against the contract.
+- Added MultiPluginSolverOrchestrator with independent plugin solver instances,
+  common synchronization barriers, electrical exchange frames, and atomic
+  publication only after every solver reaches the requested barrier.
+- Each plugin retains its own numerical method and opaque state. Application
+  does not import accelerator libraries or implement generator, motor or load
+  physics.
+- Added composition checkpoints containing plugin checkpoint payloads and the
+  committed exchange frame. Failed barriers restore plugin instances and leave
+  the prior exchange frame published; explicit restore is transactional.
+- Exposed registry and orchestrator from Application; exported public contract
+  types from core.application.
+- Added six focused regression tests for version/backend validation,
+  independent instances, synchronization, exchange publication, checkpoint
+  restore and failed-step rollback.
+
+Architecture boundary:
+- Core remains authoritative for engineering truth and topology.
+- Generator, motor, load and third-party plugins own their physics and solver
+  implementations.
+- Application owns provider lifecycle and cross-plugin orchestration only.
+
+Verification:
+- Source changes fetched back and statically reviewed.
+- Tests, imports, type checks, CI and numerical plugin execution have not been
+  run in this environment. Do not mark runtime acceptance complete.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Generator Dynamics Solver Provider Registration
+Date: 2026-12-09
+Branch: feature/versioned-solver-provider-orchestrator-2026-12-09
+
+Implemented:
+- Added a generator-plugin registration bridge for the versioned
+  Application-owned SolverProviderRegistry.
+- Stable provider identity: gridforge.plugin.generator_dynamics.solver.
+- Generator plugin supplies its own solver factory; each provider request
+  creates an independent plugin-owned solver implementing SolverPlugin.
+- Explicit backend registration supports CPU/GPU for physical generator
+  transient solving. NPU remains limited to inference under the existing
+  generator compute policy and is rejected for this physical solver provider.
+- Added identity-safe provider unregistration and an orchestrator guard that
+  prevents provider teardown while any of its solver instances remain active.
+- Added four focused tests covering CPU/GPU registration, independent solver
+  instances, lifecycle teardown, NPU rejection and duplicate registration.
+
+Integration boundary:
+- The adapter does not import generator physics or accelerator runtimes into
+  Core. It does not force the generator plugin to use a shared numerical method.
+- The existing generator-dynamics plugin branch is substantially divergent
+  from current upstream (381 ahead / 769 behind in the comparison performed).
+  Its full plugin package has not been copied or merged. This registration
+  bridge is staged on the upstream-aligned feature branch for a controlled
+  follow-up wiring into GeneratorDynamicsPlugin.initialize().
+- Existing generator study handlers and numerical implementations remain
+  unchanged on their source branch.
+
+Verification:
+- New files and Core provider lifecycle changes fetched back for static review.
+- Four new tests have not been executed; full test suite, imports, type checks
+  and CI remain pending.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Motor Dynamics Solver Provider Registration
+Date: 2026-12-09
+Branch: feature/versioned-solver-provider-orchestrator-2026-12-09
+
+Implemented:
+- Added a stable versioned-provider bridge for gridforge.plugin.motor_dynamics.
+- MotorDynamicsPlugin.initialize() now registers a provider when its
+  Application-owned motor_dynamics_composition explicitly supplies
+  create_motor_solver_provider(backend). The returned teardown is retained
+  and unwound with the plugin lifecycle; partial initialization also attempts
+  provider cleanup.
+- Added provider teardown protection while motor solver instances remain active.
+- Added four focused registration tests for independent CPU instances,
+  exchange publication, teardown ordering, duplicate registration and backend
+  capability rejection.
+
+Backend boundary:
+- The current motor transient CUDA implementation is batch-oriented (multiple
+  independent motor trajectories), whereas the present orchestrator advances
+  one independent SolverPlugin instance at a time. GPU is therefore not
+  advertised by this per-instance provider until a batch-aware orchestration
+  contract exists.
+- NPU remains inference-only; it is not claimed for recurrent physical motor
+  transient integration.
+- CPU is the only currently declared per-instance motor provider backend.
+- The existing StudyService motor_transient path remains unchanged when the
+  composition does not supply the new provider factory.
+
+Verification:
+- Provider bridge, plugin lifecycle integration, and focused tests were
+  fetched back for static review.
+- Tests, imports, type checks, full CI, numerical reference cases and
+  accelerator hardware validation have not been executed.
+======================================================================
