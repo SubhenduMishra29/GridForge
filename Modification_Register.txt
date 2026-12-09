@@ -13685,3 +13685,41 @@ Issue: #1481 / #1384
 - Tests added/updated for association reconstruction, exact equipment-terminal hit, Bus/attachment constraint, changed release identity and no-Shift PT/CVT palette drop.
 - Verification boundary: source fetch-back and static diff review only. Tests, imports, compilation, CI, Qt GUI, rollback, undo/redo and package save/reopen not run. Keep #1481/#1384 open pending end-to-end engineer-journey acceptance.
 ======================================================================
+
+GridForge V2 — Project instrumentation target validation
+Date: 2026-12-09
+Repository: madhuri196mishra-cpu/GridForge
+Base: Subhendu main `7250f4ebb5f2d9a9bba4954cd6b7ecd6fb58581f`
+Branch: reconcile/instrumentation-target-validation-2026-12-09
+
+Scope:
+- Preserve physical measurement source/interface and project installation value objects as a distinct instrumentation inventory.
+- Validate every installation against the canonical Core Network identity resolver.
+- Reject missing monitored equipment and equipment-type mismatches.
+- Validate transformer winding associations only against the current Core Transformer's explicit two-winding HV/LV model.
+- Reject arbitrary/tertiary winding identities because current Core has no general winding registry.
+- Require an explicit winding connection; when a phase is declared, require an explicit phase-role inventory and membership.
+- Keep instrumentation associations separate from electrical terminals and topology.
+
+Corrections from the #1628 draft validator:
+- Removed the unsupported `Transformer.winding(winding_id)` call; that method is absent from current main.
+- Removed silent acceptance of phase-bound targets when phase-role data is missing.
+- Added strict HV/LV identity handling and fail-closed behavior for unsupported winding identities.
+- Use the concrete Core `Network` and its `get_by_identity` contract rather than an untyped network duck type.
+
+Focused regression tests added:
+- Missing equipment.
+- Equipment type mismatch and matching equipment acceptance.
+- Winding target attached to non-transformer equipment.
+- Unsupported/noncanonical winding identities.
+- Installation point/interface winding identity mismatch.
+- Missing explicit winding connection.
+- Missing phase-role inventory.
+- Phase-role mismatch and valid HV/phase association.
+
+Verification:
+- Source and tests committed to an isolated branch based on current Subhendu main.
+- First dedicated CI attempt reached the focused job but test collection stopped before importing project code because the job omitted the `libegl1` runtime dependency required by the shared `tests/conftest.py` Qt import; the job now installs `libegl1`. The next run executed the tests and exposed fixture issues: the Core Transformer requires explicit neutral-grounding and neutral-earth-return impedances for grounded-wye, the current Motor constructor fails on an unrelated missing helper, and the equipment-type mismatch fixture initially referenced a different identity. Tests now declare both neutral impedances as `0j`, use a valid Core Bus fixture, and match the equipment identity. The latest focused run reported 9 failed / 4 passed, with the remaining failures caused by the Core Transformer requiring a passive, non-zero grounded-wye neutral-earth-return impedance. The fixture now supplies `1.0 + 0j` for that field (and `0j` for neutral grounding). Follow-up CI run `48227082537` passed the dedicated instrumentation target validation job: **13 passed in 1.68s**. The independent startup and DraftNetwork jobs remain separate and fail on the unrelated current-main breaker disposition defect (`breaker.phase_domain_pole_states`); they do not exercise or modify the instrumentation files. The focused instrumentation job passed 13 tests on the prior head; rerun is required after this sync.
+- No changes to #839, PR #1628, or any existing PR/branch.
+- No winding model, transformer Core fields, Network topology, or MeasurementChannel authority was changed.
+======================================================================
