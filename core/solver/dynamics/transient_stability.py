@@ -412,6 +412,20 @@ class TransientStabilityResult:
             )
             return unavailable, reasons, "UNAVAILABLE"
 
+        reference_bases = dict(self.algebraic_quality[0].study_provenance.get("machine_base_mva", {}))
+        reference_inertias = dict(self.algebraic_quality[0].study_provenance.get("machine_inertia_constants", {}))
+        if any(
+            dict(item.study_provenance.get("machine_base_mva", {})) != reference_bases
+            or dict(item.study_provenance.get("machine_inertia_constants", {})) != reference_inertias
+            for item in self.algebraic_quality[1:]
+        ):
+            unavailable = tuple(MappingProxyType({}) for _ in range(self.time.size))
+            reasons = tuple(
+                MappingProxyType({"*": "UNAVAILABLE_MACHINE_BASE_PROVENANCE_CHANGED_DURING_STUDY"})
+                for _ in range(self.time.size)
+            )
+            return unavailable, reasons, "UNAVAILABLE"
+
         any_available = False
         any_unavailable = False
         for sample_index, quality in enumerate(self.algebraic_quality):
