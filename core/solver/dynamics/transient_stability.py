@@ -412,10 +412,22 @@ class TransientStabilityResult:
             )
             return unavailable, reasons, "UNAVAILABLE"
 
-        reference_bases = dict(self.algebraic_quality[0].study_provenance.get("machine_base_mva", {}))
-        reference_inertias = dict(self.algebraic_quality[0].study_provenance.get("machine_inertia_constants", {}))
+        first_study = self.algebraic_quality[0].study_provenance
+        raw_reference_bases = first_study.get("machine_base_mva", {})
+        raw_reference_inertias = first_study.get("machine_inertia_constants", {})
+        if not isinstance(raw_reference_bases, Mapping) or not isinstance(raw_reference_inertias, Mapping):
+            unavailable = tuple(MappingProxyType({}) for _ in range(self.time.size))
+            reasons = tuple(
+                MappingProxyType({"*": "UNAVAILABLE_MALFORMED_MACHINE_BASE_PROVENANCE"})
+                for _ in range(self.time.size)
+            )
+            return unavailable, reasons, "UNAVAILABLE"
+        reference_bases = dict(raw_reference_bases)
+        reference_inertias = dict(raw_reference_inertias)
         if any(
-            dict(item.study_provenance.get("machine_base_mva", {})) != reference_bases
+            not isinstance(item.study_provenance.get("machine_base_mva", {}), Mapping)
+            or not isinstance(item.study_provenance.get("machine_inertia_constants", {}), Mapping)
+            or dict(item.study_provenance.get("machine_base_mva", {})) != reference_bases
             or dict(item.study_provenance.get("machine_inertia_constants", {})) != reference_inertias
             for item in self.algebraic_quality[1:]
         ):
@@ -585,6 +597,21 @@ class TransientStabilityResult:
         first_study = first_quality.study_provenance if first_quality is not None else {}
         raw_bases = first_study.get("machine_base_mva", {}) if isinstance(first_study, Mapping) else {}
         raw_inertias = first_study.get("machine_inertia_constants", {}) if isinstance(first_study, Mapping) else {}
+        def safe_positive_mapping(raw: object) -> Mapping[str, float]:
+            if not isinstance(raw, Mapping):
+                return {}
+            valid = {}
+            for identity, value in raw.items():
+                if isinstance(value, bool):
+                    continue
+                try:
+                    number = float(value)
+                except (TypeError, ValueError, OverflowError):
+                    continue
+                key = str(identity).strip()
+                if key and math.isfinite(number) and number > 0.0:
+                    valid[key] = number
+            return valid
         return MachineFrequencyReadModel(
             time=self.time, samples=samples, status=status, nominal_frequency_hz=nominal,
             unavailable_machines=unavailable,
@@ -594,8 +621,8 @@ class TransientStabilityResult:
             base_convention="H_i_times_machine_base_mva",
             frequency_unit="Hz",
             speed_deviation_unit="pu",
-            machine_base_mva=raw_bases if isinstance(raw_bases, Mapping) else {},
-            machine_inertia_constants=raw_inertias if isinstance(raw_inertias, Mapping) else {},
+            machine_base_mva=safe_positive_mapping(raw_bases),
+            machine_inertia_constants=safe_positive_mapping(raw_inertias),
         )
 
     @property
