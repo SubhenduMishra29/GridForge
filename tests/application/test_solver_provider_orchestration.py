@@ -10,6 +10,7 @@ from core.application.solver_provider import (
     SolverProviderDescriptor,
     SolverProviderRegistrationError,
     SolverProviderRegistry,
+    SolverRequest,
     SolverSynchronizationError,
 )
 
