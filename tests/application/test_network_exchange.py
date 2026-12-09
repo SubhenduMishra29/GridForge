@@ -24,7 +24,7 @@ def _terminal_reference():
         EndpointReference.terminal(
             equipment_type=EquipmentType.BREAKER,
             equipment_id="CB-1",
-            terminal_role="FROM",
+            terminal_role="from",
         )
     )
 
@@ -38,7 +38,7 @@ def _network(*, revision=12, duplicate=False):
             conductor_role="A",
             conductor_id="conductor-a",
             equipment_id="CB-1",
-            terminal_role="FROM",
+            terminal_role="from",
             bus_id="BUS-1",
             topology_reference=reference,
         )
@@ -50,7 +50,7 @@ def _network(*, revision=12, duplicate=False):
             conductor_role="A",
             conductor_id="conductor-a-duplicate",
             equipment_id="CB-1",
-            terminal_role="FROM",
+            terminal_role="from",
             bus_id="BUS-1",
             topology_reference=reference,
         ))
