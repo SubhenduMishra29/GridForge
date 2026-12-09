@@ -62,7 +62,7 @@ def _registry(factory):
 
 def test_provider_registry_validates_version_backend_and_duplicate_identity():
     registry = _registry(lambda backend: FakeSolver(backend))
-    assert registry.descriptor("vendor.generator").contract_version == "1.0"
+    assert registry.descriptor("vendor.generator").contract_version == "1.0.0"
     with pytest.raises(SolverProviderRegistrationError):
         registry.create("vendor.generator", "tpu")
     with pytest.raises(SolverProviderRegistrationError):
