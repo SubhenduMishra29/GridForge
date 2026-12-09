@@ -209,3 +209,24 @@ def test_island_coi_fails_closed_when_machine_mva_base_is_missing():
     assert model.coi_status == "PARTIAL"
     assert model.island_samples[0] == {"island-A": 50.0}
     assert model.island_statuses[0]["island-B"] == "UNAVAILABLE_MISSING_MACHINE_MVA_BASE"
+
+
+def test_dynamic_machine_association_round_trips_explicit_machine_mva_base():
+    from core.analysis.dynamic_model_association import DynamicMachineModelAssociation
+    from core.solver.dynamics.machine_models import ClassicalMachineParameters
+
+    association = DynamicMachineModelAssociation(
+        machine_id="G-BASE",
+        bus_id="BUS-1",
+        model_type="classical_synchronous_machine",
+        parameters=ClassicalMachineParameters(H=4.0, Xd_prime=0.3),
+        connection_path=("CB-1",),
+        project_id="project-base",
+        activation_generation=1,
+        machine_base_mva=125.0,
+    )
+
+    restored = DynamicMachineModelAssociation.from_dict(association.to_dict())
+
+    assert restored.machine_base_mva == 125.0
+    assert restored.to_dict()["machine_base_mva"] == 125.0
