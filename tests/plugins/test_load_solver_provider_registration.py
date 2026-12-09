@@ -190,3 +190,30 @@ def test_load_provider_rejects_gpu_and_npu_without_validated_implementations():
             backend=SolverBackend.NPU,
             configuration=_configuration(),
         )
+
+
+
+def test_zip_load_provider_fails_closed_without_explicit_phase_identity():
+    application = FakeApplication()
+    unregister = register_load_solver_provider(application)
+    application.multi_plugin_solver_orchestrator.bind_initial_exchange_frame(
+        ElectricalExchangeFrame(
+            epoch=0,
+            time=0.0,
+            bus_voltages_pu={"BUS-1": 1.0 + 0.0j},
+            voltage_base_kv_by_bus={"BUS-1": 11.0},
+        )
+    )
+    application.multi_plugin_solver_orchestrator.add_solver(
+        instance_id="load-instance-1",
+        provider_id=LOAD_SOLVER_PROVIDER_ID,
+        backend=SolverBackend.CPU,
+        configuration=_configuration(),
+    )
+
+    with pytest.raises(ValueError, match="phase identities"):
+        application.multi_plugin_solver_orchestrator.advance_to(0.01)
+
+    assert application.multi_plugin_solver_orchestrator.exchange_frame.time == 0.0
+    application.multi_plugin_solver_orchestrator.remove_solver("load-instance-1")
+    unregister()
