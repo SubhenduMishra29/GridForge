@@ -814,7 +814,7 @@ class TransientNetworkSolver:
             source_ids.append(str(machine.machine_id))
 
         # Partition after detached switch contraction. Source-less components
-        # are explicitly de-energized; they must not make an unrelated
+        # have no supported dynamic source; they must not make an unrelated
         # energized component singular or receive a fabricated reference.
         island_partition = self._partition_islands(
             self.network_state, self.machine_system, bus_to_index, reduced_bus_ids
@@ -1067,7 +1067,7 @@ class TransientNetworkSolver:
                 "source_ids": source_ids,
                 "supported_dynamic_source_present": energized,
                 "source_classification": "SUPPORTED_DYNAMIC_SOURCE_PRESENT" if energized else "NO_SUPPORTED_DYNAMIC_SOURCE",
-                "solve_status": "PENDING_GLOBAL_ASSEMBLED_SOLVE" if energized else "ZERO_VOLTAGE_NO_SUPPORTED_DYNAMIC_SOURCE_MODEL",
+                "solve_status": "GLOBAL_SOLVE_NOT_ISLAND_SCOPED" if energized else "ZERO_VOLTAGE_POLICY_APPLIED",
                 "topology_revision": network_state.topology_revision,
                 "active_fault_id": (
                     str(getattr(network_state.active_fault, "fault_id", ""))
