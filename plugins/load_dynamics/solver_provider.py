@@ -22,13 +22,14 @@ from core.application.solver_provider import (
     SolverProviderDescriptor,
     SolverProviderRegistry,
 )
-from .catalog import LoadDemandProfile, LoadFamily, LoadNameplate, ZIPLoadModel
+from .catalog import LoadConnection, LoadDemandProfile, LoadFamily, LoadNameplate, ZIPLoadModel
 
 LOAD_PLUGIN_ID = "gridforge.plugin.load_dynamics"
 LOAD_SOLVER_PROVIDER_ID = "gridforge.plugin.load_dynamics.zip_demand"
 LOAD_SOLVER_PROVIDER_VERSION = "0.1.0"
 LOAD_SOLVER_BACKENDS = frozenset({SolverBackend.CPU})
 ZIP_SUPPORTED_LOAD_FAMILIES = frozenset({LoadFamily.RESISTIVE, LoadFamily.LIGHTING})
+ZIP_SUPPORTED_CONNECTIONS = frozenset({LoadConnection.THREE_PHASE_STAR, LoadConnection.THREE_PHASE_DELTA})
 
 
 def _finite_number(value: Any, name: str, *, positive: bool = False, nonnegative: bool = False) -> float:
@@ -92,6 +93,10 @@ class LoadZIPSolverPlugin(SolverPlugin):
             raise ValueError(
                 "ZIP demand solver supports only explicitly modelled resistive and lighting loads; "
                 f"{nameplate.family.value!r} requires its own numerical adapter"
+            )
+        if nameplate.connection not in ZIP_SUPPORTED_CONNECTIONS or nameplate.phase_count != 3:
+            raise ValueError(
+                "ZIP demand solver currently supports balanced three-phase star/delta connections only"
             )
         if not isinstance(zip_model, ZIPLoadModel):
             raise TypeError("zip_model must be a ZIPLoadModel")
@@ -169,7 +174,7 @@ class LoadZIPSolverPlugin(SolverPlugin):
             "load_id": self._load_id,
             "bus_id": self._bus_id,
             "model": "zip",
-            "phase_aggregation": "aggregate_demand_envelope",
+            "phase_aggregation": "balanced_three_phase_total",
             "sample_time_s": target,
             "input_frame_epoch": exchanges.epoch,
             "input_frame_time_s": exchanges.time,
@@ -274,6 +279,7 @@ __all__ = [
     "LOAD_SOLVER_PROVIDER_VERSION",
     "LOAD_SOLVER_BACKENDS",
     "ZIP_SUPPORTED_LOAD_FAMILIES",
+    "ZIP_SUPPORTED_CONNECTIONS",
     "LoadZIPSolverPlugin",
     "create_load_zip_solver",
     "register_load_solver_provider",
