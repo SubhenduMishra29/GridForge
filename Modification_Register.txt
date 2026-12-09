@@ -13567,3 +13567,78 @@ Verification boundary:
 - No Python compilation, imports, tests, CI or GUI/runtime verification performed.
 - PR #1627 remains draft and issue #1491 remains open; current branch is still behind main and requires reconciliation before merge.
 ======================================================================
+
+GridForge V2 — Authenticated shared acquisition-frame identity for live ANSI 67
+Date: 2026-12-08
+Issue: #839
+Branch: fix/839-authenticated-acquisition-frame
+
+Correction:
+- Added an optional canonical acquisition_frame_id to MeasurementSampleAttestation. The existing source-verifier contract receives the complete immutable attestation; deployments must include this field in the signed/authenticated envelope.
+- MeasurementChannel retains acquisition_frame_id as protected sample state; MeasurementChannelService publishes it only after successful source verification and clears it when a new sample omits the frame.
+- ProtectionRuntime refuses live ANSI 67 snapshot issuance unless current and voltage channels carry the same non-empty acquisition_frame_id, in addition to matching timestamp, timestamp domain, and stable sample sequences.
+- The opaque directional snapshot seals that shared frame identity. DirectionalRelay rechecks it against both bound channels immediately before evaluation.
+- Existing non-directional measurement producers remain compatible because the field is optional at ingress; ANSI 67 live execution fails closed when the shared frame is absent.
+
+Limitations:
+- This binds current and voltage samples to one producer-attested acquisition frame; it does not prove physical simultaneity unless the configured producer/trust adapter authenticates the frame semantics.
+- Separate CT and PT/CVT reference-basis attestation, instrument ratio/polarity/terminal revalidation, Protection Inspector UI round-trip, numerical directional acceptance, and GUI/runtime validation remain outstanding.
+
+Verification:
+- Static source readback only. No tests, imports, compilation, CI, numerical simulation, Qt/GUI, hardware, or field-calibration checks were run.
+
+
+GridForge V2 — Separate CT and PT/CVT reference-basis identities for live ANSI 67
+Date: 2026-12-08
+Issue: #839
+Branch: fix/839-authenticated-acquisition-frame
+
+Correction:
+- Added one shared strict reference-basis identity builder in the directional snapshot module so snapshot issuance and relay consumption use identical canonicalization.
+- CT basis includes physical CT identity, secondary terminal, phase/unit, channel scale/polarity, physical P1/P2 polarity, ratio and primary endpoint orientation.
+- PT/CVT basis includes physical instrument identity, ordered secondary terminals, phase pair/unit, channel scale/polarity, physical instrument polarity, ratio, signed PT phase displacement where applicable, and primary endpoint orientation.
+- ProtectionRuntime captures two separate basis IDs and refuses identical/ambiguous bases before sealing the snapshot.
+- DirectionalRelay recomputes both basis IDs from the exact currently bound MeasurementChannels before evaluation and rejects instrument, terminal, ratio, polarity, phase, unit or scaling drift.
+- Acquisition-frame identity remains a separate sample-cycle provenance field; it is not conflated with either physical reference basis.
+
+Limitations:
+- This validates identity/configuration consistency; it does not establish field wiring correctness, CT burden/saturation, PT vector-group compensation, CVT transient response, or the ANSI 67 torque convention.
+- No Protection Inspector editor integration, instrument-setting mutation workflow, numerical forward/reverse acceptance, tests, imports, compilation, CI, Qt/GUI, hardware or field-calibration checks were performed.
+
+GridForge V2 — Live ANSI 67 phase-pair contract
+Date: 2026-12-08
+Issue: #839
+Branch: fix/839-live-ansi67-phase-pair-contract
+
+Correction:
+- Replace the invalid same-phase CT/PT channel equality rule with an
+  explicit persisted schema-2 directional_polarization contract.
+- Validate the currently supported cross-phase mapping: CT phase A with
+  VBC, CT phase B with VCA, and CT phase C with VAB.
+- Validate the phase mapping, characteristic, signed forward reference
+  angle and operating tolerance at the immutable project-configuration
+  boundary.
+- Translate the nested persisted contract into the typed ANSI 67 relay
+  settings during ProtectionFactory composition. This closes an
+  integration hole in the older #1513 proposal, which added the nested
+  settings without updating the typed factory constructor.
+- Revalidate channel phase identities, coherent timestamp/domain and
+  persisted contract at Application and ProtectionRuntime boundaries.
+- Seal the validated phase pair and characteristic parameters into the
+  per-element directional snapshot; DirectionalRelay checks the snapshot
+  against its composed typed settings and classifies FORWARD, REVERSE
+  and INDETERMINATE regions separately.
+- Added focused configuration/factory regression tests.
+
+Boundaries:
+- Only PHASE_ANGLE_COMPARATOR and the explicit A-BC/B-CA/C-AB mapping
+  are supported. No universal PT vector-group compensation, CVT transient
+  compensation, memory polarization or field calibration is claimed.
+- Existing configurations without schema-2 directional_polarization
+  remain loadable, but live ANSI 67 execution fails closed until explicitly
+  configured.
+- Tests, imports, compilation, CI, numerical directional scenarios and
+  Qt/GUI runtime acceptance have not been run.
+
+======================================================================
+
