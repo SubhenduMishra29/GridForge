@@ -105,3 +105,29 @@ def test_bus_endpoint_fails_closed_for_missing_or_ambiguous_attachment():
         resolver.resolve(endpoint, {"sld-bus-1": MissingAttachment()})
     with pytest.raises(ValueError, match="resolved to 2 candidates"):
         resolver.resolve(endpoint, {"sld-bus-1": AmbiguousAttachment()})
+
+
+def test_bus_conductor_node_rejects_missing_exact_attachment_identity():
+    with pytest.raises(ValueError, match="exact canonical Bus attachment"):
+        PhaseDomainConductorNode(
+            node_id="bus-1-phase-a",
+            kind=PhaseDomainNodeKind.BUS_CONDUCTOR,
+            conductor_role="A",
+            conductor_id="bus-1-A",
+            bus_id="bus-1",
+        )
+
+
+def test_bus_conductor_node_rejects_attachment_for_another_bus():
+    wrong_reference = TopologyEndpointReference.from_bus(
+        EndpointReference.bus(bus_id="bus-2", attachment_id="attachment-0")
+    )
+    with pytest.raises(ValueError, match="identify its canonical Bus"):
+        PhaseDomainConductorNode(
+            node_id="bus-1-phase-a",
+            kind=PhaseDomainNodeKind.BUS_CONDUCTOR,
+            conductor_role="A",
+            conductor_id="bus-1-A",
+            bus_id="bus-1",
+            topology_reference=wrong_reference,
+        )
