@@ -14181,6 +14181,12 @@ Implementation:
 - Added focused tests for incremental stepping, independent instances,
   checkpoint/restore, failed-step rollback, stale topology and frame-clock
   rejection. Added these tests to the dedicated provider CI workflow.
+- Added GeneratorElectricalExchangeContext to validate canonical machine-to-bus
+  identities, per-bus voltage/current bases, ordered phase IDs, power/frequency
+  bases, topology revision and positive-into-network sign convention before
+  a frame is bound. The context is checkpointable and can be supplied directly
+  to the incremental solver; the host network-stage closure consumes its
+  validated frame without Application interpreting electrical physics.
 
 Remaining integration:
 - The divergent preserved generator package still requires a host composition
@@ -14192,7 +14198,8 @@ Remaining integration:
   unclaimed.
 
 Verification: dedicated provider workflow passed on code head
-026db484d579f3a7dd87c5c47515de746dafd668: compileall succeeded and all
-31 focused tests passed in 1.37 seconds. The dedicated workflow completed
+9db9ed925d0efff84cd90f51df5c1b9a0b17b33c: compileall succeeded and all
+36 focused tests passed in 1.73 seconds, including exchange-context identity,
+base, phase, topology and rollback validation. The dedicated workflow completed
 successfully on that code/workflow head. No numerical reference parity or hardware execution claim
 is made; host composition integration remains outstanding.
