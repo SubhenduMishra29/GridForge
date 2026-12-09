@@ -14165,7 +14165,7 @@ Implementation:
 - Committed ElectricalExchangeFrame input is bound through an explicit
   callback. Transactional checkpoint/restore hooks cover the adapter's
   exchange-binding context. The frame is checked against the solver clock
-  and configured topology revision before stepping.
+  and mandatory configured topology revision before stepping.
 - Each accepted substep is validated for finite state, fixed state-layout
   size and exact requested simulation time. A failed step restores the
   previous state, clock and bound exchange context.
