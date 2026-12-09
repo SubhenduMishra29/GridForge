@@ -442,11 +442,20 @@ class TransientStabilityResult:
                 sample_statuses["*"] = "UNAVAILABLE_NO_ISLAND_PARTITION"
             for island in islands:
                 if not isinstance(island, Mapping):
+                    sample_statuses["*"] = "UNAVAILABLE_INVALID_ISLAND_PARTITION_RECORD"
                     continue
                 island_id = str(island.get("island_id", "")).strip()
                 if not island_id:
+                    sample_statuses["*"] = "UNAVAILABLE_INVALID_ISLAND_ID"
                     continue
-                source_ids = tuple(str(value) for value in island.get("source_ids", ()))
+                raw_source_ids = island.get("source_ids", ())
+                if not isinstance(raw_source_ids, (tuple, list)):
+                    sample_statuses[island_id] = "UNAVAILABLE_INVALID_ISLAND_SOURCE_MEMBERSHIP"
+                    continue
+                source_ids = tuple(str(value).strip() for value in raw_source_ids)
+                if any(not value for value in source_ids):
+                    sample_statuses[island_id] = "UNAVAILABLE_INVALID_ISLAND_SOURCE_MEMBERSHIP"
+                    continue
                 if not source_ids:
                     sample_statuses[island_id] = "UNAVAILABLE_NO_CONNECTED_SYNCHRONOUS_MACHINE"
                     continue
