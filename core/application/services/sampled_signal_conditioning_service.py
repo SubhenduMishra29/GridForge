@@ -159,6 +159,59 @@ class SampledSignalConditioningService:
             pipeline.filter_processor.reset()
             pipeline.rms_processor.reset()
 
+    def snapshot_state(self) -> tuple[Any, ...]:
+        """Capture exact project and processor ownership for lifecycle rollback."""
+        with self._lock:
+            return self._project_id, dict(self._pipelines), self._profiles.export_profiles()
+
+    def restore_state(self, state: tuple[Any, ...]) -> None:
+        if not isinstance(state, tuple) or len(state) != 3:
+            raise TypeError("sampled-signal conditioning state is invalid.")
+        project_id, pipelines, profiles = state
+        if project_id is not None and (not isinstance(project_id, str) or not project_id.strip()):
+            raise ValueError("sampled-signal state project identity is invalid.")
+        if not isinstance(pipelines, dict):
+            raise TypeError("sampled-signal state pipelines must be a mapping.")
+        with self._lock:
+            self._profiles.replace_all(profiles)
+            self._project_id = project_id
+            self._pipelines = dict(pipelines)
+
+    def binding_for_channel(self, channel_id: str) -> dict[str, Any]:
+        if not isinstance(channel_id, str) or not channel_id.strip():
+            raise ValueError("channel_id must be a non-empty stable identity.")
+        with self._lock:
+            try:
+                item = self._pipelines[channel_id.strip()]
+            except KeyError as exc:
+                raise KeyError(f"No sampling-filter profile is bound to channel {channel_id!r}.") from exc
+            return {
+                "channel_id": channel_id.strip(),
+                "profile": item.profile,
+                "window_cycles": item.window_cycles,
+                "nominal_frequency_hz": item.nominal_frequency_hz,
+            }
+
+    def remove_channel(self, channel_id: str) -> None:
+        if not isinstance(channel_id, str) or not channel_id.strip():
+            raise ValueError("channel_id must be a non-empty stable identity.")
+        with self._lock:
+            if self._project_id is None:
+                raise RuntimeError("No active project; sampled-signal profiles cannot be removed.")
+            try:
+                removed = self._pipelines.pop(channel_id.strip())
+            except KeyError as exc:
+                raise KeyError(f"No sampling-filter profile is bound to channel {channel_id!r}.") from exc
+            if not any(item.profile.profile_id == removed.profile.profile_id for item in self._pipelines.values()):
+                self._profiles.remove(removed.profile.profile_id)
+
+    def channels_for_profile(self, profile_id: str) -> tuple[str, ...]:
+        with self._lock:
+            return tuple(sorted(
+                channel_id for channel_id, item in self._pipelines.items()
+                if item.profile.profile_id == profile_id
+            ))
+
     def snapshot_profiles(self) -> tuple[SamplingFilterConfiguration, ...]:
         return self._profiles.export_profiles()
 

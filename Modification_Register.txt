@@ -13963,3 +13963,27 @@ Branch: feature/issue-843-sampling-filter
 - Static source review only. No tests, imports, package round-trip execution,
   CI, startup, runtime, GUI or numerical reference validation performed.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Sampling/filter manager and SLD engineering editor
+Date: 2026-12-09
+Issue: #843
+Branch: feature/issue-843-sampling-filter
+
+- Wired SampledSignalConditioningService into Application project activation,
+  rollback and deactivation. Existing package profiles are restored only after
+  MeasurementChannels are activated; failed transitions restore prior service
+  ownership and processor instances.
+- Project save now snapshots declarative filter configuration into project.json.
+- Added Application upsert/remove profile APIs with active-project and
+  MeasurementChannel validation, revision increments, and protection against
+  mutating a shared profile identity from one channel.
+- Added SamplingFilterProfileEditor to the SLD Properties inspector. The editor
+  reads project MeasurementChannel configurations, exposes explicit input
+  sample rate, cutoff, FIR taps, decimation, RMS cycles and nominal frequency,
+  and submits configuration through Application manager APIs. No hidden
+  engineering defaults are applied.
+- Static source review only. No tests, imports, startup, Qt runtime, GUI,
+  numerical reference, ADC or relay integration verification performed.
+======================================================================
