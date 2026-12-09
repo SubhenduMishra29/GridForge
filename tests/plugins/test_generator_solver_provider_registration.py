@@ -49,6 +49,16 @@ class FakeGeneratorSolver:
         self.time, self.steps = checkpoint
 
 
+class FakeMotorSolver(FakeGeneratorSolver):
+    def advance_to(self, *, target_time, exchanges):
+        self.time = target_time
+        self.steps += 1
+        return SolverAdvanceResult(
+            target_time,
+            (ElectricalExchange(self.instance_id, "motor-current", {"rms_a": 42.0}),),
+        )
+
+
 class FakeApplication:
     def __init__(self) -> None:
         self.solver_provider_registry = SolverProviderRegistry()
