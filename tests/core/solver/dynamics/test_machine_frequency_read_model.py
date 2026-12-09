@@ -96,3 +96,116 @@ def test_transient_result_exposes_disconnection_separately_from_zero_power():
     assert result.electrical_powers[0]["G-1"] == (0.0, 0.0)
     assert result.machine_connection_states == ({"G-1": False},)
     assert result.algebraic_quality[0].study_provenance["machine_connection_paths"]["G-1"] == ("CB-1", "DS-1")
+
+
+def test_machine_frequency_read_model_calculates_independent_island_coi_with_machine_mva_bases():
+    from core.solver.dynamics.dae_solver import AlgebraicNetworkSolution
+
+    time = np.asarray([0.0, 0.1])
+    states = np.asarray([
+        [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+        [0.1, 0.02, -0.1, -0.02, 0.0, -0.04],
+    ])
+    layout = {
+        "G-A": {"start": 0, "stop": 2},
+        "G-B": {"start": 2, "stop": 4},
+        "G-C": {"start": 4, "stop": 6},
+    }
+    provenance = {
+        "machine_frequency": {
+            "schema_version": 1,
+            "nominal_frequency_hz": 50.0,
+            "machine_state_slices": layout,
+        }
+    }
+    qualities = []
+    for sample_time in time:
+        qualities.append(AlgebraicNetworkSolution(
+            bus_voltages={"B1": 1.0 + 0.0j},
+            status="UNVERIFIED",
+            accepted=True,
+            quality_verified=False,
+            solver_name="test-fixture",
+            simulation_time=float(sample_time),
+            study_provenance={
+                "machine_base_mva": {"G-A": 100.0, "G-B": 200.0, "G-C": 50.0},
+                "machine_inertia_constants": {"G-A": 4.0, "G-B": 2.0, "G-C": 3.0},
+                "island_partition": {
+                    "islands": (
+                        {
+                            "island_id": "island-A",
+                            "source_ids": ("G-A", "G-B"),
+                            "solve_status": "ACCEPTED",
+                        },
+                        {
+                            "island_id": "island-B",
+                            "source_ids": ("G-C",),
+                            "solve_status": "ACCEPTED",
+                        },
+                    )
+                },
+            },
+        ))
+    result = TransientStabilityResult(
+        time=time,
+        states=states,
+        terminal_voltages=({"B1": 1.0 + 0.0j}, {"B1": 1.0 + 0.0j}),
+        electrical_powers=({}, {}),
+        provenance=provenance,
+        algebraic_quality=tuple(qualities),
+    )
+
+    read_model = result.machine_frequency_read_model
+
+    assert read_model.status == "AVAILABLE"
+    assert read_model.coi_status == "AVAILABLE"
+    assert read_model.base_convention == "H_i_times_machine_base_mva"
+    assert read_model.island_samples[0] == {"island-A": 50.0, "island-B": 50.0}
+    assert read_model.island_samples[1] == {"island-A": 50.0, "island-B": 48.0}
+    assert all(status == "AVAILABLE" for status in read_model.island_statuses[1].values())
+
+
+def test_island_coi_fails_closed_when_machine_mva_base_is_missing():
+    from core.solver.dynamics.dae_solver import AlgebraicNetworkSolution
+
+    base = _result()
+    quality = AlgebraicNetworkSolution(
+        bus_voltages={"BUS-1": 1.0 + 0.0j},
+        status="UNVERIFIED",
+        accepted=True,
+        quality_verified=False,
+        solver_name="test-fixture",
+        simulation_time=0.0,
+        study_provenance={
+            "machine_base_mva": {"G-A": 100.0},
+            "machine_inertia_constants": {"G-A": 4.0, "G-B": 3.0},
+            "island_partition": {
+                "islands": (
+                    {"island_id": "island-A", "source_ids": ("G-A",), "solve_status": "ACCEPTED"},
+                    {"island_id": "island-B", "source_ids": ("G-B",), "solve_status": "ACCEPTED"},
+                )
+            },
+        },
+    )
+    result = TransientStabilityResult(
+        time=np.asarray([0.0]),
+        states=base.states[:1],
+        terminal_voltages=({},),
+        electrical_powers=({},),
+        provenance={
+            "machine_frequency": {
+                "nominal_frequency_hz": 50.0,
+                "machine_state_slices": {
+                    "G-A": {"start": 0, "stop": 2},
+                    "G-B": {"start": 2, "stop": 4},
+                },
+            }
+        },
+        algebraic_quality=(quality,),
+    )
+
+    model = result.machine_frequency_read_model
+
+    assert model.coi_status == "PARTIAL"
+    assert model.island_samples[0] == {"island-A": 50.0}
+    assert model.island_statuses[0]["island-B"] == "UNAVAILABLE_MISSING_MACHINE_MVA_BASE"
