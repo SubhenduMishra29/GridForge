@@ -13892,3 +13892,168 @@ Issue: #833
 - Static source review only. No tests, imports, CI, application startup, Qt
   runtime or GUI playback were executed.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Sampling, anti-alias FIR and protection RMS contracts
+Date: 2026-12-09
+Issue: #843
+Branch: feature/issue-843-sampling-filter
+- Added typed sampling/filter configuration with explicit input sampling rate,
+  cutoff, odd FIR tap count, decimation factor and revision.
+- Added windowed-sinc Blackman FIR design with unity DC gain and linear phase.
+  Filtering is performed on the full input grid before decimation; cutoff is
+  constrained below the post-decimation Nyquist frequency.
+- Added stateful processor with strict uniform-grid validation, warm-up
+  suppression and explicit group-delay/timestamp reporting.
+- Added engineer-configurable sampling-profile manager and sliding-window RMS
+  processor with integer sample-window validation.
+- Important boundary: a digital FIR cannot reverse aliasing already introduced
+  by a hardware ADC or under-resolved solver. Producer must provide adequate
+  pre-filter sample grid; hardware front-end analog response remains a separate
+  physical model. This tranche does not yet wire outputs into acquisition
+  runtime, project persistence, SLD editor or relay decision pipeline.
+- Regression source added but not run. No imports, CI, numerical reference
+  comparison, runtime, GUI or hardware acceptance performed.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Application sampled-signal conditioning integration
+Date: 2026-12-09
+Issue: #843
+Branch: feature/issue-843-sampling-filter
+- Added Application-owned SampledSignalConditioningService with explicit
+  project activation/deactivation and per-channel FIR/RMS state lifecycle.
+- Bound engineer-configured filter profiles to logical channel identities;
+  produces immutable filtered samples and relay RMS windows with profile
+  revision provenance.
+- Project deactivation clears active channel processors to prevent filter
+  history leaking between projects. Candidate filter/RMS processors are
+  constructed before profile-registry mutation.
+- The service does not mutate MeasurementChannel or manufacture source
+  attestations. The normal authenticated measurement ingress remains the
+  publication authority; solver/hardware producers must attest their own
+  waveform source and sampling clock.
+- Regression source added but not run. No tests, imports, CI, numerical
+  reference comparison, application startup, runtime, Qt GUI or hardware
+  acceptance performed.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Sampling-filter profile project persistence
+Date: 2026-12-09
+Issue: #843
+Branch: feature/issue-843-sampling-filter
+
+- Added strict project-owned sampling-filter configuration serialization for
+  channel bindings, profile identity/revision, input rate, cutoff, FIR tap
+  count, decimation and relay RMS window configuration.
+- Advanced project.json schema to 12 with deterministic 11-to-12 migration;
+  legacy projects receive an empty inventory and no engineering values are
+  inferred. manifest.json and package-version semantics remain unchanged.
+- ProjectPersistenceService validates channel references and round-trips
+  sampling-filter configuration through project.json.
+- SampledSignalConditioningService exports durable configuration and restores
+  it into fresh FIR/RMS processors. Transient filter history and partial RMS
+  windows are not persisted.
+- Shared profile IDs can bind multiple channels only at an identical profile
+  revision; conflicting profile configurations are rejected.
+- Static source review only. No tests, imports, package round-trip execution,
+  CI, startup, runtime, GUI or numerical reference validation performed.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Sampling/filter manager and SLD engineering editor
+Date: 2026-12-09
+Issue: #843
+Branch: feature/issue-843-sampling-filter
+
+- Wired SampledSignalConditioningService into Application project activation,
+  rollback and deactivation. Existing package profiles are restored only after
+  MeasurementChannels are activated; failed transitions restore prior service
+  ownership and processor instances.
+- Project save now snapshots declarative filter configuration into project.json.
+- Added Application upsert/remove profile APIs with active-project and
+  MeasurementChannel validation, revision increments, and protection against
+  mutating a shared profile identity from one channel.
+- Added SamplingFilterProfileEditor to the SLD Properties inspector. The editor
+  reads project MeasurementChannel configurations, exposes explicit input
+  sample rate, cutoff, FIR taps, decimation, RMS cycles and nominal frequency,
+  and submits configuration through Application manager APIs. No hidden
+  engineering defaults are applied.
+- Static source review only. No tests, imports, startup, Qt runtime, GUI,
+  numerical reference, ADC or relay integration verification performed.
+======================================================================
+
+- Follow-up static review hardened profile replacement: replacing a channel's
+  profile identity releases an unreferenced old registry entry; shared profile
+  entries remain until their final channel binding is removed. Profile revision
+  advances when either filter coefficients or RMS window configuration changes.
+- SLD inspector refreshes the channel/profile inventory when its target is
+  rebound, including after project projection changes.
+
+
+======================================================================
+GridForge V2 — Solver/hardware sampled-waveform producer adapters
+Date: 2026-12-09
+Issue: #843
+Branch: feature/issue-843-sampling-filter
+
+- Added an immutable sampled-waveform batch contract with source kind,
+  project activation generation, channel/producer/quantity identities, unit,
+  timestamp domain, exact sample records and detached source provenance.
+- Added solver adapter requiring study ID/revision, solver identity and source
+  equipment identity; requires explicit MeasurementChannel unit/producer match.
+- Added hardware adapter requiring a frame attestation over a canonical SHA-256
+  digest of the complete sample/time/unit/identity payload and an injected
+  deployment waveform-signature verifier. It fails closed when no verifier is
+  configured.
+- Both adapters reject stale project activations, mismatched channels/units,
+  and an initial sample interval inconsistent with the configured input rate;
+  the stateful FIR processor enforces the complete uniform grid.
+- Conditioning results preserve source provenance and exact payload digest.
+  Neither adapter mutates MeasurementChannel nor bypasses authenticated relay
+  publication. Source-specific CT/PT ratio/base conversion and solver waveform
+  extraction remain explicit producer responsibilities; no conversion factors
+  or resampling are guessed.
+- Static source review only. No tests, imports, solver/hardware runtime, trust
+  verifier, Qt, relay decision or numerical reference validation performed.
+======================================================================
+
+- Hardware waveform adapter now requires a stable acquisition-frame identity,
+  serializes frame acceptance per channel, and rejects replayed/non-monotonic
+  frame sequence or backwards timestamps after signature verification.
+- Added a hardware waveform adapter Protocol for DAQ implementations. Tests
+  added for replay rejection; no test execution performed.
+
+
+======================================================================
+GridForge V2 — Explicit EMT solver waveform extraction and CT association
+Date: 2026-12-09
+Issue: #843
+Branch: feature/issue-843-sampling-filter
+
+- Added a project-scoped SolverWaveformSourceManager for engineer-authored
+  channel-to-branch-end/CT associations, including explicit FROM/TO selection,
+  CT ratio, polarity multiplier and revisioned binding identity.
+- Added a strict instantaneous EMT branch-current result contract in amperes.
+  The extractor converts selected primary current to CT secondary amperes
+  using only the engineer-configured ratio and polarity, preserving exact
+  simulation timestamps and study/solver/source provenance.
+- Added typed NOT_EVALUABLE diagnostics for missing mappings, stale project
+  activation, absent branch outputs and non-EMT study results.
+- Explicitly rejects TransientStabilityResult phasor trajectories as waveform
+  inputs. Complex per-unit phasors are not instantaneous samples; no magnitude,
+  real-part, interpolation or synthetic waveform conversion is performed.
+- No project persistence, SLD editor, authenticated relay publication,
+  numerical reference validation or runtime execution is claimed in this tranche.
+- Regression tests not run; no imports, CI, GUI or solver runtime acceptance.
+======================================================================
+
+- CT source binding now requires an explicit IDEAL_LINEAR conversion-model
+  selection; it does not claim to represent CT excitation, remanence or
+  saturation. Nonlinear CT studies remain on the dedicated CT dynamic-model
+  integration path (#842).
