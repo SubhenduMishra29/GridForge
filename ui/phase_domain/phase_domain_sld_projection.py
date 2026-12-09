@@ -124,21 +124,36 @@ class PhaseDomainSLDProjection:
             (node for node in graph.nodes if node.node_id not in projected),
             key=lambda node: node.node_id,
         )
-        if unanchored and anchored_points:
+        layout_nodes = [
+            node for node in unanchored
+            if node.kind in {
+                PhaseDomainNodeKind.EARTH_NODE,
+                PhaseDomainNodeKind.EARTH_REFERENCE,
+                PhaseDomainNodeKind.FAULT_NODE,
+            }
+        ]
+        unresolved_endpoints = [
+            node for node in unanchored if node not in layout_nodes
+        ]
+        for node in unresolved_endpoints:
+            diagnostics.append(
+                f"Phase-domain node {node.node_id}: canonical SLD terminal/Bus anchor is missing or ambiguous; node and dependent segments are withheld."
+            )
+        if layout_nodes and anchored_points:
             center_x = sum(p[0] for p in anchored_points) / len(anchored_points)
             center_y = sum(p[1] for p in anchored_points) / len(anchored_points)
-            radius = max(54.0, 24.0 * len(unanchored))
-            for index, node in enumerate(unanchored):
-                angle = (2.0 * math.pi * index) / max(1, len(unanchored))
+            radius = max(54.0, 24.0 * len(layout_nodes))
+            for index, node in enumerate(layout_nodes):
+                angle = (2.0 * math.pi * index) / max(1, len(layout_nodes))
                 x = center_x + radius * math.cos(angle)
                 y = center_y + radius * math.sin(angle)
                 projected[node.node_id] = PhaseDomainCanvasNode(
                     node.node_id, x, y, node.conductor_role, node.kind.value, False,
                 )
-        elif unanchored:
+        elif layout_nodes:
             diagnostics.append(
-                "Phase-domain graph has no uniquely SLD-anchored canonical equipment terminal or Bus; "
-                "physical overlay is withheld until an explicit topology reference and unique SLD symbol are available."
+                "Phase-domain earth/fault nodes have no SLD-anchored terminal or Bus; "
+                "presentation layout is withheld until a canonical graph anchor exists."
             )
 
         segments: list[PhaseDomainCanvasSegment] = []
