@@ -5,6 +5,11 @@ import pytest
 from core.plugin_sdk import EngineeringPluginHost
 from plugins.generator_dynamics.solver_plugin import GeneratorSolverProviderPlugin
 
+from plugins.motor_dynamics.solver_provider import (
+    MOTOR_SOLVER_PROVIDER_ID,
+    register_motor_solver_provider,
+)
+
 from core.application.solver_provider import (
     ElectricalExchange,
     MultiPluginSolverOrchestrator,
@@ -176,3 +181,42 @@ def test_generator_provider_plugin_duplicate_registration_rolls_back_cleanly():
     existing_unhook()
     host.activate(plugin, services={})
     host.shutdown_all()
+
+
+
+def test_generator_and_motor_providers_share_one_application_barrier_independently():
+    application = FakeApplication()
+    generator_unhook = register_generator_solver_provider(
+        application,
+        solver_factory=lambda backend: FakeGeneratorSolver(backend),
+    )
+    motor_unhook = register_motor_solver_provider(
+        application,
+        solver_factory=lambda backend: FakeMotorSolver(backend),
+    )
+
+    application.multi_plugin_solver_orchestrator.add_solver(
+        instance_id="generator-unit-1",
+        provider_id=GENERATOR_SOLVER_PROVIDER_ID,
+        backend=SolverBackend.CPU,
+    )
+    application.multi_plugin_solver_orchestrator.add_solver(
+        instance_id="motor-unit-1",
+        provider_id=MOTOR_SOLVER_PROVIDER_ID,
+        backend=SolverBackend.CPU,
+    )
+
+    frame = application.multi_plugin_solver_orchestrator.advance_to(0.01)
+    assert frame.time == 0.01
+    assert {item.source_instance_id for item in frame.exchanges} == {
+        "generator-unit-1",
+        "motor-unit-1",
+    }
+    assert {
+        item.channel for item in frame.exchanges
+    } == {"generator-state", "motor-current"}
+
+    application.multi_plugin_solver_orchestrator.remove_solver("generator-unit-1")
+    application.multi_plugin_solver_orchestrator.remove_solver("motor-unit-1")
+    generator_unhook()
+    motor_unhook()
