@@ -535,9 +535,11 @@ _BUILTIN_COMMAND_FIELD_DISPOSITIONS: Mapping[str, Mapping[str, Mapping[str, str]
     "breaker": {
         "name": _field_disposition("metadata", "Human-facing asset label; not electrical configuration."),
         "failed": _field_disposition("operational_state", "Failure state is runtime/operational state, not nameplate configuration.", "Breaker operational-state commands (#938)"),
+        "phase_domain_pole_states": _field_disposition("later_configuration", "Explicit conductor-role pole states are structured phase-domain switching configuration; they must remain unavailable until supplied and must never be inferred from the aggregate closed flag.", "Switching-device configurator (#938)"),
     },
     "disconnector": {
         "name": _field_disposition("metadata", "Human-facing asset label; not electrical configuration."),
+        "phase_domain_conductor_roles": _field_disposition("later_configuration", "Explicit conductor-role contact states are structured phase-domain switching configuration; they must remain unavailable until supplied and must never be inferred from the aggregate closed flag.", "Switching-device configurator (#938)"),
         "operating_time": _field_disposition("later_configuration", "Operating-time characteristic is optional physical switching-device data; it must remain unavailable until supplied.", "Switching-device configurator (#938)"),
         "normally_closed": _field_disposition("later_configuration", "Configured normal operating state is distinct from the present contact state.", "Switching-device configurator (#938)"),
         "closed": _field_disposition("operational_state", "Initial contact state belongs to the switching-device lifecycle.", "Disconnector state commands (#938)"),

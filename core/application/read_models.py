@@ -18,6 +18,7 @@ from uuid import UUID
 from .revision import ProjectRevision
 from core.protection.decision import ProtectionDecision
 from core.protection.tcc_read_model import ProtectionTCCReadModel
+from core.network.topology_endpoint_reference import TopologyEndpointReference
 
 
 _CANONICAL_ATTRIBUTES: dict[str, tuple[str, ...]] = {
@@ -1206,11 +1207,52 @@ class InstrumentationWiringSchedulesReadModel:
             object.__setattr__(self, name, tuple(_freeze(item) for item in values))
 
 
+@dataclass(frozen=True, slots=True)
+class PhaseDomainEndpointCatalog:
+    """Detached, project-scoped endpoint choices for phase-domain authoring."""
+
+    project_id: str
+    activation_generation: int
+    topology_revision: int
+    terminal_references: tuple[TopologyEndpointReference, ...]
+    bus_ids: tuple[str, ...]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.project_id, str) or not self.project_id.strip():
+            raise ValueError("project_id must be a non-empty string.")
+        if isinstance(self.activation_generation, bool) or not isinstance(self.activation_generation, int) or self.activation_generation < 1:
+            raise ValueError("activation_generation must be a positive integer.")
+        if isinstance(self.topology_revision, bool) or not isinstance(self.topology_revision, int) or self.topology_revision < 0:
+            raise ValueError("topology_revision must be a non-negative integer.")
+        references = tuple(self.terminal_references)
+        if any(not isinstance(item, TopologyEndpointReference) or not item.is_terminal for item in references):
+            raise TypeError("terminal_references must contain canonical terminal topology references.")
+        buses = tuple(self.bus_ids)
+        if any(not isinstance(item, str) or not item.strip() for item in buses):
+            raise ValueError("bus_ids must contain non-empty canonical Bus identities.")
+        if len(buses) != len(set(buses)):
+            raise ValueError("bus_ids must not contain duplicates.")
+        if len(references) != len(set(references)):
+            raise ValueError("terminal_references must not contain duplicates.")
+        object.__setattr__(self, "project_id", self.project_id.strip())
+        object.__setattr__(self, "terminal_references", tuple(sorted(
+            references,
+            key=lambda item: (
+                item.terminal_reference.equipment_type.value,
+                item.terminal_reference.object_id,
+                item.terminal_reference.terminal_role,
+            ),
+        )))
+        object.__setattr__(self, "bus_ids", tuple(sorted(item.strip() for item in buses)))
+
+
+
 __all__ = [
     "ConfigurationReviewReadModel",
     "ElementReadModel",
     "EngineeringParameterReadModel",
     "NetworkReadModel",
+    "PhaseDomainEndpointCatalog",
     "SimpleWireReadModel",
     "InstrumentationWiringReadModel",
     "InstrumentationWiringSchedulesReadModel",

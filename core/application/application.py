@@ -20,8 +20,10 @@ from core.control.context import ControlExecutionContext
 from core.control.decision import ControlActionType, ControlDecision
 from core.control.engine import ControlEngine
 from core.model import EndpointReference, Terminal
+from core.model.endpoint_reference import EquipmentType
 from core.network import TopologyEndpointReference
 from core.network.topology_snapshot import TopologySnapshot
+from core.network.phase_domain_conductor_network import PhaseDomainConductorNetwork
 
 from .command import Command
 from .configuration_review import ConfigurationReviewRecord
@@ -69,7 +71,7 @@ from .project import ProjectContext, ProjectSnapshot
 from .project_lifecycle import ProjectLifecycleService
 from .project_transition import ProjectTransitionDecision, ProjectTransitionRequired
 from .recovery import ApplicationRecoveryStatus
-from .read_models import (ConfigurationReviewReadModel, ElementReadModel, MeasurementChannelReadModel, MeasurementChannelConfigurationReadModel, NetworkReadModel, ProtectionReadModel, RelayReadModel, SimpleWireReadModel, InstrumentationWiringReadModel, SignalEndpointResolutionReadModel, PhysicalRelayConfigurationReadModel, ProtectionSettingValueReadModel, ProtectionFunctionConfigurationReadModel, ProtectionMeasurementBindingReadModel, ProtectionTCCCurveReadModel)
+from .read_models import (ConfigurationReviewReadModel, ElementReadModel, MeasurementChannelReadModel, MeasurementChannelConfigurationReadModel, NetworkReadModel, PhaseDomainEndpointCatalog, ProtectionReadModel, RelayReadModel, SimpleWireReadModel, InstrumentationWiringReadModel, SignalEndpointResolutionReadModel, PhysicalRelayConfigurationReadModel, ProtectionSettingValueReadModel, ProtectionFunctionConfigurationReadModel, ProtectionMeasurementBindingReadModel, ProtectionTCCCurveReadModel)
 from .read_service import MeasurementChannelReadService, ProtectionReadService, ReadService, StudyReadService
 from .results import ApplicationResult
 from core.persistence.network_serializer import deserialize_network, serialize_network
@@ -105,6 +107,7 @@ from .services.validation_service import ValidationService
 from .study import StudyCaseDefinition, StudyExecutionContext, StudyRequest, StudyResult, StudyService
 from .protection_study import ProtectionStudyHandler
 from .validation import ValidationResult
+from .solver_provider import MultiPluginSolverOrchestrator, SolverProviderRegistry
 
 
 class Application:
@@ -196,6 +199,12 @@ class Application:
             recovery_directory=Path.home() / ".gridforge" / "recovery",
         )
         self._creation_contract_registry = CreationContractRegistry()
+        # Solver plugins own their physics and numerical methods; Application owns
+        # provider discovery, lifecycle, synchronization and exchange routing.
+        self._solver_provider_registry = SolverProviderRegistry()
+        self._multi_plugin_solver_orchestrator = MultiPluginSolverOrchestrator(
+            self._solver_provider_registry
+        )
         # Extension factories are durable across project-runtime replacement.
         # Each factory must bind handlers to the candidate CommandManager rather
         # than retaining handlers that capture the previous project's runtime.
@@ -230,6 +239,16 @@ class Application:
         self._command_manager.set_pre_commit_hook(self._coordinate_pre_commit)
         if self._sld_service is not None:
             self._register_sld_handlers(self._sld_service)
+
+    @property
+    def solver_provider_registry(self) -> SolverProviderRegistry:
+        """Return the Application-owned registry for versioned solver providers."""
+        return self._solver_provider_registry
+
+    @property
+    def multi_plugin_solver_orchestrator(self) -> MultiPluginSolverOrchestrator:
+        """Return the Application-owned multi-plugin solver coordinator."""
+        return self._multi_plugin_solver_orchestrator
 
     @property
     def terminal_roles_by_type(self) -> Mapping[str, tuple[str, ...]]:
@@ -359,6 +378,142 @@ class Application:
                 activation_generation=draft.activation_generation,
                 revision=draft.revision,
                 snapshot_id=draft.snapshot_id,
+            )
+
+    def preflight_connection_candidate(
+        self,
+        *,
+        document_id: str,
+        source: Any,
+        target: Any,
+        expected_snapshot_id: str | None = None,
+        expected_revision: int | None = None,
+        connection_kind: str = "simple_wire",
+        layer_id: str = "default",
+    ):
+        """Validate a Simple Wire candidate against the active SLD document without mutation.
+
+        The returned document and DraftNetwork token fences a UI preview. The
+        final draft command invokes the same validator again inside its command
+        transaction; preview acceptance is never mutation authority.
+        """
+        from .draft.network import DraftConnection, DraftEndpointReference
+        from .draft.connection_preflight import (
+            ConnectionCandidateFinding,
+            ConnectionCandidatePreflightResult,
+            validate_connection_candidate,
+        )
+
+        with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            active = self.presentation
+            active_id = getattr(active, "document_id", None) if active is not None else None
+            if (
+                not isinstance(document_id, str)
+                or not document_id.strip()
+                or active_id != document_id
+            ):
+                return ConnectionCandidatePreflightResult(
+                    False,
+                    (ConnectionCandidateFinding(
+                        "stale_document",
+                        "The connection preview belongs to an inactive or changed SLD document.",
+                    ),),
+                    str(document_id or ""),
+                    str(getattr(lifecycle.context, "project_id", "")),
+                    int(lifecycle.activation_generation),
+                    "",
+                    -1,
+                )
+
+            if self._draft_network_collection is not None:
+                draft = self._draft_network_collection.get(document_id)
+            else:
+                draft = self._draft_network
+            if draft is None:
+                return ConnectionCandidatePreflightResult(
+                    False,
+                    (ConnectionCandidateFinding(
+                        "draft_unavailable",
+                        "The active SLD document has no Application DraftNetwork.",
+                    ),),
+                    document_id,
+                    str(getattr(lifecycle.context, "project_id", "")),
+                    int(lifecycle.activation_generation),
+                    "",
+                    -1,
+                )
+
+            context = lifecycle.context
+            if (
+                context is None
+                or not lifecycle.has_project
+                or draft.project_id != context.project_id
+                or draft.activation_generation != lifecycle.activation_generation
+            ):
+                return ConnectionCandidatePreflightResult(
+                    False,
+                    (ConnectionCandidateFinding(
+                        "stale_project_activation",
+                        "The DraftNetwork no longer belongs to the active project activation.",
+                    ),),
+                    document_id,
+                    draft.project_id,
+                    draft.activation_generation,
+                    draft.snapshot_id,
+                    draft.revision,
+                )
+
+            if (
+                expected_snapshot_id is not None
+                and expected_snapshot_id != draft.snapshot_id
+            ) or (
+                expected_revision is not None
+                and expected_revision != draft.revision
+            ):
+                return ConnectionCandidatePreflightResult(
+                    False,
+                    (ConnectionCandidateFinding(
+                        "stale_draft_snapshot",
+                        "The DraftNetwork changed while this connection preview was active. Reselect the target.",
+                    ),),
+                    document_id,
+                    draft.project_id,
+                    draft.activation_generation,
+                    draft.snapshot_id,
+                    draft.revision,
+                )
+
+            try:
+                source_ref = DraftEndpointReference.from_value(source)
+                target_ref = DraftEndpointReference.from_value(target)
+                candidate = DraftConnection(
+                    connection_id=f"preflight-{uuid4().hex}",
+                    source=source_ref,
+                    target=target_ref,
+                    connection_kind=connection_kind,
+                    route={},
+                    layer_id=layer_id or "default",
+                )
+                findings = validate_connection_candidate(
+                    draft,
+                    candidate,
+                    network=lifecycle.network,
+                )
+            except (TypeError, ValueError, RuntimeError, KeyError) as exc:
+                findings = (ConnectionCandidateFinding(
+                    "invalid_candidate",
+                    str(exc).strip() or "Connection candidate is invalid.",
+                ),)
+
+            return ConnectionCandidatePreflightResult(
+                not findings,
+                tuple(findings),
+                document_id,
+                draft.project_id,
+                draft.activation_generation,
+                draft.snapshot_id,
+                draft.revision,
             )
 
     def _draft_version_token_for_document(self, document_id: str) -> tuple[str, int] | None:
@@ -6335,6 +6490,108 @@ class Application:
             return replace(
                 network,
                 elements=tuple(self._with_configuration_review(item) for item in network.elements),
+            )
+
+    def read_phase_domain_conductor_graph(self) -> PhaseDomainConductorNetwork:
+        """Return an immutable, project-scoped snapshot of the physical conductor graph.
+
+        The UI receives detached graph records through this query and must use
+        typed Application commands for every mutation. No live Network object
+        crosses the Application boundary.
+        """
+        lifecycle = self.project_lifecycle
+        if not lifecycle.has_project or lifecycle.state != "ACTIVE":
+            raise RuntimeError("Phase-domain conductor reads require an active project.")
+        with self._execution_lock:
+            context = lifecycle.context
+            network = lifecycle.network
+            if context is None or network is None:
+                raise RuntimeError("The active project Network is unavailable.")
+            return PhaseDomainConductorNetwork(
+                project_id=context.project_id,
+                activation_generation=lifecycle.activation_generation,
+                topology_revision=network.topology_revision,
+                nodes=network.phase_domain_nodes,
+                connections=network.phase_domain_connections,
+            )
+
+    def execute_phase_domain_command(
+        self,
+        command: Command,
+        *,
+        project_id: str,
+        activation_generation: int,
+        topology_revision: int,
+    ) -> ApplicationResult:
+        """Execute a phase-domain edit only against the exact previewed graph scope."""
+        allowed = {
+            "connectivity.create_phase_domain_node",
+            "connectivity.remove_phase_domain_node",
+            "connectivity.create_phase_domain_connection",
+            "connectivity.remove_phase_domain_connection",
+        }
+        if not isinstance(command, Command) or command.command_type not in allowed:
+            raise TypeError("Only canonical phase-domain conductor commands are accepted.")
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ValueError("project_id must be a non-empty string.")
+        if isinstance(activation_generation, bool) or not isinstance(activation_generation, int) or activation_generation < 1:
+            raise ValueError("activation_generation must be a positive integer.")
+        if isinstance(topology_revision, bool) or not isinstance(topology_revision, int) or topology_revision < 0:
+            raise ValueError("topology_revision must be a non-negative integer.")
+        with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            context = lifecycle.context
+            network = lifecycle.network
+            if not lifecycle.has_project or lifecycle.state != "ACTIVE" or context is None or network is None:
+                raise RuntimeError("Phase-domain edits require an active project.")
+            if (
+                context.project_id != project_id.strip()
+                or lifecycle.activation_generation != activation_generation
+                or network.topology_revision != topology_revision
+            ):
+                raise RuntimeError("Phase-domain edit rejected: project activation or topology revision changed after preview.")
+            return self.execute(command)
+
+    def read_phase_domain_endpoint_catalog(self) -> PhaseDomainEndpointCatalog:
+        """Return canonical terminal and Bus choices for phase-domain authoring.
+
+        The catalog is a detached snapshot scoped to the active project and
+        topology revision. It exposes identities only, never live Core
+        equipment or Terminal objects.
+        """
+        lifecycle = self.project_lifecycle
+        if not lifecycle.has_project or lifecycle.state != "ACTIVE":
+            raise RuntimeError("Phase-domain endpoint choices require an active project.")
+        with self._execution_lock:
+            context = lifecycle.context
+            network = lifecycle.network
+            if context is None or network is None:
+                raise RuntimeError("The active project Network is unavailable.")
+            collections = (
+                "batteries", "breakers", "cables", "capacitors",
+                "capacitive_voltage_transformers", "current_transformers",
+                "disconnectors", "fuses", "generators", "grids", "lines",
+                "loads", "motors", "potential_transformers", "reactors",
+                "relays", "shunts", "solar", "switches",
+                "synchronous_machines", "transformers", "rtds", "thermocouples",
+            )
+            terminal_references = []
+            for collection_name in collections:
+                for element in getattr(network, collection_name, ()):
+                    equipment_type = EquipmentType(str(element.element_type).strip().lower())
+                    for terminal in tuple(getattr(element, "terminals", ())):
+                        endpoint = EndpointReference.terminal(
+                            equipment_type=equipment_type,
+                            equipment_id=element.id,
+                            terminal_role=terminal.role,
+                        )
+                        terminal_references.append(TopologyEndpointReference.from_terminal(endpoint))
+            return PhaseDomainEndpointCatalog(
+                project_id=context.project_id,
+                activation_generation=lifecycle.activation_generation,
+                topology_revision=network.topology_revision,
+                terminal_references=tuple(terminal_references),
+                bus_ids=tuple(bus.id for bus in network.buses),
             )
 
     def read_element(self, element_type: str, object_id: str) -> ElementReadModel:

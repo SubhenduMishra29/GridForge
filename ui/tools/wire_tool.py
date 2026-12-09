@@ -41,6 +41,9 @@ class WireTool(ToolBase):
         self._preview_owner = f"wire-tool:{id(self)}"
         self._wire_layer_id: str | None = None
         self._wire_marker_states: dict[int, tuple[Any, str]] = {}
+        self._preflight_document_id: str | None = None
+        self._preflight_snapshot_id: str | None = None
+        self._preflight_revision: int | None = None
 
     @property
     def tool_id(self) -> str:
@@ -149,6 +152,16 @@ class WireTool(ToolBase):
             self._report_feedback(reason)
             self._show_preview()
             return False
+        preflight = self._preflight_draft_candidate(endpoint_pair[0], endpoint_pair[1])
+        if preflight is not None and not preflight.accepted:
+            reason = preflight.reason or "The draft connection candidate is not admissible."
+            self._failure_reason = reason
+            self._preview.update_target(endpoint_pair[1], valid=False, reason=reason)
+            self._update_terminal_marker_feedback(self._start_snap, snap_result, target_state="invalid_target")
+            self._report_feedback(reason)
+            self._show_preview()
+            return False
+
         presentation_route = self._route_payload(self._start_position, position)
         try:
             result = self._execute_connection(
@@ -256,12 +269,14 @@ class WireTool(ToolBase):
         same_equipment = self._same_equipment_terminals(
             source_endpoint, endpoint
         )
-        self._preview.update_target(endpoint, valid=not same_equipment)
-        self._update_terminal_marker_feedback(
-            self._start_snap,
-            snap_result,
-            target_state="invalid_target" if same_equipment else "valid_target",
-        )
+        preflight = None
+        if not same_equipment:
+            preflight = self._preflight_draft_candidate(source_endpoint, endpoint)
+        accepted = not same_equipment and (preflight is None or preflight.accepted)
+        reason = ("A Simple Wire cannot connect two terminals on the same equipment." if same_equipment else (preflight.reason if preflight is not None and not preflight.accepted else ""))
+        self._failure_reason = reason
+        self._preview.update_target(endpoint, valid=accepted, reason=reason)
+        self._update_terminal_marker_feedback(self._start_snap, snap_result, target_state="valid_target" if accepted else "invalid_target")
         self._show_preview()
         return True
 
@@ -349,6 +364,46 @@ class WireTool(ToolBase):
         )
         if getattr(result, "position", None) is None:
             return None
+        return result
+
+    def _preflight_draft_candidate(self, endpoint_from: Any, endpoint_to: Any) -> Any | None:
+        """Validate draft-involved candidates against the active document/version."""
+        if not (isinstance(endpoint_from, DraftEndpointReference) or isinstance(endpoint_to, DraftEndpointReference)):
+            return None
+        preflight = getattr(self.application, "preflight_connection_candidate", None)
+        from types import SimpleNamespace
+        def rejected(reason: str) -> Any:
+            return SimpleNamespace(accepted=False, reason=reason, draft_snapshot_id="", draft_revision=-1)
+        if not callable(preflight):
+            return rejected("Application draft connection preflight is unavailable.")
+        presentation = getattr(self.application, "presentation", None)
+        document_id = getattr(presentation, "document_id", None)
+        if not isinstance(document_id, str) or not document_id.strip():
+            return rejected("Draft Simple Wire requires an active SLD document.")
+        if self._preflight_document_id is not None and self._preflight_document_id != document_id:
+            return rejected("The active SLD document changed during wire preview. Cancel and restart the wire.")
+        self._preflight_document_id = document_id
+        try:
+            result = preflight(
+                document_id=document_id,
+                source=self._as_draft_endpoint(endpoint_from),
+                target=self._as_draft_endpoint(endpoint_to),
+                expected_snapshot_id=self._preflight_snapshot_id,
+                expected_revision=self._preflight_revision,
+                connection_kind="simple_wire",
+                layer_id=self._wire_layer_id or "default",
+            )
+        except (ApplicationError, TypeError, ValueError, RuntimeError) as exc:
+            from types import SimpleNamespace
+            return SimpleNamespace(
+                accepted=False,
+                reason=str(getattr(exc, "message", "") or exc).strip() or "Application rejected the draft connection preflight.",
+                draft_snapshot_id="",
+                draft_revision=-1,
+            )
+        if self._preflight_snapshot_id is None and result.draft_snapshot_id:
+            self._preflight_snapshot_id = result.draft_snapshot_id
+            self._preflight_revision = result.draft_revision
         return result
 
     def _execute_connection(
@@ -722,6 +777,9 @@ class WireTool(ToolBase):
                         clear()
         self._start_position = None
         self._wire_layer_id = None
+        self._preflight_document_id = None
+        self._preflight_snapshot_id = None
+        self._preflight_revision = None
         self._failure_reason = ""
         self._start_snap = None
         self._current_position = None

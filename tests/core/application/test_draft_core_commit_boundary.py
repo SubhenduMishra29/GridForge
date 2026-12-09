@@ -964,3 +964,64 @@ def test_model_placement_requires_exact_draft_simple_wire_hit_for_line_cable():
             draft_connection_id=None,
         ))
     ) is None
+
+
+def test_application_connection_preflight_accepts_candidate_without_mutating_draft():
+    app = _application_for_project("project-preflight")
+    draft = DraftNetwork("project-preflight", app.project_lifecycle.activation_generation)
+    draft.add_equipment(_bus("b1"))
+    draft.add_equipment(_transformer("t1"))
+    app.set_draft_network(draft)
+    document_id = app.presentation.document_id
+    before = app.capture_draft_network_snapshot(document_id)
+
+    result = app.preflight_connection_candidate(
+        document_id=document_id,
+        source=DraftEndpointReference.bus(bus_id="b1", attachment_id="attachment-0"),
+        target=DraftEndpointReference.terminal(
+            draft_id="t1", equipment_type="transformer", terminal_role="FROM"
+        ),
+    )
+
+    after = app.capture_draft_network_snapshot(document_id)
+    assert result.accepted
+    assert result.findings == ()
+    assert result.document_id == document_id
+    assert result.draft_snapshot_id == before.snapshot_id
+    assert result.draft_revision == before.revision
+    assert after.snapshot_id == before.snapshot_id
+    assert after.revision == before.revision
+    assert after.connections == ()
+
+
+def test_application_connection_preflight_rejects_stale_document_and_draft_tokens():
+    app = _application_for_project("project-preflight-stale")
+    draft = DraftNetwork("project-preflight-stale", app.project_lifecycle.activation_generation)
+    draft.add_equipment(_bus("b1"))
+    draft.add_equipment(_transformer("t1"))
+    app.set_draft_network(draft)
+    document_id = app.presentation.document_id
+    snapshot = app.capture_draft_network_snapshot(document_id)
+    source = DraftEndpointReference.bus(bus_id="b1", attachment_id="attachment-0")
+    target = DraftEndpointReference.terminal(
+        draft_id="t1", equipment_type="transformer", terminal_role="FROM"
+    )
+
+    stale_document = app.preflight_connection_candidate(
+        document_id="another-document",
+        source=source,
+        target=target,
+    )
+    stale_snapshot = app.preflight_connection_candidate(
+        document_id=document_id,
+        source=source,
+        target=target,
+        expected_snapshot_id="old-snapshot",
+        expected_revision=snapshot.revision,
+    )
+
+    assert not stale_document.accepted
+    assert stale_document.findings[0].code == "stale_document"
+    assert not stale_snapshot.accepted
+    assert stale_snapshot.findings[0].code == "stale_draft_snapshot"
+    assert app.capture_draft_network_snapshot(document_id).revision == snapshot.revision
