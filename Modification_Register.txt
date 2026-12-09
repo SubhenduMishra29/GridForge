@@ -13737,7 +13737,7 @@ Issue: #957 (first implementation tranche)
   switching connections. Shunts do not join Bus components.
 - Assign deterministic content-derived island IDs, sorted Bus/equipment/source
   identities, and the detached topology revision.
-- Classify energization only from explicitly connected dynamic-machine Norton
+- Classify supported-source presence only from explicitly connected dynamic-machine Norton
   sources; a nonzero Y-bus diagonal or shunt is not treated as an energizing
   source.
 - Source-less islands receive an explicit zero-voltage policy by replacing
