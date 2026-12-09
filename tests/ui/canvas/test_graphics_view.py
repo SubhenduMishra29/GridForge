@@ -253,3 +253,54 @@ def test_failed_palette_insertion_retains_interaction_without_restoring_previous
     assert canvas._palette_drag_insertion_started is False
     assert canvas._palette_drag_preview_started is False
     assert messages == ["Retry on another wire segment."]
+
+
+def test_contextual_replace_wire_requires_one_selected_editable_draft_connection(canvas):
+    from types import SimpleNamespace
+    from ui.canvas.canvas_hit import CanvasHitKind
+
+    item = object()
+    hit = SimpleNamespace(
+        kind=CanvasHitKind.SIMPLE_WIRE_SEGMENT,
+        draft_connection_id="draft-wire-1",
+    )
+
+    class Selection:
+        CONNECTION = "connection"
+
+        def get_selected_ids(self, *, domain):
+            assert domain == "connection"
+            return ("draft-wire-1",)
+
+    class SelectTool:
+        _selected_draft_wire_hit = hit
+
+        @staticmethod
+        def _locked_layer_for_hit(_hit):
+            return None
+
+        @staticmethod
+        def _connection_item_for_hit(_hit):
+            return item
+
+    class Manager:
+        selection_manager = Selection()
+
+        @staticmethod
+        def get_tool(tool_id):
+            assert tool_id == "select"
+            return SelectTool()
+
+    canvas.tool_manager = Manager()
+    assert canvas._selected_draft_wire_item() == (item, "draft-wire-1")
+
+    SelectTool._selected_draft_wire_hit = None
+    assert canvas._selected_draft_wire_item() is None
+
+    SelectTool._selected_draft_wire_hit = hit
+    Manager.selection_manager.get_selected_ids = lambda **_: ("draft-wire-1", "draft-wire-2")
+    assert canvas._selected_draft_wire_item() is None
+
+    Manager.selection_manager.get_selected_ids = lambda **_: ("draft-wire-1",)
+    SelectTool._locked_layer_for_hit = staticmethod(lambda _hit: ("layer-protection", "locked"))
+    assert canvas._selected_draft_wire_item() is None
