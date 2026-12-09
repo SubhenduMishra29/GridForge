@@ -1,4 +1,4 @@
-name: Solver provider contract verification
+name: Solver provider contract verification (generator incremental adapter)
 
 on:
   push:
