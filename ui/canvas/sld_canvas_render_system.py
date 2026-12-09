@@ -17,6 +17,7 @@ from typing import Any, Callable
 from ui.core.qt import QGraphicsScene, QPointF, QGraphicsItem, QGraphicsRectItem, QGraphicsTextItem, QGraphicsLineItem, QGraphicsEllipseItem, QPen, QBrush, QColor, Qt
 from ui.connections.connection_router import ConnectionRouter
 from ui.sld.sld_endpoint_resolver import SLDEndpointResolver
+from ui.sld.sld_model import SLDEndpoint, SLDEndpointKind
 from ui.sld.sld_equipment_identity import equipment_type_for_semantic
 from ui.sld.sld_vocabulary import semantic_type
 
@@ -1284,16 +1285,64 @@ class SLDCanvasRenderSystem:
         # never inserted into the conventional SLD connection collection and
         # never participate in topology or route inference.
         if phase_domain_overlay is not None:
+            # Equipment-terminal graph nodes must resolve to the exact
+            # realized SLD terminal snap point. A symbol centre is never an
+            # acceptable substitute for a missing/ambiguous terminal pin.
+            phase_domain_positions = {
+                node.node_id: (float(node.x), float(node.y))
+                for node in phase_domain_overlay.nodes
+            }
+            realized_sld_items = {
+                node_id: items[0]
+                for node_id, items in self._items.items()
+                if items and not node_id.startswith("phase-domain:")
+            }
+            for node in phase_domain_overlay.nodes:
+                if not node.anchor_node_id:
+                    continue
+                render_id = f"phase-domain:node:{node.node_id}"
+                if not node.anchor_equipment_id or not node.terminal_role:
+                    phase_domain_positions.pop(node.node_id, None)
+                    self._unsupported_connections[render_id] = (
+                        "Canonical equipment terminal anchor is incomplete; node withheld."
+                    )
+                    continue
+                try:
+                    endpoint = SLDEndpoint(
+                        kind=SLDEndpointKind.EQUIPMENT,
+                        node_id=node.anchor_node_id,
+                        equipment_id=node.anchor_equipment_id,
+                        terminal_role=node.terminal_role,
+                    )
+                    position = self._endpoint_resolver.resolve(endpoint, realized_sld_items)
+                    phase_domain_positions[node.node_id] = (
+                        float(position.x()), float(position.y())
+                    )
+                    self._unsupported_connections.pop(render_id, None)
+                except (KeyError, TypeError, ValueError, RuntimeError) as exc:
+                    phase_domain_positions.pop(node.node_id, None)
+                    self._unsupported_connections[render_id] = (
+                        f"Canonical terminal pin could not be resolved: {type(exc).__name__}: {exc}"
+                    )
+
             for segment in phase_domain_overlay.segments:
                 render_id = f"phase-domain:connection:{segment.connection_id}"
+                source_position = phase_domain_positions.get(segment.source_node_id)
+                target_position = phase_domain_positions.get(segment.target_node_id)
+                if source_position is None or target_position is None:
+                    self._remove_realized(render_id)
+                    self._unsupported_connections[render_id] = (
+                        "Phase-domain segment withheld because one or both endpoint positions are unavailable."
+                    )
+                    continue
                 try:
-                    signature = repr(segment)
+                    signature = repr((segment, source_position, target_position))
                     if self._render_signatures.get(render_id) == signature and render_id in self._items:
                         continue
                     self._remove_realized(render_id)
                     line = QGraphicsLineItem(
-                        float(segment.source[0]), float(segment.source[1]),
-                        float(segment.target[0]), float(segment.target[1]),
+                        float(source_position[0]), float(source_position[1]),
+                        float(target_position[0]), float(target_position[1]),
                     )
                     pen = QPen(QColor("#167d8d"))
                     pen.setWidthF(2.2)
@@ -1311,17 +1360,22 @@ class SLDCanvasRenderSystem:
                     self._attach_realized_item(line)
                     self._items[render_id] = (line,)
                     self._render_signatures[render_id] = signature
+                    self._unsupported_connections.pop(render_id, None)
                 except (TypeError, ValueError, RuntimeError) as exc:
                     self._unsupported_connections[render_id] = f"{type(exc).__name__}: {exc}"
             for node in phase_domain_overlay.nodes:
                 render_id = f"phase-domain:node:{node.node_id}"
+                position = phase_domain_positions.get(node.node_id)
+                if position is None:
+                    self._remove_realized(render_id)
+                    continue
                 try:
-                    signature = repr(node)
+                    signature = repr((node, position))
                     if self._render_signatures.get(render_id) == signature and render_id in self._items:
                         continue
                     self._remove_realized(render_id)
                     marker = QGraphicsEllipseItem(
-                        float(node.x) - 4.0, float(node.y) - 4.0, 8.0, 8.0
+                        float(position[0]) - 4.0, float(position[1]) - 4.0, 8.0, 8.0
                     )
                     pen = QPen(QColor("#167d8d"))
                     pen.setWidthF(1.5)
@@ -1330,11 +1384,13 @@ class SLDCanvasRenderSystem:
                     marker.setZValue(self._layer_z(0, self.CONNECTION_Z_VALUE + 0.25))
                     marker.setToolTip(
                         f"Phase-domain node · {node.kind} · conductor {node.conductor_role}"
-                        + (" · SLD anchored" if node.anchored else " · presentation layout")
+                        + (" · SLD terminal pin" if node.terminal_role else
+                           " · SLD Bus anchor" if node.anchored else " · presentation layout")
                     )
                     self._attach_realized_item(marker)
                     self._items[render_id] = (marker,)
                     self._render_signatures[render_id] = signature
+                    self._unsupported_connections.pop(render_id, None)
                 except (TypeError, ValueError, RuntimeError) as exc:
                     self._unsupported_connections[render_id] = f"{type(exc).__name__}: {exc}"
 
