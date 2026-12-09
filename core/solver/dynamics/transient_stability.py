@@ -438,7 +438,11 @@ class TransientStabilityResult:
                     if isinstance(raw_base, bool) or isinstance(raw_inertia, bool):
                         invalid = True
                         break
-                    base, inertia = float(raw_base), float(raw_inertia)
+                    try:
+                        base, inertia = float(raw_base), float(raw_inertia)
+                    except (TypeError, ValueError, OverflowError):
+                        invalid = True
+                        break
                     weight = base * inertia
                     if not math.isfinite(base) or base <= 0.0 or not math.isfinite(inertia) or inertia <= 0.0 or not math.isfinite(weight) or weight <= 0.0:
                         invalid = True
@@ -460,6 +464,8 @@ class TransientStabilityResult:
                     continue
                 sample_values[island_id] = float(coi)
                 sample_statuses[island_id] = "AVAILABLE"
+            if not sample_statuses:
+                sample_statuses["*"] = "UNAVAILABLE_INVALID_ISLAND_PARTITION_RECORD"
             if any(value == "AVAILABLE" for value in sample_statuses.values()):
                 any_available = True
             if any(value != "AVAILABLE" for value in sample_statuses.values()):
