@@ -14203,3 +14203,53 @@ e86070c6070248b2693701b229936c25a3ad32bc: compileall succeeded and all
 base, phase, topology, checkpoint/restore and failed-step rollback. The
 dedicated provider workflow completed successfully. No numerical reference parity or hardware execution claim
 is made; host composition integration remains outstanding.
+
+
+======================================================================
+GridForge V2 — Generator Provider Lifecycle Reconciliation Audit
+Date: 2026-12-09
+Issue: Subhendu #1649 / #1055 / #1036
+
+Source findings:
+- The current solver-provider branch contains only the generator provider bridge,
+  incremental solver adapter and electrical exchange context from the
+  generator_dynamics package; it does not contain the actual
+  GeneratorDynamicsPlugin lifecycle module.
+- The preserved generator-dynamics-plugin branch contains
+  GeneratorDynamicsPlugin.initialize()/shutdown(). Initialization currently
+  registers the generator extension hook and the existing StudyService
+  transient handler with reverse-order, retryable cleanup.
+- Its Application-owned generator_dynamics_composition selects either the
+  legacy sampled_ggov1 path or the explicitly opted-in augmented_dae path.
+  The augmented path requires a host-owned generator_augmented_transient_solver
+  and create_generator_augmented_adapter factory.
+- The current solver-provider adapter additionally requires an explicit
+  adapter_factory, topology revision and validated exchange binder/context.
+  No canonical host factory mapping these requirements to the preserved
+  composition was found on the solver-provider branch.
+- Issues #1055 and #1036 remain open prerequisites for production transient
+  DAE composition and executable AVR/governor/PSS integration. Do not claim
+  that the provider adapter alone completes the physical generator model.
+
+Disposition:
+- Do not copy the historical plugin module wholesale or replace its StudyService
+  registration. The lifecycle integration must register the provider as a
+  third reversible hook alongside the existing extension and study-handler
+  registrations, and only for a host composition that supplies the complete
+  validated augmented-DAE adapter/exchange-context factory.
+- Keep sampled_ggov1 as the existing default. Do not silently switch existing
+  studies to augmented_dae or publish terminal-current injection without
+  validated terminal identity, bases, phases and sign convention.
+- Next implementation: selectively reconcile the generator composition factory
+  and lifecycle module, add rollback/teardown tests for partial registration,
+  active solver refusal and retryable shutdown, then verify mixed generator/motor
+  orchestration. Load dynamics remains a separate subsequent integration.
+
+Verification:
+- Current feature-branch dedicated solver-provider workflow run #62 passed
+  on commit 9a71b2bf7de894d49a91bf26fd1aa39417b1aa04.
+- Current feature-branch startup workflow run #3421 failed; it is a separate
+  startup gate and must be inspected before attributing it to this change.
+- This entry records source reconciliation only; no generator host lifecycle
+  code was changed or claimed complete.
+======================================================================
