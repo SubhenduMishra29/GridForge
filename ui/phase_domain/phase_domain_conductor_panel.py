@@ -410,6 +410,28 @@ class PhaseDomainConductorPanel(QWidget):
                     break
         self._on_selection_changed(self._records.currentItem(), None)
 
+    def select_record(self, record_type: str, record_id: str) -> bool:
+        """Select one exact Core graph record from an external SLD hit."""
+        if record_type not in {"node", "connection"}:
+            raise ValueError("record_type must be 'node' or 'connection'.")
+        if not isinstance(record_id, str) or not record_id.strip():
+            raise ValueError("record_id must be a non-empty string.")
+        self.refresh()
+        identity = (record_type, record_id)
+        for index in range(self._records.count()):
+            item = self._records.item(index)
+            if item.data(Qt.UserRole) == identity:
+                self._records.setCurrentItem(item)
+                return True
+        self.clear_selection()
+        return False
+
+    def clear_selection(self) -> None:
+        """Clear only the inspector's transient record selection."""
+        self._records.setCurrentRow(-1)
+        self._records.clearSelection()
+        self._on_selection_changed(None, None)
+
     def _on_selection_changed(self, current: QListWidgetItem | None, _previous: QListWidgetItem | None) -> None:
         session = self._session
         if current is None or session is None:
