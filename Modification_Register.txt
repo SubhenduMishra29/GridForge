@@ -14587,3 +14587,17 @@ Issue: #937
 - Added idempotent renderer reconciliation for overlay nodes and segments; presentation-only coordinates are never persisted as electrical truth.
 - Overlay selection/edit interactions and manual save/reopen verification remain outstanding.
 - No tests, imports, GUI startup, persistence round-trip, or CI were run.
+
+
+GridForge V2 — Phase-domain SLD terminal-pin anchoring
+Date: 2026-12-09
+Issue: #937
+
+- Replaced equipment-ID/presentation-centre fallback anchoring with unique canonical TopologyEndpointReference resolution.
+- Phase-domain equipment-terminal nodes now retain the exact SLD symbol identity and terminal role needed for terminal-pin projection.
+- SLD rendering resolves those identities through SLDEndpointResolver and the realized equipment item's canonical snap points.
+- If an equipment terminal cannot be resolved uniquely, the phase-domain node and dependent segment are withheld with an explicit renderer diagnostic; the symbol centre is never substituted.
+- Bus-conductor anchoring remains Bus-level because the current phase-domain Bus node schema does not identify a specific Bus attachment; no attachment is inferred.
+- All resolved coordinates remain transient presentation data and do not modify Core topology or persistence.
+- Overlay selection/Properties integration and save/reopen verification remain outstanding.
+- No tests, imports, GUI startup, persistence round-trip, or CI were run.
