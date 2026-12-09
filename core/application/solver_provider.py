@@ -6,7 +6,7 @@ electrical exchange publication, and transactional checkpoint/rollback.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from math import isfinite
 from threading import RLock
@@ -173,12 +173,42 @@ class SolverResolution:
     reason: str
 
 
+def _freeze_exchange_value(value: Any) -> Any:
+    """Freeze common container payloads without interpreting plugin-owned values."""
+    if isinstance(value, Mapping):
+        return MappingProxyType({key: _freeze_exchange_value(item) for key, item in value.items()})
+    if isinstance(value, (list, tuple)):
+        return tuple(_freeze_exchange_value(item) for item in value)
+    if isinstance(value, (set, frozenset)):
+        return frozenset(_freeze_exchange_value(item) for item in value)
+    return value
+
+
+def _finite_complex_mapping(value: Mapping[str, Any], name: str) -> Mapping[str, complex]:
+    if not isinstance(value, Mapping):
+        raise TypeError(f"{name} must be a mapping.")
+    prepared: dict[str, complex] = {}
+    for identity, raw in value.items():
+        key = str(identity).strip()
+        if not key:
+            raise ValueError(f"{name} keys must be non-empty identities.")
+        try:
+            number = complex(raw)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise TypeError(f"{name}[{key!r}] must be a complex numeric value.") from exc
+        if not (isfinite(number.real) and isfinite(number.imag)):
+            raise ValueError(f"{name}[{key!r}] must be finite.")
+        prepared[key] = number
+    return MappingProxyType(prepared)
+
+
 @dataclass(frozen=True, slots=True)
 class ElectricalExchange:
-    """Opaque, immutable plugin-to-plugin electrical data envelope.
+    """Opaque plugin-to-plugin electrical data envelope.
 
     Payload interpretation remains with the source and consuming plugins. The
-    Application routes envelopes but does not interpret electrical physics.
+    Application routes envelopes but does not interpret plugin physics.
+    Mapping and sequence payloads are recursively frozen at publication.
     """
 
     source_instance_id: str
@@ -186,28 +216,128 @@ class ElectricalExchange:
     payload: Any
 
     def __post_init__(self) -> None:
-        if not self.source_instance_id or not self.source_instance_id.strip():
+        if not isinstance(self.source_instance_id, str) or not self.source_instance_id.strip():
             raise ValueError("Electrical exchange source_instance_id is required.")
-        if not self.channel or not self.channel.strip():
+        if not isinstance(self.channel, str) or not self.channel.strip():
             raise ValueError("Electrical exchange channel is required.")
+        object.__setattr__(self, "payload", _freeze_exchange_value(self.payload))
 
 
 @dataclass(frozen=True, slots=True)
 class ElectricalExchangeFrame:
-    """One committed, read-only exchange snapshot shared at a barrier."""
+    """Committed electrical snapshot shared by independent plugin solvers.
+
+    The frame carries optional network voltage/current values in per-unit,
+    explicit bases and phase metadata. Plugins own native phase/dq conversion;
+    Application transports and validates the shared exchange boundary.
+    """
 
     epoch: int
     time: float
     exchanges: tuple[ElectricalExchange, ...] = ()
+    bus_voltages_pu: Mapping[str, complex] = field(default_factory=dict)
+    current_injections_pu: Mapping[str, complex] = field(default_factory=dict)
+    channels: Mapping[str, Any] = field(default_factory=dict)
+    plugin_outputs: Mapping[str, Any] = field(default_factory=dict)
+    voltage_base_kv_by_bus: Mapping[str, float] = field(default_factory=dict)
+    current_base_a_by_bus: Mapping[str, float] = field(default_factory=dict)
+    phase_ids_by_bus: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    power_base_mva: float | None = None
+    frequency_hz: float | None = None
+    topology_revision: int | None = None
+    schema_version: int = 1
+    current_sign_convention: str = "positive_into_network"
 
     def __post_init__(self) -> None:
-        if self.epoch < 0 or not isfinite(self.time):
-            raise ValueError("Exchange frame requires a non-negative epoch and finite time.")
+        if isinstance(self.epoch, bool) or not isinstance(self.epoch, int) or self.epoch < 0:
+            raise ValueError("Exchange frame epoch must be a non-negative integer.")
+        if isinstance(self.time, bool) or not isinstance(self.time, (int, float)) or not isfinite(float(self.time)):
+            raise ValueError("Exchange frame time must be finite.")
+        object.__setattr__(self, "time", float(self.time))
+        if self.schema_version != 1:
+            raise ValueError("Unsupported electrical exchange frame schema version.")
+        if self.current_sign_convention != "positive_into_network":
+            raise ValueError("current_sign_convention must be positive_into_network.")
+        if self.topology_revision is not None and (
+            isinstance(self.topology_revision, bool)
+            or not isinstance(self.topology_revision, int)
+            or self.topology_revision < 0
+        ):
+            raise ValueError("topology_revision must be a non-negative integer when supplied.")
+
         items = tuple(self.exchanges)
+        if any(not isinstance(item, ElectricalExchange) for item in items):
+            raise TypeError("Exchange frame entries must be ElectricalExchange values.")
         keys = tuple((item.source_instance_id, item.channel) for item in items)
         if len(keys) != len(set(keys)):
             raise ValueError("Exchange frame contains duplicate source/channel identities.")
         object.__setattr__(self, "exchanges", items)
+        object.__setattr__(self, "bus_voltages_pu", _finite_complex_mapping(self.bus_voltages_pu, "bus_voltages_pu"))
+        object.__setattr__(self, "current_injections_pu", _finite_complex_mapping(self.current_injections_pu, "current_injections_pu"))
+
+        for name in ("channels", "plugin_outputs"):
+            value = getattr(self, name)
+            if not isinstance(value, Mapping):
+                raise TypeError(f"{name} must be a mapping.")
+            object.__setattr__(self, name, _freeze_exchange_value(value))
+
+        for name in ("voltage_base_kv_by_bus", "current_base_a_by_bus"):
+            raw = getattr(self, name)
+            if not isinstance(raw, Mapping):
+                raise TypeError(f"{name} must be a mapping.")
+            values = {}
+            for identity, number in raw.items():
+                key = str(identity).strip()
+                if not key or isinstance(number, bool) or not isinstance(number, (int, float)):
+                    raise ValueError(f"{name} must contain identified numeric bases.")
+                numeric = float(number)
+                if not isfinite(numeric) or numeric <= 0.0:
+                    raise ValueError(f"{name} values must be positive and finite.")
+                values[key] = numeric
+            object.__setattr__(self, name, MappingProxyType(values))
+
+        phases = {}
+        if not isinstance(self.phase_ids_by_bus, Mapping):
+            raise TypeError("phase_ids_by_bus must be a mapping.")
+        for identity, raw_phases in self.phase_ids_by_bus.items():
+            key = str(identity).strip()
+            values = tuple(str(item).strip() for item in raw_phases)
+            if not key or not values or any(not item for item in values):
+                raise ValueError("phase_ids_by_bus must contain non-empty bus and phase identities.")
+            phases[key] = values
+        object.__setattr__(self, "phase_ids_by_bus", MappingProxyType(phases))
+
+        for name in ("power_base_mva", "frequency_hz"):
+            number = getattr(self, name)
+            if number is not None:
+                if isinstance(number, bool) or not isinstance(number, (int, float)):
+                    raise TypeError(f"{name} must be numeric or None.")
+                numeric = float(number)
+                if not isfinite(numeric) or numeric <= 0.0:
+                    raise ValueError(f"{name} must be positive and finite.")
+                object.__setattr__(self, name, numeric)
+
+    def with_updates(self, **updates: Any) -> "ElectricalExchangeFrame":
+        """Return a newly validated frame while retaining unspecified metadata."""
+        values = {
+            "epoch": self.epoch,
+            "time": self.time,
+            "exchanges": self.exchanges,
+            "bus_voltages_pu": self.bus_voltages_pu,
+            "current_injections_pu": self.current_injections_pu,
+            "channels": self.channels,
+            "plugin_outputs": self.plugin_outputs,
+            "voltage_base_kv_by_bus": self.voltage_base_kv_by_bus,
+            "current_base_a_by_bus": self.current_base_a_by_bus,
+            "phase_ids_by_bus": self.phase_ids_by_bus,
+            "power_base_mva": self.power_base_mva,
+            "frequency_hz": self.frequency_hz,
+            "topology_revision": self.topology_revision,
+            "schema_version": self.schema_version,
+            "current_sign_convention": self.current_sign_convention,
+        }
+        values.update(updates)
+        return ElectricalExchangeFrame(**values)
 
 
 @dataclass(frozen=True, slots=True)
@@ -553,8 +683,30 @@ class MultiPluginSolverOrchestrator:
                 raise
             self._frame = checkpoint_state.frame
 
-    def advance_to(self, target_time: float) -> ElectricalExchangeFrame:
-        if not isfinite(target_time):
+    def add_solver_for_request(
+        self,
+        *,
+        instance_id: str,
+        request: SolverRequest,
+        configuration: Mapping[str, Any] | None = None,
+    ) -> SolverResolution:
+        """Resolve backend capabilities and instantiate the selected plugin solver."""
+        resolution = self._registry.resolve(request)
+        self.add_solver(
+            instance_id=instance_id,
+            provider_id=resolution.provider_id,
+            backend=resolution.selected_backend,
+            configuration=configuration,
+        )
+        return resolution
+
+    def advance_to(
+        self,
+        target_time: float,
+        *,
+        network_solver: Callable[[ElectricalExchangeFrame], Mapping[str, complex]] | None = None,
+    ) -> ElectricalExchangeFrame:
+        if isinstance(target_time, bool) or not isinstance(target_time, (int, float)) or not isfinite(float(target_time)):
             raise ValueError("target_time must be finite.")
         with self._lock:
             if target_time <= self._frame.time:
@@ -590,10 +742,20 @@ class MultiPluginSolverOrchestrator:
                             )
                     instance.time = result.time
                     pending.extend(result.exchanges)
-                committed = ElectricalExchangeFrame(
-                    epoch=previous_frame.epoch + 1, time=target_time,
+                plugin_outputs: dict[str, dict[str, Any]] = {}
+                for exchange in pending:
+                    plugin_outputs.setdefault(exchange.source_instance_id, {})[exchange.channel] = exchange.payload
+                committed = previous_frame.with_updates(
+                    epoch=previous_frame.epoch + 1,
+                    time=float(target_time),
                     exchanges=tuple(sorted(pending, key=lambda item: (item.source_instance_id, item.channel))),
+                    plugin_outputs=plugin_outputs,
                 )
+                if network_solver is not None:
+                    if not callable(network_solver):
+                        raise TypeError("network_solver must be callable when supplied.")
+                    solved_voltages = network_solver(committed)
+                    committed = committed.with_updates(bus_voltages_pu=solved_voltages)
                 self._frame = committed
                 return committed
             except Exception as error:
