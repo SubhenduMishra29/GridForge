@@ -1600,6 +1600,56 @@ class SLDService:
                 },
             )
 
+    @classmethod
+    def _resolve_insertion_terminal_anchors(
+        cls,
+        *,
+        equipment_id: str,
+        input_role: str,
+        output_role: str,
+        terminal_anchors: Mapping[str, Any] | None,
+        position: tuple[float, float],
+        orientation: float,
+        presentation: Mapping[str, Any] | None,
+    ) -> tuple[tuple[float, float], tuple[float, float]]:
+        """Resolve both series terminals; never silently connect to symbol centre."""
+        if not input_role or not output_role or input_role == output_role:
+            raise ValidationError(
+                code="INSERTION_TERMINAL_MAPPING_INVALID",
+                message="Series insertion requires two distinct, named terminal roles.",
+                details={"equipment_id": str(equipment_id), "input_role": input_role, "output_role": output_role},
+            )
+        if not isinstance(terminal_anchors, Mapping):
+            terminal_anchors = {}
+        missing = tuple(role for role in (input_role, output_role) if role not in terminal_anchors)
+        if missing:
+            raise ValidationError(
+                code="INSERTION_TERMINAL_ANCHOR_UNAVAILABLE",
+                message="The inserted symbol does not expose both required electrical terminal anchors.",
+                details={"equipment_id": str(equipment_id), "missing_terminal_roles": missing},
+            )
+
+        resolved: list[tuple[float, float]] = []
+        for role in (input_role, output_role):
+            local = cls._insertion_geometry_point(
+                terminal_anchors[role],
+                field=f"terminal_anchors[{role!r}]",
+            )
+            if presentation is None:
+                anchor = transform_local_anchor(position, local, rotation_deg=float(orientation))
+            else:
+                anchor = transform_presentation_anchor(position, local, presentation)
+            resolved.append(cls._insertion_geometry_point(
+                anchor, field=f"transformed_terminal_anchor[{role!r}]"
+            ))
+        if resolved[0] == resolved[1]:
+            raise ValidationError(
+                code="INSERTION_TERMINAL_ANCHORS_NOT_DISTINCT",
+                message="The inserted equipment input and output terminal anchors resolve to the same point.",
+                details={"equipment_id": str(equipment_id), "input_role": input_role, "output_role": output_role},
+            )
+        return resolved[0], resolved[1]
+
     @staticmethod
     def _validate_insertion_replacement_ids(
         connection_id: str,
@@ -1816,7 +1866,6 @@ class SLDService:
             raise ValueError(
                 f"Invalid insertion route segment index {segment_index} for connection {connection_id!r}."
             )
-        anchors = dict(terminal_anchors or {})
         input_role = str(input_endpoint.get("terminal_role") or "")
         output_role = str(output_endpoint.get("terminal_role") or "")
 
@@ -1841,16 +1890,15 @@ class SLDService:
                 details={"equipment_id": str(equipment_id), "orientation": float(orientation)},
             )
 
-        def transformed_anchor(role: str) -> tuple[float, float]:
-            local = anchors.get(role)
-            if local is None:
-                return position
-            if presentation is None:
-                return transform_local_anchor(position, local, rotation_deg=float(orientation))
-            return transform_presentation_anchor(position, local, presentation)
-
-        input_anchor = transformed_anchor(input_role)
-        output_anchor = transformed_anchor(output_role)
+        input_anchor, output_anchor = self._resolve_insertion_terminal_anchors(
+            equipment_id=str(equipment_id),
+            input_role=input_role,
+            output_role=output_role,
+            terminal_anchors=terminal_anchors,
+            position=position,
+            orientation=float(orientation),
+            presentation=presentation,
+        )
         first_polyline = [*polyline[: segment_index + 1], position, input_anchor]
         second_polyline = [output_anchor, position, *polyline[segment_index + 1 :]]
 
