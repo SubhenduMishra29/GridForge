@@ -15170,3 +15170,27 @@ Verification: commit-boundary rerun pending. No issue is closed.
 - Corrected `on_mouse_press` and `on_mouse_move` to treat an absent `_reconnect_end` as inactive reconnect state. This preserves normal multi-selection dragging for partially initialized SelectTool instances and avoids an AttributeError.
 - Targeted verification: pending; full startup workflow 48483541222 reported 156 failed, 1,866 passed, 32 skipped across the broad suite. DraftNetwork commit-boundary job passed (26 tests).
 - Commit: 023240e42b41d6306165c0555e67ffecf7bff3e1.
+
+======================================================================
+GridForge V2 — SLD reconnect and branch-replacement contract test corrections
+Date: 2026-12-10
+
+Verification findings from startup workflow 48483541222:
+- SelectTool's reconnect shortcut path still read optional reconnect state
+  directly in isolated/partially initialized instances. The handler now
+  treats an absent reconnect-armed flag or selected endpoint as inactive.
+- BranchReplacementTool compares the renderer's endpoint descriptor schema
+  (kind + equipment/bus identity + terminal/attachment identity) against the
+  canonical DraftEndpointReference. Its regression fixtures incorrectly
+  supplied DraftEndpointReference.to_dict() directly as if it were the SLD
+  renderer schema. Updated tests to model the actual rendered contract,
+  including stale, reversed, and exact endpoint cases.
+
+Commits:
+- 82ef473d3cac22065f814d9ebea0cabb5cc65891
+- 1725a50b56d7e2c98dfa597c7cf87971d35eaa9e
+
+Verification: targeted workflow rerun pending. Full startup workflow 48483541222
+reported 156 failed, 1,866 passed and 32 skipped; failures span multiple
+independent subsystems. No issue is closed by this entry.
+======================================================================
