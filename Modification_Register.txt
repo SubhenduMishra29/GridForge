@@ -15322,3 +15322,15 @@ Date: 2026-12-10
 
 
 2026-12-10 | SLD canvas projection | Preserve explicitly supplied custom presentation layers while ensuring the implicit `default` layer is always present for physical instrumentation wiring projection. This aligns standalone projection with the SLD document invariant; does not weaken the wiring guard or mutate Core. Verification: targeted instrumentation wiring projection workflow pending.
+
+======================================================================
+
+GridForge V2 — Align unsupported SLD deletion regression with canonical error
+Date: 2026-12-10
+
+- Retained the unsupported Core equipment fixture introduced in the prior
+  correction, and aligned its expected error text with the current typed
+  semantic-deletion boundary ("Semantic deletion is not available").
+- This is a regression assertion correction only; production deletion
+  behavior and fail-closed semantics are unchanged.
+- Targeted SLD layer-authoring verification pending; no issue closed.
