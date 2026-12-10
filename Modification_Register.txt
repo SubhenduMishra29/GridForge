@@ -14618,3 +14618,25 @@ Verification:
   ModelPlacementTool._draft_wire_connection_id.
 - Tests, imports, GUI runtime and CI were not run. No acceptance/closure claim.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Real Qt terminal-marker teardown regression (#1675)
+Date: 2026-12-10
+Branch: fix/1675-real-qt-terminal-marker-teardown-regression
+
+Correction:
+- Extended the terminal-marker cleanup regression beyond fake wrappers and
+  recording-only selection managers.
+- Builds a real QGraphicsScene with a selectable QGraphicsEllipseItem child
+  under an equipment parent, registers both with the real SelectionManager,
+  selects the terminal identity, and exercises SLDCanvasRenderSystem teardown.
+- Verifies the scene contains no parent/child graphics items afterward and
+  both forward and reverse SelectionManager identity indexes are empty.
+- Retains the existing generic-item compatibility coverage.
+
+Verification:
+- Source changes and remote fetch-back review only. Tests, imports, Qt runtime,
+  pan/hover, undo/redo and CI were not run.
+- This regression does not replace the interactive GUI acceptance in #1675.
+======================================================================
