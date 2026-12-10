@@ -30,6 +30,7 @@ from .component_contract import (
     DynamicInitializationResult,
     DynamicComponent,
     validate_component_evaluation,
+    resolve_component_terminal_outputs,
     validate_initialization,
 )
 from .events import EventBatchConflictError, EventExecution, EventManager, EventOperation, EventTransition, SimulationEvent
@@ -75,6 +76,7 @@ __all__ = [
     "DynamicInitializationResult",
     "DynamicComponent",
     "validate_component_evaluation",
+    "resolve_component_terminal_outputs",
     "validate_initialization",
     "SimulationEvent",
     "EventOperation",
