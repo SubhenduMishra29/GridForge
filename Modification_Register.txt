@@ -14808,3 +14808,30 @@ Verification:
   edit/undo-redo and documented engineer workflow remain outstanding. Issue
   #937 stays open until the complete acceptance workflow is verified.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Startup recovery corrections applied directly to authoritative main
+Date: 2026-12-10
+Target: SubhenduMishra29/GridForge:main
+
+- Corrected TransientSLDPlaybackOverlay composition to pass
+  canvas_composition.view.graphics_scene as the existing scene property,
+  rather than invoking the GridScene object as a callable.
+- Captured ProjectLifecycle.activation_generation before close_project()
+  transitions and used that stable pre-close generation in ProjectClosed
+  event metadata, preventing cleanup from raising NameError after startup
+  composition fails.
+
+Commits:
+- 163cd82762a235b24c51b23ffa9c96da686248af — graphics scene property fix.
+- 44de16af0743eeab995d1a4d405adfa644f3d0f1 — project-close generation fix.
+
+Verification boundary:
+- Both source files fetched back from main after commit and exact corrections
+  confirmed.
+- The triggering startup CI log was reproduced and traced to these two defects.
+- A new push workflow run was not yet available at the time of this entry;
+  startup and DraftNetwork regression suites must be rerun before claiming
+  runtime acceptance. No issue is closed by this correction entry alone.
+======================================================================
