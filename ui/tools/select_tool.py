@@ -390,7 +390,9 @@ class SelectTool(ToolBase):
         key = self._event_key(event)
         if key == 16777216 or key in ("Escape", "escape"):  # Qt.Key_Escape
             return self.on_cancel()
-        if key in (82, "R", "r") and self._selected_draft_wire_hit is not None:
+        if key in (82, "R", "r") and isinstance(
+            getattr(self, "_selected_draft_wire_hit", None), CanvasHitTarget
+        ):
             locked = self._locked_layer_for_hit(self._selected_draft_wire_hit)
             if locked is not None:
                 self._report_locked_mutation(*locked)
@@ -416,10 +418,10 @@ class SelectTool(ToolBase):
             self._grab_axis = None
             self._clear_pointer_state()
             return True
-        if self._grab_mode and key in (88, "X", "x"):
+        if getattr(self, "_grab_mode", False) and key in (88, "X", "x"):
             self._grab_axis = "x"
             return True
-        if self._grab_mode and key in (89, "Y", "y"):
+        if getattr(self, "_grab_mode", False) and key in (89, "Y", "y"):
             self._grab_axis = "y"
             return True
         if key in (80, "P", "p"):  # Pick a transient shared pivot with the next canvas click.
