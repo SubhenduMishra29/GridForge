@@ -14808,3 +14808,25 @@ Verification:
   edit/undo-redo and documented engineer workflow remain outstanding. Issue
   #937 stays open until the complete acceptance workflow is verified.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Explicit Simple Wire preview state and target glyphs
+Date: 2026-12-10
+Source: selected visual-preview tranche reconciled from PR #1528
+
+- Added owner-scoped transient preview rendering for pending source, valid
+  target, invalid target, ambiguous endpoint and no-target states.
+- Rendered a distinct endpoint glyph and accessible tooltip for each state;
+  preview remains transient, non-Core and non-persistent.
+- Integrated WireTool's computed obstacle-aware route into the preview and
+  passed explicit state/reason. When no collision-free path exists, the target
+  glyph is still shown without drawing a misleading straight chord.
+- Used QPointF's coordinate accessors consistently in QGraphics geometry.
+- Added Qt scene regression source for valid, invalid and ambiguous preview
+  states and owner cleanup visibility.
+
+Verification:
+- Source-level review only. Tests, Qt runtime, GUI and CI were not run.
+- PR #1528 remains open for other remaining workspace and interaction scope.
+======================================================================
