@@ -15621,3 +15621,30 @@ Date: 2026-12-10
 - No issue closed; this is a workbench foundation slice, not full UI acceptance.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — PT/CVT shunt insertion validation retry correction
+Date: 2026-12-10
+
+- ElectricalInsertionTool._commit_shunt now handles structured
+  ApplicationError failures as expected engineering command rejections.
+- On Application/Core validation rejection, preserve the PT/CVT placement,
+  first canonical primary endpoint and second endpoint preview; report the
+  structured diagnostic and allow the engineer to retry without restarting.
+- Persistence-in-progress RuntimeError gates are handled separately and
+  preserve the same interaction state. Unexpected RuntimeError is re-raised
+  rather than being mislabeled as a validation rejection.
+- Other expected input/command construction errors restore the preview.
+- Added regression coverage for Application ValidationError, retained
+  endpoint identity, preview restoration and engineer-readable feedback.
+- Corrected the test fixture to use the authoritative PT primary_a/primary_b
+  terminal roles from INSERTION_CONTRACTS.
+- Core topology, Application command semantics and insertion contracts were
+  not changed.
+- Verification: source and test fetched back from the PR branch. Qt test
+  execution and live GUI acceptance remain pending; no CI run.
+- No issue closed.
+
+======================================================================
