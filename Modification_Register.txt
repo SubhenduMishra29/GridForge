@@ -15425,3 +15425,33 @@ Date: 2026-12-10
 - Targeted verification pending; no issue closed.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — SLD canvas regression fixture contract corrections
+Date: 2026-12-10
+
+1. Draft transformer rotation projection fixture
+- The canonical transformer symbol declares terminal anchors FROM/TO.
+  The test fixture incorrectly supplied HV/LV, so terminal-anchor lookup
+  failed before the rotation/snap invariant could be evaluated.
+- Corrected the draft terminal contract and expected anchor to FROM/TO.
+- Commit: 25910d5420ac3c4141755cb85b10048c59329a73.
+
+2. CanvasPlugin project-close synchronization fixture
+- Production SLDCanvasSurface exposes reset_document_state() and
+  CanvasPlugin correctly requires that contract when Application has no
+  active presentation document.
+- The test's fake _Surface omitted the method; added a minimal fake
+  implementation and document identity tracking to model the production
+  surface contract. Production behavior unchanged.
+- Commit: a8e6350b183e36e63eddcbdbca370e2ef4e0e73a.
+
+Verification: the prior run 48508254795 passed startup, runtime smoke,
+startup regressions, relevant regressions and all DraftNetwork boundary
+tests; full suite reported 102 failures, 1922 passes, 32 skips. These two
+fixture corrections were committed after that run; fresh targeted
+verification is pending. No issue closed.
+
+======================================================================
