@@ -15691,3 +15691,21 @@ Date: 2026-12-10
 - No issue closed.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — exact component-output terminal binding
+Date: 2026-12-10
+
+- Added a pure resolver that maps dynamic terminal outputs to detached
+  Application bindings only by exact (equipment_id, terminal_role) identity
+  and matching component_id.
+- Resolver rejects legacy opaque labels, missing bindings and ambiguous
+  multiple bindings. It never infers identity from display names/order.
+- Added focused contract tests for exact resolution and fail-closed cases.
+- No network injection enabled; current-base conversion and coupled DAE
+  iteration remain the next integration gate.
+- No issue closed.
+
+======================================================================
