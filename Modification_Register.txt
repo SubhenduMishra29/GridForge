@@ -15517,6 +15517,25 @@ Date: 2026-12-10
 
 ======================================================================
 
+
+======================================================================
+
+GridForge V2 — Draft dirty-state revision test contract correction
+Date: 2026-12-10
+
+- Updated test_draft_engineering_update_reaches_draft_network_and_emits_event
+  to match the explicit RevisionService contract: DraftNetwork authoring is
+  serialized in the project package and draft.* commands participate in
+  project dirty-state tracking.
+- The test now asserts model_revision advances by one while topology_revision
+  and presentation_revision remain unchanged. This preserves the distinction
+  between persisted project authoring state and committed electrical topology.
+- Production revision tracking was unchanged.
+- Commit: 4c9971da44882609f715e461cc326ba4af9e7bc8.
+- Targeted verification pending; no issue closed.
+
+======================================================================
+
 ======================================================================
 
 GridForge V2 — Versioned heterogeneous dynamic-component contract and DAE integration
