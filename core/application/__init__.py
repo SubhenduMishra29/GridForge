@@ -13,6 +13,15 @@ from .power_flow_exchange import (
     PowerFlowExchangeCompositionError,
     build_initial_electrical_exchange_frame,
 )
+from .network_exchange import (
+    TERMINAL_CURRENT_INJECTION_CHANNEL,
+    NetworkExchangeResolutionError,
+    TerminalCurrentInjection,
+    TerminalCurrentInjectionBatch,
+    ResolvedTerminalCurrentInjection,
+    ResolvedNetworkExchange,
+    NetworkExchangeResolver,
+)
 from .solver_provider import (
     SOLVER_PROVIDER_CONTRACT_VERSION,
     ElectricalExchange,
@@ -143,6 +152,13 @@ __all__ = [
     "Application",
     "PowerFlowExchangeCompositionError",
     "build_initial_electrical_exchange_frame",
+    "TERMINAL_CURRENT_INJECTION_CHANNEL",
+    "NetworkExchangeResolutionError",
+    "TerminalCurrentInjection",
+    "TerminalCurrentInjectionBatch",
+    "ResolvedTerminalCurrentInjection",
+    "ResolvedNetworkExchange",
+    "NetworkExchangeResolver",
     "SOLVER_PROVIDER_CONTRACT_VERSION",
     "ElectricalExchange",
     "ElectricalExchangeFrame",

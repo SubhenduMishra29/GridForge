@@ -14687,3 +14687,29 @@ Verification:
 - PR #1667 remains the source contribution; this branch is the current-main
   integration candidate. No issue is closed by this entry.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Phase-resolved terminal-current exchange boundary
+Date: 2026-12-10
+Source: reconciled from PR #1668 onto current authoritative main
+
+- Added typed SI terminal-current contributions and batch contracts. Every
+  contribution requires canonical Core Terminal identity, A/B/C conductor role,
+  explicit Bus phase identity, finite complex current and positive-into-network
+  sign convention. Application performs no machine physics or P/Q conversion.
+- Added an Application resolver that binds contributions to exactly one
+  equipment-terminal node in the active PhaseDomainConductorNetwork, verifies
+  project activation/topology revision and explicit phase mapping, and returns
+  immutable per-Bus/per-phase per-unit current totals.
+- Generator incremental solver now forwards only a typed batch actually
+  returned by its plugin numerical stepper; invalid payloads trigger existing
+  rollback. Bundled generator stepper still does not calculate terminal current.
+- Added resolver and generator adapter regression tests.
+
+Verification:
+- Reconciled source against current main; confirmed required phase-domain
+  graph API and topology endpoint contract exist on main. Tests/imports/runtime,
+  application startup, GUI, persistence and CI were not run.
+- Issue closure is not claimed by this integration candidate.
+======================================================================
