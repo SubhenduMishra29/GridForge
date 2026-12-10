@@ -14896,3 +14896,14 @@ Scope: PR #272 startup verification follow-up
 
 Verification: startup and relevant regression workflows re-run pending.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Read-model freeze cycle regression tests
+Date: 2026-12-10
+Scope: PR #272
+- Added direct tests for self-referential mappings, nested list cycles and
+  repeated shared-but-acyclic child objects.
+- Confirms cyclic input is rejected with ValueError while legitimate shared
+  references remain accepted.
+======================================================================
