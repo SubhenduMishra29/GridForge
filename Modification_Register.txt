@@ -14775,3 +14775,21 @@ Verification:
 - Updated startup workflow is pending. No connection-path validation or
   successful-discontinuity evidence requirement was weakened.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Nominal-frequency and archived provenance fixture completion
+Date: 2026-12-10
+Scope: PR #272 startup verification follow-up
+
+- Detached Power Flow fixture now carries the explicit 50 Hz frequency
+  declared by both authoritative Bus records and the canonical topology
+  fingerprint from the rebuilt Network TopologySnapshot. The second
+  PreparedPowerFlow snapshot preserves both values after YBus construction.
+- Archived event-comparison result fixture now supplies all required draft
+  provenance fields, matching the ArchivedStudyResultReadModel contract.
+
+Verification:
+- Updated startup verification is pending. The authoritative frequency and
+  topology-fingerprint requirements remain enforced.
+======================================================================
