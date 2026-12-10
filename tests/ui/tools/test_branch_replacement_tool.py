@@ -47,6 +47,16 @@ def make_tool(application=None):
 
 def test_branch_replacement_hit_testing_uses_draft_connection_identity():
     tool = make_tool()
+    tool.begin(
+        "line",
+        connection_id="draft-wire-7",
+        creation_parameters={
+            "resistance_ohm": 0.1,
+            "reactance_ohm": 0.2,
+            "rate_mva": 100.0,
+            "shunt_susceptance_siemens": 0.0,
+        },
+    )
     item = FakeItem({
         "connection_id": None,
         "draft_connection_id": "draft-wire-7",

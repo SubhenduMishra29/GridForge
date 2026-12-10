@@ -15195,7 +15195,34 @@ reported 156 failed, 1,866 passed and 32 skipped; failures span multiple
 independent subsystems. No issue is closed by this entry.
 ======================================================================
 
-bff3e1.
+======================================================================
+GridForge V2 — Branch replacement hit-test lifecycle fixture
+Date: 2026-12-10
+
+Verification finding:
+- Startup run 48484297090 passed the DraftNetwork commit-boundary job
+  (26 tests) but failed startup (153 failed, 1,869 passed, 32 skipped).
+- The SLD branch-replacement hit-test unit test called the geometric
+  resolver before BranchReplacementTool.begin() captured the active document,
+  DraftNetwork snapshot/revision, and selected connection identity.
+- The production resolver correctly fails closed unless the hit belongs to
+  the connection captured for the active replacement session. The test now
+  starts that session with a complete Line engineering configuration before
+  asserting draft identity resolution. No production guard was weakened.
+
+Commit:
+- 87e429b71da74f7074fa57e53571de621dc0ee6b
+
+Verification: targeted rerun pending. No issue is closed by this entry.
+======================================================================
+
+
+[2026-12-10] CT/PT canonical endpoint role-contract correction
+- File: core/model/terminal.py
+- Defect: EndpointReference validates terminal roles using EquipmentType.value, which is derived from concrete Core TYPE values. CurrentTransformer and PT resolve to "ct" and "pt", while ROLE_CONTRACT_BY_TYPE only exposed the long-form keys "current_transformer" and "potential_transformer". Valid canonical CT (P1/P2/S1/S2) and PT (primary_a/primary_b/secondary_a/secondary_b) references were therefore rejected before endpoint resolution, causing widespread measurement, protection, and instrumentation failures.
+- Correction: Added "ct" and "pt" entries to the immutable terminal-role contract while retaining the long-form aliases. No terminal vocabulary was renamed and no validation was weakened.
+- Commit: 6c592f3b8e671d233ad0b810b17f52489087b970
+- Verification: Pending targeted CT/PT endpoint, measurement-association, and startup regression rerun. Do not mark associated issues closed until verification is complete.
 
 ======================================================================
 GridForge V2 — Versioned heterogeneous dynamic-component contract
