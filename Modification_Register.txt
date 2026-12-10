@@ -14839,3 +14839,15 @@ Scope: PR #272 startup verification follow-up
 
 Verification: startup workflow re-run pending on this commit.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Latest Subhendu terminal-marker cleanup regression
+Date: 2026-12-10
+Source: SubhenduMishra29/GridForge main
+- Replaced the earlier terminal-marker fixture with the latest upstream test
+  module, retaining generic item cleanup coverage and adding real QGraphicsScene
+  parent/child detachment plus SelectionManager registry assertions.
+- The test is copied from the current authoritative main file without local
+  divergence.
+======================================================================
