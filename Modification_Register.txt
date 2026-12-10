@@ -14907,3 +14907,22 @@ Scope: PR #272
 - Confirms cyclic input is rejected with ValueError while legitimate shared
   references remain accepted.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Existing full-suite collection compatibility blockers
+Date: 2026-12-10
+Scope: PR #272 CI full-suite follow-up
+
+- Added the established EquipmentType.CVT enum alias for the implementation
+  class CapacitiveVoltageTransformer. The class-name enum member remains an
+  alias with the same canonical value.
+- Restored the public ProjectWorkspaceAdapter compatibility alias to the
+  current ProjectWorkspaceApplicationAdapter implementation and exported both
+  names. No duplicate adapter implementation was introduced.
+- These two collection errors were reproduced against byte-identical current
+  Madhuri main files; they are baseline compatibility defects, not regressions
+  introduced by the integration stack.
+
+Verification: full test suite re-run pending.
+======================================================================
