@@ -15595,3 +15595,29 @@ Date: 2026-12-10
   remains unverified. Issue #1586 remains open pending verification.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — SLD engineering workbench column reconciliation
+Date: 2026-12-10
+
+- Replaced the nested Explorer/Tool Shelf splitter with four independent
+  workbench columns: Tool Shelf, Explorer, Canvas and Inspector.
+- Kept contextual Tool Settings above the Canvas and Overlay inside the
+  Inspector vertical splitter.
+- Reconciled splitter sizing to preserve independent widths and visibility;
+  hiding Explorer no longer repurposes or collapses the Tool Shelf/Inspector.
+- Preserved the canonical composition path: ControlSurfaceHost supplies
+  ToolDefinition/ActionRouter-backed tools; main.py injects Project,
+  Equipment, Elements and Layer Manager into Explorer, Properties into
+  Inspector, and Messages into Diagnostics. CanvasComposition and
+  SLDController remain the sole SLD interaction/presentation coordinators.
+- Strengthened the Qt layout regression test for all four columns and
+  Explorer hide/restore behavior.
+- No Core/Application electrical topology or command behavior was changed.
+- Verification: source fetched back from PR branch; Qt test and live GUI
+  acceptance have NOT been executed in this environment. No CI run.
+- No issue closed; this is a workbench foundation slice, not full UI acceptance.
+
+======================================================================
