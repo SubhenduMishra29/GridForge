@@ -15648,3 +15648,26 @@ Date: 2026-12-10
 - No issue closed.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — Series insertion command-construction guard
+Date: 2026-12-10
+
+- Moved immutable InsertEquipmentIntoConnectionCommand construction behind
+  an explicit TypeError/ValueError boundary in ElectricalInsertionTool.
+- Invalid or stale hit snapshots are now rejected as an engineering gesture:
+  the stale target/preview is cleared and actionable feedback asks the
+  engineer to reselect a current wire segment.
+- Application.execute exceptions retain their separate transaction/error
+  handling. Unexpected execution failures are not swallowed by this guard.
+- Added regression coverage proving command-construction ValueError does not
+  escape the Qt mouse-release handler and that stale target state is cleared.
+- No Core topology, endpoint mapping, or Application transaction semantics
+  changed.
+- Verification: source/test/register fetched back from the PR branch.
+  Qt test execution and live GUI acceptance remain pending; no CI run.
+- No issue closed.
+
+======================================================================
