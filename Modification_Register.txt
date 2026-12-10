@@ -15140,3 +15140,27 @@ Commits:
 
 Verification: targeted and full-suite reruns pending. No issue is closed.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Route persistence compatibility correction
+Date: 2026-12-10
+
+Correction to the earlier route geometry entry:
+- Full startup workflow exposed that validating all persisted orthogonal
+  SLDRoute points rejects an existing engineer-owned route during
+  DraftNetwork commit. Existing persisted routes may contain legacy or
+  manually authored geometry and must remain loadable/committable.
+- Removed the strict diagonal-segment rejection and route-point
+  canonicalization from the persistence model. Removed the regression test
+  that asserted those incompatible persistence constraints.
+- The earlier claim that route geometry validation was complete is withdrawn.
+  New route geometry must be validated at the interactive authoring boundary,
+  without invalidating existing persisted engineer-owned geometry.
+
+Commits:
+- 26708d5674edae37f9127dbacf8be2b964bd88ad (restore persisted route compatibility)
+- 819a0797cc820b3cb4fce20f528e21eb64c093b6 (remove incompatible model test)
+
+Verification: commit-boundary rerun pending. No issue is closed.
+======================================================================
