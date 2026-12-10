@@ -15670,3 +15670,24 @@ Date: 2026-12-10
   remains unverified. Issue #1586 remains open pending verification.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — typed dynamic terminal identity
+Date: 2026-12-10
+
+- Added immutable DynamicTerminalIdentity using Core's canonical
+  (equipment_id, exact terminal_role) identity.
+- DynamicTerminalOutput accepts the typed identity while retaining the
+  existing opaque terminal_id as a legacy v1 compatibility label.
+- Legacy labels remain isolated from the Core identity namespace and are
+  never eligible for automatic binding; no inference by name/order/proximity.
+- Duplicate canonical output identities are rejected; added contract tests.
+- This is a contract-only compatibility extension. Heterogeneous network
+  current injection remains fail-closed pending explicit binding resolution,
+  base conversion, coupled stage iteration and mixed component references.
+- Source implementation and focused tests committed on Madhuri feature branch.
+- No issue closed.
+
+======================================================================
