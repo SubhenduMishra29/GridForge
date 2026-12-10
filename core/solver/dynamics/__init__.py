@@ -15,6 +15,7 @@ from .machine_models import (
     MachineElectricalOutput,
 )
 from .multimachine import MultiMachineSystem
+from .classical_adapter import ClassicalMachineContractAdapter
 from .component_contract import (\n    DYNAMIC_COMPONENT_CONTRACT_VERSION,\n    DynamicComponentContractError,\n    DynamicComponentIdentity,\n    DynamicStateDescriptor,\n    DynamicStageContext,\n    DynamicTerminalOutput,\n    DynamicComponentEvaluation,\n    DynamicInitializationResult,\n    DynamicComponent,\n    validate_component_evaluation,\n    validate_initialization,\n)\nfrom .events import EventBatchConflictError, EventExecution, EventManager, EventOperation, EventTransition, SimulationEvent
 from .dae_solver import (
     AlgebraicNetworkSolution,
@@ -43,6 +44,7 @@ __all__ = [
     "ClassicalSynchronousMachine",
     "MachineElectricalOutput",
     "MultiMachineSystem",
+    "ClassicalMachineContractAdapter",
     "DYNAMIC_COMPONENT_CONTRACT_VERSION",
     "DynamicComponentContractError",
     "DynamicComponentIdentity",

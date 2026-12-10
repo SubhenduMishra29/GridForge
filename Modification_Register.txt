@@ -15113,3 +15113,71 @@ Commits:
 Verification: targeted route geometry tests and application workflow pending.
 No issue is closed by this entry.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — SLD wire preview and reconnect guard corrections
+Date: 2026-12-10
+
+Verification findings:
+- The latest startup workflow collected the full test suite but reported
+  161 failures, 1,861 passed and 32 skipped. The failures span multiple
+  pre-existing/integration areas; both CVT workflow attempts have the same
+  broad failure set. DraftNetwork commit-boundary jobs passed.
+- One SLD wire-preview regression was isolated: a partially initialized
+  WireTool preview path directly dereferenced _failure_reason even though
+  preview geometry itself was otherwise populated. Preview rendering now
+  treats this diagnostic field as optional at that boundary.
+- Draft-wire reconnect shortcut handling could call layer-lock lookup on an
+  invalid selection sentinel. The lookup now fails closed for non-canonical
+  CanvasHitTarget values. Group-axis shortcut checks tolerate absent transient
+  state in isolated tool invocations.
+
+Commits:
+- c68963d27cb18fd786e1ec432b3a9fd3bed7ea29
+- 90ad6422f06978f117bf67e104d908a4beb12c8c
+- eca17104876165a0594096576d03826f4489c721
+
+Verification: targeted and full-suite reruns pending. No issue is closed.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Route persistence compatibility correction
+Date: 2026-12-10
+
+Correction to the earlier route geometry entry:
+- Full startup workflow exposed that validating all persisted orthogonal
+  SLDRoute points rejects an existing engineer-owned route during
+  DraftNetwork commit. Existing persisted routes may contain legacy or
+  manually authored geometry and must remain loadable/committable.
+- Removed the strict diagonal-segment rejection and route-point
+  canonicalization from the persistence model. Removed the regression test
+  that asserted those incompatible persistence constraints.
+- The earlier claim that route geometry validation was complete is withdrawn.
+  New route geometry must be validated at the interactive authoring boundary,
+  without invalidating existing persisted engineer-owned geometry.
+
+Commits:
+- 26708d5674edae37f9127dbacf8be2b964bd88ad (restore persisted route compatibility)
+- 819a0797cc820b3cb4fce20f528e21eb64c093b6 (remove incompatible model test)
+
+Verification: commit-boundary rerun pending. No issue is closed.
+======================================================================
+
+======================================================================
+GridForge V2 — Classical machine adapter for dynamic-component contract
+Date: 2026-12-10
+Upstream sync base: c6519c72ef32fef7af64920471b286b3888d053f
+
+- Added a frozen adapter over the existing ClassicalSynchronousMachine.
+- Preserved legacy equations and API; the adapter delegates initialization,
+  electrical output and derivative calculations to the original model.
+- Declared ordered delta/omega state metadata, stable identity, explicit
+  terminal identity, and required current/power bases.
+- Initialization reports the actual derivative residual and marks equilibrium
+  verified only when the configured tolerance is met.
+- Added equivalence, initialization-evidence, missing-input and base-validation
+  tests. No MultiMachineSystem/DAESolver or production dispatch changes.
+- Tests/CI pending execution.
+======================================================================
