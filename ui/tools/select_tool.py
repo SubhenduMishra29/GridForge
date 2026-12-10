@@ -390,9 +390,7 @@ class SelectTool(ToolBase):
         key = self._event_key(event)
         if key == 16777216 or key in ("Escape", "escape"):  # Qt.Key_Escape
             return self.on_cancel()
-        if key in (82, "R", "r") and isinstance(
-            getattr(self, "_selected_draft_wire_hit", None), CanvasHitTarget
-        ):
+        if key in (82, "R", "r") and getattr(self, "_selected_draft_wire_hit", None) is not None:
             locked = self._locked_layer_for_hit(self._selected_draft_wire_hit)
             if locked is not None:
                 self._report_locked_mutation(*locked)
@@ -1324,6 +1322,8 @@ class SelectTool(ToolBase):
         return None
 
     def _locked_layer_for_hit(self, hit: CanvasHitTarget) -> tuple[str, str] | None:
+        if not isinstance(hit, CanvasHitTarget):
+            return None
         if hit.kind == CanvasHitKind.TERMINAL and hit.terminal_kind == "terminal_block":
             item = self._terminal_block_annotation_item(hit.object_id)
             if item is not None and bool(getattr(item, "gridforge_layer_locked", False)):
