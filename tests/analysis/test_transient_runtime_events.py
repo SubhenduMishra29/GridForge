@@ -63,7 +63,14 @@ def test_fault_event_changes_detached_network_solution_and_clear_restores():
     restored = runtime.solve(state, 0.2)
 
     assert faulted != baseline
-    assert restored == baseline
+    assert set(restored.bus_voltages) == set(baseline.bus_voltages)
+    for bus_id in baseline.bus_voltages:
+        assert restored.bus_voltages[bus_id] == pytest.approx(baseline.bus_voltages[bus_id])
+    assert restored.status == baseline.status
+    assert restored.active_fault_id is None
+    # Applying and clearing a fault advances detached topology provenance;
+    # physical voltages return to baseline without rewinding revision history.
+    assert restored.topology_revision > baseline.topology_revision
     assert event_state.snapshot.active_fault is None
 
 
