@@ -219,8 +219,7 @@ class SLDEditor(QWidget):
 
         # The workbench is a four-column engineering layout:
         # tool rail | project/equipment explorer | drawing surface | inspector.
-        # The old nested left splitter stacked the tool rail below the explorer,
-        # wasting vertical canvas space and making palette access unpredictable.
+        # Each region has its own splitter handle and visibility state.
         center = QSplitter(Qt.Orientation.Vertical, self)
         center.setChildrenCollapsible(True)
         center.addWidget(settings_region)
@@ -250,8 +249,8 @@ class SLDEditor(QWidget):
         body.setStretchFactor(1, 0)
         body.setStretchFactor(2, 1)
         body.setStretchFactor(3, 0)
-        # A narrow vertical tool rail and a usable explorer flank the canvas;
-        # the inspector remains independently resizable on the right.
+        # Dedicated tool rail, independently resizable project explorer,
+        # dominant drawing surface, and independently resizable inspector.
         body.setSizes([56, 250, 900, 300])
 
         diagnostics_region = EditorRegionFrame("Messages", parent=self)
@@ -513,8 +512,8 @@ class SLDEditor(QWidget):
             sidebar_default = preferred.get(
                 "sidebar", self._region_preferred_sizes.get("sidebar", 300)
             )
-            # Preserve the engineer's splitter widths unless a workspace
-            # definition or an explicit visibility transition changes a region.
+            # Preserve live splitter widths for unaffected regions. Visibility
+            # changes collapse only the requested column and restore its default.
             shelf = (
                 shelf_default if "tool_shelf" in preferred_regions
                 else current[0] if shelf_visible and len(current) > 0 and current[0] > 0
@@ -532,8 +531,8 @@ class SLDEditor(QWidget):
             )
             handles = body.handleWidth() * max(0, body.count() - 1)
             available = max(1, body.width() - handles)
-            center = max(1, available - shelf - explorer - sidebar)
-            body.setSizes([shelf, explorer, center, sidebar])
+            center_size = max(1, available - shelf - explorer - sidebar)
+            body.setSizes([shelf, explorer, center_size, sidebar])
 
         center = self._region_splitters["center"]
         if center.height() > 0 and "tool_settings" in affected:
