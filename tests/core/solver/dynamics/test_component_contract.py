@@ -183,3 +183,67 @@ def test_component_terminal_binding_rejects_missing_identity_or_stale_provenance
     values.update(changes)
     with pytest.raises(DynamicComponentContractError):
         DynamicComponentTerminalBinding(**values)
+
+
+
+def test_dynamic_terminal_output_accepts_explicit_canonical_core_identity():
+    from core.solver.dynamics.component_contract import DynamicTerminalIdentity
+
+    output = DynamicTerminalOutput(
+        terminal_id="legacy-display-label",
+        terminal_voltage_pu=1.0 + 0j,
+        current_injection_pu=0.1 + 0j,
+        active_power_pu=0.1,
+        reactive_power_pu=0.0,
+        current_base_a=100.0,
+        power_base_mva=100.0,
+        terminal_identity=DynamicTerminalIdentity("GEN-1", "terminal"),
+    )
+
+    assert output.terminal_identity.key == ("GEN-1", "terminal")
+
+
+@pytest.mark.parametrize(
+    "equipment_id,terminal_role",
+    [("", "terminal"), ("GEN-1", ""), (" ", "terminal")],
+)
+def test_dynamic_terminal_identity_rejects_incomplete_core_identity(
+    equipment_id, terminal_role
+):
+    from core.solver.dynamics.component_contract import DynamicTerminalIdentity
+
+    with pytest.raises(DynamicComponentContractError):
+        DynamicTerminalIdentity(equipment_id, terminal_role)
+
+
+def test_component_evaluation_rejects_duplicate_typed_core_terminal_identity():
+    from core.solver.dynamics.component_contract import DynamicTerminalIdentity
+
+    component = _MixedStateFixture()
+    first = _output("display-a")
+    second = DynamicTerminalOutput(
+        terminal_id="display-b",
+        terminal_voltage_pu=1.0 + 0j,
+        current_injection_pu=0.2 + 0j,
+        active_power_pu=0.2,
+        reactive_power_pu=0.0,
+        current_base_a=100.0,
+        power_base_mva=100.0,
+        terminal_identity=DynamicTerminalIdentity("GEN-1", "terminal"),
+    )
+    # The first output is intentionally legacy: its opaque label must not be
+    # treated as the same thing as a canonical Core terminal identity.
+    validate_component_evaluation(
+        component,
+        (0.0, 0.0, 1.0, 0.0),
+        DynamicComponentEvaluation((0.0, 0.0, 0.0, 0.0), (first, second)),
+    )
+
+    duplicate = DynamicComponentEvaluation(
+        (0.0, 0.0, 0.0, 0.0),
+        (second, second),
+    )
+    with pytest.raises(DynamicComponentContractError, match="twice"):
+        validate_component_evaluation(
+            component, (0.0, 0.0, 1.0, 0.0), duplicate
+        )
