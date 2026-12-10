@@ -51,8 +51,8 @@ def test_dynamic_machine_model_definition_rejects_unsupported_persisted_identity
 
 def test_application_executes_transient_stability_from_detached_pf_snapshot():
     network = Network()
-    network.add_bus(Bus("B1", name="Bus 1", nominal_voltage_kv=11.0))
-    network.add_bus(Bus("B2", name="Bus 2", nominal_voltage_kv=11.0))
+    network.add_bus(Bus("B1", name="Bus 1", nominal_voltage_kv=11.0, frequency_hz=50.0))
+    network.add_bus(Bus("B2", name="Bus 2", nominal_voltage_kv=11.0, frequency_hz=50.0))
     # Keep the authoritative Core network consistent with the detached PF
     # snapshot below; a PreparedBranch alone is not project topology.
     network.add_line(Line(
@@ -119,6 +119,8 @@ def test_application_executes_transient_stability_from_detached_pf_snapshot():
             application.revision.presentation_revision,
             application.revision.persisted_revision,
         ),
+        nominal_frequency_hz=50.0,
+        canonical_topology_fingerprint=network.topology_snapshot.structural_fingerprint,
     )
     snapshot = PreparedPowerFlow(
         input=snapshot.input,
@@ -130,6 +132,8 @@ def test_application_executes_transient_stability_from_detached_pf_snapshot():
         activation_generation=snapshot.activation_generation,
         topology_revision=snapshot.topology_revision,
         source_revision=snapshot.source_revision,
+        nominal_frequency_hz=snapshot.nominal_frequency_hz,
+        canonical_topology_fingerprint=snapshot.canonical_topology_fingerprint,
     )
     power_flow_result = PowerFlowResult(
         success=True,
@@ -366,6 +370,7 @@ def test_study_comparison_read_contract_accepts_live_and_archived_results():
         study_id=uuid4(), project_id=project_id, activation_generation=3,
         source_revision=revision, study_type="transient_stability", status="completed",
         value=transient_result(0.1, event_id="right-event"), message="", metadata={},
+        draft_document_id=None, draft_snapshot_id=None, draft_revision=None,
     )
     event_record_id = uuid4()
     event_archive_record = SimpleNamespace(
