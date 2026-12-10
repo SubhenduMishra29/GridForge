@@ -14772,6 +14772,45 @@ Verification:
 
 
 ======================================================================
+GridForge V2 — Phase-domain graph persistence round-trip regression
+Date: 2026-12-10
+Issue: #937
+
+- Added a canonical NetworkSerializer round-trip fixture containing a Bus
+  conductor with exact attachment topology identity, a local earth node, an
+  earth reference node, and a valid explicit EARTH_RETURN segment.
+- Asserted stable node/segment identities, exact attachment-N identity,
+  source references and complex impedance survive serialization/reconstruction.
+- Added rejection coverage for a noncanonical attachment identity rather than
+  silently normalizing or inferring an attachment.
+
+Verification:
+- Test source added only; tests, full .gridforge archive save/reopen, runtime
+  and CI were not run. Issue #937 remains open pending actual package round-trip,
+  GUI authoring/selection/edit/undo-redo and documented engineering workflow.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Full .gridforge phase-domain save/reopen regression
+Date: 2026-12-10
+Issue: #937
+
+- Extended ProjectPersistenceService package coverage with a phase-domain
+  Bus-conductor node carrying an exact attachment-N identity, a local earth
+  node, an earth reference and a valid EARTH_RETURN segment.
+- Saves and reopens a real .gridforge package, then asserts graph node/segment
+  identities, canonical Bus attachment reference, source provenance and
+  complex impedance are unchanged.
+
+Verification:
+- Test source added only; tests were not executed. GUI authoring/selection,
+  edit/undo-redo and documented engineer workflow remain outstanding. Issue
+  #937 stays open until the complete acceptance workflow is verified.
+======================================================================
+
+
+======================================================================
 GridForge V2 — Focused preservation tranche reconciled onto current root main
 Date: 2026-12-10
 Source: Madhuri integration/full-startup-phase-domain-exchange-2026-12-10
