@@ -14663,3 +14663,27 @@ Verification:
   CI were not run.
 - This event-order regression is narrower than full GUI acceptance in #1676.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Power Flow operating-point exchange composition
+Date: 2026-12-10
+Source: reconciled from PR #1667 onto current authoritative main
+
+- Added an Application-owned builder that converts a successful immutable
+  Power Flow result and its PreparedPowerFlow snapshot into the initial
+  ElectricalExchangeFrame used by independent dynamic solver plugins.
+- Requires exact project activation, topology fingerprint/revision, Bus
+  ordering and Power Flow input snapshot identity. Phase identities and graph
+  revision are explicit; no phase inference or fabricated terminal currents.
+- Derives current bases only for explicit three-phase buses; other phase counts
+  require caller-supplied bases. Publishes voltage phasors and study provenance.
+- Added focused tests for matching/stale provenance, phase metadata, current
+  bases and mismatched Power Flow snapshot identity.
+
+Verification:
+- Source and patch reconciliation against current main. Tests/imports/runtime,
+  GUI, persistence round-trip and CI have not been run in this integration pass.
+- PR #1667 remains the source contribution; this branch is the current-main
+  integration candidate. No issue is closed by this entry.
+======================================================================
