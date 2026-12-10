@@ -15215,3 +15215,11 @@ Commit:
 
 Verification: targeted rerun pending. No issue is closed by this entry.
 ======================================================================
+
+
+[2026-12-10] CT/PT canonical endpoint role-contract correction
+- File: core/model/terminal.py
+- Defect: EndpointReference validates terminal roles using EquipmentType.value, which is derived from concrete Core TYPE values. CurrentTransformer and PT resolve to "ct" and "pt", while ROLE_CONTRACT_BY_TYPE only exposed the long-form keys "current_transformer" and "potential_transformer". Valid canonical CT (P1/P2/S1/S2) and PT (primary_a/primary_b/secondary_a/secondary_b) references were therefore rejected before endpoint resolution, causing widespread measurement, protection, and instrumentation failures.
+- Correction: Added "ct" and "pt" entries to the immutable terminal-role contract while retaining the long-form aliases. No terminal vocabulary was renamed and no validation was weakened.
+- Commit: 6c592f3b8e671d233ad0b810b17f52489087b970
+- Verification: Pending targeted CT/PT endpoint, measurement-association, and startup regression rerun. Do not mark associated issues closed until verification is complete.
