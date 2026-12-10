@@ -15361,3 +15361,19 @@ Date: 2026-12-10
   route editing remains rejected. This corrects stale test wording only and
   does not relax route-edit eligibility or synthesize an identity.
 - Targeted SLD connection-item verification pending; no issue closed.
+
+
+======================================================================
+
+GridForge V2 — SLD mixed-selection rollback regression aligned with typed validation boundary
+Date: 2026-12-10
+
+- Updated the mixed SLD/Core Simple Wire selection rollback test to expect
+  ValidationError for an invalid canonical endpoint-B removal request.
+- ValidationError is an ApplicationError and is intentionally propagated
+  unchanged by CommandManager after rolling back the active transaction.
+  The test continues to verify that the earlier SLD removal is restored and
+  no undo/redo history is recorded.
+- This is a regression expectation correction only; endpoint identity checks,
+  transaction rollback and public error typing are unchanged.
+- Targeted SLD lifecycle verification pending; no issue closed.
