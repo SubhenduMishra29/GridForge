@@ -96,6 +96,8 @@ class WireTool(ToolBase):
                 else None
             )
         except (TypeError, ValueError) as exc:
+            self._route_points = ()
+            self._route_valid = False
             detail = str(exc).strip() or "The snapped endpoint identity is invalid."
             self._failure_reason = f"Cannot use this electrical endpoint: {detail}"
             if self._preview.source_endpoint is not None:
@@ -158,7 +160,7 @@ class WireTool(ToolBase):
             self._report_feedback(reason)
             self._show_preview()
             return False
-        preflight = self._preflight_draft_candidate(endpoint_pair[0], endpoint_pair[1])
+        preflight = self._preflight_connection_candidate(endpoint_pair[0], endpoint_pair[1])
         if preflight is not None and not preflight.accepted:
             reason = preflight.reason or "The draft connection candidate is not admissible."
             self._failure_reason = reason
@@ -388,10 +390,8 @@ class WireTool(ToolBase):
             return None
         return result
 
-    def _preflight_draft_candidate(self, endpoint_from: Any, endpoint_to: Any) -> Any | None:
-        """Validate draft-involved candidates against the active document/version."""
-        if not (isinstance(endpoint_from, DraftEndpointReference) or isinstance(endpoint_to, DraftEndpointReference)):
-            return None
+    def _preflight_connection_candidate(self, endpoint_from: Any, endpoint_to: Any) -> Any | None:
+        """Validate every candidate against the active document/version."""
         preflight = getattr(self.application, "preflight_connection_candidate", None)
         from types import SimpleNamespace
         def rejected(reason: str) -> Any:
@@ -683,15 +683,15 @@ class WireTool(ToolBase):
                 continue
             bounds_getter = getattr(item, "sceneBoundingRect", None)
             if not callable(bounds_getter):
-                continue
+                raise RuntimeError("Cannot inspect an SLD equipment obstacle; Simple Wire routing is blocked.")
             try:
                 rect = bounds_getter()
                 bounds = (
                     float(rect.left()), float(rect.top()),
                     float(rect.right()), float(rect.bottom()),
                 )
-            except (TypeError, ValueError, RuntimeError):
-                continue
+            except (TypeError, ValueError, RuntimeError) as exc:
+                raise RuntimeError("Cannot inspect an SLD equipment obstacle; Simple Wire routing is blocked.") from exc
             if bounds[2] > bounds[0] and bounds[3] > bounds[1]:
                 obstacles.append(bounds)
         return obstacles, routes
