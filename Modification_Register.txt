@@ -15671,3 +15671,26 @@ Date: 2026-12-10
 - No issue closed.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — Insertion replacement identity preflight
+Date: 2026-12-10
+
+- Added SLDService._validate_insertion_replacement_ids and invoke it at the
+  start of reconcile_insertion, before resolving or mutating SLD objects.
+- Reject malformed replacement identity collections, blank/non-string IDs,
+  duplicate replacement IDs, and reuse of the source Core connection ID.
+- This prevents ambiguous replacement companions from reaching the two-step
+  SLD connection creation path, where duplicate IDs previously could fail
+  only after the original wire had been removed and the insertion node added,
+  relying on transaction rollback to restore the original state.
+- Added parametrized Application lifecycle tests for each rejected identity
+  shape and a valid distinct pair.
+- Core topology generation and Application transaction semantics unchanged.
+- Verification: source/test/register fetch-back pending; no Qt test, runtime
+  test, CI, or live GUI acceptance has been performed.
+- No issue closed.
+
+======================================================================
