@@ -1669,6 +1669,7 @@ class SLDService:
                 message="Insertion requires a non-empty source Core connection identity.",
                 details={"reason": "invalid_source_connection_id"},
             )
+        source_id = connection_id.strip()
         if (
             not isinstance(replacement_connection_ids, (tuple, list))
             or len(replacement_connection_ids) != 2
@@ -1692,9 +1693,9 @@ class SLDService:
             raise ValidationError(
                 code="INVALID_INSERTION_REPLACEMENT_IDENTITIES",
                 message="The two replacement connections must have distinct identities.",
-                details={"connection_id": connection_id, "replacement_connection_id": first_id},
+                details={"connection_id": source_id, "replacement_connection_id": first_id},
             )
-        if connection_id in normalized:
+        if source_id in normalized:
             raise ValidationError(
                 code="INVALID_INSERTION_REPLACEMENT_IDENTITIES",
                 message="A replacement connection cannot reuse the source connection identity.",
