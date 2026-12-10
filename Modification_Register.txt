@@ -14769,3 +14769,23 @@ Verification:
   run. Issue #937 remains OPEN pending documented engineering workflow and
   runtime/persistence acceptance.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Phase-domain graph persistence round-trip regression
+Date: 2026-12-10
+Issue: #937
+
+- Added a canonical NetworkSerializer round-trip fixture containing a Bus
+  conductor with exact attachment topology identity, a local earth node, an
+  earth reference node, and a valid explicit EARTH_RETURN segment.
+- Asserted stable node/segment identities, exact attachment-N identity,
+  source references and complex impedance survive serialization/reconstruction.
+- Added rejection coverage for a noncanonical attachment identity rather than
+  silently normalizing or inferring an attachment.
+
+Verification:
+- Test source added only; tests, full .gridforge archive save/reopen, runtime
+  and CI were not run. Issue #937 remains open pending actual package round-trip,
+  GUI authoring/selection/edit/undo-redo and documented engineering workflow.
+======================================================================
