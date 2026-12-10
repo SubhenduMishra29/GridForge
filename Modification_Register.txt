@@ -15231,3 +15231,24 @@ Verification: targeted rerun pending. No issue is closed by this entry.
 - Correction: Replaced the fixture values with distinct canonical attachment identities while preserving the wrong-attachment rejection case. Corrected the shunt-service test Network stub to raise KeyError for an absent equipment identity during the pre-creation lookup, then return the created equipment after the creation command. This matches the production Network lookup contract; no production validation was relaxed.
 - Commit: 0867a63115d978f3693b6e27168d1d6f194b4250
 - Verification: Pending targeted rerun of tests/application/test_electrical_insertion_contract.py. No issue closure claimed.
+
+======================================================================
+
+GridForge V2 — Bus snap-index refresh for Qt transform changes
+Date: 2026-12-10
+
+Correction:
+- BusItem now emits geometry_changed for Qt rotation, scale and transform-
+  origin changes in addition to generic transform changes.
+- SnapSystem already subscribes to geometry_changed and rebuilds the Bus
+  spatial-index bounds and scene-space attachment anchors. This closes the
+  stale-index path where set_orientation() changed rendered attachment
+  positions without notifying the snap index.
+- No electrical endpoint identity, attachment ordering, tolerance or Core
+  topology rules were changed.
+
+Verification:
+- Existing regression test
+  tests/ui/core/test_spatial_index_2d.py::test_snap_system_refreshes_bus_index_after_rotation
+  covers rotation and stale-anchor rejection. Targeted workflow verification
+  is pending; no full-suite or GUI acceptance is claimed.
