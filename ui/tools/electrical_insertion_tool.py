@@ -161,18 +161,28 @@ class ElectricalInsertionTool(ToolBase):
                 + ", ".join(missing_anchors)
             )
             return False
-        command = InsertEquipmentIntoConnectionCommand(
-            connection_id=str(target["connection_id"]),
-            equipment_type=self._equipment_type,
-            equipment_id=self._equipment_id,
-            insertion_position=tuple(target["closest_point"]),
-            orientation=self._orientation,
-            terminal_mapping=INSERTION_CONTRACTS[self._equipment_type].terminal_mapping,
-            creation_parameters=self._creation_parameters,
-            segment_index=int(target["segment_index"]),
-            terminal_anchors=anchors,
-            route_geometry=target["route_geometry"],
-        )
+        try:
+            command = InsertEquipmentIntoConnectionCommand(
+                connection_id=str(target["connection_id"]),
+                equipment_type=self._equipment_type,
+                equipment_id=self._equipment_id,
+                insertion_position=tuple(target["closest_point"]),
+                orientation=self._orientation,
+                terminal_mapping=INSERTION_CONTRACTS[self._equipment_type].terminal_mapping,
+                creation_parameters=self._creation_parameters,
+                segment_index=int(target["segment_index"]),
+                terminal_anchors=anchors,
+                route_geometry=target["route_geometry"],
+            )
+        except (TypeError, ValueError) as exc:
+            # Malformed or stale hit snapshots can fail immutable command
+            # construction before Application.execute is reached. Treat this
+            # as a rejected gesture, not an exception escaping Qt dispatch.
+            self._clear_target()
+            self._report_feedback(
+                f"Electrical insertion target is invalid; reselect a current wire segment: {exc}"
+            )
+            return False
         try:
             result = self.execute_command(command)
         except ApplicationError as exc:
