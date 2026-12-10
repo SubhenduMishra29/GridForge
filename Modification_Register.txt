@@ -15694,3 +15694,27 @@ Date: 2026-12-10
 - No issue closed.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — Fail-closed series insertion terminal anchor resolution
+Date: 2026-12-10
+
+- Removed the silent fallback that placed a missing input/output terminal
+  anchor at the inserted equipment symbol centre.
+- Series insertion now requires two distinct named terminal roles and both
+  corresponding local terminal anchors.
+- Resolves local anchors through the same persisted symbol transform used by
+  the rendered symbol (rotation, scale and mirroring).
+- Rejects malformed/non-finite anchors and coincident transformed terminals
+  with structured Application validation diagnostics before SLD mutation.
+- Added regression coverage for missing anchors, duplicate roles, coincident
+  anchors, non-finite coordinates, and valid transformed terminal positions.
+- This prevents replacement wires from being silently attached to a symbol
+  centre when the equipment terminal geometry is unavailable.
+- Verification: source/test/register fetch-back pending; no test execution,
+  Qt runtime, CI, or live GUI acceptance has been performed.
+- No issue closed.
+
+======================================================================
