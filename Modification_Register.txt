@@ -15319,3 +15319,6 @@ Date: 2026-12-10
 - Scope is regression coverage only. No machine equations, integrator
   behavior, network formulation or production dispatch was modified.
 - Targeted CI verification pending; no test pass or issue closure claimed.
+
+
+2026-12-10 | SLD canvas projection | Preserve explicitly supplied custom presentation layers while ensuring the implicit `default` layer is always present for physical instrumentation wiring projection. This aligns standalone projection with the SLD document invariant; does not weaken the wiring guard or mutate Core. Verification: targeted instrumentation wiring projection workflow pending.
