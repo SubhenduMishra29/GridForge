@@ -454,3 +454,42 @@ def test_pt_cvt_shunt_application_error_retains_complete_preview_for_retry(qapp,
     assert messages
     assert "preview retained" in messages[-1]
     assert "do not carry the configured conductors" in messages[-1]
+
+
+def test_series_insertion_command_construction_error_is_reported_without_escaping_qt(qapp, monkeypatch):
+    import ui.tools.electrical_insertion_tool as insertion_module
+
+    messages = []
+    tool = ElectricalInsertionTool(
+        controller=SimpleNamespace(show_status_message=messages.append),
+        application=object(),
+        selection_manager=object(),
+        snap_system=object(),
+        symbol_registry=FakeSymbolRegistry(_breaker_definition()),
+    )
+    tool.begin("breaker", orientation=0.0)
+    tool.activate()
+    tool._terminal_anchors = lambda: {"from": (-10.0, 0.0), "to": (10.0, 0.0)}
+    tool._resolve_target = lambda _event: {
+        "connection_id": "wire-1",
+        "closest_point": (15.0, 20.0),
+        "segment_index": 1,
+        "route_geometry": {},
+    }
+
+    def reject_command_construction(**_kwargs):
+        raise ValueError("route snapshot is stale")
+
+    monkeypatch.setattr(
+        insertion_module,
+        "InsertEquipmentIntoConnectionCommand",
+        reject_command_construction,
+    )
+
+    handled = tool.on_mouse_release(SimpleNamespace())
+
+    assert handled is False
+    assert tool._target is None
+    assert messages
+    assert "reselect a current wire segment" in messages[-1]
+    assert "route snapshot is stale" in messages[-1]
