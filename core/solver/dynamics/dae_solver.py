@@ -58,6 +58,7 @@ import numpy as np
 
 from .integrator import Integrator
 from .multimachine import MultiMachineSystem
+from .component_contract import DynamicStageContext
 
 
 # ======================================================================
@@ -172,6 +173,9 @@ class AlgebraicNetworkSolution:
         object.__setattr__(self, "switch_availability_states", MappingProxyType(availability))
         object.__setattr__(self, "equipment_states", MappingProxyType(equipment_states))
         object.__setattr__(self, "diagnostics", tuple(str(value) for value in self.diagnostics))
+
+
+ComponentContextProvider = Callable[[str, np.ndarray, float, Mapping[str, complex]], DynamicStageContext]
 
 
 NetworkSolver = Callable[
@@ -344,6 +348,7 @@ class DAESolver:
         *,
         integrator: Integrator,
         machine_connection_state: Callable[[str], bool] | None = None,
+        component_context_provider: ComponentContextProvider | None = None,
     ) -> None:
 
         if not isinstance(
@@ -391,6 +396,11 @@ class DAESolver:
         if self.machine_connection_state is not None and not callable(self.machine_connection_state):
             raise DAEConfigurationError("machine_connection_state must be callable when supplied.")
         self.integrator = integrator
+        self.component_context_provider = component_context_provider
+        if component_context_provider is not None and not callable(component_context_provider):
+            raise DAEConfigurationError("component_context_provider must be callable when supplied.")
+        if self.machine_system.component_count and self.component_context_provider is None:
+            raise DAEConfigurationError("component_context_provider is required when contract-backed components are registered.")
 
         self._validate_configuration()
 
@@ -516,6 +526,7 @@ class DAESolver:
                         self.mechanical_powers
                     ),
                     machine_connection_states=self._machine_connection_states(),
+                    component_contexts=self._component_stage_contexts(state, time, voltages),
                     time=time,
                 )
             )
@@ -546,6 +557,24 @@ class DAESolver:
             )
 
         return derivatives
+
+    def _component_stage_contexts(self, state: np.ndarray, time: float, voltages: Mapping[str, complex]) -> Mapping[str, DynamicStageContext] | None:
+        if not self.machine_system.component_count:
+            return None
+        if self.component_context_provider is None:
+            raise DAEConfigurationError("component_context_provider is required for heterogeneous DAE evaluation.")
+        contexts = {}
+        for component in self.machine_system.components:
+            component_id = component.identity.component_id
+            context = self.component_context_provider(component_id, state.copy(), time, dict(voltages))
+            if not isinstance(context, DynamicStageContext):
+                raise DAEConfigurationError(f"Component {component_id} context provider returned an invalid context.")
+            if not np.isclose(context.simulation_time, time, rtol=0.0, atol=1e-12):
+                raise DAEConfigurationError(f"Component {component_id} context time does not match DAE stage time.")
+            if dict(context.terminal_voltages_pu) != dict(voltages):
+                raise DAEConfigurationError(f"Component {component_id} context voltages do not match accepted algebraic stage solution.")
+            contexts[component_id] = context
+        return contexts
 
     def _machine_connection_states(self) -> dict[str, bool] | None:
         if self.machine_connection_state is None:
@@ -593,6 +622,7 @@ class DAESolver:
                         self.mechanical_powers
                     ),
                     machine_connection_states=self._machine_connection_states(),
+                    component_contexts=self._component_stage_contexts(state, time, voltages),
                     time=time,
                 )
             )

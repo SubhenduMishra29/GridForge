@@ -15425,3 +15425,32 @@ Date: 2026-12-10
 - Targeted verification pending; no issue closed.
 
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Versioned heterogeneous dynamic-component contract and DAE integration
+Date: 2026-12-10
+Issue: #1433
+
+- Added immutable versioned dynamic-component identity, state descriptors,
+  stage context, typed terminal outputs and initialization equilibrium evidence.
+- Added the classical compatibility adapter and deterministic heterogeneous
+  component state layout with fail-closed identity/dimension validation.
+- Extended MultiMachineSystem to register contract-backed components alongside
+  classical machines, initialize them only with exact equilibrium-verified
+  contexts, and assemble mixed global state/derivative vectors deterministically.
+- Extended DAESolver with a per-stage context provider. Each context is created
+  after the algebraic network solve and is checked against that exact stage time
+  and accepted terminal-voltage mapping.
+- Added mixed classical/two-state plus four-state component regressions and
+  RK4 k1-k4 plus accepted endpoint network/context re-solve coverage.
+- Explicit boundary: detached TransientNetworkSolver still assembles only
+  classical synchronous-machine Norton sources and now rejects heterogeneous
+  registrations rather than silently omitting their terminal injections.
+  Production heterogeneous electrical network coupling remains outstanding.
+- Prior corrected-head CI: draft-commit-boundary passed; startup and workflow
+  smoke/targeted steps passed; full suite reported 109 failed, 1,933 passed,
+  32 skipped. New integration tests have not yet been run.
+- This contribution is partial; no production heterogeneous transient-study
+  dispatch, GPU/NPU execution, or issue closure is claimed.
+======================================================================
