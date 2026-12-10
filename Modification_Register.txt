@@ -15718,3 +15718,23 @@ Date: 2026-12-10
 - No issue closed.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — Normalize source identity in SLD insertion replacement preflight
+Date: 2026-12-10
+
+- Normalize the source Core connection ID once after validating it is a
+  non-empty string.
+- Compare normalized source identity against normalized replacement IDs.
+  Previously a whitespace-padded source ID (for example " wire-1 ") could
+  evade the source/replacement collision guard even though both represented
+  the same canonical identity after trimming.
+- Preserve fail-closed rejection and use the normalized identity in the
+  diagnostic payload. No Core topology or transaction behavior changed.
+- Source correction committed to ui-rebuild/engineering-workbench-foundation.
+- Syntax/import and runtime verification not performed; no tests or CI run.
+- No issue closed.
+
+======================================================================
