@@ -1,3 +1,20 @@
+GridForge V2 — SLD locked-layer annotation authoring guard
+Date: 2026-12-10
+Correction:
+- Reject annotation authoring when the document's explicitly selected
+  layer is now locked or hidden; do not silently redirect the engineer's
+  edit to another unlocked layer.
+- Retain fallback recovery for stale/deleted transient layer selections.
+- Corrected the unsupported-equipment deletion regression fixture:
+  LINE already has a canonical typed deletion command, so the test now
+  uses an actually unsupported equipment type.
+Verification:
+- Controller and regression updates committed to authoritative main.
+- Targeted SLD layer-authoring workflow pending.
+- No issue closed.
+
+======================================================================
+
 GridForge V2 — SLD annotation authoring payload defaults
 Date: 2026-12-10
 Correction:
