@@ -15377,3 +15377,23 @@ Date: 2026-12-10
 - This is a regression expectation correction only; endpoint identity checks,
   transaction rollback and public error typing are unchanged.
 - Targeted SLD lifecycle verification pending; no issue closed.
+
+
+======================================================================
+GridForge V2 — Versioned heterogeneous dynamic-component contract foundation
+Date: 2026-12-10
+Issue: #1433
+
+- Reconciled the contract foundation onto authoritative main after upstream
+  advanced to 23f34cb1f102cd5f2615f6efbea2f9a50d19c5ad.
+- Preserved immutable versioned component identity, ordered state descriptors,
+  stage context, typed terminal outputs and initialization equilibrium evidence.
+- Preserved the classical compatibility adapter and deterministic mixed-state
+  layout with fail-closed dimension and identity validation.
+- This foundation does not yet enable production heterogeneous Norton/network
+  injection or claim heterogeneous transient-study dispatch.
+- Full-suite CI on the prior PR head: 109 failed, 1,933 passed, 32 skipped;
+  draft-commit-boundary passed and startup smoke/targeted steps passed.
+- Next work must add heterogeneous DAE state/derivative dispatch without
+  weakening the RK4 intermediate-stage algebraic re-solve boundary.
+======================================================================
