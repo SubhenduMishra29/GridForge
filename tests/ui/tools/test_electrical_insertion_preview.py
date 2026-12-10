@@ -403,3 +403,54 @@ def test_pt_cvt_shunt_release_rejects_changed_endpoint_identity(qapp):
     assert tool._shunt_endpoint_a is None
     assert messages and "selection changed before release" in messages[-1]
 
+
+
+def test_pt_cvt_shunt_application_error_retains_complete_preview_for_retry(qapp, monkeypatch):
+    from core.application.errors import ValidationError
+    import ui.tools.electrical_insertion_tool as insertion_module
+
+    messages = []
+    preview_positions = []
+    endpoint_a = object()
+    endpoint_b = object()
+    tool = ElectricalInsertionTool(
+        controller=SimpleNamespace(active_layer_id="layer-1"),
+        application=object(),
+        selection_manager=object(),
+        snap_system=object(),
+    )
+    tool.begin(
+        "potential_transformer",
+        creation_parameters={"primary_voltage_kv": 33.0, "secondary_voltage_v": 110.0},
+        primary_connection_arrangement="PHASE_TO_PHASE",
+        primary_conductor_role_a="A",
+        primary_conductor_role_b="B",
+    )
+    tool._shunt_position = (40.0, 50.0)
+    tool._shunt_endpoint_a = endpoint_a
+    tool._shunt_endpoint_a_position = (10.0, 50.0)
+    tool._terminal_anchors = lambda: {"H1": (-10.0, 0.0), "H2": (10.0, 0.0)}
+    tool.execute_command = lambda _command: (_ for _ in ()).throw(
+        ValidationError(
+            code="SHUNT_PRIMARY_PHASE_MAPPING_INVALID",
+            message="The selected endpoints do not carry the configured conductors.",
+        )
+    )
+    tool._show_shunt_preview = lambda position=None: preview_positions.append(position)
+    tool._report_feedback = messages.append
+    monkeypatch.setattr(
+        insertion_module,
+        "AttachVoltageInstrumentShuntCommand",
+        lambda **kwargs: SimpleNamespace(**kwargs),
+    )
+
+    handled = tool._commit_shunt(endpoint_b, (90.0, 50.0))
+
+    assert handled is False
+    assert tool._equipment_type == "potential_transformer"
+    assert tool._shunt_position == (40.0, 50.0)
+    assert tool._shunt_endpoint_a is endpoint_a
+    assert preview_positions == [(90.0, 50.0)]
+    assert messages
+    assert "preview retained" in messages[-1]
+    assert "do not carry the configured conductors" in messages[-1]
