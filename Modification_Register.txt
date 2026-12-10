@@ -14851,3 +14851,19 @@ Source: SubhenduMishra29/GridForge main
 - The test is copied from the current authoritative main file without local
   divergence.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Valid missing boundary-event reference fixture
+Date: 2026-12-10
+Scope: PR #272 startup verification follow-up
+
+- The missing-boundary-evidence case now preserves both model invariants:
+  TransientDiscontinuity.event_ids matches its canonical EventExecution batch,
+  while the discontinuity references a run-local event ID absent from the
+  top-level archived event list. The comparison therefore reaches the
+  intended DISCONTINUITY_BOUNDARY_EVIDENCE_UNAVAILABLE diagnostic instead of
+  constructing an invalid domain object or producing an event-set mismatch.
+
+Verification: startup workflow re-run pending on this commit.
+======================================================================
