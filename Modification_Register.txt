@@ -14640,3 +14640,26 @@ Verification:
   pan/hover, undo/redo and CI were not run.
 - This regression does not replace the interactive GUI acceptance in #1675.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Queued SLD selection-delete projection ordering (#1676)
+Date: 2026-12-10
+Branch: test/1676-queued-delete-projection-order
+
+Correction:
+- Added a queued Qt event-boundary integration regression using the real
+  ApplicationEventBus, UIUpdateBoundary, UIProjectionCoordinator,
+  SLDUpdateCoordinator, SLDReadSynchronizer and SLDDocument.
+- Publishes the paired TopologyChanged and SLDPresentationChanged events for
+  selection_delete_batch from a worker thread.
+- Verifies both events queue before UI delivery, the intermediate topology
+  event does not refresh the canvas, and the paired presentation boundary
+  performs exactly one final canvas refresh after FIFO delivery.
+
+Verification:
+- Source addition and remote fetch-back review only. Test, Qt runtime, actual
+  multi-wire equipment deletion, renderer scene reconciliation, undo/redo and
+  CI were not run.
+- This event-order regression is narrower than full GUI acceptance in #1676.
+======================================================================
