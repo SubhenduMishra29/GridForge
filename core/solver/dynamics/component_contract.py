@@ -1,0 +1,233 @@
+"""Versioned, solver-neutral contracts for heterogeneous dynamic components.
+
+This module defines the immutable boundary between component physics and the
+network/DAE integration layer. It deliberately contains no integrator,
+network solver, plugin registry, or application orchestration.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from math import isfinite
+from types import MappingProxyType
+from typing import Mapping, Protocol, Sequence, runtime_checkable
+
+DYNAMIC_COMPONENT_CONTRACT_VERSION = 1
+
+
+class DynamicComponentContractError(ValueError):
+    """Raised when a dynamic component violates its declared contract."""
+
+
+def _finite(value: float, field: str) -> float:
+    result = float(value)
+    if not isfinite(result):
+        raise DynamicComponentContractError(f"{field} must be finite.")
+    return result
+
+
+@dataclass(frozen=True, slots=True)
+class DynamicComponentIdentity:
+    component_id: str
+    model_id: str
+    model_version: str
+    contract_version: int = DYNAMIC_COMPONENT_CONTRACT_VERSION
+
+    def __post_init__(self) -> None:
+        for field in ("component_id", "model_id", "model_version"):
+            if not str(getattr(self, field)).strip():
+                raise DynamicComponentContractError(f"{field} cannot be empty.")
+        if self.contract_version != DYNAMIC_COMPONENT_CONTRACT_VERSION:
+            raise DynamicComponentContractError(
+                f"Unsupported dynamic component contract version: {self.contract_version}."
+            )
+
+
+@dataclass(frozen=True, slots=True)
+class DynamicStateDescriptor:
+    name: str
+    unit: str
+    base: float
+    initial_value: float
+    initial_value_provenance: str
+
+    def __post_init__(self) -> None:
+        if not self.name.strip() or not self.unit.strip():
+            raise DynamicComponentContractError("State name and unit are required.")
+        if not self.initial_value_provenance.strip():
+            raise DynamicComponentContractError("Initial-value provenance is required.")
+        object.__setattr__(self, "base", _finite(self.base, "state base"))
+        object.__setattr__(
+            self, "initial_value", _finite(self.initial_value, "initial state value")
+        )
+        if self.base <= 0.0:
+            raise DynamicComponentContractError("State base must be greater than zero.")
+
+
+@dataclass(frozen=True, slots=True)
+class DynamicStageContext:
+    simulation_time: float
+    terminal_voltages_pu: Mapping[str, complex]
+    external_inputs_pu: Mapping[str, float]
+    topology_revision: int
+    provenance: Mapping[str, str]
+
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self, "simulation_time", _finite(self.simulation_time, "simulation_time")
+        )
+        if self.topology_revision < 0:
+            raise DynamicComponentContractError("topology_revision cannot be negative.")
+        voltages: dict[str, complex] = {}
+        for key, value in self.terminal_voltages_pu.items():
+            if not str(key).strip():
+                raise DynamicComponentContractError("Terminal identity cannot be empty.")
+            voltage = complex(value)
+            if not isfinite(voltage.real) or not isfinite(voltage.imag):
+                raise DynamicComponentContractError("Terminal voltages must be finite.")
+            voltages[str(key)] = voltage
+        inputs: dict[str, float] = {}
+        for key, value in self.external_inputs_pu.items():
+            if not str(key).strip():
+                raise DynamicComponentContractError("External input identity cannot be empty.")
+            inputs[str(key)] = _finite(value, f"external input {key}")
+        provenance = {str(k): str(v) for k, v in self.provenance.items()}
+        object.__setattr__(self, "terminal_voltages_pu", MappingProxyType(voltages))
+        object.__setattr__(self, "external_inputs_pu", MappingProxyType(inputs))
+        object.__setattr__(self, "provenance", MappingProxyType(provenance))
+
+
+@dataclass(frozen=True, slots=True)
+class DynamicTerminalOutput:
+    terminal_id: str
+    terminal_voltage_pu: complex
+    current_injection_pu: complex
+    active_power_pu: float
+    reactive_power_pu: float
+    current_base_a: float
+    power_base_mva: float
+    sign_convention: str = "positive_into_network"
+
+    def __post_init__(self) -> None:
+        if not self.terminal_id.strip():
+            raise DynamicComponentContractError("terminal_id cannot be empty.")
+        for field in ("terminal_voltage_pu", "current_injection_pu"):
+            value = complex(getattr(self, field))
+            if not isfinite(value.real) or not isfinite(value.imag):
+                raise DynamicComponentContractError(f"{field} must be finite.")
+            object.__setattr__(self, field, value)
+        for field in ("active_power_pu", "reactive_power_pu", "current_base_a", "power_base_mva"):
+            object.__setattr__(self, field, _finite(getattr(self, field), field))
+        if self.current_base_a <= 0.0 or self.power_base_mva <= 0.0:
+            raise DynamicComponentContractError("Electrical bases must be greater than zero.")
+        if self.sign_convention != "positive_into_network":
+            raise DynamicComponentContractError(
+                "Unsupported terminal current sign convention."
+            )
+
+
+@dataclass(frozen=True, slots=True)
+class DynamicComponentEvaluation:
+    derivatives: tuple[float, ...]
+    terminal_outputs: tuple[DynamicTerminalOutput, ...]
+
+    def __post_init__(self) -> None:
+        derivatives = tuple(_finite(v, "state derivative") for v in self.derivatives)
+        outputs = tuple(self.terminal_outputs)
+        if not all(isinstance(item, DynamicTerminalOutput) for item in outputs):
+            raise DynamicComponentContractError("Terminal outputs must use the typed output contract.")
+        object.__setattr__(self, "derivatives", derivatives)
+        object.__setattr__(self, "terminal_outputs", outputs)
+
+
+@dataclass(frozen=True, slots=True)
+class DynamicInitializationResult:
+    state: tuple[float, ...]
+    equilibrium_residual_norm: float
+    equilibrium_tolerance: float
+    equilibrium_verified: bool
+    provenance: Mapping[str, str]
+
+    def __post_init__(self) -> None:
+        state = tuple(_finite(v, "initial state") for v in self.state)
+        residual = _finite(self.equilibrium_residual_norm, "equilibrium residual")
+        tolerance = _finite(self.equilibrium_tolerance, "equilibrium tolerance")
+        if residual < 0.0 or tolerance <= 0.0:
+            raise DynamicComponentContractError("Residual must be non-negative and tolerance positive.")
+        if self.equilibrium_verified and residual > tolerance:
+            raise DynamicComponentContractError(
+                "Verified equilibrium residual exceeds its declared tolerance."
+            )
+        object.__setattr__(self, "state", state)
+        object.__setattr__(self, "equilibrium_residual_norm", residual)
+        object.__setattr__(self, "equilibrium_tolerance", tolerance)
+        object.__setattr__(
+            self, "provenance",
+            MappingProxyType({str(k): str(v) for k, v in self.provenance.items()}),
+        )
+
+
+@runtime_checkable
+class DynamicComponent(Protocol):
+    """Minimal pure-physics interface consumed by a DAE composition."""
+
+    @property
+    def identity(self) -> DynamicComponentIdentity: ...
+
+    @property
+    def state_descriptors(self) -> Sequence[DynamicStateDescriptor]: ...
+
+    def initialize(self, context: DynamicStageContext) -> DynamicInitializationResult: ...
+
+    def evaluate(
+        self, context: DynamicStageContext, state: Sequence[float]
+    ) -> DynamicComponentEvaluation: ...
+
+
+def validate_component_evaluation(
+    component: DynamicComponent,
+    state: Sequence[float],
+    evaluation: DynamicComponentEvaluation,
+) -> None:
+    """Fail closed on state/evaluation dimensions or duplicate terminal outputs."""
+    descriptors = tuple(component.state_descriptors)
+    values = tuple(_finite(v, "component state") for v in state)
+    if len(values) != len(descriptors):
+        raise DynamicComponentContractError(
+            f"{component.identity.component_id} state has {len(values)} values; "
+            f"{len(descriptors)} were declared."
+        )
+    if len(evaluation.derivatives) != len(descriptors):
+        raise DynamicComponentContractError(
+            f"{component.identity.component_id} returned {len(evaluation.derivatives)} "
+            f"derivatives for {len(descriptors)} declared states."
+        )
+    terminal_ids = [output.terminal_id for output in evaluation.terminal_outputs]
+    if len(terminal_ids) != len(set(terminal_ids)):
+        raise DynamicComponentContractError("A component cannot publish a terminal output twice.")
+
+
+def validate_initialization(
+    component: DynamicComponent, result: DynamicInitializationResult
+) -> None:
+    """Validate initial state size and require explicit equilibrium evidence."""
+    if len(result.state) != len(tuple(component.state_descriptors)):
+        raise DynamicComponentContractError("Initial state dimension does not match the component contract.")
+    if not result.equilibrium_verified:
+        raise DynamicComponentContractError(
+            f"{component.identity.component_id} initialization is not equilibrium-verified."
+        )
+
+
+__all__ = [
+    "DYNAMIC_COMPONENT_CONTRACT_VERSION",
+    "DynamicComponentContractError",
+    "DynamicComponentIdentity",
+    "DynamicStateDescriptor",
+    "DynamicStageContext",
+    "DynamicTerminalOutput",
+    "DynamicComponentEvaluation",
+    "DynamicInitializationResult",
+    "DynamicComponent",
+    "validate_component_evaluation",
+    "validate_initialization",
+]
