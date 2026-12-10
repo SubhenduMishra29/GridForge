@@ -429,7 +429,7 @@ def test_pt_cvt_shunt_application_error_retains_complete_preview_for_retry(qapp,
     tool._shunt_position = (40.0, 50.0)
     tool._shunt_endpoint_a = endpoint_a
     tool._shunt_endpoint_a_position = (10.0, 50.0)
-    tool._terminal_anchors = lambda: {"H1": (-10.0, 0.0), "H2": (10.0, 0.0)}
+    tool._terminal_anchors = lambda: {"primary_a": (-10.0, 0.0), "primary_b": (10.0, 0.0)}
     tool.execute_command = lambda _command: (_ for _ in ()).throw(
         ValidationError(
             code="SHUNT_PRIMARY_PHASE_MAPPING_INVALID",
