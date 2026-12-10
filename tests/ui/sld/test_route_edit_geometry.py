@@ -47,3 +47,17 @@ def test_route_geometry_rejects_nonfinite_and_duplicate_bends(points):
             target_point=(30.0, 20.0),
             routing_mode="manual",
         )
+
+
+@pytest.mark.parametrize("source_point,target_point", [
+    ((float("nan"), 0.0), (30.0, 20.0)),
+    ((0.0, 0.0), (30.0, float("inf"))),
+])
+def test_manual_route_rejects_nonfinite_resolved_endpoints(source_point, target_point):
+    with pytest.raises(ValueError, match="finite"):
+        SLDRouteEditController._validate_route_geometry(
+            ((10.0, 10.0),),
+            source_point=source_point,
+            target_point=target_point,
+            routing_mode="manual",
+        )
