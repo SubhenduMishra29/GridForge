@@ -54,18 +54,24 @@ class SLDRouteEditController:
             return x, y
 
         normalized = tuple(point(item, f"route point {index}") for index, item in enumerate(points))
+        source = None if source_point is None else point(source_point, "source endpoint")
+        target = None if target_point is None else point(target_point, "target endpoint")
         if any(left == right for left, right in zip(normalized, normalized[1:])):
             raise ValueError("Route contains a zero-length segment between consecutive bends.")
+        if source is not None and normalized and source == normalized[0]:
+            raise ValueError("Route begins with a zero-length segment.")
+        if target is not None and normalized and target == normalized[-1]:
+            raise ValueError("Route ends with a zero-length segment.")
         if routing_mode == "direct":
             if normalized:
                 raise ValueError("Direct routes cannot contain intermediate bends.")
+            if source is not None and target is not None and source == target:
+                raise ValueError("Direct route endpoints must be distinct.")
             return normalized
         if routing_mode != "orthogonal":
             return normalized
-        if source_point is None or target_point is None:
+        if source is None or target is None:
             raise ValueError("Orthogonal route editing requires resolved source and target anchors.")
-        source = point(source_point, "source endpoint")
-        target = point(target_point, "target endpoint")
         polyline = (source, *normalized, target)
         for start, end in zip(polyline, polyline[1:]):
             if start == end:
