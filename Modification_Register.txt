@@ -15612,7 +15612,7 @@ Correction:
 Verification:
 - GitHub source writes completed on the existing Madhuri PR branch.
 - GitHub Actions run 48511022644 completed: source integrity/syntax, application startup, runtime engineering workflow smoke, targeted startup regressions, relevant regressions, and DraftNetwork-to-Core commit-boundary tests passed; full suite: 95 failed, 1,960 passed, 32 skipped. Failures span existing SLD, persistence, protection, measurement, plugin-catalogue and UI-contract areas; exact baseline node identity was not established by this run.
-- PR #1694 remains Draft; root main was not edited or merged.
+- PR #1694 remains Draft. Root main was not modified; its latest upstream changes were merged into this Madhuri branch.
 
 
 ======================================================================
@@ -15634,3 +15634,18 @@ Date: 2026-12-10
   No issue closed.
 
 ======================================================================
+
+
+Upstream synchronization — 2026-12-10
+- Fetched authoritative Subhendu main at 4b6464cf598b6ca1409ee6953e7a7afac022e66b.
+- Compared upstream changes since prior merge base 79ee8a41d87d177e809e51122505a79a71227b06.
+- Reconciled the two upstream commits: SLD wire-contrast style-token correction and its Modification_Register entry.
+- Preserved the Madhuri dynamic-component source changes and appended the upstream register entry without dropping either side's record.
+- Created a two-parent merge commit on the Madhuri feature branch:
+  1324faacb331b68cc7b691edc489e114ea19b5c6
+  Parents: 4b8d77f64683d51f56cdf08cb257b6ecf1aa11d5 and
+  4b6464cf598b6ca1409ee6953e7a7afac022e66b.
+- PR #1694 now compares as 29 commits ahead, 0 behind authoritative main.
+- No force push, reset, direct root-main edit, or PR merge.
+- Latest CI run 48511022644 was on the pre-sync source commit 051d5740be1df39892030f093729c276e8848882; source and targeted gates passed, full suite 95 failed / 1,960 passed / 32 skipped. The merge commit still requires fresh CI.
+- Heterogeneous component terminal-current coupling remains fail-closed. Current output contract lacks a typed mapping to Core's (equipment_id, terminal_role) identity, and the DAE calls the algebraic solver before component evaluation; a stage-coupling interface is required before enabling heterogeneous injections.
