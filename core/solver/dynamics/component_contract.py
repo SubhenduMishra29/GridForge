@@ -97,6 +97,27 @@ class DynamicStageContext:
 
 
 @dataclass(frozen=True, slots=True)
+class DynamicTerminalIdentity:
+    """Canonical Core terminal identity; never inferred from a display label."""
+
+    equipment_id: str
+    terminal_role: str
+
+    def __post_init__(self) -> None:
+        for field in ("equipment_id", "terminal_role"):
+            value = getattr(self, field)
+            if not isinstance(value, str) or not value.strip():
+                raise DynamicComponentContractError(
+                    f"Dynamic terminal {field} must be a non-empty string."
+                )
+            object.__setattr__(self, field, value.strip())
+
+    @property
+    def key(self) -> tuple[str, str]:
+        return self.equipment_id, self.terminal_role
+
+
+@dataclass(frozen=True, slots=True)
 class DynamicTerminalOutput:
     terminal_id: str
     terminal_voltage_pu: complex
@@ -106,10 +127,17 @@ class DynamicTerminalOutput:
     current_base_a: float
     power_base_mva: float
     sign_convention: str = "positive_into_network"
+    terminal_identity: DynamicTerminalIdentity | None = None
 
     def __post_init__(self) -> None:
-        if not self.terminal_id.strip():
+        if not isinstance(self.terminal_id, str) or not self.terminal_id.strip():
             raise DynamicComponentContractError("terminal_id cannot be empty.")
+        if self.terminal_identity is not None and not isinstance(
+            self.terminal_identity, DynamicTerminalIdentity
+        ):
+            raise DynamicComponentContractError(
+                "terminal_identity must use DynamicTerminalIdentity when supplied."
+            )
         for field in ("terminal_voltage_pu", "current_injection_pu"):
             value = complex(getattr(self, field))
             if not isfinite(value.real) or not isfinite(value.imag):
@@ -238,8 +266,17 @@ def validate_component_evaluation(
             f"{component.identity.component_id} returned {len(evaluation.derivatives)} "
             f"derivatives for {len(descriptors)} declared states."
         )
-    terminal_ids = [output.terminal_id for output in evaluation.terminal_outputs]
-    if len(terminal_ids) != len(set(terminal_ids)):
+    # Typed identities are the only identities eligible for Core binding.
+    # Legacy terminal_id values remain accepted for v1 component compatibility,
+    # but are deliberately kept in a separate namespace and cannot be resolved
+    # to equipment terminals by label, order, or proximity.
+    output_keys = [
+        ("core", *output.terminal_identity.key)
+        if output.terminal_identity is not None
+        else ("legacy", output.terminal_id)
+        for output in evaluation.terminal_outputs
+    ]
+    if len(output_keys) != len(set(output_keys)):
         raise DynamicComponentContractError("A component cannot publish a terminal output twice.")
 
 
@@ -261,6 +298,7 @@ __all__ = [
     "DynamicComponentIdentity",
     "DynamicStateDescriptor",
     "DynamicStageContext",
+    "DynamicTerminalIdentity",
     "DynamicTerminalOutput",
     "DynamicComponentTerminalBinding",
     "DynamicComponentEvaluation",
