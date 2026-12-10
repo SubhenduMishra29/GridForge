@@ -247,3 +247,71 @@ def test_component_evaluation_rejects_duplicate_typed_core_terminal_identity():
         validate_component_evaluation(
             component, (0.0, 0.0, 1.0, 0.0), duplicate
         )
+
+
+
+def _binding(component_id="GEN-1", equipment_id="GEN-1", role="terminal"):
+    from core.solver.dynamics.component_contract import DynamicComponentTerminalBinding
+
+    return DynamicComponentTerminalBinding(
+        component_id=component_id,
+        equipment_id=equipment_id,
+        equipment_type="generator",
+        terminal_role=role,
+        bus_id="BUS-1",
+        project_id="PROJECT-1",
+        activation_generation=2,
+        topology_revision=7,
+    )
+
+
+def test_component_terminal_outputs_resolve_only_by_exact_canonical_binding():
+    from core.solver.dynamics.component_contract import (
+        DynamicTerminalIdentity,
+        resolve_component_terminal_outputs,
+    )
+
+    output = DynamicTerminalOutput(
+        terminal_id="display-label-is-not-the-identity",
+        terminal_voltage_pu=1.0 + 0j,
+        current_injection_pu=0.1 + 0j,
+        active_power_pu=0.1,
+        reactive_power_pu=0.0,
+        current_base_a=100.0,
+        power_base_mva=100.0,
+        terminal_identity=DynamicTerminalIdentity("GEN-1", "terminal"),
+    )
+    resolved = resolve_component_terminal_outputs("GEN-1", (output,), (_binding(),))
+    assert len(resolved) == 1
+    assert resolved[0][1].bus_id == "BUS-1"
+
+
+def test_component_terminal_output_resolution_rejects_legacy_opaque_labels():
+    from core.solver.dynamics.component_contract import resolve_component_terminal_outputs
+
+    with pytest.raises(DynamicComponentContractError, match="Legacy terminal_id"):
+        resolve_component_terminal_outputs("GEN-1", (_output(),), (_binding(),))
+
+
+def test_component_terminal_output_resolution_rejects_missing_or_ambiguous_bindings():
+    from core.solver.dynamics.component_contract import (
+        DynamicTerminalIdentity,
+        resolve_component_terminal_outputs,
+    )
+
+    output = DynamicTerminalOutput(
+        terminal_id="legacy-label",
+        terminal_voltage_pu=1.0 + 0j,
+        current_injection_pu=0.1 + 0j,
+        active_power_pu=0.1,
+        reactive_power_pu=0.0,
+        current_base_a=100.0,
+        power_base_mva=100.0,
+        terminal_identity=DynamicTerminalIdentity("GEN-1", "terminal"),
+    )
+    with pytest.raises(DynamicComponentContractError, match="found 0"):
+        resolve_component_terminal_outputs("GEN-1", (output,), ())
+    with pytest.raises(DynamicComponentContractError, match="found 2"):
+        resolve_component_terminal_outputs(
+            "GEN-1", (output,), (_binding(), _binding())
+        )
