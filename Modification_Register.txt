@@ -14887,3 +14887,56 @@ Verification:
   DraftNetwork lifecycle acceptance or close #937 until undo/redo, stale
   snapshot, save/reload and end-to-end commit checks pass.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Document history scope reconciliation
+Date: 2026-12-10
+Target: SubhenduMishra29/GridForge:main
+
+- Runtime replacement now installs the Application-owned history scope
+  provider on the candidate CommandManager and restores the previous provider
+  if composition rollback is required.
+- CommandManager exposes its current history scope provider for transactional
+  composition restoration.
+- Headless Application compositions fall back to the bound SLDService document
+  identity when ProjectLifecycle has no presentation object. This preserves
+  document-scoped undo/redo ownership for commands executed against that SLD.
+
+Commits:
+- dbc89302989f67fc2c51e6e8a4b493bc592308e5 — install/restore provider and headless SLD scope.
+- 1e45cfdf18aa6520998cef8ade714d2d2a753d3e — expose provider for rollback.
+
+Verification:
+- Root CI is rerunning after these changes. Do not close #937 until the
+  undo/redo, stale snapshot, persistence and full DraftNetwork acceptance
+  cases pass.
+======================================================================
+
+======================================================================
+GridForge V2 — Focused Madhuri preservation contribution
+Date: 2026-12-10
+Source: Madhuri integration/full-startup-phase-domain-exchange-2026-12-10
+Root base: Subhendu main 00459eca44e3857525dc87c0fe95202444649131
+
+- Reconciled selected Application runtime history-scope changes onto the
+  current root baseline without replacing root-owned lifecycle/history code.
+- Added cycle detection to immutable Application read-model freezing while
+  preserving repeated non-cyclic references; added focused regression tests.
+- Kept optional transient branch-current, switch-state, switch-availability
+  and conductor-temperature channels empty when absent.
+- Retained the ProjectWorkspaceAdapter compatibility export.
+- DraftNetwork structured ValidationError and absent symbol-reference
+  normalization are already present in the current root baseline and were not
+  duplicated.
+- Phase-domain, Network Exchange, Power Flow exchange, generator incremental
+  solver, terminal-marker, queued-delete, canvas-hit and CVT identity work
+  already present in root was not duplicated.
+
+Verification boundary:
+- Source-level reconciliation only; no tests, imports, Qt runtime, application
+  startup, persistence round-trip or CI were executed in this contribution.
+- Broad preservation PR #1682 remains open as the historical source record.
+- No issue-closure claim is made. Full regression attribution and CI are
+  deferred to the follow-up validation pass.
+======================================================================
