@@ -13552,3 +13552,23 @@ Verification boundary:
 - Static source inspection and GitHub fetch-back only; no tests, imports,
   compilation, CI, runtime, GUI or persistence round-trip were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Project instrumentation target validation coverage
+Date: 2026-12-10
+Scope: reconcile/physical-instrument-terminal-identity-2026-12-08
+
+- Added focused tests for missing monitored equipment, equipment-type mismatch,
+  transformer-only winding associations, explicit HV/LV winding identities,
+  absent winding connection, and phase-role mismatch.
+- Corrected the target validator to use the current Core Transformer contract:
+  explicit HV/LV connection and phase-role properties. Unsupported tertiary
+  or other winding identities fail closed rather than calling a nonexistent
+  Transformer.winding() API.
+- The Core Transformer model currently has explicit HV/LV metadata only; this
+  change does not claim tertiary winding support. Canonical multi-winding
+  records must be added to Core before such installations can be commissioned.
+
+Verification: source branch only; CI not yet run.
+======================================================================
