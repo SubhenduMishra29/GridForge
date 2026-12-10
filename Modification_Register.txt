@@ -14998,3 +14998,25 @@ Verification boundary:
   former generic ValueError expectation to the precise structured exception;
   the rejection and draft-retention behavior remain asserted.
 - Follow-up test commit: 8bb6120d068d1296de0b296bf3020ae7a25798b8.
+
+
+======================================================================
+GridForge V2 — Post-placement DraftNetwork rotation acceptance coverage
+Date: 2026-12-10
+Issue: #1484
+
+- Added Application update-command undo/redo regression for DraftEquipment
+  presentation rotation; no direct QGraphicsItem mutation is used.
+- Added full .gridforge package save/reopen coverage preserving the draft
+  equipment's rotation, symbol presentation metadata and placement.
+- Added DraftSLDProjection + DraftPresentationFactory coverage proving the
+  persisted rotation drives the realized symbol and the same transformed
+  terminal anchor positions used by snap_points().
+- Existing GraphicsView implementation provides single-draft clockwise/
+  counter-clockwise actions, contextual strip and context-menu affordances,
+  status feedback, mixed-selection rejection and 0/90/180/270° tests.
+
+Verification:
+- Test source added only; tests, Qt runtime, GUI, connection edit after rotate
+  and CI were not run. Issue #1484 remains open until runtime acceptance.
+======================================================================
