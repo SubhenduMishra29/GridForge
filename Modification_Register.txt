@@ -15051,3 +15051,33 @@ Verification boundary:
   cca1284b3d3a548a34a709f55df96965df33e0ad.
 - Targeted workflow verification is pending. No issue is closed by this entry.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Canonical CVT EquipmentType identity alias
+Date: 2026-12-10
+
+Defect:
+- The endpoint EquipmentType enum generated its member name from the concrete
+  Python class name. CVT is publicly exported as an alias of
+  CapacitiveVoltageTransformer, so the enum exposed only
+  CAPACITIVEVOLTAGETRANSFORMER even though Application/Core consumers and
+  voltage-secondary pairing tests use EquipmentType.CVT.
+- This caused collection-time failure in
+  tests/core/measurement/test_voltage_secondary_pair_provisioning.py and
+  would break canonical PT/CVT secondary endpoint identity paths.
+
+Correction:
+- Added CVT as an enum alias of the concrete class-name member, preserving the
+  same canonical value ('cvt') and Terminal role contract. No second equipment
+  type value or alternate identity registry is introduced.
+- Added regression coverage asserting both the canonical value and enum alias
+  identity.
+
+Commits:
+- dfea7651f64a911f6dd55a56829ba4913719165c
+- 6042d6c79deeda42b787c83fbfb0372c2211db9d
+
+Verification: targeted and full-suite workflow verification pending. No issue
+is closed by this entry.
+======================================================================
