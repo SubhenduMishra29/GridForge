@@ -15164,3 +15164,9 @@ Commits:
 
 Verification: commit-boundary rerun pending. No issue is closed.
 ======================================================================
+
+
+2026-12-10 — SLD SelectTool reconnect partial-state guard
+- Corrected `on_mouse_press` and `on_mouse_move` to treat an absent `_reconnect_end` as inactive reconnect state. This preserves normal multi-selection dragging for partially initialized SelectTool instances and avoids an AttributeError.
+- Targeted verification: pending; full startup workflow 48483541222 reported 156 failed, 1,866 passed, 32 skipped across the broad suite. DraftNetwork commit-boundary job passed (26 tests).
+- Commit: 023240e42b41d6306165c0555e67ffecf7bff3e1.
