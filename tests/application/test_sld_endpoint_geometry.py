@@ -366,3 +366,44 @@ def test_insertion_anchor_uses_persisted_symbol_transform(
         (10.0, 20.0),
         presentation,
     ) == pytest.approx(expected)
+
+
+@pytest.mark.parametrize(
+    ("input_role", "output_role", "anchors", "error_code"),
+    [
+        ("A", "B", {"A": (10.0, 0.0)}, "INSERTION_TERMINAL_ANCHOR_UNAVAILABLE"),
+        ("A", "A", {"A": (10.0, 0.0)}, "INSERTION_TERMINAL_MAPPING_INVALID"),
+        ("A", "B", {"A": (0.0, 0.0), "B": (0.0, 0.0)}, "INSERTION_TERMINAL_ANCHORS_NOT_DISTINCT"),
+        ("A", "B", {"A": (float("nan"), 0.0), "B": (0.0, 10.0)}, "INSERTION_TERMINAL_ANCHOR_UNAVAILABLE"),
+    ],
+)
+def test_series_insertion_rejects_missing_or_invalid_terminal_anchors(
+    input_role, output_role, anchors, error_code
+):
+    with pytest.raises(ValidationError) as error:
+        SLDService._resolve_insertion_terminal_anchors(
+            equipment_id="BRK-1",
+            input_role=input_role,
+            output_role=output_role,
+            terminal_anchors=anchors,
+            position=(100.0, 100.0),
+            orientation=0.0,
+            presentation=None,
+        )
+
+    assert error.value.code == error_code
+
+
+def test_series_insertion_resolves_both_terminal_anchors_in_symbol_coordinates():
+    input_anchor, output_anchor = SLDService._resolve_insertion_terminal_anchors(
+        equipment_id="BRK-1",
+        input_role="A",
+        output_role="B",
+        terminal_anchors={"A": (-20.0, 0.0), "B": (20.0, 0.0)},
+        position=(100.0, 100.0),
+        orientation=90.0,
+        presentation={"rotation": 90.0, "scale": 1.0, "properties": {}},
+    )
+
+    assert input_anchor == pytest.approx((100.0, 80.0))
+    assert output_anchor == pytest.approx((100.0, 120.0))
