@@ -14807,3 +14807,18 @@ Scope: PR #272 startup verification follow-up
 
 Verification: startup workflow re-run pending on this commit.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Archived comparison fixture provenance completeness
+Date: 2026-12-10
+Scope: PR #272 startup verification follow-up
+
+- All eight remaining archived comparison-result SimpleNamespace fixtures
+  now carry draft_document_id, draft_snapshot_id and draft_revision. The
+  primary archived result already carried these fields.
+- Compatibility and semantic-mismatch assertions remain unchanged; the
+  required ArchivedStudyResultReadModel provenance contract is not relaxed.
+
+Verification: startup workflow re-run pending on this commit.
+======================================================================
