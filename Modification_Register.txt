@@ -15377,3 +15377,32 @@ Date: 2026-12-10
 - This is a regression expectation correction only; endpoint identity checks,
   transaction rollback and public error typing are unchanged.
 - Targeted SLD lifecycle verification pending; no issue closed.
+
+
+======================================================================
+
+GridForge V2 — PR #1630 reconciliation against current main
+Date: 2026-12-10
+
+- Reconciled PR #1630 (head b68f0f7) against current authoritative main.
+- The breaker.phase_domain_pole_states and
+  disconnector.phase_domain_conductor_roles later_configuration
+  dispositions proposed by the PR are already present in
+  core/application/creation_schema.py on current main; no duplicate
+  production change was applied.
+- The PR's undo_project()/redo_project() test edits do not match the
+  current Application history API. Current main retains the canonical
+  undo(scope_kind="project") / redo(scope_kind="project") contract.
+- The PR's DraftConnection fixture adjustment was not transplanted
+  without need: current-main DraftNetwork commit-boundary workflow
+  48500594668 passed all 26 focused tests (job 148993661300).
+- The old PR workflow failures are therefore stale-baseline failures,
+  not evidence for applying the old branch's test/API changes to main.
+- Current-main full suite remains independently failing (102 failed,
+  1922 passed, 32 skipped) in unrelated UI regressions; this is not
+  represented as a clean full-suite verification.
+- Disposition: superseded by current main; do not merge or cherry-pick
+  stale PR commits. PR closure is administrative reconciliation only.
+- No engineering issue closed by this entry.
+
+======================================================================
