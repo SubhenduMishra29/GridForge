@@ -15501,6 +15501,22 @@ Date: 2026-12-10
 
 ======================================================================
 
+
+======================================================================
+
+GridForge V2 — Selection lookup ordering regression fixture correction
+Date: 2026-12-10
+
+- Corrected tests/ui/core/test_selection_manager.py to assert the documented
+  deterministic requested-identity order from get_items_for_ids().
+- The test requested ["line-1", "bus-1"] but expected (first bus, second line),
+  contradicting SelectionManager's explicit ordering by the input identity list.
+  Correct expectation is (second line, first bus). Production code unchanged.
+- Commit: 967e627c75cdbd84b8159b0fb6d408c3bb93ead1.
+- Targeted verification pending; no issue closed.
+
+======================================================================
+
 ======================================================================
 
 GridForge V2 — Versioned heterogeneous dynamic-component contract and DAE integration
