@@ -14881,3 +14881,18 @@ Scope: PR #272 startup verification follow-up
 
 Verification: startup workflow re-run pending on this commit.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Cycle-safe immutable read-model freezing
+Date: 2026-12-10
+Scope: PR #272 startup verification follow-up
+
+- Application read-model _freeze now detects recursive container references
+  and raises the documented ValueError instead of leaking RecursionError.
+- Uses an active recursion-path identity set, so repeated references to a
+  shared non-cyclic child remain valid and are independently frozen.
+- Supports frozenset alongside mapping/list/tuple/set containers.
+
+Verification: startup and relevant regression workflows re-run pending.
+======================================================================
