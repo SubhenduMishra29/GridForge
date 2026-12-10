@@ -13572,3 +13572,18 @@ Scope: reconcile/physical-instrument-terminal-identity-2026-12-08
 
 Verification: source branch only; CI not yet run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Project instrumentation lifecycle test preservation
+Date: 2026-12-10
+Scope: PR #274
+
+- Carried forward the collection validation and persistence migration tests
+  from the earlier project-instrumentation lifecycle branch into the physical
+  identity integration branch. The focused test coverage now travels with the
+  implementation branch instead of remaining isolated in PR #273.
+- PR #273 remains open as the original source-history record until this
+  combined contribution is reconciled and validated; no branch history has
+  been deleted or reset.
+======================================================================
