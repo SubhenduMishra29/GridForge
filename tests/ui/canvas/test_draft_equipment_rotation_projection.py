@@ -11,7 +11,7 @@ from ui.equipment.symbol.symbol_registry import SymbolRegistry
 
 
 def test_draft_projection_and_terminal_snap_anchors_share_persisted_rotation():
-    equipment = EquipmentRegistry()
+    equipment = EquipmentRegistry.create_default()
     symbols = SymbolRegistry()
     register_builtin_symbols(symbols)
     factory = DraftPresentationFactory(equipment, symbols)
