@@ -606,10 +606,12 @@ def test_draft_connection_presentation_layer_round_trips_and_survives_route_upda
     source = DraftEndpointReference.bus(
         bus_id="layered-source",
         attachment_id="attachment-0",
+        scope="core",
     )
     target = DraftEndpointReference.bus(
         bus_id="layered-target",
         attachment_id="attachment-0",
+        scope="core",
     )
     connection = DraftConnection(
         connection_id="layered-wire",
