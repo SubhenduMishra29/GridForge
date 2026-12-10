@@ -15181,3 +15181,20 @@ Upstream sync base: c6519c72ef32fef7af64920471b286b3888d053f
   tests. No MultiMachineSystem/DAESolver or production dispatch changes.
 - Tests/CI pending execution.
 ======================================================================
+
+======================================================================
+GridForge V2 — Deterministic heterogeneous dynamic state layout
+Date: 2026-12-10
+
+- Added an additive state-layout utility consuming the versioned dynamic
+  component protocol without changing legacy MultiMachineSystem.
+- Component ordering is explicit and stable; duplicate identities, empty
+  state declarations, missing/extra component keys and dimension mismatches
+  fail closed.
+- Added immutable pack/unpack vectors and derivative assembly validated
+  against each component's declared ordered state descriptors.
+- Added mixed two-state classical generator + four-state component tests for
+  offsets, round-trip packing, derivative ordering and invalid inputs.
+- Production DAESolver, algebraic network stage callbacks and transient
+  dispatch remain unchanged. Tests/CI pending execution.
+======================================================================
