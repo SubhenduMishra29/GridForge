@@ -15553,3 +15553,24 @@ Date: 2026-12-10
 - Targeted verification pending; no issue closed.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — SLD wire contrast correction
+Date: 2026-12-10
+
+- Corrected the default engineering_connection, engineering_line and
+  engineering_cable stroke colours for the white SLD canvas.
+- Previous normal-state stroke contrast against white was approximately
+  2.01:1, 2.14:1 and 2.68:1 respectively. Those pale 2px routes were
+  difficult to distinguish and could appear missing at normal zoom.
+- New colours provide approximately 6.46:1, 6.27:1 and 6.82:1 contrast
+  against white while retaining separate neutral, line and cable hues.
+- This is a presentation-only correction; endpoint identity, topology,
+  routing and connection ownership are unchanged.
+- Commit: c1ecd1135a2aafecb3cc61acdd23aa0c7d375483.
+- Verification: pending visual GUI acceptance and focused rendering checks.
+  No issue closed.
+
+======================================================================
