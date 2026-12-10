@@ -14912,3 +14912,23 @@ Verification:
   undo/redo, stale snapshot, persistence and full DraftNetwork acceptance
   cases pass.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Project-scoped DraftNetwork history acceptance alignment
+Date: 2026-12-10
+Target: SubhenduMishra29/GridForge:main
+
+- DraftNetwork-to-Core commit commands are intentionally project-scoped
+  because they mutate the shared Core Network. Updated the commit undo/redo
+  regression cases to request scope_kind="project" explicitly rather than
+  looking for those records in the active SLD document history.
+- Document-scoped draft authoring operations remain document-scoped; the
+  Application runtime replacement now installs the history scope provider
+  on each candidate CommandManager.
+
+Verification:
+- Test contract/source review only. No additional CI or test execution was
+  initiated after the latest changes. Keep the related issue open until the
+  user-requested verification pass is authorized and completed.
+======================================================================
