@@ -15428,6 +15428,62 @@ Date: 2026-12-10
 
 
 ======================================================================
+
+GridForge V2 — SLD canvas regression fixture contract corrections
+Date: 2026-12-10
+
+1. Draft transformer rotation projection fixture
+- The canonical transformer symbol declares terminal anchors FROM/TO.
+  The test fixture incorrectly supplied HV/LV, so terminal-anchor lookup
+  failed before the rotation/snap invariant could be evaluated.
+- Corrected the draft terminal contract and expected anchor to FROM/TO.
+- Commit: 25910d5420ac3c4141755cb85b10048c59329a73.
+
+2. CanvasPlugin project-close synchronization fixture
+- Production SLDCanvasSurface exposes reset_document_state() and
+  CanvasPlugin correctly requires that contract when Application has no
+  active presentation document.
+- The test's fake _Surface omitted the method; added a minimal fake
+  implementation and document identity tracking to model the production
+  surface contract. Production behavior unchanged.
+- Commit: a8e6350b183e36e63eddcbdbca370e2ef4e0e73a.
+
+Verification: the prior run 48508254795 passed startup, runtime smoke,
+startup regressions, relevant regressions and all DraftNetwork boundary
+tests; full suite reported 102 failures, 1922 passes, 32 skips. These two
+fixture corrections were committed after that run; fresh targeted
+verification is pending. No issue closed.
+
+======================================================================
+
+
+======================================================================
+
+GridForge V2 — Draft equipment presentation update undo/redo correction
+Date: 2026-12-10
+
+- Corrected a production undo defect in DraftNetwork equipment updates.
+- Root cause: DraftNetwork.update_equipment() replaces the immutable
+  DraftEquipment object at its stable draft_id. The generic snapshot undo
+  inverse then called restore_state() without identifying that exact
+  transaction-created replacement, so restore_state() correctly rejected
+  the occupied identity as an unexpected collision.
+- Added an explicit expected_equipment_replacements guard to restore_state(),
+  mirroring the existing exact expected connection replacement contract.
+  The guard validates the captured identity and exact replacement object;
+  unrelated concurrent identity replacement remains rejected.
+- Updated DraftCommandHandlers.update_equipment() to capture the snapshot,
+  perform the immutable update, and register an inverse that authorizes only
+  the exact returned replacement object. Redo re-executes the same command
+  and registers a fresh inverse.
+- Commits: 537976b830f3f5f2f586b2deee8dd1aaf97aa6ee
+  and 2e625ab4e6b0872151c0e2cbbea54af0f195b168.
+- Targeted verification pending; no issue closed.
+
+======================================================================
+
+======================================================================
+
 GridForge V2 — Versioned heterogeneous dynamic-component contract and DAE integration
 Date: 2026-12-10
 Issue: #1433
