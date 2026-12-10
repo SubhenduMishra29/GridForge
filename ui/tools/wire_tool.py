@@ -15,6 +15,7 @@ from core.application.draft.network import DraftEndpointReference
 from core.application.errors import ApplicationError
 
 from ui.connections.connection_preview import ConnectionPreview
+from ui.connections.connection_router import ConnectionRouter, ExistingRoute
 from ui.core.qt import QPointF
 
 from .endpoint_identity_adapter import EndpointIdentityAdapter
@@ -41,6 +42,9 @@ class WireTool(ToolBase):
         self._preview_owner = f"wire-tool:{id(self)}"
         self._wire_layer_id: str | None = None
         self._wire_marker_states: dict[int, tuple[Any, str]] = {}
+        self._router = ConnectionRouter()
+        self._route_points: tuple[tuple[float, float], ...] = ()
+        self._route_valid = False
         self._preflight_document_id: str | None = None
         self._preflight_snapshot_id: str | None = None
         self._preflight_revision: int | None = None
@@ -110,6 +114,8 @@ class WireTool(ToolBase):
         if self._preview.source_endpoint is None:
             self._failure_reason = ""
             self._preview.begin(endpoint)
+            self._route_points = ()
+            self._route_valid = False
             self._wire_layer_id = layer_id
             self._start_snap = snap_result
             self._start_position = position
@@ -162,7 +168,13 @@ class WireTool(ToolBase):
             self._show_preview()
             return False
 
-        presentation_route = self._route_payload(self._start_position, position)
+        if not self._calculate_auto_route(position, snap_result):
+            self._preview.update_target(endpoint_pair[1], valid=False, reason=self._failure_reason)
+            self._update_terminal_marker_feedback(self._start_snap, snap_result, target_state="invalid_target")
+            self._report_feedback(self._failure_reason)
+            self._show_preview()
+            return False
+        presentation_route = self._route_payload_from_points(self._route_points)
         try:
             result = self._execute_connection(
                 endpoint_pair[0],
@@ -227,6 +239,8 @@ class WireTool(ToolBase):
                 reason="Move the cursor onto a stable electrical object endpoint.",
             )
             self._update_terminal_marker_feedback(self._start_snap)
+            self._route_points = ()
+            self._route_valid = False
             self._show_preview()
             return True
 
@@ -245,6 +259,8 @@ class WireTool(ToolBase):
                 reason="Move the cursor onto a stable electrical object endpoint.",
             )
             self._update_terminal_marker_feedback(self._start_snap)
+            self._route_points = ()
+            self._route_valid = False
             self._show_preview()
             return True
 
@@ -274,6 +290,12 @@ class WireTool(ToolBase):
             preflight = self._preflight_draft_candidate(source_endpoint, endpoint)
         accepted = not same_equipment and (preflight is None or preflight.accepted)
         reason = ("A Simple Wire cannot connect two terminals on the same equipment." if same_equipment else (preflight.reason if preflight is not None and not preflight.accepted else ""))
+        if accepted and not self._calculate_auto_route(position, snap_result):
+            accepted = False
+            reason = self._failure_reason
+        elif not accepted:
+            self._route_points = ()
+            self._route_valid = False
         self._failure_reason = reason
         self._preview.update_target(endpoint, valid=accepted, reason=reason)
         self._update_terminal_marker_feedback(self._start_snap, snap_result, target_state="valid_target" if accepted else "invalid_target")
@@ -594,13 +616,151 @@ class WireTool(ToolBase):
         bends = [] if sx == ex or sy == ey else [[ex, sy]]
         return {"routing_mode": "orthogonal", "ownership": "auto", "points": bends}
 
+    @staticmethod
+    def _endpoint_payload(endpoint: Any) -> dict[str, Any] | None:
+        converter = getattr(endpoint, "to_dict", None) or getattr(endpoint, "to_mapping", None)
+        if not callable(converter):
+            return None
+        payload = converter()
+        return dict(payload) if callable(getattr(payload, "items", None)) else None
+
+    @staticmethod
+    def _scene_point(item: Any, point: Any) -> tuple[float, float]:
+        if hasattr(point, "x") and hasattr(point, "y"):
+            x, y = float(point.x()), float(point.y())
+        else:
+            x, y = float(point[0]), float(point[1])
+        mapper = getattr(item, "mapToScene", None)
+        if callable(mapper):
+            mapped = mapper(QPointF(x, y))
+            return float(mapped.x()), float(mapped.y())
+        return x, y
+
+    def _routing_context(
+        self, excluded_ids: set[str]
+    ) -> tuple[list[tuple[float, float, float, float]], list[ExistingRoute]]:
+        layer = self._preview_layer
+        scene_getter = getattr(layer, "get_scene", None)
+        scene = scene_getter() if callable(scene_getter) else getattr(layer, "scene", None)
+        if scene is None or not callable(getattr(scene, "items", None)):
+            raise RuntimeError("Simple Wire obstacle-aware routing requires the active SLD scene.")
+        obstacles: list[tuple[float, float, float, float]] = []
+        routes: list[ExistingRoute] = []
+        seen: set[int] = set()
+        for item in tuple(scene.items()):
+            if item is None:
+                continue
+            endpoints_getter = getattr(item, "visual_endpoints", None)
+            route_getter = getattr(item, "route_points", None)
+            if callable(endpoints_getter) and callable(route_getter):
+                if id(item) in seen:
+                    continue
+                seen.add(id(item))
+                try:
+                    a, b = endpoints_getter()
+                    points = (self._scene_point(item, a),) + tuple(
+                        self._scene_point(item, point) for point in tuple(route_getter())
+                    ) + (self._scene_point(item, b),)
+                    routes.append(ExistingRoute(
+                        points=points,
+                        source_endpoint_identity=self._endpoint_payload(
+                            getattr(item, "source_endpoint", None)
+                        ),
+                        target_endpoint_identity=self._endpoint_payload(
+                            getattr(item, "target_endpoint", None)
+                        ),
+                    ))
+                except (AttributeError, TypeError, ValueError, RuntimeError) as exc:
+                    raise RuntimeError(
+                        "Cannot verify an existing SLD route; Simple Wire routing is blocked."
+                    ) from exc
+                continue
+            parent_getter = getattr(item, "parentItem", None)
+            if callable(parent_getter) and parent_getter() is not None:
+                continue
+            object_id = getattr(item, "object_id", None)
+            if object_id is None or str(object_id) in excluded_ids:
+                continue
+            bounds_getter = getattr(item, "sceneBoundingRect", None)
+            if not callable(bounds_getter):
+                continue
+            try:
+                rect = bounds_getter()
+                bounds = (
+                    float(rect.left()), float(rect.top()),
+                    float(rect.right()), float(rect.bottom()),
+                )
+            except (TypeError, ValueError, RuntimeError):
+                continue
+            if bounds[2] > bounds[0] and bounds[3] > bounds[1]:
+                obstacles.append(bounds)
+        return obstacles, routes
+
+    def _calculate_auto_route(self, target_position: tuple[float, float], target_snap: Any) -> bool:
+        if self._start_position is None or self._start_snap is None:
+            self._route_valid = False
+            self._failure_reason = "Select a source electrical endpoint first."
+            return False
+        excluded = {
+            str(value)
+            for value in (
+                getattr(self._start_snap, "object_id", None),
+                getattr(target_snap, "object_id", None),
+            )
+            if value is not None
+        }
+        try:
+            obstacles, routes = self._routing_context(excluded)
+            source = self._authoring_endpoint(self._start_snap)
+            target = self._authoring_endpoint(target_snap)
+            scene_getter = getattr(self._preview_layer, "get_scene", None)
+            scene = scene_getter() if callable(scene_getter) else getattr(self._preview_layer, "scene", None)
+            scale = 1.0
+            views_getter = getattr(scene, "views", None)
+            if callable(views_getter):
+                views = tuple(views_getter())
+                if views:
+                    candidate_scale = abs(float(views[0].transform().m11()))
+                    if candidate_scale > 1e-9:
+                        scale = candidate_scale
+            path = self._router.route(
+                self._start_position,
+                target_position,
+                obstacles=obstacles,
+                existing_routes=routes,
+                source_endpoint_identity=self._endpoint_payload(source),
+                target_endpoint_identity=self._endpoint_payload(target),
+                clearance=5.0 / scale,
+                route_clearance=8.0 / scale,
+            )
+            self._route_points = path.points
+            self._route_valid = True
+            self._failure_reason = ""
+            return True
+        except (TypeError, ValueError, RuntimeError) as exc:
+            self._route_points = ()
+            self._route_valid = False
+            self._failure_reason = f"No collision-free Simple Wire route: {exc}"
+            return False
+
+    @staticmethod
+    def _route_payload_from_points(
+        points: tuple[tuple[float, float], ...]
+    ) -> dict[str, Any]:
+        if len(points) < 2:
+            raise ValueError("A valid computed route requires both endpoint positions.")
+        return {
+            "routing_mode": "orthogonal",
+            "ownership": "auto",
+            "points": [list(point) for point in points[1:-1]],
+        }
+
     def _preview_polyline(self) -> tuple[Tuple[float, float], ...]:
         if self._start_position is None or self._current_position is None:
             return ()
         start = self._start_position
         end = self._current_position
-        route = self._route_payload(start, end)
-        points = [start, *(tuple(point) for point in route["points"]), end]
+        points = self._route_points if self._route_valid and len(self._route_points) >= 2 else (start, end)
         # Keep both endpoint entries even when they coincide at wire start;
         # PreviewLayer safely omits zero-length graphics segments.
         return tuple(points)
@@ -776,6 +936,8 @@ class WireTool(ToolBase):
                     if callable(clear):
                         clear()
         self._start_position = None
+        self._route_points = ()
+        self._route_valid = False
         self._wire_layer_id = None
         self._preflight_document_id = None
         self._preflight_snapshot_id = None
