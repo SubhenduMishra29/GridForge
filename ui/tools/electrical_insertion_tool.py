@@ -492,8 +492,34 @@ class ElectricalInsertionTool(ToolBase):
             self._report_feedback(f"{self._equipment_type} attached in shunt across two explicit endpoints.")
             self._clear_shunt_state()
             return True
-        except (KeyError, TypeError, ValueError, RuntimeError) as exc:
+        except ApplicationError as exc:
+            # Expected Application/Core validation failures are normal
+            # engineering feedback, not unhandled Qt input-handler errors.
+            # Preserve the complete two-endpoint intent so the engineer can
+            # correct the selection/configuration and retry without restarting.
+            detail = str(getattr(exc, "message", "") or exc)
+            self._show_shunt_preview(endpoint_b_position)
+            self._report_feedback(
+                f"PT/CVT shunt attachment was not committed; preview retained: {detail}"
+            )
+            return False
+        except RuntimeError as exc:
+            # Persistence/commit gates may temporarily block the command.
+            # Retain the exact endpoint selections for a deliberate retry.
+            detail = str(exc)
+            if not detail.startswith((
+                "Another DraftNetwork commit is in progress",
+                "Project persistence is in progress",
+            )):
+                raise
+            self._show_shunt_preview(endpoint_b_position)
+            self._report_feedback(
+                f"PT/CVT shunt attachment is temporarily blocked; preview retained: {detail}"
+            )
+            return False
+        except (KeyError, TypeError, ValueError) as exc:
             self._report_feedback(f"PT/CVT shunt attachment rejected: {exc}")
+            self._show_shunt_preview(endpoint_b_position)
             return False
 
     def _clear_shunt_state(self) -> None:
