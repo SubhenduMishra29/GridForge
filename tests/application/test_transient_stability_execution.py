@@ -407,6 +407,7 @@ def test_study_comparison_read_contract_accepts_live_and_archived_results():
             source_revision=revision, study_type="transient_stability", status="completed",
             value=transient_result(0.1, event_id="other-event", target_id="SW2"),
             message="", metadata={},
+            draft_document_id=None, draft_snapshot_id=None, draft_revision=None,
         ),
     )
     semantic_mismatch_service = StudyReadService(studies, SimpleNamespace(
@@ -428,6 +429,7 @@ def test_study_comparison_read_contract_accepts_live_and_archived_results():
             source_revision=revision, study_type="transient_stability", status="completed",
             value=transient_result(0.1, time_samples=(0.0, 0.02)),
             message="", metadata={},
+            draft_document_id=None, draft_snapshot_id=None, draft_revision=None,
         ),
     )
     grid_mismatch_service = StudyReadService(studies, SimpleNamespace(
@@ -451,6 +453,7 @@ def test_study_comparison_read_contract_accepts_live_and_archived_results():
             source_revision=revision, study_type="transient_stability", status="completed",
             value=transient_result(0.1, provenance_override=mismatched_provenance),
             message="", metadata={},
+            draft_document_id=None, draft_snapshot_id=None, draft_revision=None,
         ),
     )
     provenance_service = StudyReadService(studies, SimpleNamespace(
@@ -469,6 +472,7 @@ def test_study_comparison_read_contract_accepts_live_and_archived_results():
         source_revision=revision, study_type="transient_stability", status="completed",
         value=transient_result(0.1, event_id="failed-event", boundary_status="dispatch_failed"),
         message="", metadata={},
+            draft_document_id=None, draft_snapshot_id=None, draft_revision=None,
     )
     failed_boundary_record_id = uuid4()
     failed_boundary_record = SimpleNamespace(
@@ -499,6 +503,7 @@ def test_study_comparison_read_contract_accepts_live_and_archived_results():
                 source_revision=revision, study_type="transient_stability", status="completed",
                 value=transient_result(0.1, event_id=event_id, **event_options),
                 message="", metadata={},
+            draft_document_id=None, draft_snapshot_id=None, draft_revision=None,
             ),
         )
         service = StudyReadService(studies, SimpleNamespace(
@@ -550,6 +555,7 @@ def test_study_comparison_read_contract_accepts_live_and_archived_results():
             study_id=uuid4(), project_id=project_id, activation_generation=3,
             source_revision=revision, study_type="transient_stability", status="completed",
             value=duplicate_event_result, message="", metadata={},
+            draft_document_id=None, draft_snapshot_id=None, draft_revision=None,
         ),
     )
     duplicate_event_service = StudyReadService(studies, SimpleNamespace(
@@ -575,6 +581,7 @@ def test_study_comparison_read_contract_accepts_live_and_archived_results():
             source_revision=revision, study_type="transient_stability", status="completed",
             value=transient_result(0.1, provenance_override=unsupported_provenance),
             message="", metadata={},
+            draft_document_id=None, draft_snapshot_id=None, draft_revision=None,
         ),
     )
     unsupported_service = StudyReadService(studies, SimpleNamespace(
@@ -609,6 +616,7 @@ def test_study_comparison_read_contract_accepts_live_and_archived_results():
                 source_revision=revision, study_type="transient_stability", status="completed",
                 value=transient_result(0.1, provenance_override=rejected_provenance),
                 message="", metadata={},
+            draft_document_id=None, draft_snapshot_id=None, draft_revision=None,
             ),
         )
         rejected_service = StudyReadService(studies, SimpleNamespace(
