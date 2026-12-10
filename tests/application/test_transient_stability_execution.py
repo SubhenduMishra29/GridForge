@@ -396,8 +396,8 @@ def test_study_comparison_read_contract_accepts_live_and_archived_results():
     assert event_match.dispatch_delta_s == pytest.approx(0.1)
     assert len(event_comparison.transient_discontinuity_deltas) == 1
     boundary = event_comparison.transient_discontinuity_deltas[0]
-    assert boundary.signals[0].pre_delta == 0.1
-    assert boundary.signals[0].post_delta == 0.1
+    assert boundary.signals[0].pre_delta == pytest.approx(0.1)
+    assert boundary.signals[0].post_delta == pytest.approx(0.1)
 
     semantic_mismatch_record_id = uuid4()
     semantic_mismatch_record = SimpleNamespace(
