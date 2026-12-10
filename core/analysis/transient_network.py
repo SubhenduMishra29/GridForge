@@ -785,6 +785,11 @@ class TransientNetworkSolver:
             raise TypeError("network_state must be DetachedTransientNetworkState.")
         if not isinstance(machine_system, MultiMachineSystem):
             raise TypeError("machine_system must be MultiMachineSystem.")
+        if machine_system.component_count:
+            raise TypeError(
+                "TransientNetworkSolver currently assembles classical synchronous-machine Norton sources only; "
+                "contract-backed component terminal-current/network coupling is not yet supported."
+            )
         machine_ids = tuple(machine.machine_id for machine in machine_system.machines)
         if len(machine_ids) != len(set(machine_ids)):
             raise ValueError("Transient network solver received duplicate dynamic machine identities.")

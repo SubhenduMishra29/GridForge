@@ -55,7 +55,7 @@ different ``state_size`` while the global vector remains contiguous.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Iterable, Mapping
+from typing import Iterable, Mapping, Sequence
 
 import numpy as np
 
@@ -262,15 +262,10 @@ class MultiMachineSystem:
                 "has invalid state size."
             )
 
-        state_slice = (
-            MachineStateSlice(
-                machine_id=machine_id,
-                start=self._state_size,
-                stop=(
-                    self._state_size
-                    + state_size
-                ),
-            )
+        state_slice = MachineStateSlice(
+            machine_id=machine_id,
+            start=self._machine_state_size,
+            stop=self._machine_state_size + state_size,
         )
 
         entry = MachineEntry(
@@ -286,12 +281,13 @@ class MultiMachineSystem:
             machine_id
         ] = entry
 
-        self._state_size += state_size
+        self._machine_state_size += state_size
+        self._state_size = self._machine_state_size + (0 if self._component_layout is None else self._component_layout.total_state_size)
 
     def add_component(self, component: DynamicComponent) -> None:
         """Register a versioned component with deterministic state ordering."""
-        if not isinstance(component, DynamicComponent):
-            raise MultiMachineError("component must implement the versioned DynamicComponent contract.")
+        if not hasattr(component, "identity") or not hasattr(component, "state_descriptors") or not callable(getattr(component, "initialize", None)) or not callable(getattr(component, "evaluate", None)):
+            raise MultiMachineError("component must implement identity, state_descriptors, initialize() and evaluate() from the versioned contract.")
         component_id = str(component.identity.component_id)
         registered_ids = {str(item.machine_id) for item in self._machines}
         registered_ids.update(item.identity.component_id for item in self._components)
@@ -626,6 +622,8 @@ class MultiMachineSystem:
             str,
             float,
         ] | None = None,
+        *,
+        component_contexts: Mapping[str, DynamicStageContext] | None = None,
     ) -> np.ndarray:
         """
         Build the global initial dynamic state.
@@ -703,9 +701,11 @@ class MultiMachineSystem:
                 ),
             )
 
-        return self.pack_states(
-            local_states
+        component_states = (
+            self.initialize_components(component_contexts or {})
+            if self._components else None
         )
+        return self.pack_states(local_states, component_states=component_states)
 
     # ==================================================================
     # ELECTRICAL OUTPUTS

@@ -15421,3 +15421,17 @@ Issue: #1433
   network-current injection or end-to-end transient-study dispatch.
 - Targeted tests and CI pending; no issue closure claimed.
 ======================================================================
+
+
+Follow-up correction — heterogeneous MultiMachine DAE integration
+Date: 2026-12-10
+- Corrected machine-state offsets to remain before the contract-component
+  suffix even when classical machines are registered after components.
+- Avoided runtime isinstance checks against a data-bearing Protocol; component
+  registration now validates the required structural contract explicitly.
+- Integrated component initialization contexts into MultiMachineSystem's
+  initial_state path, requiring validated equilibrium results.
+- Added an explicit fail-closed guard in TransientNetworkSolver because its
+  present Norton assembly remains classical-only; it must not silently ignore
+  contract-backed terminal outputs.
+- Verification pending.
