@@ -516,3 +516,28 @@ def test_insertion_accepts_snapshot_when_persisted_route_bends_and_ownership_mat
         route_geometry=snapshot,
         route=route,
     ) is None
+
+
+@pytest.mark.parametrize(
+    ("source_id", "replacement_ids", "reason"),
+    [
+        ("wire-1", ("wire-a", "wire-a"), "distinct"),
+        ("wire-1", ("wire-1", "wire-b"), "reuse the source"),
+        ("wire-1", ("wire-a", ""), "non-empty strings"),
+        ("", ("wire-a", "wire-b"), "source Core connection"),
+        ("wire-1", ("wire-a",), "exactly two"),
+    ],
+)
+def test_insertion_rejects_ambiguous_replacement_connection_ids_before_mutation(
+    source_id, replacement_ids, reason
+):
+    with pytest.raises(ValidationError, match=reason):
+        SLDService._validate_insertion_replacement_ids(
+            source_id, replacement_ids
+        )
+
+
+def test_insertion_accepts_two_distinct_replacement_connection_ids():
+    assert SLDService._validate_insertion_replacement_ids(
+        "wire-source", ("wire-source-a", "wire-source-b")
+    ) == ("wire-source-a", "wire-source-b")
