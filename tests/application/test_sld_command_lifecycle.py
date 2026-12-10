@@ -523,6 +523,7 @@ def test_insertion_accepts_snapshot_when_persisted_route_bends_and_ownership_mat
     [
         ("wire-1", ("wire-a", "wire-a"), "distinct"),
         ("wire-1", ("wire-1", "wire-b"), "reuse the source"),
+        (" wire-1 ", ("wire-1", "wire-b"), "reuse the source"),
         ("wire-1", ("wire-a", ""), "non-empty strings"),
         ("", ("wire-a", "wire-b"), "source Core connection"),
         ("wire-1", ("wire-a",), "exactly two"),
