@@ -14675,3 +14675,66 @@ Verification:
 - No production validation, numerical acceptance, or runtime behavior was
   weakened to satisfy test fixtures.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — upstream main advancement 2026-12-10
+Source: SubhenduMishra29/GridForge main at 0fe96ad26dd05e66f993ef03e8811a8df67def32
+
+- Preserved the new upstream Modification Register entries after the
+  2026-12-09 sync snapshot.
+- The upstream phase-domain network module, public exports, phase-domain test,
+  and canvas hit contract already match the reconciled stack byte-for-byte.
+- The DraftNetwork boundary test retains Madhuri's corrected ValidationError
+  assertion and fixture contracts while preserving the upstream addition.
+- Added the upstream terminal-marker cleanup and queued SLD-delete projection
+  ordering regression tests without replacing existing tests.
+
+Verification: the updated full-stack PR reruns startup, phase-domain,
+DraftNetwork, and solver-provider workflows. No merge or reset performed.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Real Qt terminal-marker teardown regression (#1675)
+Date: 2026-12-10
+Branch: fix/1675-real-qt-terminal-marker-teardown-regression
+
+Correction:
+- Extended the terminal-marker cleanup regression beyond fake wrappers and
+  recording-only selection managers.
+- Builds a real QGraphicsScene with a selectable QGraphicsEllipseItem child
+  under an equipment parent, registers both with the real SelectionManager,
+  selects the terminal identity, and exercises SLDCanvasRenderSystem teardown.
+- Verifies the scene contains no parent/child graphics items afterward and
+  both forward and reverse SelectionManager identity indexes are empty.
+- Retains the existing generic-item compatibility coverage.
+
+Verification:
+- Source changes and remote fetch-back review only. Tests, imports, Qt runtime,
+  pan/hover, undo/redo and CI were not run.
+- This regression does not replace the interactive GUI acceptance in #1675.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Queued SLD selection-delete projection ordering (#1676)
+Date: 2026-12-10
+Branch: test/1676-queued-delete-projection-order
+
+Correction:
+- Added a queued Qt event-boundary integration regression using the real
+  ApplicationEventBus, UIUpdateBoundary, UIProjectionCoordinator,
+  SLDUpdateCoordinator, SLDReadSynchronizer and SLDDocument.
+- Publishes the paired TopologyChanged and SLDPresentationChanged events for
+  selection_delete_batch from a worker thread.
+- Verifies both events queue before UI delivery, the intermediate topology
+  event does not refresh the canvas, and the paired presentation boundary
+  performs exactly one final canvas refresh after FIFO delivery.
+
+Verification:
+- Source addition and remote fetch-back review only. Test, Qt runtime, actual
+  multi-wire equipment deletion, renderer scene reconciliation, undo/redo and
+  CI were not run.
+- This event-order regression is narrower than full GUI acceptance in #1676.
+======================================================================
