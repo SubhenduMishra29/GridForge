@@ -15113,3 +15113,30 @@ Commits:
 Verification: targeted route geometry tests and application workflow pending.
 No issue is closed by this entry.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — SLD wire preview and reconnect guard corrections
+Date: 2026-12-10
+
+Verification findings:
+- The latest startup workflow collected the full test suite but reported
+  161 failures, 1,861 passed and 32 skipped. The failures span multiple
+  pre-existing/integration areas; both CVT workflow attempts have the same
+  broad failure set. DraftNetwork commit-boundary jobs passed.
+- One SLD wire-preview regression was isolated: a partially initialized
+  WireTool preview path directly dereferenced _failure_reason even though
+  preview geometry itself was otherwise populated. Preview rendering now
+  treats this diagnostic field as optional at that boundary.
+- Draft-wire reconnect shortcut handling could call layer-lock lookup on an
+  invalid selection sentinel. The lookup now fails closed for non-canonical
+  CanvasHitTarget values. Group-axis shortcut checks tolerate absent transient
+  state in isolated tool invocations.
+
+Commits:
+- c68963d27cb18fd786e1ec432b3a9fd3bed7ea29
+- 90ad6422f06978f117bf67e104d908a4beb12c8c
+- eca17104876165a0594096576d03826f4489c721
+
+Verification: targeted and full-suite reruns pending. No issue is closed.
+======================================================================
