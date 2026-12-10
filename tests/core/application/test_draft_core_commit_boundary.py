@@ -12,6 +12,7 @@ from core.application.creation import CreationCommitIntent, CreationCommandPrepa
 from core.application.creation_schema import creation_contracts_from_definitions
 
 _CANONICAL_CREATION_CONTRACTS = creation_contracts_from_definitions()
+from core.application.draft.diagnostics import DraftNetworkValidationError
 from core.application.draft.handlers import DraftCommandHandlers
 from core.application.draft.network import (
     DraftConnection,
@@ -532,7 +533,7 @@ def test_commit_rejects_stale_snapshot_without_discarding_newer_draft_changes():
         document_id=app.presentation.document_id,
     ))
 
-    with pytest.raises(ValueError, match="current active DraftNetwork snapshot"):
+    with pytest.raises(DraftNetworkValidationError, match="current active DraftNetwork snapshot"):
         app.execute(
             CommitNetworkCommand(
                 project_id=draft.project_id,
