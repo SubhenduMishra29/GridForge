@@ -269,6 +269,8 @@ class WireTool(ToolBase):
         try:
             endpoint = self._authoring_endpoint(snap_result)
         except (TypeError, ValueError) as exc:
+            self._route_points = ()
+            self._route_valid = False
             detail = str(exc).strip() or "The snapped endpoint identity is invalid."
             self._failure_reason = f"Cannot use this electrical endpoint: {detail}"
             self._preview.update_target(
@@ -289,7 +291,7 @@ class WireTool(ToolBase):
         )
         preflight = None
         if not same_equipment:
-            preflight = self._preflight_draft_candidate(source_endpoint, endpoint)
+            preflight = self._preflight_connection_candidate(source_endpoint, endpoint)
         accepted = not same_equipment and (preflight is None or preflight.accepted)
         reason = ("A Simple Wire cannot connect two terminals on the same equipment." if same_equipment else (preflight.reason if preflight is not None and not preflight.accepted else ""))
         if accepted and not self._calculate_auto_route(position, snap_result):
@@ -704,8 +706,8 @@ class WireTool(ToolBase):
         excluded = {
             str(value)
             for value in (
-                getattr(self._start_snap, "object_id", None),
-                getattr(target_snap, "object_id", None),
+                getattr(self._start_snap, "object_id", None) or getattr(self._start_snap, "draft_id", None),
+                getattr(target_snap, "object_id", None) or getattr(target_snap, "draft_id", None),
             )
             if value is not None
         }
@@ -760,6 +762,8 @@ class WireTool(ToolBase):
             return ()
         start = self._start_position
         end = self._current_position
+        if self._failure_reason.startswith("No collision-free Simple Wire route:"):
+            return ()
         points = self._route_points if self._route_valid and len(self._route_points) >= 2 else (start, end)
         # Keep both endpoint entries even when they coincide at wire start;
         # PreviewLayer safely omits zero-length graphics segments.
