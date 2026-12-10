@@ -15455,3 +15455,29 @@ fixture corrections were committed after that run; fresh targeted
 verification is pending. No issue closed.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — Draft equipment presentation update undo/redo correction
+Date: 2026-12-10
+
+- Corrected a production undo defect in DraftNetwork equipment updates.
+- Root cause: DraftNetwork.update_equipment() replaces the immutable
+  DraftEquipment object at its stable draft_id. The generic snapshot undo
+  inverse then called restore_state() without identifying that exact
+  transaction-created replacement, so restore_state() correctly rejected
+  the occupied identity as an unexpected collision.
+- Added an explicit expected_equipment_replacements guard to restore_state(),
+  mirroring the existing exact expected connection replacement contract.
+  The guard validates the captured identity and exact replacement object;
+  unrelated concurrent identity replacement remains rejected.
+- Updated DraftCommandHandlers.update_equipment() to capture the snapshot,
+  perform the immutable update, and register an inverse that authorizes only
+  the exact returned replacement object. Redo re-executes the same command
+  and registers a fresh inverse.
+- Commits: 537976b830f3f5f2f586b2deee8dd1aaf97aa6ee
+  and 2e625ab4e6b0872151c0e2cbbea54af0f195b168.
+- Targeted verification pending; no issue closed.
+
+======================================================================
