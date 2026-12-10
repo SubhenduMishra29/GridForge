@@ -103,10 +103,11 @@ class ProjectInstrumentationCollection:
 def validate_instrumentation_targets(collection: ProjectInstrumentationCollection, network: Any) -> None:
     """Validate project installations against canonical Network equipment.
 
-    Transformer winding targets resolve through the Core Transformer's
-    canonical winding identity collection, including explicitly declared
-    tertiary and higher-order winding records. These associations remain
-    domain monitoring points, not electrical terminals or topology edges.
+    The current Core Transformer contract exposes explicit HV/LV winding
+    identities and connection/phase-role metadata. Other winding identities
+    fail closed until Core supplies canonical records for them. These
+    associations remain domain monitoring points, not electrical terminals
+    or topology edges.
     """
     if not isinstance(collection, ProjectInstrumentationCollection):
         raise TypeError("collection must be ProjectInstrumentationCollection.")
@@ -131,13 +132,25 @@ def validate_instrumentation_targets(collection: ProjectInstrumentationCollectio
             raise ValueError("Winding-bound transformer installation must declare monitored_equipment_type='transformer'.")
         if installation.monitored_point_id != winding_id:
             raise ValueError(f"Installation {installation.installation_id!r} monitoring point does not match its source interface winding_id.")
-        try:
-            winding = monitored.winding(winding_id)
-        except KeyError as exc:
-            raise ValueError(f"Transformer {monitored.id!r} does not declare canonical winding {winding_id!r}.") from exc
-        if winding.connection is None:
-            raise ValueError(f"Transformer {monitored.id!r} winding {winding_id!r} has no explicit connection; winding monitoring cannot be commissioned.")
-        if interface.phase is not None and winding.phase_roles is not None and interface.phase.upper() not in winding.phase_roles:
-            raise ValueError(f"Measurement interface phase {interface.phase!r} is not declared on transformer winding {winding_id!r}.")
+        if winding_id == "HV":
+            connection = monitored.hv_winding_connection
+            phase_roles = monitored.hv_phase_roles
+        elif winding_id == "LV":
+            connection = monitored.lv_winding_connection
+            phase_roles = monitored.lv_phase_roles
+        else:
+            raise ValueError(
+                f"Transformer {monitored.id!r} does not declare canonical winding {winding_id!r}; "
+                "only explicit HV/LV winding identities are supported by the current Core model."
+            )
+        if connection is None:
+            raise ValueError(
+                f"Transformer {monitored.id!r} winding {winding_id!r} has no explicit connection; "
+                "winding monitoring cannot be commissioned."
+            )
+        if interface.phase is not None and phase_roles is not None and interface.phase.upper() not in phase_roles:
+            raise ValueError(
+                f"Measurement interface phase {interface.phase!r} is not declared on transformer winding {winding_id!r}."
+            )
 
 __all__ = ["ProjectInstrumentationCollection", "INSTRUMENTATION_COLLECTION_SCHEMA", "validate_instrumentation_targets"]
