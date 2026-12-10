@@ -14956,3 +14956,37 @@ Verification:
 - Fresh branch based on current main. Tests, Qt runtime, GUI, route edit/undo,
   draft persistence and CI were not run. PR #1528 remains open for other work.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Focused Application read-model and transient compatibility port
+Date: 2026-12-10
+Source: SubhenduMishra29/GridForge PR #1690, reviewed and selectively ported
+Target: SubhenduMishra29/GridForge:main
+
+- Immutable read-model freezing now rejects recursive container cycles while
+  accepting repeated shared references that are not cyclic. Added focused
+  tests for self-referential mappings, nested list cycles and shared children.
+- Transient read-side projection now treats absent branch-current,
+  switch-state, switch-availability and conductor-temperature channels as
+  empty optional channels. The checks use explicit None/length handling to
+  avoid ambiguous truth-value behavior from array-like sources.
+- Restored ProjectWorkspaceAdapter as a backward-compatible alias and export
+  for ProjectWorkspaceApplicationAdapter.
+- PR #1690's history-scope provider installation/getter and headless SLD
+  document fallback are already present on current main; those hunks were
+  not duplicated. The PR's register-only text was not copied wholesale.
+
+Commits:
+- 7de9cbca22ada1eff991a6b836046e83a7589c42 — cycle-safe read-model freezing.
+- fecdcc0e7394b251b430487a3a507537693536c5 — optional transient channels.
+- 6ee81c365a683ef872dbf96ff85b7e2e3f58221b — workspace adapter alias.
+- e1e3bd6ded35c296681e5596a3c476c02161fd56 — cycle regression tests.
+
+Verification boundary:
+- CI/test execution is pending after these direct-main commits.
+- PR #1690 remains unmerged and its branch is divergent; its unique reviewed
+  changes have been ported directly. Reconcile and close it only after the
+  latest root workflow passes and a fresh diff confirms no remaining unique
+  changes.
+======================================================================
