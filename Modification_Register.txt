@@ -1,3 +1,19 @@
+GridForge V2 — SLD annotation authoring payload defaults
+Date: 2026-12-10
+Correction:
+- Normalize compact annotation-editor mappings with the documented
+  visibility and offset defaults before canonical SLDAnnotationBlock
+  validation.
+- Preserve explicit caller-supplied values and existing-block layer
+  inheritance; locked-layer edits remain rejected.
+- Keeps canonical annotation serialization strict while allowing the
+  Application authoring boundary to accept the editor's partial payload.
+Verification:
+- Source correction committed to authoritative main.
+- Targeted SLD layer-authoring regression workflow pending; no issue closed.
+
+======================================================================
+
 GridForge V2 — PT/CVT explicit Bus attachment snapping
 Date: 2026-12-08
 Issue: #1384
