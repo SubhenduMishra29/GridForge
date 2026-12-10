@@ -14990,3 +14990,11 @@ Verification boundary:
   latest root workflow passes and a fresh diff confirms no remaining unique
   changes.
 ======================================================================
+
+
+- Follow-up to the first post-port DraftNetwork run: stale-snapshot rejection
+  correctly raises the new structured DraftNetworkValidationError
+  (Application ValidationError). Updated the regression assertion from the
+  former generic ValueError expectation to the precise structured exception;
+  the rejection and draft-retention behavior remain asserted.
+- Follow-up test commit: 8bb6120d068d1296de0b296bf3020ae7a25798b8.
