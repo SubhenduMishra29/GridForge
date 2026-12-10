@@ -1631,17 +1631,24 @@ class SLDService:
 
         resolved: list[tuple[float, float]] = []
         for role in (input_role, output_role):
-            local = cls._insertion_geometry_point(
-                terminal_anchors[role],
-                field=f"terminal_anchors[{role!r}]",
-            )
-            if presentation is None:
-                anchor = transform_local_anchor(position, local, rotation_deg=float(orientation))
-            else:
-                anchor = transform_presentation_anchor(position, local, presentation)
-            resolved.append(cls._insertion_geometry_point(
-                anchor, field=f"transformed_terminal_anchor[{role!r}]"
-            ))
+            try:
+                local = cls._insertion_geometry_point(
+                    terminal_anchors[role],
+                    field=f"terminal_anchors[{role!r}]",
+                )
+                if presentation is None:
+                    anchor = transform_local_anchor(position, local, rotation_deg=float(orientation))
+                else:
+                    anchor = transform_presentation_anchor(position, local, presentation)
+                resolved.append(cls._insertion_geometry_point(
+                    anchor, field=f"transformed_terminal_anchor[{role!r}]"
+                ))
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValidationError(
+                    code="INSERTION_TERMINAL_ANCHOR_UNAVAILABLE",
+                    message=f"Terminal anchor {role!r} is not finite, valid geometry: {exc}",
+                    details={"equipment_id": str(equipment_id), "terminal_role": role},
+                ) from exc
         if resolved[0] == resolved[1]:
             raise ValidationError(
                 code="INSERTION_TERMINAL_ANCHORS_NOT_DISTINCT",
