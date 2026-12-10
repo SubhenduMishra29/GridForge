@@ -13558,3 +13558,18 @@ Verification:
 - The benchmark has NOT been executed. No performance numbers are claimed. Focused tests, imports, compilation, CI and GUI runtime acceptance have not been executed.
 - Keep #834 OPEN until the benchmark is run on representative hardware and results are recorded, and independent profiling covers rendering synchronization, auto-routing, Qt hit testing and painting.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Instrumentation schedule export regression tests
+Date: 2026-12-10
+Scope: reconcile/instrumentation-schedule-export-2026-12-08
+
+- Added focused pure-Application export tests for project/generation headers,
+  stable empty schedule schemas, deterministic nested JSON cells, completeness
+  report reason aggregation, and rejection of non-read-model inputs.
+- Tests do not exercise the Qt panel or filesystem publication helper; those
+  require separate headless UI and collision/rollback tests before merge.
+
+Verification: source branch only; no CI result claimed.
+======================================================================
