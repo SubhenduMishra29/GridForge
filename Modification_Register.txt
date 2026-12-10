@@ -14789,3 +14789,22 @@ Verification:
   and CI were not run. Issue #937 remains open pending actual package round-trip,
   GUI authoring/selection/edit/undo-redo and documented engineering workflow.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Full .gridforge phase-domain save/reopen regression
+Date: 2026-12-10
+Issue: #937
+
+- Extended ProjectPersistenceService package coverage with a phase-domain
+  Bus-conductor node carrying an exact attachment-N identity, a local earth
+  node, an earth reference and a valid EARTH_RETURN segment.
+- Saves and reopens a real .gridforge package, then asserts graph node/segment
+  identities, canonical Bus attachment reference, source provenance and
+  complex impedance are unchanged.
+
+Verification:
+- Test source added only; tests were not executed. GUI authoring/selection,
+  edit/undo-redo and documented engineer workflow remain outstanding. Issue
+  #937 stays open until the complete acceptance workflow is verified.
+======================================================================
