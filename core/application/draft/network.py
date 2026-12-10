@@ -922,8 +922,20 @@ class DraftNetwork:
             raise ValueError("DraftNetwork revision must be a non-negative integer.")
         if snapshot_id is not None and (not isinstance(snapshot_id, str) or not snapshot_id.strip()):
             raise ValueError("DraftNetwork snapshot_id must be a non-empty string when supplied.")
-        if data.get("project_id", project_id) != project_id: raise ValueError("DraftNetwork project_id does not match project metadata.")
-        if data.get("activation_generation") is not None and int(data["activation_generation"]) > activation_generation: raise ValueError("DraftNetwork generation is newer than active project generation.")
+        if data.get("project_id", project_id) != project_id:
+            raise ValueError("DraftNetwork project_id does not match project metadata.")
+        # activation_generation is a runtime fencing token, not durable project
+        # identity. Validate the saved value as metadata, then rebase the loaded
+        # draft onto the caller's newly active runtime generation.
+        persisted_generation = data.get("activation_generation")
+        if persisted_generation is not None and (
+            isinstance(persisted_generation, bool)
+            or not isinstance(persisted_generation, int)
+            or persisted_generation < 1
+        ):
+            raise ValueError(
+                "Persisted DraftNetwork activation_generation must be a positive integer."
+            )
         draft = cls(project_id, activation_generation)
         for item in data.get("equipment", ()): draft.add_equipment(DraftEquipment.from_dict(item))
         for item in data.get("connections", ()): draft.add_connection(DraftConnection.from_dict(item))
