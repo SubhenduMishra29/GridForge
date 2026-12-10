@@ -3763,6 +3763,7 @@ class Application:
         self._study_service.ensure_no_active_studies()
         if not self._prepare_project_transition(decision, discard_before_transition=False):
             return self.project_lifecycle.context
+        previous_generation = self.project_lifecycle.activation_generation
         context = self._run_project_transition(self.project_lifecycle.close_project)
         if context is not None:
             self._event_bus.publish(ProjectClosed(metadata={
