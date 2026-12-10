@@ -15406,3 +15406,22 @@ Date: 2026-12-10
 - No engineering issue closed by this entry.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — Draft SLD rotation projection test fixture correction
+Date: 2026-12-10
+
+- Corrected the draft rotation projection regression fixture to compose
+  EquipmentRegistry.create_default() rather than an empty EquipmentRegistry.
+- The test creates a transformer DraftSLDCanvasNode and passes it through
+  DraftPresentationFactory; the factory correctly requires the canonical
+  equipment definition and symbol identity. Registering only built-in
+  symbols does not populate the equipment-definition registry.
+- Production projection/factory behavior is unchanged. The correction
+  aligns the test composition with the actual UI equipment catalogue.
+- Source/test commit: bdd7796ccd907563a629b963ee8df536296272b6.
+- Targeted verification pending; no issue closed.
+
+======================================================================
