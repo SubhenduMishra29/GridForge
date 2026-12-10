@@ -15347,3 +15347,17 @@ Date: 2026-12-10
   CommandManager to roll back an otherwise valid layer mutation. The corrected
   accessor lets the transaction complete and preserves undo/redo history.
 - Verification pending; no issue closed.
+
+
+======================================================================
+
+GridForge V2 — SLD orphan-route regression wording aligned with identity boundary
+Date: 2026-12-10
+
+- Updated the orphan SLD route-edit regression to assert the production
+  boundary: route editing requires an explicit Core, DraftNetwork or
+  physical carrier identity.
+- The presentation-only connection intentionally has no semantic identity;
+  route editing remains rejected. This corrects stale test wording only and
+  does not relax route-edit eligibility or synthesize an identity.
+- Targeted SLD connection-item verification pending; no issue closed.
