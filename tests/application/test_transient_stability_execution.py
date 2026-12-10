@@ -63,7 +63,6 @@ def test_application_executes_transient_stability_from_detached_pf_snapshot():
         shunt_susceptance_siemens=0.0,
     ))
     network.add_synchronous_machine(SynchronousMachine("G1", name="G1", endpoint=network.get_by_id("bus", "B1")))
-    network.rebuild_topology()
     application = create_application(network)
     document = SLDDocument(
         document_id="transient-study-sld",
@@ -73,6 +72,14 @@ def test_application_executes_transient_stability_from_detached_pf_snapshot():
     collection = ProjectPresentationCollection.single(document)
     application.project_lifecycle.configure_presentation_collection_snapshot_provider(lambda: collection)
     application.attach_sld_service(SLDService(document))
+    # Topology provenance must be captured only after the active project
+    # identity and activation generation are assigned by the Application.
+    network.project_id = application.project_lifecycle.context.project_id
+    network.activation_generation = application.project_lifecycle.activation_generation
+    network.rebuild_topology()
+    application.revision_service.initialize_from_network(
+        topology_revision=network.state.topology_revision,
+    )
     validation = application.validate_project()
     assert validation.valid, tuple(
         (issue.code, issue.message) for issue in validation.issues
@@ -292,7 +299,7 @@ def test_study_comparison_read_contract_accepts_live_and_archived_results():
     assert comparison.compatible
     assert comparison.numeric_comparison_status == "TRANSIENT_COMPARABLE"
     assert comparison.transient_signal_deltas
-    assert comparison.transient_signal_deltas[0].deltas == (-0.05, -0.05)
+    assert comparison.transient_signal_deltas[0].deltas == pytest.approx((-0.05, -0.05))
     payload = json.loads(read_service.export_study_comparison(
         live_result,
         archived_record_id,
