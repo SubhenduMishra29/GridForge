@@ -15334,3 +15334,16 @@ Date: 2026-12-10
 - This is a regression assertion correction only; production deletion
   behavior and fail-closed semantics are unchanged.
 - Targeted SLD layer-authoring verification pending; no issue closed.
+
+======================================================================
+
+GridForge V2 — SLD layer command result metadata correction
+Date: 2026-12-10
+
+- Corrected the layer creation/update result metadata to read the typed
+  SLDPresentationLayer.layer_id attribute rather than treating the layer
+  dataclass as a dictionary.
+- The exception occurred after the document layer-state replacement, causing
+  CommandManager to roll back an otherwise valid layer mutation. The corrected
+  accessor lets the transaction complete and preserves undo/redo history.
+- Verification pending; no issue closed.
