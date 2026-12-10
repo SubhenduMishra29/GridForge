@@ -14912,3 +14912,26 @@ Verification:
   undo/redo, stale snapshot, persistence and full DraftNetwork acceptance
   cases pass.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Engineer-owned SLD route bend editing
+Date: 2026-12-10
+Source: selected route-edit tranche reconciled from PR #1528 onto current main
+
+- Added route-bend insertion at the closest projected point on a selected
+  engineer-owned SLD path and removal of the nearest selected bend.
+- Expanded context actions to explicit Core, DraftNetwork and physical
+  instrumentation route identities; route metadata remains presentation-only.
+- Route edit controller now validates routing mode, finite coordinates,
+  duplicate/zero-length bends and orthogonal horizontal/vertical segments.
+- Persists Core routes through SLDController, draft routes through the typed
+  UpdateDraftConnectionRouteCommand and instrumentation routes through their
+  existing carrier-specific Application boundary.
+- Removed duplicate projection_source property introduced in the stale source.
+- Added focused route geometry regression source.
+
+Verification:
+- Source-level reconciliation only. Tests, Qt runtime, GUI, route edit/undo,
+  draft persistence and CI were not run. PR #1528 remains open for other work.
+======================================================================
