@@ -30,6 +30,7 @@ from core.numerical.ybus import YBusBuilder
 from core.model.conductor import ConductorThermalEnvironment
 from core.solver.dynamics.dae_solver import AlgebraicNetworkSolution
 from core.solver.dynamics.machine_models import ClassicalSynchronousMachine
+from core.solver.dynamics.component_contract import DynamicComponentTerminalBinding
 from core.solver.dynamics.multimachine import MultiMachineSystem
 from core.solver.power_flow.result import PowerFlowResult
 from core.analysis.transient_scenario import (
@@ -87,6 +88,7 @@ class DetachedTransientNetworkState:
     source_revision: tuple[int, int, int, int] | None = None
     active_fault: object | None = None
     topology_revision: int | None = None
+    component_terminal_bindings: tuple[DynamicComponentTerminalBinding, ...] = ()
 
     def __post_init__(self) -> None:
         bus_ids = tuple(str(bus_id) for bus_id in self.bus_ids)
@@ -118,6 +120,20 @@ class DetachedTransientNetworkState:
                     )
         object.__setattr__(self, "transformer_applicability", manifests)
         object.__setattr__(self, "shunts", tuple(self.shunts))
+        bindings = tuple(self.component_terminal_bindings)
+        if any(not isinstance(item, DynamicComponentTerminalBinding) for item in bindings):
+            raise TypeError("Detached component terminal bindings must use the immutable typed contract.")
+        binding_keys = tuple((item.component_id, item.terminal_role) for item in bindings)
+        if len(binding_keys) != len(set(binding_keys)):
+            raise ValueError("Detached component terminal bindings must have unique component/terminal identities.")
+        for binding in bindings:
+            if binding.project_id != self.project_id or binding.activation_generation != self.activation_generation:
+                raise ValueError("Detached component terminal binding project/activation provenance is stale.")
+            if self.topology_revision is not None and binding.topology_revision != self.topology_revision:
+                raise ValueError("Detached component terminal binding topology revision is stale.")
+            if binding.bus_id not in bus_ids:
+                raise ValueError(f"Detached component terminal binding references unknown Bus {binding.bus_id!r}.")
+        object.__setattr__(self, "component_terminal_bindings", bindings)
         if any(type(value) is not bool for value in self.breaker_states.values()):
             raise TypeError("Detached transient breaker states must be explicit bool values.")
         if any(type(value) is not bool for value in self.switch_available_states.values()):
@@ -476,6 +492,7 @@ class PreparedTransientStability:
         machine_connection_paths: Mapping[str, tuple[str, ...]],
         machine_rotor_policies: Mapping[str, str],
         machine_base_mva: Mapping[str, float] | None = None,
+        component_terminal_bindings: tuple[DynamicComponentTerminalBinding, ...] = (),
         switch_states: Mapping[str, bool],
         switch_available_states: Mapping[str, bool],
         switch_connections: Mapping[str, tuple[str, str]],
@@ -652,6 +669,7 @@ class PreparedTransientStability:
                 for element in prepared_power_flow.shunts
             },
             topology_revision=prepared_power_flow.topology_revision,
+            component_terminal_bindings=component_terminal_bindings,
         )
         return cls(
             network,
@@ -785,6 +803,11 @@ class TransientNetworkSolver:
             raise TypeError("network_state must be DetachedTransientNetworkState.")
         if not isinstance(machine_system, MultiMachineSystem):
             raise TypeError("machine_system must be MultiMachineSystem.")
+        if machine_system.component_count:
+            raise TypeError(
+                "TransientNetworkSolver currently assembles classical synchronous-machine Norton sources only; "
+                "contract-backed component terminal-current/network coupling is not yet supported."
+            )
         machine_ids = tuple(machine.machine_id for machine in machine_system.machines)
         if len(machine_ids) != len(set(machine_ids)):
             raise ValueError("Transient network solver received duplicate dynamic machine identities.")

@@ -15554,6 +15554,66 @@ Date: 2026-12-10
 
 ======================================================================
 
+======================================================================
+
+GridForge V2 — Versioned heterogeneous dynamic-component contract and DAE integration
+Date: 2026-12-10
+Issue: #1433
+
+- Added immutable versioned dynamic-component identity, state descriptors,
+  stage context, typed terminal outputs and initialization equilibrium evidence.
+- Added the classical compatibility adapter and deterministic heterogeneous
+  component state layout with fail-closed identity/dimension validation.
+- Extended MultiMachineSystem to register contract-backed components alongside
+  classical machines, initialize them only with exact equilibrium-verified
+  contexts, and assemble mixed global state/derivative vectors deterministically.
+- Extended DAESolver with a per-stage context provider. Each context is created
+  after the algebraic network solve and is checked against that exact stage time
+  and accepted terminal-voltage mapping.
+- Added mixed classical/two-state plus four-state component regressions and
+  RK4 k1-k4 plus accepted endpoint network/context re-solve coverage.
+- Explicit boundary: detached TransientNetworkSolver still assembles only
+  classical synchronous-machine Norton sources and now rejects heterogeneous
+  registrations rather than silently omitting their terminal injections.
+  Production heterogeneous electrical network coupling remains outstanding.
+- Prior corrected-head CI: draft-commit-boundary passed; startup and workflow
+  smoke/targeted steps passed; full suite reported 109 failed, 1,933 passed,
+  32 skipped. New integration tests have not yet been run.
+- This contribution is partial; no production heterogeneous transient-study
+  dispatch, GPU/NPU execution, or issue closure is claimed.
+======================================================================
+
+
+======================================================================
+
+GridForge V2 — detached dynamic-component terminal-to-Bus binding
+Date: 2026-12-10
+Issue: #1433
+Branch: feature/versioned-dynamic-component-contract-2026-12-10
+
+Correction:
+- Added immutable DynamicComponentTerminalBinding using Core's actual
+  terminal identity contract: (equipment_id, exact terminal_role). Core
+  Terminal has no independent persisted terminal ID.
+- Application study preparation now resolves each dynamic machine through
+  the detached Network registry, checks exact equipment identity and
+  uniquely owned canonical 'terminal' Terminal, and requires exactly one
+  matching TopologySnapshot attachment.
+- Binding captures canonical equipment type, Bus ID, project ID, activation
+  generation and topology revision. Duplicate/missing attachment or
+  ambiguous/unowned terminal fails closed.
+- DetachedTransientNetworkState retains and validates immutable bindings,
+  Bus membership and source provenance. Exported the contract through the
+  dynamics package.
+- Added contract tests for canonical identity and invalid/missing provenance.
+- Existing heterogeneous network injection guard remains unchanged. No
+  heterogeneous current is injected or silently dropped.
+
+Verification:
+- GitHub source writes completed on the existing Madhuri PR branch.
+- GitHub Actions run 48511022644 completed: source integrity/syntax, application startup, runtime engineering workflow smoke, targeted startup regressions, relevant regressions, and DraftNetwork-to-Core commit-boundary tests passed; full suite: 95 failed, 1,960 passed, 32 skipped. Failures span existing SLD, persistence, protection, measurement, plugin-catalogue and UI-contract areas; exact baseline node identity was not established by this run.
+- PR #1694 remains Draft. Root main was not modified; its latest upstream changes were merged into this Madhuri branch.
+
 
 ======================================================================
 
@@ -15576,6 +15636,21 @@ Date: 2026-12-10
 ======================================================================
 
 
+Upstream synchronization — 2026-12-10
+- Fetched authoritative Subhendu main at 4b6464cf598b6ca1409ee6953e7a7afac022e66b.
+- Compared upstream changes since prior merge base 79ee8a41d87d177e809e51122505a79a71227b06.
+- Reconciled the two upstream commits: SLD wire-contrast style-token correction and its Modification_Register entry.
+- Preserved the Madhuri dynamic-component source changes and appended the upstream register entry without dropping either side's record.
+- Created a two-parent merge commit on the Madhuri feature branch:
+  1324faacb331b68cc7b691edc489e114ea19b5c6
+  Parents: 4b8d77f64683d51f56cdf08cb257b6ecf1aa11d5 and
+  4b6464cf598b6ca1409ee6953e7a7afac022e66b.
+- PR #1694 now compares as 29 commits ahead, 0 behind authoritative main.
+- No force push, reset, direct root-main edit, or PR merge.
+- Latest CI run 48511022644 was on the pre-sync source commit 051d5740be1df39892030f093729c276e8848882; source and targeted gates passed, full suite 95 failed / 1,960 passed / 32 skipped. The merge commit still requires fresh CI.
+- Heterogeneous component terminal-current coupling remains fail-closed. Current output contract lacks a typed mapping to Core's (equipment_id, terminal_role) identity, and the DAE calls the algebraic solver before component evaluation; a stage-coupling interface is required before enabling heterogeneous injections.
+
+
 ======================================================================
 
 GridForge V2 — DraftNetwork persistence generation rebasing
@@ -15593,5 +15668,44 @@ Date: 2026-12-10
 - Source commit: 2b081db33b721f1398b0a451cfdd957704a06d17.
 - Verification: focused pytest execution pending; GUI save/reopen acceptance
   remains unverified. Issue #1586 remains open pending verification.
+
+======================================================================
+
+
+======================================================================
+
+GridForge V2 — typed dynamic terminal identity
+Date: 2026-12-10
+
+- Added immutable DynamicTerminalIdentity using Core's canonical
+  (equipment_id, exact terminal_role) identity.
+- DynamicTerminalOutput accepts the typed identity while retaining the
+  existing opaque terminal_id as a legacy v1 compatibility label.
+- Legacy labels remain isolated from the Core identity namespace and are
+  never eligible for automatic binding; no inference by name/order/proximity.
+- Duplicate canonical output identities are rejected; added contract tests.
+- This is a contract-only compatibility extension. Heterogeneous network
+  current injection remains fail-closed pending explicit binding resolution,
+  base conversion, coupled stage iteration and mixed component references.
+- Source implementation and focused tests committed on Madhuri feature branch.
+- No issue closed.
+
+======================================================================
+
+
+======================================================================
+
+GridForge V2 — exact component-output terminal binding
+Date: 2026-12-10
+
+- Added a pure resolver that maps dynamic terminal outputs to detached
+  Application bindings only by exact (equipment_id, terminal_role) identity
+  and matching component_id.
+- Resolver rejects legacy opaque labels, missing bindings and ambiguous
+  multiple bindings. It never infers identity from display names/order.
+- Added focused contract tests for exact resolution and fail-closed cases.
+- No network injection enabled; current-base conversion and coupled DAE
+  iteration remain the next integration gate.
+- No issue closed.
 
 ======================================================================
