@@ -15020,3 +15020,34 @@ Verification:
 - Test source added only; tests, Qt runtime, GUI, connection edit after rotate
   and CI were not run. Issue #1484 remains open until runtime acceptance.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Detached transient-study regression fixture reconciliation
+Date: 2026-12-10
+Source: selectively reconciled test changes from PR #1682; no branch merge
+
+- Updated transient network-coupling fixtures to provide the required explicit
+  switch registry, switch availability, machine connection path and rotor
+  disconnection policy. Assertions now inspect the accepted algebraic solution
+  contract rather than treating the solver return as a raw voltage mapping.
+- Updated transient event fixtures with canonical switch identities and
+  machine paths. Assertions preserve monotonic topology revision after
+  fault-clear and verify the pre-event switch state in transition records.
+- Updated Application transient-study fixture to construct matching canonical
+  Core Line/Breaker topology, active SLD project identity and validated
+  provenance before submitting the detached Power Flow snapshot.
+- Updated study comparison fixtures for current result/read-model fields,
+  discontinuity boundary evidence, numeric tolerance, controller submission
+  contract and private lifecycle ownership.
+- Updated transient presentation bounds fixture so invalid trajectory indices
+  are not misreported as display-sample-limit failures.
+
+Verification boundary:
+- Three test files were reconciled hunk-by-hunk against current main; no
+  production transient solver or event validation was weakened.
+- Commits: fd7e3045a362079d3833549b3e358624f7797dd3,
+  93bd5c863caec690ffb7987e7eecce19fddbf36a,
+  cca1284b3d3a548a34a709f55df96965df33e0ad.
+- Targeted workflow verification is pending. No issue is closed by this entry.
+======================================================================
