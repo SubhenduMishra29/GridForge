@@ -15194,3 +15194,24 @@ Verification: targeted workflow rerun pending. Full startup workflow 48483541222
 reported 156 failed, 1,866 passed and 32 skipped; failures span multiple
 independent subsystems. No issue is closed by this entry.
 ======================================================================
+
+======================================================================
+GridForge V2 — Branch replacement hit-test lifecycle fixture
+Date: 2026-12-10
+
+Verification finding:
+- Startup run 48484297090 passed the DraftNetwork commit-boundary job
+  (26 tests) but failed startup (153 failed, 1,869 passed, 32 skipped).
+- The SLD branch-replacement hit-test unit test called the geometric
+  resolver before BranchReplacementTool.begin() captured the active document,
+  DraftNetwork snapshot/revision, and selected connection identity.
+- The production resolver correctly fails closed unless the hit belongs to
+  the connection captured for the active replacement session. The test now
+  starts that session with a complete Line engineering configuration before
+  asserting draft identity resolution. No production guard was weakened.
+
+Commit:
+- 87e429b71da74f7074fa57e53571de621dc0ee6b
+
+Verification: targeted rerun pending. No issue is closed by this entry.
+======================================================================
