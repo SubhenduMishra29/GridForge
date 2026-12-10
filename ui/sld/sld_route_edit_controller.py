@@ -23,6 +23,8 @@ class SLDRouteEditController:
         self._core_connection_id: str | None = None
         self._points: list[tuple[float, float]] = []
         self._routing_mode = "manual"
+        self._source_point: tuple[float, float] | None = None
+        self._target_point: tuple[float, float] | None = None
 
     def bind_refresh_callback(self, callback: Any) -> None:
         if not callable(callback):
@@ -78,6 +80,8 @@ class SLDRouteEditController:
         *,
         core_connection_id: str | None = None,
         routing_mode: str = "manual",
+        source_point: Any = None,
+        target_point: Any = None,
     ) -> None:
         if not isinstance(connection_id, str) or not connection_id:
             raise ValueError("connection_id must be a non-empty presentation identity")
@@ -85,20 +89,28 @@ class SLDRouteEditController:
             not isinstance(core_connection_id, str) or not core_connection_id
         ):
             raise ValueError("core_connection_id must be a non-empty string when provided")
-        if routing_mode not in {"direct", "orthogonal", "manual"}:
-            raise ValueError("Unsupported route mode.")
-        normalized_points = [(float(x), float(y)) for x, y in points]
+        normalized = self._validate_route_geometry(
+            points,
+            source_point=source_point,
+            target_point=target_point,
+            routing_mode=routing_mode,
+        )
         self._connection_id = connection_id
         self._core_connection_id = core_connection_id
-        self._points = normalized_points
+        self._points = list(normalized)
         self._routing_mode = routing_mode
+        self._source_point = None if source_point is None else (float(source_point[0]), float(source_point[1]))
+        self._target_point = None if target_point is None else (float(target_point[0]), float(target_point[1]))
 
     def move_bend(self, index: int, x: float, y: float) -> None:
         if self._connection_id is None:
             raise RuntimeError("No SLD route edit is active")
         if index < 0 or index >= len(self._points):
             raise IndexError(index)
-        self._points[index] = (float(x), float(y))
+        candidate = (float(x), float(y))
+        if not math.isfinite(candidate[0]) or not math.isfinite(candidate[1]):
+            raise ValueError("Route bend coordinates must be finite.")
+        self._points[index] = candidate
 
     def handle_route_edit_request(self, request: Any) -> None:
         """Commit one graphics-item route edit through SLDController/Application."""
@@ -194,6 +206,8 @@ class SLDRouteEditController:
             points,
             core_connection_id=core_connection_id,
             routing_mode=routing_mode,
+            source_point=request.get("source_point"),
+            target_point=request.get("target_point"),
         )
         self.commit()
 
@@ -201,12 +215,18 @@ class SLDRouteEditController:
         if self._connection_id is None:
             raise RuntimeError("No SLD route edit is active")
         try:
+            points = self._validate_route_geometry(
+                self._points,
+                source_point=self._source_point,
+                target_point=self._target_point,
+                routing_mode=self._routing_mode,
+            )
             # The controller/Application command is the only persistence
             # boundary.  Do not update graphics here; a successful command
             # causes the canonical SLD projection to be refreshed.
             self._controller.set_connection_route(
                 self._connection_id,
-                tuple(self._points),
+                tuple(points),
                 routing_mode=self._routing_mode,
                 core_connection_id=self._core_connection_id,
             )
@@ -220,6 +240,8 @@ class SLDRouteEditController:
         self._core_connection_id = None
         self._points = []
         self._routing_mode = "manual"
+        self._source_point = None
+        self._target_point = None
 
 
 __all__ = ["SLDRouteEditController"]
