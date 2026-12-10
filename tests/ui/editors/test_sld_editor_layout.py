@@ -37,6 +37,8 @@ def test_sld_workbench_uses_independent_tool_explorer_canvas_and_inspector_colum
     assert hidden_sizes[1] == 0
     assert hidden_sizes[0] > 0
     assert hidden_sizes[2] > 0
+    assert hidden_sizes[3] > 0  # Inspector remains independently available.
+
 
     editor.set_region_visible("explorer", True)
     qapp.processEvents()
@@ -44,6 +46,8 @@ def test_sld_workbench_uses_independent_tool_explorer_canvas_and_inspector_colum
     assert restored_sizes[1] > 0
     assert restored_sizes[0] > 0
     assert restored_sizes[2] > 0
+    assert restored_sizes[3] > 0
+
 
     editor.close()
     editor.deleteLater()
