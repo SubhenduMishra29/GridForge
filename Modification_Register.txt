@@ -14835,3 +14835,25 @@ Verification boundary:
   startup and DraftNetwork regression suites must be rerun before claiming
   runtime acceptance. No issue is closed by this correction entry alone.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Explicit Simple Wire preview state and target glyphs
+Date: 2026-12-10
+Source: selected visual-preview tranche reconciled from PR #1528 onto current main
+
+- Added owner-scoped transient preview rendering for pending source, valid
+  target, invalid target, ambiguous endpoint and no-target states.
+- Rendered distinct endpoint glyphs and accessible tooltips; preview remains
+  transient, non-Core and non-persistent.
+- Integrated WireTool's computed obstacle-aware route and validation state.
+  When no collision-free path exists, the invalid target glyph is shown without
+  drawing a misleading direct chord.
+- Used QPointF coordinate accessors consistently in QGraphics geometry.
+- Added Qt scene regression source for valid, invalid and ambiguous preview
+  states and owner cleanup visibility.
+
+Verification:
+- Rebased by reapplying the changes to current main; tests, Qt runtime, GUI
+  and CI were not run. PR #1528 remains open for other interaction scope.
+======================================================================
