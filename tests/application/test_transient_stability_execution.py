@@ -644,6 +644,7 @@ def test_study_comparison_read_contract_accepts_live_and_archived_results():
             study_id=uuid4(), project_id=project_id, activation_generation=3,
             source_revision=revision, study_type="transient_stability", status="completed",
             value=transient_result(0.1), message="", metadata=cyclic_metadata,
+            draft_document_id=None, draft_snapshot_id=None, draft_revision=None,
         ),
     )
     cyclic_service = StudyReadService(studies, SimpleNamespace(
