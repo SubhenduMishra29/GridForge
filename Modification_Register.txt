@@ -15535,3 +15535,21 @@ Date: 2026-12-10
 - Targeted verification pending; no issue closed.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — Instrumentation wiring SLD hover fixture correction
+Date: 2026-12-10
+
+- Added the missing canonical carrier_id (core-1) to the CABLE_CORE
+  instrumentation wiring projection fixture in
+  tests/test_sld_graphics_item_factory.py.
+- SLDGraphicsItemFactory requires carrier_kind, carrier_id and segment_index
+  to establish stable physical-carrier route identity. The fixture tested
+  tooltip presentation but omitted the required carrier identity.
+- Production behavior unchanged; no fallback identity is fabricated.
+- Commit: d2bad1bb99b2c72865a3a45f7976225b6461106c.
+- Targeted verification pending; no issue closed.
+
+======================================================================
