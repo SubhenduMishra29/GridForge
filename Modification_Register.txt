@@ -14648,3 +14648,30 @@ Verification boundary:
 - Combined integration CI is required; no combined test pass or runtime
   acceptance is claimed here.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Transient-study fixture and contract corrections
+Date: 2026-12-10
+Scope: PR #272 startup verification follow-up
+
+- The detached transient-study test now creates a project-owned SLDDocument,
+  ProjectPresentationCollection and bound Application SLDService, then rebuilds
+  Core topology before invoking the project-validation study gate. Production
+  validation was not weakened.
+- Transient comparison fixtures now assert the documented right-minus-left
+  signal delta direction.
+- The exact-window boundary fixture contains 10,001 source samples so the
+  configured 10,000-sample guard is exercised rather than failing earlier on
+  an out-of-range sample index.
+- Network-coupling tests consume the typed AlgebraicNetworkSolution.bus_voltages
+  result instead of treating the solution object as a mapping.
+- Fault-clear tests compare restored physical bus voltages while preserving
+  monotonic detached topology revision provenance; they no longer require the
+  post-event solution object to equal the pre-event object byte-for-byte.
+
+Verification:
+- Focused workflow re-run is pending on the updated PR #272 head.
+- No production validation, numerical acceptance, or runtime behavior was
+  weakened to satisfy test fixtures.
+======================================================================
