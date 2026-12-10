@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from ui.canvas.sld_canvas_render_system import SLDCanvasRenderSystem
-from ui.core.qt import QGraphicsEllipseItem, QGraphicsRectItem, QGraphicsScene, Qt
+from ui.core.qt import QGraphicsEllipseItem, QGraphicsItem, QGraphicsRectItem, QGraphicsScene
 from ui.core.selection_manager import SelectionManager
 
 
@@ -60,7 +60,7 @@ def test_remove_realized_unregisters_real_qt_terminal_child_before_parent_detach
     marker = QGraphicsEllipseItem(-3.0, -3.0, 6.0, 6.0, equipment)
     marker.object_id = ("equipment-1", "terminal-a")
     marker.setFlag(
-        marker.GraphicsItemFlag.ItemIsSelectable,
+        QGraphicsItem.GraphicsItemFlag.ItemIsSelectable,
         True,
     )
     equipment.terminal_markers = (marker,)
