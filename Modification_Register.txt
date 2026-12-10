@@ -14887,3 +14887,28 @@ Verification:
   DraftNetwork lifecycle acceptance or close #937 until undo/redo, stale
   snapshot, save/reload and end-to-end commit checks pass.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Document history scope reconciliation
+Date: 2026-12-10
+Target: SubhenduMishra29/GridForge:main
+
+- Runtime replacement now installs the Application-owned history scope
+  provider on the candidate CommandManager and restores the previous provider
+  if composition rollback is required.
+- CommandManager exposes its current history scope provider for transactional
+  composition restoration.
+- Headless Application compositions fall back to the bound SLDService document
+  identity when ProjectLifecycle has no presentation object. This preserves
+  document-scoped undo/redo ownership for commands executed against that SLD.
+
+Commits:
+- dbc89302989f67fc2c51e6e8a4b493bc592308e5 — install/restore provider and headless SLD scope.
+- 1e45cfdf18aa6520998cef8ade714d2d2a753d3e — expose provider for rollback.
+
+Verification:
+- Root CI is rerunning after these changes. Do not close #937 until the
+  undo/redo, stale snapshot, persistence and full DraftNetwork acceptance
+  cases pass.
+======================================================================
