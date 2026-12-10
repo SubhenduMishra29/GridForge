@@ -133,3 +133,53 @@ def test_state_and_electrical_bases_must_be_finite_and_positive():
             current_base_a=0.0,
             power_base_mva=100.0,
         )
+
+
+
+def test_component_terminal_binding_preserves_canonical_identity_and_provenance():
+    from core.solver.dynamics.component_contract import DynamicComponentTerminalBinding
+
+    binding = DynamicComponentTerminalBinding(
+        component_id="GEN-1",
+        equipment_id="GEN-1",
+        equipment_type="generator",
+        terminal_role="terminal",
+        bus_id="BUS-1",
+        project_id="PROJECT-1",
+        activation_generation=2,
+        topology_revision=7,
+    )
+
+    assert binding.terminal_identity == ("GEN-1", "terminal")
+    assert binding.bus_id == "BUS-1"
+    assert binding.topology_revision == 7
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"component_id": ""},
+        {"equipment_id": ""},
+        {"terminal_role": ""},
+        {"bus_id": ""},
+        {"project_id": ""},
+        {"activation_generation": 0},
+        {"topology_revision": -1},
+    ],
+)
+def test_component_terminal_binding_rejects_missing_identity_or_stale_provenance(changes):
+    from core.solver.dynamics.component_contract import DynamicComponentTerminalBinding
+
+    values = dict(
+        component_id="GEN-1",
+        equipment_id="GEN-1",
+        equipment_type="generator",
+        terminal_role="terminal",
+        bus_id="BUS-1",
+        project_id="PROJECT-1",
+        activation_generation=2,
+        topology_revision=7,
+    )
+    values.update(changes)
+    with pytest.raises(DynamicComponentContractError):
+        DynamicComponentTerminalBinding(**values)
