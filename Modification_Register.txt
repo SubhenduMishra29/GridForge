@@ -15582,3 +15582,34 @@ Issue: #1433
 - This contribution is partial; no production heterogeneous transient-study
   dispatch, GPU/NPU execution, or issue closure is claimed.
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — detached dynamic-component terminal-to-Bus binding
+Date: 2026-12-10
+Issue: #1433
+Branch: feature/versioned-dynamic-component-contract-2026-12-10
+
+Correction:
+- Added immutable DynamicComponentTerminalBinding using Core's actual
+  terminal identity contract: (equipment_id, exact terminal_role). Core
+  Terminal has no independent persisted terminal ID.
+- Application study preparation now resolves each dynamic machine through
+  the detached Network registry, checks exact equipment identity and
+  uniquely owned canonical 'terminal' Terminal, and requires exactly one
+  matching TopologySnapshot attachment.
+- Binding captures canonical equipment type, Bus ID, project ID, activation
+  generation and topology revision. Duplicate/missing attachment or
+  ambiguous/unowned terminal fails closed.
+- DetachedTransientNetworkState retains and validates immutable bindings,
+  Bus membership and source provenance. Exported the contract through the
+  dynamics package.
+- Added contract tests for canonical identity and invalid/missing provenance.
+- Existing heterogeneous network injection guard remains unchanged. No
+  heterogeneous current is injected or silently dropped.
+
+Verification:
+- GitHub source writes completed on the existing Madhuri PR branch.
+- Targeted tests and Actions for this new head have not yet reported a run.
+- PR #1694 remains Draft; root main was not edited or merged.
