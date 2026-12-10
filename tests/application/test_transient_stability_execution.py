@@ -28,6 +28,7 @@ from ui.sld.sld_document import SLDDocument
 from core.application.study import StudyRequest
 from core.network import Network
 from core.model.bus import Bus
+from core.model.breaker import Breaker
 from core.model.line import Line
 from core.model.synchronous_machine import SynchronousMachine
 from core.numerical.ybus import YBus, YBusBuilder
@@ -63,6 +64,11 @@ def test_application_executes_transient_stability_from_detached_pf_snapshot():
         shunt_susceptance_siemens=0.0,
     ))
     network.add_synchronous_machine(SynchronousMachine("G1", name="G1", endpoint=network.get_by_id("bus", "B1")))
+    network.add_breaker(Breaker(
+        "CB1",
+        endpoint_from=network.get_by_id("bus", "B1"),
+        endpoint_to=network.get_by_id("bus", "B2"),
+    ))
     application = create_application(network)
     document = SLDDocument(
         document_id="transient-study-sld",
@@ -144,6 +150,7 @@ def test_application_executes_transient_stability_from_detached_pf_snapshot():
         model_type="classical_synchronous_machine",
         parameters=ClassicalMachineParameters(H=3.0, Xd_prime=0.3, Efd=1.1),
         mechanical_power=0.0,
+        connection_path=("CB1",),
         project_id=application.project_lifecycle.context.project_id,
         activation_generation=application.project_lifecycle.activation_generation,
     ))
@@ -221,6 +228,16 @@ def test_study_comparison_read_contract_accepts_live_and_archived_results():
             )
             events = (event,)
             successful_boundary = boundary_status == "succeeded"
+            post_quality = AlgebraicNetworkSolution(
+                bus_voltages={"B1": 0.98 + 0.02j},
+                status="UNVERIFIED",
+                accepted=True,
+                quality_verified=False,
+                solver_name="comparison-fixture",
+                topology_revision=3,
+                simulation_time=0.01,
+                bus_ids=("B1",),
+            )
             discontinuities = (TransientDiscontinuity(
                 time=0.01,
                 event_ids=(event_id,) if boundary_event_ids is None else boundary_event_ids,
@@ -233,7 +250,7 @@ def test_study_comparison_read_contract_accepts_live_and_archived_results():
                 post_state=np.asarray([0.25 + offset]) if successful_boundary else None,
                 post_terminal_voltages={"B1": 0.98 + 0.02j} if successful_boundary else None,
                 post_electrical_powers={"G1": (0.78, 0.12)} if successful_boundary else None,
-                post_algebraic_quality=None,
+                post_algebraic_quality=post_quality if successful_boundary else None,
                 post_topology_revision=3 if successful_boundary else None,
                 post_status=boundary_status,
             ),)
