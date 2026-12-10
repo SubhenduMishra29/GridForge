@@ -784,7 +784,8 @@ class WireTool(ToolBase):
         reason = self._failure_reason or self._preview.validation_reason
         show_connection_preview = getattr(layer, "show_connection_preview", None)
         if callable(show_connection_preview):
-            if self._failure_reason and "ambiguous" in self._failure_reason.lower():
+            failure_text = self._failure_reason.lower()
+            if "ambiguous" in failure_text or "multiple terminals" in failure_text:
                 state = "ambiguous"
             elif self._preview.target_endpoint is None:
                 state = (
