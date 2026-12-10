@@ -193,10 +193,14 @@ def _route_endpoint_pair():
 def test_branch_replacement_rejects_stale_rendered_endpoint_identity():
     source, destination = _route_endpoint_pair()
     geometry = {
-        "source_endpoint": source.to_dict(),
-        "target_endpoint": DraftEndpointReference.bus(
-            bus_id="bus-wrong", attachment_id="attachment-1"
-        ).to_dict(),
+        "source_endpoint": {
+            "kind": "bus", "bus_id": "bus-source",
+            "attachment_id": "attachment-0",
+        },
+        "target_endpoint": {
+            "kind": "bus", "bus_id": "bus-wrong",
+            "attachment_id": "attachment-1",
+        },
     }
 
     with pytest.raises(ValueError, match="target endpoint identity is stale or reversed"):
@@ -208,8 +212,14 @@ def test_branch_replacement_rejects_stale_rendered_endpoint_identity():
 def test_branch_replacement_rejects_reversed_rendered_endpoint_identity():
     source, destination = _route_endpoint_pair()
     geometry = {
-        "source_endpoint": destination.to_dict(),
-        "target_endpoint": source.to_dict(),
+        "source_endpoint": {
+            "kind": "bus", "bus_id": "bus-target",
+            "attachment_id": "attachment-1",
+        },
+        "target_endpoint": {
+            "kind": "bus", "bus_id": "bus-source",
+            "attachment_id": "attachment-0",
+        },
     }
 
     with pytest.raises(ValueError, match="source endpoint identity is stale or reversed"):
@@ -221,8 +231,14 @@ def test_branch_replacement_rejects_reversed_rendered_endpoint_identity():
 def test_branch_replacement_accepts_exact_canonical_rendered_endpoint_identity():
     source, destination = _route_endpoint_pair()
     geometry = {
-        "source_endpoint": source.to_dict(),
-        "target_endpoint": destination.to_dict(),
+        "source_endpoint": {
+            "kind": "bus", "bus_id": "bus-source",
+            "attachment_id": "attachment-0",
+        },
+        "target_endpoint": {
+            "kind": "bus", "bus_id": "bus-target",
+            "attachment_id": "attachment-1",
+        },
     }
 
     BranchReplacementTool._validate_route_endpoint_identity(
