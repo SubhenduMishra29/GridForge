@@ -14737,3 +14737,35 @@ Verification:
 - Tests, imports, Qt runtime, GUI, obstacle/crossing acceptance and CI were not
   run. PR #1528 and audit #79 remain open pending remaining SLD/workspace scope.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Transactional phase-domain editing and SLD physical overlay
+Date: 2026-12-10
+Source: reconciled from PR #1674 onto current authoritative main
+Issue: #937
+
+- Added reversible, stable-identity update commands for existing phase-domain
+  nodes and conductor segments. Core replacement validates the complete graph,
+  equipment terminal ownership, Bus identity and conductor inventory before
+  mutation; Application handlers register transaction undo and reject stale
+  previous snapshots.
+- Extended the revision-fenced Application command allowlist and public command
+  exports for node/segment updates.
+- Added Properties inspector edit/load/save workflow while retaining canonical
+  node_id/connection_id and Bus attachment identity. Updates use the existing
+  Application transaction/event path.
+- Added renderer-neutral phase-domain SLD projection and a separate physical
+  overlay for graph nodes/segments. Equipment-terminal and Bus-conductor
+  positions resolve from exact canonical terminal/attachment identities;
+  unresolved endpoints are withheld with diagnostics. Coordinates are
+  presentation-only and never persisted as electrical truth.
+- Added SLD selection-to-Properties bridge and focused update/projection tests.
+
+Verification:
+- Reconciled onto current main after confirming the 5-commit divergence was
+  additive or intentional replacement in each changed source file.
+- Tests, imports, Qt runtime, GUI selection/editing, save/reopen and CI were not
+  run. Issue #937 remains OPEN pending documented engineering workflow and
+  runtime/persistence acceptance.
+======================================================================
