@@ -14822,3 +14822,20 @@ Scope: PR #272 startup verification follow-up
 
 Verification: startup workflow re-run pending on this commit.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Preserve transient discontinuity identity invariants
+Date: 2026-12-10
+Scope: PR #272 startup verification follow-up
+
+- The missing-boundary-evidence comparison fixture no longer constructs an
+  invalid TransientDiscontinuity whose event_ids disagree with its canonical
+  EventExecution batch. It now models the valid failure case: the discontinuity
+  retains its event execution, while the archived top-level event record is
+  absent.
+- The domain invariant is preserved and the read-contract test still expects
+  DISCONTINUITY_BOUNDARY_EVIDENCE_UNAVAILABLE.
+
+Verification: startup workflow re-run pending on this commit.
+======================================================================
