@@ -408,6 +408,14 @@ class SLDController:
                 payload = dict(value)
             else:
                 raise TypeError("Each annotation block must be a mapping or SLDAnnotationBlock.")
+            # Accept the compact authoring payload emitted by the annotation
+            # editor. SLDAnnotationBlock.from_dict validates the canonical
+            # persisted shape, so materialize its documented presentation
+            # defaults here rather than rejecting otherwise valid new blocks.
+            payload.setdefault("visible", True)
+            payload.setdefault("offset_x", 70.0)
+            payload.setdefault("offset_y", -20.0)
+            payload.setdefault("quadrant", "custom")
             block_id = payload.get("block_id")
             if not isinstance(block_id, str) or not block_id.strip():
                 raise ValueError("Annotation block requires a non-empty block_id.")
