@@ -15252,3 +15252,21 @@ Verification:
   tests/ui/core/test_spatial_index_2d.py::test_snap_system_refreshes_bus_index_after_rotation
   covers rotation and stale-anchor rejection. Targeted workflow verification
   is pending; no full-suite or GUI acceptance is claimed.
+
+======================================================================
+
+GridForge V2 — SLD snapping regression contract reconciliation
+Date: 2026-12-10
+
+- Updated the snap-stability test double to accept the current optional
+  object-candidate tolerance keyword; production tolerance enforcement is
+  unchanged.
+- Moved the second Bus in the explicit-Bus isolation test outside the
+  endpoint tolerance, so the assertion tests cross-Bus isolation rather
+  than expecting a valid nearby attachment to be rejected.
+- Updated the wire endpoint midpoint test to require fail-closed behavior
+  when two distinct Bus attachments are equidistant. Stable registration
+  order is not electrical endpoint identity and must not resolve ambiguity.
+- These are test-contract corrections; they do not weaken snapping,
+  topology or endpoint validation.
+- Targeted verification pending.
