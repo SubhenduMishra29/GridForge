@@ -3,7 +3,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from ui.canvas.draft_presentation_factory import DraftPresentationFactory
-from ui.canvas.draft_sld_projection import DraftSLDProjection
+from ui.canvas.draft_sld_projection import DraftSLDCanvasNode, DraftSLDProjection
 from ui.core.qt import QPointF
 from ui.equipment.equipment_registry import EquipmentRegistry
 from ui.equipment.symbol.built_in_symbol_catalogue import register_builtin_symbols
@@ -45,9 +45,8 @@ def test_draft_projection_and_terminal_snap_anchors_share_persisted_rotation():
     )
     assert anchors[0]["position"] == expected
 
-    unrotated_node = projection.project(document_id="SLD-001")
     unrotated = factory.create_node(
-        unrotated_node.nodes[0].__class__(
+        DraftSLDCanvasNode(
             draft_id="draft-transformer-unrotated",
             equipment_type="transformer",
             display_name="Draft Transformer",
