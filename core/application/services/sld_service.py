@@ -1600,6 +1600,51 @@ class SLDService:
                 },
             )
 
+    @staticmethod
+    def _validate_insertion_replacement_ids(
+        connection_id: str,
+        replacement_connection_ids: tuple[str, str],
+    ) -> tuple[str, str]:
+        """Reject ambiguous replacement identities before any SLD mutation."""
+        if not isinstance(connection_id, str) or not connection_id.strip():
+            raise ValidationError(
+                code="INVALID_INSERTION_CONNECTION",
+                message="Insertion requires a non-empty source Core connection identity.",
+                details={"reason": "invalid_source_connection_id"},
+            )
+        if (
+            not isinstance(replacement_connection_ids, (tuple, list))
+            or len(replacement_connection_ids) != 2
+        ):
+            raise ValidationError(
+                code="INVALID_INSERTION_REPLACEMENT_IDENTITIES",
+                message="Insertion requires exactly two replacement Core connection identities.",
+                details={"connection_id": connection_id},
+            )
+        normalized: list[str] = []
+        for value in replacement_connection_ids:
+            if not isinstance(value, str) or not value.strip():
+                raise ValidationError(
+                    code="INVALID_INSERTION_REPLACEMENT_IDENTITIES",
+                    message="Replacement connection identities must be non-empty strings.",
+                    details={"connection_id": connection_id},
+                )
+            normalized.append(value.strip())
+        first_id, second_id = normalized
+        if first_id == second_id:
+            raise ValidationError(
+                code="INVALID_INSERTION_REPLACEMENT_IDENTITIES",
+                message="The two replacement connections must have distinct identities.",
+                details={"connection_id": connection_id, "replacement_connection_id": first_id},
+            )
+        if connection_id in normalized:
+            raise ValidationError(
+                code="INVALID_INSERTION_REPLACEMENT_IDENTITIES",
+                message="A replacement connection cannot reuse the source connection identity.",
+                details={"connection_id": connection_id},
+            )
+        return first_id, second_id
+
     def reconcile_insertion(
         self,
         *,
@@ -1622,6 +1667,9 @@ class SLDService:
         inside the originating Application transaction. The old connection
         snapshot is retained exactly for undo.
         """
+        first_core_id, second_core_id = self._validate_insertion_replacement_ids(
+            connection_id, replacement_connection_ids
+        )
         old_id = self.presentation_connection_id(connection_id)
         old_connection = self.document.model.get_connection_optional(old_id)
         if old_connection is None:
@@ -1650,7 +1698,6 @@ class SLDService:
                     },
                 )
 
-        first_core_id, second_core_id = replacement_connection_ids
         first_id = self.presentation_connection_id(first_core_id)
         second_id = self.presentation_connection_id(second_core_id)
         existing_node = self.document.model.get_node_by_equipment_id_optional(equipment_id)
