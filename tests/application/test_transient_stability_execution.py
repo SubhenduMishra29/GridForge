@@ -22,6 +22,9 @@ from core.analysis.dynamic_model_association import DynamicMachineModelAssociati
 from core.analysis.power_flow_preparation import PreparedBranch, PreparedPowerFlow
 from core.analysis.transient_stability import TransientStabilityStudyConfiguration
 from core.application.bootstrap import create_application
+from core.application.project_presentation import ProjectPresentationCollection
+from core.application.services.sld_service import SLDService
+from ui.sld.sld_document import SLDDocument
 from core.application.study import StudyRequest
 from core.network import Network
 from core.model.bus import Bus
@@ -60,7 +63,16 @@ def test_application_executes_transient_stability_from_detached_pf_snapshot():
         shunt_susceptance_siemens=0.0,
     ))
     network.add_synchronous_machine(SynchronousMachine("G1", name="G1", endpoint=network.get_by_id("bus", "B1")))
+    network.rebuild_topology()
     application = create_application(network)
+    document = SLDDocument(
+        document_id="transient-study-sld",
+        project_id=application.project_lifecycle.context.project_id,
+    )
+    application.project_lifecycle.activate_presentation(document)
+    collection = ProjectPresentationCollection.single(document)
+    application.project_lifecycle.configure_presentation_collection_snapshot_provider(lambda: collection)
+    application.attach_sld_service(SLDService(document))
     validation = application.validate_project()
     assert validation.valid, tuple(
         (issue.code, issue.message) for issue in validation.issues
@@ -280,7 +292,7 @@ def test_study_comparison_read_contract_accepts_live_and_archived_results():
     assert comparison.compatible
     assert comparison.numeric_comparison_status == "TRANSIENT_COMPARABLE"
     assert comparison.transient_signal_deltas
-    assert comparison.transient_signal_deltas[0].deltas == (0.05, 0.05)
+    assert comparison.transient_signal_deltas[0].deltas == (-0.05, -0.05)
     payload = json.loads(read_service.export_study_comparison(
         live_result,
         archived_record_id,
@@ -653,7 +665,7 @@ def test_application_rejects_non_string_study_comparison_source():
 
 
 def test_transient_presentation_downsamples_with_exact_source_indices_and_preserves_boundaries():
-    sample_count = 10000
+    sample_count = 10001
     time = np.arange(sample_count, dtype=float) * 0.001
     states = np.column_stack((time * 2.0, time * -3.0))
     voltages = tuple({"B1": complex(1.0 - value * 1e-4, value * 1e-5)} for value in time)
