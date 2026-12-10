@@ -26,9 +26,10 @@ def test_machine_algebraic_coupling_uses_detached_passive_network():
     system = MultiMachineSystem((machine,))
     solver = TransientNetworkSolver(state, system)
 
-    voltages = solver.solve(np.array([0.0, 0.0]), 0.0)
+    solution = solver.solve(np.array([0.0, 0.0]), 0.0)
 
-    assert set(voltages) == {"B1", "B2"}
-    assert np.isfinite(voltages["B1"].real)
-    assert np.isfinite(voltages["B2"].real)
+    assert solution.accepted
+    assert set(solution.bus_voltages) == {"B1", "B2"}
+    assert np.isfinite(solution.bus_voltages["B1"].real)
+    assert np.isfinite(solution.bus_voltages["B2"].real)
     assert state.bus_ids == ("B1", "B2")
