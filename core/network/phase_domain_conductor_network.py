@@ -95,8 +95,11 @@ class PhaseDomainConductorNode:
         if kind in {PhaseDomainNodeKind.BRANCH_TERMINAL, PhaseDomainNodeKind.EQUIPMENT_TERMINAL}:
             if self.equipment_id is None or self.terminal_role is None:
                 raise ValueError("Equipment-terminal nodes require equipment_id and terminal_role.")
-        if kind is PhaseDomainNodeKind.BUS_CONDUCTOR and self.bus_id is None:
-            raise ValueError("Bus-conductor nodes require an explicit bus_id.")
+        if kind is PhaseDomainNodeKind.BUS_CONDUCTOR:
+            if self.bus_id is None:
+                raise ValueError("Bus-conductor nodes require an explicit bus_id.")
+            if self.topology_reference is None:
+                raise ValueError("Bus-conductor nodes require an exact canonical Bus attachment topology_reference.")
         if self.topology_reference is not None:
             if not isinstance(self.topology_reference, TopologyEndpointReference):
                 raise TypeError("topology_reference must be a canonical TopologyEndpointReference.")

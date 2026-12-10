@@ -6526,8 +6526,10 @@ class Application:
         """Execute a phase-domain edit only against the exact previewed graph scope."""
         allowed = {
             "connectivity.create_phase_domain_node",
+            "connectivity.update_phase_domain_node",
             "connectivity.remove_phase_domain_node",
             "connectivity.create_phase_domain_connection",
+            "connectivity.update_phase_domain_connection",
             "connectivity.remove_phase_domain_connection",
         }
         if not isinstance(command, Command) or command.command_type not in allowed:
