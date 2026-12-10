@@ -108,7 +108,7 @@ class SelectTool(ToolBase):
 
     def on_mouse_press(self, event: Any) -> bool:
         self._ensure_active()
-        if self._reconnect_end is not None:
+        if getattr(self, "_reconnect_end", None) is not None:
             return self._commit_draft_wire_reconnect(event)
         self._pressed_hit = self._event_presentation_hit(event)
         self._pressed_mutation_blocked = self._locked_layer_for_hit(self._pressed_hit)
@@ -214,7 +214,7 @@ class SelectTool(ToolBase):
 
     def on_mouse_move(self, event: Any) -> bool:
         self._ensure_active()
-        if self._reconnect_end is not None:
+        if getattr(self, "_reconnect_end", None) is not None:
             return self._update_draft_wire_reconnect_preview(event)
         if self._pressed_scene_position is None:
             return False
