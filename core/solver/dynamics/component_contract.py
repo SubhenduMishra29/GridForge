@@ -126,6 +126,43 @@ class DynamicTerminalOutput:
 
 
 @dataclass(frozen=True, slots=True)
+class DynamicComponentTerminalBinding:
+    """Detached, provenance-bound mapping from a component terminal to a Core Bus.
+
+    Core Terminal has no independent persisted ID. Its canonical identity is
+    the owning equipment identity plus the exact, case-sensitive terminal role.
+    """
+
+    component_id: str
+    equipment_id: str
+    equipment_type: str
+    terminal_role: str
+    bus_id: str
+    project_id: str
+    activation_generation: int
+    topology_revision: int
+
+    def __post_init__(self) -> None:
+        for field in (
+            "component_id", "equipment_id", "equipment_type",
+            "terminal_role", "bus_id", "project_id",
+        ):
+            value = str(getattr(self, field)).strip()
+            if not value:
+                raise DynamicComponentContractError(f"{field} cannot be empty.")
+            object.__setattr__(self, field, value)
+        if isinstance(self.activation_generation, bool) or not isinstance(self.activation_generation, int) or self.activation_generation < 1:
+            raise DynamicComponentContractError("activation_generation must be a positive integer.")
+        if isinstance(self.topology_revision, bool) or not isinstance(self.topology_revision, int) or self.topology_revision < 0:
+            raise DynamicComponentContractError("topology_revision must be a non-negative integer.")
+
+    @property
+    def terminal_identity(self) -> tuple[str, str]:
+        """Return Core's canonical terminal identity: (equipment_id, role)."""
+        return self.equipment_id, self.terminal_role
+
+
+@dataclass(frozen=True, slots=True)
 class DynamicComponentEvaluation:
     derivatives: tuple[float, ...]
     terminal_outputs: tuple[DynamicTerminalOutput, ...]
@@ -225,6 +262,7 @@ __all__ = [
     "DynamicStateDescriptor",
     "DynamicStageContext",
     "DynamicTerminalOutput",
+    "DynamicComponentTerminalBinding",
     "DynamicComponentEvaluation",
     "DynamicInitializationResult",
     "DynamicComponent",
