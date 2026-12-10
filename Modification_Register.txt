@@ -15649,3 +15649,24 @@ Upstream synchronization — 2026-12-10
 - No force push, reset, direct root-main edit, or PR merge.
 - Latest CI run 48511022644 was on the pre-sync source commit 051d5740be1df39892030f093729c276e8848882; source and targeted gates passed, full suite 95 failed / 1,960 passed / 32 skipped. The merge commit still requires fresh CI.
 - Heterogeneous component terminal-current coupling remains fail-closed. Current output contract lacks a typed mapping to Core's (equipment_id, terminal_role) identity, and the DAE calls the algebraic solver before component evaluation; a stage-coupling interface is required before enabling heterogeneous injections.
+
+
+======================================================================
+
+GridForge V2 — DraftNetwork persistence generation rebasing
+Date: 2026-12-10
+
+- Corrected DraftNetwork deserialization so activation_generation is treated
+  as a runtime fencing token, not a durable generation that must match the
+  next project activation. Saved generation metadata is still type/range
+  validated before the draft is rebound to the active runtime generation.
+- DraftNetworkCollection validates its own saved generation and checks that
+  child DraftNetwork generation metadata agrees with the collection.
+- Added save/reopen regression coverage for saved generations 1, 2 and 7,
+  including draft Bus identities, endpoint attachments and engineer-authored
+  route bends; added multi-document rebasing and malformed metadata checks.
+- Source commit: 2b081db33b721f1398b0a451cfdd957704a06d17.
+- Verification: focused pytest execution pending; GUI save/reopen acceptance
+  remains unverified. Issue #1586 remains open pending verification.
+
+======================================================================
