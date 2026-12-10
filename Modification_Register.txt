@@ -15482,6 +15482,25 @@ Date: 2026-12-10
 
 ======================================================================
 
+
+======================================================================
+
+GridForge V2 — SLD mouse coordinate fallback correction
+Date: 2026-12-10
+
+- Corrected MouseEventAdapter._map_to_scene() legacy-view fallback.
+- QPointF.toPoint() rounds fractional viewport coordinates. The fallback
+  contract/test requires deterministic integer truncation for legacy
+  mapToScene(QPoint) adapters; rounding 20.75 to 21 shifted the mapped
+  scene coordinate by one pixel.
+- The adapter now explicitly constructs QPoint(int(x), int(y)) after
+  normalizing to QPointF. The inverse viewport-transform path remains
+  fractional and unchanged.
+- Commit: d07544f486efd7455dd85e683c7354ffc640b1a2.
+- Targeted verification pending; no issue closed.
+
+======================================================================
+
 ======================================================================
 
 GridForge V2 — Versioned heterogeneous dynamic-component contract and DAE integration

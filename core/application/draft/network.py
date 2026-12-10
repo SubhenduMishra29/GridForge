@@ -838,6 +838,7 @@ class DraftNetwork:
         ],
         *,
         expected_replacements: Mapping[str, DraftConnection] | None = None,
+        expected_equipment_replacements: Mapping[str, DraftEquipment] | None = None,
     ) -> None:
         """Restore a transaction snapshot without replacing captured objects or overwriting collisions."""
         if not isinstance(snapshot, tuple) or len(snapshot) != 3:
@@ -861,10 +862,17 @@ class DraftNetwork:
         # the captured dictionaries. Never overwrite an unexpected object that
         # now occupies a captured identity, or silently discard an object that
         # was not part of this transaction's original state.
+        allowed_equipment_replacements = dict(expected_equipment_replacements or {})
+        if any(
+            key != item.draft_id or key not in equipment_snapshot
+            for key, item in allowed_equipment_replacements.items()
+        ):
+            raise ValueError("DraftNetwork rollback equipment replacement identities do not match the captured snapshot.")
         for identity, current in self._equipment.items():
-            if equipment_snapshot.get(identity) is not current:
+            captured = equipment_snapshot.get(identity)
+            if captured is not current and allowed_equipment_replacements.get(identity) is not current:
                 raise ValueError(
-                    f"Cannot restore DraftNetwork equipment {identity!r}: identity is occupied by a different object."
+                    f"Cannot restore DraftNetwork equipment {identity!r}: identity is occupied by an unexpected object."
                 )
         allowed_replacements = dict(expected_replacements or {})
         if any(
