@@ -15270,3 +15270,19 @@ Date: 2026-12-10
 - These are test-contract corrections; they do not weaken snapping,
   topology or endpoint validation.
 - Targeted verification pending.
+
+
+======================================================================
+
+GridForge V2 — RK4 intermediate-stage algebraic network regression
+Date: 2026-12-10
+
+- Added focused DAE regressions proving that the network callback receives
+  each RK4 stage's own state and evaluation time (k1 through k4), followed
+  by the accepted end-state algebraic evaluation.
+- Added a fail-closed regression proving that a rejected intermediate-stage
+  algebraic solution aborts the integration step and leaves the caller's
+  input state unchanged.
+- Scope is regression coverage only. No machine equations, integrator
+  behavior, network formulation or production dispatch was modified.
+- Targeted CI verification pending; no test pass or issue closure claimed.
