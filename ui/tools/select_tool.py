@@ -399,11 +399,11 @@ class SelectTool(ToolBase):
             self._reconnect_end = None
             self._report_reconnect_status("Reconnect mode: press S to replace the source end or T to replace the target end; Escape cancels.")
             return True
-        if self._reconnect_armed and key in (83, "S", "s"):
+        if getattr(self, "_reconnect_armed", False) and key in (83, "S", "s"):
             self._reconnect_end = "source"
             self._report_reconnect_status("Reconnect source end: move to a valid electrical endpoint and click to commit.")
             return True
-        if self._reconnect_armed and key in (84, "T", "t"):
+        if getattr(self, "_reconnect_armed", False) and key in (84, "T", "t"):
             self._reconnect_end = "target"
             self._report_reconnect_status("Reconnect target end: move to a valid electrical endpoint and click to commit.")
             return True
@@ -525,7 +525,7 @@ class SelectTool(ToolBase):
 
     def _update_draft_wire_reconnect_preview(self, event: Any) -> bool:
         hit = self._selected_draft_wire_hit
-        if hit is None or self._reconnect_end is None:
+        if hit is None or getattr(self, "_reconnect_end", None) is None:
             return False
         snap_result = self._reconnect_snap(event)
         if snap_result is None:
