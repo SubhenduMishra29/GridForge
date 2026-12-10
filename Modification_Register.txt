@@ -14738,3 +14738,21 @@ Verification:
   CI were not run.
 - This event-order regression is narrower than full GUI acceptance in #1676.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Detached transient topology provenance and delta tolerance
+Date: 2026-12-10
+Scope: PR #272 startup verification follow-up
+
+- The detached transient-study fixture now assigns project_id and activation
+  generation before rebuilding Core topology, then initializes the
+  Application RevisionService from the rebuilt topology revision. This keeps
+  the TopologySnapshot provenance aligned with the immutable StudyRequest.
+- Comparison delta assertion now uses numeric tolerance while preserving the
+  documented right-minus-left direction.
+
+Verification:
+- Updated startup workflow is pending. No production topology provenance
+  check or comparison calculation was weakened.
+======================================================================
