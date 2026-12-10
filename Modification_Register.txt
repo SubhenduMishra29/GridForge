@@ -14756,3 +14756,22 @@ Verification:
 - Updated startup workflow is pending. No production topology provenance
   check or comparison calculation was weakened.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Transient machine breaker path and DAE boundary evidence
+Date: 2026-12-10
+Scope: PR #272 startup verification follow-up
+
+- The detached Power Flow fixture now includes canonical Core Breaker CB1
+  between B1 and B2, and the dynamic-machine association persists the ordered
+  connection_path=("CB1",). Preparation validates the exact breaker identity,
+  terminal Bus attachments and path continuity; it does not infer a path.
+- Successful comparison discontinuities now carry a typed UNVERIFIED
+  AlgebraicNetworkSolution with the exact post-boundary time and topology
+  revision, satisfying the complete DAE boundary evidence contract.
+
+Verification:
+- Updated startup workflow is pending. No connection-path validation or
+  successful-discontinuity evidence requirement was weakened.
+======================================================================
