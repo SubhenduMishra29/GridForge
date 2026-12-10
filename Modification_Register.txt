@@ -15113,3 +15113,27 @@ Commits:
 Verification: targeted route geometry tests and application workflow pending.
 No issue is closed by this entry.
 ======================================================================
+
+======================================================================
+GridForge V2 — Versioned heterogeneous dynamic-component contract
+Date: 2026-12-10
+Branch: feature/versioned-dynamic-component-contract-2026-12-10
+Base: 218cfe7bba5c62289af259eebb45cd4dc0c44be7
+
+- Added a solver-neutral, versioned Core contract for heterogeneous
+  dynamic components, ordered state descriptors, immutable RK-stage
+  context, terminal-current/power outputs with explicit bases and sign
+  convention, and initialization residual evidence.
+- Added fail-closed validators for state/derivative dimensions, duplicate
+  terminal output identities, electrical bases, and equilibrium evidence.
+- Exported the contract from core.solver.dynamics.
+- Added focused contract tests including mixed two-state/four-state layouts,
+  immutable context, derivative dimensions, terminal identity, sign convention,
+  and equilibrium verification.
+- Existing ClassicalSynchronousMachine, MultiMachineSystem, DAESolver,
+  network solve stages, and transient initialization path are unchanged.
+- This is the contract foundation only; no heterogeneous model is registered
+  in the production DAE and no GPU/NPU capability is claimed.
+
+Verification: source and test files committed; execution/CI pending.
+======================================================================
