@@ -280,6 +280,55 @@ def validate_component_evaluation(
         raise DynamicComponentContractError("A component cannot publish a terminal output twice.")
 
 
+
+
+
+def resolve_component_terminal_outputs(
+    component_id: str,
+    outputs: Sequence[DynamicTerminalOutput],
+    bindings: Sequence[DynamicComponentTerminalBinding],
+) -> tuple[tuple[DynamicTerminalOutput, DynamicComponentTerminalBinding], ...]:
+    """Resolve outputs only through exact, captured Core terminal identities.
+
+    Legacy opaque labels are intentionally rejected here. The caller must
+    supply the detached Application bindings captured for the same component.
+    """
+    if not isinstance(component_id, str) or not component_id.strip():
+        raise DynamicComponentContractError("component_id is required for terminal binding.")
+    output_items = tuple(outputs)
+    binding_items = tuple(bindings)
+    if any(not isinstance(item, DynamicTerminalOutput) for item in output_items):
+        raise DynamicComponentContractError("Terminal outputs must use DynamicTerminalOutput.")
+    if any(not isinstance(item, DynamicComponentTerminalBinding) for item in binding_items):
+        raise DynamicComponentContractError("Terminal bindings must use DynamicComponentTerminalBinding.")
+    output_identities = [
+        item.terminal_identity.key
+        for item in output_items
+        if item.terminal_identity is not None
+    ]
+    if len(output_identities) != len(output_items):
+        raise DynamicComponentContractError(
+            "Legacy terminal_id labels cannot be resolved to Core terminal bindings."
+        )
+    if len(output_identities) != len(set(output_identities)):
+        raise DynamicComponentContractError("A component cannot publish a terminal output twice.")
+
+    resolved: list[tuple[DynamicTerminalOutput, DynamicComponentTerminalBinding]] = []
+    for output in output_items:
+        matches = tuple(
+            binding for binding in binding_items
+            if binding.component_id == component_id.strip()
+            and binding.terminal_identity == output.terminal_identity.key
+        )
+        if len(matches) != 1:
+            raise DynamicComponentContractError(
+                f"Component {component_id!r} terminal {output.terminal_identity.key!r} "
+                f"requires exactly one captured Core binding; found {len(matches)}."
+            )
+        resolved.append((output, matches[0]))
+    return tuple(resolved)
+
+
 def validate_initialization(
     component: DynamicComponent, result: DynamicInitializationResult
 ) -> None:
@@ -305,5 +354,6 @@ __all__ = [
     "DynamicInitializationResult",
     "DynamicComponent",
     "validate_component_evaluation",
+    "resolve_component_terminal_outputs",
     "validate_initialization",
 ]
