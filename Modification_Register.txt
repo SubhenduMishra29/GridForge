@@ -15611,5 +15611,26 @@ Correction:
 
 Verification:
 - GitHub source writes completed on the existing Madhuri PR branch.
-- GitHub Actions run 48511022644 is in progress (startup and draft commit-boundary jobs); targeted tests/full suite are pending.
+- GitHub Actions run 48511022644 completed: source integrity/syntax, application startup, runtime engineering workflow smoke, targeted startup regressions, relevant regressions, and DraftNetwork-to-Core commit-boundary tests passed; full suite: 95 failed, 1,960 passed, 32 skipped. Failures span existing SLD, persistence, protection, measurement, plugin-catalogue and UI-contract areas; exact baseline node identity was not established by this run.
 - PR #1694 remains Draft; root main was not edited or merged.
+
+
+======================================================================
+
+GridForge V2 — SLD wire contrast correction
+Date: 2026-12-10
+
+- Corrected the default engineering_connection, engineering_line and
+  engineering_cable stroke colours for the white SLD canvas.
+- Previous normal-state stroke contrast against white was approximately
+  2.01:1, 2.14:1 and 2.68:1 respectively. Those pale 2px routes were
+  difficult to distinguish and could appear missing at normal zoom.
+- New colours provide approximately 6.46:1, 6.27:1 and 6.82:1 contrast
+  against white while retaining separate neutral, line and cable hues.
+- This is a presentation-only correction; endpoint identity, topology,
+  routing and connection ownership are unchanged.
+- Commit: c1ecd1135a2aafecb3cc61acdd23aa0c7d375483.
+- Verification: pending visual GUI acceptance and focused rendering checks.
+  No issue closed.
+
+======================================================================
