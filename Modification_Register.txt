@@ -15081,3 +15081,35 @@ Commits:
 Verification: targeted and full-suite workflow verification pending. No issue
 is closed by this entry.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — SLD route geometry validation and canonicalization
+Date: 2026-12-10
+Source: selective compatible correction identified during PR #1528 audit
+
+Defect:
+- SLDRoute validated routing mode and coordinate finiteness, but an
+  orthogonal route could still persist diagonal intermediate segments.
+- Redundant forward-collinear bends were retained, producing unnecessary
+  route vertices and unstable route-edit geometry.
+
+Correction:
+- Orthogonal routes now reject diagonal intermediate segments at the
+  renderer-neutral SLD model boundary.
+- Forward-collinear intermediate bends are canonicalized away using a
+  scale-aware cross-product tolerance. Collinear reversals are retained so
+  engineer-authored detours are not silently changed.
+- Added tests for orthogonal validation, valid axis-aligned routes, redundant
+  bend removal across all routing modes, and reversal preservation.
+- Scope remains UI presentation geometry; no electrical endpoint or Core
+  connectivity semantics were changed.
+
+Commits:
+- 874f17079e2cccc3a7b701a6e5b55d2df2d1ac35
+- c04feabb45569e0287f3d8790acb87e335340bac
+- Register update follows.
+
+Verification: targeted route geometry tests and application workflow pending.
+No issue is closed by this entry.
+======================================================================
