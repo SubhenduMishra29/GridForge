@@ -14867,3 +14867,17 @@ Scope: PR #272 startup verification follow-up
 
 Verification: startup workflow re-run pending on this commit.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Cyclic metadata archived fixture provenance
+Date: 2026-12-10
+Scope: PR #272 startup verification follow-up
+
+- The cyclic-metadata archived result fixture now also supplies the required
+  draft provenance fields, allowing the test to reach and verify the intended
+  cyclic metadata rejection instead of failing during archived read-model
+  construction.
+
+Verification: startup workflow re-run pending on this commit.
+======================================================================
