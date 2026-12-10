@@ -17,7 +17,7 @@ from core.persistence.network_serializer import (
 )
 
 
-def _network_with_phase_domain_graph() -> tuple[Network, PhaseDomainConductorNode, PhaseDomainConductorNode, PhaseDomainConnection]:
+def _network_with_phase_domain_graph() -> tuple[Network, PhaseDomainConductorNode, PhaseDomainConductorNode, PhaseDomainConductorNode, PhaseDomainConnection]:
     network = Network()
     network.add_bus(Bus("BUS-1", name="11 kV Bus", nominal_voltage_kv=11.0))
 
@@ -33,6 +33,12 @@ def _network_with_phase_domain_graph() -> tuple[Network, PhaseDomainConductorNod
         ),
     )
     earth_node = PhaseDomainConductorNode(
+        node_id="node-earth-local",
+        kind=PhaseDomainNodeKind.EARTH_NODE,
+        conductor_role="EARTH",
+        source_reference="earthing-design:local-electrode-01",
+    )
+    earth_reference = PhaseDomainConductorNode(
         node_id="node-earth-reference",
         kind=PhaseDomainNodeKind.EARTH_REFERENCE,
         conductor_role="EARTH",
@@ -41,24 +47,25 @@ def _network_with_phase_domain_graph() -> tuple[Network, PhaseDomainConductorNod
     connection = PhaseDomainConnection(
         connection_id="segment-earth-return-01",
         kind=PhaseDomainConnectionKind.EARTH_RETURN,
-        from_node_id=bus_node.node_id,
-        to_node_id=earth_node.node_id,
+        from_node_id=earth_node.node_id,
+        to_node_id=earth_reference.node_id,
         impedance_ohm=0.012 + 0.034j,
         in_service=True,
         source_reference="earthing-design:earth-return-path-01",
     )
     network.add_phase_domain_node(bus_node)
     network.add_phase_domain_node(earth_node)
+    network.add_phase_domain_node(earth_reference)
     network.add_phase_domain_connection(connection)
-    return network, bus_node, earth_node, connection
+    return network, bus_node, earth_node, earth_reference, connection
 
 
 def test_phase_domain_nodes_and_segments_round_trip_with_canonical_provenance():
-    network, bus_node, earth_node, connection = _network_with_phase_domain_graph()
+    network, bus_node, earth_node, earth_reference, connection = _network_with_phase_domain_graph()
 
     restored = deserialize_network(serialize_network(network))
 
-    assert restored.phase_domain_nodes == (bus_node, earth_node)
+    assert restored.phase_domain_nodes == (bus_node, earth_node, earth_reference)
     assert restored.phase_domain_connections == (connection,)
     restored_bus_node = next(
         node for node in restored.phase_domain_nodes
