@@ -14713,3 +14713,27 @@ Verification:
   application startup, GUI, persistence and CI were not run.
 - Issue closure is not claimed by this integration candidate.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Simple Wire obstacle-aware routing on current main
+Date: 2026-12-10
+Source: selected SLD routing tranche reconciled from PR #1528
+
+- Retained current-main canonical endpoint identity, draft preflight and
+  command transaction paths; did not replace the newer Application lifecycle.
+- Added ConnectionRouter use to compute an orthogonal preview/commit path from
+  scene-space equipment bounds and existing rendered routes. Source and target
+  owners are excluded from obstacle bounds; unreadable existing routes fail
+  closed. Clearance scales with the active view transform.
+- Preview and committed automatic-route payload use the same computed path;
+  final click recomputes before dispatch. Route geometry remains presentation
+  metadata and does not create electrical topology or line/cable impedance.
+- Added focused route preview/payload regression tests.
+
+Verification:
+- Source reconciliation against current main; required ConnectionRouter,
+  PreviewLayer scene access and SLDConnectionItem route endpoint access exist.
+- Tests, imports, Qt runtime, GUI, obstacle/crossing acceptance and CI were not
+  run. PR #1528 and audit #79 remain open pending remaining SLD/workspace scope.
+======================================================================
