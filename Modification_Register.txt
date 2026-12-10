@@ -14793,3 +14793,17 @@ Verification:
 - Updated startup verification is pending. The authoritative frequency and
   topology-fingerprint requirements remain enforced.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Transient discontinuity floating-point tolerance
+Date: 2026-12-10
+Scope: PR #272 startup verification follow-up
+
+- Comparison assertions for pre-event and post-event discontinuity deltas now
+  use pytest.approx(0.1), consistent with floating-point subtraction.
+- Expected engineering delta and sign are unchanged; no production numerical
+  behavior or comparison tolerance was modified.
+
+Verification: startup workflow re-run pending on this commit.
+======================================================================
