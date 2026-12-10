@@ -15223,3 +15223,11 @@ Verification: targeted rerun pending. No issue is closed by this entry.
 - Correction: Added "ct" and "pt" entries to the immutable terminal-role contract while retaining the long-form aliases. No terminal vocabulary was renamed and no validation was weakened.
 - Commit: 6c592f3b8e671d233ad0b810b17f52489087b970
 - Verification: Pending targeted CT/PT endpoint, measurement-association, and startup regression rerun. Do not mark associated issues closed until verification is complete.
+
+
+[2026-12-10] PT/CVT insertion regression fixtures aligned with canonical Bus attachment identity
+- File: tests/application/test_electrical_insertion_contract.py
+- Defect in regression fixtures: two PT/CVT primary-mapping tests used legacy presentation-like values ("slot-A", "slot-B", "different-slot") as Core Bus attachment identities. Core EndpointReference and TopologyEndpointReference require canonical non-negative "attachment-N" identities; the test data never represented a valid Core endpoint and failed before exercising the intended exact-attachment behavior.
+- Correction: Replaced the fixture values with distinct canonical attachment identities while preserving the wrong-attachment rejection case. Corrected the shunt-service test Network stub to raise KeyError for an absent equipment identity during the pre-creation lookup, then return the created equipment after the creation command. This matches the production Network lookup contract; no production validation was relaxed.
+- Commit: 0867a63115d978f3693b6e27168d1d6f194b4250
+- Verification: Pending targeted rerun of tests/application/test_electrical_insertion_contract.py. No issue closure claimed.
