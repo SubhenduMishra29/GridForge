@@ -15397,3 +15397,27 @@ Issue: #1433
 - Next work must add heterogeneous DAE state/derivative dispatch without
   weakening the RK4 intermediate-stage algebraic re-solve boundary.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Contract-backed heterogeneous MultiMachine DAE state/derivative assembly
+Date: 2026-12-10
+Issue: #1433
+
+- Extended MultiMachineSystem with additive versioned component registration
+  alongside the unchanged classical machine API and deterministic state slices.
+- Global state order is classical machine registration order followed by
+  contract components in explicit registration order.
+- Component initialization requires exact context identities and verified
+  equilibrium evidence; missing/extra contexts and dimension errors fail closed.
+- DAESolver obtains a fresh immutable component stage context after each
+  algebraic network solve and passes the exact RK stage state/time/voltages
+  into component derivative evaluation.
+- Added mixed 2-state/4-state tests for packing, initialization, derivative
+  assembly, missing-context rejection and all four RK4 stage re-solves plus
+  the accepted endpoint algebraic evaluation.
+- The detached production TransientNetworkSolver remains classical
+  Norton-source-only; this change does not claim heterogeneous production
+  network-current injection or end-to-end transient-study dispatch.
+- Targeted tests and CI pending; no issue closure claimed.
+======================================================================

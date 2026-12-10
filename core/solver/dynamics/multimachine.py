@@ -64,6 +64,11 @@ from .machine_models import (
     MachineElectricalOutput,
     MachineModelError,
 )
+from .component_contract import (
+    DynamicComponent, DynamicComponentContractError, DynamicComponentEvaluation,
+    DynamicStageContext, validate_initialization,
+)
+from .component_state_layout import DynamicComponentStateLayout
 
 
 # ======================================================================
@@ -172,9 +177,9 @@ class MultiMachineSystem:
 
     def __init__(
         self,
-        machines: Iterable[
-            ClassicalSynchronousMachine
-        ] | None = None,
+        machines: Iterable[ClassicalSynchronousMachine] | None = None,
+        *,
+        components: Iterable[DynamicComponent] | None = None,
     ) -> None:
 
         self._machines: list[
@@ -187,14 +192,18 @@ class MultiMachineSystem:
         ] = {}
 
         self._state_size = 0
+        self._machine_state_size = 0
+        self._components: list[DynamicComponent] = []
+        self._component_layout: DynamicComponentStateLayout | None = None
 
         if machines is not None:
 
             for machine in machines:
 
-                self.add_machine(
-                    machine
-                )
+                self.add_machine(machine)
+        if components is not None:
+            for component in components:
+                self.add_component(component)
 
     # ==================================================================
     # MACHINE REGISTRATION
@@ -224,7 +233,7 @@ class MultiMachineSystem:
             machine.machine_id
         )
 
-        if machine_id in self._entries:
+        if machine_id in self._entries or any(item.identity.component_id == machine_id for item in self._components):
 
             raise DuplicateMachineError(
                 f"Machine '{machine_id}' "
@@ -279,6 +288,23 @@ class MultiMachineSystem:
 
         self._state_size += state_size
 
+    def add_component(self, component: DynamicComponent) -> None:
+        """Register a versioned component with deterministic state ordering."""
+        if not isinstance(component, DynamicComponent):
+            raise MultiMachineError("component must implement the versioned DynamicComponent contract.")
+        component_id = str(component.identity.component_id)
+        registered_ids = {str(item.machine_id) for item in self._machines}
+        registered_ids.update(item.identity.component_id for item in self._components)
+        if not component_id.strip() or component_id in registered_ids:
+            raise DuplicateMachineError(f"Dynamic component identity is empty or already registered: {component_id!r}.")
+        try:
+            layout = DynamicComponentStateLayout((*self._components, component))
+        except DynamicComponentContractError as exc:
+            raise StateLayoutError(str(exc)) from exc
+        self._components.append(component)
+        self._component_layout = layout
+        self._state_size = self._machine_state_size + layout.total_state_size
+
     def remove_machine(
         self,
         machine_id: str,
@@ -325,6 +351,18 @@ class MultiMachineSystem:
         return tuple(
             self._machines
         )
+
+    @property
+    def components(self) -> tuple[DynamicComponent, ...]:
+        return tuple(self._components)
+
+    @property
+    def component_count(self) -> int:
+        return len(self._components)
+
+    @property
+    def component_state_layout(self) -> DynamicComponentStateLayout | None:
+        return self._component_layout
 
     @property
     def machine_count(
@@ -404,10 +442,8 @@ class MultiMachineSystem:
 
     def pack_states(
         self,
-        machine_states: Mapping[
-            str,
-            np.ndarray,
-        ],
+        machine_states: Mapping[str, np.ndarray],
+        component_states: Mapping[str, Sequence[float]] | None = None,
     ) -> np.ndarray:
         """
         Pack machine-local states into one global vector.
@@ -474,7 +510,47 @@ class MultiMachineSystem:
                 state_slice.stop
             ] = local_state
 
+        if self._components:
+            if component_states is None:
+                raise StateLayoutError("Contract-backed components require explicit equilibrium-validated component_states.")
+            try:
+                x[self._machine_state_size:] = np.asarray(self._component_layout.pack_states(component_states), dtype=float)
+            except DynamicComponentContractError as exc:
+                raise StateLayoutError(str(exc)) from exc
+        elif component_states is not None:
+            raise StateLayoutError("component_states were supplied but no components are registered.")
         return x
+
+    def unpack_component_states(self, state: np.ndarray) -> Mapping[str, tuple[float, ...]]:
+        x = self.validate_global_state(state)
+        if self._component_layout is None:
+            return {}
+        try:
+            return self._component_layout.unpack_states(x[self._machine_state_size:])
+        except DynamicComponentContractError as exc:
+            raise StateLayoutError(str(exc)) from exc
+
+    def initialize_components(self, contexts: Mapping[str, DynamicStageContext]) -> Mapping[str, tuple[float, ...]]:
+        if self._component_layout is None:
+            if contexts:
+                raise StateLayoutError("Initialization contexts supplied without registered components.")
+            return {}
+        expected = set(self._component_layout.component_ids)
+        if set(contexts) != expected:
+            raise StateLayoutError(f"Component initialization contexts must match exactly; missing={sorted(expected-set(contexts))}, extra={sorted(set(contexts)-expected)}.")
+        states = {}
+        for component in self._components:
+            component_id = component.identity.component_id
+            context = contexts[component_id]
+            if not isinstance(context, DynamicStageContext):
+                raise StateLayoutError(f"Invalid initialization context for {component_id}.")
+            try:
+                result = component.initialize(context)
+                validate_initialization(component, result)
+            except (DynamicComponentContractError, ValueError, TypeError) as exc:
+                raise StateLayoutError(f"Component {component_id} initialization rejected: {exc}") from exc
+            states[component_id] = tuple(result.state)
+        return states
 
     def unpack_states(
         self,
@@ -742,6 +818,7 @@ class MultiMachineSystem:
         ],
         *,
         machine_connection_states: Mapping[str, bool] | None = None,
+        component_contexts: Mapping[str, DynamicStageContext] | None = None,
         time: float = 0.0,
     ) -> np.ndarray:
         """
@@ -830,6 +907,33 @@ class MultiMachineSystem:
                 state_slice.start:
                 state_slice.stop
             ] = local_derivative
+
+        if self._components:
+            expected = set(self._component_layout.component_ids)
+            supplied = set(component_contexts or {})
+            if supplied != expected:
+                raise MultiMachineError(f"Component stage contexts must match exactly; missing={sorted(expected-supplied)}, extra={sorted(supplied-expected)}.")
+            component_state = x[self._machine_state_size:]
+            local_states = self._component_layout.unpack_states(component_state)
+            evaluations = {}
+            for component in self._components:
+                component_id = component.identity.component_id
+                context = component_contexts[component_id]
+                if not isinstance(context, DynamicStageContext):
+                    raise MultiMachineError(f"Invalid stage context for component {component_id}.")
+                try:
+                    evaluation = component.evaluate(context, local_states[component_id])
+                    if not isinstance(evaluation, DynamicComponentEvaluation):
+                        raise DynamicComponentContractError("evaluate() returned an invalid evaluation type.")
+                    evaluations[component_id] = evaluation
+                except (DynamicComponentContractError, ValueError, TypeError) as exc:
+                    raise MultiMachineError(f"Component {component_id} evaluation rejected: {exc}") from exc
+            try:
+                derivative[self._machine_state_size:] = np.asarray(self._component_layout.assemble_derivatives(component_state, evaluations), dtype=float)
+            except DynamicComponentContractError as exc:
+                raise MultiMachineError(f"Component derivative assembly rejected: {exc}") from exc
+        elif component_contexts:
+            raise MultiMachineError("Component contexts supplied without registered components.")
 
         if not np.all(
             np.isfinite(
@@ -935,7 +1039,8 @@ class MultiMachineSystem:
 
             offset += state_size
 
-        self._state_size = offset
+        self._machine_state_size = offset
+        self._state_size = offset + (0 if self._component_layout is None else self._component_layout.total_state_size)
 
 
 # ======================================================================
