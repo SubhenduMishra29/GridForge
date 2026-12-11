@@ -60,6 +60,8 @@ jobs:
           tests/core/persistence/test_project_persistence_sld.py
           tests/core/application/test_project_lifecycle_r3.py
           tests/ui/sld/test_project_dirty_authority_r3.py
+          tests/ui/editors/test_sld_editor_layout.py
+          tests/ui/editors/test_tool_shelf_search.py
           tests/application/test_transient_stability_execution.py
           tests/application/test_transient_stability_registration.py
           tests/analysis/test_dynamic_initial_state_preparation.py
