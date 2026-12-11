@@ -16044,3 +16044,24 @@ Date: 2026-12-11
   acceptance and CI have not been run. PR #1696 remains Draft; no issue closed.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — PT/CVT Application-to-SLD projection transaction regression
+Date: 2026-12-11
+
+- Added a focused Application lifecycle regression in
+  tests/application/test_sld_command_lifecycle.py.
+- Success case verifies one projection-owned PT symbol and two primary lead
+  projections. Both leads retain their distinct Core connection IDs, correct
+  Bus-to-instrument endpoint node associations, and the default SLD layer.
+- Failure case injects a failure before the second lead projection is created.
+  The real SLDService registers inverses in the shared Transaction; rollback
+  must remove the first lead and instrument symbol and leave no partial SLD
+  projection.
+- Verification boundary: updated source and register fetched back from GitHub.
+  Tests have NOT been executed; no CI, save/reopen, undo/redo, or live Qt GUI
+  acceptance. PR #1696 remains Draft; no issue closed.
+
+======================================================================
