@@ -2895,31 +2895,27 @@ class PropertiesPanelWidget(QWidget):
             intent = self._engineering_editor.intent_from_projection(target, changes)
             result = self._engineering_editor.submit(intent)
         except ApplicationError as exc:
-            self._present_application_error(exc)
-            # Rebuild from the panel's current projection, not the target
-            # captured before submission: selection may have changed while the
-            # Application command was being handled.
+            # Projection rendering resets transient feedback, so render first
+            # and then restore the authoritative diagnostic and safe retry input.
             self._render_projection(self.logical_panel.target)
+            self._present_application_error(exc)
             self._restore_rejected_parameter_values(target, changes)
             return
         except (RuntimeError, TypeError, ValueError) as exc:
+            self._render_projection(self.logical_panel.target)
             if self._validation_label is not None:
                 self._validation_label.setText(f"Engineering update rejected: {exc}")
                 self._validation_label.setProperty("role", "validationError")
-            # Rebuild from the panel's current projection, not the target
-            # captured before submission: selection may have changed while the
-            # Application command was being handled.
-            self._render_projection(self.logical_panel.target)
+            self._restore_rejected_parameter_values(target, changes)
             return
 
         if not getattr(result, "success", False):
             message = getattr(result, "message", None) or "Engineering update was rejected."
+            # Failed commands must not be presented as successful mutations.
+            self._render_projection(self.logical_panel.target)
             if self._validation_label is not None:
                 self._validation_label.setText(f"Engineering update rejected: {message}")
-            # The command failed, so DraftChanged is not authoritative evidence
-            # of a mutation. Restore the currently selected projection; never
-            # resurrect a previous target after a selection transition.
-            self._render_projection(self.logical_panel.target)
+                self._validation_label.setProperty("role", "validationError")
             self._restore_rejected_parameter_values(target, changes)
             return
 
