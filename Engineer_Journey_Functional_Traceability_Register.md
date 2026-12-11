@@ -94,3 +94,5 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - The Properties Inspector renders association integrity diagnostics instead of relying on an apparently populated binding row.
 - Added regression coverage for valid associations, missing channels and cross-wired channel sources.
 - Status: code and regression authored; execution and Qt visual acceptance remain pending. No CI run and no issue closed.
+
+- Additional Relay regression: a binding to a removed/non-configured protection function is classified as `missing_protection_function`; unavailable read registries are distinguished from confirmed missing records.
