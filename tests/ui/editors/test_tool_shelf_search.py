@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from ui.core.qt import QLabel
 from ui.editors.common.tool_shelf import ToolShelf
 from ui.tools.tool_definition import ToolDefinition
 
@@ -39,8 +40,9 @@ def test_tool_shelf_search_filters_canonical_definitions_and_restores_matches(qa
 
     shelf._search_edit.setText("no such equipment")
     assert not shelf._buttons
-    assert shelf._content_widget.findChild(type(shelf._search_edit), "GridForgeToolShelfSearch") is None
-    assert shelf._content_widget.findChild(__import__("ui.core.qt", fromlist=["QLabel"]).QLabel, "GridForgeToolShelfEmpty") is not None
+    empty_state = shelf._content_widget.findChild(QLabel, "GridForgeToolShelfEmpty")
+    assert empty_state is not None
+    assert not empty_state.isHidden()
 
     shelf._search_edit.clear()
     assert set(shelf._buttons) == {"breaker", "power_cable", "current_transformer"}
