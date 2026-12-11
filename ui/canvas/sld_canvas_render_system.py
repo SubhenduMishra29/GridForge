@@ -14,7 +14,7 @@ from time import perf_counter
 from types import SimpleNamespace
 from typing import Any, Callable
 
-from ui.core.qt import QGraphicsScene, QPointF, QGraphicsItem, QGraphicsRectItem, QGraphicsTextItem, QGraphicsLineItem, QGraphicsEllipseItem, QPen, QBrush, QColor, Qt
+from ui.core.qt import QGraphicsScene, QPointF, QGraphicsItem, QGraphicsRectItem, QGraphicsTextItem, QGraphicsLineItem, QGraphicsEllipseItem, QGraphicsPathItem, QPen, QBrush, QColor, Qt
 from ui.connections.connection_router import ConnectionRouter
 from ui.sld.sld_endpoint_resolver import SLDEndpointResolver
 from ui.sld.sld_model import SLDEndpoint, SLDEndpointKind
@@ -205,6 +205,7 @@ class SLDCanvasRenderSystem:
         self._instrumentation_connection_metadata: dict[str, tuple[str, frozenset[str], frozenset[str]]] = {}
         self._connection_label_signal_ids: dict[str, tuple[str, ...]] = {}
         self._highlighted_instrumentation_ids: set[str] = set()
+        self._instrumentation_highlight_overlays: dict[int, Any] = {}
         self._signal_provenance_provider: Callable[[], dict[str, tuple[dict[str, Any], ...]]] | None = None
         self._provenance_navigation_callback: Callable[[dict[str, Any]], Any] | None = None
         self._provenance_items: dict[str, tuple[Any, ...]] = {}
@@ -545,8 +546,36 @@ class SLDCanvasRenderSystem:
             if labels:
                 self._provenance_items[connection_id] = tuple(labels)
 
+    @staticmethod
+    def _create_opacity_independent_highlight_overlay(item: Any) -> QGraphicsPathItem:
+        """Create a non-interactive route highlight that is not dimmed by its layer."""
+        path_getter = getattr(item, "path", None)
+        pen_getter = getattr(item, "pen", None)
+        if not callable(path_getter) or not callable(pen_getter):
+            raise TypeError("Instrumentation highlight requires a path-based graphics item.")
+        overlay = QGraphicsPathItem(path_getter(), item)
+        overlay.setPen(QPen(pen_getter()))
+        overlay.setBrush(Qt.BrushStyle.NoBrush)
+        overlay.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
+        overlay.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, False)
+        overlay.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, False)
+        overlay.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresParentOpacity, True)
+        overlay.setZValue(1.0)
+        return overlay
+
     def clear_instrumentation_highlight(self) -> None:
         """Remove only the transient highlight applied to projected physical routes."""
+        for overlay in tuple(self._instrumentation_highlight_overlays.values()):
+            try:
+                parent = overlay.parentItem()
+                if parent is not None:
+                    overlay.setParentItem(None)
+                scene = overlay.scene()
+                if scene is not None:
+                    scene.removeItem(overlay)
+            except (RuntimeError, ReferenceError):
+                _LOGGER.debug("A stale SLD instrumentation highlight overlay was already destroyed.")
+        self._instrumentation_highlight_overlays.clear()
         for item_id in tuple(self._highlighted_instrumentation_ids):
             for item in self._items.get(item_id, ()):
                 setter = getattr(item, "set_visual_state", None)
@@ -627,8 +656,10 @@ class SLDCanvasRenderSystem:
                 try:
                     setter(VisualState.SELECTED)
                     rect = item.sceneBoundingRect()
+                    overlay = self._create_opacity_independent_highlight_overlay(item)
                 except (AttributeError, RuntimeError, TypeError, ValueError):
                     continue
+                self._instrumentation_highlight_overlays[id(item)] = overlay
                 self._highlighted_instrumentation_ids.add(connection_id)
                 bounds = rect if bounds is None else bounds.united(rect)
                 visible_match = True
