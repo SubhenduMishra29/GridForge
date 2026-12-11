@@ -2184,7 +2184,7 @@ class PropertiesPanelWidget(QWidget):
                 continue
             self._form_layout.addRow(QLabel(section_label, self), QLabel("", self))
             for record in records:
-                if isinstance(record, dict):
+                if isinstance(record, Mapping):
                     detail = " · ".join(
                         f"{key}: {value}"
                         for key, value in record.items()
