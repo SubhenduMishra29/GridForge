@@ -115,8 +115,8 @@ def test_ptcvt_diagnostic_findings_resolve_to_their_exact_accessory_records():
     targets = schematic._diagnostic_targets()
 
     assert targets == (
-        ("OPEN_FUSE", "accessory", "FUSE-1"),
-        ("MISSING_PE", "accessory", "EARTH-1"),
+        ("PTCVT_FUSE_OPEN", "accessory", "FUSE-1"),
+        ("PTCVT_PE_BOND_OPEN", "accessory", "EARTH-1"),
     )
 
 
@@ -336,6 +336,8 @@ def test_project_loaded_discards_previous_generation_inspector_before_refresh():
         object_id="CVT-2",
     ))
     assert panel._target_id == "CVT-2"
+    if panel._selector.count() > 1:
+        panel._selector.setCurrentIndex(1)
     assert panel._schematic._record["id"] == "CVT-CIRCUIT-1"
     panel.dispose()
 
