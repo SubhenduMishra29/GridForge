@@ -15869,3 +15869,27 @@ Date: 2026-12-11
 - PR remains Draft. No tests, Qt GUI acceptance or CI are claimed as run.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — Verify contextual Inspector read-model refresh
+Date: 2026-12-11
+
+- Added a SelectionProjectionCoordinator regression using an Application
+  ElementReadModel with authoritative engineering parameter metadata,
+  connectivity references and terminal inventory.
+- The test verifies that selecting the Core equipment identity projects its
+  editable nominal-voltage parameter and connectivity references to the
+  Inspector projection without creating UI-owned engineering values.
+- It then publishes ElementUpdated after changing the Application read model
+  and asserts that the selected Inspector projection refreshes to the new
+  voltage and connectivity references.
+- This verifies the selection/read-model boundary only; actual Qt form
+  rendering, parameter command submission, validation feedback, and terminal/
+  measurement/protection association presentation still require separate
+  acceptance.
+- Test authored and source fetched back only. Test execution, Qt runtime,
+  visual acceptance and CI have not been run.
+
+======================================================================
