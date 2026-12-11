@@ -148,3 +148,98 @@ def test_rejected_apply_does_not_restore_values_after_selection_change():
     )
 
     assert text_control.value == "committed"
+
+
+class _FieldControl:
+    def __init__(self) -> None:
+        self.properties = {}
+        self.tooltip = ""
+        self.focused = False
+
+    def setProperty(self, key, value) -> None:
+        self.properties[key] = value
+
+    def setToolTip(self, value) -> None:
+        self.tooltip = value
+
+    def setFocus(self) -> None:
+        self.focused = True
+
+
+def test_application_error_associates_explicit_parameter_identity():
+    from core.application.errors import ValidationError
+    from ui.projection.projection_state import EngineeringParameterState
+
+    target = SimpleNamespace(object_id="breaker-17")
+    field = _FieldControl()
+    panel = SimpleNamespace(
+        logical_panel=SimpleNamespace(target=target),
+        _parameter_states={"rated_voltage_kv": EngineeringParameterState(
+            parameter_id="rated_voltage_kv", value=11.0, datatype="float",
+            editable=True, inspectable=True,
+        )},
+        _parameter_controls={"rated_voltage_kv": field},
+        _validation_label=_Label(),
+    )
+    error = ValidationError(
+        "RATED_VOLTAGE_OUT_OF_RANGE", "Rated voltage exceeds equipment limits.",
+        details={"equipment_id": "breaker-17", "parameter_id": "rated_voltage_kv"},
+    )
+
+    PropertiesPanelWidget._present_application_error(panel, error, submitted_target=target)
+
+    assert field.properties["role"] == "validationError"
+    assert "Rated voltage exceeds equipment limits." in field.tooltip
+    assert field.focused is True
+
+
+def test_application_error_does_not_associate_field_after_selection_change():
+    from core.application.errors import ValidationError
+    from ui.projection.projection_state import EngineeringParameterState
+
+    field = _FieldControl()
+    submitted_target = SimpleNamespace(object_id="breaker-17")
+    panel = SimpleNamespace(
+        logical_panel=SimpleNamespace(target=SimpleNamespace(object_id="bus-4")),
+        _parameter_states={"rated_voltage_kv": EngineeringParameterState(
+            parameter_id="rated_voltage_kv", value=11.0, datatype="float",
+            editable=True, inspectable=True,
+        )},
+        _parameter_controls={"rated_voltage_kv": field},
+        _validation_label=_Label(),
+    )
+    error = ValidationError(
+        "RATED_VOLTAGE_OUT_OF_RANGE", "Rated voltage exceeds equipment limits.",
+        details={"equipment_id": "breaker-17", "parameter_id": "rated_voltage_kv"},
+    )
+
+    PropertiesPanelWidget._present_application_error(panel, error, submitted_target=submitted_target)
+
+    assert field.properties == {}
+    assert field.focused is False
+
+
+def test_application_error_does_not_highlight_derived_parameter():
+    from core.application.errors import ValidationError
+    from ui.projection.projection_state import EngineeringParameterState
+
+    target = SimpleNamespace(object_id="breaker-17")
+    field = _FieldControl()
+    panel = SimpleNamespace(
+        logical_panel=SimpleNamespace(target=target),
+        _parameter_states={"calculated_impedance": EngineeringParameterState(
+            parameter_id="calculated_impedance", value=0.12, datatype="float",
+            editable=True, derived=True, inspectable=True,
+        )},
+        _parameter_controls={"calculated_impedance": field},
+        _validation_label=_Label(),
+    )
+    error = ValidationError(
+        "INVALID_IMPEDANCE", "Calculated impedance is invalid.",
+        details={"equipment_id": "breaker-17", "parameter_id": "calculated_impedance"},
+    )
+
+    PropertiesPanelWidget._present_application_error(panel, error, submitted_target=target)
+
+    assert field.properties == {}
+    assert field.focused is False
