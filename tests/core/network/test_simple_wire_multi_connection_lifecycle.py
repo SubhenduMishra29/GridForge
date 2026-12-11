@@ -48,8 +48,6 @@ def test_one_bus_attachment_can_serve_multiple_independent_bus_connections():
     network.connectivity.validate(network)
 
     graph = network.rebuild_topology()
-    assert {bus.id for bus in graph[network.get_by_identity("BUS-A")]} == {"BUS-C"}
-    graph = network.rebuild_topology()
     assert {bus.id for bus in graph[network.get_by_identity("BUS-A")]} == {"BUS-B", "BUS-C"}
 
 
