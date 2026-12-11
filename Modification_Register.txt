@@ -16804,3 +16804,21 @@ Date: 2026-12-11
   verification or GUI acceptance performed.
 
 ======================================================================
+
+======================================================================
+
+[2026-12-11] Inspector authoritative terminal connectivity projection
+
+- Terminal Inspector status now uses the Application ElementReadModel's
+  terminal_connectivity records, rather than inferring connected state from
+  the presence of a terminal endpoint identifier alone.
+- Projects the connected endpoint identities for the selected terminal role,
+  distinguishes connected, unconnected and unavailable connectivity data,
+  and presents that distinction in Inspector labels and attributes.
+- Tightened protection association matching to include canonical endpoint
+  equipment type in addition to equipment ID and terminal role.
+- Read-only projection only; no Core topology or connectivity mutation.
+- Code-only implementation. No tests, CI, workflow changes, runtime
+  verification or GUI acceptance performed.
+
+======================================================================
