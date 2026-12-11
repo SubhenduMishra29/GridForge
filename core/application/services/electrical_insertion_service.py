@@ -448,6 +448,7 @@ class ElectricalInsertionService:
         # not a UI terminal-name guess.
         input_role, output_role = terminal_mapping
         equipment_type_enum = {
+            "current_transformer": EquipmentType.CT,
             "potential_transformer": EquipmentType.PT,
             "cvt": EquipmentType.CVT,
         }.get(equipment_type)
