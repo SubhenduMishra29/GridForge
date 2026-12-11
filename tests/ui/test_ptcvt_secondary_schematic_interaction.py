@@ -92,8 +92,25 @@ def test_ptcvt_diagnostic_findings_resolve_to_their_exact_accessory_records():
         panel_wires=(),
         connection_hops=(),
         terminal_accessories=(),
+        voltage_transformer_secondary_diagnostics=(
+            SimpleNamespace(
+                circuit_id="CVT-CIRCUIT-1",
+                status="INVALID",
+                findings=(
+                    SimpleNamespace(
+                        code="PTCVT_FUSE_OPEN",
+                        target_kind="accessory",
+                        target_id="FUSE-1",
+                    ),
+                    SimpleNamespace(
+                        code="PTCVT_PE_BOND_OPEN",
+                        target_kind="accessory",
+                        target_id="EARTH-1",
+                    ),
+                ),
+            ),
+        ),
     )
-    schematic._diagnostic_summary = lambda: ("OPEN_FUSE", "OPEN_FUSE, MISSING_PE")
 
     targets = schematic._diagnostic_targets()
 
