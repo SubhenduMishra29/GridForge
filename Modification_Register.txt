@@ -16844,3 +16844,28 @@ Date: 2026-12-11
   from endpoint IDs alone.
 - Read-only Application projection. No Core connectivity mutation,
   persistence changes, tests, CI, workflow edits or runtime/GUI verification.
+
+
+======================================================================
+
+[2026-12-11] Inspector connection relationship integrity and stale peer diagnostics
+
+- Validated each Simple Wire peer against the same authoritative
+  NetworkReadModel snapshot used for the selected terminal projection.
+- Terminal peers now require a live equipment identity, matching canonical
+  equipment family and exactly one matching terminal role in the peer
+  equipment's terminal inventory. Missing equipment, missing/ambiguous
+  terminal roles and equipment-family mismatches remain visible as explicit
+  relationship integrity states rather than being silently omitted.
+- Bus peers require a live Bus owner and a non-empty attachment identity;
+  junction peers retain and validate their junction identity. Unsupported or
+  incomplete endpoint shapes are surfaced as unresolved relationship states.
+- Preserved connection ID, connection kind and both endpoint references for
+  invalid relationships. Connected-equipment inventory contains only resolved
+  peers and retains the originating connection identity.
+- Added per-connection integrity diagnostics to Inspector attributes and labels.
+  Existing SimpleWireConnectionCreated/Removed and network refresh events
+  re-project the selected terminal from the current Application snapshot, so
+  removed links disappear and stale peer identities are reported.
+- Read-only UI projection; no Core/Application topology mutation or persistence
+  changes. No tests, CI, workflow edits, runtime or GUI verification performed.
