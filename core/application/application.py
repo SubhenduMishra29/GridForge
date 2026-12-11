@@ -6068,9 +6068,23 @@ class Application:
             and payload.get("presentation_x") is not None
             and payload.get("presentation_y") is not None
         )
+        sld_connection_commands = {
+            "connectivity.create_simple_wire",
+            "connectivity.remove_simple_wire",
+            "model.create_line",
+            "model.create_cable",
+            "model.delete_line",
+            "model.delete_cable",
+        }
+        has_sld_connection_projection = (
+            command_type in sld_connection_commands
+            and self._sld_service is not None
+            and self._sld_service.is_bound
+        )
         is_document_command = not is_project_core_commit and (
             isinstance(command_document_id, str) and bool(command_document_id.strip())
             or command_type.startswith(("sld.", "draft.", "electrical_insertion."))
+            or has_sld_connection_projection
             or has_sld_presentation_geometry
             or (
                 command is None and isinstance(active_document_id, str) and bool(active_document_id.strip())
