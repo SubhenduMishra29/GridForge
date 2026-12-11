@@ -43,12 +43,18 @@ class ToolShelf(QWidget):
         self._definitions: dict[str, ToolDefinition] = {}
         self._buttons: dict[str, QToolButton] = {}
         self.setObjectName("GridForgeToolShelf")
-        self.setMinimumWidth(44 if self._compact_mode else 132)
+        # The search control must remain usable even when tool buttons are
+        # rendered in compact icon-only mode. Keep the shelf wide enough for
+        # a visible search affordance; compact mode applies to tool buttons,
+        # not to the engineering command/equipment search field.
+        self.setMinimumWidth(132)
         # Search filters the canonical definitions only; it never creates or
         # owns tool identities and never bypasses UIActionRouter activation.
         self._search_edit = QLineEdit(self)
         self._search_edit.setObjectName("GridForgeToolShelfSearch")
-        self._search_edit.setPlaceholderText("Search symbols and tools")
+        self._search_edit.setPlaceholderText("Search tools and symbols")
+        self._search_edit.setMinimumWidth(112)
+        self._search_edit.setToolTip("Filter the canonical engineering tools and electrical symbols.")
         self._search_edit.setAccessibleName("Search electrical symbols and engineering tools")
         self._search_edit.setClearButtonEnabled(True)
         self._search_edit.textChanged.connect(self._rebuild)
@@ -256,7 +262,9 @@ class ToolShelf(QWidget):
         if self._compact_mode == compact:
             return
         self._compact_mode = compact
-        self.setMinimumWidth(44 if compact else 132)
+        # Compact mode changes button presentation only. The search field
+        # remains fully visible and usable in the narrowest supported shelf.
+        self.setMinimumWidth(132)
         self._rebuild()
 
     def set_active_tool(self, tool_id: str | None) -> None:
