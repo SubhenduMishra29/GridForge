@@ -16480,3 +16480,38 @@ Date: 2026-12-11
   _project_lifecycle authority rather than assigning a read-only property.
 - Tests NOT executed. No Qt runtime, GUI acceptance or CI performed.
   PR #1696 remains Draft; no issue closed.
+
+
+======================================================================
+
+GridForge V2 — PT/CVT diagnostic authority moved to Core/Application
+Date: 2026-12-11
+
+- Added immutable Core finding and PT/CVT diagnostic result records.
+- Core inventory evaluates one active physical hop per carrier terminal-path
+  segment and emits stable missing/ambiguous/inactive-hop findings. It also
+  reports declared isolation, open fuse and open PE states.
+- Application instrumentation read model now carries the Core findings with
+  project ID and activation generation. Application wiring mutations reject
+  ERROR-level hop and PE findings.
+- PT/CVT Inspector no longer independently classifies physical route,
+  accessory or continuity validity. It displays Core status/findings and
+  navigates using exact Core target identities. Route traces are presentation
+  only. The UI no longer pre-rejects route save using its own continuity code.
+- Added six Core diagnostic tests and four Inspector projection tests.
+- Tests NOT executed. No Qt runtime, GUI acceptance or CI performed.
+  PR #1696 remains Draft; no issue closed.
+
+======================================================================
+
+GridForge V2 — Project activation target isolation and transition test fixture
+Date: 2026-12-11
+
+- PT/CVT Inspector clears the previous project target on ProjectLoaded and
+  waits for a new canonical SelectionProjection before showing a target.
+  Reused equipment ID strings across projects do not preserve old selection.
+- Corrected transition-failure test fixture to set Application's existing
+  _project_lifecycle backing authority.
+- Regression authored for project switch with reused equipment identity.
+- Tests NOT executed. No Qt runtime, GUI acceptance or CI performed.
+
