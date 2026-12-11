@@ -560,54 +560,82 @@ class SLDService:
         return command.command_type in self.COMMAND_TYPES
 
     def _preflight_layer_locks(self, command: Command) -> None:
-        """Reject mutations that would alter content on a locked SLD layer."""
+        """Reject locked-layer mutations with structured, target-specific diagnostics."""
         document = self.document
         locked_ids = {layer.layer_id for layer in document.layers if layer.locked}
         if not locked_ids:
             return
-        p = command.payload
+        payload = command.payload
         node_ids: set[str] = set()
         connection_ids: set[str] = set()
         if command.command_type == "sld.set_node_position":
-            node_ids.add(str(p["node_id"]))
+            node_ids.add(str(payload["node_id"]))
         elif command.command_type == "sld.set_node_positions":
-            node_ids.update(str(item["node_id"]) for item in p["positions"])
+            node_ids.update(str(item["node_id"]) for item in payload["positions"])
         elif command.command_type == "sld.set_node_transforms":
-            node_ids.update(str(item["node_id"]) for item in p["transforms"])
-        elif command.command_type in {"sld.set_node_presentation", "sld.set_node_properties", "sld.remove_node"}:
-            node_ids.add(str(p["node_id"]))
+            node_ids.update(str(item["node_id"]) for item in payload["transforms"])
+        elif command.command_type in {
+            "sld.set_node_presentation", "sld.set_node_properties", "sld.remove_node"
+        }:
+            node_ids.add(str(payload["node_id"]))
         elif command.command_type == "sld.delete_selection":
-            node_ids.update(str(value) for value in p["node_ids"])
-            connection_ids.update(str(value) for value in p["connection_ids"])
+            node_ids.update(str(value) for value in payload["node_ids"])
+            connection_ids.update(str(value) for value in payload["connection_ids"])
         elif command.command_type in {"sld.set_connection_route", "sld.remove_connection"}:
-            connection_ids.add(str(p["connection_id"]))
+            connection_ids.add(str(payload["connection_id"]))
 
         for node_id in node_ids:
             node = document.model.get_node(node_id)
-            if node.layer_id in locked_ids:
-                raise ExecutionError(code="SLD_LAYER_LOCKED", message="Cannot modify an object on locked SLD layer: " + node.layer_id, details={"layer_id": node.layer_id, "node_id": node_id, "command_type": command.command_type})
+            self._require_unlocked_layer(
+                node.layer_id, object_kind="SLD node", object_id=node_id
+            )
             if command.command_type in {"sld.remove_node", "sld.delete_selection"}:
                 for connection in document.model.connections:
                     if connection.source_node_id == node_id or connection.target_node_id == node_id:
-                        if connection.layer_id in locked_ids:
-                            raise ExecutionError(code="SLD_LAYER_LOCKED", message="Cannot remove a node connected by a wire on locked SLD layer: " + connection.layer_id, details={"layer_id": connection.layer_id, "node_id": node_id, "connection_id": connection.connection_id, "command_type": command.command_type})
+                        self._require_unlocked_layer(
+                            connection.layer_id,
+                            object_kind="SLD connection",
+                            object_id=connection.connection_id,
+                        )
                 for block in document.annotation_blocks:
-                    if block.node_id == node_id and block.layer_id in locked_ids:
-                        raise ExecutionError(code="SLD_LAYER_LOCKED", message="Cannot remove a node with an annotation on locked SLD layer: " + block.layer_id, details={"layer_id": block.layer_id, "node_id": node_id, "annotation_block_id": block.block_id, "command_type": command.command_type})
+                    if block.node_id == node_id:
+                        self._require_unlocked_layer(
+                            block.layer_id,
+                            object_kind="SLD annotation block",
+                            object_id=block.block_id,
+                        )
+
         for connection_id in connection_ids:
             connection = document.model.get_connection(connection_id)
-            if connection.layer_id in locked_ids:
-                raise ExecutionError(code="SLD_LAYER_LOCKED", message="Cannot modify an object on locked SLD layer: " + connection.layer_id, details={"layer_id": connection.layer_id, "connection_id": connection_id, "command_type": command.command_type})
+            self._require_unlocked_layer(
+                connection.layer_id,
+                object_kind="SLD connection",
+                object_id=connection_id,
+            )
 
         if command.command_type == "sld.set_annotation_blocks":
-            old = {block.block_id: block.to_dict() for block in document.annotation_blocks}
-            new = {str(item["block_id"]): dict(item) for item in p["annotation_blocks"]}
-            for block_id, previous in old.items():
-                if previous != new.get(block_id) and previous["layer_id"] in locked_ids:
-                    raise ExecutionError(code="SLD_LAYER_LOCKED", message="Cannot modify an annotation on locked SLD layer: " + previous["layer_id"], details={"layer_id": previous["layer_id"], "annotation_block_id": block_id, "command_type": command.command_type})
-            for item in new.values():
-                if item.get("layer_id", "default") in locked_ids and old.get(str(item["block_id"])) != item:
-                    raise ExecutionError(code="SLD_LAYER_LOCKED", message="Cannot add or modify an annotation on a locked SLD layer.", details={"layer_id": item.get("layer_id", "default"), "annotation_block_id": item.get("block_id"), "command_type": command.command_type})
+            previous = {
+                block.block_id: block.to_dict()
+                for block in document.annotation_blocks
+            }
+            updated = {
+                str(item["block_id"]): dict(item)
+                for item in payload["annotation_blocks"]
+            }
+            for block_id, old_record in previous.items():
+                if old_record != updated.get(block_id):
+                    self._require_unlocked_layer(
+                        old_record["layer_id"],
+                        object_kind="SLD annotation block",
+                        object_id=block_id,
+                    )
+            for block_id, new_record in updated.items():
+                if previous.get(block_id) != new_record:
+                    self._require_unlocked_layer(
+                        str(new_record.get("layer_id", "default")),
+                        object_kind="SLD annotation block",
+                        object_id=block_id,
+                    )
 
     def execute(
         self,
