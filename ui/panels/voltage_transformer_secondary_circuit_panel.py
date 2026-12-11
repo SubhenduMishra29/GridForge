@@ -206,148 +206,51 @@ class PTCVTSecondarySchematic(QWidget):
         lines.append("Connectivity uses canonical terminal identities and physical hop records, not display tags.")
         return "\n".join(lines)
 
-    @staticmethod
-    def _classify_diagnostic(
-        normalized_state: str,
-        fuse_state: str,
-        earth_state: str,
-        traces: tuple[str, str],
-    ) -> tuple[str, tuple[str, ...]]:
-        """Classify structural evidence; retain all findings behind one headline."""
-        combined = "\n".join(traces)
-        findings: list[str] = []
-        if (
-            "references INVALID or INCOMPLETE" in combined
-            or "accessory record MISSING" in combined
-            or "Fuse accessory record MISSING" in combined
-            or "Earth accessory" in combined and "unavailable" in combined
-            or fuse_state in {"UNKNOWN", "REMOVED", "UNAVAILABLE"}
-            or earth_state in {"UNKNOWN", "REMOVED", "UNAVAILABLE"}
-        ):
-            findings.append("INVALID_ACCESSORY")
-        if any(marker in combined for marker in (
-            "DISCONNECTED boundary", "MISSING hop", "AMBIGUOUS hop",
-            ": MISSING carrier record", "· RETIRED", "· REPLACED",
-        )):
-            findings.append("BROKEN_CONDUCTOR")
-        if any(marker in combined for marker in (
-            "INCOMPLETE terminal path", "Destination mismatch/incomplete",
-            "No carrier route recorded", "Trace unavailable:",
-        )):
-            findings.append("INCOMPLETE_ROUTE")
-        if (
-            "PROTECTIVE-EARTH BOND OPEN" in combined
-            or "PE bond not established" in combined
-            or "Protective-earth branch references INVALID or INCOMPLETE" in combined
-        ):
-            findings.append("MISSING_PE")
-        if "INTENTIONAL OPEN FUSE" in combined or fuse_state == "OPEN":
-            findings.append("OPEN_FUSE")
-        if normalized_state == "ISOLATED":
-            findings.append("ISOLATED")
-
-        precedence = (
-            "INVALID_ACCESSORY", "BROKEN_CONDUCTOR", "INCOMPLETE_ROUTE",
-            "MISSING_PE", "OPEN_FUSE", "ISOLATED",
-        )
-        status = next((item for item in precedence if item in findings), None)
-        if status is None:
-            counts = []
-            for trace in traces:
-                marker = "Trace discrepancies: "
-                counts.append(next(
-                    (line[len(marker):] for line in trace.splitlines() if line.startswith(marker)),
-                    None,
-                ))
-            if normalized_state == "IN_SERVICE" and fuse_state == "CLOSED" and earth_state == "CLOSED" and counts == ["0", "0"]:
-                status = "HEALTHY"
-            elif any(value not in {"0"} for value in counts):
-                status = "INCOMPLETE_ROUTE"
-                findings.append(status)
-            else:
-                status = "UNKNOWN"
-                findings.append(status)
-        return status, tuple(dict.fromkeys(findings))
-
     def _diagnostic_targets(self) -> tuple[tuple[str, str, str], ...]:
-        """Resolve each visible finding to a canonical inventory object for inspection."""
-        status, detail = self._diagnostic_summary()
-        findings = () if detail == "No structural discrepancies detected." else tuple(detail.split(", "))
+        """Project Core-owned diagnostic targets without reclassifying engineering state."""
         if self._inventory is None or not self._record:
             return ()
-        carriers = tuple(self._inventory.cores) + tuple(self._inventory.panel_wires)
-        carrier_ids = {str(self._field(item, "id")) for item in carriers}
-        route_ids = tuple(
-            dict.fromkeys(
-                str(value)
-                for key in ("a_carrier_ids", "b_carrier_ids")
-                for value in self._record.get(key, ())
-            )
+        diagnostics = getattr(self._inventory, "voltage_transformer_secondary_diagnostics", None)
+        if diagnostics is None:
+            return ()
+        circuit_id = str(self._record.get("id") or "")
+        matches = tuple(
+            item for item in diagnostics
+            if str(self._field(item, "circuit_id", "")) == circuit_id
         )
-        hops = tuple(self._inventory.connection_hops)
-        accessories = {
-            str(self._field(item, "id")): item
-            for item in self._inventory.terminal_accessories
-        }
-        fuse_id = str(self._record.get("fuse_accessory_id") or "")
-        earth_id = str(self._record.get("earth_accessory_id") or "")
+        if len(matches) != 1:
+            return ()
+        findings = tuple(self._field(matches[0], "findings", ()))
         targets: list[tuple[str, str, str]] = []
         for finding in findings:
-            kind, identity = "", ""
-            if finding == "INVALID_ACCESSORY":
-                invalid = []
-                for accessory_id, expected_kind in ((fuse_id, "FUSE_LINK"), (earth_id, "EARTH_LINK")):
-                    item = accessories.get(accessory_id)
-                    item_kind = str(getattr(self._field(item, "kind"), "value", self._field(item, "kind", "")))
-                    item_state = str(getattr(self._field(item, "state"), "value", self._field(item, "state", "")))
-                    if not item or item_kind != expected_kind or item_state in {"UNKNOWN", "REMOVED"}:
-                        invalid.append(accessory_id)
-                identity = next((value for value in invalid if value), fuse_id or earth_id)
-                kind = "accessory"
-            elif finding == "BROKEN_CONDUCTOR":
-                invalid_hop = next(
-                    (
-                        str(self._field(hop, "id"))
-                        for hop in hops
-                        if str(self._field(hop, "carrier_id")) in route_ids
-                        and str(self._field(hop, "lifecycle_status", "")) not in {"PLANNED", "INSTALLED"}
-                    ),
-                    "",
-                )
-                if invalid_hop:
-                    kind, identity = "hop", invalid_hop
-                else:
-                    kind, identity = "carrier", next(iter(route_ids), "")
-            elif finding == "INCOMPLETE_ROUTE":
-                missing_carrier = next((value for value in route_ids if value not in carrier_ids), "")
-                kind, identity = "carrier", missing_carrier or next(iter(route_ids), "")
-            elif finding == "MISSING_PE":
-                kind, identity = "accessory", earth_id
-            elif finding == "OPEN_FUSE":
-                kind, identity = "accessory", fuse_id
-            elif finding == "ISOLATED":
-                kind, identity = "circuit", str(self._record.get("id") or "")
-            if identity:
-                targets.append((finding, kind, identity))
+            code = str(self._field(finding, "code", "")).strip()
+            kind = str(self._field(finding, "target_kind", "")).strip()
+            identity = str(self._field(finding, "target_id", "")).strip()
+            if code and kind in {"accessory", "carrier", "circuit"} and identity:
+                targets.append((code, kind, identity))
         return tuple(targets)
 
     def _diagnostic_summary(self) -> tuple[str, str]:
-        """Summarize structural route/accessory evidence without inferring live current flow."""
+        """Read the Core validation projection; never classify physical wiring in the UI."""
         if self._inventory is None or not self._record:
             return "UNKNOWN", "Authoritative wiring inventory or circuit record is unavailable."
-        traces = (self._trace_route("A"), self._trace_route("B"))
-        accessories = {
-            str(self._field(item, "id")): item
-            for item in self._inventory.terminal_accessories
-        }
-        fuse = accessories.get(str(self._record.get("fuse_accessory_id") or ""))
-        earth = accessories.get(str(self._record.get("earth_accessory_id") or ""))
-        fuse_state = str(getattr(self._field(fuse, "state"), "value", self._field(fuse, "state", "UNAVAILABLE")))
-        earth_state = str(getattr(self._field(earth, "state"), "value", self._field(earth, "state", "UNAVAILABLE")))
-        declared = self._record.get("state")
-        normalized_state = str(getattr(declared, "value", declared or "UNKNOWN"))
-        status, findings = self._classify_diagnostic(normalized_state, fuse_state, earth_state, traces)
-        details = ", ".join(findings) if findings else "No structural discrepancies detected."
+        diagnostics = getattr(self._inventory, "voltage_transformer_secondary_diagnostics", None)
+        if diagnostics is None:
+            return "UNKNOWN", "Core PT/CVT diagnostic projection is unavailable."
+        circuit_id = str(self._record.get("id") or "")
+        matches = tuple(
+            item for item in diagnostics
+            if str(self._field(item, "circuit_id", "")) == circuit_id
+        )
+        if len(matches) != 1:
+            return "UNKNOWN", "Core PT/CVT diagnostic record is missing or ambiguous."
+        diagnostic = matches[0]
+        status = str(self._field(diagnostic, "status", "UNKNOWN"))
+        findings = tuple(self._field(diagnostic, "findings", ()))
+        details = ", ".join(
+            str(self._field(item, "code", "UNKNOWN"))
+            for item in findings
+        ) or "No Core structural findings."
         return status, details
 
     def describe_selection(self) -> str:
@@ -1232,86 +1135,16 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         selector.blockSignals(blocked)
         self._update_route_feedback()
 
-    def _route_continuity(self, route_key: str) -> tuple[bool, tuple[str, ...]]:
-        """Check the proposed carrier sequence against registered physical terminals."""
-        route = self._route_inputs.get(route_key)
-        if route is None:
-            return False, ("Route editor is unavailable.",)
-        carrier_ids = tuple(part.strip() for part in route.text().split(",") if part.strip())
-        if not carrier_ids:
-            return False, ("Add at least one registered carrier.",)
-        if self._inventory is None or not self._target_id or self._target_kind not in {"PT", "CVT"}:
-            return False, ("Authoritative wiring inventory or PT/CVT target is unavailable.",)
-        carriers = {
-            str(item.get("id")): item
-            for item in (*self._inventory.cores, *self._inventory.panel_wires)
-            if item.get("id")
-            and item.get("lifecycle_status", "PLANNED") in {"PLANNED", "INSTALLED"}
-        }
-        issues: list[str] = []
-        paths: list[tuple[dict[str, Any], ...]] = []
-        for carrier_id in carrier_ids:
-            carrier = carriers.get(carrier_id)
-            if carrier is None:
-                issues.append(f"{carrier_id}: carrier is missing or not active.")
-                paths.append(())
-                continue
-            path = tuple(carrier.get("terminal_path", ()))
-            if len(path) < 2:
-                issues.append(f"{carrier_id}: physical terminal path is incomplete.")
-            paths.append(path)
-        expected_role = (
-            "secondary_a" if self._target_kind == "PT" and route_key == "a_route"
-            else "secondary_b" if self._target_kind == "PT"
-            else "X1" if route_key == "a_route" else "X2"
-        )
-        first_path = paths[0]
-        source_matches = [
-            item for item in first_path
-            if item.get("equipment_id") == self._target_id
-            and item.get("terminal_role") == expected_role
-        ]
-        if len(source_matches) != 1:
-            issues.append(
-                f"First carrier must terminate at {self._target_id}:{expected_role}."
-            )
-        destination_key = "a_destination" if route_key == "a_route" else "b_destination"
-        destination_id = self._inputs[destination_key].currentData()
-        last_path = paths[-1]
-        if not isinstance(destination_id, str) or not destination_id:
-            issues.append("Select a registered destination terminal point.")
-        elif not any(item.get("terminal_point_id") == destination_id for item in last_path):
-            issues.append(f"Last carrier does not terminate at destination point {destination_id}.")
-        for index, (left, right) in enumerate(zip(paths, paths[1:]), start=1):
-            left_ids = {
-                (item.get("equipment_id"), item.get("terminal_role"), item.get("terminal_point_id"))
-                for item in left
-            }
-            right_ids = {
-                (item.get("equipment_id"), item.get("terminal_role"), item.get("terminal_point_id"))
-                for item in right
-            }
-            common = left_ids & right_ids
-            if not common:
-                issues.append(
-                    f"Disconnected transition {index}: {carrier_ids[index - 1]} does not share "
-                    f"a physical terminal with {carrier_ids[index]}."
-                )
-            elif len(common) > 1:
-                issues.append(
-                    f"Ambiguous transition {index}: adjacent carriers share multiple terminal identities."
-                )
-        return not issues, tuple(issues)
-
     def _update_route_feedback(self, _index: int = -1) -> None:
-        for route_key, label in self._route_feedback.items():
-            valid, messages = self._route_continuity(route_key)
-            if valid:
-                label.setText("Continuity: proposed route is connected from instrument terminal to selected destination.")
-                label.setToolTip("This is an Inspector pre-check. Core/Application inventory validation remains authoritative.")
-            else:
-                label.setText("Continuity check: " + " ".join(messages))
-                label.setToolTip("Resolve the listed route issues before committing. Core/Application validation remains authoritative.")
+        for label in self._route_feedback.values():
+            label.setText(
+                "Route validation is performed by Core/Application when the circuit is saved."
+            )
+            label.setToolTip(
+                "This editor presents the ordered carrier selection. It does not infer physical continuity; "
+                "the Core instrumentation inventory validates terminal paths, fuse bridging, earth bonding "
+                "and physical-hop evidence."
+            )
 
     def _move_route_carrier(self, route_key: str, offset: int) -> None:
         route = self._route_inputs.get(route_key)
@@ -1368,18 +1201,6 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
                 raise ValueError("Circuit ID and phase are mandatory.")
             a_ids = self._ids(self._inputs["a_route"].text(), "A carrier route")
             b_ids = self._ids(self._inputs["b_route"].text(), "B carrier route")
-            for route_key in ("a_route", "b_route"):
-                continuous, issues = self._route_continuity(route_key)
-                if not continuous:
-                    raise ValueError(
-                        f"{route_key} continuity check failed: " + " ".join(issues)
-                    )
-            shared_carriers = set(a_ids) & set(b_ids)
-            if shared_carriers:
-                raise ValueError(
-                    "A and B secondary routes cannot share physical carriers: "
-                    + ", ".join(sorted(shared_carriers))
-                )
             role_a, role_b = (("secondary_a", "secondary_b") if self._target_kind == "PT" else ("X1", "X2"))
             record = VoltageTransformerSecondaryCircuit(
                 id=circuit_id,
