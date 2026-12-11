@@ -16187,3 +16187,22 @@ Date: 2026-12-11
   PR #1696 remains Draft.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — PT/CVT secondary route separation and path Inspector
+Date: 2026-12-11
+
+- Rejects selecting a physical carrier already used by the opposite A/B
+  secondary conductor route; save-time overlap guard also added.
+- Inspector circuit summaries resolve ordered carrier IDs against the
+  authoritative instrumentation wiring inventory and show each carrier's
+  terminal designation and terminal-point path.
+- Missing inventory carrier/path is labelled unavailable, not shown as a
+  successful terminal-to-terminal route.
+- Core remains authoritative for route continuity and fuse/earth invariants.
+- Verification: source/register update fetched back. No dedicated Qt regression
+  added; tests and live GUI acceptance not run. PR #1696 remains Draft.
+
+======================================================================
