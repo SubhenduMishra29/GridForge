@@ -139,6 +139,7 @@ class SLDEditor(QWidget):
 
         self._panel_buttons: dict[str, QToolButton] = {}
         for region_id, label in (
+            ("tool_shelf", "Tool Shelf"),
             ("explorer", "Explorer"),
             ("sidebar", "Inspector"),
             ("diagnostics", "Messages"),
@@ -434,7 +435,7 @@ class SLDEditor(QWidget):
             if self._initial_sizes_pending:
                 self._initial_sizes_pending = not self._splitters_have_geometry()
         self._sync_panel_buttons()
-        for region_id in ("explorer", "sidebar", "diagnostics", "tool_settings"):
+        for region_id in ("tool_shelf", "explorer", "sidebar", "diagnostics", "tool_settings"):
             self.region_visibility_changed.emit(
                 region_id, bool(self.region_visibility(region_id))
             )
