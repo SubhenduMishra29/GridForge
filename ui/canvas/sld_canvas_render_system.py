@@ -14,7 +14,7 @@ from time import perf_counter
 from types import SimpleNamespace
 from typing import Any, Callable
 
-from ui.core.qt import QGraphicsScene, QPointF, QGraphicsItem, QGraphicsRectItem, QGraphicsTextItem, QGraphicsLineItem, QGraphicsEllipseItem, QGraphicsPathItem, QPen, QBrush, QColor, Qt
+from ui.core.qt import QGraphicsScene, QPointF, QGraphicsItem, QGraphicsRectItem, QGraphicsTextItem, QGraphicsLineItem, QGraphicsEllipseItem, QGraphicsPathItem, QPainterPath, QPen, QBrush, QColor, Qt
 from ui.connections.connection_router import ConnectionRouter
 from ui.sld.sld_endpoint_resolver import SLDEndpointResolver
 from ui.sld.sld_model import SLDEndpoint, SLDEndpointKind
@@ -26,7 +26,7 @@ from .sld_canvas_projection import SLDCanvasSnapshot, SLDCanvasAnnotation, Compo
 from .sld_graphics_item_factory import SLDGraphicsItemFactory
 from .draft_sld_projection import DraftSLDCanvasSnapshot, DraftSLDCanvasNode, DraftSLDCanvasConnection
 from .draft_presentation_factory import DraftPresentationFactory
-from ui.styling.presentation_style import VisualState
+from ui.styling.presentation_style import VisualState, visual_pen
 from core.application.transient_playback import TransientPlaybackFrame
 
 
@@ -206,6 +206,7 @@ class SLDCanvasRenderSystem:
         self._connection_label_signal_ids: dict[str, tuple[str, ...]] = {}
         self._highlighted_instrumentation_ids: set[str] = set()
         self._instrumentation_highlight_overlays: dict[int, Any] = {}
+        self._selection_outline_overlays: dict[int, Any] = {}
         self._signal_provenance_provider: Callable[[], dict[str, tuple[dict[str, Any], ...]]] | None = None
         self._provenance_navigation_callback: Callable[[dict[str, Any]], Any] | None = None
         self._provenance_items: dict[str, tuple[Any, ...]] = {}
@@ -667,6 +668,56 @@ class SLDCanvasRenderSystem:
                 matched.append(connection_id)
         return tuple(matched), bounds
 
+    def _set_opacity_independent_selection_outline(self, item: Any, selected: bool) -> None:
+        """Project selection with a crisp, non-interactive outline above faded layer content."""
+        key = id(item)
+        previous = self._selection_outline_overlays.pop(key, None)
+        if previous is not None:
+            try:
+                previous.setParentItem(None)
+                scene = previous.scene()
+                if scene is not None:
+                    scene.removeItem(previous)
+            except (RuntimeError, ReferenceError):
+                pass
+        if not selected:
+            return
+
+        path = QPainterPath()
+        shape_getter = getattr(item, "shape", None)
+        if callable(shape_getter) and not (
+            hasattr(item, "_start") and hasattr(item, "_end")
+        ):
+            try:
+                path = QPainterPath(shape_getter())
+            except (RuntimeError, TypeError, ValueError):
+                path = QPainterPath()
+        if hasattr(item, "_start") and hasattr(item, "_end"):
+            start = item._start
+            end = item._end
+            radius = float(getattr(item, "_radius", 0.0))
+            path.moveTo(start)
+            path.lineTo(end)
+            if radius > 0.0:
+                path.addEllipse(start, radius, radius)
+                path.addEllipse(end, radius, radius)
+        if path.isEmpty():
+            return
+
+        role = "bus" if hasattr(item, "_start") and hasattr(item, "_end") else (
+            "protection" if str(getattr(item, "_element_type", "")).lower() == "relay"
+            else "symbol"
+        )
+        overlay = QGraphicsPathItem(path, item)
+        overlay.setPen(visual_pen(role, VisualState.SELECTED, width=3.0))
+        overlay.setBrush(Qt.BrushStyle.NoBrush)
+        overlay.setAcceptedMouseButtons(Qt.MouseButton.NoButton)
+        overlay.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, False)
+        overlay.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, False)
+        overlay.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresParentOpacity, True)
+        overlay.setZValue(1001.0)
+        self._selection_outline_overlays[key] = overlay
+
     def _restore_node_selection(self, node: Any, item: Any) -> None:
         """Project canonical Core selection onto the current permanent item."""
         equipment_id = getattr(node, "equipment_id", None)
@@ -690,6 +741,7 @@ class SLDCanvasRenderSystem:
         setter = getattr(item, "setSelected", None)
         if callable(setter):
             setter(selected)
+        self._set_opacity_independent_selection_outline(item, selected)
 
     def _restore_connection_selection(self, connection: Any, item: Any) -> None:
         """Project canonical Core connection selection onto a recreated item.
@@ -722,8 +774,9 @@ class SLDCanvasRenderSystem:
             setter(selected)
             return
         setter = getattr(item, "set_graphical_selected", None)
-        if callable(setter):
+        if (callable(setter)):
             setter(selected)
+        self._set_opacity_independent_selection_outline(item, selected)
 
     def _restore_draft_connection_selection(self, connection: Any, item: Any) -> None:
         """Restore transient draft-wire selection after incremental realization."""
