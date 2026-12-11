@@ -440,7 +440,7 @@ class SelectionProjectionCoordinator:
                     str(getattr(binding, "instrument_id", "") or "") == selected_id
                     or str(getattr(binding, "source_equipment_id", "") or "") == selected_id
                     or str(getattr(binding, "relay_input_id", "") or "").startswith(
-                        selected_id + (":", "/")
+                        (selected_id + ":", selected_id + "/")
                     )
                 )
                 for binding in bindings
