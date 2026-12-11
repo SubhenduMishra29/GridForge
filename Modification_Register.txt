@@ -15956,3 +15956,7 @@ Date: 2026-12-11
   acceptance and CI have NOT been executed. No issue closed.
 
 ======================================================================
+
+- Added Relay regression for a stale protection-function identity and
+  distinguished unavailable Application read registries from confirmed
+  missing channel/function records to avoid false-positive integrity claims.
