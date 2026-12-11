@@ -6071,7 +6071,6 @@ class Application:
         sld_connection_commands = {
             "connectivity.create_simple_wire",
             "connectivity.remove_simple_wire",
-            "connectivity.attach_voltage_instrument_shunt",
             "model.create_line",
             "model.create_cable",
             "model.delete_line",
