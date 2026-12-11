@@ -997,15 +997,21 @@ class SelectionProjectionCoordinator:
                 function_ids = {str(item.element_id) for item in (functions or ())}
                 records = []
                 for item in bindings:
-                    if str(item.protection_element_id) not in function_ids:
-                        record = binding_record(item, channel_by_id, channels is not None)
+                    record = binding_record(item, channel_by_id, channels is not None)
+                    if functions is None and (
+                        str(item.relay_input_id).startswith(object_id + ":")
+                        or str(item.relay_input_id).startswith(object_id + "/")
+                    ):
+                        record["integrity_status"] = "protection_function_registry_unavailable"
+                        record["integrity_diagnostic"] = (
+                            "Protection function registry could not be read; function association is unknown."
+                        )
+                    elif functions is not None and str(item.protection_element_id) not in function_ids:
                         record["integrity_status"] = "missing_protection_function"
                         record["integrity_diagnostic"] = (
                             f"Protection function '{item.protection_element_id}' "
                             "is not configured for this relay."
                         )
-                    else:
-                        record = binding_record(item, channel_by_id)
                     records.append(record)
                 attributes["protection_measurement_bindings"] = tuple(
                     item for item in records
@@ -1049,7 +1055,7 @@ class SelectionProjectionCoordinator:
         if bindings is not None:
             channel_by_id = {str(item.channel_id): item for item in (channels or ())}
             records = tuple(
-                binding_record(item, channel_by_id)
+                binding_record(item, channel_by_id, channels is not None)
                 for item in bindings
                 if str(item.source_equipment_id) == object_id
                 or str(item.instrument_id) == object_id
