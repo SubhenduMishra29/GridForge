@@ -905,25 +905,71 @@ class SelectionProjectionCoordinator:
     def _read_engineering_association_attributes(
         self, object_id: str, element_type: str
     ) -> dict[str, Any]:
-        """Project measurement/protection links from active Application read APIs.
+        """Project canonical measurement/protection links with explicit integrity status.
 
-        These are read-only identity references. The Inspector never creates or
-        owns a second registry for MeasurementChannels or Protection bindings.
+        Missing or cross-wired references remain visible as diagnostics; they are
+        never silently represented as a valid engineering association.
         """
         application = self.application
         if application is None:
             return {}
-        attributes: dict[str, Any] = {}
         normalized_type = element_type.strip().lower()
+        attributes: dict[str, Any] = {}
+
+        def read_all(method_name: str) -> tuple[Any, ...] | None:
+            method = getattr(application, method_name, None)
+            if not callable(method):
+                return None
+            try:
+                return tuple(method())
+            except (AttributeError, KeyError, RuntimeError, TypeError, ValueError):
+                return None
+
+        channels = read_all("read_measurement_channel_configurations")
+        bindings = read_all("read_protection_measurement_bindings")
+
+        def binding_record(item: Any, channel_by_id: Mapping[str, Any]) -> dict[str, Any]:
+            channel_id = str(getattr(item, "channel_id", ""))
+            channel = channel_by_id.get(channel_id)
+            if channel is None:
+                status = "missing_channel"
+                diagnostic = f"Measurement channel '{channel_id}' is not present in the active project."
+            elif str(getattr(channel, "source_id", "") or "") != str(getattr(item, "instrument_id", "")):
+                status = "channel_source_mismatch"
+                diagnostic = (
+                    f"Channel '{channel_id}' belongs to source "
+                    f"'{getattr(channel, 'source_id', None)}', not instrument "
+                    f"'{getattr(item, 'instrument_id', '')}'."
+                )
+            else:
+                status = "valid"
+                diagnostic = ""
+            return {
+                "binding_id": item.binding_id,
+                "protection_element_id": item.protection_element_id,
+                "source_equipment_id": item.source_equipment_id,
+                "source_endpoint_reference": dict(item.source_endpoint_reference),
+                "instrument_id": item.instrument_id,
+                "instrument_ratio": item.instrument_ratio,
+                "channel_id": channel_id,
+                "relay_input_id": item.relay_input_id,
+                "measurement_type": item.measurement_type,
+                "result_quantity": item.result_quantity,
+                "phase_or_sequence": item.phase_or_sequence,
+                "electrical_side": item.electrical_side,
+                "integrity_status": status,
+                "integrity_diagnostic": diagnostic,
+            }
 
         if normalized_type == "relay":
             read_functions = getattr(application, "read_protection_function_configurations", None)
-            read_bindings = getattr(application, "read_protection_measurement_bindings", None)
+            functions: tuple[Any, ...] | None = None
             if callable(read_functions):
                 try:
                     functions = tuple(read_functions(relay_id=object_id))
                 except (AttributeError, KeyError, RuntimeError, TypeError, ValueError):
-                    functions = ()
+                    functions = None
+            if functions is not None:
                 attributes["protection_functions"] = tuple(
                     {
                         "element_id": item.element_id,
@@ -937,24 +983,33 @@ class SelectionProjectionCoordinator:
                     }
                     for item in functions
                 )
-            if callable(read_bindings):
-                try:
-                    bindings = tuple(read_bindings(relay_id=object_id))
-                except (AttributeError, KeyError, RuntimeError, TypeError, ValueError):
-                    bindings = ()
+            if bindings is not None:
+                channel_by_id = {
+                    str(item.channel_id): item for item in (channels or ())
+                }
+                function_ids = {str(item.element_id) for item in (functions or ())}
+                records = []
+                for item in bindings:
+                    if str(item.protection_element_id) not in function_ids:
+                        record = binding_record(item, channel_by_id)
+                        record["integrity_status"] = "missing_protection_function"
+                        record["integrity_diagnostic"] = (
+                            f"Protection function '{item.protection_element_id}' "
+                            "is not configured for this relay."
+                        )
+                    else:
+                        record = binding_record(item, channel_by_id)
+                    records.append(record)
                 attributes["protection_measurement_bindings"] = tuple(
-                    {
-                        "binding_id": item.binding_id,
-                        "protection_element_id": item.protection_element_id,
-                        "source_equipment_id": item.source_equipment_id,
-                        "instrument_id": item.instrument_id,
-                        "channel_id": item.channel_id,
-                        "relay_input_id": item.relay_input_id,
-                        "measurement_type": item.measurement_type,
-                        "phase_or_sequence": item.phase_or_sequence,
-                        "electrical_side": item.electrical_side,
-                    }
-                    for item in bindings
+                    item for item in records
+                    if str(item["protection_element_id"]) in function_ids
+                    or str(item["relay_input_id"]).startswith(object_id + ":")
+                    or str(item["relay_input_id"]).startswith(object_id + "/")
+                )
+                attributes["association_diagnostics"] = tuple(
+                    item["integrity_diagnostic"]
+                    for item in attributes["protection_measurement_bindings"]
+                    if item["integrity_status"] != "valid"
                 )
             return attributes
 
@@ -965,45 +1020,37 @@ class SelectionProjectionCoordinator:
         }:
             return attributes
 
-        read_channels = getattr(application, "read_measurement_channel_configurations", None)
-        if callable(read_channels):
-            try:
-                channels = tuple(read_channels())
-            except (AttributeError, KeyError, RuntimeError, TypeError, ValueError):
-                channels = ()
+        if channels is not None:
+            instrument_channels = tuple(
+                item for item in channels
+                if str(getattr(item, "source_id", "") or "") == object_id
+            )
             attributes["measurement_channels"] = tuple(
                 {
                     "channel_id": item.channel_id,
                     "name": item.name,
                     "source_id": item.source_id,
+                    "source_equipment_type": item.source_equipment_type,
                     "source_terminal_reference": item.source_terminal_reference,
                     "signal_type": item.signal_type,
                     "phase": item.phase,
                     "unit": item.unit,
+                    "integrity_status": "valid",
                 }
-                for item in channels if str(item.source_id) == object_id
+                for item in instrument_channels
             )
-
-        read_bindings = getattr(application, "read_protection_measurement_bindings", None)
-        if callable(read_bindings):
-            try:
-                bindings = tuple(read_bindings())
-            except (AttributeError, KeyError, RuntimeError, TypeError, ValueError):
-                bindings = ()
-            attributes["protection_measurement_bindings"] = tuple(
-                {
-                    "binding_id": item.binding_id,
-                    "protection_element_id": item.protection_element_id,
-                    "source_equipment_id": item.source_equipment_id,
-                    "instrument_id": item.instrument_id,
-                    "channel_id": item.channel_id,
-                    "relay_input_id": item.relay_input_id,
-                    "measurement_type": item.measurement_type,
-                    "phase_or_sequence": item.phase_or_sequence,
-                    "electrical_side": item.electrical_side,
-                }
+        if bindings is not None:
+            channel_by_id = {str(item.channel_id): item for item in (channels or ())}
+            records = tuple(
+                binding_record(item, channel_by_id)
                 for item in bindings
-                if item.source_equipment_id == object_id or item.instrument_id == object_id
+                if str(item.source_equipment_id) == object_id
+                or str(item.instrument_id) == object_id
+            )
+            attributes["protection_measurement_bindings"] = records
+            attributes["association_diagnostics"] = tuple(
+                item["integrity_diagnostic"]
+                for item in records if item["integrity_status"] != "valid"
             )
         return attributes
 
