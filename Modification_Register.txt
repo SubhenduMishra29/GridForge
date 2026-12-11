@@ -16869,3 +16869,20 @@ Date: 2026-12-11
   removed links disappear and stale peer identities are reported.
 - Read-only UI projection; no Core/Application topology mutation or persistence
   changes. No tests, CI, workflow edits, runtime or GUI verification performed.
+
+
+======================================================================
+
+[2026-12-11] Inspector canonical Bus attachment integrity
+
+- Tightened the terminal Inspector's Simple Wire peer validation for Bus
+  endpoints to use Core's canonical attachment identity contract
+  (non-negative decimal `attachment-N`, without leading-zero aliases).
+- A live Bus with a malformed attachment reference is now retained in the
+  connection relationship inventory with an explicit
+  `invalid_bus_attachment` integrity diagnostic, rather than being marked
+  valid merely because the value is non-empty.
+- Reused the existing Core identity helper; no duplicate attachment parser,
+  topology mutation, persistence change or alternate Bus identity was added.
+- Code-only implementation. No tests, CI, workflow edits, runtime or GUI
+  verification performed.
