@@ -329,3 +329,11 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - The trace reports missing carrier records, incomplete terminal paths, disconnected carrier boundaries, missing/ambiguous hop records, non-active hop lifecycle states, and declared destination mismatches. It never infers connectivity from display tags or canvas positions.
 - Read-only inspection only; authoring and topology mutation remain in the Application workflow.
 - Static fetch-back only. No tests, Qt event simulation, or live GUI acceptance have been run.
+
+
+### PT/CVT fuse interruption and protective-earth branch trace
+- Extended A/B route inspection to resolve the configured fuse accessory by canonical accessory ID and validate FUSE_LINK kind, declared input/output terminal points and explicit conductive pair.
+- The fused leg now reports which route carriers expose the configured fuse input/output terminal points. The schematic marks those actual carrier endpoints as FUSE IN / FUSE OUT rather than treating the fuse as an arbitrary conductor break.
+- An OPEN fuse is reported as an intentional accessory interruption, distinct from missing/broken carrier or hop records. CLOSED requires both carrier-side point associations; UNKNOWN/REMOVED and invalid accessory references fail closed.
+- Protective earth is reported as a separate secondary-to-PE branch, never appended to the A/B measurement return path. EARTH_LINK kind, terminal-point membership, declared conductive pair and accessory state are checked; OPEN PE is separately identified as loss of protective-earth continuity.
+- Read-only inspection only. Static fetch-back performed; automated tests and live Qt acceptance not run.
