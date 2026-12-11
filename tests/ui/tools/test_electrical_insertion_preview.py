@@ -271,6 +271,7 @@ def test_series_insertion_application_error_retains_preview_for_retry(qapp):
             "target": (30.0, 20.0),
             "points": ((10.0, 20.0), (20.0, 20.0)),
             "route_ownership": "engineer",
+            "routing_mode": "orthogonal",
         },
     }
     tool._resolve_target = lambda _event: target
