@@ -200,45 +200,40 @@ class PTCVTSecondarySchematic(QWidget):
         lines.append("Connectivity uses canonical terminal identities and physical hop records, not display tags.")
         return "\n".join(lines)
 
-    def _diagnostic_summary(self) -> tuple[str, str]:
-        """Summarize structural route/accessory evidence without inferring live current flow."""
-        if self._inventory is None or not self._record:
-            return "UNKNOWN", "Authoritative wiring inventory or circuit record is unavailable."
-        traces = (self._trace_route("A"), self._trace_route("B"))
+    @staticmethod
+    def _classify_diagnostic(
+        normalized_state: str,
+        fuse_state: str,
+        earth_state: str,
+        traces: tuple[str, str],
+    ) -> tuple[str, tuple[str, ...]]:
+        """Classify structural evidence; retain all findings behind one headline."""
         combined = "\n".join(traces)
-        normalized_state = str(getattr(self._record.get("state"), "value", self._record.get("state") or "UNKNOWN"))
-        fuse_id = str(self._record.get("fuse_accessory_id") or "")
-        earth_id = str(self._record.get("earth_accessory_id") or "")
-        accessories = {
-            str(self._field(item, "id")): item
-            for item in self._inventory.terminal_accessories
-        }
-        fuse = accessories.get(fuse_id)
-        earth = accessories.get(earth_id)
-        fuse_state = str(getattr(self._field(fuse, "state"), "value", self._field(fuse, "state", "UNKNOWN")))
-        earth_state = str(getattr(self._field(earth, "state"), "value", self._field(earth, "state", "UNKNOWN")))
-
         findings: list[str] = []
         if (
             "references INVALID or INCOMPLETE" in combined
             or "accessory record MISSING" in combined
-            or ("Fuse accessory" in combined and fuse is None)
-            or ("Earth accessory" in combined and earth is None)
-            or fuse_state in {"UNKNOWN", "REMOVED"}
-            or earth_state in {"UNKNOWN", "REMOVED"}
+            or "Fuse accessory record MISSING" in combined
+            or "Earth accessory" in combined and "unavailable" in combined
+            or fuse_state in {"UNKNOWN", "REMOVED", "UNAVAILABLE"}
+            or earth_state in {"UNKNOWN", "REMOVED", "UNAVAILABLE"}
         ):
             findings.append("INVALID_ACCESSORY")
         if any(marker in combined for marker in (
             "DISCONNECTED boundary", "MISSING hop", "AMBIGUOUS hop",
-            ": MISSING carrier record",
-        )) or any(marker in combined for marker in ("· RETIRED", "· REPLACED")):
+            ": MISSING carrier record", "· RETIRED", "· REPLACED",
+        )):
             findings.append("BROKEN_CONDUCTOR")
         if any(marker in combined for marker in (
             "INCOMPLETE terminal path", "Destination mismatch/incomplete",
             "No carrier route recorded", "Trace unavailable:",
         )):
             findings.append("INCOMPLETE_ROUTE")
-        if "PROTECTIVE-EARTH BOND OPEN" in combined or "PE bond not established" in combined:
+        if (
+            "PROTECTIVE-EARTH BOND OPEN" in combined
+            or "PE bond not established" in combined
+            or "Protective-earth branch references INVALID or INCOMPLETE" in combined
+        ):
             findings.append("MISSING_PE")
         if "INTENTIONAL OPEN FUSE" in combined or fuse_state == "OPEN":
             findings.append("OPEN_FUSE")
@@ -251,21 +246,40 @@ class PTCVTSecondarySchematic(QWidget):
         )
         status = next((item for item in precedence if item in findings), None)
         if status is None:
-            discrepancy_counts = []
+            counts = []
             for trace in traces:
                 marker = "Trace discrepancies: "
-                value = next((line[len(marker):] for line in trace.splitlines() if line.startswith(marker)), None)
-                discrepancy_counts.append(value)
-            if normalized_state == "IN_SERVICE" and fuse_state == "CLOSED" and earth_state == "CLOSED" and discrepancy_counts == ["0", "0"]:
+                counts.append(next(
+                    (line[len(marker):] for line in trace.splitlines() if line.startswith(marker)),
+                    None,
+                ))
+            if normalized_state == "IN_SERVICE" and fuse_state == "CLOSED" and earth_state == "CLOSED" and counts == ["0", "0"]:
                 status = "HEALTHY"
-            elif any(value not in {"0"} for value in discrepancy_counts):
+            elif any(value not in {"0"} for value in counts):
                 status = "INCOMPLETE_ROUTE"
                 findings.append(status)
             else:
                 status = "UNKNOWN"
                 findings.append(status)
+        return status, tuple(dict.fromkeys(findings))
 
-        details = ", ".join(dict.fromkeys(findings)) if findings else "No structural discrepancies detected."
+    def _diagnostic_summary(self) -> tuple[str, str]:
+        """Summarize structural route/accessory evidence without inferring live current flow."""
+        if self._inventory is None or not self._record:
+            return "UNKNOWN", "Authoritative wiring inventory or circuit record is unavailable."
+        traces = (self._trace_route("A"), self._trace_route("B"))
+        accessories = {
+            str(self._field(item, "id")): item
+            for item in self._inventory.terminal_accessories
+        }
+        fuse = accessories.get(str(self._record.get("fuse_accessory_id") or ""))
+        earth = accessories.get(str(self._record.get("earth_accessory_id") or ""))
+        fuse_state = str(getattr(self._field(fuse, "state"), "value", self._field(fuse, "state", "UNAVAILABLE")))
+        earth_state = str(getattr(self._field(earth, "state"), "value", self._field(earth, "state", "UNAVAILABLE")))
+        declared = self._record.get("state")
+        normalized_state = str(getattr(declared, "value", declared or "UNKNOWN"))
+        status, findings = self._classify_diagnostic(normalized_state, fuse_state, earth_state, traces)
+        details = ", ".join(findings) if findings else "No structural discrepancies detected."
         return status, details
 
     def describe_selection(self) -> str:
