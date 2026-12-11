@@ -365,15 +365,23 @@ class SLDEndpoint:
             "kind", "node_id", "equipment_id", "terminal_role", "bus_id",
             "attachment_id", "terminal_point_id",
         }
-        required = allowed - {"terminal_point_id"}
         unknown = sorted(set(data) - allowed)
         if unknown:
             raise ValueError("Unknown canonical SLD endpoint fields: " + ", ".join(unknown))
+        try:
+            kind = SLDEndpointKind(str(data["kind"]))
+        except (KeyError, TypeError, ValueError) as exc:
+            raise ValueError("SLD endpoint kind must be 'equipment' or 'bus'.") from exc
+        required = {"kind", "node_id"}
+        if kind is SLDEndpointKind.EQUIPMENT:
+            required.update({"equipment_id", "terminal_role"})
+        else:
+            required.update({"bus_id", "attachment_id"})
         missing = sorted(required - set(data))
         if missing:
             raise ValueError("Missing canonical SLD endpoint fields: " + ", ".join(missing))
         return cls(
-            kind=SLDEndpointKind(str(data["kind"])),
+            kind=kind,
             node_id=str(data["node_id"]),
             equipment_id=data.get("equipment_id"),
             terminal_role=data.get("terminal_role"),
