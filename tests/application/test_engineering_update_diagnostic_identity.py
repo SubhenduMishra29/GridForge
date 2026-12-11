@@ -1,9 +1,12 @@
 from types import SimpleNamespace
+from uuid import uuid4
 
 import pytest
 
 from core.application import engineering_configuration as configuration
 from core.application.errors import ValidationError
+from core.application.command import Command
+from core.application.bootstrap import _execute_engineering_update_batch
 
 
 class _UpdateBusCommand:
@@ -96,3 +99,67 @@ def test_batch_preparation_preserves_rejected_equipment_and_parameter_identity(p
     assert error.details["parameter_id"] == "name"
     assert error.details["parameter_ids"] == ("name",)
     assert error.details["batch_index"] == 1
+
+
+
+class UpdateBusCommand(Command):
+    def __init__(self, bus_id):
+        super().__init__(
+            command_type="model.update_bus",
+            payload={"bus_id": bus_id},
+            command_id=uuid4(),
+        )
+
+
+class _ChildCommandManager:
+    def __init__(self, failure):
+        self.failure = failure
+        self.executed = []
+
+    def execute_in_transaction(self, child, transaction):
+        self.executed.append(child)
+        if len(self.executed) == 2:
+            raise self.failure
+
+
+def test_batch_handler_preserves_child_application_diagnostic_identity():
+    diagnostic = ValidationError(
+        code="INVALID_ENGINEERING_UPDATE_PARAMETERS",
+        message="Bus nominal voltage is invalid.",
+        details={
+            "equipment_id": "BUS-22",
+            "object_id": "BUS-22",
+            "equipment_type": "bus",
+            "parameter_ids": ("voltage_kv",),
+            "parameter_id": "voltage_kv",
+        },
+    )
+    manager = _ChildCommandManager(diagnostic)
+    command = Command(
+        command_type="application.engineering_update_batch",
+        payload={"commands": (UpdateBusCommand("BUS-21"), UpdateBusCommand("BUS-22"))},
+        command_id=uuid4(),
+    )
+
+    with pytest.raises(ValidationError) as captured:
+        _execute_engineering_update_batch(command, manager, object())
+
+    assert captured.value is diagnostic
+    assert captured.value.code == "INVALID_ENGINEERING_UPDATE_PARAMETERS"
+    assert captured.value.details["equipment_id"] == "BUS-22"
+    assert captured.value.details["parameter_id"] == "voltage_kv"
+    assert len(manager.executed) == 2
+
+
+def test_batch_handler_keeps_unexpected_child_failure_wrapping():
+    manager = _ChildCommandManager(RuntimeError("unexpected handler defect"))
+    command = Command(
+        command_type="application.engineering_update_batch",
+        payload={"commands": (UpdateBusCommand("BUS-23"), UpdateBusCommand("BUS-24"))},
+        command_id=uuid4(),
+    )
+
+    with pytest.raises(ValueError, match="BUS-24") as captured:
+        _execute_engineering_update_batch(command, manager, object())
+
+    assert isinstance(captured.value.__cause__, RuntimeError)
