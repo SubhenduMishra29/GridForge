@@ -16607,3 +16607,15 @@ Date: 2026-12-11
   were committed.
 - Added a regression for a rejected second equipment item in a prepared batch.
 - Tests NOT executed; Qt runtime, interactive GUI acceptance and CI remain pending.
+
+
+[2026-12-11] SLD contextual Inspector — batch execution diagnostic identity
+- Corrected the Application engineering batch handler so child ApplicationError
+  diagnostics, including canonical ValidationError code and equipment/parameter
+  identity, propagate unchanged to CommandManager and the Inspector.
+- Unexpected non-Application child exceptions retain the existing contextual
+  ValueError wrapping; the general CommandManager exception policy is unchanged.
+- Extracted the registered handler's execution body into a focused helper and
+  added regressions for structured diagnostic preservation and unexpected-error
+  wrapping. Tests NOT executed; Qt runtime, interactive GUI acceptance and CI
+  remain pending.
