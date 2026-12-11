@@ -461,3 +461,8 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - Renderer reconciliation now clears canonical transient selection for committed equipment, committed connections and draft wires when their owning layer is hidden. Selection clearing is domain-aware for draft connections and preserves unrelated selections.
 - Hidden-layer content remains in the SLD document and projection; visibility changes do not delete equipment, topology, or presentation records.
 - Added a Qt-offscreen regression for a selected committed node becoming hidden. Authored, not executed; GUI and runtime acceptance remain pending.
+
+
+### SLD-LAYER-LOCK-INDICATOR — Lock badge opacity isolation
+- Locked-layer indicators use `ItemIgnoresParentOpacity` so reduced layer opacity does not fade the lock cue. Parent-child visibility remains intact, so hiding the owning layer hides its badge.
+- The badge remains non-selectable and non-movable. A Qt-offscreen regression covers effective opacity, hidden-parent behavior and interaction flags; authored, not executed. GUI acceptance remains pending.
