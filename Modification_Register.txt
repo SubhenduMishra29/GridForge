@@ -15766,3 +15766,22 @@ GridForge V2 — Series insertion conductor-to-terminal route split
 - The first route now terminates at the transformed input terminal anchor; the second starts at the transformed output terminal anchor. Original route vertices on each side of the selected segment remain ordered and are retained.
 - Added regression tests for multi-bend route partitioning, first/last segment boundaries, terminal endpoint identity, symbol-centre exclusion, and invalid segment index.
 - Static source/fetch-back review only. Tests, CI, and live Qt GUI acceptance have not been run.
+
+
+======================================================================
+
+GridForge V2 — Searchable canonical engineering tool shelf
+Date: 2026-12-11
+
+- Added an accessible search field to the shared ToolShelf used by the SLD
+  workbench. Search matches canonical ToolDefinition display name, tool ID,
+  category and description, case-insensitively.
+- Search filters presentation only. It does not create a second symbol/tool
+  catalogue, alter tool identity, or change the UIActionRouter activation path.
+- Added an explicit empty-result state and clear-to-restore behavior.
+- Added regression coverage for matching by category and display name,
+  empty results, and restoring the complete canonical tool set.
+- Verification: implementation and test committed to the PR branch; tests,
+  Qt runtime and visual GUI acceptance have NOT been executed. No CI run.
+- No issue closed.
+
