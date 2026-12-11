@@ -722,7 +722,10 @@ def test_pt_cvt_shunt_projection_is_atomic_and_binds_both_primary_leads(
     from core.model.endpoint_reference import EndpointReference
 
     application, document = _application()
-    network = application.project_lifecycle.network
+    network = application._command_manager.context.network
+    application.execute(AddSLDNodeCommand(
+        node_id="bus-1", equipment_id="bus-1", element_type="BUS", x=0.0, y=0.0,
+    ))
     application.execute(
         CreateBusCommand(
             bus_id="bus-2", name="Bus 2", nominal_voltage_kv=132.0,
