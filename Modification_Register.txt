@@ -16918,3 +16918,8 @@ Date: 2026-12-11
 - Match the selected topology terminal by its equipment identity and terminal role before validating the nested canonical equipment type, so a stale or mismatched equipment-type discriminator remains visible as a diagnostic instead of disappearing from the Inspector.
 - Emit selected_endpoint_equipment_type_mismatch when the selected endpoint's nested equipment type does not match the selected equipment's canonical type.
 - Keep malformed selected endpoint relationships out of resolved connected_equipment while retaining their connection reference and diagnostic.
+
+[2026-12-11] Inspector peer terminal identity integrity
+- Require the uniquely resolved peer terminal inventory entry to carry a non-empty canonical terminal_id before projecting it as connected equipment.
+- Preserve the connection reference with missing_peer_terminal_identity when the peer role exists but its terminal identity is absent; do not publish an incomplete peer in connected_equipment.
+- Keep equipment-family, terminal-role uniqueness, connection identity and endpoint-kind diagnostics intact. Code-only correction; no tests, CI, workflows, runtime or GUI verification performed.
