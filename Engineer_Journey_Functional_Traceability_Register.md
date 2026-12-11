@@ -365,6 +365,6 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 ### SLD-19 — PT/CVT diagnostic finding navigation and schematic interaction regressions
 
 - Diagnostic findings are now rendered as selectable schematic rows and resolve to canonical source records: fuse/earth accessory, physical connection hop, carrier, or circuit record. The Inspector selection detail shows the exact selected record; no topology mutation is performed.
-- Added Qt interaction regression coverage for exact physical-hop selection and detail publication, clearing stale hit regions/selection when a new circuit or empty inventory is projected.
+- Added Qt interaction regression coverage for exact physical-hop selection and detail publication, clearing stale hit regions/selection when a new circuit or empty inventory is projected. A further regression verifies OPEN_FUSE and MISSING_PE findings resolve to their exact fuse and earth accessory identities.
 - Exposed QMouseEvent through the UI Qt compatibility boundary for consistent event testing.
 - Verification: branch source and test files fetched back; static checks only. Qt interaction tests have not been executed; GUI rendering and runtime acceptance remain unverified.
