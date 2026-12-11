@@ -16515,3 +16515,18 @@ Date: 2026-12-11
 - Regression authored for project switch with reused equipment identity.
 - Tests NOT executed. No Qt runtime, GUI acceptance or CI performed.
 
+
+
+======================================================================
+
+GridForge V2 — Core-owned PT/CVT diagnostic read model
+Date: 2026-12-11
+
+- Added structured Core diagnostic records and inventory evaluation for
+  missing/ambiguous/inactive physical hops, open fuse, open PE and isolation.
+- Application read model projects the diagnostics with project activation
+  scope. InstrumentationWiringService blocks ERROR-level diagnostic mutations.
+- PT/CVT UI no longer decides route continuity or classifies structural state;
+  it renders Core findings and exact source identities.
+- Six Core and four Inspector regressions authored; tests NOT executed.
+  No Qt runtime, visual acceptance or CI performed.
