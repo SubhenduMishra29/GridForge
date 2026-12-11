@@ -1094,3 +1094,42 @@ def test_locked_sld_layer_rejects_existing_node_and_connection_edits_atomically(
             application.execute(command)
         assert document.to_dict() == before
         assert application.undo_count() == history_before
+
+
+
+def test_locked_sld_layer_rejects_annotation_block_changes_and_removal():
+    application, document = _application()
+    application.execute(CreateSLDLayerCommand(layer_id="locked-notes", name="Locked notes"))
+    application.execute(AddSLDNodeCommand(node_id="locked-note-node", layer_id="locked-notes"))
+    original = {
+        "block_id": "locked-note",
+        "node_id": "locked-note-node",
+        "fields": ["identity"],
+        "visible": True,
+        "offset_x": 70.0,
+        "offset_y": -20.0,
+        "quadrant": "custom",
+        "layer_id": "locked-notes",
+    }
+    from core.application.commands.sld_commands import SetSLDAnnotationBlocksCommand
+    application.execute(SetSLDAnnotationBlocksCommand(annotation_blocks=[original]))
+    application.execute(UpdateSLDLayerCommand(layer_id="locked-notes", locked=True))
+    before = document.to_dict()
+    history_before = application.undo_count()
+
+    changed = {**original, "visible": False}
+    attempts = (
+        SetSLDAnnotationBlocksCommand(annotation_blocks=[changed]),
+        SetSLDAnnotationBlocksCommand(annotation_blocks=[]),
+    )
+    for command in attempts:
+        with pytest.raises(ExecutionError, match="locked SLD layer"):
+            application.execute(command)
+        assert document.to_dict() == before
+        assert application.undo_count() == history_before
+
+    # An unchanged locked-layer block may be included in a replacement
+    # initiated for other unlocked-layer annotations.
+    result = application.execute(SetSLDAnnotationBlocksCommand(annotation_blocks=[original]))
+    assert result.success
+    assert document.to_dict() == before
