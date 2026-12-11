@@ -3285,8 +3285,10 @@ class SLDService:
     def _set_annotation_blocks(self, command: Command, transaction: Transaction) -> ApplicationResult:
         """Replace SLD annotation configuration atomically and retain undo history."""
         payload = command.payload.get("annotation_blocks")
-        if not isinstance(payload, list) or any(not isinstance(item, Mapping) for item in payload):
-            raise TypeError("annotation_blocks must be a list of mappings")
+        # Command envelopes recursively freeze lists to tuples; accept both
+        # mutable construction inputs and the immutable execution payload.
+        if not isinstance(payload, (list, tuple)) or any(not isinstance(item, Mapping) for item in payload):
+            raise TypeError("annotation_blocks must be a sequence of mappings")
         previous = [block.to_dict() for block in self.document.annotation_blocks]
         updated = [deepcopy(dict(item)) for item in payload]
         previous_by_id = {item["block_id"]: item for item in previous}
