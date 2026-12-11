@@ -10,17 +10,6 @@ from core.application.services.sld_endpoint_geometry import (
 from core.application.services.sld_service import SLDService
 
 
-@pytest.mark.parametrize(
-    ("rotation", "scale", "mirror_x", "mirror_y", "expected"),
-    [
-        (0.0, 1.0, False, False, (110.0, 220.0)),
-        (90.0, 1.0, False, False, (80.0, 210.0)),
-        (0.0, 2.0, False, False, (120.0, 240.0)),
-        (0.0, 1.0, True, False, (90.0, 220.0)),
-        (0.0, 1.0, False, True, (110.0, 180.0)),
-        (90.0, 2.0, True, False, (60.0, 180.0)),
-    ],
-)
 def test_series_insertion_route_split_terminates_at_terminal_anchors_not_symbol_centre():
     polyline = [
         (0.0, 40.0),
@@ -82,6 +71,17 @@ def test_series_insertion_route_split_rejects_invalid_segment_index():
         )
 
 
+@pytest.mark.parametrize(
+    ("rotation", "scale", "mirror_x", "mirror_y", "expected"),
+    [
+        (0.0, 1.0, False, False, (110.0, 220.0)),
+        (90.0, 1.0, False, False, (80.0, 210.0)),
+        (0.0, 2.0, False, False, (120.0, 240.0)),
+        (0.0, 1.0, True, False, (90.0, 220.0)),
+        (0.0, 1.0, False, True, (110.0, 180.0)),
+        (90.0, 2.0, True, False, (60.0, 180.0)),
+    ],
+)
 def test_transform_local_anchor_matches_persisted_symbol_transform(
     rotation, scale, mirror_x, mirror_y, expected
 ):
