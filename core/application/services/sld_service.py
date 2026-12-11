@@ -574,8 +574,7 @@ class SLDService:
             str(value.get("layer_id", "default")),
         )
 
-    @staticmethod
-    def _normalize_annotation_block_record(value: Mapping[str, Any]) -> dict[str, Any]:
+    def _normalize_annotation_block_record(self, value: Mapping[str, Any]) -> dict[str, Any]:
         """Normalize immutable command payloads to the SLD document's DTO shape."""
         record = deepcopy(dict(value))
         fields = record.get("fields")
