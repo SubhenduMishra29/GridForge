@@ -449,3 +449,9 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - Locked presentation layers now reject mutation of existing content as well as insertion: node position, group transform, symbol presentation, node properties and connection route edits are guarded in Application before mutation.
 - Batch position commands apply the same check per member. Failed attempts leave the serialized SLD document and command-history depth unchanged.
 - Focused regression authored for position, property and route edits; not executed. Runtime/GUI acceptance and CI remain pending.
+
+
+### SLD-LAYER-ANNOTATION — Annotation-block lock enforcement
+- Annotation-block collection replacement now enforces layer locks by stable block ID. Add, remove, content edit and layer reassignment require the affected source/destination layers to be unlocked.
+- Unchanged blocks on locked layers can remain in a replacement payload, permitting edits to unrelated unlocked-layer annotations.
+- Regression authored for locked-layer update/removal rejection and no-mutation/history invariants; not executed. Runtime/GUI acceptance and CI remain pending.
