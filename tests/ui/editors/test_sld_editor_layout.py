@@ -21,6 +21,9 @@ def test_sld_workbench_regions_resize_and_restore_independently_at_supported_win
 
     body = editor._region_splitters["body"]
     assert isinstance(body, QSplitter)
+    # Simulate engineer-adjusted splitter widths before visibility changes.
+    body.setSizes([112, 160, 500, 180])
+    qapp.processEvents()
     assert body.count() == 4
     assert body.widget(0) is editor.region_widget("tool_shelf")
     assert body.widget(1) is editor.region_widget("explorer")
@@ -40,6 +43,7 @@ def test_sld_workbench_regions_resize_and_restore_independently_at_supported_win
     ):
         button = editor._panel_buttons[region_id]
         assert button.isChecked()
+        visible_size = body.sizes()[splitter_index]
         button.click()
         qapp.processEvents()
         hidden_sizes = body.sizes()
@@ -55,6 +59,7 @@ def test_sld_workbench_regions_resize_and_restore_independently_at_supported_win
         qapp.processEvents()
         restored_sizes = body.sizes()
         assert restored_sizes[splitter_index] > 0
+        assert abs(restored_sizes[splitter_index] - visible_size) <= 2
         assert restored_sizes[2] >= 420
         assert button.isChecked()
 
