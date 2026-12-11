@@ -60,7 +60,7 @@ from .control_events import (
 from .event_bus import ApplicationEventBus
 from .events import (
     ElementCreated, ElementRemoved, ElementUpdated, NetworkCommitted,
-    NetworkChanged, ProjectClosed, ProjectLoaded, ProjectSaved,
+    NetworkChanged, ProjectClosed, ProjectLoaded, ProjectSaved, ProjectTransitionFailed,
     SLDPresentationChanged, TopologyChanged, ProtectionChanged,
     MeasurementChannelChanged, InstrumentationWiringChanged,
     ValidationChanged, DraftChanged, StudyCaseCreated,
