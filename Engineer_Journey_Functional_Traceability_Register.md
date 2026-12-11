@@ -281,3 +281,25 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
   continue through the existing Application inventory lifecycle.
 - Verification boundary: source fetched back. No Qt regression, automated
   test execution or live GUI acceptance performed.
+
+
+### SLD-19 follow-up — PT/CVT live secondary-circuit schematic projection
+
+- Added a dedicated read-only Qt schematic widget to the PT/CVT secondary
+  circuit Inspector. It projects the currently selected circuit from the
+  same authoritative InstrumentationWiringInventory snapshot used by the
+  editor; it does not create a second editable topology model.
+- Displays the A/B instrument-secondary source roles, ordered carrier IDs,
+  destination terminal-block/terminal-number references, selected fused leg,
+  fuse accessory and its input/output terminal points, plus the single-point
+  earth accessory and secondary-to-PE terminal points.
+- Route connectivity color is conservative and state-dependent: green only
+  for IN_SERVICE with CLOSED fuse and earth links; amber for ISOLATED with
+  OPEN fuse and CLOSED earth; all other or unavailable combinations are red.
+- The fuse marker is associated visually with the declared fused leg. The
+  earth path is shown as a separate secondary-to-PE branch; no physical
+  carrier position is invented where the domain record does not define one.
+- Selection changes reproject the schematic. Empty selection and failed or
+  absent inventory clear stale schematic data.
+- Verification boundary: source fetched back. No Qt rendering regression,
+  automated test execution or live GUI acceptance performed.
