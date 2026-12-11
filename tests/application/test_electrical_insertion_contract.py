@@ -624,3 +624,74 @@ def test_pt_cvt_shunt_service_preserves_original_wire_and_adds_two_primary_leads
     assert len(added_primary_connections) == 2
     assert network.equipment.id == equipment_id
     assert association_calls == [network.equipment]
+
+
+@pytest.mark.parametrize(
+    "equipment_type, insertion_mode, terminal_mapping",
+    (
+        ("breaker", "SERIES", ("from", "to")),
+        ("disconnector", "SERIES", ("from", "to")),
+        ("transformer", "SERIES", ("FROM", "TO")),
+        ("current_transformer", "SERIES_PRIMARY", ("P1", "P2")),
+        ("potential_transformer", "SHUNT_PRIMARY", ("primary_a", "primary_b")),
+        ("cvt", "SHUNT_PRIMARY", ("H1", "H2")),
+    ),
+)
+def test_standard_insertion_contract_matrix_is_explicit(
+    equipment_type, insertion_mode, terminal_mapping
+):
+    contract = INSERTION_CONTRACTS[equipment_type]
+    assert contract.equipment_type == equipment_type
+    assert contract.insertion_mode == insertion_mode
+    assert contract.terminal_mapping == terminal_mapping
+
+
+@pytest.mark.parametrize(
+    "equipment_type, parameters, expected_command",
+    (
+        ("breaker", {"closed": True}, "CreateBreakerCommand"),
+        (
+            "disconnector",
+            {"voltage_kv": 11.0, "rated_current_a": 400.0},
+            "CreateDisconnectorCommand",
+        ),
+        (
+            "transformer",
+            {
+                "r": 0.01,
+                "x": 0.08,
+                "impedance_basis": "engineering",
+                "impedance_base_voltage_kv": 11.0,
+                "impedance_base_mva": 10.0,
+            },
+            "CreateTransformerCommand",
+        ),
+        ("current_transformer", {}, "CreateCurrentTransformerCommand"),
+    ),
+)
+def test_standard_series_insertion_families_use_canonical_creation_commands(
+    equipment_type, parameters, expected_command
+):
+    parent = SimpleNamespace(command_id=None, correlation_id=None, causation_id=None)
+    command = ElectricalInsertionService._creation_command(
+        equipment_type=equipment_type,
+        equipment_id="INSERT-1",
+        parameters=parameters,
+        command=parent,
+    )
+    assert type(command).__name__ == expected_command
+
+
+def test_current_transformer_series_contract_excludes_measurement_secondary():
+    contract = INSERTION_CONTRACTS["current_transformer"]
+    assert contract.terminal_mapping == ("P1", "P2")
+    assert not {"S1", "S2"}.intersection(contract.terminal_mapping)
+
+
+@pytest.mark.parametrize("equipment_type", ("potential_transformer", "cvt"))
+def test_voltage_transformer_families_are_not_advertised_as_series_insertions(
+    equipment_type,
+):
+    contract = INSERTION_CONTRACTS[equipment_type]
+    assert contract.insertion_mode == "SHUNT_PRIMARY"
+    assert contract.terminal_mapping not in (("P1", "P2"), ("FROM", "TO"))
