@@ -669,6 +669,7 @@ class SLDService:
         prepared = []
         for entry in entries:
             node = self.document.model.get_node(entry["node_id"])
+            self._require_unlocked_layer(node.layer_id, object_kind="SLD node", object_id=node.node_id)
             presentation = entry["presentation"]
             if not isinstance(presentation, Mapping):
                 raise TypeError("group transform presentation must be a mapping")
@@ -798,6 +799,7 @@ class SLDService:
     def _set_node_position(self, command: Command, transaction: Transaction) -> ApplicationResult:
         p = command.payload
         node = self.document.model.get_node(p["node_id"])
+        self._require_unlocked_layer(node.layer_id, object_kind="SLD node", object_id=node.node_id)
         original_node = node
         original_node_equipment_id = node.equipment_id
         original_node_identity = {
@@ -3298,6 +3300,7 @@ class SLDService:
     def _set_node_properties(self, command: Command, transaction: Transaction) -> ApplicationResult:
         p = command.payload
         node = self.document.model.get_node(p["node_id"])
+        self._require_unlocked_layer(node.layer_id, object_kind="SLD node", object_id=node.node_id)
         original_node = node
         original_node_identity = {
             key: deepcopy(node.properties.get(key))
@@ -3368,6 +3371,9 @@ class SLDService:
     def _set_connection_route(self, command: Command, transaction: Transaction) -> ApplicationResult:
         p = command.payload
         connection = self.document.model.get_connection(p["connection_id"])
+        self._require_unlocked_layer(
+            connection.layer_id, object_kind="SLD connection", object_id=connection.connection_id
+        )
         owner = connection.properties.get("presentation_owner")
         if owner not in (None, "engineer", "projection"):
             raise ValueError("SLD connection ownership is unknown; route edit is rejected.")
@@ -3438,6 +3444,20 @@ class SLDService:
             message="SLD connection route updated.",
             metadata={"presentation_operation": "set_connection_route", "connection_id": p["connection_id"]},
         )
+
+    def _require_unlocked_layer(self, layer_id: str, *, object_kind: str, object_id: str) -> None:
+        """Reject edits to content on a locked SLD layer, not only new insertions."""
+        layer = next((item for item in self.document.layers if item.layer_id == layer_id), None)
+        if layer is None:
+            raise ValueError(
+                f"Cannot edit {object_kind} {object_id!r}; its SLD layer "
+                f"{layer_id!r} no longer exists."
+            )
+        if layer.locked:
+            raise ValueError(
+                f"Cannot edit {object_kind} {object_id!r} on locked SLD layer "
+                f"{layer_id!r}; unlock the layer first."
+            )
 
     @staticmethod
     def _require_engineer_owned_node(node: Any) -> None:
