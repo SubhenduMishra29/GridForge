@@ -16687,3 +16687,10 @@ Date: 2026-12-11
 - Locked-layer badges now ignore inherited parent opacity so the lock status remains legible when the owning layer is faded. The badge remains a child of the layer item, preserving inherited visibility when the layer is hidden.
 - The badge remains non-selectable and non-movable; no hit-testing or engineering geometry is changed.
 - Added a Qt-offscreen regression for effective opacity, parent visibility inheritance and non-interactive badge flags. Test authored, not executed; no CI or GUI acceptance performed.
+
+
+[2026-12-11] SLD instrumentation-highlight opacity isolation
+- Instrumentation route highlighting now creates a non-interactive child path overlay from the selected route's exact path and selected visual pen. The overlay ignores parent opacity, keeping the active route legible on faded layers without changing the underlying route's opacity or geometry.
+- The overlay remains parented to the route, so layer visibility still hides it. It accepts no mouse buttons and is not selectable or movable; route hit-testing and engineering geometry remain owned by the original item.
+- Clearing the transient highlight removes overlays and restores the original route visual state.
+- Added a Qt-offscreen regression for effective opacity, parent visibility inheritance and non-interactive flags. Test authored, not executed; no CI or GUI acceptance performed.
