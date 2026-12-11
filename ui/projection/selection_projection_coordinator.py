@@ -724,7 +724,6 @@ class SelectionProjectionCoordinator:
         }
         connection_references = []
         connected_equipment = []
-        selected_endpoint = None
         for wire in getattr(network, "simple_wires", ()):
             endpoints = (
                 getattr(wire, "endpoint_a", {}),
@@ -859,6 +858,10 @@ class SelectionProjectionCoordinator:
             labels.append("Connectivity: unconnected")
         else:
             labels.append("Connectivity: unavailable")
+        for reference in connection_references:
+            labels.append(
+                f"Connection: {reference['connection_id']} · {reference['peer_label']}"
+            )
         self._set_panel_target(ProjectionState(
             object_id=equipment_id,
             display_type="EQUIPMENT_TERMINAL",
