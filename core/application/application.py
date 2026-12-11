@@ -7057,6 +7057,8 @@ class Application:
                 "cables", "cores", "panel_wires", "signals",
                 "signal_bindings", "connection_hops", "tag_policy",
                 "terminal_blocks", "terminal_points", "terminal_accessories",
+                "endpoint_bindings", "ct_secondary_circuits",
+                "voltage_transformer_secondary_circuits",
             )
             changed_collections = tuple(
                 name for name in collection_names
