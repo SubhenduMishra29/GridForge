@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+import pytest
+
 from ui.core.qt import QSplitter, QWidget
 from ui.editors.sld.sld_editor import SLDEditor
 
 
-def test_sld_workbench_uses_independent_tool_explorer_canvas_and_inspector_columns(qapp):
+@pytest.mark.parametrize("size", ((1280, 800), (1600, 1000), (1920, 1080)))
+def test_sld_workbench_regions_resize_and_restore_independently_at_supported_window_sizes(qapp, size):
     editor = SLDEditor(
         canvas=QWidget(),
         tool_shelf=QWidget(),
@@ -12,7 +15,7 @@ def test_sld_workbench_uses_independent_tool_explorer_canvas_and_inspector_colum
         inspector=QWidget(),
         diagnostics=QWidget(),
     )
-    editor.resize(1600, 1000)
+    editor.resize(*size)
     editor.show()
     qapp.processEvents()
 
@@ -26,28 +29,34 @@ def test_sld_workbench_uses_independent_tool_explorer_canvas_and_inspector_colum
 
     sizes = body.sizes()
     assert len(sizes) == 4
-    assert sizes[0] > 0  # Dedicated tool rail.
-    assert sizes[1] > 0  # Independently resizable explorer.
-    assert sizes[2] > 0  # Canvas remains the dominant center column.
-    assert sizes[3] > 0  # Inspector remains independently resizable.
+    assert all(value > 0 for value in sizes)
+    assert sizes[2] >= 520  # Canvas minimum drawing width is preserved.
+    assert sizes[2] > max(sizes[0], sizes[1], sizes[3])
 
-    editor.set_region_visible("explorer", False)
-    qapp.processEvents()
-    hidden_sizes = body.sizes()
-    assert hidden_sizes[1] == 0
-    assert hidden_sizes[0] > 0
-    assert hidden_sizes[2] > 0
-    assert hidden_sizes[3] > 0  # Inspector remains independently available.
+    for region_id, splitter_index in (
+        ("tool_shelf", 0),
+        ("explorer", 1),
+        ("sidebar", 3),
+    ):
+        button = editor._panel_buttons[region_id]
+        assert button.isChecked()
+        button.click()
+        qapp.processEvents()
+        hidden_sizes = body.sizes()
+        assert hidden_sizes[splitter_index] == 0
+        assert hidden_sizes[2] >= 520
+        assert all(
+            hidden_sizes[index] > 0
+            for index in range(4)
+            if index not in {splitter_index}
+        )
 
-
-    editor.set_region_visible("explorer", True)
-    qapp.processEvents()
-    restored_sizes = body.sizes()
-    assert restored_sizes[1] > 0
-    assert restored_sizes[0] > 0
-    assert restored_sizes[2] > 0
-    assert restored_sizes[3] > 0
-
+        button.click()
+        qapp.processEvents()
+        restored_sizes = body.sizes()
+        assert restored_sizes[splitter_index] > 0
+        assert restored_sizes[2] >= 520
+        assert button.isChecked()
 
     editor.close()
     editor.deleteLater()
