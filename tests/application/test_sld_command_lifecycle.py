@@ -564,3 +564,143 @@ def test_insertion_accepts_two_distinct_replacement_connection_ids():
     assert SLDService._validate_insertion_replacement_ids(
         "wire-source", ("wire-source-a", "wire-source-b")
     ) == ("wire-source-a", "wire-source-b")
+
+
+def test_application_insertion_rolls_back_core_and_sld_when_second_projection_wire_fails(monkeypatch):
+    from core.application.commands.insertion_commands import InsertEquipmentIntoConnectionCommand
+    from core.application.commands.model_commands import CreateBusCommand
+    from core.application.commands.simple_wire_commands import CreateSimpleWireConnectionCommand
+    from core.model import EndpointReference
+    from ui.equipment.symbol.symbol_base import SymbolBase
+    from ui.sld.sld_model import SLDEndpoint, SLDEndpointKind, SLDRoute
+
+    application, document = _application()
+    network = application.project_lifecycle.network
+    service = application._sld_service
+    assert service is not None
+
+    service._endpoint_anchor_resolver = lambda node, _endpoint: node.position
+    service._symbol_presentation_factory = lambda _kind: SymbolBase(
+        "ct-primary", "current_transformer"
+    ).to_dict()
+
+    application.execute(
+        CreateBusCommand(
+            bus_id="bus-2",
+            name="Bus 2",
+            nominal_voltage_kv=132.0,
+            voltage_pu=1.0,
+            angle_deg=0.0,
+            frequency_hz=50.0,
+            in_service=True,
+        )
+    )
+    endpoint_a = EndpointReference.bus("bus-1", "attachment-0")
+    endpoint_b = EndpointReference.bus("bus-2", "attachment-0")
+    application.execute(
+        CreateSimpleWireConnectionCommand(
+            connection_id="wire-insertion-rollback",
+            endpoint_a=endpoint_a,
+            endpoint_b=endpoint_b,
+        )
+    )
+
+    source_endpoint = SLDEndpoint(
+        kind=SLDEndpointKind.BUS,
+        node_id="bus-1",
+        bus_id="bus-1",
+        attachment_id="attachment-0",
+    )
+    target_endpoint = SLDEndpoint(
+        kind=SLDEndpointKind.BUS,
+        node_id="bus-2",
+        bus_id="bus-2",
+        attachment_id="attachment-0",
+    )
+    document.model.create_node(
+        "bus-1", equipment_id="bus-1", x=0.0, y=0.0,
+        properties={"element_type": "BUS"},
+    )
+    document.model.create_node(
+        "bus-2", equipment_id="bus-2", x=100.0, y=0.0,
+        properties={"element_type": "BUS"},
+    )
+    original_sld_connection = document.model.create_connection(
+        connection_id="sld-wire-wire-insertion-rollback",
+        source_node_id="bus-1",
+        target_node_id="bus-2",
+        source_endpoint=source_endpoint,
+        target_endpoint=target_endpoint,
+        route=SLDRoute(routing_mode="direct", ownership="auto", points=()),
+        properties={
+            "connection_kind": "SIMPLE_WIRE",
+            "core_connection_id": "wire-insertion-rollback",
+            "presentation_owner": "projection",
+            "lifecycle_state": "BOUND",
+        },
+    )
+    original_sld_snapshot = original_sld_connection.to_dict()
+    original_create_connection = document.model.create_connection
+    replacement_creations = 0
+
+    def create_then_fail_on_second_replacement(*args, **kwargs):
+        nonlocal replacement_creations
+        connection_id = kwargs.get("connection_id")
+        if connection_id in {
+            "sld-wire-wire-insertion-rollback-A",
+            "sld-wire-wire-insertion-rollback-B",
+        }:
+            replacement_creations += 1
+        created = original_create_connection(*args, **kwargs)
+        if replacement_creations == 2:
+            raise RuntimeError("simulated second SLD replacement creation failure")
+        return created
+
+    monkeypatch.setattr(
+        document.model,
+        "create_connection",
+        create_then_fail_on_second_replacement,
+    )
+
+    command = InsertEquipmentIntoConnectionCommand(
+        connection_id="wire-insertion-rollback",
+        equipment_type="current_transformer",
+        equipment_id="CT-ROLLBACK",
+        insertion_position=(50.0, 0.0),
+        segment_index=0,
+        terminal_anchors={"P1": (-5.0, 0.0), "P2": (5.0, 0.0)},
+        route_geometry={
+            "presentation_id": "sld-wire-wire-insertion-rollback",
+            "core_connection_id": "wire-insertion-rollback",
+            "source_endpoint": source_endpoint.to_dict(),
+            "target_endpoint": target_endpoint.to_dict(),
+            "source": (0.0, 0.0),
+            "target": (100.0, 0.0),
+            "points": (),
+            "route_ownership": "auto",
+            "routing_mode": "direct",
+        },
+    )
+
+    with pytest.raises(ExecutionError):
+        application.execute(command)
+
+    assert replacement_creations == 2
+    assert network.connectivity.contains("wire-insertion-rollback")
+    assert not network.connectivity.contains("wire-insertion-rollback-A")
+    assert not network.connectivity.contains("wire-insertion-rollback-B")
+    with pytest.raises(KeyError):
+        network.get_by_identity("CT-ROLLBACK")
+    assert document.model.get_connection(
+        "sld-wire-wire-insertion-rollback"
+    ).to_dict() == original_sld_snapshot
+    assert document.model.get_node_by_equipment_id_optional("CT-ROLLBACK") is None
+    assert document.model.get_connection_optional(
+        "sld-wire-wire-insertion-rollback-A"
+    ) is None
+    assert document.model.get_connection_optional(
+        "sld-wire-wire-insertion-rollback-B"
+    ) is None
+    assert application.undo_count() == 0
+    assert application.redo_count() == 0
+    network.validate()
