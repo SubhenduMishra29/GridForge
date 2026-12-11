@@ -47,6 +47,11 @@ def test_one_bus_attachment_can_serve_multiple_independent_bus_connections():
     assert network.connectivity.contains("WIRE-A-C")
     network.connectivity.validate(network)
 
+    graph = network.rebuild_topology()
+    assert {bus.id for bus in graph[network.get_by_identity("BUS-A")]} == {"BUS-C"}
+    graph = network.rebuild_topology()
+    assert {bus.id for bus in graph[network.get_by_identity("BUS-A")]} == {"BUS-B", "BUS-C"}
+
 
 def test_duplicate_bus_connection_is_rejected_without_disturbing_existing_incidence():
     network = _network_with_buses()
