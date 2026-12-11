@@ -261,11 +261,22 @@ class EngineeringUpdatePreparer:
         if len(values) < 2:
             raise ValueError("Engineering update batch requires at least two typed intents.")
         commands: list[Command] = []
-        for intent in values:
+        for index, intent in enumerate(values):
             element_type = str(getattr(intent, "element_type", "")).strip().lower()
             element_id = str(getattr(intent, "element_id", "")).strip()
             try:
                 commands.append(cls.prepare(intent))
+            except ValidationError as exc:
+                details = dict(exc.details or {})
+                details["batch_index"] = index
+                raise ValidationError(
+                    code=exc.code,
+                    message=(
+                        f"Engineering batch item {index + 1} ({element_type} {element_id}) "
+                        f"was rejected: {exc.message}"
+                    ),
+                    details=details,
+                ) from exc
             except Exception as exc:
                 raise ValueError(
                     f"Engineering batch validation failed for {element_type} {element_id}: {exc}"
