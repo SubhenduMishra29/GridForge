@@ -156,7 +156,7 @@ class PTCVTSecondarySchematic(QWidget):
         if kind == "carrier":
             trace = ""
             for leg, route_key in (("A", "a_carrier_ids"), ("B", "b_carrier_ids")):
-                if identity in tuple(str(item) for item in self._record.get(route_key, ()))
+                if identity in tuple(str(item) for item in self._record.get(route_key, ())):
                     trace = self._trace_route(leg)
                     break
             carriers = tuple(self._inventory.cores) + tuple(self._inventory.panel_wires)
