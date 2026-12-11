@@ -177,12 +177,7 @@ def test_insertion_fails_closed_when_endpoint_anchor_resolver_is_unavailable():
 def test_reconcile_insertion_rejects_before_transaction_or_sld_mutation_without_resolver():
     from types import SimpleNamespace
 
-    class _EndpointRef:
-        def __init__(self, node_id):
-            self.node_id = node_id
-
-        def to_dict(self):
-            return {"kind": "equipment", "node_id": self.node_id}
+    from ui.sld.sld_model import SLDEndpoint, SLDEndpointKind
 
     class _Route:
         def to_dict(self):
@@ -192,8 +187,18 @@ def test_reconcile_insertion_rejects_before_transaction_or_sld_mutation_without_
         connection_id = "sld-wire-core-wire"
         source_node_id = "source"
         target_node_id = "target"
-        source_endpoint = _EndpointRef("source")
-        target_endpoint = _EndpointRef("target")
+        source_endpoint = SLDEndpoint(
+            kind=SLDEndpointKind.BUS,
+            node_id="source",
+            bus_id="BUS-A",
+            attachment_id="attachment-0",
+        )
+        target_endpoint = SLDEndpoint(
+            kind=SLDEndpointKind.BUS,
+            node_id="target",
+            bus_id="BUS-B",
+            attachment_id="attachment-0",
+        )
         route = _Route()
         layer_id = "default"
         properties = {
@@ -259,6 +264,7 @@ def test_reconcile_insertion_rejects_before_transaction_or_sld_mutation_without_
         "target": (90.0, 20.0),
         "points": (),
         "route_ownership": "auto",
+        "routing_mode": "direct",
     }
 
     with pytest.raises(ValidationError) as error:
