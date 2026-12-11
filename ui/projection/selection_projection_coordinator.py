@@ -791,7 +791,17 @@ class SelectionProjectionCoordinator:
                 if isinstance(peer_endpoint, Mapping) else ""
             )
 
-            if peer_kind == "terminal" and isinstance(peer_endpoint, Mapping):
+            if (
+                peer_kind in {"terminal", "bus"}
+                and isinstance(peer_endpoint, Mapping)
+                and str(peer_endpoint.get("kind", "")).strip().lower() != peer_kind
+            ):
+                integrity_status = "endpoint_kind_mismatch"
+                peer_label = (
+                    f"Malformed {peer_kind} endpoint · "
+                    f"reference kind {peer_endpoint.get('kind', 'missing')!r}"
+                )
+            elif peer_kind == "terminal" and isinstance(peer_endpoint, Mapping):
                 peer_owner = element_by_id.get(peer_id)
                 peer_role = str(peer_endpoint.get("terminal_role", "")).strip()
                 expected_peer_type = str(
