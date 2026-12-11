@@ -783,6 +783,7 @@ def test_selection_projection_exposes_relay_protection_functions_and_input_bindi
     )
     app = SimpleNamespace(
         read_network=lambda: NetworkReadModel(elements=()),
+        read_element=lambda *args, **kwargs: None,
         read_protection=lambda: SimpleNamespace(relays=(relay,)),
         read_protection_function_configurations=lambda **kwargs: (
             SimpleNamespace(
