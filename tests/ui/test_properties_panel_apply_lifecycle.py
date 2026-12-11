@@ -16,9 +16,13 @@ class _Button:
 class _Label:
     def __init__(self) -> None:
         self.value = "Current Inspector state"
+        self.properties = {}
 
     def setText(self, value: str) -> None:
         self.value = value
+
+    def setProperty(self, key, value) -> None:
+        self.properties[key] = value
 
 
 def _panel_with_target(target: object):
