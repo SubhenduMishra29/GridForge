@@ -133,3 +133,12 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
   executed integration and live GUI acceptance.
 - Status: test source committed and fetched back; not executed. No CI or live
   Qt acceptance. PR #1696 remains Draft.
+
+
+### SLD-19 follow-up — PT/CVT Application-to-SLD projection transaction
+
+- Added Application/SLD lifecycle regression coverage for the PT shunt projection boundary.
+- The successful path asserts one instrument symbol and exactly two primary lead projections, each retaining its own Core connection identity, endpoint node association and active SLD layer.
+- The failure path injects an error before the second lead is created and verifies transaction rollback removes the first lead and the instrument symbol without leaving partial presentation state.
+- This directly exercises Application pre-commit reconciliation with the real SLDService and Transaction. It does not execute the Core shunt-attachment service, prove persisted save/reopen, or establish undo/redo and live Qt acceptance.
+- Status: test source authored and fetched back; tests not executed, no CI, no GUI acceptance. PR #1696 remains Draft.
