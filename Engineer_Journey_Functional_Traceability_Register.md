@@ -113,3 +113,11 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - Existing Core implementation already supports multi-valued Bus attachment incidence, duplicate undirected-pair rejection, independent de-indexing, and Bus-to-Bus projection during topology rebuild. This change adds focused regression coverage rather than duplicating those authorities.
 - Application draft preflight only applies single-occupancy checks to equipment terminals; Bus attachments remain multi-connection vertices.
 - Status: regression source authored and fetched back. Tests not executed; no CI or live SLD GUI acceptance.
+### SLD-19 — Standard equipment insertion contract matrix — 2026-12-11
+
+- Reconciled the canonical Application insertion service, UI insertion tool, and declarative insertion contracts before extending the workflow.
+- Confirmed standard series insertion contracts for Breaker (from/to), Disconnector (from/to), Transformer (FROM/TO), and CT primary (P1/P2).
+- Confirmed PT (primary_a/primary_b) and CVT (H1/H2) are SHUNT_PRIMARY and are rejected by the series-wire insertion command; they use the explicit two-primary-attachment workflow instead.
+- Added parameterized contract matrix tests, canonical creation-command dispatch tests for all supported series equipment families, and an explicit CT secondary isolation assertion.
+- Existing Application service already owns atomic replacement of one Simple Wire with two leads, canonical terminal connection commands, Core validation, and insertion result metadata for SLD reconciliation. Existing-equipment drag path reuses Core identity and rejects equipment already connected.
+- Status: tests authored and fetched back; not executed. UI runtime/visual acceptance, end-to-end insertion on real Bus-Breaker-Bus and Bus-Transformer-Bus projects remain pending.
