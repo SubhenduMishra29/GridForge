@@ -427,3 +427,19 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - InstrumentationWiringService rejects mutation candidates with ERROR-level physical-hop or PE findings. Existing inventory construction continues to own carrier path, fuse bridging, accessory identity and service-state invariants.
 - PT/CVT schematic renders source carrier paths, hop records and accessory references without independently classifying validity. The Inspector status and navigation targets come from Core diagnostics.
 - Added six Core diagnostic regressions and four Inspector projection regressions. Authored, not executed.
+
+
+### SLD architecture — Application-owned presentation value types
+
+- Removed the direct Application-to-UI dependency for SLD endpoint identity
+  and presentation-layer configuration. SLDEndpointKind, SLDEndpoint and
+  SLDPresentationLayer now live in the UI-neutral
+  core.application.sld_presentation_types module.
+- SLDService consumes the Application-owned types. ui.sld.sld_model imports
+  and re-exports the exact same class objects to preserve existing UI imports;
+  no duplicate value-type definitions or electrical-topology authority were
+  introduced.
+- Added an AST regression guarding against UI imports from the Application
+  service and neutral type module. Authored and fetched back; not executed.
+- Static fetch-back confirms the new module and corrected imports. Automated
+  tests, Qt runtime, visual acceptance and CI remain pending.
