@@ -16700,3 +16700,10 @@ Date: 2026-12-11
 - Canonical selection projection now adds a transient child path outline for selected equipment and bus graphics. The renderer subscribes to SelectionManager selection changes so the outline tracks live selection as well as snapshot reconciliation. The outline uses the selected engineering visual style and ignores parent opacity, keeping selection legible when the owning layer is faded without changing the equipment/bus paint opacity.
 - Equipment outlines use the graphics item's existing local shape; bus outlines use the existing local bus span and end radii. The overlay is non-interactive and inherits parent visibility. Deselection removes the overlay.
 - Added a Qt-offscreen regression for effective opacity, visibility inheritance, non-interactive flags and cleanup. Test authored, not executed; no CI or GUI acceptance performed.
+
+
+[2026-12-11] CI collection failure — Properties Inspector Apply lifecycle regression
+- Latest startup workflow at the prior branch head f007c9617262cd90a434ed869a22d2984b428a76 passed source integrity, 12-second Qt event-loop startup, runtime engineering smoke, 3 startup tests, 50 relevant regression tests, and the DraftNetwork commit-boundary workflow.
+- The full pytest suite failed during collection because tests/ui/test_properties_panel_apply_lifecycle.py line 5 contained a literal escaped newline between two import statements, producing SyntaxError: unexpected character after line continuation character.
+- Corrected the test import to use two physical Python import lines. This is a test-source correction only; the full suite must be rerun to expose any subsequent collection or execution failures.
+- Verification status: fix committed; post-fix tests and CI not yet executed. No GUI acceptance or PR readiness claim.
