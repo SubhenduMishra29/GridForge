@@ -76,8 +76,19 @@ class PTCVTSecondarySchematic(QWidget):
             painter.drawText(int(x + 4), int(y + height / 2 + 4), label)
 
         width = max(360, self.width())
+        fuse_record = accessories.get(str(record.get("fuse_accessory_id") or ""))
+        earth_record = accessories.get(str(record.get("earth_accessory_id") or ""))
+        fuse_state = getattr(fuse_record.get("state"), "value", fuse_record.get("state")) if fuse_record else "UNAVAILABLE"
+        earth_state = getattr(earth_record.get("state"), "value", earth_record.get("state")) if earth_record else "UNAVAILABLE"
+        circuit_state = str(record.get("state") or "UNKNOWN")
+        if circuit_state == "IN_SERVICE" and fuse_state == "CLOSED" and earth_state == "CLOSED":
+            route_color = QColor("#23865B")
+        elif circuit_state == "ISOLATED" and fuse_state == "OPEN" and earth_state == "CLOSED":
+            route_color = QColor("#C17A19")
+        else:
+            route_color = QColor("#A64B4B")
         painter.setPen(QColor("#263442"))
-        painter.drawText(12, 20, f"{self._kind} {record.get('transformer_id')}  ·  Phase {record.get('phase')}  ·  {record.get('state')}")
+        painter.drawText(12, 20, f"{self._kind} {record.get('transformer_id')}  ·  Phase {record.get('phase')}  ·  {circuit_state}")
         for leg, route_key, dest_key, y in (
             ("A", "a_carrier_ids", "a_destination_terminal_point_id", 55),
             ("B", "b_carrier_ids", "b_destination_terminal_point_id", 112),
@@ -93,7 +104,7 @@ class PTCVTSecondarySchematic(QWidget):
             gap = max(5.0, (available - len(carriers) * box_width) / max(1, len(carriers) + 1))
             cursor = start_x
             for carrier_id in carriers:
-                painter.setPen(QPen(QColor("#4E718F"), 2))
+                painter.setPen(QPen(route_color, 2))
                 painter.drawLine(int(cursor), y + 12, int(cursor + gap), y + 12)
                 cursor += gap
                 draw_box(cursor, y, box_width, 25, carrier_id[:18], QColor("#4E718F"))
@@ -109,6 +120,9 @@ class PTCVTSecondarySchematic(QWidget):
         fuse_state = getattr(fuse.get("state"), "value", fuse.get("state")) if fuse else "UNAVAILABLE"
         fuse_label = str(fuse.get("tag") or record.get("fuse_accessory_id") or "Fuse unavailable") if fuse else "Fuse unavailable"
         draw_box(14, 151, 190, 28, f"Fuse {fused_leg}: {fuse_label} [{fuse_state}]", self._state_color(fuse_state))
+        fused_y = 55 if fused_leg == "A" else 112
+        painter.setPen(QPen(self._state_color(fuse_state), 1.5))
+        painter.drawLine(int(width / 2), fused_y + 25, int(width / 2), 151)
         painter.setPen(QColor("#263442"))
         fuse_in = str(record.get("fuse_input_terminal_point_id") or "")
         fuse_out = str(record.get("fuse_output_terminal_point_id") or "")
