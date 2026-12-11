@@ -3481,14 +3481,30 @@ class SLDService:
         """Reject edits to content on a locked SLD layer, not only new insertions."""
         layer = next((item for item in self.document.layers if item.layer_id == layer_id), None)
         if layer is None:
-            raise ValueError(
-                f"Cannot edit {object_kind} {object_id!r}; its SLD layer "
-                f"{layer_id!r} no longer exists."
+            raise ValidationError(
+                code="SLD_LAYER_NOT_FOUND",
+                message=(
+                    f"Cannot edit {object_kind} {object_id!r}; its SLD layer "
+                    f"{layer_id!r} no longer exists."
+                ),
+                details={
+                    "layer_id": layer_id,
+                    "object_kind": object_kind,
+                    "object_id": object_id,
+                },
             )
         if layer.locked:
-            raise ValueError(
-                f"Cannot edit {object_kind} {object_id!r} on locked SLD layer "
-                f"{layer_id!r}; unlock the layer first."
+            raise ValidationError(
+                code="SLD_LAYER_LOCKED",
+                message=(
+                    f"Cannot edit {object_kind} {object_id!r} on locked SLD layer "
+                    f"{layer_id!r}; unlock the layer first."
+                ),
+                details={
+                    "layer_id": layer_id,
+                    "object_kind": object_kind,
+                    "object_id": object_id,
+                },
             )
 
     @staticmethod
