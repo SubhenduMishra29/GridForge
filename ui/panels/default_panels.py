@@ -2173,6 +2173,29 @@ class PropertiesPanelWidget(QWidget):
                 )
         if target.connectivity_refs:
             self._form_layout.addRow(QLabel("Connections", self), QLabel(", ".join(map(str, target.connectivity_refs)), self))
+        association_sections = (
+            ("Measurement Channels", "measurement_channels"),
+            ("Protection Functions", "protection_functions"),
+            ("Protection Measurement Bindings", "protection_measurement_bindings"),
+        )
+        for section_label, attribute_key in association_sections:
+            records = tuple(target.attributes.get(attribute_key, ()))
+            if not records:
+                continue
+            self._form_layout.addRow(QLabel(section_label, self), QLabel("", self))
+            for record in records:
+                if isinstance(record, dict):
+                    detail = " · ".join(
+                        f"{key}: {value}"
+                        for key, value in record.items()
+                        if value not in (None, "", (), {})
+                    )
+                else:
+                    detail = str(record)
+                row = QLabel(detail, self)
+                row.setWordWrap(True)
+                row.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+                self._form_layout.addRow(QLabel("", self), row)
         if target.identity_kind not in {"terminal_block", "terminal_point", "equipment_terminal", "draft_terminal", "draft_bus_attachment"}:
             unavailable_count = sum(not item.inspectable for item in target.engineering_parameters)
             self._form_layout.addRow(QLabel("Engineering Parameters", self), QLabel(
