@@ -714,6 +714,53 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
                 segments.append(f"{carrier_id} [no terminal path]")
         return "  |  ".join(segments)
 
+    def _describe_circuit_accessories(self, record: dict[str, Any]) -> str:
+        """Resolve fuse, earth and terminal-block identities from this inventory snapshot."""
+        if self._inventory is None:
+            return "Accessory topology: inventory unavailable."
+        points = {str(item.get("id")): item for item in self._inventory.terminal_points if item.get("id")}
+        blocks = {str(item.get("id")): item for item in self._inventory.terminal_blocks if item.get("id")}
+        accessories = {str(item.get("id")): item for item in self._inventory.terminal_accessories if item.get("id")}
+
+        def describe_point(point_id: str) -> str:
+            point = points.get(point_id)
+            if point is None:
+                return f"{point_id} [terminal point unavailable]"
+            block = blocks.get(str(point.get("terminal_block_id")))
+            if block is None:
+                return f"{point.get('designation') or point.get('terminal_number')} [{point_id}; terminal block unavailable]"
+            return f"{block.get('tag') or block.get('id')} / {point.get('terminal_number')} ({point.get('designation') or point_id})"
+
+        def describe_accessory(accessory_id: str, expected_kind: str, terminal_ids: tuple[str, str]) -> str:
+            accessory = accessories.get(accessory_id)
+            if accessory is None:
+                return f"{accessory_id} [accessory unavailable]"
+            kind_value = accessory.get("kind")
+            state_value = accessory.get("state")
+            kind = getattr(kind_value, "value", kind_value)
+            state = getattr(state_value, "value", state_value)
+            block = blocks.get(str(accessory.get("terminal_block_id")))
+            block_label = f"{block.get('tag') or block.get('id')} ({block.get('panel_id')}, {block.get('location')})" if block else f"{accessory.get('terminal_block_id')} [terminal block unavailable]"
+            declared = set(str(item) for item in accessory.get("terminal_point_ids", ()))
+            pairs = {frozenset(str(value) for value in pair) for pair in accessory.get("conductive_pairs", ()) if isinstance(pair, (tuple, list)) and len(pair) == 2}
+            if not set(terminal_ids).issubset(declared):
+                relation = "selected terminals are not both declared by this accessory"
+            elif frozenset(terminal_ids) in pairs:
+                relation = "declared conductive bridge"
+            else:
+                relation = "selected pair is not declared as a conductive bridge"
+            warning = f"; expected {expected_kind}, found {kind}" if str(kind) != expected_kind else ""
+            return f"{accessory.get('tag') or accessory_id} · {kind} · state {state} · {block_label}; {relation}{warning}"
+
+        fuse_points = (str(record.get("fuse_input_terminal_point_id") or ""), str(record.get("fuse_output_terminal_point_id") or ""))
+        earth_points = (str(record.get("earth_secondary_terminal_point_id") or ""), str(record.get("earth_pe_terminal_point_id") or ""))
+        return (
+            "Fuse link: " + describe_accessory(str(record.get("fuse_accessory_id") or ""), "FUSE_LINK", fuse_points)
+            + f"\n  Input: {describe_point(fuse_points[0])} → Output: {describe_point(fuse_points[1])}"
+            + "\nSingle-point earth: " + describe_accessory(str(record.get("earth_accessory_id") or ""), "EARTH_LINK", earth_points)
+            + f"\n  Secondary: {describe_point(earth_points[0])} → PE: {describe_point(earth_points[1])}"
+        )
+
     def _refresh(self) -> None:
         while self._records_layout.count():
             item = self._records_layout.takeAt(0)
@@ -784,8 +831,8 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
             details = (
                 f"{record.get('id')} · Phase {record.get('phase')} · {record.get('state')}\n"
                 f"A route: {a_route}\nB route: {b_route}\n"
-                f"Fused leg: {record.get('fused_leg')} · Fuse: {record.get('fuse_accessory_id')}\n"
-                f"Single-point earth: {record.get('earth_accessory_id')}"
+                f"Fused leg: {record.get('fused_leg')}\n"
+                f"{self._describe_circuit_accessories(record)}"
             )
             label = QLabel(details, self._records_widget)
             label.setObjectName("VoltageTransformerSecondaryCircuitRecord")
