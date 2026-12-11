@@ -23,8 +23,8 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
     """Create and update canonical PT/CVT secondary circuits for one selected unit."""
 
     _FIELDS = (
-        ("a_route", "A carrier IDs (ordered, comma-separated)"),
-        ("b_route", "B carrier IDs (ordered, comma-separated)"),
+        ("a_route", "A physical carrier route (ordered)"),
+        ("b_route", "B physical carrier route (ordered)"),
         ("a_destination", "A destination terminal-point ID"),
         ("b_destination", "B destination terminal-point ID"),
         ("fuse_accessory", "Fuse-link accessory ID"),
