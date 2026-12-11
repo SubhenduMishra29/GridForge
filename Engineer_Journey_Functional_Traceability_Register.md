@@ -360,3 +360,11 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - Selecting a hop resolves its exact canonical hop ID and carrier ID, displays lifecycle state and both endpoint equipment/terminal/terminal-point identities, and includes the containing A/B route trace.
 - Hop rows are generated from authoritative inventory records, deduplicated by hop identity, and included in the schematic's calculated minimum height. They do not infer or create connectivity.
 - Verification: source fetched back and static source checks only. No Qt mouse-event test, visual runtime or live GUI acceptance executed.
+
+
+### SLD-19 — PT/CVT diagnostic finding navigation and schematic interaction regressions
+
+- Diagnostic findings are now rendered as selectable schematic rows and resolve to canonical source records: fuse/earth accessory, physical connection hop, carrier, or circuit record. The Inspector selection detail shows the exact selected record; no topology mutation is performed.
+- Added Qt interaction regression coverage for exact physical-hop selection and detail publication, clearing stale hit regions/selection when a new circuit or empty inventory is projected.
+- Exposed QMouseEvent through the UI Qt compatibility boundary for consistent event testing.
+- Verification: branch source and test files fetched back; static checks only. Qt interaction tests have not been executed; GUI rendering and runtime acceptance remain unverified.
