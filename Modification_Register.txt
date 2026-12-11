@@ -16266,3 +16266,25 @@ Date: 2026-12-11
   automated tests and live GUI acceptance not run. PR #1696 remains Draft.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — PT/CVT live secondary-circuit schematic projection
+Date: 2026-12-11
+
+- Added a dedicated read-only Qt schematic to the PT/CVT Inspector.
+- Projects A/B secondary roles, ordered carrier IDs, destination terminal
+  points, selected fused leg, fuse accessory/input/output points and
+  secondary-to-PE earth branch from the active inventory snapshot.
+- Connectivity indication is fail-closed: green only for IN_SERVICE with
+  CLOSED fuse and earth links; amber for ISOLATED with OPEN fuse and CLOSED
+  earth; red for all other or unavailable combinations.
+- Selection changes refresh the projection; empty selection and unavailable
+  inventory clear stale data.
+- The schematic does not mutate topology or invent carrier placement for the
+  fuse/earth accessories.
+- Verification: source fetched back. No Qt rendering regression added;
+  automated tests and live GUI acceptance not run. PR #1696 remains Draft.
+
+======================================================================
