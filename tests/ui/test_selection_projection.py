@@ -562,7 +562,6 @@ def test_selection_projection_exposes_authoritative_engineering_parameters_and_r
     from core.application.read_models import EngineeringParameterReadModel
 
     manager = SelectionManager()
-    bus_service = _FakeBus()
     current = {
         "element": ElementReadModel(
             object_id="bus-1",
@@ -590,7 +589,6 @@ def test_selection_projection_exposes_authoritative_engineering_parameters_and_r
         )
     }
     app = SimpleNamespace(
-        event_bus=bus_service,
         read_network=lambda: NetworkReadModel(elements=(current["element"],)),
         read_element=lambda element_type, object_id: (
             current["element"]
@@ -638,11 +636,10 @@ def test_selection_projection_exposes_authoritative_engineering_parameters_and_r
             ),
         ),
     )
-    update_handler = next(
-        handler for event_type, handler in bus_service.subscriptions
-        if event_type is ElementUpdated
-    )
-    update_handler(ElementUpdated(element_id="bus-1", element_type="BUS"))
+    # Application events are delivered by UIProjectionCoordinator in the
+    # production composition. Exercise this coordinator's public event-refresh
+    # boundary directly rather than inventing a second event subscription.
+    coordinator.refresh(ElementUpdated(element_id="bus-1", element_type="BUS"))
 
     assert panel.target.object_id == "bus-1"
     assert panel.target.connectivity_refs == ("wire-1", "wire-2", "wire-3")
