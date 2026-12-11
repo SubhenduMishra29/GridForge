@@ -16429,3 +16429,18 @@ Date: 2026-12-11
 - Tests NOT executed. No CI, Qt runtime or visual acceptance performed.
   PR #1696 remains Draft; no issue closed.
 
+
+
+======================================================================
+
+GridForge V2 — Complete instrumentation inventory event scope
+Date: 2026-12-11
+
+- Expanded InstrumentationWiringChanged collection validation and the
+  Application's before/after inventory comparison to cover all canonical
+  InstrumentationWiringInventory fields, including endpoint_bindings,
+  ct_secondary_circuits and voltage_transformer_secondary_circuits.
+- Added a regression covering the complete 13-collection event contract.
+- Tests NOT executed. No CI, Qt runtime or GUI acceptance performed.
+  PR #1696 remains Draft; no issue closed.
+
