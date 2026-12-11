@@ -16317,3 +16317,10 @@ SLD-19 — PT/CVT secondary terminal-to-terminal trace inspection
 - Explicitly reports disconnected boundaries, missing carriers, incomplete paths, missing/ambiguous hops, non-active hop states and destination-point mismatches. No topology is inferred from display names.
 - Read-only inspection; no mutation path added.
 - Static fetch-back only; tests and live Qt acceptance not run.
+
+
+SLD-19 — PT/CVT fuse and protective-earth trace integration
+- Route trace validates the selected fused leg's FUSE_LINK accessory, explicit input/output terminal point membership and declared conductive pair.
+- Actual carrier endpoints matching fuse input/output are labelled FUSE IN / FUSE OUT in the schematic. OPEN fuse is explicitly identified as an intentional accessory interruption, not a broken conductor. Missing, invalid, unknown or removed fuse data fails closed.
+- Protective-earth bond is traced as a separate branch from the secondary earth point to PE; it is not mixed into the measurement return route. EARTH_LINK identity, points, conductive pair and state are validated, with open PE separately reported.
+- Read-only; no topology mutation. Static fetch-back only; tests/live GUI not run.
