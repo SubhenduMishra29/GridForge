@@ -68,3 +68,79 @@ def test_application_validation_error_preserves_stable_code_and_category():
         "(validation): Rated voltage is outside the equipment limits."
     )
     assert panel._validation_label is label
+
+
+class _TextControl:
+    def __init__(self) -> None:
+        self.value = "committed"
+
+    def setText(self, value: str) -> None:
+        self.value = value
+
+
+class _CheckControl:
+    def __init__(self) -> None:
+        self.value = False
+
+    def setChecked(self, value: bool) -> None:
+        self.value = value
+
+
+def test_rejected_apply_retains_attempted_values_for_same_editable_target():
+    from ui.projection.projection_state import EngineeringParameterState
+
+    target = object()
+    text_control = _TextControl()
+    check_control = _CheckControl()
+    panel = SimpleNamespace(
+        logical_panel=SimpleNamespace(target=target),
+        _parameter_states={
+            "rated_voltage_kv": EngineeringParameterState(
+                parameter_id="rated_voltage_kv", value=11.0, datatype="float",
+                editable=True, inspectable=True,
+            ),
+            "enabled": EngineeringParameterState(
+                parameter_id="enabled", value=False, datatype="bool",
+                editable=True, inspectable=True,
+            ),
+            "derived": EngineeringParameterState(
+                parameter_id="derived", value=1.0, datatype="float",
+                editable=True, derived=True, inspectable=True,
+            ),
+        },
+        _parameter_controls={
+            "rated_voltage_kv": text_control,
+            "enabled": check_control,
+            "derived": _TextControl(),
+        },
+    )
+
+    PropertiesPanelWidget._restore_rejected_parameter_values(
+        panel, target, {"rated_voltage_kv": 33.0, "enabled": True, "derived": 2.0}
+    )
+
+    assert text_control.value == "33.0"
+    assert check_control.value is True
+    assert panel._parameter_controls["derived"].value == "committed"
+
+
+def test_rejected_apply_does_not_restore_values_after_selection_change():
+    from ui.projection.projection_state import EngineeringParameterState
+
+    text_control = _TextControl()
+    panel = SimpleNamespace(
+        logical_panel=SimpleNamespace(target=object()),
+        _parameter_states={
+            "rated_voltage_kv": EngineeringParameterState(
+                parameter_id="rated_voltage_kv", value=11.0, datatype="float",
+                editable=True, inspectable=True,
+            ),
+        },
+        _parameter_controls={"rated_voltage_kv": text_control},
+    )
+
+    PropertiesPanelWidget._restore_rejected_parameter_values(
+        panel, object(), {"rated_voltage_kv": 33.0}
+    )
+
+    assert text_control.value == "committed"
