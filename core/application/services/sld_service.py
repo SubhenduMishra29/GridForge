@@ -855,6 +855,7 @@ class SLDService:
     def _set_node_presentation(self, command: Command, transaction: Transaction) -> ApplicationResult:
         p = command.payload
         node = self.document.model.get_node(p["node_id"])
+        self._require_unlocked_layer(node.layer_id, object_kind="SLD node", object_id=node.node_id)
         original_node = node
         original_node_equipment_id = node.equipment_id
         original_node_identity = {
