@@ -282,7 +282,7 @@ def test_stale_prior_project_generation_wiring_event_is_ignored():
     bus.publish(InstrumentationWiringChanged(
         operation="undo",
         project_id="project-1",
-        activation_generation=0,
+        activation_generation=2,
         changed_collections=("connection_hops",),
     ))
 
