@@ -83,3 +83,29 @@ def test_removing_one_bus_connection_preserves_other_shared_attachment_connectio
     assert tuple(item.connection_id for item in remaining) == ("WIRE-A-C",)
     assert network.connectivity.contains("WIRE-A-C")
     network.connectivity.validate(network)
+
+
+def test_shared_bus_attachment_connections_survive_network_save_reopen():
+    from core.persistence.network_serializer import deserialize_network, serialize_network
+
+    network = _network_with_buses()
+    network.add_simple_wire_connection(
+        _wire("WIRE-A-B", ("BUS-A", "attachment-0"), ("BUS-B", "attachment-0"))
+    )
+    network.add_simple_wire_connection(
+        _wire("WIRE-A-C", ("BUS-A", "attachment-0"), ("BUS-C", "attachment-0"))
+    )
+
+    reopened = deserialize_network(serialize_network(network))
+    shared = _bus_endpoint("BUS-A", "attachment-0")
+
+    assert {
+        item.connection_id
+        for item in reopened.connectivity.connections_for_endpoint(shared)
+    } == {"WIRE-A-B", "WIRE-A-C"}
+    reopened.connectivity.validate(reopened)
+    graph = reopened.rebuild_topology()
+    assert {bus.id for bus in graph[reopened.get_by_identity("BUS-A")]} == {
+        "BUS-B",
+        "BUS-C",
+    }
