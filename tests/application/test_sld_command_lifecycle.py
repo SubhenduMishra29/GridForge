@@ -572,7 +572,7 @@ def test_application_insertion_rolls_back_core_and_sld_when_second_projection_wi
     from core.application.commands.simple_wire_commands import CreateSimpleWireConnectionCommand
     from core.model import EndpointReference
     from ui.equipment.symbol.symbol_base import SymbolBase
-    from ui.sld.sld_model import SLDEndpoint, SLDEndpointKind, SLDRoute
+    from ui.sld.sld_model import SLDEndpoint
 
     application, document = _application()
     network = application.project_lifecycle.network
@@ -597,49 +597,27 @@ def test_application_insertion_rolls_back_core_and_sld_when_second_projection_wi
     )
     endpoint_a = EndpointReference.bus("bus-1", "attachment-0")
     endpoint_b = EndpointReference.bus("bus-2", "attachment-0")
+    application.execute(AddSLDNodeCommand(
+        node_id="bus-1", equipment_id="bus-1", element_type="BUS", x=0.0, y=0.0,
+    ))
+    application.execute(AddSLDNodeCommand(
+        node_id="bus-2", equipment_id="bus-2", element_type="BUS", x=100.0, y=0.0,
+    ))
     application.execute(
         CreateSimpleWireConnectionCommand(
             connection_id="wire-insertion-rollback",
             endpoint_a=endpoint_a,
             endpoint_b=endpoint_b,
+            presentation_route={"routing_mode": "direct", "ownership": "auto", "points": []},
         )
     )
-
-    source_endpoint = SLDEndpoint(
-        kind=SLDEndpointKind.BUS,
-        node_id="bus-1",
-        bus_id="bus-1",
-        attachment_id="attachment-0",
+    original_sld_connection = document.model.get_connection(
+        "sld-wire-wire-insertion-rollback"
     )
-    target_endpoint = SLDEndpoint(
-        kind=SLDEndpointKind.BUS,
-        node_id="bus-2",
-        bus_id="bus-2",
-        attachment_id="attachment-0",
-    )
-    document.model.create_node(
-        "bus-1", equipment_id="bus-1", x=0.0, y=0.0,
-        properties={"element_type": "BUS"},
-    )
-    document.model.create_node(
-        "bus-2", equipment_id="bus-2", x=100.0, y=0.0,
-        properties={"element_type": "BUS"},
-    )
-    original_sld_connection = document.model.create_connection(
-        connection_id="sld-wire-wire-insertion-rollback",
-        source_node_id="bus-1",
-        target_node_id="bus-2",
-        source_endpoint=source_endpoint,
-        target_endpoint=target_endpoint,
-        route=SLDRoute(routing_mode="direct", ownership="auto", points=()),
-        properties={
-            "connection_kind": "SIMPLE_WIRE",
-            "core_connection_id": "wire-insertion-rollback",
-            "presentation_owner": "projection",
-            "lifecycle_state": "BOUND",
-        },
-    )
+    source_endpoint = original_sld_connection.source_endpoint
+    target_endpoint = original_sld_connection.target_endpoint
     original_sld_snapshot = original_sld_connection.to_dict()
+    application.clear_history()
     original_create_connection = document.model.create_connection
     replacement_creations = 0
 
