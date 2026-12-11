@@ -306,6 +306,32 @@ class PTCVTSecondarySchematic(QWidget):
             if not matches:
                 return "Selected terminal is not present in either declared secondary route."
             return "\n\n".join(self._trace_route(leg) for leg in dict.fromkeys(matches))
+        if kind == "hop":
+            hop = next(
+                (item for item in self._inventory.connection_hops if str(self._field(item, "id")) == identity),
+                None,
+            )
+            if hop is None:
+                return f"Physical connection hop {identity}: unavailable in the current inventory."
+            carrier_id = str(self._field(hop, "carrier_id", ""))
+            carrier_index = {str(self._field(item, "id")): item for item in tuple(self._inventory.cores) + tuple(self._inventory.panel_wires)}
+            carrier = carrier_index.get(carrier_id)
+            route_trace = ""
+            for leg, route_key in (("A", "a_carrier_ids"), ("B", "b_carrier_ids")):
+                if carrier_id in tuple(str(value) for value in self._record.get(route_key, ())):
+                    route_trace = self._trace_route(leg)
+                    break
+            left = self._field(hop, "from_terminal")
+            right = self._field(hop, "to_terminal")
+            return "\\n".join((
+                route_trace,
+                f"Physical hop: {identity}",
+                f"Carrier: {carrier_id} · {self._field(carrier, 'tag', carrier_id)}",
+                f"Lifecycle: {self._field(hop, 'lifecycle_status', 'UNKNOWN')}",
+                f"From: {self._field(left, 'equipment_id', 'unavailable')}/{self._field(left, 'terminal_role', 'unavailable')} · point {self._field(left, 'terminal_point_id', 'unassigned')}",
+                f"To: {self._field(right, 'equipment_id', 'unavailable')}/{self._field(right, 'terminal_role', 'unavailable')} · point {self._field(right, 'terminal_point_id', 'unassigned')}",
+                "Identity is resolved from the canonical physical-hop record, not the rendered route position.",
+            )).strip()
         if kind == "carrier":
             trace = ""
             for leg, route_key in (("A", "a_carrier_ids"), ("B", "b_carrier_ids")):
@@ -499,6 +525,29 @@ class PTCVTSecondarySchematic(QWidget):
         earth_secondary = str(record.get("earth_secondary_terminal_point_id") or "")
         earth_pe = str(record.get("earth_pe_terminal_point_id") or "")
         painter.drawText(214, 211, f"{earth_label}  {point_label(earth_secondary)}  →  PE {point_label(earth_pe)}")
+
+        # Physical-hop hit targets make individual connection records directly inspectable.
+        hop_rows = []
+        for leg, route_key in (("A", "a_carrier_ids"), ("B", "b_carrier_ids")):
+            for carrier_id in tuple(str(value) for value in record.get(route_key, ())):
+                for hop in self._inventory.connection_hops:
+                    if str(self._field(hop, "carrier_id")) == carrier_id:
+                        hop_rows.append((leg, carrier_id, hop))
+        required_height = 238 + len(hop_rows) * 20
+        if self.minimumHeight() != required_height:
+            self.setMinimumHeight(required_height)
+        painter.setPen(QColor("#263442"))
+        painter.drawText(14, 235, "Inspectable physical connection hops — select a row for exact terminal identities")
+        for index, (leg, carrier_id, hop) in enumerate(hop_rows):
+            hop_id = str(self._field(hop, "id"))
+            lifecycle = str(self._field(hop, "lifecycle_status", "UNKNOWN"))
+            y = 242 + index * 20
+            selected = self._selected == ("hop", hop_id)
+            painter.setPen(QPen(QColor("#2457C5") if selected else self._state_color(lifecycle), 1.4))
+            painter.drawRect(14, y, max(120, width - 28), 18)
+            painter.setPen(QColor("#263442"))
+            painter.drawText(20, y + 13, f"{leg} · {carrier_id} · {hop_id} · {lifecycle}")
+            self._register_hit(14, y, max(120, width - 28), 18, "hop", hop_id)
         painter.end()
 
 
