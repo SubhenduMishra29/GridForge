@@ -15960,3 +15960,21 @@ Date: 2026-12-11
 - Added Relay regression for a stale protection-function identity and
   distinguished unavailable Application read registries from confirmed
   missing channel/function records to avoid false-positive integrity claims.
+
+======================================================================
+
+GridForge V2 — SLD-17 explicit terminal reconnect semantics
+Date: 2026-12-11
+
+- ElectricalConnectionService no longer lets ConnectTerminalCommand silently
+  replace a terminal's existing endpoint. A different endpoint requires the
+  explicit ReconnectTerminalCommand and is rejected with
+  TERMINAL_ALREADY_CONNECTED otherwise.
+- Reconnect retains transactional endpoint compensation and can restore the
+  previous endpoint on rollback.
+- Added tests for occupied-terminal connect rejection, explicit reconnect
+  replacement/rollback, and topology-invalidation compensation.
+- Verification: source and test changes fetched back from branch. Tests,
+  CI and live GUI acceptance have NOT been executed. No issue closed.
+
+======================================================================
