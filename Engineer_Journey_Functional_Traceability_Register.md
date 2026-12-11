@@ -246,3 +246,21 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
   comma-separated IDs.
 - Verification: source fetched back. No dedicated Qt regression was added;
   automated tests and live GUI interaction remain unverified.
+
+
+### SLD-19 follow-up — Live PT/CVT route-continuity pre-check
+
+- Added an Inspector continuity status for each A/B secondary conductor route.
+  It resolves the selected ordered carrier sequence against the active wiring
+  inventory, checks that the first carrier contains the exact PT secondary or
+  CVT X1/X2 source terminal, checks that the final carrier contains the
+  selected destination terminal point, and verifies exact shared terminal
+  identity between each adjacent carrier pair.
+- Missing/inactive carriers, incomplete terminal paths, missing source or
+  destination bindings, disconnected transitions and ambiguous shared
+  transitions are reported inline while editing.
+- Circuit save now rejects either route when this pre-check reports an issue.
+  The check is a UI authoring guard; Core/Application inventory validation
+  remains authoritative for record, terminal, accessory, fuse and earth rules.
+- Verification boundary: source fetched back. No dedicated Qt regression,
+  automated test execution or live GUI acceptance performed.
