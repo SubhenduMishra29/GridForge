@@ -550,7 +550,7 @@ class ElectricalInsertionService:
             str(getattr(terminal, "role", "")): terminal
             for terminal in getattr(inserted_equipment, "terminals", ())
         }
-        for role, target_ref in ((input_role, endpoint_a), (output_role, endpoint_b)):
+        for role, target_ref in ((input_role, terminal_targets[0]), (output_role, terminal_targets[1])):
             terminal = terminals_by_role.get(role)
             if terminal is None or getattr(terminal, "endpoint", None) is None:
                 raise ValidationError(
