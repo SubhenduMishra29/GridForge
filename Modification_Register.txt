@@ -16247,3 +16247,22 @@ Date: 2026-12-11
   tests and live GUI acceptance not run. PR #1696 remains Draft.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — PT/CVT fuse, earth and terminal-block Inspector detail
+Date: 2026-12-11
+
+- Circuit cards resolve fuse-link and earth-link accessories against the
+  current instrumentation wiring inventory.
+- Displayed data includes accessory tag/kind/state, terminal-block tag,
+  panel/location, terminal-point designations and declared conductive-pair
+  relationship.
+- Missing records and mismatched accessory/bridge declarations are surfaced
+  as discrepancies; the Inspector does not infer or silently repair topology.
+- Accessory mutation remains owned by the existing Application lifecycle.
+- Verification: source and registers fetched back. No Qt regression added;
+  automated tests and live GUI acceptance not run. PR #1696 remains Draft.
+
+======================================================================
