@@ -107,16 +107,10 @@ def _execute_engineering_update_batch(command: Any, command_manager: Any, transa
         raise ValueError("Engineering update batch requires at least two equipment updates.")
     identities: set[tuple[str, str]] = set()
     validated_children: list[tuple[Command, str]] = []
-    excluded = {
-        "model.update_current_transformer",
-        "model.update_potential_transformer",
-        "model.update_capacitive_voltage_transformer",
-    }
     for child in children:
         if (
             not isinstance(child, Command)
             or not child.command_type.startswith("model.update_")
-            or child.command_type in excluded
             or not type(child).__name__.startswith("Update")
         ):
             raise ValueError("Engineering update batch accepts only supported canonical model update commands.")
