@@ -16346,3 +16346,17 @@ Date: 2026-12-11
 - Verification: source and registers fetched back; static source checks only.
   Tests, Qt runtime, visual acceptance and CI have NOT been executed.
   PR #1696 remains Draft; no issue closed.
+
+
+======================================================================
+
+GridForge V2 — PT/CVT diagnostic classification regression coverage
+Date: 2026-12-11
+
+- Extracted deterministic structural diagnostic classification from UI trace
+  rendering into a separately testable pure classifier.
+- Added regression tests for healthy state, intentional open fuse, broken
+  conductor, incomplete route, missing/open PE, isolated plus open fuse,
+  invalid accessory with multiple findings, and unavailable inventory.
+- Tests are committed but NOT executed. No Qt runtime, live GUI acceptance or
+  CI was performed. PR #1696 remains Draft and no issue was closed.
