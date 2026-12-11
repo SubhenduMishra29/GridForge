@@ -211,3 +211,21 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - This is a source-level UI state correction. No dedicated Qt interaction
   regression was added in this increment; tests, Qt runtime and GUI acceptance
   remain unverified.
+
+
+
+### SLD-19 follow-up — PT/CVT secondary route separation and physical-path Inspector
+
+- The route editor now rejects adding a carrier already assigned to the
+  opposite secondary conductor route. Save-time validation independently
+  rejects any A/B carrier intersection before constructing the circuit record.
+- Existing circuit summaries now resolve each ordered carrier ID against the
+  authoritative wiring inventory and display the carrier's physical terminal
+  path (designation and terminal-point identity) instead of only listing IDs.
+  Missing carrier/path data is rendered explicitly as unavailable rather than
+  silently presented as a complete path.
+- This is an Inspector-level path projection; the canonical route and its
+  continuity/fuse/earth validation remain in the Core inventory aggregate.
+- Verification boundary: source fetched back from GitHub. No dedicated Qt
+  regression was available or added in this increment; tests and live GUI
+  acceptance remain unverified.
