@@ -196,3 +196,18 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
   blank phase rejection.
 - Verification boundary: implementation and test source fetched back from
   GitHub. Tests not executed; no CI or live Qt acceptance.
+
+
+
+### SLD-19 follow-up — PT/CVT editor stale-inventory fail-closed behavior
+
+- Hardened the physical secondary-circuit Inspector panel when the canonical
+  Application inventory read fails or no PT/CVT target is selected.
+- The panel now disables circuit creation when there is no authoritative
+  inventory, clears stale carrier/terminal/accessory choices, clears the
+  previous circuit selector, and prevents a previously selected circuit from
+  appearing editable after an inventory failure.
+- A successful inventory refresh re-enables the create/update action.
+- This is a source-level UI state correction. No dedicated Qt interaction
+  regression was added in this increment; tests, Qt runtime and GUI acceptance
+  remain unverified.
