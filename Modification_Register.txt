@@ -15916,3 +15916,21 @@ Date: 2026-12-11
   genuinely editable parameter combinations.
 - Static implementation and fetch-back only; tests, Qt GUI and CI not run.
 
+
+
+GridForge V2 — SLD Inspector measurement and Protection association projection
+Date: 2026-12-11
+
+- Extended SelectionProjectionCoordinator to project selected CT/PT/CVT measurement
+  channel configurations and Protection measurement bindings using the active
+  Application read APIs. Projection is filtered by the selected canonical
+  instrument/equipment identity.
+- Extended relay selection projection with Protection function configuration
+  summaries and the associated physical measurement-to-relay-input bindings.
+- Added read-only Inspector sections for Measurement Channels, Protection
+  Functions and Protection Measurement Bindings. Mapping values remain detached
+  projection data; no UI-owned association registry or mutation path was added.
+- Added focused selection-projection regressions for instrument-side channel/
+  binding filtering and relay-side function/binding projection.
+- Static source review and fetch-back only. Tests, imports, Qt runtime, GUI
+  rendering, navigation acceptance and CI have not been run.
