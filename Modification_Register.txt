@@ -16376,3 +16376,19 @@ Date: 2026-12-11
 - Verification: source/register fetch-back and static checks only. No Qt mouse
   event test, GUI runtime, visual acceptance or CI executed. PR #1696 remains
   Draft; no issue closed.
+
+
+======================================================================
+
+GridForge V2 — PT/CVT diagnostic navigation and interaction regression coverage
+Date: 2026-12-11
+
+- Diagnostic findings now render as selectable rows and navigate to canonical
+  source records: accessory, physical hop, carrier or circuit. Selection detail
+  resolves the exact record identity; inspection remains read-only.
+- Added Qt interaction regression tests for physical-hop click selection,
+  selection-detail publication, stale hit-region clearing on circuit refresh,
+  and empty-inventory projection clearing.
+- Added QMouseEvent to the centralized UI Qt compatibility boundary.
+- Tests NOT executed. No Qt runtime, visual acceptance or CI performed. PR
+  #1696 remains Draft; no issue closed.
