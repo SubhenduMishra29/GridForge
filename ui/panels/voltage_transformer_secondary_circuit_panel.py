@@ -154,16 +154,18 @@ class PTCVTSecondarySchematic(QWidget):
                 return "Selected terminal is not present in either declared secondary route."
             return "\n\n".join(self._trace_route(leg) for leg in dict.fromkeys(matches))
         if kind == "carrier":
+            trace = ""
             for leg, route_key in (("A", "a_carrier_ids"), ("B", "b_carrier_ids")):
-                if identity in tuple(str(item) for item in self._record.get(route_key, ())):
-                    return self._trace_route(leg) + "\n\n" + self._describe_carrier(identity)
+                if identity in tuple(str(item) for item in self._record.get(route_key, ()))
+                    trace = self._trace_route(leg)
+                    break
             carriers = tuple(self._inventory.cores) + tuple(self._inventory.panel_wires)
             carrier = next((item for item in carriers if str(self._field(item, "id")) == identity), None)
             if carrier is None:
                 return f"Carrier {identity}: unavailable in the current inventory."
             path = tuple(self._field(carrier, "terminal_path", ()))
             hops = [item for item in self._inventory.connection_hops if str(self._field(item, "carrier_id")) == identity]
-            lines = [
+            lines = ([trace] if trace else []) + [
                 f"Carrier: {self._field(carrier, 'tag', self._field(carrier, 'core_tag', identity))} [{identity}]",
                 f"Type: {'Cable core' if carrier in self._inventory.cores else 'Panel wire'} · Lifecycle: {self._field(carrier, 'lifecycle_status', 'UNKNOWN')}",
                 f"Role: {self._field(carrier, 'role', 'unavailable')} · Physical path terminals: {len(path)}",
