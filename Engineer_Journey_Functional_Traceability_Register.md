@@ -794,3 +794,12 @@ The requested acceptance identifier families were absent from the earlier versio
 | Locked-layer diagnostics | Rejections expose stable code `SLD_LAYER_LOCKED` and identify the layer plus affected node/connection/annotation and command where available. | Application SLDService → CommandManager → UI | Code committed; focused test execution and GUI acceptance pending. |
 
 These changes do not establish complete SLD acceptance. Terminal-aware placement, insertion/reconnection, CT/PT/CVT association workflows, project save/reopen identity preservation and interactive GUI acceptance remain separate verification gates. No Control, Protection or Studies completion is claimed.
+
+
+## Execution evidence snapshot — 2026-12-11 (code head 768157e6cd6b8b39df2a3a27630aaf890bd4aa27)
+
+- GitHub Actions startup verification: source integrity/syntax passed; actual Qt application startup passed; runtime engineering smoke passed; `tests/startup/test_startup_lifecycle.py`: 3 passed; relevant regression suite: 50 passed.
+- Full suite command: `python -m pytest -q` — 2,063 passed, 88 failed, 32 skipped, 1 warning. The same workflow on the main baseline (76539da18a5ad4098e88ebd2893e50825fe2e279) had 1,934 passed, 95 failed, 32 skipped. Failure-node comparison: zero PR-only failing tests; seven baseline failures are absent on this PR head. The 88 remaining failures are baseline failures and remain open; they are not marked accepted here.
+- Solver/provider contract workflow: compileall passed and its focused suite passed (50 tests).
+- SLD command lifecycle, Inspector Apply lifecycle, selection projection, PT/CVT secondary diagnostics/schematic and terminal marker cleanup regressions passed on this code head; no manual interactive GUI acceptance was performed.
+- Status rule: this evidence snapshot does not close any of the 296 restored acceptance IDs. Their criterion-level mapping remains pending, and each row remains Open until exact criterion-to-evidence mapping and required GUI/project-lifecycle verification are completed.
