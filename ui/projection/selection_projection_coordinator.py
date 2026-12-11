@@ -367,7 +367,10 @@ class SelectionProjectionCoordinator:
             labels=tuple(str(value) for value in element.labels.values()),
             connectivity_refs=tuple(element.connectivity_refs),
             status=self._status(element.attributes),
-            identity_kind="element",
+            identity_kind="protection" if str(element.element_type).strip().lower() == "relay" else "element",
+            attributes=self._read_engineering_association_attributes(
+                str(element.object_id), str(element.element_type)
+            ),
             engineering_parameters=tuple(
                 EngineeringParameterState(
                     parameter_id=item.parameter_id,
@@ -898,6 +901,111 @@ class SelectionProjectionCoordinator:
                 "engineering_parameters": (),
             },
         )()
+
+    def _read_engineering_association_attributes(
+        self, object_id: str, element_type: str
+    ) -> dict[str, Any]:
+        """Project measurement/protection links from active Application read APIs.
+
+        These are read-only identity references. The Inspector never creates or
+        owns a second registry for MeasurementChannels or Protection bindings.
+        """
+        application = self.application
+        if application is None:
+            return {}
+        attributes: dict[str, Any] = {}
+        normalized_type = element_type.strip().lower()
+
+        if normalized_type == "relay":
+            read_functions = getattr(application, "read_protection_function_configurations", None)
+            read_bindings = getattr(application, "read_protection_measurement_bindings", None)
+            if callable(read_functions):
+                try:
+                    functions = tuple(read_functions(relay_id=object_id))
+                except (AttributeError, KeyError, RuntimeError, TypeError, ValueError):
+                    functions = ()
+                attributes["protection_functions"] = tuple(
+                    {
+                        "element_id": item.element_id,
+                        "function_code": item.function_code,
+                        "status": item.status,
+                        "enabled": item.enabled,
+                        "settings": tuple(
+                            (setting.key, setting.value, setting.unit)
+                            for setting in item.settings
+                        ),
+                    }
+                    for item in functions
+                )
+            if callable(read_bindings):
+                try:
+                    bindings = tuple(read_bindings(relay_id=object_id))
+                except (AttributeError, KeyError, RuntimeError, TypeError, ValueError):
+                    bindings = ()
+                attributes["protection_measurement_bindings"] = tuple(
+                    {
+                        "binding_id": item.binding_id,
+                        "protection_element_id": item.protection_element_id,
+                        "source_equipment_id": item.source_equipment_id,
+                        "instrument_id": item.instrument_id,
+                        "channel_id": item.channel_id,
+                        "relay_input_id": item.relay_input_id,
+                        "measurement_type": item.measurement_type,
+                        "phase_or_sequence": item.phase_or_sequence,
+                        "electrical_side": item.electrical_side,
+                    }
+                    for item in bindings
+                )
+            return attributes
+
+        if normalized_type not in {
+            "current_transformers", "potential_transformers",
+            "capacitive_voltage_transformers", "current_transformer",
+            "potential_transformer", "cvt",
+        }:
+            return attributes
+
+        read_channels = getattr(application, "read_measurement_channel_configurations", None)
+        if callable(read_channels):
+            try:
+                channels = tuple(read_channels())
+            except (AttributeError, KeyError, RuntimeError, TypeError, ValueError):
+                channels = ()
+            attributes["measurement_channels"] = tuple(
+                {
+                    "channel_id": item.channel_id,
+                    "name": item.name,
+                    "source_id": item.source_id,
+                    "source_terminal_reference": item.source_terminal_reference,
+                    "signal_type": item.signal_type,
+                    "phase": item.phase,
+                    "unit": item.unit,
+                }
+                for item in channels if str(item.source_id) == object_id
+            )
+
+        read_bindings = getattr(application, "read_protection_measurement_bindings", None)
+        if callable(read_bindings):
+            try:
+                bindings = tuple(read_bindings())
+            except (AttributeError, KeyError, RuntimeError, TypeError, ValueError):
+                bindings = ()
+            attributes["protection_measurement_bindings"] = tuple(
+                {
+                    "binding_id": item.binding_id,
+                    "protection_element_id": item.protection_element_id,
+                    "source_equipment_id": item.source_equipment_id,
+                    "instrument_id": item.instrument_id,
+                    "channel_id": item.channel_id,
+                    "relay_input_id": item.relay_input_id,
+                    "measurement_type": item.measurement_type,
+                    "phase_or_sequence": item.phase_or_sequence,
+                    "electrical_side": item.electrical_side,
+                }
+                for item in bindings
+                if item.source_equipment_id == object_id or item.instrument_id == object_id
+            )
+        return attributes
 
     def _set_panel_target(self, state: ProjectionState) -> None:
         panel = self.properties_panel
