@@ -15998,3 +15998,29 @@ Date: 2026-12-11
   no live SLD GUI acceptance. No issue closed.
 
 ======================================================================
+
+======================================================================
+
+GridForge V2 — SLD-19 standard equipment insertion contract matrix
+Date: 2026-12-11
+
+- Reconciled ElectricalInsertionService, insertion_contract.py and
+  ElectricalInsertionTool before changing behaviour.
+- Confirmed explicit insertion contracts:
+    Breaker: SERIES, from/to
+    Disconnector: SERIES, from/to
+    Transformer: SERIES, FROM/TO
+    Current Transformer: SERIES_PRIMARY, P1/P2
+    PT: SHUNT_PRIMARY, primary_a/primary_b
+    CVT: SHUNT_PRIMARY, H1/H2
+- Added parameterized contract coverage, canonical series creation-command
+  dispatch coverage, CT secondary isolation coverage, and PT/CVT separation
+  assertions in tests/application/test_electrical_insertion_contract.py.
+- Existing service performs atomic Simple Wire replacement, uses canonical
+  ConnectTerminal commands, validates resulting Core topology, and emits
+  insertion metadata for SLD reconciliation. Existing equipment is reused
+  rather than recreated.
+- Verification boundary: source and test file fetched back; tests not run,
+  no CI, and no live Qt/SLD acceptance. No issue closed.
+
+======================================================================
