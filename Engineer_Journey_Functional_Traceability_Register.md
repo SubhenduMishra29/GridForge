@@ -321,3 +321,11 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
   in the controlled Application lifecycle.
 - Verification boundary: source fetched back. No Qt mouse-event regression,
   automated test execution or live GUI acceptance performed.
+
+
+### PT/CVT secondary terminal-to-terminal trace inspection
+- Added selectable source and destination terminal hit regions to the PT/CVT secondary schematic. Selection resolves canonical terminal identity `(equipment_id, terminal_role, terminal_point_id)` and displays the corresponding A/B route trace.
+- Selecting a carrier now displays the ordered route from the PT/CVT winding terminal through each carrier's terminal path, with each physical connection hop matched by carrier ID and unordered canonical endpoint identities.
+- The trace reports missing carrier records, incomplete terminal paths, disconnected carrier boundaries, missing/ambiguous hop records, non-active hop lifecycle states, and declared destination mismatches. It never infers connectivity from display tags or canvas positions.
+- Read-only inspection only; authoring and topology mutation remain in the Application workflow.
+- Static fetch-back only. No tests, Qt event simulation, or live GUI acceptance have been run.
