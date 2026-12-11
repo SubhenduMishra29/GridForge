@@ -111,9 +111,7 @@ class SelectionProjectionCoordinator:
         # Refresh only when the changed channel belongs to the selected instrument;
         # unrelated instrument edits must not churn the current Inspector target.
         if isinstance(event, MeasurementChannelChanged):
-            source_id = str(event.payload.get("source_id") or "").strip()
-            selected_ids = {str(value) for value in self.selection_manager.get_selected_ids()}
-            if not source_id or source_id not in selected_ids:
+            if not self._is_selected_measurement_target(event):
                 return
 
         # Only configuration events targeting the selected relay may refresh
@@ -405,6 +403,47 @@ class SelectionProjectionCoordinator:
             ) + unavailable_parameters,
         )
         self._set_panel_target(state)
+
+    def _is_selected_measurement_target(self, event: MeasurementChannelChanged) -> bool:
+        """Match a changed channel to its selected instrument or consuming relay."""
+        if self.application is None:
+            return False
+        selected_ids = {str(value) for value in self.selection_manager.get_selected_ids()}
+        if not selected_ids:
+            return False
+        source_id = str(event.payload.get("source_id") or "").strip()
+        if source_id and source_id in selected_ids:
+            return True
+
+        channel_id = str(event.payload.get("channel_id") or "").strip()
+        if not channel_id:
+            return False
+        read_bindings = getattr(self.application, "read_protection_measurement_bindings", None)
+        read_functions = getattr(self.application, "read_protection_function_configurations", None)
+        if not callable(read_bindings) or not callable(read_functions):
+            return False
+        try:
+            bindings = tuple(read_bindings())
+        except (AttributeError, KeyError, RuntimeError, TypeError, ValueError):
+            return False
+
+        for relay_id in selected_ids:
+            try:
+                functions = tuple(read_functions(relay_id=relay_id))
+            except (AttributeError, KeyError, RuntimeError, TypeError, ValueError):
+                continue
+            function_ids = {str(item.element_id) for item in functions}
+            for binding in bindings:
+                if str(getattr(binding, "channel_id", "")) != channel_id:
+                    continue
+                relay_input_id = str(getattr(binding, "relay_input_id", ""))
+                if (
+                    str(getattr(binding, "protection_element_id", "")) in function_ids
+                    or relay_input_id.startswith(relay_id + ":")
+                    or relay_input_id.startswith(relay_id + "/")
+                ):
+                    return True
+        return False
 
     def _is_selected_protection_target(self, event: ProtectionChanged) -> bool:
         """Match a config lifecycle event to its affected relay identity.
