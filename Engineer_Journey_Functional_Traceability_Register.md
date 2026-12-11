@@ -473,3 +473,9 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - The overlay remains a child of the route and therefore inherits layer visibility. It accepts no mouse input and is neither selectable nor movable; hit-testing and engineering geometry remain on the canonical route item.
 - Clearing the transient highlight removes the overlay and restores the route's normal visual state.
 - Added a Qt-offscreen regression for opacity, visibility and interaction flags. Authored, not executed; GUI acceptance remains pending.
+
+
+### SLD-LAYER-SELECTION-OUTLINE — Equipment and bus selection opacity isolation
+- Selection restoration now projects selected equipment and bus state into a transient child outline that ignores parent opacity. The outline follows the equipment's local hit shape or the bus's existing span/end geometry; it does not modify the original item, Core equipment, terminal anchors, or electrical topology.
+- The outline remains non-interactive, inherits parent visibility and is removed on deselection. SelectionManager remains the semantic selection authority.
+- Added a Qt-offscreen regression for faded-layer opacity, visibility inheritance, interaction flags and deselection cleanup. Authored, not executed; GUI acceptance remains pending.
