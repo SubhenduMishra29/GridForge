@@ -47,13 +47,13 @@ class ToolShelf(QWidget):
         # rendered in compact icon-only mode. Keep the shelf wide enough for
         # a visible search affordance; compact mode applies to tool buttons,
         # not to the engineering command/equipment search field.
-        self.setMinimumWidth(132)
+        self.setMinimumWidth(112)
         # Search filters the canonical definitions only; it never creates or
         # owns tool identities and never bypasses UIActionRouter activation.
         self._search_edit = QLineEdit(self)
         self._search_edit.setObjectName("GridForgeToolShelfSearch")
         self._search_edit.setPlaceholderText("Search tools and symbols")
-        self._search_edit.setMinimumWidth(112)
+        self._search_edit.setMinimumWidth(100)
         self._search_edit.setToolTip("Filter the canonical engineering tools and electrical symbols.")
         self._search_edit.setAccessibleName("Search electrical symbols and engineering tools")
         self._search_edit.setClearButtonEnabled(True)
