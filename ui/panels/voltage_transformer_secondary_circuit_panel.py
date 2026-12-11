@@ -70,6 +70,7 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         self._inputs: dict[str, Any] = {}
         self._route_inputs: dict[str, QLineEdit] = {}
         self._carrier_selectors: dict[str, QComboBox] = {}
+        self._route_member_selectors: dict[str, QComboBox] = {}
         form = QFormLayout()
         form.addRow("Existing circuit", self._selector)
         form.addRow("Circuit ID", self._circuit_id)
@@ -83,23 +84,39 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
             carrier_selector = QComboBox(self)
             carrier_selector.setObjectName("VoltageTransformerSecondary" + key.title() + "CarrierSelector")
             add_carrier = QPushButton("Add", self)
-            remove_carrier = QPushButton("Remove last", self)
+            member_selector = QComboBox(self)
+            member_selector.setObjectName("VoltageTransformerSecondary" + key.title() + "RouteMember")
+            move_up = QPushButton("Move up", self)
+            move_down = QPushButton("Move down", self)
+            remove_carrier = QPushButton("Remove selected", self)
             add_carrier.clicked.connect(
                 lambda _=False, route_key=key: self._append_route_carrier(route_key)
+            )
+            move_up.clicked.connect(
+                lambda _=False, route_key=key: self._move_route_carrier(route_key, -1)
+            )
+            move_down.clicked.connect(
+                lambda _=False, route_key=key: self._move_route_carrier(route_key, 1)
             )
             remove_carrier.clicked.connect(
                 lambda _=False, route_key=key: self._remove_route_carrier(route_key)
             )
             route_row = QWidget(self)
-            route_layout = QHBoxLayout(route_row)
+            route_layout = QVBoxLayout(route_row)
             route_layout.setContentsMargins(0, 0, 0, 0)
-            route_layout.addWidget(carrier_selector)
-            route_layout.addWidget(add_carrier)
-            route_layout.addWidget(remove_carrier)
+            controls = QHBoxLayout()
+            controls.addWidget(carrier_selector)
+            controls.addWidget(add_carrier)
+            controls.addWidget(member_selector)
+            controls.addWidget(move_up)
+            controls.addWidget(move_down)
+            controls.addWidget(remove_carrier)
+            route_layout.addLayout(controls)
             route_layout.addWidget(route)
             self._inputs[key] = route
             self._route_inputs[key] = route
             self._carrier_selectors[key] = carrier_selector
+            self._route_member_selectors[key] = member_selector
             form.addRow(label, route_row)
         form.addRow("Fused leg", self._fused_leg)
         for key, label in self._FIELDS[2:]:
@@ -187,7 +204,7 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         self._fused_leg.setCurrentIndex(0)
         for key, field in self._inputs.items():
             if key in self._route_inputs:
-                field.clear()
+                self._sync_route_editor(key, ())
             else:
                 field.setCurrentIndex(0)
         self._save_button.setText("Create circuit")
@@ -220,8 +237,8 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         for key, source in mapping.items():
             value = record.get(source, ())
             if key in self._route_inputs:
-                route_ids = tuple(value) if isinstance(value, (tuple, list)) else ()
-                self._route_inputs[key].setText(", ".join(str(item) for item in route_ids))
+                route_ids = tuple(str(item) for item in value) if isinstance(value, (tuple, list)) else ()
+                self._sync_route_editor(key, route_ids)
             else:
                 selected_id = str(value or "")
                 selector = self._inputs[key]
@@ -451,17 +468,63 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
                 "A and B routes must use separate physical carriers."
             )
             return
-        route.setText(", ".join((*current, carrier_id)))
+        self._sync_route_editor(route_key, (*current, carrier_id))
         self._status.setText(f"Added carrier {carrier_id} to the ordered {route_key} route.")
+
+    def _sync_route_editor(self, route_key: str, carrier_ids: tuple[str, ...] | list[str]) -> None:
+        route = self._route_inputs.get(route_key)
+        selector = self._route_member_selectors.get(route_key)
+        if route is None or selector is None:
+            return
+        ordered_ids = tuple(str(item) for item in carrier_ids)
+        route.setText(", ".join(ordered_ids))
+        selected = selector.currentData()
+        blocked = selector.blockSignals(True)
+        selector.clear()
+        for index, carrier_id in enumerate(ordered_ids, start=1):
+            selector.addItem(f"{index}. {carrier_id}", carrier_id)
+        selected_index = selector.findData(selected)
+        if selected_index < 0 and selector.count():
+            selected_index = selector.count() - 1
+        selector.setCurrentIndex(selected_index)
+        selector.blockSignals(blocked)
+
+    def _move_route_carrier(self, route_key: str, offset: int) -> None:
+        route = self._route_inputs.get(route_key)
+        selector = self._route_member_selectors.get(route_key)
+        if route is None or selector is None:
+            return
+        current = tuple(part.strip() for part in route.text().split(",") if part.strip())
+        selected_id = selector.currentData()
+        if not isinstance(selected_id, str) or selected_id not in current:
+            self._status.setText("Select a carrier in the route before changing its position.")
+            return
+        index = current.index(selected_id)
+        target = index + offset
+        if target < 0 or target >= len(current):
+            self._status.setText("The selected carrier is already at that end of the route.")
+            return
+        reordered = list(current)
+        reordered[index], reordered[target] = reordered[target], reordered[index]
+        self._sync_route_editor(route_key, tuple(reordered))
+        selector.setCurrentIndex(selector.findData(selected_id))
+        self._status.setText(
+            f"Moved {selected_id} to position {target + 1} in the ordered {route_key} route."
+        )
 
     def _remove_route_carrier(self, route_key: str) -> None:
         route = self._route_inputs.get(route_key)
-        if route is None:
+        selector = self._route_member_selectors.get(route_key)
+        if route is None or selector is None:
             return
         current = tuple(part.strip() for part in route.text().split(",") if part.strip())
-        if current:
-            route.setText(", ".join(current[:-1]))
-            self._status.setText(f"Removed the final carrier from the ordered {route_key} route.")
+        selected_id = selector.currentData()
+        if not isinstance(selected_id, str) or selected_id not in current:
+            self._status.setText("Select a carrier in the route before removing it.")
+            return
+        remaining = tuple(item for item in current if item != selected_id)
+        self._sync_route_editor(route_key, remaining)
+        self._status.setText(f"Removed carrier {selected_id} from the ordered {route_key} route.")
 
     @staticmethod
     def _selected_reference(selector: QComboBox, label: str) -> str:
