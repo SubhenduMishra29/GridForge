@@ -1,0 +1,49 @@
+from __future__ import annotations
+
+from ui.editors.common.tool_shelf import ToolShelf
+from ui.tools.tool_definition import ToolDefinition
+
+
+def test_tool_shelf_search_filters_canonical_definitions_and_restores_matches(qapp):
+    definitions = (
+        ToolDefinition(
+            tool_id="breaker",
+            display_name="Circuit Breaker",
+            description="Switchgear protection device",
+            category="Switchgear",
+            editor_types=("sld",),
+        ),
+        ToolDefinition(
+            tool_id="power_cable",
+            display_name="Power Cable",
+            description="Modeled conductor asset",
+            category="Conductors",
+            editor_types=("sld",),
+        ),
+        ToolDefinition(
+            tool_id="current_transformer",
+            display_name="Current Transformer",
+            description="Measurement instrument",
+            category="Measurements",
+            editor_types=("sld",),
+        ),
+    )
+    shelf = ToolShelf(definitions=definitions, editor_type="sld")
+    shelf._search_edit.setText("switchgear")
+
+    assert tuple(shelf._buttons) == ("breaker",)
+    assert shelf._buttons["breaker"].toolTip().startswith("Circuit Breaker")
+
+    shelf._search_edit.setText("current transformer")
+    assert tuple(shelf._buttons) == ("current_transformer",)
+
+    shelf._search_edit.setText("no such equipment")
+    assert not shelf._buttons
+    assert shelf._content_widget.findChild(type(shelf._search_edit), "GridForgeToolShelfSearch") is None
+    assert shelf._content_widget.findChild(__import__("ui.core.qt", fromlist=["QLabel"]).QLabel, "GridForgeToolShelfEmpty") is not None
+
+    shelf._search_edit.clear()
+    assert set(shelf._buttons) == {"breaker", "power_cable", "current_transformer"}
+    shelf.close()
+    shelf.deleteLater()
+    qapp.processEvents()
