@@ -168,6 +168,8 @@ def _bound_panel(inventory_provider):
     panel._target_id = "CVT-2"
     panel._target_kind = "CVT"
     panel.bind_application(app)
+    if panel._selector.count() > 1:
+        panel._selector.setCurrentIndex(1)
     return panel, bus
 
 
