@@ -77,133 +77,124 @@ class PTCVTSecondarySchematic(QWidget):
         return value.get(name, default) if isinstance(value, dict) else getattr(value, name, default)
 
     def _trace_route(self, leg: str) -> str:
-        """Trace one secondary leg by canonical terminal and physical-hop identities."""
+        """Render canonical route records; engineering findings come from Core."""
         if self._inventory is None:
             return "Trace unavailable: authoritative inventory is not loaded."
         route_key = "a_carrier_ids" if leg == "A" else "b_carrier_ids"
-        destination_key = "a_destination_terminal_point_id" if leg == "A" else "b_destination_terminal_point_id"
+        destination_key = (
+            "a_destination_terminal_point_id"
+            if leg == "A" else "b_destination_terminal_point_id"
+        )
         source_key = "secondary_a_terminal" if leg == "A" else "secondary_b_terminal"
         source = self._record.get(source_key)
+
         def identity(value: Any) -> tuple[str, str, str | None]:
             point = self._field(value, "terminal_point_id")
-            return (str(self._field(value, "equipment_id", "")), str(self._field(value, "terminal_role", "")), str(point) if point is not None else None)
+            return (
+                str(self._field(value, "equipment_id", "")),
+                str(self._field(value, "terminal_role", "")),
+                str(point) if point is not None else None,
+            )
+
         def label(value: Any) -> str:
-            key = identity(value)
-            return f"{key[0]}/{key[1]} · point {key[2] or 'not assigned'}"
-        carriers = {str(self._field(item, "id")): item for item in tuple(self._inventory.cores) + tuple(self._inventory.panel_wires)}
-        hops = tuple(self._inventory.connection_hops)
-        lines = [f"TERMINAL TRACE — leg {leg}", f"Source: {label(source) if source else 'unavailable'}"]
-        current = identity(source) if source else None
-        discrepancies = 0
-        for index, carrier_id in enumerate(tuple(str(x) for x in self._record.get(route_key, ())), 1):
+            equipment_id, role, point_id = identity(value)
+            return f"{equipment_id}/{role} · point {point_id or 'not assigned'}"
+
+        carriers = {
+            str(self._field(item, "id")): item
+            for item in (*self._inventory.cores, *self._inventory.panel_wires)
+        }
+        lines = [
+            f"TERMINAL TRACE — leg {leg}",
+            f"Source terminal: {label(source) if source is not None else 'unavailable'}",
+        ]
+        for index, carrier_id in enumerate(
+            tuple(str(value) for value in self._record.get(route_key, ())), 1
+        ):
             carrier = carriers.get(carrier_id)
             if carrier is None:
-                lines.append(f"{index}. {carrier_id}: MISSING carrier record")
-                current = None
-                discrepancies += 1
+                lines.append(f"{index}. Carrier {carrier_id}: not present in this read-model snapshot.")
                 continue
+            lifecycle = self._field(carrier, "lifecycle_status", "UNKNOWN")
+            lines.append(f"{index}. Carrier {carrier_id} · {self._field(carrier, 'tag', carrier_id)} · {lifecycle}")
             path = tuple(self._field(carrier, "terminal_path", ()))
-            if len(path) < 2:
-                lines.append(f"{index}. {carrier_id}: INCOMPLETE terminal path")
-                current = None
-                discrepancies += 1
-                continue
-            if current is not None and identity(path[0]) != current:
-                lines.append(f"{index}. DISCONNECTED boundary: {current} → {identity(path[0])}")
-                discrepancies += 1
-            lines.append(f"{index}. {carrier_id} · {self._field(carrier, 'lifecycle_status', 'UNKNOWN')}")
-            for hop_index, pair in enumerate(zip(path, path[1:]), 1):
-                left, right = pair
-                wanted = {identity(left), identity(right)}
-                matches = [hop for hop in hops if str(self._field(hop, "carrier_id")) == carrier_id and {identity(self._field(hop, "from_terminal")), identity(self._field(hop, "to_terminal"))} == wanted]
-                if len(matches) != 1:
-                    lines.append(f"  {hop_index}. {'MISSING' if not matches else 'AMBIGUOUS'} hop: {label(left)} → {label(right)}")
-                    discrepancies += 1
+            for segment_index, (left, right) in enumerate(zip(path, path[1:]), 1):
+                wanted = frozenset((identity(left), identity(right)))
+                matching_hops = tuple(
+                    hop for hop in self._inventory.connection_hops
+                    if str(self._field(hop, "carrier_id")) == carrier_id
+                    and frozenset((
+                        identity(self._field(hop, "from_terminal")),
+                        identity(self._field(hop, "to_terminal")),
+                    )) == wanted
+                )
+                lines.append(
+                    f"  {segment_index}. {label(left)} → {label(right)}"
+                )
+                if not matching_hops:
+                    lines.append("     No physical-hop record is present in this projection.")
                 else:
-                    hop = matches[0]
-                    status = str(self._field(hop, "lifecycle_status", "UNKNOWN"))
-                    lines.append(f"  {hop_index}. {label(left)} → {label(right)} [{self._field(hop, 'id')} · {status}]")
-                    if status not in {"PLANNED", "INSTALLED"}:
-                        discrepancies += 1
-            current = identity(path[-1])
+                    for hop in matching_hops:
+                        lines.append(
+                            "     Physical hop "
+                            f"{self._field(hop, 'id')} · "
+                            f"{self._field(hop, 'lifecycle_status', 'UNKNOWN')}"
+                        )
+
         if leg == str(self._record.get("fused_leg") or "").upper():
             fuse_id = str(self._record.get("fuse_accessory_id") or "")
-            fuse = next((item for item in self._inventory.terminal_accessories if str(self._field(item, "id")) == fuse_id), None)
-            fuse_input = str(self._record.get("fuse_input_terminal_point_id") or "")
-            fuse_output = str(self._record.get("fuse_output_terminal_point_id") or "")
-            lines.append(f"FUSE INSERTION — {fuse_id or 'accessory identity unavailable'}")
+            fuse = next(
+                (
+                    item for item in self._inventory.terminal_accessories
+                    if str(self._field(item, "id")) == fuse_id
+                ),
+                None,
+            )
             if fuse is None:
-                lines.append("Fuse accessory record MISSING; do not interpret this as a conductor break.")
-                discrepancies += 1
+                lines.append(f"Fuse accessory {fuse_id or 'unidentified'}: not present in this projection.")
             else:
-                fuse_kind_value = self._field(fuse, "kind")
-                fuse_state_value = self._field(fuse, "state")
-                fuse_kind = str(getattr(fuse_kind_value, "value", fuse_kind_value))
-                fuse_state = str(getattr(fuse_state_value, "value", fuse_state_value))
-                fuse_points = set(str(value) for value in self._field(fuse, "terminal_point_ids", ()))
-                declared_pairs = {frozenset(str(value) for value in pair) for pair in self._field(fuse, "conductive_pairs", ())}
-                required_pair = frozenset((fuse_input, fuse_output))
-                input_ends, output_ends = [], []
-                for carrier_id in self._record.get(route_key, ()): 
-                    carrier = carriers.get(str(carrier_id))
-                    path = tuple(self._field(carrier, "terminal_path", ())) if carrier is not None else ()
-                    if path:
-                        ends = (str(self._field(path[0], "terminal_point_id")), str(self._field(path[-1], "terminal_point_id")))
-                        if fuse_input in ends: input_ends.append(str(carrier_id))
-                        if fuse_output in ends: output_ends.append(str(carrier_id))
-                lines.append(f"Kind/state: {fuse_kind} / {fuse_state}; input={fuse_input}; output={fuse_output}.")
-                lines.append(f"Carrier-side association: input={input_ends or 'not found'}; output={output_ends or 'not found'}.")
-                if fuse_kind != "FUSE_LINK" or not {fuse_input, fuse_output}.issubset(fuse_points) or required_pair not in declared_pairs:
-                    lines.append("Fuse insertion references INVALID or INCOMPLETE; continuity cannot be established.")
-                    discrepancies += 1
-                elif fuse_state == "OPEN":
-                    lines.append("INTENTIONAL OPEN FUSE: continuity is interrupted at the fuse accessory; this is not a broken conductor.")
-                elif fuse_state == "CLOSED":
-                    lines.append("Fuse bridge declared CLOSED; continuity also requires both carrier-side terminal references.")
-                    if not input_ends or not output_ends: discrepancies += 1
-                else:
-                    lines.append("Fuse state UNKNOWN/REMOVED; continuity is not established.")
-                    discrepancies += 1
-        else:
-            lines.append("Fuse is assigned to the other secondary leg; no fuse interruption is inserted in this leg.")
+                kind = self._field(fuse, "kind", "UNKNOWN")
+                state = self._field(fuse, "state", "UNKNOWN")
+                lines.append(
+                    f"Fuse accessory {fuse_id}: "
+                    f"{getattr(kind, 'value', kind)} · {getattr(state, 'value', state)}"
+                )
+                lines.append(
+                    "Declared fuse points: "
+                    f"{self._record.get('fuse_input_terminal_point_id')} → "
+                    f"{self._record.get('fuse_output_terminal_point_id')}"
+                )
 
         earth_id = str(self._record.get("earth_accessory_id") or "")
-        earth = next((item for item in self._inventory.terminal_accessories if str(self._field(item, "id")) == earth_id), None)
-        earth_secondary = str(self._record.get("earth_secondary_terminal_point_id") or "")
-        earth_pe = str(self._record.get("earth_pe_terminal_point_id") or "")
-        lines.append("PROTECTIVE-EARTH BRANCH — separate from the A/B measurement return route")
+        earth = next(
+            (
+                item for item in self._inventory.terminal_accessories
+                if str(self._field(item, "id")) == earth_id
+            ),
+            None,
+        )
         if earth is None:
-            lines.append(f"Earth accessory {earth_id or 'unidentified'} unavailable; PE bond not established.")
-            discrepancies += 1
+            lines.append(f"Protective-earth accessory {earth_id or 'unidentified'}: not present in this projection.")
         else:
-            earth_kind_value = self._field(earth, "kind")
-            earth_state_value = self._field(earth, "state")
-            earth_kind = str(getattr(earth_kind_value, "value", earth_kind_value))
-            earth_state = str(getattr(earth_state_value, "value", earth_state_value))
-            earth_points = set(str(value) for value in self._field(earth, "terminal_point_ids", ()))
-            earth_pairs = {frozenset(str(value) for value in pair) for pair in self._field(earth, "conductive_pairs", ())}
-            earth_pair = frozenset((earth_secondary, earth_pe))
-            lines.append(f"{earth_id} · {earth_kind} · {earth_state}: secondary point {earth_secondary} → PE point {earth_pe}.")
-            if earth_kind != "EARTH_LINK" or not {earth_secondary, earth_pe}.issubset(earth_points) or earth_pair not in earth_pairs:
-                lines.append("Protective-earth branch references INVALID or INCOMPLETE.")
-                discrepancies += 1
-            elif earth_state == "CLOSED":
-                lines.append("Protective-earth bridge declared CLOSED; PE branch is separate from the measurement conductor path.")
-            elif earth_state == "OPEN":
-                lines.append("PROTECTIVE-EARTH BOND OPEN: PE continuity is interrupted; this is not a measurement conductor break.")
-                discrepancies += 1
-            else:
-                lines.append("Protective-earth state UNKNOWN/REMOVED; PE continuity is not established.")
-                discrepancies += 1
+            kind = self._field(earth, "kind", "UNKNOWN")
+            state = self._field(earth, "state", "UNKNOWN")
+            lines.append(
+                f"Protective-earth accessory {earth_id}: "
+                f"{getattr(kind, 'value', kind)} · {getattr(state, 'value', state)}"
+            )
+            lines.append(
+                "Declared PE points: "
+                f"{self._record.get('earth_secondary_terminal_point_id')} → "
+                f"{self._record.get('earth_pe_terminal_point_id')}"
+            )
 
-        destination = str(self._record.get(destination_key) or "")
-        if current is None or current[2] != destination:
-            lines.append(f"Destination mismatch/incomplete: declared {destination or 'unavailable'}; reached {current}.")
-            discrepancies += 1
-        else:
-            lines.append(f"Destination reached: {destination}.")
-        lines.append(f"Trace discrepancies: {discrepancies}")
-        lines.append("Connectivity uses canonical terminal identities and physical hop records, not display tags.")
+        lines.append(
+            "Declared destination terminal point: "
+            f"{self._record.get(destination_key) or 'unavailable'}"
+        )
+        status, findings = self._diagnostic_summary()
+        lines.append(f"Core validation: {status} · {findings}")
+        lines.append("Physical connectivity and accessory validity are determined by Core diagnostics.")
         return "\n".join(lines)
 
     def _diagnostic_targets(self) -> tuple[tuple[str, str, str], ...]:
