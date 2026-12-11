@@ -16444,3 +16444,23 @@ Date: 2026-12-11
 - Tests NOT executed. No CI, Qt runtime or GUI acceptance performed.
   PR #1696 remains Draft; no issue closed.
 
+
+
+======================================================================
+
+GridForge V2 — Failed project activation and rollback recovery
+Date: 2026-12-11
+
+- Added ProjectTransitionFailed Application event with restored project
+  identity, activation generation, lifecycle state, rollback completeness
+  and failure type.
+- Application transition coordinator publishes the event after restoring
+  revision bookkeeping. Event publication errors cannot mask the original
+  activation failure.
+- PT/CVT Inspector reloads the previous authoritative inventory only when
+  lifecycle state and rollback identity match. Incomplete rollback or
+  generation mismatch clears the target and disables inspection.
+- Added four failure/rollback regressions.
+- Tests NOT executed. No CI, Qt runtime or visual acceptance performed.
+  PR #1696 remains Draft; no issue closed.
+
