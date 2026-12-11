@@ -21,6 +21,67 @@ from core.application.services.sld_service import SLDService
         (90.0, 2.0, True, False, (60.0, 180.0)),
     ],
 )
+def test_series_insertion_route_split_terminates_at_terminal_anchors_not_symbol_centre():
+    polyline = [
+        (0.0, 40.0),
+        (20.0, 40.0),
+        (40.0, 40.0),
+        (60.0, 40.0),
+        (80.0, 40.0),
+    ]
+    input_anchor = (45.0, 35.0)
+    output_anchor = (55.0, 45.0)
+    symbol_centre = (50.0, 40.0)
+
+    first, second = SLDService._split_insertion_route(
+        polyline=polyline,
+        segment_index=2,
+        input_anchor=input_anchor,
+        output_anchor=output_anchor,
+    )
+
+    assert first == [(0.0, 40.0), (20.0, 40.0), (40.0, 40.0), input_anchor]
+    assert second == [output_anchor, (60.0, 40.0), (80.0, 40.0)]
+    assert symbol_centre not in first
+    assert symbol_centre not in second
+    assert first[-1] == input_anchor
+    assert second[0] == output_anchor
+
+
+def test_series_insertion_route_split_handles_first_and_last_segments():
+    polyline = [(0.0, 0.0), (20.0, 0.0), (40.0, 0.0)]
+    input_anchor = (10.0, -5.0)
+    output_anchor = (30.0, 5.0)
+
+    first, second = SLDService._split_insertion_route(
+        polyline=polyline,
+        segment_index=0,
+        input_anchor=input_anchor,
+        output_anchor=output_anchor,
+    )
+    assert first == [(0.0, 0.0), input_anchor]
+    assert second == [output_anchor, (20.0, 0.0), (40.0, 0.0)]
+
+    first, second = SLDService._split_insertion_route(
+        polyline=polyline,
+        segment_index=1,
+        input_anchor=input_anchor,
+        output_anchor=output_anchor,
+    )
+    assert first == [(0.0, 0.0), (20.0, 0.0), input_anchor]
+    assert second == [output_anchor, (40.0, 0.0)]
+
+
+def test_series_insertion_route_split_rejects_invalid_segment_index():
+    with pytest.raises(ValueError, match="segment index"):
+        SLDService._split_insertion_route(
+            polyline=[(0.0, 0.0), (10.0, 0.0)],
+            segment_index=1,
+            input_anchor=(4.0, -2.0),
+            output_anchor=(6.0, 2.0),
+        )
+
+
 def test_transform_local_anchor_matches_persisted_symbol_transform(
     rotation, scale, mirror_x, mirror_y, expected
 ):
