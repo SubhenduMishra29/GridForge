@@ -109,7 +109,7 @@ class PTCVTSecondarySchematic(QWidget):
                 cursor += gap
                 draw_box(cursor, y, box_width, 25, carrier_id[:18], QColor("#4E718F"))
                 cursor += box_width
-            painter.setPen(QPen(QColor("#4E718F"), 2))
+            painter.setPen(QPen(route_color, 2))
             painter.drawLine(int(cursor), y + 12, int(end_x), y + 12)
             if not carriers:
                 painter.setPen(QColor("#A64B4B"))
@@ -895,6 +895,7 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         if self._application is None or self._target_id is None or self._target_kind is None:
             self._status.setText("Select a committed PT or CVT to inspect its physical secondary circuits.")
             self._inventory = None
+            self._schematic.set_circuit({}, None, self._target_kind or "PT")
             self._clear_inventory_selectors()
             self._records = {}
             self._editing_id = None
@@ -917,6 +918,7 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         except (RuntimeError, TypeError, ValueError, AttributeError) as exc:
             self._status.setText(f"Physical wiring inventory unavailable: {exc}")
             self._inventory = None
+            self._schematic.set_circuit({}, None, self._target_kind or "PT")
             self._clear_inventory_selectors()
             self._records = {}
             self._editing_id = None
