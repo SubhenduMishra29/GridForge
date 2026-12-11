@@ -13,7 +13,7 @@ from typing import Any
 import math
 
 from ..command import Command
-from ..errors import ValidationError
+from ..errors import ExecutionError, ValidationError
 from ..results import ApplicationResult
 from ..transaction import Transaction
 from .sld_endpoint_geometry import transform_local_anchor, transform_presentation_anchor
@@ -585,29 +585,29 @@ class SLDService:
         for node_id in node_ids:
             node = document.model.get_node(node_id)
             if node.layer_id in locked_ids:
-                raise ValueError("Cannot modify an object on locked SLD layer: " + node.layer_id)
+                raise ExecutionError(code="SLD_LAYER_LOCKED", message="Cannot modify an object on locked SLD layer: " + node.layer_id, details={"layer_id": node.layer_id, "node_id": node_id, "command_type": command.command_type})
             if command.command_type in {"sld.remove_node", "sld.delete_selection"}:
                 for connection in document.model.connections:
                     if connection.source_node_id == node_id or connection.target_node_id == node_id:
                         if connection.layer_id in locked_ids:
-                            raise ValueError("Cannot remove a node connected by a wire on locked SLD layer: " + connection.layer_id)
+                            raise ExecutionError(code="SLD_LAYER_LOCKED", message="Cannot remove a node connected by a wire on locked SLD layer: " + connection.layer_id, details={"layer_id": connection.layer_id, "node_id": node_id, "connection_id": connection.connection_id, "command_type": command.command_type})
                 for block in document.annotation_blocks:
                     if block.node_id == node_id and block.layer_id in locked_ids:
-                        raise ValueError("Cannot remove a node with an annotation on locked SLD layer: " + block.layer_id)
+                        raise ExecutionError(code="SLD_LAYER_LOCKED", message="Cannot remove a node with an annotation on locked SLD layer: " + block.layer_id, details={"layer_id": block.layer_id, "node_id": node_id, "annotation_block_id": block.block_id, "command_type": command.command_type})
         for connection_id in connection_ids:
             connection = document.model.get_connection(connection_id)
             if connection.layer_id in locked_ids:
-                raise ValueError("Cannot modify an object on locked SLD layer: " + connection.layer_id)
+                raise ExecutionError(code="SLD_LAYER_LOCKED", message="Cannot modify an object on locked SLD layer: " + connection.layer_id, details={"layer_id": connection.layer_id, "connection_id": connection_id, "command_type": command.command_type})
 
         if command.command_type == "sld.set_annotation_blocks":
             old = {block.block_id: block.to_dict() for block in document.annotation_blocks}
             new = {str(item["block_id"]): dict(item) for item in p["annotation_blocks"]}
             for block_id, previous in old.items():
                 if previous != new.get(block_id) and previous["layer_id"] in locked_ids:
-                    raise ValueError("Cannot modify an annotation on locked SLD layer: " + previous["layer_id"])
+                    raise ExecutionError(code="SLD_LAYER_LOCKED", message="Cannot modify an annotation on locked SLD layer: " + previous["layer_id"], details={"layer_id": previous["layer_id"], "annotation_block_id": block_id, "command_type": command.command_type})
             for item in new.values():
                 if item.get("layer_id", "default") in locked_ids and old.get(str(item["block_id"])) != item:
-                    raise ValueError("Cannot add or modify an annotation on a locked SLD layer.")
+                    raise ExecutionError(code="SLD_LAYER_LOCKED", message="Cannot add or modify an annotation on a locked SLD layer.", details={"layer_id": item.get("layer_id", "default"), "annotation_block_id": item.get("block_id"), "command_type": command.command_type})
 
     def execute(
         self,
