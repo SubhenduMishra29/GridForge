@@ -15807,3 +15807,23 @@ Date: 2026-12-11
   acceptance and CI have not been run. No issue closed.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — Verify rollback after partial SLD insertion wire creation
+Date: 2026-12-11
+
+- Added a real SLDDocument/SLDModel regression for the insertion rollback
+  boundary. The second replacement connection is deliberately inserted into
+  the model and then raises before SLDService can capture its object reference.
+- The test executes the registered transaction inverse and asserts that the
+  original persistent SLD connection is restored exactly, the inserted
+  equipment node is removed, both replacement connection identities are
+  absent, and the transaction reaches ROLLED_BACK.
+- This covers the narrow partial-construction failure window that ordinary
+  successful construction and preflight-only tests do not exercise.
+- Verification: source/test/register fetch-back only. Tests, Qt runtime,
+  GUI visual acceptance and CI have not been run.
+
+======================================================================
