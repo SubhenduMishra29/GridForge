@@ -790,8 +790,23 @@ class SelectionProjectionCoordinator:
                 str(peer_endpoint.get("object_id", "") or "")
                 if isinstance(peer_endpoint, Mapping) else ""
             )
+            selected_endpoint = decoded[selected_index]
+            selected_endpoint_kind = (
+                str(selected_endpoint.get("kind", "")).strip().lower()
+                if isinstance(selected_endpoint, Mapping) else ""
+            )
+            selected_endpoint_integrity_status = (
+                "valid" if selected_endpoint_kind == "terminal"
+                else "selected_endpoint_kind_mismatch"
+            )
 
-            if (
+            if selected_endpoint_integrity_status != "valid":
+                integrity_status = selected_endpoint_integrity_status
+                peer_label = (
+                    "Malformed selected terminal endpoint · "
+                    f"reference kind {selected_endpoint_kind or 'missing'!r}"
+                )
+            elif (
                 peer_kind in {"terminal", "bus"}
                 and isinstance(peer_endpoint, Mapping)
                 and str(peer_endpoint.get("kind", "")).strip().lower() != peer_kind
