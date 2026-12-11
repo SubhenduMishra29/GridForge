@@ -321,3 +321,25 @@ def test_project_closed_clears_target_and_all_project_scoped_inspector_records()
     assert panel._schematic._selected is None
     assert not panel.isVisible()
     panel.dispose()
+
+
+
+def test_wiring_event_contract_accepts_every_canonical_inventory_collection():
+    event = InstrumentationWiringChanged(
+        operation="execute",
+        project_id="project-1",
+        activation_generation=1,
+        changed_collections=(
+            "cables", "cores", "panel_wires", "signals", "signal_bindings",
+            "connection_hops", "tag_policy", "terminal_blocks",
+            "terminal_points", "terminal_accessories", "endpoint_bindings",
+            "ct_secondary_circuits", "voltage_transformer_secondary_circuits",
+        ),
+    )
+
+    assert event.payload["changed_collections"] == (
+        "cables", "cores", "panel_wires", "signals", "signal_bindings",
+        "connection_hops", "tag_policy", "terminal_blocks",
+        "terminal_points", "terminal_accessories", "endpoint_bindings",
+        "ct_secondary_circuits", "voltage_transformer_secondary_circuits",
+    )
