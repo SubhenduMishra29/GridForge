@@ -139,6 +139,19 @@ class SelectionManager(QObject):
             selected_ids.append(object_id)
         self._emit_if_changed(previous)
 
+    def deselect(self, object_id: Any, *, domain: Optional[str] = None) -> None:
+        """Remove one identity from transient selection without disturbing other domains."""
+        if object_id is None:
+            return
+        previous = self.get_selected_ids()
+        domains = (self._require_domain(domain),) if domain is not None else tuple(self._selected_ids_by_domain)
+        for selected_domain in domains:
+            selected = self._selected_ids_by_domain.get(selected_domain, [])
+            self._selected_ids_by_domain[selected_domain] = [
+                value for value in selected if value != object_id
+            ]
+        self._emit_if_changed(previous)
+
     def clear(self) -> None:
         previous = self.get_selected_ids()
         if not previous:

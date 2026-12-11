@@ -13,11 +13,11 @@ from typing import Any
 import math
 
 from ..command import Command
-from ..errors import ValidationError
+from ..errors import ExecutionError, ValidationError
 from ..results import ApplicationResult
 from ..transaction import Transaction
 from .sld_endpoint_geometry import transform_local_anchor, transform_presentation_anchor
-from ui.sld.sld_model import SLDEndpoint, SLDPresentationLayer
+from ..sld_presentation_types import SLDEndpoint, SLDPresentationLayer
 
 
 @dataclass(frozen=True, slots=True)
@@ -559,55 +559,112 @@ class SLDService:
     def supports(self, command: Command) -> bool:
         return command.command_type in self.COMMAND_TYPES
 
+    @staticmethod
+    @staticmethod
+    def _annotation_record_signature(value: Mapping[str, Any]) -> tuple[Any, ...]:
+        """Compare annotation semantics independently of list/tuple serialization."""
+        return (
+            str(value["block_id"]),
+            str(value["node_id"]),
+            tuple(value.get("fields", ())),
+            bool(value.get("visible", True)),
+            float(value.get("offset_x", 70.0)),
+            float(value.get("offset_y", -20.0)),
+            str(value.get("quadrant", "custom")),
+            str(value.get("layer_id", "default")),
+        )
+
+    def _normalize_annotation_block_record(self, value: Mapping[str, Any]) -> dict[str, Any]:
+        """Normalize immutable command payloads to the SLD document's DTO shape."""
+        record = deepcopy(dict(value))
+        fields = record.get("fields")
+        if isinstance(fields, (tuple, list)):
+            record["fields"] = list(fields)
+        record.setdefault("layer_id", "default")
+        return record
+
     def _preflight_layer_locks(self, command: Command) -> None:
-        """Reject mutations that would alter content on a locked SLD layer."""
+        """Reject locked-layer mutations with structured, target-specific diagnostics."""
         document = self.document
         locked_ids = {layer.layer_id for layer in document.layers if layer.locked}
         if not locked_ids:
             return
-        p = command.payload
+        payload = command.payload
         node_ids: set[str] = set()
         connection_ids: set[str] = set()
         if command.command_type == "sld.set_node_position":
-            node_ids.add(str(p["node_id"]))
+            node_ids.add(str(payload["node_id"]))
         elif command.command_type == "sld.set_node_positions":
-            node_ids.update(str(item["node_id"]) for item in p["positions"])
+            node_ids.update(str(item["node_id"]) for item in payload["positions"])
         elif command.command_type == "sld.set_node_transforms":
-            node_ids.update(str(item["node_id"]) for item in p["transforms"])
-        elif command.command_type in {"sld.set_node_presentation", "sld.set_node_properties", "sld.remove_node"}:
-            node_ids.add(str(p["node_id"]))
+            node_ids.update(str(item["node_id"]) for item in payload["transforms"])
+        elif command.command_type in {
+            "sld.set_node_presentation", "sld.set_node_properties", "sld.remove_node"
+        }:
+            node_ids.add(str(payload["node_id"]))
         elif command.command_type == "sld.delete_selection":
-            node_ids.update(str(value) for value in p["node_ids"])
-            connection_ids.update(str(value) for value in p["connection_ids"])
+            node_ids.update(str(value) for value in payload["node_ids"])
+            connection_ids.update(str(value) for value in payload["connection_ids"])
         elif command.command_type in {"sld.set_connection_route", "sld.remove_connection"}:
-            connection_ids.add(str(p["connection_id"]))
+            connection_ids.add(str(payload["connection_id"]))
 
         for node_id in node_ids:
             node = document.model.get_node(node_id)
-            if node.layer_id in locked_ids:
-                raise ValueError("Cannot modify an object on locked SLD layer: " + node.layer_id)
+            self._require_unlocked_layer(
+                node.layer_id, object_kind="SLD node", object_id=node_id
+            )
             if command.command_type in {"sld.remove_node", "sld.delete_selection"}:
                 for connection in document.model.connections:
                     if connection.source_node_id == node_id or connection.target_node_id == node_id:
-                        if connection.layer_id in locked_ids:
-                            raise ValueError("Cannot remove a node connected by a wire on locked SLD layer: " + connection.layer_id)
+                        self._require_unlocked_layer(
+                            connection.layer_id,
+                            object_kind="SLD connection",
+                            object_id=connection.connection_id,
+                        )
                 for block in document.annotation_blocks:
-                    if block.node_id == node_id and block.layer_id in locked_ids:
-                        raise ValueError("Cannot remove a node with an annotation on locked SLD layer: " + block.layer_id)
+                    if block.node_id == node_id:
+                        self._require_unlocked_layer(
+                            block.layer_id,
+                            object_kind="SLD annotation block",
+                            object_id=block.block_id,
+                        )
+
         for connection_id in connection_ids:
             connection = document.model.get_connection(connection_id)
-            if connection.layer_id in locked_ids:
-                raise ValueError("Cannot modify an object on locked SLD layer: " + connection.layer_id)
+            self._require_unlocked_layer(
+                connection.layer_id,
+                object_kind="SLD connection",
+                object_id=connection_id,
+            )
 
         if command.command_type == "sld.set_annotation_blocks":
-            old = {block.block_id: block.to_dict() for block in document.annotation_blocks}
-            new = {str(item["block_id"]): dict(item) for item in p["annotation_blocks"]}
-            for block_id, previous in old.items():
-                if previous != new.get(block_id) and previous["layer_id"] in locked_ids:
-                    raise ValueError("Cannot modify an annotation on locked SLD layer: " + previous["layer_id"])
-            for item in new.values():
-                if item.get("layer_id", "default") in locked_ids and old.get(str(item["block_id"])) != item:
-                    raise ValueError("Cannot add or modify an annotation on a locked SLD layer.")
+            previous = {
+                block.block_id: self._normalize_annotation_block_record(block.to_dict())
+                for block in document.annotation_blocks
+            }
+            updated = {
+                str(record["block_id"]): record
+                for record in (
+                    self._normalize_annotation_block_record(item)
+                    for item in payload["annotation_blocks"]
+                )
+            }
+            for block_id, old_record in previous.items():
+                new_record = updated.get(block_id)
+                if new_record is None or self._annotation_record_signature(old_record) != self._annotation_record_signature(new_record):
+                    self._require_unlocked_layer(
+                        old_record["layer_id"],
+                        object_kind="SLD annotation block",
+                        object_id=block_id,
+                    )
+            for block_id, new_record in updated.items():
+                old_record = previous.get(block_id)
+                if old_record is None or self._annotation_record_signature(old_record) != self._annotation_record_signature(new_record):
+                    self._require_unlocked_layer(
+                        str(new_record.get("layer_id", "default")),
+                        object_kind="SLD annotation block",
+                        object_id=block_id,
+                    )
 
     def execute(
         self,
@@ -669,6 +726,7 @@ class SLDService:
         prepared = []
         for entry in entries:
             node = self.document.model.get_node(entry["node_id"])
+            self._require_unlocked_layer(node.layer_id, object_kind="SLD node", object_id=node.node_id)
             presentation = entry["presentation"]
             if not isinstance(presentation, Mapping):
                 raise TypeError("group transform presentation must be a mapping")
@@ -798,6 +856,7 @@ class SLDService:
     def _set_node_position(self, command: Command, transaction: Transaction) -> ApplicationResult:
         p = command.payload
         node = self.document.model.get_node(p["node_id"])
+        self._require_unlocked_layer(node.layer_id, object_kind="SLD node", object_id=node.node_id)
         original_node = node
         original_node_equipment_id = node.equipment_id
         original_node_identity = {
@@ -853,6 +912,7 @@ class SLDService:
     def _set_node_presentation(self, command: Command, transaction: Transaction) -> ApplicationResult:
         p = command.payload
         node = self.document.model.get_node(p["node_id"])
+        self._require_unlocked_layer(node.layer_id, object_kind="SLD node", object_id=node.node_id)
         original_node = node
         original_node_equipment_id = node.equipment_id
         original_node_identity = {
@@ -941,9 +1001,17 @@ class SLDService:
         layer_id = p.get("layer_id", self.document.default_layer_id)
         target_layer = next((layer for layer in self.document.layers if layer.layer_id == layer_id), None)
         if target_layer is None:
-            raise ValueError("Unknown SLD presentation layer: " + str(layer_id))
+            raise ValidationError(
+                code="SLD_LAYER_NOT_FOUND",
+                message=f"Unknown SLD presentation layer: {layer_id!r}.",
+                details={"layer_id": layer_id, "object_kind": "SLD node"},
+            )
         if target_layer.locked:
-            raise ValueError("Cannot add an SLD object to a locked presentation layer.")
+            raise ValidationError(
+                code="SLD_LAYER_LOCKED",
+                message=f"Cannot add an SLD node to locked SLD layer {layer_id!r}.",
+                details={"layer_id": layer_id, "object_kind": "SLD node"},
+            )
         equipment_id = p.get("equipment_id")
         if equipment_id is not None:
             self._validate_equipment_reference(
@@ -1585,6 +1653,21 @@ class SLDService:
                 },
             )
 
+        snapshot_routing_mode = route_geometry.get("routing_mode")
+        current_routing_mode = route.get("routing_mode")
+        if snapshot_routing_mode != current_routing_mode:
+            raise ValidationError(
+                code="INSERTION_ROUTE_GEOMETRY_STALE",
+                message="The SLD routing mode changed after the insertion target was captured.",
+                details={
+                    "connection_id": str(connection_id),
+                    "presentation_id": str(presentation_id),
+                    "reason": "routing_mode_changed",
+                    "snapshot_routing_mode": snapshot_routing_mode,
+                    "current_routing_mode": current_routing_mode,
+                },
+            )
+
         snapshot_ownership = route_geometry.get("route_ownership")
         current_ownership = route.get("ownership")
         if snapshot_ownership != current_ownership:
@@ -1599,6 +1682,136 @@ class SLDService:
                     "current_ownership": current_ownership,
                 },
             )
+
+    @classmethod
+    def _resolve_insertion_terminal_anchors(
+        cls,
+        *,
+        equipment_id: str,
+        input_role: str,
+        output_role: str,
+        terminal_anchors: Mapping[str, Any] | None,
+        position: tuple[float, float],
+        orientation: float,
+        presentation: Mapping[str, Any] | None,
+    ) -> tuple[tuple[float, float], tuple[float, float]]:
+        """Resolve both series terminals; never silently connect to symbol centre."""
+        if not input_role or not output_role or input_role == output_role:
+            raise ValidationError(
+                code="INSERTION_TERMINAL_MAPPING_INVALID",
+                message="Series insertion requires two distinct, named terminal roles.",
+                details={"equipment_id": str(equipment_id), "input_role": input_role, "output_role": output_role},
+            )
+        if not isinstance(terminal_anchors, Mapping):
+            terminal_anchors = {}
+        missing = tuple(role for role in (input_role, output_role) if role not in terminal_anchors)
+        if missing:
+            raise ValidationError(
+                code="INSERTION_TERMINAL_ANCHOR_UNAVAILABLE",
+                message="The inserted symbol does not expose both required electrical terminal anchors.",
+                details={"equipment_id": str(equipment_id), "missing_terminal_roles": missing},
+            )
+
+        resolved: list[tuple[float, float]] = []
+        for role in (input_role, output_role):
+            try:
+                local = cls._insertion_geometry_point(
+                    terminal_anchors[role],
+                    field=f"terminal_anchors[{role!r}]",
+                )
+                if presentation is None:
+                    anchor = transform_local_anchor(position, local, rotation_deg=float(orientation))
+                else:
+                    anchor = transform_presentation_anchor(position, local, presentation)
+                resolved.append(cls._insertion_geometry_point(
+                    anchor, field=f"transformed_terminal_anchor[{role!r}]"
+                ))
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValidationError(
+                    code="INSERTION_TERMINAL_ANCHOR_UNAVAILABLE",
+                    message=f"Terminal anchor {role!r} is not finite, valid geometry: {exc}",
+                    details={"equipment_id": str(equipment_id), "terminal_role": role},
+                ) from exc
+        if resolved[0] == resolved[1]:
+            raise ValidationError(
+                code="INSERTION_TERMINAL_ANCHORS_NOT_DISTINCT",
+                message="The inserted equipment input and output terminal anchors resolve to the same point.",
+                details={"equipment_id": str(equipment_id), "input_role": input_role, "output_role": output_role},
+            )
+        return resolved[0], resolved[1]
+
+    @staticmethod
+    def _validate_insertion_replacement_ids(
+        connection_id: str,
+        replacement_connection_ids: tuple[str, str],
+    ) -> tuple[str, str]:
+        """Reject ambiguous replacement identities before any SLD mutation."""
+        if not isinstance(connection_id, str) or not connection_id.strip():
+            raise ValidationError(
+                code="INVALID_INSERTION_CONNECTION",
+                message="Insertion requires a non-empty source Core connection identity.",
+                details={"reason": "invalid_source_connection_id"},
+            )
+        source_id = connection_id.strip()
+        if (
+            not isinstance(replacement_connection_ids, (tuple, list))
+            or len(replacement_connection_ids) != 2
+        ):
+            raise ValidationError(
+                code="INVALID_INSERTION_REPLACEMENT_IDENTITIES",
+                message="Insertion requires exactly two replacement Core connection identities.",
+                details={"connection_id": connection_id},
+            )
+        normalized: list[str] = []
+        for value in replacement_connection_ids:
+            if not isinstance(value, str) or not value.strip():
+                raise ValidationError(
+                    code="INVALID_INSERTION_REPLACEMENT_IDENTITIES",
+                    message="Replacement connection identities must be non-empty strings.",
+                    details={"connection_id": connection_id},
+                )
+            normalized.append(value.strip())
+        first_id, second_id = normalized
+        if first_id == second_id:
+            raise ValidationError(
+                code="INVALID_INSERTION_REPLACEMENT_IDENTITIES",
+                message="The two replacement connections must have distinct identities.",
+                details={"connection_id": source_id, "replacement_connection_id": first_id},
+            )
+        if source_id in normalized:
+            raise ValidationError(
+                code="INVALID_INSERTION_REPLACEMENT_IDENTITIES",
+                message="A replacement connection cannot reuse the source connection identity.",
+                details={"connection_id": connection_id},
+            )
+        return first_id, second_id
+
+    @staticmethod
+    def _split_insertion_route(
+        *,
+        polyline: list[tuple[float, float]],
+        segment_index: int,
+        input_anchor: tuple[float, float],
+        output_anchor: tuple[float, float],
+    ) -> tuple[list[tuple[float, float]], list[tuple[float, float]]]:
+        """Split the selected wire segment at the inserted equipment terminals.
+
+        The equipment centre is a placement coordinate, not a conductor bend.
+        Each replacement route must terminate/start at the actual terminal
+        anchor so neither conductor is routed through the symbol centre.
+        """
+        if not isinstance(polyline, list) or len(polyline) < 2:
+            raise ValueError("Insertion route requires at least two endpoint coordinates.")
+        if (
+            isinstance(segment_index, bool)
+            or not isinstance(segment_index, int)
+            or segment_index < 0
+            or segment_index >= len(polyline) - 1
+        ):
+            raise ValueError("Insertion segment index is outside the captured route.")
+        first = [*polyline[: segment_index + 1], input_anchor]
+        second = [output_anchor, *polyline[segment_index + 1 :]]
+        return first, second
 
     def reconcile_insertion(
         self,
@@ -1622,6 +1835,9 @@ class SLDService:
         inside the originating Application transaction. The old connection
         snapshot is retained exactly for undo.
         """
+        first_core_id, second_core_id = self._validate_insertion_replacement_ids(
+            connection_id, replacement_connection_ids
+        )
         old_id = self.presentation_connection_id(connection_id)
         old_connection = self.document.model.get_connection_optional(old_id)
         if old_connection is None:
@@ -1650,7 +1866,6 @@ class SLDService:
                     },
                 )
 
-        first_core_id, second_core_id = replacement_connection_ids
         first_id = self.presentation_connection_id(first_core_id)
         second_id = self.presentation_connection_id(second_core_id)
         existing_node = self.document.model.get_node_by_equipment_id_optional(equipment_id)
@@ -1769,7 +1984,6 @@ class SLDService:
             raise ValueError(
                 f"Invalid insertion route segment index {segment_index} for connection {connection_id!r}."
             )
-        anchors = dict(terminal_anchors or {})
         input_role = str(input_endpoint.get("terminal_role") or "")
         output_role = str(output_endpoint.get("terminal_role") or "")
 
@@ -1794,18 +2008,21 @@ class SLDService:
                 details={"equipment_id": str(equipment_id), "orientation": float(orientation)},
             )
 
-        def transformed_anchor(role: str) -> tuple[float, float]:
-            local = anchors.get(role)
-            if local is None:
-                return position
-            if presentation is None:
-                return transform_local_anchor(position, local, rotation_deg=float(orientation))
-            return transform_presentation_anchor(position, local, presentation)
-
-        input_anchor = transformed_anchor(input_role)
-        output_anchor = transformed_anchor(output_role)
-        first_polyline = [*polyline[: segment_index + 1], position, input_anchor]
-        second_polyline = [output_anchor, position, *polyline[segment_index + 1 :]]
+        input_anchor, output_anchor = self._resolve_insertion_terminal_anchors(
+            equipment_id=str(equipment_id),
+            input_role=input_role,
+            output_role=output_role,
+            terminal_anchors=terminal_anchors,
+            position=position,
+            orientation=float(orientation),
+            presentation=presentation,
+        )
+        first_polyline, second_polyline = self._split_insertion_route(
+            polyline=polyline,
+            segment_index=segment_index,
+            input_anchor=input_anchor,
+            output_anchor=output_anchor,
+        )
 
         def normalize_route(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
             normalized: list[tuple[float, float]] = []
@@ -2850,9 +3067,17 @@ class SLDService:
         layer_id = p.get("layer_id", self.document.default_layer_id)
         target_layer = next((layer for layer in self.document.layers if layer.layer_id == layer_id), None)
         if target_layer is None:
-            raise ValueError("Unknown SLD presentation layer: " + str(layer_id))
+            raise ValidationError(
+                code="SLD_LAYER_NOT_FOUND",
+                message=f"Unknown SLD presentation layer: {layer_id!r}.",
+                details={"layer_id": layer_id, "object_kind": "SLD connection"},
+            )
         if target_layer.locked:
-            raise ValueError("Cannot add an SLD object to a locked presentation layer.")
+            raise ValidationError(
+                code="SLD_LAYER_LOCKED",
+                message=f"Cannot add an SLD connection to locked SLD layer {layer_id!r}.",
+                details={"layer_id": layer_id, "object_kind": "SLD connection"},
+            )
         source_endpoint = p.get("source_endpoint")
         target_endpoint = p.get("target_endpoint")
         route = p.get("route")
@@ -3105,11 +3330,57 @@ class SLDService:
     def _set_annotation_blocks(self, command: Command, transaction: Transaction) -> ApplicationResult:
         """Replace SLD annotation configuration atomically and retain undo history."""
         payload = command.payload.get("annotation_blocks")
-        if not isinstance(payload, list) or any(not isinstance(item, Mapping) for item in payload):
-            raise TypeError("annotation_blocks must be a list of mappings")
-        previous = [block.to_dict() for block in self.document.annotation_blocks]
-        updated = [deepcopy(dict(item)) for item in payload]
-        if updated == previous:
+        # Command envelopes recursively freeze lists to tuples; accept both
+        # mutable construction inputs and the immutable execution payload.
+        if not isinstance(payload, (list, tuple)) or any(not isinstance(item, Mapping) for item in payload):
+            raise TypeError("annotation_blocks must be a sequence of mappings")
+        previous = [
+            self._normalize_annotation_block_record(block.to_dict())
+            for block in self.document.annotation_blocks
+        ]
+        updated = [
+            self._normalize_annotation_block_record(item)
+            for item in payload
+        ]
+        previous_by_id = {item["block_id"]: item for item in previous}
+        updated_by_id = {item["block_id"]: item for item in updated}
+        # A collection replacement is still subject to the layer lock contract.
+        # Check both the old and destination layer whenever a block is added,
+        # removed, changed or reassigned; unchanged blocks on locked layers are
+        # allowed to remain in the replacement payload.
+        for block_id in set(previous_by_id) | set(updated_by_id):
+            old_block = previous_by_id.get(block_id)
+            new_block = updated_by_id.get(block_id)
+            normalized_new = None if new_block is None else {
+                **new_block,
+                "layer_id": new_block.get("layer_id", "default"),
+            }
+            if old_block is not None and (
+                normalized_new is None
+                or self._annotation_record_signature(normalized_new)
+                != self._annotation_record_signature(old_block)
+            ):
+                self._require_unlocked_layer(
+                    old_block.get("layer_id", "default"),
+                    object_kind="SLD annotation block",
+                    object_id=block_id,
+                )
+            if normalized_new is not None and (
+                old_block is None
+                or self._annotation_record_signature(normalized_new)
+                != self._annotation_record_signature(old_block)
+            ):
+                self._require_unlocked_layer(
+                    normalized_new["layer_id"],
+                    object_kind="SLD annotation block",
+                    object_id=block_id,
+                )
+        if all(
+            block_id in previous_by_id
+            and self._annotation_record_signature(previous_by_id[block_id])
+            == self._annotation_record_signature(record)
+            for block_id, record in updated_by_id.items()
+        ) and len(updated_by_id) == len(previous_by_id):
             return ApplicationResult.success_result(
                 message="SLD annotation blocks are unchanged.",
                 metadata={"presentation_operation": "set_annotation_blocks"},
@@ -3149,6 +3420,7 @@ class SLDService:
     def _set_node_properties(self, command: Command, transaction: Transaction) -> ApplicationResult:
         p = command.payload
         node = self.document.model.get_node(p["node_id"])
+        self._require_unlocked_layer(node.layer_id, object_kind="SLD node", object_id=node.node_id)
         original_node = node
         original_node_identity = {
             key: deepcopy(node.properties.get(key))
@@ -3219,6 +3491,9 @@ class SLDService:
     def _set_connection_route(self, command: Command, transaction: Transaction) -> ApplicationResult:
         p = command.payload
         connection = self.document.model.get_connection(p["connection_id"])
+        self._require_unlocked_layer(
+            connection.layer_id, object_kind="SLD connection", object_id=connection.connection_id
+        )
         owner = connection.properties.get("presentation_owner")
         if owner not in (None, "engineer", "projection"):
             raise ValueError("SLD connection ownership is unknown; route edit is rejected.")
@@ -3289,6 +3564,36 @@ class SLDService:
             message="SLD connection route updated.",
             metadata={"presentation_operation": "set_connection_route", "connection_id": p["connection_id"]},
         )
+
+    def _require_unlocked_layer(self, layer_id: str, *, object_kind: str, object_id: str) -> None:
+        """Reject edits to content on a locked SLD layer, not only new insertions."""
+        layer = next((item for item in self.document.layers if item.layer_id == layer_id), None)
+        if layer is None:
+            raise ValidationError(
+                code="SLD_LAYER_NOT_FOUND",
+                message=(
+                    f"Cannot edit {object_kind} {object_id!r}; its SLD layer "
+                    f"{layer_id!r} no longer exists."
+                ),
+                details={
+                    "layer_id": layer_id,
+                    "object_kind": object_kind,
+                    "object_id": object_id,
+                },
+            )
+        if layer.locked:
+            raise ValidationError(
+                code="SLD_LAYER_LOCKED",
+                message=(
+                    f"Cannot edit {object_kind} {object_id!r} on locked SLD layer "
+                    f"{layer_id!r}; unlock the layer first."
+                ),
+                details={
+                    "layer_id": layer_id,
+                    "object_kind": object_kind,
+                    "object_id": object_id,
+                },
+            )
 
     @staticmethod
     def _require_engineer_owned_node(node: Any) -> None:

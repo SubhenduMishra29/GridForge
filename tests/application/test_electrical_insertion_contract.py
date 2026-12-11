@@ -624,3 +624,138 @@ def test_pt_cvt_shunt_service_preserves_original_wire_and_adds_two_primary_leads
     assert len(added_primary_connections) == 2
     assert network.equipment.id == equipment_id
     assert association_calls == [network.equipment]
+
+
+@pytest.mark.parametrize(
+    "equipment_type, insertion_mode, terminal_mapping",
+    (
+        ("breaker", "SERIES", ("from", "to")),
+        ("disconnector", "SERIES", ("from", "to")),
+        ("transformer", "SERIES", ("FROM", "TO")),
+        ("current_transformer", "SERIES_PRIMARY", ("P1", "P2")),
+        ("potential_transformer", "SHUNT_PRIMARY", ("primary_a", "primary_b")),
+        ("cvt", "SHUNT_PRIMARY", ("H1", "H2")),
+    ),
+)
+def test_standard_insertion_contract_matrix_is_explicit(
+    equipment_type, insertion_mode, terminal_mapping
+):
+    contract = INSERTION_CONTRACTS[equipment_type]
+    assert contract.equipment_type == equipment_type
+    assert contract.insertion_mode == insertion_mode
+    assert contract.terminal_mapping == terminal_mapping
+
+
+@pytest.mark.parametrize(
+    "equipment_type, parameters, expected_command",
+    (
+        ("breaker", {"closed": True}, "CreateBreakerCommand"),
+        (
+            "disconnector",
+            {"voltage_kv": 11.0, "rated_current_a": 400.0},
+            "CreateDisconnectorCommand",
+        ),
+        (
+            "transformer",
+            {
+                "r": 0.01,
+                "x": 0.08,
+                "impedance_basis": "engineering",
+                "impedance_base_voltage_kv": 11.0,
+                "impedance_base_mva": 10.0,
+            },
+            "CreateTransformerCommand",
+        ),
+        ("current_transformer", {}, "CreateCurrentTransformerCommand"),
+    ),
+)
+def test_standard_series_insertion_families_use_canonical_creation_commands(
+    equipment_type, parameters, expected_command
+):
+    parent = SimpleNamespace(command_id=None, correlation_id=None, causation_id=None)
+    command = ElectricalInsertionService._creation_command(
+        equipment_type=equipment_type,
+        equipment_id="INSERT-1",
+        parameters=parameters,
+        command=parent,
+    )
+    assert type(command).__name__ == expected_command
+
+
+def test_current_transformer_series_contract_excludes_measurement_secondary():
+    contract = INSERTION_CONTRACTS["current_transformer"]
+    assert contract.terminal_mapping == ("P1", "P2")
+    assert not {"S1", "S2"}.intersection(contract.terminal_mapping)
+
+
+@pytest.mark.parametrize("equipment_type", ("potential_transformer", "cvt"))
+def test_voltage_transformer_families_are_not_advertised_as_series_insertions(
+    equipment_type,
+):
+    contract = INSERTION_CONTRACTS[equipment_type]
+    assert contract.insertion_mode == "SHUNT_PRIMARY"
+    assert contract.terminal_mapping not in (("P1", "P2"), ("FROM", "TO"))
+
+
+def test_cvt_secondary_pair_is_measurement_only_and_never_primary_topology():
+    from core.measurement.measurement_channel import (
+        MeasurementPhase,
+        MeasurementSignalType,
+    )
+    from core.measurement.measurement_provisioning import MeasurementProvisioning
+    from core.model.cvt import CapacitiveVoltageTransformer
+    from core.model.endpoint_reference import EndpointReference, EquipmentType
+
+    cvt = CapacitiveVoltageTransformer(
+        id="CVT-SECONDARY-ISOLATION",
+        rated_primary_voltage_kv=132.0,
+        rated_secondary_voltage_v=110.0,
+        frequency_hz=50.0,
+        polarity="NORMAL",
+    )
+    h1 = EndpointReference.terminal(
+        equipment_type=EquipmentType.CVT, equipment_id=cvt.id, terminal_role="H1",
+    )
+    x1 = EndpointReference.terminal(
+        equipment_type=EquipmentType.CVT, equipment_id=cvt.id, terminal_role="X1",
+    )
+    x2 = EndpointReference.terminal(
+        equipment_type=EquipmentType.CVT, equipment_id=cvt.id, terminal_role="X2",
+    )
+
+    assert cvt.h1_terminal.endpoint is None
+    assert cvt.h2_terminal.endpoint is None
+    assert cvt.x1_terminal.endpoint is None
+    assert cvt.x2_terminal.endpoint is None
+    assert tuple(terminal.role for terminal in cvt.primary_terminals) == ("H1", "H2")
+    assert tuple(terminal.role for terminal in cvt.secondary_terminals) == ("X1", "X2")
+
+    channel = MeasurementProvisioning.provision_channel(
+        source=cvt,
+        source_terminal=cvt.x1_terminal,
+        source_terminal_reference=x1,
+        secondary_terminal=cvt.x2_terminal,
+        secondary_terminal_reference=x2,
+        channel_id="CVT-VOLTAGE-AB",
+        signal_type=MeasurementSignalType.VOLTAGE,
+        phase=MeasurementPhase.AB,
+        unit="V",
+        nominal_value=110.0,
+    )
+    assert channel.source is cvt
+    assert channel.source_terminal == x1
+    assert channel.secondary_terminal == x2
+    assert cvt.x1_terminal.endpoint is None
+    assert cvt.x2_terminal.endpoint is None
+
+    with pytest.raises(ValueError, match="secondary terminal"):
+        MeasurementProvisioning.provision_channel(
+            source=cvt,
+            source_terminal=cvt.h1_terminal,
+            source_terminal_reference=h1,
+            channel_id="INVALID-CVT-PRIMARY-CHANNEL",
+            signal_type=MeasurementSignalType.VOLTAGE,
+            phase=MeasurementPhase.AB,
+            unit="V",
+            nominal_value=110.0,
+        )

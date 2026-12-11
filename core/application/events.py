@@ -188,6 +188,12 @@ _INSTRUMENTATION_WIRING_COLLECTIONS = (
     "signal_bindings",
     "connection_hops",
     "tag_policy",
+    "terminal_blocks",
+    "terminal_points",
+    "terminal_accessories",
+    "endpoint_bindings",
+    "ct_secondary_circuits",
+    "voltage_transformer_secondary_circuits",
 )
 
 
@@ -327,6 +333,11 @@ class ProjectLoaded(_OperationEvent):
     _EVENT_TYPE = "project.loaded"
 
 
+class ProjectTransitionFailed(_OperationEvent):
+    """A project activation transaction failed; metadata describes rollback state."""
+    _EVENT_TYPE = "project.transition_failed"
+
+
 class ProjectSaved(_OperationEvent):
     _EVENT_TYPE = "project.saved"
 
@@ -383,7 +394,7 @@ __all__ = [
     "ApplicationEvent", "ElementCreated", "ElementRemoved", "ElementUpdated",
     "TopologyChanged", "NetworkChanged", "SimpleWireConnectionCreated", "SimpleWireConnectionRemoved", "MeasurementChannelChanged", "InstrumentationWiringChanged", "ProtectionChanged", "SLDPresentationChanged", "OperationCompleted",
     "ProtectionTripRequested",
-    "ProjectLoaded", "ProjectSaved", "ProjectClosed", "DraftChanged",
+    "ProjectLoaded", "ProjectSaved", "ProjectClosed", "ProjectTransitionFailed", "DraftChanged",
     "StudyCaseCreated", "StudyStarted", "StudyCompleted", "StudyFailed", "StudyCancelled", "ValidationChanged",
     "ControlComponentCreated", "ControlComponentUpdated", "ControlComponentRemoved",
     "ControlConnectionCreated", "ControlConnectionRemoved", "ControlDependencyCreated", "ControlDependencyRemoved",

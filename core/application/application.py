@@ -60,7 +60,7 @@ from .control_events import (
 from .event_bus import ApplicationEventBus
 from .events import (
     ElementCreated, ElementRemoved, ElementUpdated, NetworkCommitted,
-    NetworkChanged, ProjectClosed, ProjectLoaded, ProjectSaved,
+    NetworkChanged, ProjectClosed, ProjectLoaded, ProjectSaved, ProjectTransitionFailed,
     SLDPresentationChanged, TopologyChanged, ProtectionChanged,
     MeasurementChannelChanged, InstrumentationWiringChanged,
     ValidationChanged, DraftChanged, StudyCaseCreated,
@@ -3607,8 +3607,24 @@ class Application:
         revision_state = self._revision_service.snapshot_state()
         try:
             result = transition()
-        except BaseException:
+        except BaseException as transition_failure:
             self._revision_service.restore_state(revision_state)
+            lifecycle = self.project_lifecycle
+            context = lifecycle.context
+            metadata = {
+                "operation": getattr(transition, "__name__", type(transition).__name__),
+                "project_id": context.project_id if context is not None else None,
+                "activation_generation": lifecycle.activation_generation,
+                "lifecycle_state": lifecycle.state,
+                "rollback_complete": lifecycle.state != "ROLLBACK_FAILED",
+                "failure_type": type(transition_failure).__name__,
+                "semantic_scope": "APPLICATION_PROJECT_TRANSITION",
+            }
+            try:
+                self._event_bus.publish(ProjectTransitionFailed(metadata=metadata))
+            except BaseException:
+                # Failure notification must never replace the original transition error.
+                pass
             raise
 
         # Lifecycle activation has committed. The outgoing project's history
@@ -4850,6 +4866,57 @@ class Application:
                 metadata = result.metadata
                 equipment_id = str(metadata["equipment_id"])
                 node_id = str(metadata["sld_node_id"])
+                terminal_mapping = tuple(metadata.get("terminal_mapping", ()))
+                connections = tuple(metadata.get("connections", ()))
+                if (
+                    metadata.get("shunt_attachment") is not True
+                    or str(metadata.get("equipment_type", "")).strip().lower()
+                    not in {"potential_transformer", "cvt"}
+                    or len(terminal_mapping) != 2
+                    or len(set(str(role) for role in terminal_mapping)) != 2
+                    or len(connections) != 2
+                ):
+                    raise ValueError(
+                        "PT/CVT SLD projection requires one shunt instrument and "
+                        "exactly two distinct primary terminal mappings and leads."
+                    )
+                sld_connection_ids = []
+                core_connection_ids = []
+                projected_terminal_roles = []
+                for item in connections:
+                    if not isinstance(item, Mapping):
+                        raise TypeError("PT/CVT projection lead metadata must be a mapping.")
+                    sld_connection_id = str(item.get("sld_connection_id", "")).strip()
+                    core_connection_id = str(item.get("connection_id", "")).strip()
+                    if not sld_connection_id or not core_connection_id:
+                        raise ValueError("PT/CVT projection leads require SLD and Core connection identities.")
+                    sld_connection_ids.append(sld_connection_id)
+                    core_connection_ids.append(core_connection_id)
+                    endpoints = (item.get("endpoint_a"), item.get("endpoint_b"))
+                    instrument_endpoints = tuple(
+                        endpoint for endpoint in endpoints
+                        if isinstance(endpoint, Mapping)
+                        and str(endpoint.get("kind", "")).strip().lower() == "terminal"
+                        and str(endpoint.get("object_id", "")).strip() == equipment_id
+                    )
+                    if len(instrument_endpoints) != 1:
+                        raise ValueError(
+                            "Each PT/CVT primary projection lead must identify exactly "
+                            "one terminal on the shunt instrument."
+                        )
+                    role = str(instrument_endpoints[0].get("terminal_role", "")).strip()
+                    if not role:
+                        raise ValueError("PT/CVT primary projection lead has no terminal role.")
+                    projected_terminal_roles.append(role)
+                if (
+                    len(set(sld_connection_ids)) != 2
+                    or len(set(core_connection_ids)) != 2
+                    or set(projected_terminal_roles) != set(str(role) for role in terminal_mapping)
+                ):
+                    raise ValueError(
+                        "PT/CVT projection lead identities and terminal roles must be "
+                        "unique and match the canonical two-terminal insertion contract."
+                    )
                 if self._sld_service.document.model.get_node_by_equipment_id_optional(equipment_id) is not None:
                     raise ValueError(f"SLD node already exists for shunt instrument {equipment_id!r}.")
                 self._sld_service.execute(
@@ -4866,7 +4933,7 @@ class Application:
                     transaction,
                     authoritative_value=context.network.get_by_identity(equipment_id),
                 )
-                for item in tuple(metadata["connections"]):
+                for item in connections:
                     connection_id = str(item["sld_connection_id"])
                     if self._sld_service.document.model.get_connection_optional(connection_id) is not None:
                         raise ValueError(f"SLD connection identity collision for shunt lead {connection_id!r}.")
@@ -5994,12 +6061,31 @@ class Application:
                 or self._selection_batch_contains_core_mutation(command)
             )
         )
+        command_type = str(command.command_type) if command is not None else ""
+        has_sld_presentation_geometry = (
+            command is not None
+            and isinstance(payload, Mapping)
+            and payload.get("presentation_x") is not None
+            and payload.get("presentation_y") is not None
+        )
+        sld_connection_commands = {
+            "connectivity.create_simple_wire",
+            "connectivity.remove_simple_wire",
+            "model.create_line",
+            "model.create_cable",
+            "model.delete_line",
+            "model.delete_cable",
+        }
+        has_sld_connection_projection = (
+            command_type in sld_connection_commands
+            and self._sld_service is not None
+            and self._sld_service.is_bound
+        )
         is_document_command = not is_project_core_commit and (
             isinstance(command_document_id, str) and bool(command_document_id.strip())
-            or (
-                command is not None
-                and str(command.command_type).startswith(("sld.", "draft."))
-            )
+            or command_type.startswith(("sld.", "draft.", "electrical_insertion."))
+            or has_sld_connection_projection
+            or has_sld_presentation_geometry
             or (
                 command is None and isinstance(active_document_id, str) and bool(active_document_id.strip())
             )
@@ -7006,6 +7092,8 @@ class Application:
                 "cables", "cores", "panel_wires", "signals",
                 "signal_bindings", "connection_hops", "tag_policy",
                 "terminal_blocks", "terminal_points", "terminal_accessories",
+                "endpoint_bindings", "ct_secondary_circuits",
+                "voltage_transformer_secondary_circuits",
             )
             changed_collections = tuple(
                 name for name in collection_names

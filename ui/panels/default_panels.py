@@ -10,7 +10,7 @@ from uuid import uuid4
 import logging
 from typing import Any
 
-from core.application.errors import ExecutionError
+from core.application.errors import ApplicationError, ExecutionError
 from core.application.draft.diagnostics import DraftNetworkValidationError, DraftValidationDiagnostic
 from core.model.instrument_wiring import (
     CarrierKind, CableAssembly, CableCore, PanelWire, PhysicalConnectionHop,
@@ -2029,7 +2029,27 @@ class PropertiesPanelWidget(QWidget):
             result = self._engineering_editor.submit_batch_per_target(
                 self._batch_targets, tuple(changes_by_target)
             )
-        except (ExecutionError, RuntimeError, TypeError, ValueError, KeyError, OverflowError) as exc:
+        except ApplicationError as exc:
+            if self._batch_status_label is not None:
+                details = dict(exc.details or {})
+                equipment_id = details.get("equipment_id") or details.get("object_id")
+                parameter_ids = tuple(details.get("parameter_ids", ()))
+                parameter_id = details.get("parameter_id")
+                identity = f" for {equipment_id}" if equipment_id else ""
+                field = (
+                    f" / {parameter_id}"
+                    if parameter_id
+                    else (
+                        " / " + ", ".join(str(value) for value in parameter_ids)
+                        if parameter_ids else ""
+                    )
+                )
+                self._batch_status_label.setText(
+                    f"Batch update rejected; no changes committed "
+                    f"[{exc.code}]{identity}{field}: {exc.message}"
+                )
+            return
+        except (RuntimeError, TypeError, ValueError, KeyError, OverflowError) as exc:
             if self._batch_status_label is not None:
                 detail = getattr(exc, "cause", None) or getattr(exc, "__cause__", None) or exc
                 self._batch_status_label.setText(
@@ -2173,6 +2193,41 @@ class PropertiesPanelWidget(QWidget):
                 )
         if target.connectivity_refs:
             self._form_layout.addRow(QLabel("Connections", self), QLabel(", ".join(map(str, target.connectivity_refs)), self))
+        association_sections = (
+            ("Measurement Channels", "measurement_channels"),
+            ("Protection Functions", "protection_functions"),
+            ("Protection Measurement Bindings", "protection_measurement_bindings"),
+        )
+        for section_label, attribute_key in association_sections:
+            records = tuple(target.attributes.get(attribute_key, ()))
+            if not records:
+                continue
+            self._form_layout.addRow(QLabel(section_label, self), QLabel("", self))
+            for record in records:
+                if isinstance(record, Mapping):
+                    detail = " · ".join(
+                        f"{key}: {value}"
+                        for key, value in record.items()
+                        if value not in (None, "", (), {})
+                    )
+                else:
+                    detail = str(record)
+                row = QLabel(detail, self)
+                row.setWordWrap(True)
+                row.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+                self._form_layout.addRow(QLabel("", self), row)
+        association_diagnostics = tuple(target.attributes.get("association_diagnostics", ()))
+        if association_diagnostics:
+            self._form_layout.addRow(
+                QLabel("Association Integrity", self),
+                QLabel(f"{len(association_diagnostics)} issue(s) require correction.", self),
+            )
+            for diagnostic in association_diagnostics:
+                row = QLabel(str(diagnostic), self)
+                row.setWordWrap(True)
+                row.setProperty("role", "validationError")
+                row.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+                self._form_layout.addRow(QLabel("Configuration issue", self), row)
         if target.identity_kind not in {"terminal_block", "terminal_point", "equipment_terminal", "draft_terminal", "draft_bus_attachment"}:
             unavailable_count = sum(not item.inspectable for item in target.engineering_parameters)
             self._form_layout.addRow(QLabel("Engineering Parameters", self), QLabel(
@@ -2217,7 +2272,7 @@ class PropertiesPanelWidget(QWidget):
             self._apply_button.setProperty("role", "primaryAction")
             self._apply_button.setEnabled(
                 not terminal_read_only
-                and any(item.editable and not item.derived for item in target.engineering_parameters)
+                and self._has_applicable_parameter_edits(target.engineering_parameters)
             )
         self._refresh_inspector_tab_order()
 
@@ -2766,6 +2821,14 @@ class PropertiesPanelWidget(QWidget):
         control.setToolTip(tooltip)
         return control
 
+    @staticmethod
+    def _has_applicable_parameter_edits(parameters: Any) -> bool:
+        """Return whether at least one parameter can be edited from this read model."""
+        return any(
+            item.editable and item.inspectable and not item.derived
+            for item in parameters
+        )
+
     def _parameter_label(self, parameter: EngineeringParameterState) -> QLabel:
         suffix: list[str] = []
         if parameter.unit:
@@ -2851,32 +2914,114 @@ class PropertiesPanelWidget(QWidget):
         try:
             intent = self._engineering_editor.intent_from_projection(target, changes)
             result = self._engineering_editor.submit(intent)
+        except ApplicationError as exc:
+            # Projection rendering resets transient feedback, so render first
+            # and then restore the authoritative diagnostic and safe retry input.
+            self._render_projection(self.logical_panel.target)
+            self._present_application_error(exc, submitted_target=target)
+            self._restore_rejected_parameter_values(target, changes)
+            return
         except (RuntimeError, TypeError, ValueError) as exc:
+            self._render_projection(self.logical_panel.target)
             if self._validation_label is not None:
                 self._validation_label.setText(f"Engineering update rejected: {exc}")
-            # Rebuild from the panel's current projection, not the target
-            # captured before submission: selection may have changed while the
-            # Application command was being handled.
-            self._render_projection(self.logical_panel.target)
+                self._validation_label.setProperty("role", "validationError")
+            self._restore_rejected_parameter_values(target, changes)
             return
 
         if not getattr(result, "success", False):
             message = getattr(result, "message", None) or "Engineering update was rejected."
+            # Failed commands must not be presented as successful mutations.
+            self._render_projection(self.logical_panel.target)
             if self._validation_label is not None:
                 self._validation_label.setText(f"Engineering update rejected: {message}")
-            # The command failed, so DraftChanged is not authoritative evidence
-            # of a mutation. Restore the currently selected projection; never
-            # resurrect a previous target after a selection transition.
-            self._render_projection(self.logical_panel.target)
+                self._validation_label.setProperty("role", "validationError")
+            self._restore_rejected_parameter_values(target, changes)
             return
 
+        self._complete_apply_success(target)
+
+    def _restore_rejected_parameter_values(
+        self, submitted_target: Any, attempted_values: Mapping[str, Any]
+    ) -> None:
+        """Keep rejected edits visible only on the same still-selected target.
+
+        The committed projection remains authoritative; these values are an
+        explicitly uncommitted retry buffer in the Inspector, not model state.
+        """
+        if self.logical_panel.target is not submitted_target:
+            return
+        for parameter_id, value in attempted_values.items():
+            parameter = self._parameter_states.get(parameter_id)
+            control = self._parameter_controls.get(parameter_id)
+            if (
+                parameter is None or control is None
+                or not parameter.editable or parameter.derived or not parameter.inspectable
+            ):
+                continue
+            if isinstance(control, QLineEdit):
+                control.setText("" if value is None else str(value))
+            elif isinstance(control, QCheckBox):
+                control.setChecked(bool(value))
+            elif isinstance(control, QComboBox):
+                index = control.findText(str(value)) if value is not None else -1
+                control.setCurrentIndex(index)
+
+    def _present_application_error(
+        self, error: ApplicationError, *, submitted_target: Any | None = None
+    ) -> None:
+        """Show a stable Application diagnostic and associate explicit field identity."""
+        code = str(error.code).strip()
+        category = str(error.category).strip()
+        message = str(error.message).strip()
+        if self._validation_label is not None:
+            self._validation_label.setText(
+                f"Engineering update rejected [{code}] ({category}): {message}"
+            )
+            self._validation_label.setProperty("role", "validationError")
+        self._associate_application_error_field(error, submitted_target=submitted_target, message=message)
+
+    def _associate_application_error_field(
+        self, error: ApplicationError, *, submitted_target: Any | None, message: str
+    ) -> bool:
+        """Highlight a field only when structured identity matches the live Inspector.
+
+        Details may identify equipment via equipment_id/object_id and a field via
+        parameter_id. Never parse message text or infer a selection target.
+        """
+        details = error.details
+        if not isinstance(details, Mapping) or submitted_target is None:
+            return False
+        if self.logical_panel.target is not submitted_target:
+            return False
+        equipment_id = details.get("equipment_id") or details.get("object_id")
+        parameter_id = details.get("parameter_id")
+        if not isinstance(parameter_id, str) or not parameter_id.strip():
+            return False
+        if equipment_id is not None and str(equipment_id) != str(submitted_target.object_id):
+            return False
+        parameter = self._parameter_states.get(parameter_id)
+        control = self._parameter_controls.get(parameter_id)
+        if parameter is None or control is None or not parameter.inspectable or parameter.derived or not parameter.editable:
+            return False
+        control.setProperty("role", "validationError")
+        control.setToolTip(f"{self._parameter_tooltip(parameter)} {message}")
+        control.setFocus()
+        return True
+
+    def _complete_apply_success(self, submitted_target: Any) -> None:
+        """Finalize Apply only while the Inspector still displays its submitted target.
+
+        Application command execution may synchronously publish an event that
+        replaces the Inspector projection. In that case the newly rendered
+        target owns its controls and status; the completed command must not
+        disable or overwrite that newer selection.
+        """
+        if self.logical_panel.target is not submitted_target:
+            return
         if self._apply_button is not None:
             self._apply_button.setEnabled(False)
         if self._validation_label is not None:
-            # Application events are published synchronously by execute(); the
-            # projection coordinator may already have refreshed this panel.
-            # Do not overwrite that completed refresh with a misleading
-            # "waiting" status after control returns from the command path.
             self._validation_label.setText("Engineering update accepted.")
 
 

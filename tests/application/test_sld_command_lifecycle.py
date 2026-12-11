@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pytest
+from uuid import uuid4
 
 from core.application.bootstrap import create_application
 from core.application.command import Command
@@ -297,10 +298,13 @@ def test_add_sld_objects_use_requested_layer_and_locked_layer_rejects_edits():
 
     application.execute(UpdateSLDLayerCommand(layer_id="detail", locked=True))
     before = document.layer_state_snapshot()
-    with pytest.raises(ExecutionError):
+    with pytest.raises(ValidationError, match="locked SLD layer") as position_error:
         application.execute(SetSLDNodePositionCommand(node_id="detail-a", x=100, y=200))
-    with pytest.raises(ExecutionError):
+    assert position_error.value.code == "SLD_LAYER_LOCKED"
+    assert position_error.value.details["layer_id"] == "detail"
+    with pytest.raises(ValidationError, match="locked SLD layer") as insertion_error:
         application.execute(AddSLDNodeCommand(node_id="blocked", layer_id="detail"))
+    assert insertion_error.value.code == "SLD_LAYER_LOCKED"
     assert document.layer_state_snapshot() == before
     assert not document.model.has_node("blocked")
 
@@ -407,7 +411,7 @@ def test_atomic_selection_batch_rejects_cross_document_and_unknown_identities():
     application.execute(AddSLDNodeCommand(node_id="batch-known"))
     application.clear_history()
 
-    with pytest.raises(ExecutionError):
+    with pytest.raises(RuntimeError, match="does not target the active document"):
         application.execute(DeleteSelectionBatchCommand(
             document_id="another-document",
             commands=(RemoveSLDNodeCommand(node_id="batch-known"),),
@@ -437,7 +441,7 @@ def test_atomic_selection_batch_rejects_duplicate_and_unsupported_children():
     with pytest.raises(ExecutionError):
         application.execute(DeleteSelectionBatchCommand(
             document_id=document.document_id,
-            commands=(remove_a, Command(command_type="connectivity.remove_junction", payload={"junction_id": "junction-1"})),
+            commands=(remove_a, Command(command_type="connectivity.remove_junction", command_id=uuid4(), payload={"junction_id": "junction-1"})),
         ))
 
     assert document.model.has_node("duplicate-a")
@@ -485,8 +489,9 @@ def test_atomic_selection_batch_rolls_back_sld_removal_when_later_core_wire_chil
 
 
 def test_insertion_rejects_stale_persisted_route_bend_snapshot_before_mutation():
-    route = {"ownership": "engineer", "points": [[40.0, 20.0], [40.0, 80.0]]}
+    route = {"routing_mode": "orthogonal", "ownership": "engineer", "points": [[40.0, 20.0], [40.0, 80.0]]}
     stale_snapshot = {
+        "routing_mode": "orthogonal",
         "route_ownership": "engineer",
         "points": ((40.0, 20.0), (55.0, 80.0)),
     }
@@ -503,9 +508,30 @@ def test_insertion_rejects_stale_persisted_route_bend_snapshot_before_mutation()
     assert error.value.details["reason"] == "route_points_changed"
 
 
-def test_insertion_accepts_snapshot_when_persisted_route_bends_and_ownership_match():
-    route = {"ownership": "engineer", "points": [[40.0, 20.0], [40.0, 80.0]]}
+def test_insertion_rejects_changed_persisted_routing_mode_before_mutation():
+    route = {"routing_mode": "manual", "ownership": "engineer", "points": [[40.0, 20.0]]}
     snapshot = {
+        "routing_mode": "orthogonal",
+        "route_ownership": "engineer",
+        "points": ((40.0, 20.0),),
+    }
+
+    with pytest.raises(ValidationError) as error:
+        SLDService._validate_insertion_route_snapshot(
+            connection_id="core-wire-1",
+            presentation_id="sld-wire-core-wire-1",
+            route_geometry=snapshot,
+            route=route,
+        )
+
+    assert error.value.code == "INSERTION_ROUTE_GEOMETRY_STALE"
+    assert error.value.details["reason"] == "routing_mode_changed"
+
+
+def test_insertion_accepts_snapshot_when_persisted_route_bends_and_ownership_match():
+    route = {"routing_mode": "orthogonal", "ownership": "engineer", "points": [[40.0, 20.0], [40.0, 80.0]]}
+    snapshot = {
+        "routing_mode": "orthogonal",
         "route_ownership": "engineer",
         "points": ((40.0, 20.0), (40.0, 80.0)),
     }
@@ -516,3 +542,609 @@ def test_insertion_accepts_snapshot_when_persisted_route_bends_and_ownership_mat
         route_geometry=snapshot,
         route=route,
     ) is None
+
+
+@pytest.mark.parametrize(
+    ("source_id", "replacement_ids", "reason"),
+    [
+        ("wire-1", ("wire-a", "wire-a"), "distinct"),
+        ("wire-1", ("wire-1", "wire-b"), "reuse the source"),
+        (" wire-1 ", ("wire-1", "wire-b"), "reuse the source"),
+        ("wire-1", ("wire-a", ""), "non-empty strings"),
+        ("", ("wire-a", "wire-b"), "source Core connection"),
+        ("wire-1", ("wire-a",), "exactly two"),
+    ],
+)
+def test_insertion_rejects_ambiguous_replacement_connection_ids_before_mutation(
+    source_id, replacement_ids, reason
+):
+    with pytest.raises(ValidationError, match=reason):
+        SLDService._validate_insertion_replacement_ids(
+            source_id, replacement_ids
+        )
+
+
+def test_insertion_accepts_two_distinct_replacement_connection_ids():
+    assert SLDService._validate_insertion_replacement_ids(
+        "wire-source", ("wire-source-a", "wire-source-b")
+    ) == ("wire-source-a", "wire-source-b")
+
+
+def test_application_insertion_rolls_back_core_and_sld_when_second_projection_wire_fails(monkeypatch):
+    from core.application.commands.insertion_commands import InsertEquipmentIntoConnectionCommand
+    from core.application.commands.model_commands import CreateBusCommand
+    from core.application.commands.simple_wire_commands import CreateSimpleWireConnectionCommand
+    from core.model import EndpointReference
+    from ui.equipment.symbol.symbol_base import SymbolBase
+
+    application, document = _application()
+    network = application.project_lifecycle.network
+    service = application._sld_service
+    assert service is not None
+    assert service.document is document
+
+    service._endpoint_anchor_resolver = lambda node, _endpoint: node.position
+    service._symbol_presentation_factory = lambda _kind: SymbolBase(
+        "ct-primary", "ct"
+    ).to_dict()
+
+    application.execute(
+        CreateBusCommand(
+            bus_id="bus-2",
+            name="Bus 2",
+            nominal_voltage_kv=132.0,
+            voltage_pu=1.0,
+            angle_deg=0.0,
+            frequency_hz=50.0,
+            in_service=True,
+        )
+    )
+    endpoint_a = EndpointReference.bus("bus-1", "attachment-0")
+    endpoint_b = EndpointReference.bus("bus-2", "attachment-0")
+    application.execute(AddSLDNodeCommand(
+        node_id="bus-1", equipment_id="bus-1", element_type="BUS", x=0.0, y=0.0,
+    ))
+    application.execute(AddSLDNodeCommand(
+        node_id="bus-2", equipment_id="bus-2", element_type="BUS", x=100.0, y=0.0,
+    ))
+    application.execute(
+        CreateSimpleWireConnectionCommand(
+            connection_id="wire-insertion-rollback",
+            endpoint_a=endpoint_a,
+            endpoint_b=endpoint_b,
+            presentation_route={"routing_mode": "direct", "ownership": "auto", "points": []},
+        )
+    )
+    original_sld_connection = document.model.get_connection(
+        "sld-wire-wire-insertion-rollback"
+    )
+    source_endpoint = original_sld_connection.source_endpoint
+    target_endpoint = original_sld_connection.target_endpoint
+    original_sld_snapshot = original_sld_connection.to_dict()
+    application.clear_history()
+    original_create_connection = service.document.model.create_connection
+    replacement_creations = 0
+    observed_connection_ids = []
+
+    def create_then_fail_on_second_replacement(*args, **kwargs):
+        nonlocal replacement_creations
+        connection_id = kwargs.get("connection_id", args[0] if args else None)
+        observed_connection_ids.append(connection_id)
+        if connection_id != original_sld_connection.connection_id:
+            replacement_creations += 1
+        created = original_create_connection(*args, **kwargs)
+        if replacement_creations == 2:
+            raise RuntimeError("simulated second SLD replacement creation failure")
+        return created
+
+    monkeypatch.setattr(
+        service.document.model,
+        "create_connection",
+        create_then_fail_on_second_replacement,
+    )
+
+    command = InsertEquipmentIntoConnectionCommand(
+        connection_id="wire-insertion-rollback",
+        equipment_type="current_transformer",
+        equipment_id="CT-ROLLBACK",
+        insertion_position=(50.0, 0.0),
+        segment_index=0,
+        terminal_anchors={"P1": (-5.0, 0.0), "P2": (5.0, 0.0)},
+        route_geometry={
+            "presentation_id": "sld-wire-wire-insertion-rollback",
+            "core_connection_id": "wire-insertion-rollback",
+            "source_endpoint": source_endpoint.to_dict(),
+            "target_endpoint": target_endpoint.to_dict(),
+            "source": (0.0, 0.0),
+            "target": (100.0, 0.0),
+            "points": (),
+            "route_ownership": "auto",
+            "routing_mode": "direct",
+        },
+    )
+
+    with pytest.raises(ExecutionError) as execution_error:
+        application.execute(command)
+
+    assert replacement_creations == 2, (
+        f"Expected the second SLD replacement creation to fail; "
+        f"observed IDs={observed_connection_ids!r}; "
+        f"underlying cause={execution_error.value.cause!r}"
+    )
+    assert network.connectivity.contains("wire-insertion-rollback")
+    assert not network.connectivity.contains("wire-insertion-rollback-A")
+    assert not network.connectivity.contains("wire-insertion-rollback-B")
+    with pytest.raises(KeyError):
+        network.get_by_identity("CT-ROLLBACK")
+    assert document.model.get_connection(
+        "sld-wire-wire-insertion-rollback"
+    ).to_dict() == original_sld_snapshot
+    assert document.model.get_node_by_equipment_id_optional("CT-ROLLBACK") is None
+    assert document.model.get_connection_optional(
+        "sld-wire-wire-insertion-rollback-A"
+    ) is None
+    assert document.model.get_connection_optional(
+        "sld-wire-wire-insertion-rollback-B"
+    ) is None
+    assert application.undo_count() == 0
+    assert application.redo_count() == 0
+    network.validate()
+
+
+
+@pytest.mark.parametrize("fail_second_lead", (False, True))
+def test_pt_cvt_shunt_projection_is_atomic_and_binds_both_primary_leads(
+    monkeypatch, fail_second_lead
+) -> None:
+    from types import SimpleNamespace
+
+    from core.application.commands.insertion_commands import (
+        AttachVoltageInstrumentShuntCommand,
+        PrimaryConnectionArrangement,
+    )
+    from core.application.results import ApplicationResult
+    from core.application.transaction import Transaction
+    from core.model.endpoint_reference import EndpointReference
+
+    application, document = _application()
+    network = application._command_manager.context.network
+    application.execute(AddSLDNodeCommand(
+        node_id="bus-1", equipment_id="bus-1", element_type="BUS", x=0.0, y=0.0,
+    ))
+    application.execute(
+        CreateBusCommand(
+            bus_id="bus-2", name="Bus 2", nominal_voltage_kv=132.0,
+            voltage_pu=1.0, angle_deg=0.0, frequency_hz=50.0, in_service=True,
+        )
+    )
+    application.execute(AddSLDNodeCommand(
+        node_id="bus-2", equipment_id="bus-2", element_type="BUS", x=100.0, y=0.0,
+    ))
+    application.clear_history()
+
+    instrument = SimpleNamespace(id="PT-PROJECTION")
+    monkeypatch.setattr(network, "get_by_identity", lambda identity: instrument)
+    command = AttachVoltageInstrumentShuntCommand(
+        equipment_type="potential_transformer",
+        equipment_id="PT-PROJECTION",
+        primary_endpoint_a=EndpointReference.bus("bus-1", "attachment-0"),
+        primary_endpoint_b=EndpointReference.bus("bus-2", "attachment-0"),
+        insertion_position=(50.0, 40.0),
+        creation_parameters={"primary_voltage_kv": 132.0, "secondary_voltage_v": 110.0},
+        primary_connection_arrangement=PrimaryConnectionArrangement.PHASE_TO_PHASE,
+        primary_conductor_role_a="A",
+        primary_conductor_role_b="B",
+    )
+    bus_a = {
+        "kind": "bus", "object_id": "bus-1", "attachment_id": "attachment-0",
+    }
+    bus_b = {
+        "kind": "bus", "object_id": "bus-2", "attachment_id": "attachment-0",
+    }
+    pt_a = {
+        "kind": "terminal", "object_id": "PT-PROJECTION", "terminal_role": "primary_a",
+    }
+    pt_b = {
+        "kind": "terminal", "object_id": "PT-PROJECTION", "terminal_role": "primary_b",
+    }
+    metadata = {
+        "equipment_id": "PT-PROJECTION",
+        "sld_node_id": "sld-pt-projection",
+        "equipment_type": "potential_transformer",
+        "terminal_mapping": ("primary_a", "primary_b"),
+        "shunt_attachment": True,
+        "insertion_position": (50.0, 40.0),
+        "orientation": 0.0,
+        "layer_id": "default",
+        "connections": (
+            {
+                "sld_connection_id": "sld-pt-primary-a",
+                "connection_id": "core-pt-primary-a",
+                "endpoint_a": bus_a,
+                "endpoint_b": pt_a,
+                "layer_id": "default",
+            },
+            {
+                "sld_connection_id": "sld-pt-primary-b",
+                "connection_id": "core-pt-primary-b",
+                "endpoint_a": bus_b,
+                "endpoint_b": pt_b,
+                "layer_id": "default",
+            },
+        ),
+    }
+    result = ApplicationResult.success_result(
+        value=instrument, message="PT primary attached", metadata=metadata,
+    )
+
+    if fail_second_lead:
+        original_create_connection = document.model.create_connection
+        attempted: list[str] = []
+
+        def fail_before_second_lead(*args, **kwargs):
+            connection_id = kwargs.get("connection_id")
+            attempted.append(connection_id)
+            if connection_id == "sld-pt-primary-b":
+                raise RuntimeError("simulated second PT primary projection failure")
+            return original_create_connection(*args, **kwargs)
+
+        monkeypatch.setattr(document.model, "create_connection", fail_before_second_lead)
+
+    transaction = Transaction()
+    if fail_second_lead:
+        with pytest.raises(RuntimeError, match="second PT primary"):
+            application._coordinate_pre_commit(command, result, transaction)
+        transaction.rollback()
+        assert attempted == ["sld-pt-primary-a", "sld-pt-primary-b"]
+        assert document.model.get_node_optional("sld-pt-projection") is None
+        assert document.model.get_connection_optional("sld-pt-primary-a") is None
+        assert document.model.get_connection_optional("sld-pt-primary-b") is None
+        assert application.undo_count() == 0
+        return
+
+    application._coordinate_pre_commit(command, result, transaction)
+    transaction.commit()
+    projected_node = document.model.get_node("sld-pt-projection")
+    assert projected_node.equipment_id == "PT-PROJECTION"
+    assert projected_node.layer_id == "default"
+    lead_a = document.model.get_connection("sld-pt-primary-a")
+    lead_b = document.model.get_connection("sld-pt-primary-b")
+    assert (lead_a.source_node_id, lead_a.target_node_id) == ("bus-1", "sld-pt-projection")
+    assert (lead_b.source_node_id, lead_b.target_node_id) == ("bus-2", "sld-pt-projection")
+    assert lead_a.properties["core_connection_id"] == "core-pt-primary-a"
+    assert lead_b.properties["core_connection_id"] == "core-pt-primary-b"
+    assert lead_a.layer_id == lead_b.layer_id == "default"
+
+
+def test_pt_cvt_projection_rejects_incomplete_primary_lead_metadata_before_mutation():
+    from core.application.commands.insertion_commands import (
+        AttachVoltageInstrumentShuntCommand,
+        PrimaryConnectionArrangement,
+    )
+    from core.application.results import ApplicationResult
+    from core.application.transaction import Transaction
+    from core.model.endpoint_reference import EndpointReference
+
+    application, document = _application()
+    command = AttachVoltageInstrumentShuntCommand(
+        equipment_type="potential_transformer",
+        equipment_id="PT-INCOMPLETE",
+        primary_endpoint_a=EndpointReference.bus("bus-1", "attachment-0"),
+        primary_endpoint_b=EndpointReference.bus("bus-2", "attachment-0"),
+        insertion_position=(50.0, 40.0),
+        creation_parameters={"primary_voltage_kv": 132.0, "secondary_voltage_v": 110.0},
+        primary_connection_arrangement=PrimaryConnectionArrangement.PHASE_TO_PHASE,
+        primary_conductor_role_a="A",
+        primary_conductor_role_b="B",
+    )
+    metadata = {
+        "shunt_attachment": True,
+        "equipment_type": "potential_transformer",
+        "equipment_id": "PT-INCOMPLETE",
+        "sld_node_id": "sld-pt-incomplete",
+        "terminal_mapping": ("primary_a", "primary_b"),
+        "connections": ({
+            "sld_connection_id": "sld-pt-only-one-lead",
+            "connection_id": "core-pt-only-one-lead",
+            "endpoint_a": {
+                "kind": "terminal", "object_id": "PT-INCOMPLETE",
+                "terminal_role": "primary_a",
+            },
+            "endpoint_b": {
+                "kind": "bus", "object_id": "bus-1",
+                "attachment_id": "attachment-0",
+            },
+            "layer_id": "default",
+        },),
+    }
+    result = ApplicationResult.success_result(
+        value=object(), message="incomplete shunt metadata", metadata=metadata,
+    )
+
+    with pytest.raises(ValueError, match="exactly two distinct primary terminal mappings and leads"):
+        application._coordinate_pre_commit(command, result, Transaction())
+
+    assert document.model.get_node_optional("sld-pt-incomplete") is None
+    assert document.model.get_connection_optional("sld-pt-only-one-lead") is None
+    assert application.undo_count() == 0
+
+
+@pytest.mark.parametrize("fail_second_lead", (False, True))
+@pytest.mark.parametrize(
+    "equipment_type,equipment_id,creation_parameters,terminal_roles",
+    (
+        (
+            "potential_transformer",
+            "PT-END-TO-END",
+            {"primary_voltage_kv": 132.0, "secondary_voltage_v": 110.0},
+            ("primary_a", "primary_b"),
+        ),
+        (
+            "cvt",
+            "CVT-END-TO-END",
+            {
+                "rated_primary_voltage_kv": 132.0,
+                "rated_secondary_voltage_v": 110.0,
+                "frequency_hz": 50.0,
+                "polarity": "NORMAL",
+            },
+            ("H1", "H2"),
+        ),
+    ),
+)
+def test_pt_cvt_shunt_application_command_commits_or_rolls_back_core_and_sld_together(
+    monkeypatch, fail_second_lead, equipment_type, equipment_id,
+    creation_parameters, terminal_roles
+) -> None:
+    from core.application.commands.insertion_commands import (
+        AttachVoltageInstrumentShuntCommand,
+        PrimaryConnectionArrangement,
+    )
+    from core.model.endpoint_reference import EndpointReference
+    from core.network.phase_domain_conductor_network import (
+        PhaseDomainConductorNetwork,
+        PhaseDomainConductorNode,
+        PhaseDomainNodeKind,
+    )
+
+    application, document = _application()
+    service = application._sld_service
+    assert service is not None
+    assert service.document is document
+    network = application._command_manager.context.network
+    application.execute(AddSLDNodeCommand(
+        node_id="bus-1", equipment_id="bus-1", element_type="BUS", x=0.0, y=0.0,
+    ))
+    application.execute(CreateBusCommand(
+        bus_id="bus-2", name="Bus 2", nominal_voltage_kv=132.0,
+        voltage_pu=1.0, angle_deg=0.0, frequency_hz=50.0, in_service=True,
+    ))
+    application.execute(AddSLDNodeCommand(
+        node_id="bus-2", equipment_id="bus-2", element_type="BUS", x=100.0, y=0.0,
+    ))
+
+    endpoint_a = EndpointReference.bus("bus-1", "attachment-0")
+    endpoint_b = EndpointReference.bus("bus-2", "attachment-0")
+    phase_graph = PhaseDomainConductorNetwork(
+        project_id="project-a",
+        activation_generation=1,
+        topology_revision=int(network.state.topology_revision),
+        nodes=(
+            PhaseDomainConductorNode(
+                node_id="bus-1-A", kind=PhaseDomainNodeKind.BUS_CONDUCTOR,
+                conductor_role="A", conductor_id="bus-1:A", bus_id="bus-1",
+                topology_reference=TopologyEndpointReference.from_bus(endpoint_a),
+            ),
+            PhaseDomainConductorNode(
+                node_id="bus-2-B", kind=PhaseDomainNodeKind.BUS_CONDUCTOR,
+                conductor_role="B", conductor_id="bus-2:B", bus_id="bus-2",
+                topology_reference=TopologyEndpointReference.from_bus(endpoint_b),
+            ),
+        ),
+        connections=(),
+    )
+    monkeypatch.setattr(
+        network, "build_phase_domain_conductor_snapshot", lambda: phase_graph,
+    )
+    # Exclude fixture Bus and SLD setup from the command-history assertions.
+    application.clear_history()
+
+    command = AttachVoltageInstrumentShuntCommand(
+        equipment_type=equipment_type,
+        equipment_id=equipment_id,
+        primary_endpoint_a=endpoint_a,
+        primary_endpoint_b=endpoint_b,
+        insertion_position=(50.0, 40.0),
+        creation_parameters=creation_parameters,
+        primary_connection_arrangement=PrimaryConnectionArrangement.PHASE_TO_PHASE,
+        primary_conductor_role_a="A",
+        primary_conductor_role_b="B",
+    )
+    connection_ids = (
+        f"SHUNT-{command.command_id.hex}-A",
+        f"SHUNT-{command.command_id.hex}-B",
+    )
+    if fail_second_lead:
+        original_create_connection = service.document.model.create_connection
+
+        def fail_second_projection(*args, **kwargs):
+            connection_id = kwargs.get("connection_id", args[0] if args else None)
+            if connection_id == f"sld-wire-{connection_ids[1]}":
+                raise RuntimeError("injected failure on second PT lead projection")
+            return original_create_connection(*args, **kwargs)
+
+        monkeypatch.setattr(document.model, "create_connection", fail_second_projection)
+        with pytest.raises(ExecutionError):
+            application.execute(command)
+
+        with pytest.raises(KeyError):
+            network.get_by_identity(equipment_id)
+        assert not any(network.connectivity.contains(item) for item in connection_ids)
+        assert document.model.get_node_by_equipment_id_optional(equipment_id) is None
+        assert document.model.get_connection_optional(f"sld-wire-{connection_ids[0]}") is None
+        assert document.model.get_connection_optional(f"sld-wire-{connection_ids[1]}") is None
+        assert application.undo_count() == 0
+        return
+
+    result = application.execute(command)
+    assert result.success
+    instrument = network.get_by_identity(equipment_id)
+    assert tuple(
+        (terminal.role, terminal.endpoint is not None)
+        for terminal in instrument.terminals
+        if terminal.role in set(terminal_roles)
+    ) == tuple((role, True) for role in terminal_roles)
+    if equipment_type == "cvt":
+        assert instrument.x1_terminal.endpoint is None
+        assert instrument.x2_terminal.endpoint is None
+        assert tuple(item.role for item in instrument.secondary_terminals) == ("X1", "X2")
+    assert all(network.connectivity.contains(item) for item in connection_ids)
+
+    projected = document.model.get_node_by_equipment_id_optional(equipment_id)
+    assert projected is not None
+    for connection_id in connection_ids:
+        projected_lead = document.model.get_connection(f"sld-wire-{connection_id}")
+        assert projected_lead.properties["core_connection_id"] == connection_id
+        assert projected_lead.layer_id == "default"
+
+    application.undo(scope_kind="project")
+    with pytest.raises(KeyError):
+        network.get_by_identity(equipment_id)
+    assert not any(network.connectivity.contains(item) for item in connection_ids)
+    assert document.model.get_node_by_equipment_id_optional(equipment_id) is None
+    assert all(
+        document.model.get_connection_optional(f"sld-wire-{item}") is None
+        for item in connection_ids
+    )
+
+    application.redo(scope_kind="project")
+    assert network.get_by_identity(equipment_id).id == instrument.id
+    assert all(network.connectivity.contains(item) for item in connection_ids)
+    assert document.model.get_node_by_equipment_id_optional(equipment_id) is not None
+
+
+
+def test_sld_projected_equipment_and_electrical_insertion_use_correct_history_scope():
+    from core.application.commands.insertion_commands import (
+        AttachVoltageInstrumentShuntCommand,
+        PrimaryConnectionArrangement,
+    )
+    from core.application.commands.model_commands import CreateBusCommand
+    from core.application.commands.simple_wire_commands import CreateSimpleWireConnectionCommand
+    from core.model.endpoint_reference import EndpointReference
+
+    application, _document = _application()
+    bus_a = EndpointReference.bus("bus-1", "attachment-0")
+    bus_b = EndpointReference.bus("bus-2", "attachment-0")
+    shunt = AttachVoltageInstrumentShuntCommand(
+        equipment_type="potential_transformer",
+        equipment_id="PT-HISTORY-SCOPE",
+        primary_endpoint_a=bus_a,
+        primary_endpoint_b=bus_b,
+        insertion_position=(40.0, 50.0),
+        creation_parameters={"primary_voltage_kv": 33.0, "secondary_voltage_v": 110.0},
+        primary_connection_arrangement=PrimaryConnectionArrangement.PHASE_TO_PHASE,
+        primary_conductor_role_a="A",
+        primary_conductor_role_b="B",
+    )
+    projected_bus = CreateBusCommand(
+        bus_id="BUS-PRESENTED",
+        name="Presented bus",
+        nominal_voltage_kv=33.0,
+        presentation_x=40.0,
+        presentation_y=50.0,
+    )
+    projected_wire = CreateSimpleWireConnectionCommand(
+        connection_id="WIRE-PRESENTED",
+        endpoint_a=bus_a,
+        endpoint_b=bus_b,
+        presentation_route={"routing_mode": "direct", "ownership": "auto", "points": []},
+    )
+
+    shunt_scope = application._command_history_scope(shunt)
+    bus_scope = application._command_history_scope(projected_bus)
+    wire_scope = application._command_history_scope(projected_wire)
+
+    # PT/CVT shunt insertion changes canonical Core equipment and Network
+    # topology, so its undo record is project-scoped. Presentation-only bus
+    # projection and Simple Wire edits remain scoped to the active SLD document.
+    assert shunt_scope["scope_kind"] == "project"
+    assert bus_scope["scope_kind"] == "document"
+    assert wire_scope["scope_kind"] == "document"
+    assert shunt_scope["document_id"] is None
+    assert bus_scope["document_id"] == application.presentation.document_id
+    assert wire_scope["document_id"] == application.presentation.document_id
+
+
+
+def test_locked_sld_layer_rejects_existing_node_and_connection_edits_atomically():
+    application, document = _application()
+    application.execute(CreateSLDLayerCommand(layer_id="locked-edit", name="Locked edit"))
+    application.execute(AddSLDNodeCommand(node_id="locked-edit-a", layer_id="locked-edit", x=1, y=2))
+    application.execute(AddSLDNodeCommand(node_id="locked-edit-b", layer_id="locked-edit", x=3, y=4))
+    application.execute(AddSLDConnectionCommand(
+        connection_id="locked-edit-wire",
+        source_node_id="locked-edit-a",
+        target_node_id="locked-edit-b",
+        layer_id="locked-edit",
+    ))
+    application.execute(UpdateSLDLayerCommand(layer_id="locked-edit", locked=True))
+    before = document.to_dict()
+    history_before = application.undo_count()
+
+    from core.application.commands.sld_commands import (
+        SetSLDNodePositionCommand,
+        SetSLDNodePropertiesCommand,
+        SetSLDConnectionRouteCommand,
+    )
+    attempts = (
+        SetSLDNodePositionCommand(node_id="locked-edit-a", x=90, y=80),
+        SetSLDNodePropertiesCommand(node_id="locked-edit-a", properties={"labels": {"name": "Changed"}}),
+        SetSLDConnectionRouteCommand(connection_id="locked-edit-wire", route={
+            "routing_mode": "manual", "ownership": "engineer", "points": [[10, 10]],
+        }),
+    )
+    for command in attempts:
+        with pytest.raises(ValidationError, match="locked SLD layer"):
+            application.execute(command)
+        assert document.to_dict() == before
+        assert application.undo_count() == history_before
+
+
+
+def test_locked_sld_layer_rejects_annotation_block_changes_and_removal():
+    application, document = _application()
+    application.execute(CreateSLDLayerCommand(layer_id="locked-notes", name="Locked notes"))
+    application.execute(AddSLDNodeCommand(node_id="locked-note-node", layer_id="locked-notes"))
+    original = {
+        "block_id": "locked-note",
+        "node_id": "locked-note-node",
+        "fields": ["identity"],
+        "visible": True,
+        "offset_x": 70.0,
+        "offset_y": -20.0,
+        "quadrant": "custom",
+        "layer_id": "locked-notes",
+    }
+    from core.application.commands.sld_commands import SetSLDAnnotationBlocksCommand
+    application.execute(SetSLDAnnotationBlocksCommand(annotation_blocks=[original]))
+    application.execute(UpdateSLDLayerCommand(layer_id="locked-notes", locked=True))
+    before = document.to_dict()
+    history_before = application.undo_count()
+
+    changed = {**original, "visible": False}
+    attempts = (
+        SetSLDAnnotationBlocksCommand(annotation_blocks=[changed]),
+        SetSLDAnnotationBlocksCommand(annotation_blocks=[]),
+    )
+    for command in attempts:
+        with pytest.raises(ValidationError, match="locked SLD layer"):
+            application.execute(command)
+        assert document.to_dict() == before
+        assert application.undo_count() == history_before
+
+    # An unchanged locked-layer block may be included in a replacement
+    # initiated for other unlocked-layer annotations.
+    result = application.execute(SetSLDAnnotationBlocksCommand(annotation_blocks=[original]))
+    assert result.success
+    assert document.to_dict() == before

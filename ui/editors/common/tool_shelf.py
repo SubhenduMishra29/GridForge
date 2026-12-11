@@ -43,7 +43,21 @@ class ToolShelf(QWidget):
         self._definitions: dict[str, ToolDefinition] = {}
         self._buttons: dict[str, QToolButton] = {}
         self.setObjectName("GridForgeToolShelf")
-        self.setMinimumWidth(44 if self._compact_mode else 132)
+        # The search control must remain usable even when tool buttons are
+        # rendered in compact icon-only mode. Keep the shelf wide enough for
+        # a visible search affordance; compact mode applies to tool buttons,
+        # not to the engineering command/equipment search field.
+        self.setMinimumWidth(112)
+        # Search filters the canonical definitions only; it never creates or
+        # owns tool identities and never bypasses UIActionRouter activation.
+        self._search_edit = QLineEdit(self)
+        self._search_edit.setObjectName("GridForgeToolShelfSearch")
+        self._search_edit.setPlaceholderText("Search tools and symbols")
+        self._search_edit.setMinimumWidth(100)
+        self._search_edit.setToolTip("Filter the canonical engineering tools and electrical symbols.")
+        self._search_edit.setAccessibleName("Search electrical symbols and engineering tools")
+        self._search_edit.setClearButtonEnabled(True)
+        self._search_edit.textChanged.connect(self._rebuild)
         self._scroll_area = QScrollArea(self)
         self._scroll_area.setObjectName("GridForgeToolShelfScrollArea")
         self._scroll_area.setWidgetResizable(True)
@@ -58,8 +72,9 @@ class ToolShelf(QWidget):
         self._scroll_area.setWidget(self._content_widget)
         root_layout = QVBoxLayout(self)
         root_layout.setContentsMargins(0, 0, 0, 0)
-        root_layout.setSpacing(0)
-        root_layout.addWidget(self._scroll_area)
+        root_layout.setSpacing(2)
+        root_layout.addWidget(self._search_edit)
+        root_layout.addWidget(self._scroll_area, 1)
         self.set_action_router(action_router)
         self.set_definitions(definitions)
 
@@ -128,8 +143,23 @@ class ToolShelf(QWidget):
             if widget is not None:
                 widget.deleteLater()
         self._buttons.clear()
+        query = self._search_edit.text().strip().casefold()
+        definitions = tuple(
+            definition
+            for definition in self._definitions.values()
+            if not query
+            or query in definition.display_name.casefold()
+            or query in definition.tool_id.casefold()
+            or query in definition.category.casefold()
+            or query in definition.description.casefold()
+        )
+        if not definitions:
+            empty = QLabel("No matching symbols or tools", self._content_widget)
+            empty.setObjectName("GridForgeToolShelfEmpty")
+            empty.setWordWrap(True)
+            self._layout.addWidget(empty)
         previous_category = None
-        for definition in self._definitions.values():
+        for definition in definitions:
             if definition.category != previous_category:
                 if previous_category is not None:
                     separator = QFrame(self._content_widget)
@@ -232,7 +262,9 @@ class ToolShelf(QWidget):
         if self._compact_mode == compact:
             return
         self._compact_mode = compact
-        self.setMinimumWidth(44 if compact else 132)
+        # Compact mode changes button presentation only. The search field
+        # remains fully visible and usable in the narrowest supported shelf.
+        self.setMinimumWidth(132)
         self._rebuild()
 
     def set_active_tool(self, tool_id: str | None) -> None:

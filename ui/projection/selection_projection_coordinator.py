@@ -9,11 +9,14 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 
+from core.model.endpoint_reference import is_canonical_bus_attachment_id
+
 from core.application.events import (
     ApplicationEvent,
     DraftChanged,
     ElementRemoved,
     ElementUpdated,
+    MeasurementChannelChanged,
     NetworkChanged,
     NetworkCommitted,
     ProjectClosed,
@@ -38,6 +41,7 @@ class SelectionProjectionCoordinator:
 
     event_types = (
         ElementUpdated,
+        MeasurementChannelChanged,
         ElementRemoved,
         NetworkChanged,
         NetworkCommitted,
@@ -104,6 +108,13 @@ class SelectionProjectionCoordinator:
             self.selection_manager.clear()
             self.clear_projection()
             return
+
+        # Measurement-channel configuration is an Application-owned read model.
+        # Refresh only when the changed channel belongs to the selected instrument;
+        # unrelated instrument edits must not churn the current Inspector target.
+        if isinstance(event, MeasurementChannelChanged):
+            if not self._is_selected_measurement_target(event):
+                return
 
         # Only configuration events targeting the selected relay may refresh
         # its Properties projection. Runtime cycle telemetry is not a config
@@ -323,8 +334,8 @@ class SelectionProjectionCoordinator:
             "synchronous_machines": "synchronous_machine", "loads": "load",
             "motors": "motor", "shunts": "shunt", "capacitors": "capacitor",
             "reactors": "reactor", "solar": "solar", "batteries": "battery",
-            "current_transformers": "current_transformer",
-            "potential_transformers": "potential_transformer",
+            "current_transformers": "ct",
+            "potential_transformers": "pt",
             "capacitive_voltage_transformers": "cvt", "lines": "line",
             "cables": "cable", "transformers": "transformer", "breakers": "breaker",
             "switches": "switch", "disconnectors": "disconnector", "fuses": "fuse",
@@ -367,7 +378,10 @@ class SelectionProjectionCoordinator:
             labels=tuple(str(value) for value in element.labels.values()),
             connectivity_refs=tuple(element.connectivity_refs),
             status=self._status(element.attributes),
-            identity_kind="element",
+            identity_kind="protection" if str(element.element_type).strip().lower() == "relay" else "element",
+            attributes=self._read_engineering_association_attributes(
+                str(element.object_id), str(element.element_type)
+            ),
             engineering_parameters=tuple(
                 EngineeringParameterState(
                     parameter_id=item.parameter_id,
@@ -391,6 +405,66 @@ class SelectionProjectionCoordinator:
             ) + unavailable_parameters,
         )
         self._set_panel_target(state)
+
+    def _is_selected_measurement_target(self, event: MeasurementChannelChanged) -> bool:
+        """Match a changed channel to every selected engineering association owner."""
+        application = self.application
+        if application is None:
+            return False
+        selected_ids = {
+            str(value).strip()
+            for value in self.selection_manager.get_selected_ids()
+            if str(value).strip()
+        }
+        if not selected_ids:
+            return False
+
+        source_id = str(event.payload.get("source_id") or "").strip()
+        if source_id and source_id in selected_ids:
+            return True
+
+        channel_id = str(event.payload.get("channel_id") or "").strip()
+        if not channel_id:
+            return False
+        read_bindings = getattr(application, "read_protection_measurement_bindings", None)
+        if not callable(read_bindings):
+            return False
+        try:
+            bindings = tuple(read_bindings())
+        except (AttributeError, KeyError, RuntimeError, TypeError, ValueError):
+            return False
+
+        for selected_id in selected_ids:
+            if any(
+                str(getattr(binding, "channel_id", "")) == channel_id
+                and (
+                    str(getattr(binding, "instrument_id", "") or "") == selected_id
+                    or str(getattr(binding, "source_equipment_id", "") or "") == selected_id
+                    or str(getattr(binding, "relay_input_id", "") or "").startswith(
+                        (selected_id + ":", selected_id + "/")
+                    )
+                )
+                for binding in bindings
+            ):
+                return True
+
+            read_functions = getattr(
+                application, "read_protection_function_configurations", None
+            )
+            if not callable(read_functions):
+                continue
+            try:
+                functions = tuple(read_functions(relay_id=selected_id))
+            except (AttributeError, KeyError, RuntimeError, TypeError, ValueError):
+                continue
+            function_ids = {str(item.element_id) for item in functions}
+            if any(
+                str(getattr(binding, "channel_id", "")) == channel_id
+                and str(getattr(binding, "protection_element_id", "")) in function_ids
+                for binding in bindings
+            ):
+                return True
+        return False
 
     def _is_selected_protection_target(self, event: ProtectionChanged) -> bool:
         """Match a config lifecycle event to its affected relay identity.
@@ -603,21 +677,316 @@ class SelectionProjectionCoordinator:
             return
         terminal = matches[0]
         owner_name = getattr(element, "labels", {}).get("name") or equipment_id
+        terminal_connectivity = tuple(
+            item for item in getattr(element, "attributes", {}).get("terminal_connectivity", ())
+            if isinstance(item, (tuple, list))
+            and len(item) == 2
+            and str(item[0]) == terminal_role
+        )
+        connectivity_endpoint_ids = tuple(dict.fromkeys(
+            str(item[1]) for item in terminal_connectivity if item[1] is not None
+        ))
+        inventory_endpoint_id = terminal.get("endpoint_id")
+        if not terminal_connectivity:
+            connectivity_reference_status = "unavailable"
+            endpoint_id = None
+        elif len(terminal_connectivity) != 1:
+            connectivity_reference_status = "ambiguous"
+            endpoint_id = None
+        else:
+            raw_endpoint_id = terminal_connectivity[0][1]
+            canonical_endpoint_id = (
+                None if raw_endpoint_id is None else str(raw_endpoint_id)
+            )
+            normalized_inventory_endpoint = (
+                None if inventory_endpoint_id is None else str(inventory_endpoint_id)
+            )
+            if canonical_endpoint_id != normalized_inventory_endpoint:
+                connectivity_reference_status = "mismatch"
+                endpoint_id = None
+            else:
+                connectivity_reference_status = "available"
+                endpoint_id = canonical_endpoint_id
         terminal_id = str(terminal.get("terminal_id", ""))
         if not terminal_id:
             self._clear_stale_equipment_terminal_selection(identity)
             return
+        read_model_type = str(getattr(element, "element_type", "")).strip().lower()
+        equipment_type = str(
+            getattr(element, "attributes", {}).get("canonical_equipment_type")
+            or read_model_type
+        ).strip().lower()
         terminal_attributes = {
             "equipment_id": equipment_id,
-            "equipment_type": str(getattr(element, "element_type", "")),
+            "equipment_type": equipment_type,
             "equipment_name": str(owner_name),
             "terminal_id": terminal_id,
             "terminal_role": terminal_role,
-            "endpoint_id": terminal.get("endpoint_id"),
+            "endpoint_id": endpoint_id,
+            "inventory_endpoint_id": inventory_endpoint_id,
+            "connectivity_endpoint_ids": connectivity_endpoint_ids,
+            "connectivity_reference_status": connectivity_reference_status,
         }
+
+        # Resolve each canonical Simple Wire relationship and validate its
+        # peer against the same NetworkReadModel snapshot. A wire reference is
+        # retained even when its peer is stale so the Inspector can explain the
+        # broken relationship instead of silently hiding it.
+        element_by_id = {
+            str(getattr(item, "object_id", "")): item
+            for item in getattr(network, "elements", ())
+        }
+        canonical_types_by_read_model = {
+            "buses": "bus", "grids": "grid", "generators": "generator",
+            "synchronous_machines": "synchronous_machine", "loads": "load",
+            "motors": "motor", "shunts": "shunt", "capacitors": "capacitor",
+            "reactors": "reactor", "solar": "solar", "batteries": "battery",
+            "current_transformers": "current_transformer",
+            "potential_transformers": "potential_transformer",
+            "capacitive_voltage_transformers": "cvt", "lines": "line",
+            "cables": "cable", "transformers": "transformer", "breakers": "breaker",
+            "switches": "switch", "disconnectors": "disconnector", "fuses": "fuse",
+        }
+        connection_references = []
+        connected_equipment = []
+        simple_wires = tuple(getattr(network, "simple_wires", ()))
+        connection_id_counts: dict[str, int] = {}
+        for item in simple_wires:
+            item_id = str(getattr(item, "connection_id", "") or "").strip()
+            if item_id:
+                connection_id_counts[item_id] = connection_id_counts.get(item_id, 0) + 1
+        for wire in simple_wires:
+            endpoints = (
+                getattr(wire, "endpoint_a", {}),
+                getattr(wire, "endpoint_b", {}),
+            )
+            decoded = []
+            for topology_endpoint in endpoints:
+                if not isinstance(topology_endpoint, Mapping):
+                    decoded.append(None)
+                    continue
+                nested = topology_endpoint.get("endpoint", topology_endpoint)
+                decoded.append(nested if isinstance(nested, Mapping) else None)
+            selected_index = None
+            for index, (topology, endpoint) in enumerate(zip(endpoints, decoded)):
+                if (
+                    isinstance(topology, Mapping)
+                    and topology.get("kind") == "terminal"
+                    and isinstance(endpoint, Mapping)
+                    and str(endpoint.get("object_id", "")) == equipment_id
+                    and str(endpoint.get("terminal_role", "")).strip() == terminal_role
+                ):
+                    selected_index = index
+                    break
+            if selected_index is None:
+                continue
+
+            peer_index = 1 - selected_index
+            peer_topology = endpoints[peer_index]
+            peer_endpoint = decoded[peer_index]
+            peer_label = "Unresolved topology endpoint"
+            peer_equipment = None
+            integrity_status = "unresolved_peer_endpoint"
+            peer_kind = (
+                str(peer_topology.get("kind", ""))
+                if isinstance(peer_topology, Mapping) else ""
+            )
+            peer_id = (
+                str(peer_endpoint.get("object_id", "") or "")
+                if isinstance(peer_endpoint, Mapping) else ""
+            )
+            selected_endpoint = decoded[selected_index]
+            selected_endpoint_kind = (
+                str(selected_endpoint.get("kind", "")).strip().lower()
+                if isinstance(selected_endpoint, Mapping) else ""
+            )
+            selected_endpoint_equipment_type = (
+                str(selected_endpoint.get("equipment_type", "")).strip().lower()
+                if isinstance(selected_endpoint, Mapping) else ""
+            )
+            if selected_endpoint_kind != "terminal":
+                selected_endpoint_integrity_status = "selected_endpoint_kind_mismatch"
+            elif selected_endpoint_equipment_type != equipment_type:
+                selected_endpoint_integrity_status = "selected_endpoint_equipment_type_mismatch"
+            else:
+                selected_endpoint_integrity_status = "valid"
+
+            if selected_endpoint_integrity_status != "valid":
+                integrity_status = selected_endpoint_integrity_status
+                peer_label = (
+                    "Malformed selected terminal endpoint · "
+                    f"reference kind {selected_endpoint_kind or 'missing'!r} · "
+                    f"equipment type {selected_endpoint_equipment_type or 'missing'!r}"
+                )
+            elif (
+                peer_kind in {"terminal", "bus"}
+                and isinstance(peer_endpoint, Mapping)
+                and str(peer_endpoint.get("kind", "")).strip().lower() != peer_kind
+            ):
+                integrity_status = "endpoint_kind_mismatch"
+                peer_label = (
+                    f"Malformed {peer_kind} endpoint · "
+                    f"reference kind {peer_endpoint.get('kind', 'missing')!r}"
+                )
+            elif peer_kind == "terminal" and isinstance(peer_endpoint, Mapping):
+                peer_owner = element_by_id.get(peer_id)
+                peer_role = str(peer_endpoint.get("terminal_role", "")).strip()
+                expected_peer_type = str(
+                    peer_endpoint.get("equipment_type", "")
+                ).strip().lower()
+                if peer_owner is None:
+                    integrity_status = "missing_peer_equipment"
+                    peer_label = f"Missing equipment · {peer_id} · {peer_role or 'terminal'}"
+                else:
+                    peer_read_type = str(
+                        getattr(peer_owner, "element_type", "")
+                    ).strip().lower()
+                    peer_type = canonical_types_by_read_model.get(
+                        peer_read_type, peer_read_type
+                    )
+                    peer_attributes = getattr(peer_owner, "attributes", {})
+                    peer_inventory = (
+                        peer_attributes.get("terminal_inventory", ())
+                        if isinstance(peer_attributes, Mapping) else ()
+                    )
+                    peer_terminals = tuple(
+                        item for item in peer_inventory
+                        if isinstance(item, Mapping)
+                        and str(item.get("terminal_role", "")).strip() == peer_role
+                    )
+                    peer_name = (
+                        getattr(peer_owner, "labels", {}).get("name") or peer_id
+                    )
+                    peer_label = f"{peer_name} · {peer_type} · {peer_role or 'terminal'}"
+                    if peer_type != expected_peer_type:
+                        integrity_status = "peer_equipment_type_mismatch"
+                    elif not peer_role or not peer_terminals:
+                        integrity_status = "missing_peer_terminal"
+                    elif len(peer_terminals) != 1:
+                        integrity_status = "ambiguous_peer_terminal"
+                    else:
+                        peer_terminal_id = str(
+                            peer_terminals[0].get("terminal_id", "") or ""
+                        ).strip()
+                        if not peer_terminal_id:
+                            integrity_status = "missing_peer_terminal_identity"
+                        else:
+                            integrity_status = "valid"
+                            peer_equipment = {
+                                "equipment_id": peer_id,
+                                "equipment_type": peer_type,
+                                "equipment_name": str(peer_name),
+                                "terminal_role": peer_role,
+                                "terminal_id": peer_terminal_id,
+                            }
+            elif peer_kind == "bus" and isinstance(peer_endpoint, Mapping):
+                peer_owner = element_by_id.get(peer_id)
+                attachment_id = peer_endpoint.get("attachment_id")
+                if peer_owner is None:
+                    integrity_status = "missing_peer_bus"
+                    peer_label = f"Missing Bus · {peer_id}"
+                else:
+                    peer_read_type = str(
+                        getattr(peer_owner, "element_type", "")
+                    ).strip().lower()
+                    peer_type = canonical_types_by_read_model.get(
+                        peer_read_type, peer_read_type
+                    )
+                    peer_name = (
+                        getattr(peer_owner, "labels", {}).get("name") or peer_id
+                    )
+                    peer_label = f"{peer_name} · attachment {attachment_id or 'unknown'}"
+                    if peer_type != "bus":
+                        integrity_status = "peer_equipment_type_mismatch"
+                    elif not isinstance(attachment_id, str) or not attachment_id.strip():
+                        integrity_status = "missing_bus_attachment"
+                    elif not is_canonical_bus_attachment_id(attachment_id):
+                        integrity_status = "invalid_bus_attachment"
+                    else:
+                        integrity_status = "valid"
+                        peer_equipment = {
+                            "equipment_id": peer_id,
+                            "equipment_type": "bus",
+                            "equipment_name": str(peer_name),
+                            "attachment_id": attachment_id,
+                        }
+            elif peer_kind == "junction" and isinstance(peer_endpoint, Mapping):
+                junction_id = str(peer_endpoint.get("junction_id", "") or "")
+                peer_label = f"Junction · {junction_id or 'unidentified'}"
+                integrity_status = "valid" if junction_id else "missing_junction_identity"
+            elif peer_kind:
+                integrity_status = "unsupported_peer_kind"
+                peer_label = f"Unsupported endpoint · {peer_kind}"
+
+            connection_id = str(getattr(wire, "connection_id", "") or "").strip()
+            if not connection_id:
+                integrity_status = "missing_connection_identity"
+                peer_label = "Connection has no canonical identity"
+                peer_equipment = None
+            elif connection_id_counts.get(connection_id, 0) > 1:
+                integrity_status = "duplicate_connection_identity"
+                peer_label = f"Ambiguous connection identity · {connection_id}"
+                peer_equipment = None
+            reference = {
+                "connection_id": connection_id,
+                "connection_kind": str(getattr(wire, "kind", "SIMPLE_WIRE")),
+                "selected_endpoint": dict(endpoints[selected_index]),
+                "peer_endpoint": (
+                    dict(peer_topology) if isinstance(peer_topology, Mapping) else {}
+                ),
+                "peer_label": peer_label,
+                "integrity_status": integrity_status,
+                "integrity_diagnostic": (
+                    "" if integrity_status == "valid"
+                    else f"Connection '{connection_id}' has {integrity_status.replace('_', ' ')}."
+                ),
+            }
+            connection_references.append(reference)
+            if peer_equipment is not None:
+                connected_equipment.append({
+                    **peer_equipment,
+                    "connection_id": connection_id,
+                    "connection_kind": reference["connection_kind"],
+                    "integrity_status": integrity_status,
+                })
+        terminal_attributes["connection_references"] = tuple(connection_references)
+        terminal_attributes["connected_equipment"] = tuple(connected_equipment)
+        terminal_attributes["connection_diagnostics"] = tuple(
+            item["integrity_diagnostic"]
+            for item in connection_references
+            if item["integrity_diagnostic"]
+        )
         for field in ("phase", "phase_id", "conductor", "conductor_id"):
             if field in terminal:
                 terminal_attributes[field] = terminal[field]
+
+        # A terminal Inspector must not show every protection association owned
+        # by the equipment: only bindings whose canonical source endpoint is
+        # this exact equipment terminal belong on this target.
+        association_attributes = self._read_engineering_association_attributes(
+            equipment_id, equipment_type
+        )
+        endpoint_matches = []
+        for binding in association_attributes.get("protection_measurement_bindings", ()):
+            endpoint = binding.get("source_endpoint_reference")
+            if not isinstance(endpoint, Mapping):
+                continue
+            if (
+                endpoint.get("kind") == "terminal"
+                and str(endpoint.get("object_id", "")) == equipment_id
+                and str(endpoint.get("equipment_type", "")).strip().lower() == equipment_type
+                and str(binding.get("source_equipment_id", "") or "") == equipment_id
+                and str(endpoint.get("terminal_role", "")).strip() == terminal_role
+            ):
+                endpoint_matches.append(binding)
+        if endpoint_matches:
+            terminal_attributes["protection_measurement_bindings"] = tuple(endpoint_matches)
+            terminal_attributes["association_diagnostics"] = tuple(
+                item.get("integrity_diagnostic", "")
+                for item in endpoint_matches
+                if item.get("integrity_status") != "valid"
+                and item.get("integrity_diagnostic")
+            )
         labels = [
             f"Equipment: {owner_name}",
             f"Type: {element.element_type}",
@@ -628,14 +997,36 @@ class SelectionProjectionCoordinator:
             labels.append(f"Phase: {terminal['phase']}")
         if terminal.get("conductor") is not None:
             labels.append(f"Conductor: {terminal['conductor']}")
-        if terminal.get("endpoint_id") is not None:
-            labels.append(f"Connected endpoint: {terminal['endpoint_id']}")
+        if connectivity_reference_status == "available" and endpoint_id is not None:
+            labels.append(
+                "Connected endpoint(s): " + ", ".join(connectivity_endpoint_ids)
+            )
+        elif connectivity_reference_status == "available":
+            labels.append("Connectivity: unconnected")
+        elif connectivity_reference_status == "ambiguous":
+            labels.append("Connectivity: ambiguous")
+        elif connectivity_reference_status == "mismatch":
+            labels.append("Connectivity: inconsistent")
+        else:
+            labels.append("Connectivity: unavailable")
+        for reference in connection_references:
+            labels.append(
+                f"Connection: {reference['connection_id']} · {reference['peer_label']}"
+            )
+            if reference["integrity_status"] != "valid":
+                labels.append(
+                    f"Connection integrity: {reference['integrity_status'].replace('_', ' ')}"
+                )
         self._set_panel_target(ProjectionState(
             object_id=equipment_id,
             display_type="EQUIPMENT_TERMINAL",
             labels=tuple(labels),
             connectivity_refs=tuple(getattr(element, "connectivity_refs", ())),
-            status="connected" if terminal.get("endpoint_id") is not None else "unconnected",
+            status=(
+                "unknown" if connectivity_reference_status != "available"
+                else "connected" if endpoint_id is not None
+                else "unconnected"
+            ),
             identity_kind="equipment_terminal",
             attributes=terminal_attributes,
         ))
@@ -719,7 +1110,6 @@ class SelectionProjectionCoordinator:
             and str(item.get("draft_id", "")) == draft_id
             and str(item.get("equipment_type", "")).strip().lower() == "bus"
         )
-        from core.model.endpoint_reference import is_canonical_bus_attachment_id
         if len(matches) != 1 or not is_canonical_bus_attachment_id(attachment_id):
             self.clear_projection()
             return
@@ -898,6 +1288,195 @@ class SelectionProjectionCoordinator:
                 "engineering_parameters": (),
             },
         )()
+
+    def _read_engineering_association_attributes(
+        self, object_id: str, element_type: str
+    ) -> dict[str, Any]:
+        """Project channel and protection links for any selected association owner.
+
+        Source-equipment links are not limited to CT/PT/CVT objects: a transformer,
+        generator, bus or other primary asset may be the measured source for a relay.
+        The selected equipment therefore receives the same integrity-aware binding
+        projection as the instrument and relay that consume the measurement.
+        """
+        application = self.application
+        if application is None:
+            return {}
+        normalized_type = element_type.strip().lower()
+        attributes: dict[str, Any] = {}
+
+        def read_all(method_name: str) -> tuple[Any, ...] | None:
+            method = getattr(application, method_name, None)
+            if not callable(method):
+                return None
+            try:
+                return tuple(method())
+            except (AttributeError, KeyError, RuntimeError, TypeError, ValueError):
+                return None
+
+        channels = read_all("read_measurement_channel_configurations")
+        bindings = read_all("read_protection_measurement_bindings")
+        channel_by_id = {
+            str(getattr(item, "channel_id", "")): item
+            for item in (channels or ())
+        }
+
+        def binding_record(item: Any) -> dict[str, Any]:
+            channel_id = str(getattr(item, "channel_id", ""))
+            channel = channel_by_id.get(channel_id)
+            instrument_id = str(getattr(item, "instrument_id", "") or "")
+            if channels is None:
+                status = "channel_registry_unavailable"
+                diagnostic = (
+                    "Measurement channel registry could not be read; "
+                    "association integrity is unknown."
+                )
+            elif channel is None:
+                status = "missing_channel"
+                diagnostic = (
+                    f"Measurement channel '{channel_id}' is not present in the active project."
+                )
+            elif str(getattr(channel, "source_id", "") or "") != instrument_id:
+                status = "channel_source_mismatch"
+                diagnostic = (
+                    f"Channel '{channel_id}' belongs to source "
+                    f"'{getattr(channel, 'source_id', None)}', not instrument "
+                    f"'{instrument_id}'."
+                )
+            else:
+                status = "valid"
+                diagnostic = ""
+            return {
+                "binding_id": getattr(item, "binding_id", None),
+                "protection_element_id": getattr(item, "protection_element_id", None),
+                "source_equipment_id": getattr(item, "source_equipment_id", None),
+                "source_endpoint_reference": dict(
+                    getattr(item, "source_endpoint_reference", {}) or {}
+                ),
+                "instrument_id": instrument_id,
+                "instrument_ratio": getattr(item, "instrument_ratio", None),
+                "channel_id": channel_id,
+                "relay_input_id": getattr(item, "relay_input_id", None),
+                "measurement_type": getattr(item, "measurement_type", None),
+                "result_quantity": getattr(item, "result_quantity", None),
+                "phase_or_sequence": getattr(item, "phase_or_sequence", None),
+                "electrical_side": getattr(item, "electrical_side", None),
+                "integrity_status": status,
+                "integrity_diagnostic": diagnostic,
+            }
+
+        if normalized_type == "relay":
+            read_functions = getattr(
+                application, "read_protection_function_configurations", None
+            )
+            functions: tuple[Any, ...] | None = None
+            if callable(read_functions):
+                try:
+                    functions = tuple(read_functions(relay_id=object_id))
+                except (AttributeError, KeyError, RuntimeError, TypeError, ValueError):
+                    functions = None
+            if functions is not None:
+                attributes["protection_functions"] = tuple(
+                    {
+                        "element_id": item.element_id,
+                        "function_code": item.function_code,
+                        "status": item.implementation_status,
+                        "enabled": item.enabled,
+                        "settings": tuple(
+                            (setting.key, setting.value, setting.unit)
+                            for setting in item.settings
+                        ),
+                    }
+                    for item in functions
+                )
+            if bindings is not None:
+                function_ids = {
+                    str(item.element_id) for item in (functions or ())
+                }
+                records = []
+                for item in bindings:
+                    relay_input_id = str(getattr(item, "relay_input_id", "") or "")
+                    belongs_to_relay = (
+                        relay_input_id.startswith(object_id + ":")
+                        or relay_input_id.startswith(object_id + "/")
+                    )
+                    if (
+                        str(getattr(item, "protection_element_id", "")) not in function_ids
+                        and not belongs_to_relay
+                    ):
+                        continue
+                    record = binding_record(item)
+                    if functions is None and belongs_to_relay:
+                        record["integrity_status"] = (
+                            "protection_function_registry_unavailable"
+                        )
+                        record["integrity_diagnostic"] = (
+                            "Protection function registry could not be read; "
+                            "function association is unknown."
+                        )
+                    elif (
+                        functions is not None
+                        and str(getattr(item, "protection_element_id", ""))
+                        not in function_ids
+                    ):
+                        record["integrity_status"] = "missing_protection_function"
+                        record["integrity_diagnostic"] = (
+                            f"Protection function '{getattr(item, 'protection_element_id', '')}' "
+                            "is not configured for this relay."
+                        )
+                    records.append(record)
+                attributes["protection_measurement_bindings"] = tuple(records)
+                attributes["association_diagnostics"] = tuple(
+                    item["integrity_diagnostic"]
+                    for item in records
+                    if item["integrity_status"] != "valid"
+                )
+            return attributes
+
+        instrument_types = {
+            "current_transformers", "potential_transformers",
+            "capacitive_voltage_transformers", "current_transformer",
+            "potential_transformer", "cvt",
+        }
+        if normalized_type in instrument_types and channels is not None:
+            instrument_channels = tuple(
+                item for item in channels
+                if str(getattr(item, "source_id", "") or "") == object_id
+            )
+            attributes["measurement_channels"] = tuple(
+                {
+                    "channel_id": item.channel_id,
+                    "name": item.name,
+                    "source_id": item.source_id,
+                    "source_equipment_type": getattr(
+                        item, "source_equipment_type", None
+                    ),
+                    "source_terminal_reference": getattr(
+                        item, "source_terminal_reference", None
+                    ),
+                    "signal_type": item.signal_type,
+                    "phase": item.phase,
+                    "unit": item.unit,
+                    "integrity_status": "valid",
+                }
+                for item in instrument_channels
+            )
+
+        if bindings is not None:
+            records = tuple(
+                binding_record(item)
+                for item in bindings
+                if str(getattr(item, "source_equipment_id", "") or "") == object_id
+                or str(getattr(item, "instrument_id", "") or "") == object_id
+            )
+            if records:
+                attributes["protection_measurement_bindings"] = records
+                attributes["association_diagnostics"] = tuple(
+                    item["integrity_diagnostic"]
+                    for item in records
+                    if item["integrity_status"] != "valid"
+                )
+        return attributes
 
     def _set_panel_target(self, state: ProjectionState) -> None:
         panel = self.properties_panel

@@ -271,6 +271,7 @@ def test_series_insertion_application_error_retains_preview_for_retry(qapp):
             "target": (30.0, 20.0),
             "points": ((10.0, 20.0), (20.0, 20.0)),
             "route_ownership": "engineer",
+            "routing_mode": "orthogonal",
         },
     }
     tool._resolve_target = lambda _event: target
@@ -403,3 +404,177 @@ def test_pt_cvt_shunt_release_rejects_changed_endpoint_identity(qapp):
     assert tool._shunt_endpoint_a is None
     assert messages and "selection changed before release" in messages[-1]
 
+
+
+def test_pt_cvt_shunt_application_error_retains_complete_preview_for_retry(qapp, monkeypatch):
+    from core.application.errors import ValidationError
+    import ui.tools.electrical_insertion_tool as insertion_module
+
+    messages = []
+    preview_positions = []
+    endpoint_a = object()
+    endpoint_b = object()
+    tool = ElectricalInsertionTool(
+        controller=SimpleNamespace(active_layer_id="layer-1"),
+        application=object(),
+        selection_manager=object(),
+        snap_system=object(),
+    )
+    tool.begin(
+        "potential_transformer",
+        creation_parameters={"primary_voltage_kv": 33.0, "secondary_voltage_v": 110.0},
+        primary_connection_arrangement="PHASE_TO_PHASE",
+        primary_conductor_role_a="A",
+        primary_conductor_role_b="B",
+    )
+    tool._shunt_position = (40.0, 50.0)
+    tool._shunt_endpoint_a = endpoint_a
+    tool._shunt_endpoint_a_position = (10.0, 50.0)
+    tool._terminal_anchors = lambda: {"primary_a": (-10.0, 0.0), "primary_b": (10.0, 0.0)}
+    tool.execute_command = lambda _command: (_ for _ in ()).throw(
+        ValidationError(
+            code="SHUNT_PRIMARY_PHASE_MAPPING_INVALID",
+            message="The selected endpoints do not carry the configured conductors.",
+        )
+    )
+    tool._show_shunt_preview = lambda position=None: preview_positions.append(position)
+    tool._report_feedback = messages.append
+    monkeypatch.setattr(
+        insertion_module,
+        "AttachVoltageInstrumentShuntCommand",
+        lambda **kwargs: SimpleNamespace(**kwargs),
+    )
+
+    handled = tool._commit_shunt(endpoint_b, (90.0, 50.0))
+
+    assert handled is False
+    assert tool._equipment_type == "potential_transformer"
+    assert tool._shunt_position == (40.0, 50.0)
+    assert tool._shunt_endpoint_a is endpoint_a
+    assert preview_positions == [(90.0, 50.0)]
+    assert messages
+    assert "preview retained" in messages[-1]
+    assert "do not carry the configured conductors" in messages[-1]
+
+
+def test_series_insertion_command_construction_error_is_reported_without_escaping_qt(qapp, monkeypatch):
+    import ui.tools.electrical_insertion_tool as insertion_module
+
+    messages = []
+    tool = ElectricalInsertionTool(
+        controller=SimpleNamespace(show_status_message=messages.append),
+        application=object(),
+        selection_manager=object(),
+        snap_system=object(),
+        symbol_registry=FakeSymbolRegistry(_breaker_definition()),
+    )
+    tool.begin("breaker", orientation=0.0)
+    tool.activate()
+    tool._terminal_anchors = lambda: {"from": (-10.0, 0.0), "to": (10.0, 0.0)}
+    tool._resolve_target = lambda _event: {
+        "connection_id": "wire-1",
+        "closest_point": (15.0, 20.0),
+        "segment_index": 1,
+        "route_geometry": {},
+    }
+
+    def reject_command_construction(**_kwargs):
+        raise ValueError("route snapshot is stale")
+
+    monkeypatch.setattr(
+        insertion_module,
+        "InsertEquipmentIntoConnectionCommand",
+        reject_command_construction,
+    )
+
+    handled = tool.on_mouse_release(SimpleNamespace())
+
+    assert handled is False
+    assert tool._target is None
+    assert messages
+    assert "reselect a current wire segment" in messages[-1]
+    assert "route snapshot is stale" in messages[-1]
+
+
+def test_pt_cvt_shunt_tool_completes_two_endpoint_selection_without_series_wire_target(qapp):
+    from core.application.commands.insertion_commands import AttachVoltageInstrumentShuntCommand
+    from core.model.endpoint_reference import EndpointReference
+
+    endpoint_a = EndpointReference.bus("bus-a", "attachment-a")
+    endpoint_b = EndpointReference.bus("bus-b", "attachment-b")
+    selected = []
+    executed = []
+    messages = []
+    definition = SymbolDefinition(
+        symbol_id="preview-pt",
+        display_name="Preview PT",
+        width=24.0,
+        height=18.0,
+        terminal_anchors={"primary_a": (-12.0, 0.0), "primary_b": (12.0, 0.0)},
+        primitives=({"kind": "line", "x1": -8.0, "y1": 0.0, "x2": 8.0, "y2": 0.0},),
+    )
+    tool = ElectricalInsertionTool(
+        controller=SimpleNamespace(
+            active_layer_id="engineering-layer",
+            show_status_message=messages.append,
+        ),
+        application=object(),
+        selection_manager=SimpleNamespace(select_single=selected.append),
+        snap_system=object(),
+        symbol_registry=FakeSymbolRegistry(definition),
+    )
+    tool.begin(
+        "potential_transformer",
+        equipment_id="PT-SHUNT-01",
+        creation_parameters={"primary_voltage_kv": 33.0, "secondary_voltage_v": 110.0},
+        primary_connection_arrangement="PHASE_TO_PHASE",
+        primary_conductor_role_a="A",
+        primary_conductor_role_b="B",
+    )
+    tool.activate()
+    tool._resolve_shunt_placement = lambda _event: {
+        "closest_point": (50.0, 40.0),
+        "insertion_mode": "SHUNT_PRIMARY",
+    }
+    tool._snap_shunt_endpoint = lambda event: (
+        (endpoint_a, (10.0, 40.0))
+        if event.endpoint_key == "A"
+        else (endpoint_b, (90.0, 40.0))
+    )
+    tool._show_shunt_preview = lambda *_args: None
+
+    def execute(command):
+        executed.append(command)
+        assert isinstance(command, AttachVoltageInstrumentShuntCommand)
+        return SimpleNamespace(
+            success=True,
+            metadata={"equipment_id": "PT-SHUNT-01"},
+            message="",
+        )
+
+    tool.execute_command = execute
+
+    placement = SimpleNamespace(endpoint_key="placement")
+    first = SimpleNamespace(endpoint_key="A")
+    second = SimpleNamespace(endpoint_key="B")
+
+    assert tool.on_mouse_press(placement) is True
+    assert tool.on_mouse_release(placement) is True
+    assert tool.on_mouse_press(first) is True
+    assert tool.on_mouse_release(first) is True
+    assert tool.on_mouse_press(second) is True
+    assert tool.on_mouse_release(second) is True
+
+    assert len(executed) == 1
+    payload = executed[0].payload
+    assert payload["primary_endpoint_a"] is endpoint_a
+    assert payload["primary_endpoint_b"] is endpoint_b
+    assert payload["insertion_position"] == (50.0, 40.0)
+    assert payload["layer_id"] == "engineering-layer"
+    assert payload["primary_connection_arrangement"] == "PHASE_TO_PHASE"
+    assert payload["primary_conductor_role_a"] == "A"
+    assert payload["primary_conductor_role_b"] == "B"
+    assert selected == ["PT-SHUNT-01"]
+    assert tool._shunt_position is None
+    assert tool._shunt_endpoint_a is None
+    assert any("attached in shunt" in message for message in messages)

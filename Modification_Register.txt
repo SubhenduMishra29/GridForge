@@ -1,3 +1,18 @@
+GridForge V2 — Terminal mutation rollback registration
+
+- ElectricalConnectionService now registers the terminal endpoint inverse
+  before calling attach/detach and Network topology invalidation.
+- Previously, an invalidation exception after Terminal mutation could escape
+  before the inverse was journaled, leaving a partially changed terminal
+  during rollback. Connect, reconnect and disconnect now have compensation
+  available before the first mutation.
+- Added regression coverage for connect and disconnect when topology
+  invalidation raises after the terminal state changes.
+- Static source and fetch-back verification only. Tests, CI and live Qt GUI
+  acceptance have not been run. No issue closed.
+
+======================================================================
+
 GridForge V2 — SLD locked-layer annotation authoring guard
 Date: 2026-12-10
 Correction:
@@ -15595,3 +15610,1316 @@ Date: 2026-12-10
   remains unverified. Issue #1586 remains open pending verification.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — SLD engineering workbench column reconciliation
+Date: 2026-12-10
+
+- Replaced the nested Explorer/Tool Shelf splitter with four independent
+  workbench columns: Tool Shelf, Explorer, Canvas and Inspector.
+- Kept contextual Tool Settings above the Canvas and Overlay inside the
+  Inspector vertical splitter.
+- Reconciled splitter sizing to preserve independent widths and visibility;
+  hiding Explorer no longer repurposes or collapses the Tool Shelf/Inspector.
+- Preserved the canonical composition path: ControlSurfaceHost supplies
+  ToolDefinition/ActionRouter-backed tools; main.py injects Project,
+  Equipment, Elements and Layer Manager into Explorer, Properties into
+  Inspector, and Messages into Diagnostics. CanvasComposition and
+  SLDController remain the sole SLD interaction/presentation coordinators.
+- Strengthened the Qt layout regression test for all four columns and
+  Explorer hide/restore behavior.
+- No Core/Application electrical topology or command behavior was changed.
+- Verification: source fetched back from PR branch; Qt test and live GUI
+  acceptance have NOT been executed in this environment. No CI run.
+- No issue closed; this is a workbench foundation slice, not full UI acceptance.
+
+======================================================================
+
+
+======================================================================
+
+GridForge V2 — PT/CVT shunt insertion validation retry correction
+Date: 2026-12-10
+
+- ElectricalInsertionTool._commit_shunt now handles structured
+  ApplicationError failures as expected engineering command rejections.
+- On Application/Core validation rejection, preserve the PT/CVT placement,
+  first canonical primary endpoint and second endpoint preview; report the
+  structured diagnostic and allow the engineer to retry without restarting.
+- Persistence-in-progress RuntimeError gates are handled separately and
+  preserve the same interaction state. Unexpected RuntimeError is re-raised
+  rather than being mislabeled as a validation rejection.
+- Other expected input/command construction errors restore the preview.
+- Added regression coverage for Application ValidationError, retained
+  endpoint identity, preview restoration and engineer-readable feedback.
+- Corrected the test fixture to use the authoritative PT primary_a/primary_b
+  terminal roles from INSERTION_CONTRACTS.
+- Core topology, Application command semantics and insertion contracts were
+  not changed.
+- Verification: source and test fetched back from the PR branch. Qt test
+  execution and live GUI acceptance remain pending; no CI run.
+- No issue closed.
+
+======================================================================
+
+
+======================================================================
+
+GridForge V2 — Series insertion command-construction guard
+Date: 2026-12-10
+
+- Moved immutable InsertEquipmentIntoConnectionCommand construction behind
+  an explicit TypeError/ValueError boundary in ElectricalInsertionTool.
+- Invalid or stale hit snapshots are now rejected as an engineering gesture:
+  the stale target/preview is cleared and actionable feedback asks the
+  engineer to reselect a current wire segment.
+- Application.execute exceptions retain their separate transaction/error
+  handling. Unexpected execution failures are not swallowed by this guard.
+- Added regression coverage proving command-construction ValueError does not
+  escape the Qt mouse-release handler and that stale target state is cleared.
+- No Core topology, endpoint mapping, or Application transaction semantics
+  changed.
+- Verification: source/test/register fetched back from the PR branch.
+  Qt test execution and live GUI acceptance remain pending; no CI run.
+- No issue closed.
+
+======================================================================
+
+
+======================================================================
+
+GridForge V2 — Insertion replacement identity preflight
+Date: 2026-12-10
+
+- Added SLDService._validate_insertion_replacement_ids and invoke it at the
+  start of reconcile_insertion, before resolving or mutating SLD objects.
+- Reject malformed replacement identity collections, blank/non-string IDs,
+  duplicate replacement IDs, and reuse of the source Core connection ID.
+- This prevents ambiguous replacement companions from reaching the two-step
+  SLD connection creation path, where duplicate IDs previously could fail
+  only after the original wire had been removed and the insertion node added,
+  relying on transaction rollback to restore the original state.
+- Added parametrized Application lifecycle tests for each rejected identity
+  shape and a valid distinct pair.
+- Core topology generation and Application transaction semantics unchanged.
+- Verification: source/test/register fetch-back pending; no Qt test, runtime
+  test, CI, or live GUI acceptance has been performed.
+- No issue closed.
+
+======================================================================
+
+
+======================================================================
+
+GridForge V2 — Fail-closed series insertion terminal anchor resolution
+Date: 2026-12-10
+
+- Removed the silent fallback that placed a missing input/output terminal
+  anchor at the inserted equipment symbol centre.
+- Series insertion now requires two distinct named terminal roles and both
+  corresponding local terminal anchors.
+- Resolves local anchors through the same persisted symbol transform used by
+  the rendered symbol (rotation, scale and mirroring).
+- Rejects malformed/non-finite anchors and coincident transformed terminals
+  with structured Application validation diagnostics before SLD mutation.
+- Added regression coverage for missing anchors, duplicate roles, coincident
+  anchors, non-finite coordinates, and valid transformed terminal positions.
+- This prevents replacement wires from being silently attached to a symbol
+  centre when the equipment terminal geometry is unavailable.
+- Verification: source/test/register fetch-back pending; no test execution,
+  Qt runtime, CI, or live GUI acceptance has been performed.
+- No issue closed.
+
+======================================================================
+
+
+======================================================================
+
+GridForge V2 — Normalize source identity in SLD insertion replacement preflight
+Date: 2026-12-10
+
+- Normalize the source Core connection ID once after validating it is a
+  non-empty string.
+- Compare normalized source identity against normalized replacement IDs.
+  Previously a whitespace-padded source ID (for example " wire-1 ") could
+  evade the source/replacement collision guard even though both represented
+  the same canonical identity after trimming.
+- Preserve fail-closed rejection and use the normalized identity in the
+  diagnostic payload. No Core topology or transaction behavior changed.
+- Source correction committed to ui-rebuild/engineering-workbench-foundation.
+- Syntax/import and runtime verification not performed; no tests or CI run.
+- No issue closed.
+
+======================================================================
+
+
+GridForge V2 — Series insertion routing-mode snapshot integrity
+- Captured the persisted SLD routing mode with the insertion hit snapshot and normalized it at the immutable Application command boundary.
+- Reject insertion when the persisted routing mode changes between target capture and commit, even if bends and route ownership remain unchanged; prevents stale target commits from silently inheriting a different routing policy.
+- Added a regression test for routing-mode drift. Static source review only; tests, CI and Qt GUI acceptance have not been run.
+
+
+GridForge V2 — Series insertion conductor-to-terminal route split
+- Corrected SLD route partitioning so the insertion placement coordinate (equipment symbol centre) is not inserted as an intermediate conductor bend on either replacement wire.
+- The first route now terminates at the transformed input terminal anchor; the second starts at the transformed output terminal anchor. Original route vertices on each side of the selected segment remain ordered and are retained.
+- Added regression tests for multi-bend route partitioning, first/last segment boundaries, terminal endpoint identity, symbol-centre exclusion, and invalid segment index.
+- Static source/fetch-back review only. Tests, CI, and live Qt GUI acceptance have not been run.
+
+
+======================================================================
+
+GridForge V2 — Searchable canonical engineering tool shelf
+Date: 2026-12-11
+
+- Added an accessible search field to the shared ToolShelf used by the SLD
+  workbench. Search matches canonical ToolDefinition display name, tool ID,
+  category and description, case-insensitively.
+- Search filters presentation only. It does not create a second symbol/tool
+  catalogue, alter tool identity, or change the UIActionRouter activation path.
+- Added an explicit empty-result state and clear-to-restore behavior.
+- Added regression coverage for matching by category and display name,
+  empty results, and restoring the complete canonical tool set.
+- Verification: implementation and test committed to the PR branch; tests,
+  Qt runtime and visual GUI acceptance have NOT been executed. No CI run.
+- No issue closed.
+
+
+
+======================================================================
+
+GridForge V2 — Keep ToolShelf search usable in compact engineering mode
+Date: 2026-12-11
+
+- Corrected the searchable canonical ToolShelf's compact-mode sizing.
+  Previously compact mode reduced the complete shelf minimum width to 44 px,
+  leaving the newly added search input clipped or unusable in the narrowest
+  supported layout.
+- Compact mode now applies only to symbol/tool button presentation. The
+  shelf retains a 132 px minimum width and the search input a 112 px minimum
+  width, preserving a usable searchable palette while keeping icon-only tools.
+- Updated the ToolShelf search regression to assert the compact-mode sizing
+  and accessible search label in addition to filtering/empty/clear behavior.
+- This is presentation-only; ToolDefinition identity, ToolManager state and
+  UIActionRouter dispatch remain authoritative.
+- Verification: source and test fetch-back only. Tests, Qt runtime, GUI visual
+  acceptance and CI have not been run. No issue closed.
+
+======================================================================
+
+
+======================================================================
+
+GridForge V2 — Verify rollback after partial SLD insertion wire creation
+Date: 2026-12-11
+
+- Added a real SLDDocument/SLDModel regression for the insertion rollback
+  boundary. The second replacement connection is deliberately inserted into
+  the model and then raises before SLDService can capture its object reference.
+- The test executes the registered transaction inverse and asserts that the
+  original persistent SLD connection is restored exactly, the inserted
+  equipment node is removed, both replacement connection identities are
+  absent, and the transaction reaches ROLLED_BACK.
+- This covers the narrow partial-construction failure window that ordinary
+  successful construction and preflight-only tests do not exercise.
+- Verification: source/test/register fetch-back only. Tests, Qt runtime,
+  GUI visual acceptance and CI have not been run.
+
+======================================================================
+
+
+======================================================================
+
+GridForge V2 — Application-level Core + SLD insertion rollback
+Date: 2026-12-11
+
+- Added an Application.execute() integration regression for series CT
+  insertion into a real Core Simple Wire between two buses.
+- The SLD model is configured to fail after the second replacement
+  presentation connection has been inserted. This places the failure after
+  Core equipment creation, both primary terminal attachments, original wire
+  removal, and both replacement Core wire creations.
+- Assertions require rollback of the original Core wire identity, removal of
+  both replacement Core wires and the inserted CT, exact restoration of the
+  original SLD connection, removal of the inserted SLD node/replacement
+  connections, empty undo/redo history, and a valid Core Network.
+- This is a full Application/Core/SLD transaction-path regression; it still
+  requires execution in the project test environment before it can be
+  considered verified.
+- Verification: source/test/register fetch-back only. Tests, Qt runtime,
+  GUI visual acceptance and CI have not been run.
+
+======================================================================
+
+
+======================================================================
+
+GridForge V2 — Additional SLD Workbench Implementation Specification and Traceability
+Date: 2026-12-11
+
+- Added Engineer_Journey_Functional_Traceability_Register.md to map the supplied
+  visual/functional specification to authoritative implementation paths,
+  current evidence status and explicit acceptance requirements.
+- The register distinguishes source presence from executed verification and
+  records the SLD-only scope of PR #1696.
+- Added explicit follow-on boundaries for Control, Protection, Studies and
+  shared workbench design-system extraction. No duplicate engineering
+  authorities are authorized.
+- PR remains Draft. No tests, Qt GUI acceptance or CI are claimed as run.
+
+======================================================================
+
+
+======================================================================
+
+GridForge V2 — Verify contextual Inspector read-model refresh
+Date: 2026-12-11
+
+- Added a SelectionProjectionCoordinator regression using an Application
+  ElementReadModel with authoritative engineering parameter metadata,
+  connectivity references and terminal inventory.
+- The test verifies that selecting the Core equipment identity projects its
+  editable nominal-voltage parameter and connectivity references to the
+  Inspector projection without creating UI-owned engineering values.
+- It then publishes ElementUpdated after changing the Application read model
+  and asserts that the selected Inspector projection refreshes to the new
+  voltage and connectivity references.
+- This verifies the selection/read-model boundary only; actual Qt form
+  rendering, parameter command submission, validation feedback, and terminal/
+  measurement/protection association presentation still require separate
+  acceptance.
+- Test authored and source fetched back only. Test execution, Qt runtime,
+  visual acceptance and CI have not been run.
+
+======================================================================
+
+
+- Follow-up static review corrected the Inspector refresh regression to match
+  the actual event architecture: SelectionProjectionCoordinator receives
+  Application events through UIProjectionCoordinator; it does not subscribe
+  directly to an Application event bus. The test now calls its public
+  refresh(ElementUpdated(...)) boundary after updating the authoritative
+  read model. This avoids asserting a nonexistent event subscription.
+- Corrected test fetched back; still not executed.
+
+
+GridForge V2 — Contextual Inspector Apply-action guard
+Date: 2026-12-11
+
+- Corrected PropertiesPanelWidget Apply / Commit enablement so an editable
+  catalogue parameter that is unavailable in the committed Application read
+  model cannot enable an action that has no applicable value to submit.
+- Derived and read-only parameters are excluded from the action eligibility
+  check; at least one inspectable, editable, non-derived parameter is required.
+- Added focused regression coverage for unavailable, derived, read-only and
+  genuinely editable parameter combinations.
+- Static implementation and fetch-back only; tests, Qt GUI and CI not run.
+
+
+
+GridForge V2 — SLD Inspector measurement and Protection association projection
+Date: 2026-12-11
+
+- Extended SelectionProjectionCoordinator to project selected CT/PT/CVT measurement
+  channel configurations and Protection measurement bindings using the active
+  Application read APIs. Projection is filtered by the selected canonical
+  instrument/equipment identity.
+- Extended relay selection projection with Protection function configuration
+  summaries and the associated physical measurement-to-relay-input bindings.
+- Added read-only Inspector sections for Measurement Channels, Protection
+  Functions and Protection Measurement Bindings. Mapping values remain detached
+  projection data; no UI-owned association registry or mutation path was added.
+- Added focused selection-projection regressions for instrument-side channel/
+  binding filtering and relay-side function/binding projection.
+- Static source review and fetch-back only. Tests, imports, Qt runtime, GUI
+  rendering, navigation acceptance and CI have not been run.
+
+
+======================================================================
+
+GridForge V2 — SLD measurement/protection association integrity
+Date: 2026-12-11
+
+- SelectionProjectionCoordinator now projects explicit association integrity
+  status for missing MeasurementChannel references and channel/instrument
+  source mismatches.
+- Binding projection includes canonical source endpoint identity, instrument
+  ratio and result quantity when supplied by the Application read model.
+- Relay projection cross-checks configured protection function identities
+  against physical measurement bindings and reports unavailable channels.
+- PropertiesPanelWidget renders association integrity diagnostics as visible
+  engineering feedback; it does not create or own association state.
+- Added regression coverage for valid instrument associations, missing
+  channels and cross-wired channel sources.
+- Verification: source/test changes fetched back from branch. Tests, Qt GUI
+  acceptance and CI have NOT been executed. No issue closed.
+
+======================================================================
+
+- Added Relay regression for a stale protection-function identity and
+  distinguished unavailable Application read registries from confirmed
+  missing channel/function records to avoid false-positive integrity claims.
+
+======================================================================
+
+GridForge V2 — SLD-17 explicit terminal reconnect semantics
+Date: 2026-12-11
+
+- ElectricalConnectionService no longer lets ConnectTerminalCommand silently
+  replace a terminal's existing endpoint. A different endpoint requires the
+  explicit ReconnectTerminalCommand and is rejected with
+  TERMINAL_ALREADY_CONNECTED otherwise.
+- Reconnect retains transactional endpoint compensation and can restore the
+  previous endpoint on rollback.
+- Added tests for occupied-terminal connect rejection, explicit reconnect
+  replacement/rollback, and topology-invalidation compensation.
+- Verification: source and test changes fetched back from branch. Tests,
+  CI and live GUI acceptance have NOT been executed. No issue closed.
+
+======================================================================
+
+======================================================================
+
+GridForge V2 — SLD-18 shared Bus attachment lifecycle
+Date: 2026-12-11
+
+- Added tests/core/network/test_simple_wire_multi_connection_lifecycle.py.
+- Covers multiple independent Bus-to-Bus Simple Wire relationships sharing
+  one Bus attachment, reversed duplicate rejection, independent removal,
+  topology rebuild after removal, and Network serialization/reopen.
+- Source reconciliation confirms the Core ConnectivityStore indexes Bus
+  attachments as multi-valued incidence vertices, rejects duplicate
+  undirected endpoint pairs, and de-indexes only the removed relationship.
+- TopologyManager projects Bus-only connectivity components into Bus
+  adjacency. Application draft preflight retains single-occupancy validation
+  for equipment terminals and does not apply it to Bus attachment endpoints.
+- Verification boundary: test source fetched back; no tests executed, no CI,
+  no live SLD GUI acceptance. No issue closed.
+
+======================================================================
+
+======================================================================
+
+GridForge V2 — SLD-19 standard equipment insertion contract matrix
+Date: 2026-12-11
+
+- Reconciled ElectricalInsertionService, insertion_contract.py and
+  ElectricalInsertionTool before changing behaviour.
+- Confirmed explicit insertion contracts:
+    Breaker: SERIES, from/to
+    Disconnector: SERIES, from/to
+    Transformer: SERIES, FROM/TO
+    Current Transformer: SERIES_PRIMARY, P1/P2
+    PT: SHUNT_PRIMARY, primary_a/primary_b
+    CVT: SHUNT_PRIMARY, H1/H2
+- Added parameterized contract coverage, canonical series creation-command
+  dispatch coverage, CT secondary isolation coverage, and PT/CVT separation
+  assertions in tests/application/test_electrical_insertion_contract.py.
+- Existing service performs atomic Simple Wire replacement, uses canonical
+  ConnectTerminal commands, validates resulting Core topology, and emits
+  insertion metadata for SLD reconciliation. Existing equipment is reused
+  rather than recreated.
+- Verification boundary: source and test file fetched back; tests not run,
+  no CI, and no live Qt/SLD acceptance. No issue closed.
+
+======================================================================
+
+
+======================================================================
+
+GridForge V2 — PT/CVT shunt authoring gesture regression
+Date: 2026-12-11
+
+- Added a UI-tool regression for the complete two-endpoint shunt gesture:
+  place PT symbol, select the first explicit endpoint, select the second
+  distinct endpoint, and commit one AttachVoltageInstrumentShuntCommand.
+- Asserts exact canonical endpoint identities, explicit phase/conductor
+  mapping, symbol placement, active SLD layer, selection handoff and cleared
+  interaction state after success.
+- This closes a source-coverage gap between isolated endpoint-snap tests and
+  the full UI authoring state machine. It does not prove Core transaction,
+  SLD projection, undo/redo, save/reopen or rendered GUI behavior.
+- Test source committed and fetched back only. Tests, Qt runtime, visual
+  acceptance and CI have not been run. PR #1696 remains Draft; no issue closed.
+
+======================================================================
+
+
+======================================================================
+
+GridForge V2 — PT/CVT Application-to-SLD projection transaction regression
+Date: 2026-12-11
+
+- Added a focused Application lifecycle regression in
+  tests/application/test_sld_command_lifecycle.py.
+- Success case verifies one projection-owned PT symbol and two primary lead
+  projections. Both leads retain their distinct Core connection IDs, correct
+  Bus-to-instrument endpoint node associations, and the default SLD layer.
+- Failure case injects a failure before the second lead projection is created.
+  The real SLDService registers inverses in the shared Transaction; rollback
+  must remove the first lead and instrument symbol and leave no partial SLD
+  projection.
+- Verification boundary: updated source and register fetched back from GitHub.
+  Tests have NOT been executed; no CI, save/reopen, undo/redo, or live Qt GUI
+  acceptance. PR #1696 remains Draft; no issue closed.
+
+======================================================================
+
+
+======================================================================
+
+GridForge V2 — PT/CVT SLD projection contract hardening
+Date: 2026-12-11
+
+- Application pre-commit reconciliation now rejects malformed shunt projection
+  metadata before presentation mutation: only PT/CVT shunt results with exactly
+  two distinct primary terminal roles and two leads are accepted.
+- Each lead must provide unique non-empty SLD/Core connection identities and
+  exactly one terminal endpoint belonging to the inserted instrument. The two
+  terminal roles must match the declared canonical insertion contract.
+- Added regression coverage for incomplete one-lead metadata, alongside the
+  success and injected second-lead failure/rollback projection lifecycle cases.
+- Verification boundary: updated Application source, test source and registers
+  fetched back from GitHub. Tests not executed; no CI, save/reopen, undo/redo,
+  or live Qt acceptance. PR #1696 remains Draft; no issue closed.
+
+======================================================================
+
+
+======================================================================
+
+GridForge V2 — End-to-end PT shunt Application transaction regression
+Date: 2026-12-11
+
+- Added a command-level lifecycle regression using the registered PT/CVT
+  insertion handler, real Core child-command handlers, Core Network
+  connectivity, SLDService, and shared CommandManager transaction.
+- Success path checks PT registration, both primary terminal attachments,
+  both Core Simple Wire identities, both SLD lead projections, and verifies
+  Application undo/redo removes and reconstructs Core and SLD state together.
+- Failure path injects an exception while projecting the second SLD lead after
+  Core PT creation and both primary connections; it verifies rollback removes
+  the PT, both Core connections, partial SLD projection, and instrument symbol.
+- Explicit phase-domain A/B Bus attachment nodes are supplied to the test;
+  conductor roles are not inferred.
+- Verification boundary: source and register fetched back from GitHub.
+  Tests not executed; no CI or live Qt acceptance. PR #1696 remains Draft.
+
+======================================================================
+
+
+======================================================================
+
+GridForge V2 — PT and CVT Application/Core/SLD shunt transaction matrix
+Date: 2026-12-11
+
+- Expanded the command-level Application regression to cover both PT and CVT.
+- PT primary roles: primary_a/primary_b. CVT primary roles: H1/H2.
+- Both variants exercise the registered shunt Application command, real Core
+  creation/wiring handlers, Core Network connectivity, SLD symbol/lead
+  projection, undo, redo, and rollback after an injected second-lead
+  projection failure.
+- CVT uses explicit nameplate values and explicit A/B primary conductor roles.
+- This test covers the two primary leads only; it does not claim CVT secondary
+  measurement wiring coverage.
+- Verification boundary: test source and registers fetched back from GitHub.
+  Tests not executed; no CI or live Qt acceptance. PR #1696 remains Draft.
+
+======================================================================
+
+
+======================================================================
+
+GridForge V2 — CVT secondary measurement isolation and provisioning
+Date: 2026-12-11
+
+- Added a Core MeasurementProvisioning regression using the actual four-
+  terminal CapacitiveVoltageTransformer model.
+- Asserts primary H1/H2 and secondary X1/X2 terminal roles are distinct and
+  all four terminals remain physically unattached before provisioning.
+- Provisions a logical voltage MeasurementChannel from the canonical X1/X2
+  pair without mutating CVT terminal endpoint state or adding Simple Wire
+  topology. Rejects H1 as a measurement-channel source.
+- Extended the Application/Core/SLD CVT shunt command regression to assert
+  X1/X2 remain unattached while H1/H2 receive the two primary attachments.
+- Boundary: logical secondary channel provisioning is covered; a complete
+  physical secondary wiring circuit, inventory lifecycle, acquisition and
+  live sample validation remain separate work.
+- Verification: updated source/test files fetched back from GitHub. Tests not
+  executed; no CI or live Qt acceptance. PR #1696 remains Draft.
+
+======================================================================
+
+
+======================================================================
+
+GridForge V2 — Canonical PT/CVT secondary circuit phase identity
+Date: 2026-12-11
+
+- Audited the existing physical PT/CVT secondary wiring aggregate and its
+  Application/MeasurementChannel integration; no parallel circuit subsystem
+  was introduced.
+- Normalized VoltageTransformerSecondaryCircuit.phase to uppercase during
+  Core record construction. Phase is part of circuit uniqueness and channel
+  matching; this prevents case variants such as "a" and "A" from creating
+  conflicting identities.
+- Added tests for lowercase and whitespace normalization plus blank rejection.
+- Verification: source and test files fetched back from GitHub. Tests not
+  executed; no CI or live Qt acceptance. PR #1696 remains Draft.
+
+======================================================================
+
+
+======================================================================
+
+GridForge V2 — PT/CVT secondary circuit editor stale-inventory fail-closed
+Date: 2026-12-11
+
+- When Application.read_instrumentation_wiring() fails, the PT/CVT Inspector
+  now clears stale circuit selector entries and all inventory-backed choices.
+- Circuit creation/update is disabled until a successful authoritative
+  inventory refresh; delete remains disabled when no record can be resolved.
+- Selecting no PT/CVT target also disables circuit creation.
+- No duplicate wiring inventory or circuit model introduced.
+- Verification: updated source and registers fetched back from GitHub. No
+  dedicated Qt regression added; tests, Qt runtime and GUI acceptance not run.
+  PR #1696 remains Draft.
+
+======================================================================
+
+
+======================================================================
+
+GridForge V2 — PT/CVT secondary route separation and path Inspector
+Date: 2026-12-11
+
+- Rejects selecting a physical carrier already used by the opposite A/B
+  secondary conductor route; save-time overlap guard also added.
+- Inspector circuit summaries resolve ordered carrier IDs against the
+  authoritative instrumentation wiring inventory and show each carrier's
+  terminal designation and terminal-point path.
+- Missing inventory carrier/path is labelled unavailable, not shown as a
+  successful terminal-to-terminal route.
+- Core remains authoritative for route continuity and fuse/earth invariants.
+- Verification: source/register update fetched back. No dedicated Qt regression
+  added; tests and live GUI acceptance not run. PR #1696 remains Draft.
+
+======================================================================
+
+
+======================================================================
+
+GridForge V2 — PT/CVT individual physical route editing
+Date: 2026-12-11
+
+- Added per-route ordered member selection with Move up, Move down and
+  Remove selected controls. Engineers can change one carrier position or
+  remove one carrier without rebuilding the complete route.
+- Route display remains read-only and is synchronized from registered
+  carrier selections; route order is committed only through the existing
+  Application circuit add/update operation.
+- Clarified A/B route labels as physical ordered routes.
+- Verification: source and registers fetched back. No dedicated Qt regression
+  added; automated tests and live GUI acceptance not run. PR #1696 remains
+  Draft.
+
+======================================================================
+
+
+======================================================================
+
+GridForge V2 — Live PT/CVT secondary route continuity pre-check
+Date: 2026-12-11
+
+- Inspector now evaluates each A/B carrier sequence against active registered
+  carrier terminal paths, exact instrument secondary source terminal,
+  selected destination terminal point and exact shared terminal identity
+  between adjacent carriers.
+- Inline diagnostics identify missing/inactive carriers, incomplete paths,
+  source/destination mismatch, disconnected transitions and ambiguous
+  transitions.
+- Circuit save rejects routes with continuity diagnostics before dispatching
+  the Application add/update operation.
+- This is a UI pre-check only; Core/Application remains authoritative for
+  inventory and accessory/fuse/earth invariants.
+- Verification: source and registers fetched back. No Qt regression added;
+  tests and live GUI acceptance not run. PR #1696 remains Draft.
+
+======================================================================
+
+
+======================================================================
+
+GridForge V2 — PT/CVT fuse, earth and terminal-block Inspector detail
+Date: 2026-12-11
+
+- Circuit cards resolve fuse-link and earth-link accessories against the
+  current instrumentation wiring inventory.
+- Displayed data includes accessory tag/kind/state, terminal-block tag,
+  panel/location, terminal-point designations and declared conductive-pair
+  relationship.
+- Missing records and mismatched accessory/bridge declarations are surfaced
+  as discrepancies; the Inspector does not infer or silently repair topology.
+- Accessory mutation remains owned by the existing Application lifecycle.
+- Verification: source and registers fetched back. No Qt regression added;
+  automated tests and live GUI acceptance not run. PR #1696 remains Draft.
+
+======================================================================
+
+
+======================================================================
+
+GridForge V2 — PT/CVT live secondary-circuit schematic projection
+Date: 2026-12-11
+
+- Added a dedicated read-only Qt schematic to the PT/CVT Inspector.
+- Projects A/B secondary roles, ordered carrier IDs, destination terminal
+  points, selected fused leg, fuse accessory/input/output points and
+  secondary-to-PE earth branch from the active inventory snapshot.
+- Connectivity indication is fail-closed: green only for IN_SERVICE with
+  CLOSED fuse and earth links; amber for ISOLATED with OPEN fuse and CLOSED
+  earth; red for all other or unavailable combinations.
+- Selection changes refresh the projection; empty selection and unavailable
+  inventory clear stale data.
+- The schematic does not mutate topology or invent carrier placement for the
+  fuse/earth accessories.
+- Verification: source fetched back. No Qt rendering regression added;
+  automated tests and live GUI acceptance not run. PR #1696 remains Draft.
+
+======================================================================
+
+
+======================================================================
+
+GridForge V2 — Selectable PT/CVT secondary schematic inspection
+Date: 2026-12-11
+
+- Added mouse selection for physical carrier and fuse/earth accessory
+  symbols in the PT/CVT schematic, with selected-symbol highlighting.
+- Added a read-only detail area showing carrier lifecycle/role, ordered
+  terminal path, equipment/terminal/terminal-point identities and associated
+  physical connection hops.
+- Accessory details include kind/state, terminal-block identity/location,
+  terminal points, declared conductive pairs and active conductive pairs.
+- Selection is cleared on circuit/inventory rebind. No topology mutation is
+  performed by the schematic.
+- Verification: source and registers fetched back. No Qt mouse-event test,
+  automated test execution or live GUI acceptance performed. PR #1696
+  remains Draft.
+
+======================================================================
+
+
+SLD-19 — PT/CVT secondary terminal-to-terminal trace inspection
+- Added selectable winding source and destination terminal hit regions and canonical identity resolution.
+- Carrier selection now reports the full ordered A/B secondary route and verifies each physical hop by carrier ID plus canonical endpoint identities.
+- Explicitly reports disconnected boundaries, missing carriers, incomplete paths, missing/ambiguous hops, non-active hop states and destination-point mismatches. No topology is inferred from display names.
+- Read-only inspection; no mutation path added.
+- Static fetch-back only; tests and live Qt acceptance not run.
+
+
+SLD-19 — PT/CVT fuse and protective-earth trace integration
+- Route trace validates the selected fused leg's FUSE_LINK accessory, explicit input/output terminal point membership and declared conductive pair.
+- Actual carrier endpoints matching fuse input/output are labelled FUSE IN / FUSE OUT in the schematic. OPEN fuse is explicitly identified as an intentional accessory interruption, not a broken conductor. Missing, invalid, unknown or removed fuse data fails closed.
+- Protective-earth bond is traced as a separate branch from the secondary earth point to PE; it is not mixed into the measurement return route. EARTH_LINK identity, points, conductive pair and state are validated, with open PE separately reported.
+- Read-only; no topology mutation. Static fetch-back only; tests/live GUI not run.
+
+======================================================================
+
+GridForge V2 — PT/CVT secondary structural diagnostic projection
+Date: 2026-12-11
+
+- Schematic headline and route color now derive from both A/B physical terminal
+  traces and authoritative fuse/earth accessory records, not the circuit's
+  manually selected IN_SERVICE/ISOLATED value alone.
+- Headline classifications: INVALID_ACCESSORY, BROKEN_CONDUCTOR,
+  INCOMPLETE_ROUTE, MISSING_PE, OPEN_FUSE, ISOLATED, HEALTHY and UNKNOWN.
+  Simultaneous findings are retained in the diagnostic detail; precedence is
+  used only to choose the headline classification.
+- HEALTHY requires IN_SERVICE, CLOSED fuse and earth links, and zero route
+  discrepancies for both legs. An OPEN fuse remains an intentional accessory
+  interruption, distinct from a broken conductor. This is structural lifecycle
+  validation, not live continuity or current-flow measurement.
+- Corrected fused-leg assignment before schematic carrier rendering and
+  removed duplicated trace-discrepancy lines.
+- Verification: source and registers fetched back; static source checks only.
+  Tests, Qt runtime, visual acceptance and CI have NOT been executed.
+  PR #1696 remains Draft; no issue closed.
+
+
+======================================================================
+
+GridForge V2 — PT/CVT diagnostic classification regression coverage
+Date: 2026-12-11
+
+- Extracted deterministic structural diagnostic classification from UI trace
+  rendering into a separately testable pure classifier.
+- Added regression tests for healthy state, intentional open fuse, broken
+  conductor, incomplete route, missing/open PE, isolated plus open fuse,
+  invalid accessory with multiple findings, and unavailable inventory.
+- Tests are committed but NOT executed. No Qt runtime, live GUI acceptance or
+  CI was performed. PR #1696 remains Draft and no issue was closed.
+
+
+======================================================================
+
+GridForge V2 — PT/CVT exact physical-hop Inspector navigation
+Date: 2026-12-11
+
+- The secondary-circuit schematic now renders selectable rows for each unique
+  physical connection hop referenced by the A/B carrier routes.
+- Selecting a hop opens exact hop/carrier identities, lifecycle status, both
+  canonical endpoint equipment/terminal/terminal-point references, and the
+  containing A/B route trace. Hop rows are inventory-backed and deduplicated.
+- This is read-only inspection; no topology is inferred or mutated.
+- Verification: source/register fetch-back and static checks only. No Qt mouse
+  event test, GUI runtime, visual acceptance or CI executed. PR #1696 remains
+  Draft; no issue closed.
+
+
+======================================================================
+
+GridForge V2 — PT/CVT diagnostic navigation and interaction regression coverage
+Date: 2026-12-11
+
+- Diagnostic findings now render as selectable rows and navigate to canonical
+  source records: accessory, physical hop, carrier or circuit. Selection detail
+  resolves the exact record identity; inspection remains read-only.
+- Added Qt interaction regression tests for physical-hop click selection,
+  selection-detail publication, stale hit-region clearing on circuit refresh,
+  and empty-inventory projection clearing. Added exact accessory-target mapping regression for open-fuse and missing-PE findings.
+- Added QMouseEvent to the centralized UI Qt compatibility boundary.
+- Tests NOT executed. No Qt runtime, visual acceptance or CI performed. PR
+  #1696 remains Draft; no issue closed.
+
+======================================================================
+
+GridForge V2 — PT/CVT wiring-event Inspector invalidation
+Date: 2026-12-11
+
+- Added PTCVTSecondarySchematic.clear_selection() as the single lifecycle
+  operation for clearing selected identities, stale hit regions and Inspector
+  detail text before a projection is replaced.
+- Replaced the anonymous Application event callback with an explicit
+  InstrumentationWiringChanged handler. It invalidates the selected Inspector
+  object first, then refreshes the authoritative inventory and selected circuit.
+- Added panel event regressions for accessory removal, circuit removal and
+  pre-refresh invalidation of a selected physical hop.
+- Tests NOT executed. No CI, live Qt runtime or visual acceptance performed.
+  PR #1696 remains Draft; no issue closed.
+
+
+======================================================================
+
+GridForge V2 — PT/CVT Inspector project-generation and undo/redo invalidation
+Date: 2026-12-11
+
+- Wiring-change events are accepted only when their project_id and
+  activation_generation match the currently ACTIVE Application project.
+  This covers execute, undo and redo without allowing a delayed event from
+  a prior activation to repaint the current Inspector.
+- ProjectLoaded clears old selection/hit regions before refreshing against
+  the newly activated inventory. ProjectClosed clears the target, inventory,
+  records and selection.
+- Added explicit dispose() subscription cleanup for wiring, load and close
+  events.
+- Added four regressions for undo/redo refresh, stale-generation rejection,
+  project activation and project close.
+- Tests NOT executed. No CI, Qt runtime or visual acceptance performed.
+  PR #1696 remains Draft; no issue closed.
+
+
+
+======================================================================
+
+GridForge V2 — Complete instrumentation inventory event scope
+Date: 2026-12-11
+
+- Expanded InstrumentationWiringChanged collection validation and the
+  Application's before/after inventory comparison to cover all canonical
+  InstrumentationWiringInventory fields, including endpoint_bindings,
+  ct_secondary_circuits and voltage_transformer_secondary_circuits.
+- Added a regression covering the complete 13-collection event contract.
+- Tests NOT executed. No CI, Qt runtime or GUI acceptance performed.
+  PR #1696 remains Draft; no issue closed.
+
+
+
+======================================================================
+
+GridForge V2 — Failed project activation and rollback recovery
+Date: 2026-12-11
+
+- Added ProjectTransitionFailed Application event with restored project
+  identity, activation generation, lifecycle state, rollback completeness
+  and failure type.
+- Application transition coordinator publishes the event after restoring
+  revision bookkeeping. Event publication errors cannot mask the original
+  activation failure.
+- PT/CVT Inspector reloads the previous authoritative inventory only when
+  lifecycle state and rollback identity match. Incomplete rollback or
+  generation mismatch clears the target and disables inspection.
+- Added four Inspector regressions and three Application transition-coordinator regressions.
+- Tests NOT executed. No CI, Qt runtime or visual acceptance performed.
+  PR #1696 remains Draft; no issue closed.
+
+
+
+======================================================================
+
+GridForge V2 — PT/CVT project activation target identity isolation
+Date: 2026-12-11
+
+- Clear the prior PT/CVT target on ProjectLoaded; do not rebind an old
+  equipment identity merely because the next project reuses its string ID.
+- Wait for the new project's canonical SelectionProjection before showing
+  the new target and loading its physical wiring.
+- Regression covers project switch with a reused equipment ID.
+- Corrected Application transition-failure test fixture to set the backing
+  _project_lifecycle authority rather than assigning a read-only property.
+- Tests NOT executed. No Qt runtime, GUI acceptance or CI performed.
+  PR #1696 remains Draft; no issue closed.
+
+
+======================================================================
+
+GridForge V2 — PT/CVT diagnostic authority moved to Core/Application
+Date: 2026-12-11
+
+- Added immutable Core finding and PT/CVT diagnostic result records.
+- Core inventory evaluates one active physical hop per carrier terminal-path
+  segment and emits stable missing/ambiguous/inactive-hop findings. It also
+  reports declared isolation, open fuse and open PE states.
+- Application instrumentation read model now carries the Core findings with
+  project ID and activation generation. Application wiring mutations reject
+  ERROR-level hop and PE findings.
+- PT/CVT Inspector no longer independently classifies physical route,
+  accessory or continuity validity. It displays Core status/findings and
+  navigates using exact Core target identities. Route traces are presentation
+  only. The UI no longer pre-rejects route save using its own continuity code.
+- Added six Core diagnostic tests and four Inspector projection tests.
+- Tests NOT executed. No Qt runtime, GUI acceptance or CI performed.
+  PR #1696 remains Draft; no issue closed.
+
+======================================================================
+
+GridForge V2 — Project activation target isolation and transition test fixture
+Date: 2026-12-11
+
+- PT/CVT Inspector clears the previous project target on ProjectLoaded and
+  waits for a new canonical SelectionProjection before showing a target.
+  Reused equipment ID strings across projects do not preserve old selection.
+- Corrected transition-failure test fixture to set Application's existing
+  _project_lifecycle backing authority.
+- Regression authored for project switch with reused equipment identity.
+- Tests NOT executed. No Qt runtime, GUI acceptance or CI performed.
+
+
+
+======================================================================
+
+GridForge V2 — Core-owned PT/CVT diagnostic read model
+Date: 2026-12-11
+
+- Added structured Core diagnostic records and inventory evaluation for
+  missing/ambiguous/inactive physical hops, open fuse, open PE and isolation.
+- Application read model projects the diagnostics with project activation
+  scope. InstrumentationWiringService blocks ERROR-level diagnostic mutations.
+- PT/CVT UI no longer decides route continuity or classifies structural state;
+  it renders Core findings and exact source identities.
+- Six Core and four Inspector regressions authored; tests NOT executed.
+  No Qt runtime, visual acceptance or CI performed.
+
+
+[2026-12-11] SLD contextual inspector — measurement-channel event invalidation
+- Corrected the selection projection lifecycle to subscribe to MeasurementChannelChanged.
+- A selected CT/PT/CVT Inspector now refreshes its Application-backed measurement-channel projection when the changed channel belongs to that selected instrument. A selected Relay Inspector also refreshes when the changed channel is referenced by one of its configured protection-function inputs.
+- Changes for unrelated instrument sources are ignored, avoiding unnecessary Inspector churn.
+- Added focused regressions for selected-source refresh, unrelated-source isolation, and Relay binding invalidation when a referenced channel disappears.
+- Verification: source and regression committed to PR #1696; tests, Qt runtime, GUI acceptance and CI have not been run.
+
+
+[2026-12-11] SLD contextual Inspector — Apply completion and synchronous projection refresh
+- Corrected PropertiesPanelWidget Apply completion so a successful command cannot disable controls or overwrite status after the Application event path has already replaced the selected Inspector projection.
+- Success feedback is finalized only when the submitted projection remains the active Inspector target; a synchronously refreshed target retains its own state.
+- Added regression coverage for both refreshed-target preservation and normal same-target Apply completion.
+- Verification: changes committed to PR #1696 and fetched back; test execution, Qt runtime, interactive GUI acceptance and CI remain pending.
+
+
+======================================================================
+
+GridForge V2 — SLD Inspector Application validation error presentation
+Date: 2026-12-11
+
+- Properties Inspector Apply now handles structured ApplicationError values
+  separately from ordinary input/runtime exceptions.
+- Rejected updates present the stable Application error code, category and
+  message; the UI does not infer error identity by parsing message text.
+- Failed Apply restores the Inspector from the currently authoritative
+  projection and does not report success or mutate the committed model.
+- Added focused regression for stable ValidationError code/category display.
+- Tests NOT executed. No Qt runtime, GUI acceptance or CI performed.
+  PR #1696 remains Draft; no issue closed.
+
+
+[2026-12-11] SLD contextual Inspector — rejected Apply retry-value preservation
+- Rejected Application commands and unsuccessful command results now rebuild
+  the Inspector from the authoritative current projection, then restore the
+  attempted values only if the submitted projection remains the active target.
+- Restoration is limited to inspectable, editable, non-derived parameters;
+  committed Core/Application state is not changed and values never cross a
+  selection transition. The restored values remain uncommitted retry input.
+- Added regressions for editable text/boolean restoration, derived-field
+  exclusion and selection-change isolation. Tests NOT executed; Qt runtime,
+  interactive GUI acceptance and CI remain pending.
+
+
+[2026-12-11] SLD contextual Inspector — structured diagnostic field association
+- ApplicationError.details may associate a rejection with explicit
+  equipment_id/object_id and parameter_id values. The Inspector highlights,
+  annotates and focuses the field only when the submitted ProjectionState is
+  still the active target and the parameter is editable, inspectable and not
+  derived. No error-message parsing or inferred selection changes are used.
+- Added regressions for exact equipment/parameter association, selection
+  transition isolation and derived-parameter exclusion. Tests NOT executed;
+  Qt runtime, interactive GUI acceptance and CI remain pending.
+
+[2026-12-11] SLD contextual Inspector — producer-side parameter diagnostic identity
+- Canonical EngineeringUpdatePreparer validation now raises a structured
+  Application ValidationError with stable code
+  INVALID_ENGINEERING_UPDATE_PARAMETERS and authoritative equipment/object
+  identity plus the exact invalid parameter IDs.
+- A singular parameter_id is emitted only when exactly one canonical
+  parameter is invalid; multi-field rejection does not falsely associate
+  the diagnostic with one control.
+- Added focused producer-contract regressions for single- and multi-field
+  invalid updates. Tests NOT executed; Qt runtime, interactive GUI
+  acceptance and CI remain pending.
+
+
+[2026-12-11] SLD contextual Inspector — batch validation diagnostic preservation
+- EngineeringUpdatePreparer.prepare_batch now preserves canonical structured
+  ValidationError identity and adds the zero-based batch_index; it no longer
+  collapses parameter validation into a plain ValueError.
+- Batch Inspector now presents structured error code, equipment identity,
+  and parameter identity/list while explicitly reporting that no changes
+  were committed.
+- Added a regression for a rejected second equipment item in a prepared batch.
+- Tests NOT executed; Qt runtime, interactive GUI acceptance and CI remain pending.
+
+
+[2026-12-11] SLD contextual Inspector — batch execution diagnostic identity
+- Corrected the Application engineering batch handler so child ApplicationError
+  diagnostics, including canonical ValidationError code and equipment/parameter
+  identity, propagate unchanged to CommandManager and the Inspector.
+- Unexpected non-Application child exceptions retain the existing contextual
+  ValueError wrapping; the general CommandManager exception policy is unchanged.
+- Extracted the registered handler's execution body into a focused helper and
+  added regressions for structured diagnostic preservation and unexpected-error
+  wrapping. Tests NOT executed; Qt runtime, interactive GUI acceptance and CI
+  remain pending.
+
+
+[2026-12-11] SLD contextual Inspector — atomic batch rollback and full equipment coverage
+- Batch handler now allows every canonical model.update_* command exposed by
+  EngineeringUpdatePreparer, including CT, PT and CVT updates; no supported
+  instrumentation update family is excluded from a mixed equipment batch.
+- Added a CommandManager-level regression in which the first child mutates
+  transaction-owned state and the second child rejects with structured
+  validation identity; the assertion requires rollback of the first mutation
+  and unchanged diagnostic identity at the caller.
+- Added explicit CT/PT/CVT batch acceptance coverage.
+- Tests NOT executed; Qt runtime, interactive GUI acceptance and CI remain pending.
+
+[2026-12-11] SLD Inspector batch — register Core model update compensation before topology invalidation
+- Production-path audit found BusModelService.update_bus() and
+  GeneratorModelService.update_generator() registered their transaction inverse
+  only after mutating the equipment and invalidating topology. An invalidation
+  failure could therefore escape before the inverse entered the shared batch
+  journal, leaving the equipment update outside rollback coverage.
+- Both services now register their complete state snapshot inverse before the
+  first mutation. Their existing local validation restoration remains in place;
+  topology invalidation and rollback use the same captured pre-update state.
+- Added focused failure-injection regressions using the real BusModelService,
+  GeneratorModelService, Network and Transaction; each asserts the inverse is
+  already journaled when invalidation fails and that rollback restores the
+  complete equipment state.
+- Tests NOT executed; no CI, Qt runtime or GUI acceptance performed.
+
+
+[2026-12-11] SLD Application/UI dependency boundary — neutral presentation value types
+- Moved SLDEndpointKind, SLDEndpoint and SLDPresentationLayer into
+  core.application.sld_presentation_types, a UI-neutral module containing
+  immutable presentation identity/configuration values only.
+- SLDService now imports those types from its own Application package. The
+  UI SLD model re-exports the same class objects for compatibility, so existing
+  UI callers retain their import path without creating duplicate DTO types.
+- Added an AST-based architecture regression that rejects UI imports from the
+  Application service and neutral value-type module and verifies the UI
+  compatibility re-export. Test authored and fetched back; NOT executed.
+- No Core topology ownership was moved into the presentation types. No CI,
+  Qt runtime or GUI acceptance performed.
+
+
+[2026-12-11] SLD locked-layer edit enforcement
+- Closed a functional gap in the SLD layer contract: locked layers already rejected new node/connection insertion and layer deletion, but existing content could still be moved, transformed, relabeled or rerouted through Application commands.
+- Added one Application-level layer guard and applied it before node position, grouped transform, node presentation/property and connection-route mutations. Batch position commands inherit the same guard for every member; the command transaction remains the rollback boundary.
+- Added a regression covering position, property and route edits on existing locked-layer content, asserting the document snapshot and undo history remain unchanged after every rejected command.
+- Tests NOT executed; no CI, Qt runtime or GUI acceptance performed.
+
+
+[2026-12-11] SLD annotation-block locked-layer enforcement
+- Closed the annotation-block bypass in the SLD layer lock contract. Collection replacement now compares canonical block identities and checks the old and destination layer for every added, removed, modified or reassigned block.
+- Unchanged blocks on locked layers may remain in a collection replacement; this avoids blocking unrelated annotation edits elsewhere in the document.
+- Added regression coverage for modification and removal rejection, unchanged locked-block retention, document snapshot preservation and unchanged undo-history depth.
+- Tests NOT executed; no CI, Qt runtime or GUI acceptance performed.
+
+
+[2026-12-11] SLD hidden-layer selection lifecycle
+- Added domain-aware deselection to the transient UI SelectionManager.
+- During renderer reconciliation, committed node and connection identities and draft-wire identities are removed from canonical selection when their owning layer is hidden. Hidden-layer content remains persisted and rendered as invisible; only transient selection is cleared.
+- Added a Qt-offscreen regression for a previously selected committed node becoming hidden, asserting canonical selection and graphical selection are both cleared.
+- Tests authored and fetched back; NOT executed. No CI or GUI acceptance performed.
+
+
+[2026-12-11] SLD lock-indicator opacity isolation
+- Locked-layer badges now ignore inherited parent opacity so the lock status remains legible when the owning layer is faded. The badge remains a child of the layer item, preserving inherited visibility when the layer is hidden.
+- The badge remains non-selectable and non-movable; no hit-testing or engineering geometry is changed.
+- Added a Qt-offscreen regression for effective opacity, parent visibility inheritance and non-interactive badge flags. Test authored, not executed; no CI or GUI acceptance performed.
+
+
+[2026-12-11] SLD instrumentation-highlight opacity isolation
+- Instrumentation route highlighting now creates a non-interactive child path overlay from the selected route's exact path and selected visual pen. The overlay ignores parent opacity, keeping the active route legible on faded layers without changing the underlying route's opacity or geometry.
+- The overlay remains parented to the route, so layer visibility still hides it. It accepts no mouse buttons and is not selectable or movable; route hit-testing and engineering geometry remain owned by the original item.
+- Clearing the transient highlight removes overlays and restores the original route visual state.
+- Added a Qt-offscreen regression for effective opacity, parent visibility inheritance and non-interactive flags. Test authored, not executed; no CI or GUI acceptance performed.
+
+
+[2026-12-11] SLD equipment and bus selection-outline opacity isolation
+- Canonical selection projection now adds a transient child path outline for selected equipment and bus graphics. The renderer subscribes to SelectionManager selection changes so the outline tracks live selection as well as snapshot reconciliation. The outline uses the selected engineering visual style and ignores parent opacity, keeping selection legible when the owning layer is faded without changing the equipment/bus paint opacity.
+- Equipment outlines use the graphics item's existing local shape; bus outlines use the existing local bus span and end radii. The overlay is non-interactive and inherits parent visibility. Deselection removes the overlay.
+- Added a Qt-offscreen regression for effective opacity, visibility inheritance, non-interactive flags and cleanup. Test authored, not executed; no CI or GUI acceptance performed.
+
+
+[2026-12-11] CI collection failure — Properties Inspector Apply lifecycle regression
+- Latest startup workflow at the prior branch head f007c9617262cd90a434ed869a22d2984b428a76 passed source integrity, 12-second Qt event-loop startup, runtime engineering smoke, 3 startup tests, 50 relevant regression tests, and the DraftNetwork commit-boundary workflow.
+- The full pytest suite failed during collection because tests/ui/test_properties_panel_apply_lifecycle.py line 5 contained a literal escaped newline between two import statements, producing SyntaxError: unexpected character after line continuation character.
+- Corrected the test import to use two physical Python import lines. This is a test-source correction only; the full suite must be rerun to expose any subsequent collection or execution failures.
+- Verification status: fix committed; post-fix tests and CI not yet executed. No GUI acceptance or PR readiness claim.
+
+
+[2026-12-11] Acceptance identifier coverage reconciliation
+- Audit found that Engineer_Journey_Functional_Traceability_Register.md did not contain the requested EJ, WB-COMP, SLD-WB, INS, DIAG, CTRL, PROT-UI, STUDY, TR, MOT, CL, BUS and INST acceptance identifiers; it used a separate SLD-01..SLD-20 list instead.
+- Restored all 296 requested identifiers as explicit Open rows with authoritative source families, required evidence, ownership and a clear “criterion-level mapping pending” qualification. No criterion details or implementation status were fabricated. Follow-on Control, Protection and Studies identifiers remain deferred to separate PRs.
+- Verification: fetched register back after commit and checked all 13 identifier-family prefixes. This is traceability correction only; acceptance remains open pending criterion-level mapping and executed tests/GUI evidence.
+
+
+[2026-12-11] SLD renderer cleanup hardening for partially initialized lifecycle owners
+- _remove_realized now treats the transient selection-outline registry as optional during teardown and removes the outline when the registry is present.
+- The production renderer initializes this registry normally; the guarded cleanup also makes disposal safe for partially constructed/test recovery owners without retaining a graphics item solely because an optional transient overlay registry was not initialized.
+- Existing item, selection-manager and scene cleanup behavior remains unchanged when the registry exists.
+- Source committed as 6b785b402b1f2463f111a9fbd8be8c01da092943. GitHub Actions for the subsequent PR head are running; local Qt tests and GUI acceptance have not been executed in this environment.
+
+[2026-12-11] SLD locked-layer diagnostic preservation
+- Locked-layer preflight now raises a structured Application ExecutionError with stable code SLD_LAYER_LOCKED instead of a raw ValueError that CommandManager wrapped in a generic COMMAND_EXECUTION_FAILED message.
+- Diagnostics carry the owning layer and the affected node, connection or annotation identity, plus the originating SLD command type where available.
+- The subsequent SLD-layer correction consolidates the checks through the existing _require_unlocked_layer boundary, preserving the existing SLDService authority and transaction behavior.
+- Source committed as b9b6eb2dea2fec8d3bef8dd87f022208bbdbc7f8 and refined in ada275aa1961c5a626e39abe4f10c60736434d66. Current PR-head CI is running; local focused tests and GUI acceptance have not been executed in this environment.
+
+
+[2026-12-11] PR #1696 SLD/Application correction and verification cycle
+- Registered the existing sld.set_annotation_blocks command in SLDCommandHandlers; annotation replacement now accepts immutable tuple payloads emitted by Command envelopes and compares canonical annotation identity/values so unchanged annotations on locked layers are not misclassified as edits.
+- Consolidated locked-layer mutation checks through SLDService validation and stable SLD_LAYER_LOCKED / SLD_LAYER_NOT_FOUND findings with layer and object identity evidence. Add-node, add-connection, route, node, connection and annotation paths now fail closed through Application ValidationError rather than generic ValueError wrapping.
+- Corrected the CurrentTransformer insertion alias to EquipmentType.CURRENTTRANSFORMER and verified inserted terminal topology against canonical unwrapped EndpointReference values, not TopologyEndpointReference wrappers.
+- Corrected Inspector regression fixture method binding, the malformed import, positional/active-document test injection, project-scoped PT/CVT shunt undo/redo expectations, and Qt selection-outline test fixtures. Added the missing optional-positive Generator parameter validator used by the Generator update path.
+- CI code head: 768157e6cd6b8b39df2a3a27630aaf890bd4aa27. Startup workflow: source integrity/syntax passed; actual Qt application startup passed; runtime engineering smoke passed; startup tests 3 passed; relevant regression group 50 passed; full suite 2,063 passed, 88 failed, 32 skipped (1 warning). Solver/provider contract workflow passed compileall and 50 focused tests.
+- Baseline comparison on main 76539da18a5ad4098e88ebd2893e50825fe2e279: 1,934 passed, 95 failed, 32 skipped. Exact failed-node comparison found no PR-only failing tests; seven failures present on main are absent on this PR head. The 88 remaining failures are inherited baseline failures and remain unresolved.
+- GUI status: headless Qt application startup verified; no manual interactive GUI journey, splitter drag/restore, project save-close-reopen or live SLD editing acceptance performed. PR remains Draft; no merge or issue closure.
+
+
+[2026-12-11] Compact SLD Workbench constraints and final regression evidence
+- SLD Tool Shelf minimum width is 132 px so its search control remains usable; Explorer minimum width is 160 px; Inspector minimum width is 180 px; Canvas minimum drawing size remains 520×360 px. These are presentation constraints and do not alter Core engineering state.
+- Expanded the SLD layout regression to 1024×768, 1280×800 and 1920×1080 and added the SLD editor layout and Tool Shelf search suites to the CI relevant-regression command.
+- Verified code head 56bbb388bf317df863b1e09ef94e15cb776f3a96: source integrity/syntax passed; actual Qt application startup passed; runtime engineering smoke passed; startup lifecycle 3 passed; relevant regression suite 54 passed; DraftNetwork-to-Core commit boundary passed; solver/provider contract suite passed (50 tests).
+- Full suite command `python -m pytest -q`: 2,063 passed, 88 failed, 32 skipped, 1 warning. Main baseline: 1,934 passed, 95 failed, 32 skipped. Exact failed-node comparison found zero PR-only failures and seven baseline failures no longer present on this PR head. Startup workflow remains red because the 88 inherited baseline failures remain.
+- No manual interactive GUI acceptance was performed. Splitter dragging, user preference restoration, project save-close-reopen and the complete engineer journey remain open. PR remains Draft; no merge or issue closure.
+
+
+======================================================================
+
+[2026-12-11] SLD workbench — preserve engineer-adjusted splitter dimensions
+
+- Added transient per-region size memory for the Tool Shelf, Explorer, outer
+  Inspector column, contextual Tool Settings, Inspector content and optional
+  Overlay. Captures the last non-collapsed dimensions before a panel is hidden
+  or the SLD presentation is maximized.
+- Visibility restoration now prefers an explicitly changed workspace-definition
+  size, then the last engineer-adjusted visible size, then the established
+  region default. Unaffected regions retain their live splitter dimensions.
+- Applied to the existing four-region SLD workbench splitters; no project data,
+  Core topology, Application command or electrical model state is changed.
+- Code-only correction committed on PR #1696 branch. No tests, CI, workflow
+  edits, Qt runtime or interactive GUI acceptance performed.
+
+======================================================================
+
+[2026-12-11] Inspector association lifecycle — primary source equipment projection
+
+- Extended MeasurementChannelChanged targeting so a selected primary source
+  equipment is refreshed when a channel referenced by its protection
+  measurement binding changes; instrument and relay selection matching remain
+  supported.
+- Removed the CT/PT/CVT-only gate from protection-measurement binding
+  projection. Any selected primary equipment referenced by source_equipment_id
+  now receives the canonical binding, instrument/channel identity, terminal
+  reference, measurement semantics and integrity diagnostic.
+- Kept measurement-channel inventory itself scoped to CT/PT/CVT instruments;
+  primary equipment receives association records, not a duplicated channel
+  registry or editable channel owner.
+- Relay projection retains relay-specific function validation and reports
+  missing channel/function registries as explicit integrity diagnostics.
+- Projection remains read-only and Application-backed. No Core electrical
+  truth, topology, command semantics or project persistence was changed.
+- Code-only implementation committed to PR #1696 branch. No tests, CI,
+  workflow changes or runtime verification performed.
+
+======================================================================
+
+======================================================================
+
+[2026-12-11] Inspector terminal-scoped protection measurement associations
+
+- Equipment-terminal selection now projects protection measurement bindings only
+  when the binding's canonical source endpoint exactly matches the selected
+  terminal's equipment ID, equipment type and terminal role.
+- The terminal Inspector exposes the matching binding identities and channel /
+  instrument / relay-input semantics, plus integrity diagnostics for invalid
+  channel associations. Bindings for other terminals on the same equipment
+  are deliberately excluded.
+- The projection remains read-only and uses the Application association
+  read models; no terminal identity, Core topology or binding ownership is
+  duplicated or mutated.
+- Code-only implementation. No tests, CI, workflow changes, runtime
+  verification or GUI acceptance performed.
+
+======================================================================
+
+======================================================================
+
+[2026-12-11] Inspector authoritative terminal connectivity projection
+
+- Terminal Inspector status now uses the Application ElementReadModel's
+  terminal_connectivity records, rather than inferring connected state from
+  the presence of a terminal endpoint identifier alone.
+- Projects the connected endpoint identities for the selected terminal role,
+  distinguishes connected, unconnected and unavailable connectivity data,
+  and presents that distinction in Inspector labels and attributes.
+- Tightened protection association matching to include canonical endpoint
+  equipment type in addition to equipment ID and terminal role.
+- Read-only projection only; no Core topology or connectivity mutation.
+- Code-only implementation. No tests, CI, workflow changes, runtime
+  verification or GUI acceptance performed.
+
+======================================================================
+
+
+======================================================================
+
+[2026-12-11] Inspector terminal connection identity and peer equipment projection
+
+- Resolved the selected equipment's plural Application read-model family to
+  its canonical Core endpoint equipment type before matching terminal and
+  protection-association references. This keeps the Inspector comparison
+  aligned with EndpointReference's singular equipment-family identity.
+- Extended the terminal Inspector projection over the authoritative
+  NetworkReadModel.simple_wires collection. Each matching relationship now
+  exposes its connection ID/kind, selected endpoint, opposite endpoint and
+  a resolved peer label.
+- Resolved peer terminal and Bus-attachment identities to their owning
+  equipment names and terminal role / attachment identity where available;
+  junction peers retain their canonical junction identity.
+- Added connected-equipment records keyed to the originating connection,
+  preserving one-to-many Bus attachment relationships and avoiding inference
+  from endpoint IDs alone.
+- Read-only Application projection. No Core connectivity mutation,
+  persistence changes, tests, CI, workflow edits or runtime/GUI verification.
+
+
+======================================================================
+
+[2026-12-11] Inspector connection relationship integrity and stale peer diagnostics
+
+- Validated each Simple Wire peer against the same authoritative
+  NetworkReadModel snapshot used for the selected terminal projection.
+- Terminal peers now require a live equipment identity, matching canonical
+  equipment family and exactly one matching terminal role in the peer
+  equipment's terminal inventory. Missing equipment, missing/ambiguous
+  terminal roles and equipment-family mismatches remain visible as explicit
+  relationship integrity states rather than being silently omitted.
+- Bus peers require a live Bus owner and a non-empty attachment identity;
+  junction peers retain and validate their junction identity. Unsupported or
+  incomplete endpoint shapes are surfaced as unresolved relationship states.
+- Preserved connection ID, connection kind and both endpoint references for
+  invalid relationships. Connected-equipment inventory contains only resolved
+  peers and retains the originating connection identity.
+- Added per-connection integrity diagnostics to Inspector attributes and labels.
+  Existing SimpleWireConnectionCreated/Removed and network refresh events
+  re-project the selected terminal from the current Application snapshot, so
+  removed links disappear and stale peer identities are reported.
+- Read-only UI projection; no Core/Application topology mutation or persistence
+  changes. No tests, CI, workflow edits, runtime or GUI verification performed.
+
+
+======================================================================
+
+[2026-12-11] Inspector canonical Bus attachment integrity
+
+- Tightened the terminal Inspector's Simple Wire peer validation for Bus
+  endpoints to use Core's canonical attachment identity contract
+  (non-negative decimal `attachment-N`, without leading-zero aliases).
+- A live Bus with a malformed attachment reference is now retained in the
+  connection relationship inventory with an explicit
+  `invalid_bus_attachment` integrity diagnostic, rather than being marked
+  valid merely because the value is non-empty.
+- Reused the existing Core identity helper; no duplicate attachment parser,
+  topology mutation, persistence change or alternate Bus identity was added.
+- Code-only implementation. No tests, CI, workflow edits, runtime or GUI
+  verification performed.
+
+
+======================================================================
+
+[2026-12-11] Inspector topology endpoint kind integrity
+
+- Validated the topology discriminator against the nested canonical
+  EndpointReference kind for terminal and Bus peers in each Simple Wire
+  relationship.
+- A topology endpoint declared as terminal/Bus but carrying a different or
+  missing nested reference kind is retained with the explicit
+  `endpoint_kind_mismatch` integrity diagnostic and is not projected as
+  connected equipment.
+- Preserved existing peer-owner, terminal-role, Bus attachment and junction
+  validation paths. No Core topology or persistence mutation was introduced.
+- Code-only implementation. No tests, CI, workflow edits, runtime or GUI
+  verification performed.
+
+[2026-12-11] Inspector selected topology endpoint kind integrity
+- Validate the selected terminal endpoint's nested canonical kind against its outer terminal topology discriminator before accepting the connection relationship.
+- Preserve malformed selected-side relationships in the Inspector connection reference with a dedicated selected_endpoint_kind_mismatch diagnostic; do not resolve the peer as connected equipment.
+- Keep the existing peer-side endpoint kind, equipment, terminal-role, Bus attachment and junction integrity checks intact.
+
+[2026-12-11] Inspector connection identity integrity
+- Materialize the authoritative Simple Wire read-model snapshot once for the selected terminal projection and count canonical connection identities across that snapshot.
+- Preserve selected-terminal connection references with explicit missing_connection_identity or duplicate_connection_identity diagnostics when an identity is blank or reused.
+- Exclude connections with missing or ambiguous identities from resolved connected_equipment so the Inspector cannot present an ambiguous relationship as authoritative.
+
+[2026-12-11] Inspector selected terminal equipment-type integrity
+- Match the selected topology terminal by its equipment identity and terminal role before validating the nested canonical equipment type, so a stale or mismatched equipment-type discriminator remains visible as a diagnostic instead of disappearing from the Inspector.
+- Emit selected_endpoint_equipment_type_mismatch when the selected endpoint's nested equipment type does not match the selected equipment's canonical type.
+- Keep malformed selected endpoint relationships out of resolved connected_equipment while retaining their connection reference and diagnostic.
+
+[2026-12-11] Inspector peer terminal identity integrity
+- Require the uniquely resolved peer terminal inventory entry to carry a non-empty canonical terminal_id before projecting it as connected equipment.
+- Preserve the connection reference with missing_peer_terminal_identity when the peer role exists but its terminal identity is absent; do not publish an incomplete peer in connected_equipment.
+- Keep equipment-family, terminal-role uniqueness, connection identity and endpoint-kind diagnostics intact. Code-only correction; no tests, CI, workflows, runtime or GUI verification performed.
