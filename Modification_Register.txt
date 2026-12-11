@@ -16619,3 +16619,15 @@ Date: 2026-12-11
   added regressions for structured diagnostic preservation and unexpected-error
   wrapping. Tests NOT executed; Qt runtime, interactive GUI acceptance and CI
   remain pending.
+
+
+[2026-12-11] SLD contextual Inspector — atomic batch rollback and full equipment coverage
+- Batch handler now allows every canonical model.update_* command exposed by
+  EngineeringUpdatePreparer, including CT, PT and CVT updates; no supported
+  instrumentation update family is excluded from a mixed equipment batch.
+- Added a CommandManager-level regression in which the first child mutates
+  transaction-owned state and the second child rejects with structured
+  validation identity; the assertion requires rollback of the first mutation
+  and unchanged diagnostic identity at the caller.
+- Added explicit CT/PT/CVT batch acceptance coverage.
+- Tests NOT executed; Qt runtime, interactive GUI acceptance and CI remain pending.
