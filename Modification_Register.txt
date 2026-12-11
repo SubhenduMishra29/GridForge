@@ -16324,3 +16324,25 @@ SLD-19 — PT/CVT fuse and protective-earth trace integration
 - Actual carrier endpoints matching fuse input/output are labelled FUSE IN / FUSE OUT in the schematic. OPEN fuse is explicitly identified as an intentional accessory interruption, not a broken conductor. Missing, invalid, unknown or removed fuse data fails closed.
 - Protective-earth bond is traced as a separate branch from the secondary earth point to PE; it is not mixed into the measurement return route. EARTH_LINK identity, points, conductive pair and state are validated, with open PE separately reported.
 - Read-only; no topology mutation. Static fetch-back only; tests/live GUI not run.
+
+======================================================================
+
+GridForge V2 — PT/CVT secondary structural diagnostic projection
+Date: 2026-12-11
+
+- Schematic headline and route color now derive from both A/B physical terminal
+  traces and authoritative fuse/earth accessory records, not the circuit's
+  manually selected IN_SERVICE/ISOLATED value alone.
+- Headline classifications: INVALID_ACCESSORY, BROKEN_CONDUCTOR,
+  INCOMPLETE_ROUTE, MISSING_PE, OPEN_FUSE, ISOLATED, HEALTHY and UNKNOWN.
+  Simultaneous findings are retained in the diagnostic detail; precedence is
+  used only to choose the headline classification.
+- HEALTHY requires IN_SERVICE, CLOSED fuse and earth links, and zero route
+  discrepancies for both legs. An OPEN fuse remains an intentional accessory
+  interruption, distinct from a broken conductor. This is structural lifecycle
+  validation, not live continuity or current-flow measurement.
+- Corrected fused-leg assignment before schematic carrier rendering and
+  removed duplicated trace-discrepancy lines.
+- Verification: source and registers fetched back; static source checks only.
+  Tests, Qt runtime, visual acceptance and CI have NOT been executed.
+  PR #1696 remains Draft; no issue closed.
