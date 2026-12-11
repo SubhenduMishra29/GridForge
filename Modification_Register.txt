@@ -16225,3 +16225,25 @@ Date: 2026-12-11
   Draft.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — Live PT/CVT secondary route continuity pre-check
+Date: 2026-12-11
+
+- Inspector now evaluates each A/B carrier sequence against active registered
+  carrier terminal paths, exact instrument secondary source terminal,
+  selected destination terminal point and exact shared terminal identity
+  between adjacent carriers.
+- Inline diagnostics identify missing/inactive carriers, incomplete paths,
+  source/destination mismatch, disconnected transitions and ambiguous
+  transitions.
+- Circuit save rejects routes with continuity diagnostics before dispatching
+  the Application add/update operation.
+- This is a UI pre-check only; Core/Application remains authoritative for
+  inventory and accessory/fuse/earth invariants.
+- Verification: source and registers fetched back. No Qt regression added;
+  tests and live GUI acceptance not run. PR #1696 remains Draft.
+
+======================================================================
