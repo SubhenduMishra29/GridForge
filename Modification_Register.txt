@@ -15744,3 +15744,10 @@ GridForge V2 — Series insertion routing-mode snapshot integrity
 - Captured the persisted SLD routing mode with the insertion hit snapshot and normalized it at the immutable Application command boundary.
 - Reject insertion when the persisted routing mode changes between target capture and commit, even if bends and route ownership remain unchanged; prevents stale target commits from silently inheriting a different routing policy.
 - Added a regression test for routing-mode drift. Static source review only; tests, CI and Qt GUI acceptance have not been run.
+
+
+GridForge V2 — Series insertion conductor-to-terminal route split
+- Corrected SLD route partitioning so the insertion placement coordinate (equipment symbol centre) is not inserted as an intermediate conductor bend on either replacement wire.
+- The first route now terminates at the transformed input terminal anchor; the second starts at the transformed output terminal anchor. Original route vertices on each side of the selected segment remain ordered and are retained.
+- Added regression tests for multi-bend route partitioning, first/last segment boundaries, terminal endpoint identity, symbol-centre exclusion, and invalid segment index.
+- Static source/fetch-back review only. Tests, CI, and live Qt GUI acceptance have not been run.
