@@ -832,17 +832,25 @@ def test_pt_cvt_shunt_projection_is_atomic_and_binds_both_primary_leads(
 
 
 def test_pt_cvt_projection_rejects_incomplete_primary_lead_metadata_before_mutation():
-    from types import SimpleNamespace
-
-    from core.application.commands.insertion_commands import ATTACH_VOLTAGE_INSTRUMENT_SHUNT
+    from core.application.commands.insertion_commands import (
+        AttachVoltageInstrumentShuntCommand,
+        PrimaryConnectionArrangement,
+    )
     from core.application.results import ApplicationResult
     from core.application.transaction import Transaction
+    from core.model.endpoint_reference import EndpointReference
 
     application, document = _application()
-    command = SimpleNamespace(
-        command_type=ATTACH_VOLTAGE_INSTRUMENT_SHUNT,
-        correlation_id=None,
-        command_id=None,
+    command = AttachVoltageInstrumentShuntCommand(
+        equipment_type="potential_transformer",
+        equipment_id="PT-INCOMPLETE",
+        primary_endpoint_a=EndpointReference.bus("bus-1", "attachment-0"),
+        primary_endpoint_b=EndpointReference.bus("bus-2", "attachment-0"),
+        insertion_position=(50.0, 40.0),
+        creation_parameters={"primary_voltage_kv": 132.0, "secondary_voltage_v": 110.0},
+        primary_connection_arrangement=PrimaryConnectionArrangement.PHASE_TO_PHASE,
+        primary_conductor_role_a="A",
+        primary_conductor_role_b="B",
     )
     metadata = {
         "shunt_attachment": True,
