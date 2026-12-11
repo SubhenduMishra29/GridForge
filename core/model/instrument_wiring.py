@@ -718,6 +718,10 @@ class VoltageTransformerSecondaryCircuit:
                      "earth_accessory_id", "earth_secondary_terminal_point_id",
                      "earth_pe_terminal_point_id"):
             object.__setattr__(self, name, _required_text(getattr(self, name), name))
+        # Phase participates in circuit uniqueness and MeasurementChannel
+        # matching; normalize at the domain boundary so "a" and "A" cannot
+        # become distinct identities for the same physical phase.
+        object.__setattr__(self, "phase", self.phase.upper())
         if not isinstance(self.transformer_kind, VoltageTransformerKind):
             raise TypeError("transformer_kind must be a VoltageTransformerKind.")
         if not isinstance(self.state, VoltageTransformerSecondaryState):
