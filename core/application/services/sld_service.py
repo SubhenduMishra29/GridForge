@@ -3261,6 +3261,37 @@ class SLDService:
             raise TypeError("annotation_blocks must be a list of mappings")
         previous = [block.to_dict() for block in self.document.annotation_blocks]
         updated = [deepcopy(dict(item)) for item in payload]
+        previous_by_id = {item["block_id"]: item for item in previous}
+        updated_by_id = {item["block_id"]: item for item in updated}
+        # A collection replacement is still subject to the layer lock contract.
+        # Check both the old and destination layer whenever a block is added,
+        # removed, changed or reassigned; unchanged blocks on locked layers are
+        # allowed to remain in the replacement payload.
+        for block_id in set(previous_by_id) | set(updated_by_id):
+            old_block = previous_by_id.get(block_id)
+            new_block = updated_by_id.get(block_id)
+            normalized_new = None if new_block is None else {
+                **new_block,
+                "layer_id": new_block.get("layer_id", "default"),
+            }
+            if old_block is not None and (
+                normalized_new is None
+                or normalized_new != old_block
+            ):
+                self._require_unlocked_layer(
+                    old_block.get("layer_id", "default"),
+                    object_kind="SLD annotation block",
+                    object_id=block_id,
+                )
+            if normalized_new is not None and (
+                old_block is None
+                or normalized_new != old_block
+            ):
+                self._require_unlocked_layer(
+                    normalized_new["layer_id"],
+                    object_kind="SLD annotation block",
+                    object_id=block_id,
+                )
         if updated == previous:
             return ApplicationResult.success_result(
                 message="SLD annotation blocks are unchanged.",
