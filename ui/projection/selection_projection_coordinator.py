@@ -14,6 +14,7 @@ from core.application.events import (
     DraftChanged,
     ElementRemoved,
     ElementUpdated,
+    MeasurementChannelChanged,
     NetworkChanged,
     NetworkCommitted,
     ProjectClosed,
@@ -38,6 +39,7 @@ class SelectionProjectionCoordinator:
 
     event_types = (
         ElementUpdated,
+        MeasurementChannelChanged,
         ElementRemoved,
         NetworkChanged,
         NetworkCommitted,
@@ -104,6 +106,15 @@ class SelectionProjectionCoordinator:
             self.selection_manager.clear()
             self.clear_projection()
             return
+
+        # Measurement-channel configuration is an Application-owned read model.
+        # Refresh only when the changed channel belongs to the selected instrument;
+        # unrelated instrument edits must not churn the current Inspector target.
+        if isinstance(event, MeasurementChannelChanged):
+            source_id = str(event.payload.get("source_id") or "").strip()
+            selected_ids = {str(value) for value in self.selection_manager.get_selected_ids()}
+            if not source_id or source_id not in selected_ids:
+                return
 
         # Only configuration events targeting the selected relay may refresh
         # its Properties projection. Runtime cycle telemetry is not a config
