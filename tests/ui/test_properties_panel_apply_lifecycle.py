@@ -86,8 +86,12 @@ class _CheckControl:
         self.value = value
 
 
-def test_rejected_apply_retains_attempted_values_for_same_editable_target():
+def test_rejected_apply_retains_attempted_values_for_same_editable_target(monkeypatch):
+    import ui.panels.default_panels as default_panels
     from ui.projection.projection_state import EngineeringParameterState
+
+    monkeypatch.setattr(default_panels, "QLineEdit", _TextControl)
+    monkeypatch.setattr(default_panels, "QCheckBox", _CheckControl)
 
     target = object()
     text_control = _TextControl()
