@@ -16726,3 +16726,13 @@ Date: 2026-12-11
 - Diagnostics carry the owning layer and the affected node, connection or annotation identity, plus the originating SLD command type where available.
 - The subsequent SLD-layer correction consolidates the checks through the existing _require_unlocked_layer boundary, preserving the existing SLDService authority and transaction behavior.
 - Source committed as b9b6eb2dea2fec8d3bef8dd87f022208bbdbc7f8 and refined in ada275aa1961c5a626e39abe4f10c60736434d66. Current PR-head CI is running; local focused tests and GUI acceptance have not been executed in this environment.
+
+
+[2026-12-11] PR #1696 SLD/Application correction and verification cycle
+- Registered the existing sld.set_annotation_blocks command in SLDCommandHandlers; annotation replacement now accepts immutable tuple payloads emitted by Command envelopes and compares canonical annotation identity/values so unchanged annotations on locked layers are not misclassified as edits.
+- Consolidated locked-layer mutation checks through SLDService validation and stable SLD_LAYER_LOCKED / SLD_LAYER_NOT_FOUND findings with layer and object identity evidence. Add-node, add-connection, route, node, connection and annotation paths now fail closed through Application ValidationError rather than generic ValueError wrapping.
+- Corrected the CurrentTransformer insertion alias to EquipmentType.CURRENTTRANSFORMER and verified inserted terminal topology against canonical unwrapped EndpointReference values, not TopologyEndpointReference wrappers.
+- Corrected Inspector regression fixture method binding, the malformed import, positional/active-document test injection, project-scoped PT/CVT shunt undo/redo expectations, and Qt selection-outline test fixtures. Added the missing optional-positive Generator parameter validator used by the Generator update path.
+- CI code head: 768157e6cd6b8b39df2a3a27630aaf890bd4aa27. Startup workflow: source integrity/syntax passed; actual Qt application startup passed; runtime engineering smoke passed; startup tests 3 passed; relevant regression group 50 passed; full suite 2,063 passed, 88 failed, 32 skipped (1 warning). Solver/provider contract workflow passed compileall and 50 focused tests.
+- Baseline comparison on main 76539da18a5ad4098e88ebd2893e50825fe2e279: 1,934 passed, 95 failed, 32 skipped. Exact failed-node comparison found no PR-only failing tests; seven failures present on main are absent on this PR head. The 88 remaining failures are inherited baseline failures and remain unresolved.
+- GUI status: headless Qt application startup verified; no manual interactive GUI journey, splitter drag/restore, project save-close-reopen or live SLD editing acceptance performed. PR remains Draft; no merge or issue closure.
