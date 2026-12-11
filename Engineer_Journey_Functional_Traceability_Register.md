@@ -303,3 +303,21 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
   absent inventory clear stale schematic data.
 - Verification boundary: source fetched back. No Qt rendering regression,
   automated test execution or live GUI acceptance performed.
+
+
+### SLD-19 follow-up — Selectable PT/CVT secondary schematic inspection
+
+- Carrier symbols and fuse/earth accessory symbols in the PT/CVT secondary
+  schematic are now selectable by mouse. Selection is visualized with an
+  outline and updates a dedicated read-only detail area below the schematic.
+- Carrier inspection resolves the actual Core cable-core or panel-wire
+  record, lifecycle, conductor role, ordered terminal path, equipment/role/
+  terminal-point identities and associated physical connection-hop records.
+- Accessory inspection resolves its kind/state, terminal-block tag/panel/
+  location, declared terminal points, declared conductive pairs and active
+  conductive pairs. No inferred electrical continuity is presented.
+- Selection is cleared when the schematic is rebound to another circuit or
+  inventory snapshot. The interaction is inspection-only; mutations remain
+  in the controlled Application lifecycle.
+- Verification boundary: source fetched back. No Qt mouse-event regression,
+  automated test execution or live GUI acceptance performed.
