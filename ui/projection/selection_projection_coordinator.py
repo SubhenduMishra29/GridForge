@@ -734,13 +734,24 @@ class SelectionProjectionCoordinator:
             "connectivity_reference_status": connectivity_reference_status,
         }
 
-        # Resolve the selected terminal against the canonical Application
-        # Simple Wire read model. Endpoint IDs alone are insufficient for an
-        # Inspector relationship: retain each connection identity and resolve
-        # the opposite topology endpoint to its owning equipment/terminal.
+        # Resolve each canonical Simple Wire relationship and validate its
+        # peer against the same NetworkReadModel snapshot. A wire reference is
+        # retained even when its peer is stale so the Inspector can explain the
+        # broken relationship instead of silently hiding it.
         element_by_id = {
             str(getattr(item, "object_id", "")): item
             for item in getattr(network, "elements", ())
+        }
+        canonical_types_by_read_model = {
+            "buses": "bus", "grids": "grid", "generators": "generator",
+            "synchronous_machines": "synchronous_machine", "loads": "load",
+            "motors": "motor", "shunts": "shunt", "capacitors": "capacitor",
+            "reactors": "reactor", "solar": "solar", "batteries": "battery",
+            "current_transformers": "current_transformer",
+            "potential_transformers": "potential_transformer",
+            "capacitive_voltage_transformers": "cvt", "lines": "line",
+            "cables": "cable", "transformers": "transformer", "breakers": "breaker",
+            "switches": "switch", "disconnectors": "disconnector", "fuses": "fuse",
         }
         connection_references = []
         connected_equipment = []
@@ -750,11 +761,11 @@ class SelectionProjectionCoordinator:
                 getattr(wire, "endpoint_b", {}),
             )
             decoded = []
-            for endpoint in endpoints:
-                if not isinstance(endpoint, Mapping):
+            for topology_endpoint in endpoints:
+                if not isinstance(topology_endpoint, Mapping):
                     decoded.append(None)
                     continue
-                nested = endpoint.get("endpoint", endpoint)
+                nested = topology_endpoint.get("endpoint", topology_endpoint)
                 decoded.append(nested if isinstance(nested, Mapping) else None)
             selected_index = None
             for index, (topology, endpoint) in enumerate(zip(endpoints, decoded)):
@@ -770,65 +781,134 @@ class SelectionProjectionCoordinator:
                     break
             if selected_index is None:
                 continue
+
             peer_index = 1 - selected_index
             peer_topology = endpoints[peer_index]
             peer_endpoint = decoded[peer_index]
             peer_label = "Unresolved topology endpoint"
             peer_equipment = None
-            if isinstance(peer_topology, Mapping) and isinstance(peer_endpoint, Mapping):
-                peer_kind = str(peer_topology.get("kind", ""))
-                peer_id = str(peer_endpoint.get("object_id", "") or "")
-                if peer_kind == "terminal":
-                    peer_owner = element_by_id.get(peer_id)
-                    if peer_owner is not None:
-                        peer_name = getattr(peer_owner, "labels", {}).get("name") or peer_id
-                        peer_role = str(peer_endpoint.get("terminal_role", ""))
-                        peer_type = str(getattr(peer_owner, "element_type", ""))
-                        peer_label = f"{peer_name} · {peer_type} · {peer_role}"
+            integrity_status = "unresolved_peer_endpoint"
+            peer_kind = (
+                str(peer_topology.get("kind", ""))
+                if isinstance(peer_topology, Mapping) else ""
+            )
+            peer_id = (
+                str(peer_endpoint.get("object_id", "") or "")
+                if isinstance(peer_endpoint, Mapping) else ""
+            )
+
+            if peer_kind == "terminal" and isinstance(peer_endpoint, Mapping):
+                peer_owner = element_by_id.get(peer_id)
+                peer_role = str(peer_endpoint.get("terminal_role", "")).strip()
+                expected_peer_type = str(
+                    peer_endpoint.get("equipment_type", "")
+                ).strip().lower()
+                if peer_owner is None:
+                    integrity_status = "missing_peer_equipment"
+                    peer_label = f"Missing equipment · {peer_id} · {peer_role or 'terminal'}"
+                else:
+                    peer_read_type = str(
+                        getattr(peer_owner, "element_type", "")
+                    ).strip().lower()
+                    peer_type = canonical_types_by_read_model.get(
+                        peer_read_type, peer_read_type
+                    )
+                    peer_attributes = getattr(peer_owner, "attributes", {})
+                    peer_inventory = (
+                        peer_attributes.get("terminal_inventory", ())
+                        if isinstance(peer_attributes, Mapping) else ()
+                    )
+                    peer_terminals = tuple(
+                        item for item in peer_inventory
+                        if isinstance(item, Mapping)
+                        and str(item.get("terminal_role", "")).strip() == peer_role
+                    )
+                    peer_name = (
+                        getattr(peer_owner, "labels", {}).get("name") or peer_id
+                    )
+                    peer_label = f"{peer_name} · {peer_type} · {peer_role or 'terminal'}"
+                    if peer_type != expected_peer_type:
+                        integrity_status = "peer_equipment_type_mismatch"
+                    elif not peer_role or not peer_terminals:
+                        integrity_status = "missing_peer_terminal"
+                    elif len(peer_terminals) != 1:
+                        integrity_status = "ambiguous_peer_terminal"
+                    else:
+                        integrity_status = "valid"
                         peer_equipment = {
                             "equipment_id": peer_id,
-                            "equipment_type": str(peer_endpoint.get("equipment_type", "")),
+                            "equipment_type": peer_type,
                             "equipment_name": str(peer_name),
                             "terminal_role": peer_role,
+                            "terminal_id": str(peer_terminals[0].get("terminal_id", "")),
                         }
-                    else:
-                        peer_label = (
-                            f"{peer_id} · {peer_endpoint.get('terminal_role', 'Terminal')}"
-                        )
-                elif peer_kind == "bus":
-                    peer_owner = element_by_id.get(peer_id)
-                    peer_name = (
-                        getattr(peer_owner, "labels", {}).get("name")
-                        if peer_owner is not None else None
-                    ) or peer_id
-                    peer_label = (
-                        f"{peer_name} · attachment "
-                        f"{peer_endpoint.get('attachment_id', '')}"
+            elif peer_kind == "bus" and isinstance(peer_endpoint, Mapping):
+                peer_owner = element_by_id.get(peer_id)
+                attachment_id = peer_endpoint.get("attachment_id")
+                if peer_owner is None:
+                    integrity_status = "missing_peer_bus"
+                    peer_label = f"Missing Bus · {peer_id}"
+                else:
+                    peer_read_type = str(
+                        getattr(peer_owner, "element_type", "")
+                    ).strip().lower()
+                    peer_type = canonical_types_by_read_model.get(
+                        peer_read_type, peer_read_type
                     )
-                    peer_equipment = {
-                        "equipment_id": peer_id,
-                        "equipment_type": "bus",
-                        "equipment_name": str(peer_name),
-                        "attachment_id": peer_endpoint.get("attachment_id"),
-                    }
-                elif peer_kind == "junction":
-                    peer_label = f"Junction · {peer_endpoint.get('junction_id', '')}"
+                    peer_name = (
+                        getattr(peer_owner, "labels", {}).get("name") or peer_id
+                    )
+                    peer_label = f"{peer_name} · attachment {attachment_id or 'unknown'}"
+                    if peer_type != "bus":
+                        integrity_status = "peer_equipment_type_mismatch"
+                    elif not isinstance(attachment_id, str) or not attachment_id.strip():
+                        integrity_status = "missing_bus_attachment"
+                    else:
+                        integrity_status = "valid"
+                        peer_equipment = {
+                            "equipment_id": peer_id,
+                            "equipment_type": "bus",
+                            "equipment_name": str(peer_name),
+                            "attachment_id": attachment_id,
+                        }
+            elif peer_kind == "junction" and isinstance(peer_endpoint, Mapping):
+                junction_id = str(peer_endpoint.get("junction_id", "") or "")
+                peer_label = f"Junction · {junction_id or 'unidentified'}"
+                integrity_status = "valid" if junction_id else "missing_junction_identity"
+            elif peer_kind:
+                integrity_status = "unsupported_peer_kind"
+                peer_label = f"Unsupported endpoint · {peer_kind}"
+
+            connection_id = str(getattr(wire, "connection_id", "") or "")
             reference = {
-                "connection_id": str(getattr(wire, "connection_id", "")),
+                "connection_id": connection_id,
                 "connection_kind": str(getattr(wire, "kind", "SIMPLE_WIRE")),
                 "selected_endpoint": dict(endpoints[selected_index]),
-                "peer_endpoint": dict(peer_topology) if isinstance(peer_topology, Mapping) else {},
+                "peer_endpoint": (
+                    dict(peer_topology) if isinstance(peer_topology, Mapping) else {}
+                ),
                 "peer_label": peer_label,
+                "integrity_status": integrity_status,
+                "integrity_diagnostic": (
+                    "" if integrity_status == "valid"
+                    else f"Connection '{connection_id}' has {integrity_status.replace('_', ' ')}."
+                ),
             }
             connection_references.append(reference)
             if peer_equipment is not None:
                 connected_equipment.append({
                     **peer_equipment,
-                    "connection_id": reference["connection_id"],
+                    "connection_id": connection_id,
                     "connection_kind": reference["connection_kind"],
+                    "integrity_status": integrity_status,
                 })
         terminal_attributes["connection_references"] = tuple(connection_references)
         terminal_attributes["connected_equipment"] = tuple(connected_equipment)
+        terminal_attributes["connection_diagnostics"] = tuple(
+            item["integrity_diagnostic"]
+            for item in connection_references
+            if item["integrity_diagnostic"]
+        )
         for field in ("phase", "phase_id", "conductor", "conductor_id"):
             if field in terminal:
                 terminal_attributes[field] = terminal[field]
