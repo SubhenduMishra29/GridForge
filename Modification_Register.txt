@@ -16561,3 +16561,15 @@ Date: 2026-12-11
 - Added focused regression for stable ValidationError code/category display.
 - Tests NOT executed. No Qt runtime, GUI acceptance or CI performed.
   PR #1696 remains Draft; no issue closed.
+
+
+[2026-12-11] SLD contextual Inspector — rejected Apply retry-value preservation
+- Rejected Application commands and unsuccessful command results now rebuild
+  the Inspector from the authoritative current projection, then restore the
+  attempted values only if the submitted projection remains the active target.
+- Restoration is limited to inspectable, editable, non-derived parameters;
+  committed Core/Application state is not changed and values never cross a
+  selection transition. The restored values remain uncommitted retry input.
+- Added regressions for editable text/boolean restoration, derived-field
+  exclusion and selection-change isolation. Tests NOT executed; Qt runtime,
+  interactive GUI acceptance and CI remain pending.
