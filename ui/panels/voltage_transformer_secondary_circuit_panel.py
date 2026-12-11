@@ -326,6 +326,7 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         self._refresh()
 
     def _new_record(self) -> None:
+        self._schematic.set_circuit({}, self._inventory, self._target_kind or "PT")
         self._editing_id = None
         self._selector.setCurrentIndex(0)
         self._circuit_id.clear()
