@@ -362,6 +362,7 @@ def test_selection_projection_scopes_protection_bindings_to_exact_equipment_term
         labels={"name": "Feeder CT"},
         connectivity_refs=(),
         attributes={
+            "canonical_equipment_type": "ct",
             "terminal_inventory": (
                 {"terminal_id": "ct-s1", "terminal_role": "S1", "endpoint_id": "junction-1"},
                 {"terminal_id": "ct-s2", "terminal_role": "S2", "endpoint_id": "junction-2"},
@@ -442,6 +443,7 @@ def test_selection_projection_resolves_terminal_peer_equipment_from_simple_wire_
         object_id="bus-1", element_type="BUSES", labels={"name": "Bus 1"},
         connectivity_refs=("terminal-a",),
         attributes={
+            "canonical_equipment_type": "bus",
             "terminal_inventory": ({
                 "terminal_id": "terminal-a", "terminal_role": "A",
                 "endpoint_id": "endpoint-bus-2",
@@ -500,6 +502,7 @@ def test_selection_projection_does_not_infer_unconnected_from_missing_terminal_c
         object_id="bus-1", element_type="BUSES", labels={"name": "Bus 1"},
         connectivity_refs=(),
         attributes={
+            "canonical_equipment_type": "bus",
             "terminal_inventory": ({
                 "terminal_id": "terminal-a", "terminal_role": "A",
                 "endpoint_id": "junction-1",
