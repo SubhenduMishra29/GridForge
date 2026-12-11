@@ -455,3 +455,9 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - Annotation-block collection replacement now enforces layer locks by stable block ID. Add, remove, content edit and layer reassignment require the affected source/destination layers to be unlocked.
 - Unchanged blocks on locked layers can remain in a replacement payload, permitting edits to unrelated unlocked-layer annotations.
 - Regression authored for locked-layer update/removal rejection and no-mutation/history invariants; not executed. Runtime/GUI acceptance and CI remain pending.
+
+
+### SLD-LAYER-VISIBILITY — Hidden-layer selection lifecycle
+- Renderer reconciliation now clears canonical transient selection for committed equipment, committed connections and draft wires when their owning layer is hidden. Selection clearing is domain-aware for draft connections and preserves unrelated selections.
+- Hidden-layer content remains in the SLD document and projection; visibility changes do not delete equipment, topology, or presentation records.
+- Added a Qt-offscreen regression for a selected committed node becoming hidden. Authored, not executed; GUI and runtime acceptance remain pending.
