@@ -419,3 +419,11 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - Route detail is now a read-only projection of carrier paths, physical-hop records and accessory references. The UI does not infer whether the circuit is electrically valid.
 - Added six Core diagnostic regressions and four Inspector read-model regressions. Existing PT/CVT schematic interaction suite now contains 16 test functions.
 - Status: implementation and regression source fetched back; all tests remain unexecuted. No Qt runtime, visual acceptance or CI run. Project/revision-level unified diagnostics beyond the instrumentation read-model scope remain open.
+
+
+### INST-PTCVT — Core diagnostic read model and UI projection boundary
+
+- Core now emits structured PT/CVT diagnostics for physical-hop completeness/ambiguity/lifecycle, fuse-open state, PE-open state and circuit isolation. Application read models carry these findings with project ID and activation generation.
+- InstrumentationWiringService rejects mutation candidates with ERROR-level physical-hop or PE findings. Existing inventory construction continues to own carrier path, fuse bridging, accessory identity and service-state invariants.
+- PT/CVT schematic renders source carrier paths, hop records and accessory references without independently classifying validity. The Inspector status and navigation targets come from Core diagnostics.
+- Added six Core diagnostic regressions and four Inspector projection regressions. Authored, not executed.
