@@ -121,3 +121,15 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - Added parameterized contract matrix tests, canonical creation-command dispatch tests for all supported series equipment families, and an explicit CT secondary isolation assertion.
 - Existing Application service already owns atomic replacement of one Simple Wire with two leads, canonical terminal connection commands, Core validation, and insertion result metadata for SLD reconciliation. Existing-equipment drag path reuses Core identity and rejects equipment already connected.
 - Status: tests authored and fetched back; not executed. UI runtime/visual acceptance, end-to-end insertion on real Bus-Breaker-Bus and Bus-Transformer-Bus projects remain pending.
+### SLD-19 follow-up — PT/CVT shunt interaction lifecycle
+
+- Added a Qt-tool regression for the complete PT shunt authoring gesture:
+  place the instrument symbol, select the first explicit canonical endpoint,
+  select a second distinct endpoint, and commit exactly one
+  AttachVoltageInstrumentShuntCommand. The test asserts endpoint identity,
+  phase/conductor mapping, placement, active layer, selection handoff and
+  interaction-state cleanup. It exercises the UI gesture boundary only; the
+  Application/Core transaction and rendered SLD companion still require
+  executed integration and live GUI acceptance.
+- Status: test source committed and fetched back; not executed. No CI or live
+  Qt acceptance. PR #1696 remains Draft.
