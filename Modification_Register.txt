@@ -16460,7 +16460,7 @@ Date: 2026-12-11
 - PT/CVT Inspector reloads the previous authoritative inventory only when
   lifecycle state and rollback identity match. Incomplete rollback or
   generation mismatch clears the target and disables inspection.
-- Added four failure/rollback regressions.
+- Added four Inspector regressions and three Application transition-coordinator regressions.
 - Tests NOT executed. No CI, Qt runtime or visual acceptance performed.
   PR #1696 remains Draft; no issue closed.
 
