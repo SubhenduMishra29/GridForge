@@ -572,7 +572,6 @@ def test_application_insertion_rolls_back_core_and_sld_when_second_projection_wi
     from core.application.commands.simple_wire_commands import CreateSimpleWireConnectionCommand
     from core.model import EndpointReference
     from ui.equipment.symbol.symbol_base import SymbolBase
-    from ui.sld.sld_model import SLDEndpoint
 
     application, document = _application()
     network = application.project_lifecycle.network
