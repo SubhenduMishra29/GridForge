@@ -15738,3 +15738,9 @@ Date: 2026-12-10
 - No issue closed.
 
 ======================================================================
+
+
+GridForge V2 — Series insertion routing-mode snapshot integrity
+- Captured the persisted SLD routing mode with the insertion hit snapshot and normalized it at the immutable Application command boundary.
+- Reject insertion when the persisted routing mode changes between target capture and commit, even if bends and route ownership remain unchanged; prevents stale target commits from silently inheriting a different routing policy.
+- Added a regression test for routing-mode drift. Static source review only; tests, CI and Qt GUI acceptance have not been run.
