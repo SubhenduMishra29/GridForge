@@ -16288,3 +16288,24 @@ Date: 2026-12-11
   automated tests and live GUI acceptance not run. PR #1696 remains Draft.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — Selectable PT/CVT secondary schematic inspection
+Date: 2026-12-11
+
+- Added mouse selection for physical carrier and fuse/earth accessory
+  symbols in the PT/CVT schematic, with selected-symbol highlighting.
+- Added a read-only detail area showing carrier lifecycle/role, ordered
+  terminal path, equipment/terminal/terminal-point identities and associated
+  physical connection hops.
+- Accessory details include kind/state, terminal-block identity/location,
+  terminal points, declared conductive pairs and active conductive pairs.
+- Selection is cleared on circuit/inventory rebind. No topology mutation is
+  performed by the schematic.
+- Verification: source and registers fetched back. No Qt mouse-event test,
+  automated test execution or live GUI acceptance performed. PR #1696
+  remains Draft.
+
+======================================================================
