@@ -43,7 +43,8 @@ def test_terminal_mutation_is_compensated_when_topology_invalidation_fails(
 ):
     previous_endpoint = object()
     target_endpoint = object()
-    terminal = _Terminal(previous_endpoint)
+    original_endpoint = previous_endpoint if operation == "disconnect" else None
+    terminal = _Terminal(original_endpoint)
     network = _Network()
     context = SimpleNamespace(network=network)
     terminal_ref = _Reference("equipment:terminal")
@@ -78,7 +79,7 @@ def test_terminal_mutation_is_compensated_when_topology_invalidation_fails(
     # The inverse exists even though invalidation raised after attach/detach.
     assert transaction.undo_count == 1
     transaction.rollback()
-    assert terminal.endpoint is previous_endpoint
+    assert terminal.endpoint is original_endpoint
     assert transaction.rolled_back
 
 
