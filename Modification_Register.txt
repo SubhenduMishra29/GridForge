@@ -15902,3 +15902,17 @@ Date: 2026-12-11
   refresh(ElementUpdated(...)) boundary after updating the authoritative
   read model. This avoids asserting a nonexistent event subscription.
 - Corrected test fetched back; still not executed.
+
+
+GridForge V2 — Contextual Inspector Apply-action guard
+Date: 2026-12-11
+
+- Corrected PropertiesPanelWidget Apply / Commit enablement so an editable
+  catalogue parameter that is unavailable in the committed Application read
+  model cannot enable an action that has no applicable value to submit.
+- Derived and read-only parameters are excluded from the action eligibility
+  check; at least one inspectable, editable, non-derived parameter is required.
+- Added focused regression coverage for unavailable, derived, read-only and
+  genuinely editable parameter combinations.
+- Static implementation and fetch-back only; tests, Qt GUI and CI not run.
+
