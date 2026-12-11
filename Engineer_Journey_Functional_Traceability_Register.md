@@ -178,3 +178,21 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - Extended the Application/Core/SLD CVT shunt lifecycle regression to assert X1/X2 remain unattached while H1/H2 are attached through the two primary shunt leads.
 - This establishes the domain boundary: primary shunt attachments are electrical topology; secondary X1/X2 are measurement interfaces provisioned as a logical channel. It does not yet cover a complete physical secondary wiring circuit, instrumentation inventory, acquisition, or live sample validation.
 - Verification boundary: source/test files fetched back from GitHub. Tests not executed; no CI or live GUI acceptance.
+
+
+
+### SLD-19 follow-up — Canonical PT/CVT secondary circuit phase identity
+
+- Audited the existing physical instrumentation wiring model, Application
+  inventory validation, MeasurementChannel binding, and PT/CVT circuit editor.
+  The branch already contains a typed physical secondary-circuit aggregate,
+  carrier routes, terminal blocks/points, fuse and earth accessories,
+  persistence, Application mutation, and channel-to-circuit validation.
+- Corrected the remaining phase identity inconsistency: a circuit phase is now
+  normalized to uppercase at the Core domain boundary. This prevents lowercase
+  and uppercase spellings of the same phase from being treated as distinct
+  inventory identities while MeasurementChannel matching is case-insensitive.
+- Added focused domain regressions for lowercase/whitespace normalization and
+  blank phase rejection.
+- Verification boundary: implementation and test source fetched back from
+  GitHub. Tests not executed; no CI or live Qt acceptance.
