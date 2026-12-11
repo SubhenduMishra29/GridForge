@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from core.application.events import InstrumentationWiringChanged
+from core.application.events import InstrumentationWiringChanged, ProjectClosed, ProjectLoaded
 from core.model.instrument_wiring import (
     VoltageTransformerKind,
     VoltageTransformerSecondaryCircuit,
@@ -797,19 +797,73 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
             getattr(application, "update_instrumentation_wiring_record", None)
         ):
             raise TypeError("Application must expose canonical instrumentation-wiring add/update operations.")
-        previous_bus = getattr(self._application, "event_bus", None)
-        if previous_bus is not None and self._event_callback is not None:
-            previous_bus.unsubscribe(InstrumentationWiringChanged, self._event_callback)
+        self.dispose()
         self._application = application
         self._event_callback = self._handle_wiring_changed
+        self._project_event_callback = self._handle_project_lifecycle_changed
         application.event_bus.subscribe(InstrumentationWiringChanged, self._event_callback)
+        application.event_bus.subscribe(ProjectLoaded, self._project_event_callback)
+        application.event_bus.subscribe(ProjectClosed, self._project_event_callback)
         self._refresh()
 
-    def _handle_wiring_changed(self, _event: InstrumentationWiringChanged) -> None:
-        """Drop stale Inspector identities before refreshing the authoritative inventory."""
+    def dispose(self) -> None:
+        """Release all Application event subscriptions owned by this panel."""
+        event_bus = getattr(self._application, "event_bus", None)
+        if event_bus is not None:
+            if self._event_callback is not None:
+                event_bus.unsubscribe(InstrumentationWiringChanged, self._event_callback)
+            if self._project_event_callback is not None:
+                event_bus.unsubscribe(ProjectLoaded, self._project_event_callback)
+                event_bus.unsubscribe(ProjectClosed, self._project_event_callback)
+        self._event_callback = None
+        self._project_event_callback = None
+        self._application = None
+        self._records = {}
+        self._inventory = None
+        self._editing_id = None
+        self._schematic.set_circuit({}, None, self._target_kind or "PT")
+
+    def _active_wiring_scope(self) -> tuple[str, int] | None:
+        """Read the currently committed Application project/generation identity."""
+        lifecycle = getattr(self._application, "project_lifecycle", None)
+        if lifecycle is None or getattr(lifecycle, "state", None) != "ACTIVE":
+            return None
+        context = getattr(lifecycle, "context", None)
+        project_id = getattr(context, "project_id", None)
+        generation = getattr(lifecycle, "activation_generation", None)
+        if (
+            not isinstance(project_id, str) or not project_id.strip()
+            or isinstance(generation, bool) or not isinstance(generation, int)
+            or generation < 1
+        ):
+            return None
+        return project_id.strip(), generation
+
+    def _handle_wiring_changed(self, event: InstrumentationWiringChanged) -> None:
+        """Ignore stale generations; invalidate and refresh only the active project projection."""
+        scope = self._active_wiring_scope()
+        event_scope = (
+            event.payload.get("project_id"),
+            event.payload.get("activation_generation"),
+        )
+        if scope is None or event_scope != scope:
+            return
         self._schematic.clear_selection(
             "Physical wiring changed — refreshing the selected circuit and its Inspector references."
         )
+        self._refresh()
+
+    def _handle_project_lifecycle_changed(self, event: Any) -> None:
+        """Reset project-scoped Inspector identities at activation and close boundaries."""
+        self._schematic.clear_selection(
+            "Project changed — discarding prior physical-wiring Inspector references."
+        )
+        self._records = {}
+        self._inventory = None
+        self._editing_id = None
+        if isinstance(event, ProjectClosed):
+            self.set_target(None)
+            return
         self._refresh()
 
     def set_target(self, projection: Any | None) -> None:
