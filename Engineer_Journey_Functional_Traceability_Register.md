@@ -142,3 +142,11 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - The failure path injects an error before the second lead is created and verifies transaction rollback removes the first lead and the instrument symbol without leaving partial presentation state.
 - This directly exercises Application pre-commit reconciliation with the real SLDService and Transaction. It does not execute the Core shunt-attachment service, prove persisted save/reopen, or establish undo/redo and live Qt acceptance.
 - Status: test source authored and fetched back; tests not executed, no CI, no GUI acceptance. PR #1696 remains Draft.
+
+
+### SLD-19 follow-up — PT/CVT projection contract validation
+
+- Hardened the Application pre-commit projection boundary: a shunt result must identify a PT/CVT, exactly two distinct primary terminal roles, and exactly two leads.
+- Each lead must carry distinct non-empty SLD and Core connection identities and exactly one terminal endpoint belonging to the new instrument; the two projected terminal roles must match the canonical insertion contract.
+- Added a regression for incomplete one-lead metadata, proving rejection occurs before an SLD symbol or lead is created. The successful and injected second-lead failure cases remain covered by the companion lifecycle test.
+- Verification boundary: source and test files fetched back from GitHub. Tests not executed; no CI, save/reopen, undo/redo, or live Qt acceptance.
