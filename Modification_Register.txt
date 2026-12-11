@@ -16085,3 +16085,25 @@ Date: 2026-12-11
   or live Qt acceptance. PR #1696 remains Draft; no issue closed.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — End-to-end PT shunt Application transaction regression
+Date: 2026-12-11
+
+- Added a command-level lifecycle regression using the registered PT/CVT
+  insertion handler, real Core child-command handlers, Core Network
+  connectivity, SLDService, and shared CommandManager transaction.
+- Success path checks PT registration, both primary terminal attachments,
+  both Core Simple Wire identities, both SLD lead projections, and verifies
+  Application undo/redo removes and reconstructs Core and SLD state together.
+- Failure path injects an exception while projecting the second SLD lead after
+  Core PT creation and both primary connections; it verifies rollback removes
+  the PT, both Core connections, partial SLD projection, and instrument symbol.
+- Explicit phase-domain A/B Bus attachment nodes are supplied to the test;
+  conductor roles are not inferred.
+- Verification boundary: source and register fetched back from GitHub.
+  Tests not executed; no CI or live Qt acceptance. PR #1696 remains Draft.
+
+======================================================================
