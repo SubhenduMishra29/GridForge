@@ -33,15 +33,21 @@ class PTCVTSecondarySchematic(QWidget):
         self._selected: tuple[str, str] | None = None
         self.on_selection_changed: Any | None = None
 
+    def clear_selection(self, message: str | None = None) -> None:
+        """Invalidate selected identities and hit targets before replacing the projection."""
+        self._selected = None
+        self._hit_regions.clear()
+        self.update()
+        if callable(self.on_selection_changed):
+            self.on_selection_changed(
+                message or "Select a winding terminal, carrier, fuse or earth symbol to inspect its physical route and references."
+            )
+
     def set_circuit(self, record: dict[str, Any], inventory: Any, kind: str) -> None:
         self._record = dict(record)
         self._inventory = inventory
         self._kind = kind
-        self._hit_regions.clear()
-        self._selected = None
-        self.update()
-        if callable(self.on_selection_changed):
-            self.on_selection_changed("Select a winding terminal, carrier, fuse or earth symbol to inspect its physical route and references.")
+        self.clear_selection()
 
     @staticmethod
     def _state_color(value: Any) -> QColor:
@@ -795,8 +801,15 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         if previous_bus is not None and self._event_callback is not None:
             previous_bus.unsubscribe(InstrumentationWiringChanged, self._event_callback)
         self._application = application
-        self._event_callback = lambda _event: self._refresh()
+        self._event_callback = self._handle_wiring_changed
         application.event_bus.subscribe(InstrumentationWiringChanged, self._event_callback)
+        self._refresh()
+
+    def _handle_wiring_changed(self, _event: InstrumentationWiringChanged) -> None:
+        """Drop stale Inspector identities before refreshing the authoritative inventory."""
+        self._schematic.clear_selection(
+            "Physical wiring changed — refreshing the selected circuit and its Inspector references."
+        )
         self._refresh()
 
     def set_target(self, projection: Any | None) -> None:
