@@ -181,6 +181,37 @@ def test_batch26_renderer_reports_missing_or_invalid_identity_without_fabricatio
     assert diagnostic.message
 
 
+
+def test_hidden_layer_removes_committed_node_from_canonical_selection(qapp):
+    from ui.core.selection_manager import SelectionManager
+
+    realization, factory, _ = _composition()
+    scene = QGraphicsScene()
+    selection = SelectionManager(scene)
+    selection.select_single("breaker-1")
+    renderer = SLDCanvasRenderSystem(
+        scene, factory, realization, selection_manager=selection
+    )
+    hidden_node = SLDCanvasNode(
+        node_id="sld-hidden-selection-breaker",
+        equipment_id="breaker-1",
+        x=120.0,
+        y=160.0,
+        properties={"element_type": "BREAKER"},
+        layer_id="physical",
+        layer_visible=False,
+    )
+
+    renderer.synchronize(SLDCanvasSnapshot(nodes=(hidden_node,), connections=()))
+
+    assert selection.get_selected_ids() == ()
+    item = renderer._items[hidden_node.node_id][0]
+    assert not item.isVisible()
+    assert not item.isSelected()
+    renderer.dispose()
+
+
+
 def test_batch26_renderer_preserves_committed_position() -> None:
     realization, factory, _ = _composition()
     scene = RecordingScene()
