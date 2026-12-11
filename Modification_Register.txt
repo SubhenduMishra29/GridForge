@@ -16309,3 +16309,11 @@ Date: 2026-12-11
   remains Draft.
 
 ======================================================================
+
+
+SLD-19 — PT/CVT secondary terminal-to-terminal trace inspection
+- Added selectable winding source and destination terminal hit regions and canonical identity resolution.
+- Carrier selection now reports the full ordered A/B secondary route and verifies each physical hop by carrier ID plus canonical endpoint identities.
+- Explicitly reports disconnected boundaries, missing carriers, incomplete paths, missing/ambiguous hops, non-active hop states and destination-point mismatches. No topology is inferred from display names.
+- Read-only inspection; no mutation path added.
+- Static fetch-back only; tests and live Qt acceptance not run.
