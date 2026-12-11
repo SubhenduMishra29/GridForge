@@ -800,6 +800,13 @@ def test_selection_projection_exposes_relay_protection_functions_and_input_bindi
                 measurement_type="CURRENT", phase_or_sequence="A",
                 electrical_side="SECONDARY",
             ),
+            SimpleNamespace(
+                binding_id="binding-stale-function", protection_element_id="oc-deleted",
+                source_equipment_id="ct-1", instrument_id="ct-1",
+                channel_id="channel-ia", relay_input_id="relay-1:IB",
+                measurement_type="CURRENT", phase_or_sequence="B",
+                electrical_side="SECONDARY",
+            ),
         ),
         read_simple_wire=lambda connection_id: (_ for _ in ()).throw(KeyError(connection_id)),
         read_draft_network=lambda: {"equipment": (), "connections": ()},
@@ -820,5 +827,9 @@ def test_selection_projection_exposes_relay_protection_functions_and_input_bindi
             "settings": (("pickup", 1.2, "A"),),
         },
     )
-    assert panel.target.attributes["protection_measurement_bindings"][0]["channel_id"] == "channel-ia"
+    relay_bindings = panel.target.attributes["protection_measurement_bindings"]
+    assert relay_bindings[0]["channel_id"] == "channel-ia"
+    stale = next(item for item in relay_bindings if item["binding_id"] == "binding-stale-function")
+    assert stale["integrity_status"] == "missing_protection_function"
+    assert stale["integrity_diagnostic"]
     coordinator.dispose()
