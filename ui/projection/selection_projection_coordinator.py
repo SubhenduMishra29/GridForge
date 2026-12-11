@@ -966,6 +966,10 @@ class SelectionProjectionCoordinator:
             labels.append(
                 f"Connection: {reference['connection_id']} · {reference['peer_label']}"
             )
+            if reference["integrity_status"] != "valid":
+                labels.append(
+                    f"Connection integrity: {reference['integrity_status'].replace('_', ' ')}"
+                )
         self._set_panel_target(ProjectionState(
             object_id=equipment_id,
             display_type="EQUIPMENT_TERMINAL",
