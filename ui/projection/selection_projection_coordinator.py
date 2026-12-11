@@ -706,7 +706,7 @@ class SelectionProjectionCoordinator:
             if (
                 endpoint.get("kind") == "terminal"
                 and str(endpoint.get("object_id", "")) == equipment_id
-                and str(endpoint.get("equipment_type", "")).strip().lower() == equipment_type
+                and str(binding.get("source_equipment_id", "") or "") == equipment_id
                 and str(endpoint.get("terminal_role", "")).strip() == terminal_role
             ):
                 endpoint_matches.append(binding)
