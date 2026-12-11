@@ -15893,3 +15893,12 @@ Date: 2026-12-11
   visual acceptance and CI have not been run.
 
 ======================================================================
+
+
+- Follow-up static review corrected the Inspector refresh regression to match
+  the actual event architecture: SelectionProjectionCoordinator receives
+  Application events through UIProjectionCoordinator; it does not subscribe
+  directly to an Application event bus. The test now calls its public
+  refresh(ElementUpdated(...)) boundary after updating the authoritative
+  read model. This avoids asserting a nonexistent event subscription.
+- Corrected test fetched back; still not executed.
