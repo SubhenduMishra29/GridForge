@@ -695,3 +695,67 @@ def test_voltage_transformer_families_are_not_advertised_as_series_insertions(
     contract = INSERTION_CONTRACTS[equipment_type]
     assert contract.insertion_mode == "SHUNT_PRIMARY"
     assert contract.terminal_mapping not in (("P1", "P2"), ("FROM", "TO"))
+
+
+def test_cvt_secondary_pair_is_measurement_only_and_never_primary_topology():
+    from core.measurement.measurement_channel import (
+        MeasurementPhase,
+        MeasurementSignalType,
+    )
+    from core.measurement.measurement_provisioning import MeasurementProvisioning
+    from core.model.cvt import CapacitiveVoltageTransformer
+    from core.model.endpoint_reference import EndpointReference
+
+    cvt = CapacitiveVoltageTransformer(
+        id="CVT-SECONDARY-ISOLATION",
+        rated_primary_voltage_kv=132.0,
+        rated_secondary_voltage_v=110.0,
+        frequency_hz=50.0,
+        polarity="NORMAL",
+    )
+    h1 = EndpointReference.terminal(
+        equipment_type="cvt", equipment_id=cvt.id, terminal_role="H1",
+    )
+    x1 = EndpointReference.terminal(
+        equipment_type="cvt", equipment_id=cvt.id, terminal_role="X1",
+    )
+    x2 = EndpointReference.terminal(
+        equipment_type="cvt", equipment_id=cvt.id, terminal_role="X2",
+    )
+
+    assert cvt.h1_terminal.endpoint is None
+    assert cvt.h2_terminal.endpoint is None
+    assert cvt.x1_terminal.endpoint is None
+    assert cvt.x2_terminal.endpoint is None
+    assert tuple(terminal.role for terminal in cvt.primary_terminals) == ("H1", "H2")
+    assert tuple(terminal.role for terminal in cvt.secondary_terminals) == ("X1", "X2")
+
+    channel = MeasurementProvisioning.provision_channel(
+        source=cvt,
+        source_terminal=cvt.x1_terminal,
+        source_terminal_reference=x1,
+        secondary_terminal=cvt.x2_terminal,
+        secondary_terminal_reference=x2,
+        channel_id="CVT-VOLTAGE-AB",
+        signal_type=MeasurementSignalType.VOLTAGE,
+        phase=MeasurementPhase.AB,
+        unit="V",
+        nominal_value=110.0,
+    )
+    assert channel.source is cvt
+    assert channel.source_terminal == x1
+    assert channel.secondary_terminal == x2
+    assert cvt.x1_terminal.endpoint is None
+    assert cvt.x2_terminal.endpoint is None
+
+    with pytest.raises(ValueError, match="secondary terminal"):
+        MeasurementProvisioning.provision_channel(
+            source=cvt,
+            source_terminal=cvt.h1_terminal,
+            source_terminal_reference=h1,
+            channel_id="INVALID-CVT-PRIMARY-CHANNEL",
+            signal_type=MeasurementSignalType.VOLTAGE,
+            phase=MeasurementPhase.AB,
+            unit="V",
+            nominal_value=110.0,
+        )
