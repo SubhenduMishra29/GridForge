@@ -82,6 +82,9 @@ def test_removing_one_bus_connection_preserves_other_shared_attachment_connectio
     assert network.connectivity.contains("WIRE-A-C")
     network.connectivity.validate(network)
 
+    graph = network.rebuild_topology()
+    assert {bus.id for bus in graph[network.get_by_identity("BUS-A")]} == {"BUS-C"}
+
 
 def test_shared_bus_attachment_connections_survive_network_save_reopen():
     from core.persistence.network_serializer import deserialize_network, serialize_network
