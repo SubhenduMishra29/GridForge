@@ -439,6 +439,18 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         if carrier_id in current:
             self._status.setText(f"Carrier {carrier_id} is already present in this route.")
             return
+        other_key = "b_route" if route_key == "a_route" else "a_route"
+        other_route = self._route_inputs.get(other_key)
+        other_ids = (
+            tuple(part.strip() for part in other_route.text().split(",") if part.strip())
+            if other_route is not None else ()
+        )
+        if carrier_id in other_ids:
+            self._status.setText(
+                f"Carrier {carrier_id} is already assigned to the {other_key} conductor; "
+                "A and B routes must use separate physical carriers."
+            )
+            return
         route.setText(", ".join((*current, carrier_id)))
         self._status.setText(f"Added carrier {carrier_id} to the ordered {route_key} route.")
 
@@ -469,6 +481,12 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
                 raise ValueError("Circuit ID and phase are mandatory.")
             a_ids = self._ids(self._inputs["a_route"].text(), "A carrier route")
             b_ids = self._ids(self._inputs["b_route"].text(), "B carrier route")
+            shared_carriers = set(a_ids) & set(b_ids)
+            if shared_carriers:
+                raise ValueError(
+                    "A and B secondary routes cannot share physical carriers: "
+                    + ", ".join(sorted(shared_carriers))
+                )
             role_a, role_b = (("secondary_a", "secondary_b") if self._target_kind == "PT" else ("X1", "X2"))
             record = VoltageTransformerSecondaryCircuit(
                 id=circuit_id,
@@ -505,6 +523,37 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
             return
         self._status.setText(f"Saved PT/CVT secondary circuit {circuit_id} through the Application boundary.")
         self._refresh()
+
+    def _describe_route(self, carrier_ids: tuple[str, ...] | list[str]) -> str:
+        """Render an ordered route as carrier-by-carrier physical terminal paths."""
+        if self._inventory is None:
+            return " → ".join(str(item) for item in carrier_ids)
+        carriers = {
+            str(item.get("id")): item
+            for item in (*self._inventory.cores, *self._inventory.panel_wires)
+            if item.get("id")
+        }
+        segments: list[str] = []
+        for carrier_id in carrier_ids:
+            carrier = carriers.get(str(carrier_id))
+            if carrier is None:
+                segments.append(f"{carrier_id} [unavailable]")
+                continue
+            path = tuple(carrier.get("terminal_path", ()))
+            endpoints = []
+            for terminal in path:
+                designation = str(terminal.get("designation") or "").strip()
+                if not designation:
+                    equipment_id = str(terminal.get("equipment_id") or "").strip()
+                    terminal_role = str(terminal.get("terminal_role") or "").strip()
+                    designation = f"{equipment_id}:{terminal_role}".strip(":")
+                point_id = str(terminal.get("terminal_point_id") or "").strip()
+                endpoints.append(f"{designation} [{point_id}]" if point_id else designation)
+            if endpoints:
+                segments.append(f"{carrier_id}: " + " ↔ ".join(endpoints))
+            else:
+                segments.append(f"{carrier_id} [no terminal path]")
+        return "  |  ".join(segments)
 
     def _refresh(self) -> None:
         while self._records_layout.count():
@@ -570,8 +619,8 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
             "Create/update uses registered records; Core inventory validation rejects incomplete or unsafe topology."
         )
         for record in records:
-            a_route = " → ".join(record.get("a_carrier_ids", ()))
-            b_route = " → ".join(record.get("b_carrier_ids", ()))
+            a_route = self._describe_route(record.get("a_carrier_ids", ()))
+            b_route = self._describe_route(record.get("b_carrier_ids", ()))
             details = (
                 f"{record.get('id')} · Phase {record.get('phase')} · {record.get('state')}\n"
                 f"A route: {a_route}\nB route: {b_route}\n"
