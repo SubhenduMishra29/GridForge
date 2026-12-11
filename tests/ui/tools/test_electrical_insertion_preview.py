@@ -498,9 +498,10 @@ def test_series_insertion_command_construction_error_is_reported_without_escapin
 
 def test_pt_cvt_shunt_tool_completes_two_endpoint_selection_without_series_wire_target(qapp):
     from core.application.commands.insertion_commands import AttachVoltageInstrumentShuntCommand
+    from core.model.endpoint_reference import EndpointReference
 
-    endpoint_a = object()
-    endpoint_b = object()
+    endpoint_a = EndpointReference.bus("bus-a", "attachment-a")
+    endpoint_b = EndpointReference.bus("bus-b", "attachment-b")
     selected = []
     executed = []
     messages = []
