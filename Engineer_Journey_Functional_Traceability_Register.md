@@ -84,3 +84,13 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
   function/input binding projection.
 - Not accepted: execute the tests; verify Inspector rendering and navigation;
   test missing/stale channel and binding references. No tests or Qt GUI were run.
+
+
+### SLD-16 association integrity correction — 2026-12-11
+
+- Inspector association projections now include canonical source endpoint identity, instrument ratio, result quantity and channel/source identity where available.
+- CT/PT/CVT binding projections classify a missing channel and a channel whose source equipment differs from the configured instrument.
+- Relay binding projections cross-check referenced protection function identity and measurement channel availability.
+- The Properties Inspector renders association integrity diagnostics instead of relying on an apparently populated binding row.
+- Added regression coverage for valid associations, missing channels and cross-wired channel sources.
+- Status: code and regression authored; execution and Qt visual acceptance remain pending. No CI run and no issue closed.
