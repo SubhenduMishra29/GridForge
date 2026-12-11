@@ -649,3 +649,126 @@ def test_selection_projection_exposes_authoritative_engineering_parameters_and_r
     )
     assert refreshed.value == 13.8
     coordinator.dispose()
+
+
+
+def test_selection_projection_exposes_authoritative_measurement_and_protection_associations():
+    manager = SelectionManager()
+    element = ElementReadModel(
+        object_id="ct-1",
+        element_type="CURRENT_TRANSFORMERS",
+        labels={"name": "Feeder CT"},
+        connectivity_refs=("wire-primary",),
+        attributes={},
+        engineering_parameters=(),
+    )
+    app = SimpleNamespace(
+        read_network=lambda: NetworkReadModel(elements=(element,)),
+        read_element=lambda element_type, object_id: element,
+        read_simple_wire=lambda connection_id: (_ for _ in ()).throw(KeyError(connection_id)),
+        read_draft_network=lambda: {"equipment": (), "connections": ()},
+        read_measurement_channel_configurations=lambda: (
+            SimpleNamespace(
+                channel_id="channel-ia", name="Feeder IA", source_id="ct-1",
+                source_terminal_reference={"terminal_role": "secondary-s1"},
+                signal_type="CURRENT", phase="A", unit="A",
+            ),
+            SimpleNamespace(
+                channel_id="channel-other", name="Other", source_id="ct-2",
+                source_terminal_reference=None, signal_type="CURRENT",
+                phase="A", unit="A",
+            ),
+        ),
+        read_protection_measurement_bindings=lambda: (
+            SimpleNamespace(
+                binding_id="binding-1", protection_element_id="oc-1",
+                source_equipment_id="ct-1", instrument_id="ct-1",
+                channel_id="channel-ia", relay_input_id="relay-1:IA",
+                measurement_type="CURRENT", phase_or_sequence="A",
+                electrical_side="SECONDARY",
+            ),
+            SimpleNamespace(
+                binding_id="binding-other", protection_element_id="oc-2",
+                source_equipment_id="ct-2", instrument_id="ct-2",
+                channel_id="channel-other", relay_input_id="relay-2:IA",
+                measurement_type="CURRENT", phase_or_sequence="A",
+                electrical_side="SECONDARY",
+            ),
+        ),
+    )
+    panel = _FakePanel()
+    coordinator = SelectionProjectionCoordinator(
+        selection_manager=manager, application=app, properties_panel=panel,
+    )
+
+    manager.select_single("ct-1")
+
+    assert panel.target is not None
+    assert panel.target.object_id == "ct-1"
+    assert panel.target.attributes["measurement_channels"] == (
+        {
+            "channel_id": "channel-ia", "name": "Feeder IA", "source_id": "ct-1",
+            "source_terminal_reference": {"terminal_role": "secondary-s1"},
+            "signal_type": "CURRENT", "phase": "A", "unit": "A",
+        },
+    )
+    assert panel.target.attributes["protection_measurement_bindings"] == (
+        {
+            "binding_id": "binding-1", "protection_element_id": "oc-1",
+            "source_equipment_id": "ct-1", "instrument_id": "ct-1",
+            "channel_id": "channel-ia", "relay_input_id": "relay-1:IA",
+            "measurement_type": "CURRENT", "phase_or_sequence": "A",
+            "electrical_side": "SECONDARY",
+        },
+    )
+    coordinator.dispose()
+
+
+def test_selection_projection_exposes_relay_protection_functions_and_input_bindings():
+    manager = SelectionManager()
+    relay = SimpleNamespace(
+        object_id="relay-1", name="Feeder Relay", function_type="Overcurrent",
+        relay_type="numeric", plugin_id="protection.core", in_service=True,
+        enabled=True, blocked=False, picked_up=False, tripped=False,
+    )
+    app = SimpleNamespace(
+        read_network=lambda: NetworkReadModel(elements=()),
+        read_protection=lambda: SimpleNamespace(relays=(relay,)),
+        read_protection_function_configurations=lambda **kwargs: (
+            SimpleNamespace(
+                element_id="oc-1", function_code="51", implementation_status="IMPLEMENTED",
+                enabled=True, settings=(
+                    SimpleNamespace(key="pickup", value=1.2, unit="A"),
+                ),
+            ),
+        ),
+        read_protection_measurement_bindings=lambda **kwargs: (
+            SimpleNamespace(
+                binding_id="binding-1", protection_element_id="oc-1",
+                source_equipment_id="ct-1", instrument_id="ct-1",
+                channel_id="channel-ia", relay_input_id="relay-1:IA",
+                measurement_type="CURRENT", phase_or_sequence="A",
+                electrical_side="SECONDARY",
+            ),
+        ),
+        read_simple_wire=lambda connection_id: (_ for _ in ()).throw(KeyError(connection_id)),
+        read_draft_network=lambda: {"equipment": (), "connections": ()},
+    )
+    panel = _FakePanel()
+    coordinator = SelectionProjectionCoordinator(
+        selection_manager=manager, application=app, properties_panel=panel,
+    )
+
+    manager.select_single("relay-1")
+
+    assert panel.target is not None
+    assert panel.target.identity_kind == "protection"
+    assert panel.target.attributes["protection_functions"] == (
+        {
+            "element_id": "oc-1", "function_code": "51",
+            "status": "IMPLEMENTED", "enabled": True,
+            "settings": (("pickup", 1.2, "A"),),
+        },
+    )
+    assert panel.target.attributes["protection_measurement_bindings"][0]["channel_id"] == "channel-ia"
+    coordinator.dispose()
