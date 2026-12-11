@@ -217,3 +217,62 @@ def test_real_command_manager_rolls_back_prior_batch_mutation_and_preserves_diag
     assert captured.value.code == "INVALID_ENGINEERING_UPDATE_PARAMETERS"
     assert captured.value.details["equipment_id"] == "BUS-26"
     assert captured.value.details["parameter_id"] == "voltage_kv"
+
+
+
+def test_batch_handler_accepts_canonical_ct_pt_and_cvt_update_commands():
+    from core.application.results import ApplicationResult
+
+    class UpdateCurrentTransformerCommand(Command):
+        def __init__(self):
+            super().__init__(
+                command_type="model.update_current_transformer",
+                payload={"transformer_id": "CT-1"},
+                command_id=uuid4(),
+            )
+
+    class UpdatePTCommand(Command):
+        def __init__(self):
+            super().__init__(
+                command_type="model.update_pt",
+                payload={"pt_id": "PT-1"},
+                command_id=uuid4(),
+            )
+
+    class UpdateCapacitiveVoltageTransformerCommand(Command):
+        def __init__(self):
+            super().__init__(
+                command_type="model.update_capacitive_voltage_transformer",
+                payload={"transformer_id": "CVT-1"},
+                command_id=uuid4(),
+            )
+
+    class _AcceptingManager:
+        def __init__(self):
+            self.executed = []
+
+        def execute_in_transaction(self, child, transaction):
+            self.executed.append(child)
+            return ApplicationResult.success_result(message="Updated.")
+
+    manager = _AcceptingManager()
+    batch = Command(
+        command_type="application.engineering_update_batch",
+        payload={
+            "commands": (
+                UpdateCurrentTransformerCommand(),
+                UpdatePTCommand(),
+                UpdateCapacitiveVoltageTransformerCommand(),
+            )
+        },
+        command_id=uuid4(),
+    )
+
+    result = _execute_engineering_update_batch(batch, manager, object())
+
+    assert result.success is True
+    assert [child.payload for child in manager.executed] == [
+        {"transformer_id": "CT-1"},
+        {"pt_id": "PT-1"},
+        {"transformer_id": "CVT-1"},
+    ]
