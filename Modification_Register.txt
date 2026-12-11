@@ -16596,3 +16596,14 @@ Date: 2026-12-11
 - Added focused producer-contract regressions for single- and multi-field
   invalid updates. Tests NOT executed; Qt runtime, interactive GUI
   acceptance and CI remain pending.
+
+
+[2026-12-11] SLD contextual Inspector — batch validation diagnostic preservation
+- EngineeringUpdatePreparer.prepare_batch now preserves canonical structured
+  ValidationError identity and adds the zero-based batch_index; it no longer
+  collapses parameter validation into a plain ValueError.
+- Batch Inspector now presents structured error code, equipment identity,
+  and parameter identity/list while explicitly reporting that no changes
+  were committed.
+- Added a regression for a rejected second equipment item in a prepared batch.
+- Tests NOT executed; Qt runtime, interactive GUI acceptance and CI remain pending.
