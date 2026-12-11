@@ -104,3 +104,12 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - `ReconnectTerminalCommand` retains the intentional endpoint replacement path, with transaction compensation preserving the previous endpoint on rollback.
 - Added focused regressions for occupied-terminal connect rejection, explicit reconnect success/rollback, and topology-invalidation compensation.
 - Status: source/test authored and fetched back; tests not executed, no CI, no GUI acceptance.
+### SLD-18 — Shared Bus attachment connectivity lifecycle — 2026-12-11
+
+- Added Core Network regression coverage proving that one Bus attachment can index multiple independent Bus-to-Bus Simple Wire relationships.
+- Added reversed-endpoint duplicate rejection coverage; the pre-existing relationship must remain intact.
+- Added independent removal coverage; deleting one relationship must preserve the other incidence and the rebuilt Bus adjacency.
+- Added Network serialization/deserialization coverage for multiple relationships sharing one Bus attachment, followed by connectivity validation and topology reconstruction.
+- Existing Core implementation already supports multi-valued Bus attachment incidence, duplicate undirected-pair rejection, independent de-indexing, and Bus-to-Bus projection during topology rebuild. This change adds focused regression coverage rather than duplicating those authorities.
+- Application draft preflight only applies single-occupancy checks to equipment terminals; Bus attachments remain multi-connection vertices.
+- Status: regression source authored and fetched back. Tests not executed; no CI or live SLD GUI acceptance.
