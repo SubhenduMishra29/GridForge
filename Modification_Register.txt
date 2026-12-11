@@ -16681,3 +16681,9 @@ Date: 2026-12-11
 - During renderer reconciliation, committed node and connection identities and draft-wire identities are removed from canonical selection when their owning layer is hidden. Hidden-layer content remains persisted and rendered as invisible; only transient selection is cleared.
 - Added a Qt-offscreen regression for a previously selected committed node becoming hidden, asserting canonical selection and graphical selection are both cleared.
 - Tests authored and fetched back; NOT executed. No CI or GUI acceptance performed.
+
+
+[2026-12-11] SLD lock-indicator opacity isolation
+- Locked-layer badges now ignore inherited parent opacity so the lock status remains legible when the owning layer is faded. The badge remains a child of the layer item, preserving inherited visibility when the layer is hidden.
+- The badge remains non-selectable and non-movable; no hit-testing or engineering geometry is changed.
+- Added a Qt-offscreen regression for effective opacity, parent visibility inheritance and non-interactive badge flags. Test authored, not executed; no CI or GUI acceptance performed.
