@@ -641,7 +641,13 @@ class SLDCanvasRenderSystem:
         equipment_id = getattr(node, "equipment_id", None)
         if equipment_id is None or self._selection_manager is None:
             return
-        selected = bool(self._selection_manager.is_selected(str(equipment_id)))
+        if not bool(getattr(node, "layer_visible", True)):
+            deselect = getattr(self._selection_manager, "deselect", None)
+            if callable(deselect):
+                deselect(str(equipment_id))
+            selected = False
+        else:
+            selected = bool(self._selection_manager.is_selected(str(equipment_id)))
         setter = getattr(item, "set_visual_selected", None)
         if callable(setter):
             setter(selected)
@@ -666,7 +672,13 @@ class SLDCanvasRenderSystem:
         core_connection_id = getattr(connection, "properties", {}).get("core_connection_id")
         if core_connection_id is None:
             return
-        selected = bool(self._selection_manager.is_selected(str(core_connection_id)))
+        if not bool(getattr(connection, "layer_visible", True)):
+            deselect = getattr(self._selection_manager, "deselect", None)
+            if callable(deselect):
+                deselect(str(core_connection_id))
+            selected = False
+        else:
+            selected = bool(self._selection_manager.is_selected(str(core_connection_id)))
         setter = getattr(item, "setSelected", None)
         if callable(setter):
             setter(selected)
@@ -687,12 +699,18 @@ class SLDCanvasRenderSystem:
         if self._selection_manager is None:
             return
         domain = getattr(self._selection_manager, "CONNECTION", "connection")
-        selected = bool(
-            self._selection_manager.is_selected(
-                str(connection.connection_id),
-                domain=domain,
+        if not bool(getattr(connection, "layer_visible", True)):
+            deselect = getattr(self._selection_manager, "deselect", None)
+            if callable(deselect):
+                deselect(str(connection.connection_id), domain=domain)
+            selected = False
+        else:
+            selected = bool(
+                self._selection_manager.is_selected(
+                    str(connection.connection_id),
+                    domain=domain,
+                )
             )
-        )
         setter = getattr(item, "setSelected", None)
         if callable(setter):
             setter(selected)
