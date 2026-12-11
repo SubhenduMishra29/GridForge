@@ -352,3 +352,11 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - Extracted the structural diagnostic precedence into a deterministic classifier that accepts the declared circuit state, fuse state, earth-link state and both terminal trace results.
 - Added regression cases for healthy-only-when-both-routes-are-clean, intentional open fuse versus broken conductor, disconnected boundary, incomplete destination, open protective earth, isolated circuit with simultaneous open-fuse finding, invalid/removed accessory with simultaneous findings, and unavailable inventory state.
 - The classifier retains all simultaneous findings and selects one headline using documented precedence. These are source-level regression tests; they have not been executed.
+
+
+### SLD-19 — PT/CVT exact physical-hop Inspector navigation
+
+- Added one selectable Inspector row for each unique physical connection hop belonging to the selected A/B carrier routes.
+- Selecting a hop resolves its exact canonical hop ID and carrier ID, displays lifecycle state and both endpoint equipment/terminal/terminal-point identities, and includes the containing A/B route trace.
+- Hop rows are generated from authoritative inventory records, deduplicated by hop identity, and included in the schematic's calculated minimum height. They do not infer or create connectivity.
+- Verification: source fetched back and static source checks only. No Qt mouse-event test, visual runtime or live GUI acceptance executed.
