@@ -733,14 +733,14 @@ class SLDCanvasRenderSystem:
         setter = getattr(item, "set_visual_selected", None)
         if callable(setter):
             setter(selected)
-            return
-        setter = getattr(item, "set_graphical_selected", None)
-        if callable(setter):
-            setter(selected)
-            return
-        setter = getattr(item, "setSelected", None)
-        if callable(setter):
-            setter(selected)
+        else:
+            setter = getattr(item, "set_graphical_selected", None)
+            if callable(setter):
+                setter(selected)
+            else:
+                setter = getattr(item, "setSelected", None)
+                if callable(setter):
+                    setter(selected)
         self._set_opacity_independent_selection_outline(item, selected)
 
     def _restore_connection_selection(self, connection: Any, item: Any) -> None:
@@ -776,7 +776,6 @@ class SLDCanvasRenderSystem:
         setter = getattr(item, "set_graphical_selected", None)
         if (callable(setter)):
             setter(selected)
-        self._set_opacity_independent_selection_outline(item, selected)
 
     def _restore_draft_connection_selection(self, connection: Any, item: Any) -> None:
         """Restore transient draft-wire selection after incremental realization."""
