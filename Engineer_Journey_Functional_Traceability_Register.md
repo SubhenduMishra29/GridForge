@@ -368,3 +368,10 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - Added Qt interaction regression coverage for exact physical-hop selection and detail publication, clearing stale hit regions/selection when a new circuit or empty inventory is projected. A further regression verifies OPEN_FUSE and MISSING_PE findings resolve to their exact fuse and earth accessory identities.
 - Exposed QMouseEvent through the UI Qt compatibility boundary for consistent event testing.
 - Verification: branch source and test files fetched back; static checks only. Qt interaction tests have not been executed; GUI rendering and runtime acceptance remain unverified.
+
+### SLD-19 — PT/CVT wiring-event Inspector invalidation
+
+- Replaced the anonymous wiring-event callback with an explicit handler. On each canonical InstrumentationWiringChanged event, the schematic immediately clears its selected identity and hit regions, updates the Inspector to a refreshing state, then reloads the authoritative inventory and selected circuit.
+- Circuit projection replacement and unavailable-inventory handling share the same clear_selection lifecycle, preventing a removed hop/accessory or old circuit identity from surviving a refresh.
+- Added event-driven panel regressions for accessory removal, circuit removal, and verifying stale hop selection is invalidated before refresh begins.
+- Verification: fetched source and tests back and performed static content checks. Qt tests have not been executed; no CI or live GUI acceptance performed.
