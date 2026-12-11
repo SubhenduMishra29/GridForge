@@ -310,6 +310,10 @@ class InstrumentationWiringService:
             voltage_transformer_secondary_circuits=tuple(
                 self._read_value(item) for item in inventory.voltage_transformer_secondary_circuits
             ),
+            voltage_transformer_secondary_diagnostics=tuple(
+                self._read_value(item)
+                for item in inventory.diagnose_voltage_transformer_secondary_circuits()
+            ),
         )
 
     def allocate_tag(
@@ -826,6 +830,21 @@ class InstrumentationWiringService:
         self._validate_inventory_terminals(network, replacement)
         self._validate_ct_secondary_circuits(network, replacement)
         self._validate_voltage_transformer_secondary_circuits(network, replacement)
+        blocking_findings = tuple(
+            finding
+            for diagnostic in replacement.diagnose_voltage_transformer_secondary_circuits()
+            for finding in diagnostic.findings
+            if finding.severity == "ERROR"
+        )
+        if blocking_findings:
+            summary = "; ".join(
+                f"{finding.code} [{finding.circuit_id}/{finding.target_id}]: {finding.message}"
+                for finding in blocking_findings
+            )
+            raise ValueError(
+                "Instrumentation wiring mutation rejected by Core physical-continuity validation: "
+                + summary
+            )
         if self._inventory_validator is not None:
             self._inventory_validator(replacement)
         self.validate_receiver_bindings(replacement)
