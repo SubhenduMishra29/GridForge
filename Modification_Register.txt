@@ -16065,3 +16065,23 @@ Date: 2026-12-11
   acceptance. PR #1696 remains Draft; no issue closed.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — PT/CVT SLD projection contract hardening
+Date: 2026-12-11
+
+- Application pre-commit reconciliation now rejects malformed shunt projection
+  metadata before presentation mutation: only PT/CVT shunt results with exactly
+  two distinct primary terminal roles and two leads are accepted.
+- Each lead must provide unique non-empty SLD/Core connection identities and
+  exactly one terminal endpoint belonging to the inserted instrument. The two
+  terminal roles must match the declared canonical insertion contract.
+- Added regression coverage for incomplete one-lead metadata, alongside the
+  success and injected second-lead failure/rollback projection lifecycle cases.
+- Verification boundary: updated Application source, test source and registers
+  fetched back from GitHub. Tests not executed; no CI, save/reopen, undo/redo,
+  or live Qt acceptance. PR #1696 remains Draft; no issue closed.
+
+======================================================================
