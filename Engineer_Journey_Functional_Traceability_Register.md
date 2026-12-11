@@ -337,3 +337,11 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - An OPEN fuse is reported as an intentional accessory interruption, distinct from missing/broken carrier or hop records. CLOSED requires both carrier-side point associations; UNKNOWN/REMOVED and invalid accessory references fail closed.
 - Protective earth is reported as a separate secondary-to-PE branch, never appended to the A/B measurement return path. EARTH_LINK kind, terminal-point membership, declared conductive pair and accessory state are checked; OPEN PE is separately identified as loss of protective-earth continuity.
 - Read-only inspection only. Static fetch-back performed; automated tests and live Qt acceptance not run.
+
+### SLD-19 — PT/CVT secondary structural diagnostic projection
+
+- The PT/CVT secondary schematic now derives a structural diagnostic summary from both canonical A/B terminal traces and the authoritative accessory inventory rather than coloring the route from the manually selected circuit state alone.
+- Summary states distinguish INVALID_ACCESSORY, BROKEN_CONDUCTOR, INCOMPLETE_ROUTE, MISSING_PE, OPEN_FUSE, ISOLATED, HEALTHY and UNKNOWN. The displayed summary retains simultaneous findings; precedence only selects the headline state.
+- HEALTHY requires IN_SERVICE, CLOSED fuse and earth accessories, and zero discrepancies on both terminal traces. OPEN fuse is reported as an intentional interruption, not a broken conductor. The projection is explicitly structural and does not claim measured continuity or live current flow.
+- Corrected a paint-time ordering defect by resolving the fused leg before carrier rendering; removed duplicated trace-discrepancy output.
+- Verification: source fetched back from the PR branch and static anchor checks confirmed. No automated tests, Qt runtime, visual acceptance or CI executed.
