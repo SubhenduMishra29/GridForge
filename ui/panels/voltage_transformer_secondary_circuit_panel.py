@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from core.application.events import InstrumentationWiringChanged, ProjectClosed, ProjectLoaded
+from core.application.events import InstrumentationWiringChanged, ProjectClosed, ProjectLoaded, ProjectTransitionFailed
 from core.model.instrument_wiring import (
     VoltageTransformerKind,
     VoltageTransformerSecondaryCircuit,
@@ -805,6 +805,7 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         application.event_bus.subscribe(InstrumentationWiringChanged, self._event_callback)
         application.event_bus.subscribe(ProjectLoaded, self._project_event_callback)
         application.event_bus.subscribe(ProjectClosed, self._project_event_callback)
+        application.event_bus.subscribe(ProjectTransitionFailed, self._project_event_callback)
         self._refresh()
 
     def dispose(self) -> None:
@@ -816,6 +817,7 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
             if self._project_event_callback is not None:
                 event_bus.unsubscribe(ProjectLoaded, self._project_event_callback)
                 event_bus.unsubscribe(ProjectClosed, self._project_event_callback)
+                event_bus.unsubscribe(ProjectTransitionFailed, self._project_event_callback)
         self._event_callback = None
         self._project_event_callback = None
         self._application = None
@@ -865,6 +867,34 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         if isinstance(event, ProjectClosed):
             self.set_target(None)
             return
+        if isinstance(event, ProjectTransitionFailed):
+            lifecycle = getattr(self._application, "project_lifecycle", None)
+            if lifecycle is None or getattr(lifecycle, "state", None) != "ACTIVE":
+                self.set_target(None)
+                self._status.setText(
+                    "Project activation failed and rollback is incomplete. "
+                    "PT/CVT inspection is disabled until Application project recovery completes."
+                )
+                return
+            context = getattr(lifecycle, "context", None)
+            project_id = getattr(context, "project_id", None)
+            generation = getattr(lifecycle, "activation_generation", None)
+            metadata = event.payload
+            if (
+                not metadata.get("rollback_complete")
+                or metadata.get("project_id") != project_id
+                or metadata.get("activation_generation") != generation
+            ):
+                self.set_target(None)
+                self._status.setText(
+                    "Project transition failed; active project identity could not be verified. "
+                    "PT/CVT inspection is disabled."
+                )
+                return
+            self._status.setText(
+                "Project activation failed; previous project restored. "
+                "Reloading PT/CVT physical wiring from its authoritative inventory."
+            )
         self._refresh()
 
     def set_target(self, projection: Any | None) -> None:
