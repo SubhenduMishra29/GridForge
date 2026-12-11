@@ -29,12 +29,19 @@ class PTCVTSecondarySchematic(QWidget):
         self._record: dict[str, Any] = {}
         self._inventory: Any | None = None
         self._kind = "PT"
+        self._hit_regions: list[tuple[tuple[int, int, int, int], str, str]] = []
+        self._selected: tuple[str, str] | None = None
+        self.on_selection_changed: Any | None = None
 
     def set_circuit(self, record: dict[str, Any], inventory: Any, kind: str) -> None:
         self._record = dict(record)
         self._inventory = inventory
         self._kind = kind
+        self._hit_regions.clear()
+        self._selected = None
         self.update()
+        if callable(self.on_selection_changed):
+            self.on_selection_changed("Select a carrier, fuse or earth symbol to inspect its physical references.")
 
     @staticmethod
     def _state_color(value: Any) -> QColor:
@@ -45,9 +52,84 @@ class PTCVTSecondarySchematic(QWidget):
             return QColor("#C17A19")
         return QColor("#A64B4B")
 
+    def _register_hit(self, x: float, y: float, width: float, height: float, kind: str, identity: str) -> None:
+        self._hit_regions.append(((int(x), int(y), int(x + width), int(y + height)), kind, identity))
+
+    def mousePressEvent(self, event: Any) -> None:
+        x, y = int(event.position().x()), int(event.position().y())
+        for (left, top, right, bottom), kind, identity in reversed(self._hit_regions):
+            if left <= x <= right and top <= y <= bottom:
+                self._selected = (kind, identity)
+                if callable(self.on_selection_changed):
+                    self.on_selection_changed(self.describe_selection())
+                self.update()
+                return
+        super().mousePressEvent(event)
+
+    @staticmethod
+    def _field(value: Any, name: str, default: Any = None) -> Any:
+        return value.get(name, default) if isinstance(value, dict) else getattr(value, name, default)
+
+    def describe_selection(self) -> str:
+        if self._selected is None or self._inventory is None:
+            return "Select a carrier, fuse or earth symbol to inspect its physical references."
+        kind, identity = self._selected
+        if kind == "carrier":
+            carriers = tuple(self._inventory.cores) + tuple(self._inventory.panel_wires)
+            carrier = next((item for item in carriers if str(self._field(item, "id")) == identity), None)
+            if carrier is None:
+                return f"Carrier {identity}: unavailable in the current inventory."
+            path = tuple(self._field(carrier, "terminal_path", ()))
+            hops = [item for item in self._inventory.connection_hops if str(self._field(item, "carrier_id")) == identity]
+            lines = [
+                f"Carrier: {self._field(carrier, 'tag', self._field(carrier, 'core_tag', identity))} [{identity}]",
+                f"Type: {'Cable core' if carrier in self._inventory.cores else 'Panel wire'} · Lifecycle: {self._field(carrier, 'lifecycle_status', 'UNKNOWN')}",
+                f"Role: {self._field(carrier, 'role', 'unavailable')} · Physical path terminals: {len(path)}",
+            ]
+            for index, terminal in enumerate(path, 1):
+                lines.append(
+                    f"{index}. {self._field(terminal, 'designation', 'designation unavailable')} — "
+                    f"{self._field(terminal, 'equipment_id', 'equipment unavailable')}/"
+                    f"{self._field(terminal, 'terminal_role', 'role unavailable')} · "
+                    f"terminal point {self._field(terminal, 'terminal_point_id', 'not assigned')}"
+                )
+            lines.append(f"Physical connection hops: {len(hops)}")
+            for hop in hops:
+                lines.append(
+                    f"• {self._field(hop, 'id')} · {self._field(hop, 'lifecycle_status')} · "
+                    f"{self._field(self._field(hop, 'from_terminal'), 'designation')} → "
+                    f"{self._field(self._field(hop, 'to_terminal'), 'designation')}"
+                )
+            return "\n".join(lines)
+        accessories = tuple(self._inventory.terminal_accessories)
+        accessory = next((item for item in accessories if str(self._field(item, "id")) == identity), None)
+        if accessory is None:
+            return f"Accessory {identity}: unavailable in the current inventory."
+        points = {str(self._field(item, "id")): item for item in self._inventory.terminal_points}
+        blocks = {str(self._field(item, "id")): item for item in self._inventory.terminal_blocks}
+        block = blocks.get(str(self._field(accessory, "terminal_block_id")))
+        lines = [
+            f"Accessory: {self._field(accessory, 'tag', identity)} [{identity}]",
+            f"Kind: {self._field(accessory, 'kind')} · State: {self._field(accessory, 'state')}",
+            f"Terminal block: {self._field(block, 'tag', 'unavailable')} · Panel: {self._field(block, 'panel_id', 'unavailable')} · Location: {self._field(block, 'location', 'unavailable')}",
+            "Terminal points:",
+        ]
+        for point_id in self._field(accessory, "terminal_point_ids", ()):
+            point = points.get(str(point_id))
+            lines.append(
+                f"• {self._field(point, 'terminal_number', 'missing')} / "
+                f"{self._field(point, 'designation', 'terminal point unavailable')} [{point_id}]"
+            )
+        pairs = self._field(accessory, "conductive_pairs", ())
+        active = self._field(accessory, "active_conductive_pairs", ())
+        lines.append(f"Declared conductive pairs: {pairs}")
+        lines.append(f"Active conductive pairs: {active}")
+        return "\n".join(lines)
+
     def paintEvent(self, event: Any) -> None:
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        self._hit_regions.clear()
         painter.setPen(QPen(QColor("#8793A1"), 1))
         painter.drawRect(0, 0, max(1, self.width() - 1), max(1, self.height() - 1))
         if not self._record or self._inventory is None:
@@ -108,6 +190,10 @@ class PTCVTSecondarySchematic(QWidget):
                 painter.drawLine(int(cursor), y + 12, int(cursor + gap), y + 12)
                 cursor += gap
                 draw_box(cursor, y, box_width, 25, carrier_id[:18], QColor("#4E718F"))
+                self._register_hit(cursor, y, box_width, 25, "carrier", carrier_id)
+                if self._selected == ("carrier", carrier_id):
+                    painter.setPen(QPen(QColor("#2457C5"), 2.5))
+                    painter.drawRect(int(cursor), y, int(box_width), 25)
                 cursor += box_width
             painter.setPen(QPen(route_color, 2))
             painter.drawLine(int(cursor), y + 12, int(end_x), y + 12)
@@ -120,6 +206,11 @@ class PTCVTSecondarySchematic(QWidget):
         fuse_state = getattr(fuse.get("state"), "value", fuse.get("state")) if fuse else "UNAVAILABLE"
         fuse_label = str(fuse.get("tag") or record.get("fuse_accessory_id") or "Fuse unavailable") if fuse else "Fuse unavailable"
         draw_box(14, 151, 190, 28, f"Fuse {fused_leg}: {fuse_label} [{fuse_state}]", self._state_color(fuse_state))
+        fuse_id = str(record.get("fuse_accessory_id") or "")
+        self._register_hit(14, 151, 190, 28, "accessory", fuse_id)
+        if self._selected == ("accessory", fuse_id):
+            painter.setPen(QPen(QColor("#2457C5"), 2.5))
+            painter.drawRect(14, 151, 190, 28)
         fused_y = 55 if fused_leg == "A" else 112
         painter.setPen(QPen(self._state_color(fuse_state), 1.5))
         painter.drawLine(int(width / 2), fused_y + 25, int(width / 2), 151)
@@ -132,6 +223,11 @@ class PTCVTSecondarySchematic(QWidget):
         earth_state = getattr(earth.get("state"), "value", earth.get("state")) if earth else "UNAVAILABLE"
         earth_label = str(earth.get("tag") or record.get("earth_accessory_id") or "Earth link unavailable") if earth else "Earth link unavailable"
         draw_box(14, 193, 190, 28, f"Earth link [{earth_state}]", self._state_color(earth_state))
+        earth_id = str(record.get("earth_accessory_id") or "")
+        self._register_hit(14, 193, 190, 28, "accessory", earth_id)
+        if self._selected == ("accessory", earth_id):
+            painter.setPen(QPen(QColor("#2457C5"), 2.5))
+            painter.drawRect(14, 193, 190, 28)
         painter.setPen(QColor("#263442"))
         earth_secondary = str(record.get("earth_secondary_terminal_point_id") or "")
         earth_pe = str(record.get("earth_pe_terminal_point_id") or "")
@@ -280,7 +376,12 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         self._records_layout.setContentsMargins(0, 0, 0, 0)
         self._content.addWidget(self._records_widget)
         self._schematic = PTCVTSecondarySchematic(self)
+        self._schematic_detail = QLabel("Select a carrier, fuse or earth symbol to inspect its physical references.", self)
+        self._schematic_detail.setObjectName("PTCVTSecondarySchematicSelectionDetail")
+        self._schematic_detail.setWordWrap(True)
+        self._schematic.on_selection_changed = self._schematic_detail.setText
         self._content.addWidget(self._schematic)
+        self._content.addWidget(self._schematic_detail)
         self.hide()
 
     def bind_application(self, application: Any) -> None:
