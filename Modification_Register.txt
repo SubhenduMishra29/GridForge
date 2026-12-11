@@ -16660,3 +16660,10 @@ Date: 2026-12-11
   compatibility re-export. Test authored and fetched back; NOT executed.
 - No Core topology ownership was moved into the presentation types. No CI,
   Qt runtime or GUI acceptance performed.
+
+
+[2026-12-11] SLD locked-layer edit enforcement
+- Closed a functional gap in the SLD layer contract: locked layers already rejected new node/connection insertion and layer deletion, but existing content could still be moved, transformed, relabeled or rerouted through Application commands.
+- Added one Application-level layer guard and applied it before node position, grouped transform, node presentation/property and connection-route mutations. Batch position commands inherit the same guard for every member; the command transaction remains the rollback boundary.
+- Added a regression covering position, property and route edits on existing locked-layer content, asserting the document snapshot and undo history remain unchanged after every rejected command.
+- Tests NOT executed; no CI, Qt runtime or GUI acceptance performed.
