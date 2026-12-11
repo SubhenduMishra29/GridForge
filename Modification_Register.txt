@@ -16206,3 +16206,22 @@ Date: 2026-12-11
   added; tests and live GUI acceptance not run. PR #1696 remains Draft.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — PT/CVT individual physical route editing
+Date: 2026-12-11
+
+- Added per-route ordered member selection with Move up, Move down and
+  Remove selected controls. Engineers can change one carrier position or
+  remove one carrier without rebuilding the complete route.
+- Route display remains read-only and is synchronized from registered
+  carrier selections; route order is committed only through the existing
+  Application circuit add/update operation.
+- Clarified A/B route labels as physical ordered routes.
+- Verification: source and registers fetched back. No dedicated Qt regression
+  added; automated tests and live GUI acceptance not run. PR #1696 remains
+  Draft.
+
+======================================================================
