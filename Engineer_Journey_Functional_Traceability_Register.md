@@ -392,3 +392,12 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - Reconciled InstrumentationWiringChanged validation and Application event publication against the full InstrumentationWiringInventory schema. Events now identify endpoint bindings, CT secondary circuits and PT/CVT secondary circuits in addition to cables, cores, panel wires, signals, hops, terminal blocks, points and accessories.
 - Added a regression that constructs one event covering every canonical inventory collection. This prevents PT/CVT Inspector refresh from silently missing changes to its own authoritative circuit collection.
 - Verification: source and test fetch-back only; automated tests have not been executed.
+
+
+### SLD-19 — Failed project activation and rollback recovery
+
+- Added the Application semantic event ProjectTransitionFailed. The transition coordinator publishes it after restoring revision bookkeeping and inspecting the lifecycle's committed rollback state. Notification failure is isolated so it cannot replace the original activation exception.
+- The event reports the restored project ID, activation generation, lifecycle state, rollback completeness and failure type.
+- PT/CVT Inspector subscribes to this event. A verified ACTIVE rollback reloads the previous project's authoritative inventory and clears transient selection. ROLLBACK_FAILED or identity mismatch clears the target and disables inspection rather than presenting stale records.
+- Added regressions for complete rollback restoration, incomplete rollback fail-closed behavior, mismatched generation and event metadata.
+- Tests not executed; no CI, Qt runtime or GUI acceptance performed.
