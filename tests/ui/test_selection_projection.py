@@ -12,7 +12,7 @@ from ui.canvas.mouse_event_adapter import MouseEventAdapter
 from ui.core.qt import QPointF, QGraphicsItem, QTransform
 from ui.core.selection_manager import SelectionManager
 from ui.projection.selection_projection_coordinator import SelectionProjectionCoordinator
-from core.application.events import ElementRemoved, ElementUpdated
+from core.application.events import ElementRemoved, ElementUpdated, MeasurementChannelChanged
 from core.application.read_models import ElementReadModel, NetworkReadModel
 
 
@@ -838,4 +838,75 @@ def test_selection_projection_exposes_relay_protection_functions_and_input_bindi
     stale = next(item for item in relay_bindings if item["binding_id"] == "binding-stale-function")
     assert stale["integrity_status"] == "missing_protection_function"
     assert stale["integrity_diagnostic"]
+    coordinator.dispose()
+
+
+def test_selected_instrument_inspector_refreshes_only_for_its_measurement_channel_changes():
+    manager = SelectionManager()
+    instrument = ElementReadModel(
+        object_id="ct-1",
+        element_type="CURRENT_TRANSFORMERS",
+        labels={"name": "CT-1"},
+        connectivity_refs=("wire-1",),
+        attributes={},
+    )
+    channels = [
+        SimpleNamespace(
+            channel_id="ct-ia",
+            name="CT secondary phase A",
+            source_id="ct-1",
+            source_equipment_type="current_transformer",
+            source_terminal_reference={"terminal_role": "S1"},
+            signal_type="CURRENT",
+            phase="A",
+            unit="A",
+        ),
+    ]
+    app = SimpleNamespace(
+        read_network=lambda: NetworkReadModel(elements=(instrument,)),
+        read_element=lambda element_type, object_id: (
+            instrument if object_id == "ct-1" else None
+        ),
+        read_measurement_channel_configurations=lambda: tuple(channels),
+        read_protection_measurement_bindings=lambda: (),
+        read_simple_wire=lambda connection_id: (_ for _ in ()).throw(KeyError(connection_id)),
+        read_draft_network=lambda: {"equipment": (), "connections": ()},
+    )
+    panel = _FakePanel()
+    coordinator = SelectionProjectionCoordinator(
+        selection_manager=manager, application=app, properties_panel=panel,
+    )
+
+    manager.select_single("ct-1")
+    assert panel.target.attributes["measurement_channels"][0]["name"] == "CT secondary phase A"
+
+    channels[0] = SimpleNamespace(
+        channel_id="ct-ia",
+        name="CT secondary phase A — revised",
+        source_id="ct-1",
+        source_equipment_type="current_transformer",
+        source_terminal_reference={"terminal_role": "S1"},
+        signal_type="CURRENT",
+        phase="A",
+        unit="A",
+    )
+    coordinator.refresh(MeasurementChannelChanged(
+        operation="execute", channel_id="ct-ia", source_id="ct-1",
+    ))
+    assert panel.target.attributes["measurement_channels"][0]["name"] == "CT secondary phase A — revised"
+
+    channels[0] = SimpleNamespace(
+        channel_id="ct-ia",
+        name="Unrelated update",
+        source_id="ct-1",
+        source_equipment_type="current_transformer",
+        source_terminal_reference={"terminal_role": "S1"},
+        signal_type="CURRENT",
+        phase="A",
+        unit="A",
+    )
+    coordinator.refresh(MeasurementChannelChanged(
+        operation="execute", channel_id="other-channel", source_id="pt-9",
+    ))
+    assert panel.target.attributes["measurement_channels"][0]["name"] == "CT secondary phase A — revised"
     coordinator.dispose()
