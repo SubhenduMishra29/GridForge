@@ -664,6 +664,7 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         self._target_id: str | None = None
         self._target_kind: str | None = None
         self._event_callback: Any | None = None
+        self._project_event_callback: Any | None = None
         self._records: dict[str, dict[str, Any]] = {}
         self._inventory: Any | None = None
         self._editing_id: str | None = None
