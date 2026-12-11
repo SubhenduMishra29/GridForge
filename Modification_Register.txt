@@ -16822,3 +16822,25 @@ Date: 2026-12-11
   verification or GUI acceptance performed.
 
 ======================================================================
+
+
+======================================================================
+
+[2026-12-11] Inspector terminal connection identity and peer equipment projection
+
+- Resolved the selected equipment's plural Application read-model family to
+  its canonical Core endpoint equipment type before matching terminal and
+  protection-association references. This keeps the Inspector comparison
+  aligned with EndpointReference's singular equipment-family identity.
+- Extended the terminal Inspector projection over the authoritative
+  NetworkReadModel.simple_wires collection. Each matching relationship now
+  exposes its connection ID/kind, selected endpoint, opposite endpoint and
+  a resolved peer label.
+- Resolved peer terminal and Bus-attachment identities to their owning
+  equipment names and terminal role / attachment identity where available;
+  junction peers retain their canonical junction identity.
+- Added connected-equipment records keyed to the originating connection,
+  preserving one-to-many Bus attachment relationships and avoiding inference
+  from endpoint IDs alone.
+- Read-only Application projection. No Core connectivity mutation,
+  persistence changes, tests, CI, workflow edits or runtime/GUI verification.
