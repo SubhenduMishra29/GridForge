@@ -874,3 +874,127 @@ def test_pt_cvt_projection_rejects_incomplete_primary_lead_metadata_before_mutat
     assert document.model.get_node_optional("sld-pt-incomplete") is None
     assert document.model.get_connection_optional("sld-pt-only-one-lead") is None
     assert application.undo_count() == 0
+
+
+@pytest.mark.parametrize("fail_second_lead", (False, True))
+def test_pt_shunt_application_command_commits_or_rolls_back_core_and_sld_together(
+    monkeypatch, fail_second_lead
+) -> None:
+    from core.application.commands.insertion_commands import (
+        AttachVoltageInstrumentShuntCommand,
+        PrimaryConnectionArrangement,
+    )
+    from core.model.endpoint_reference import EndpointReference
+    from core.network.phase_domain_conductor_network import (
+        PhaseDomainConductorNetwork,
+        PhaseDomainConductorNode,
+        PhaseDomainNodeKind,
+    )
+
+    application, document = _application()
+    network = application._command_manager.context.network
+    application.execute(AddSLDNodeCommand(
+        node_id="bus-1", equipment_id="bus-1", element_type="BUS", x=0.0, y=0.0,
+    ))
+    application.execute(CreateBusCommand(
+        bus_id="bus-2", name="Bus 2", nominal_voltage_kv=132.0,
+        voltage_pu=1.0, angle_deg=0.0, frequency_hz=50.0, in_service=True,
+    ))
+    application.execute(AddSLDNodeCommand(
+        node_id="bus-2", equipment_id="bus-2", element_type="BUS", x=100.0, y=0.0,
+    ))
+
+    endpoint_a = EndpointReference.bus("bus-1", "attachment-0")
+    endpoint_b = EndpointReference.bus("bus-2", "attachment-0")
+    phase_graph = PhaseDomainConductorNetwork(
+        project_id="project-a",
+        activation_generation=1,
+        topology_revision=int(network.state.topology_revision),
+        nodes=(
+            PhaseDomainConductorNode(
+                node_id="bus-1-A", kind=PhaseDomainNodeKind.BUS_CONDUCTOR,
+                conductor_role="A", conductor_id="bus-1:A", bus_id="bus-1",
+                topology_reference=TopologyEndpointReference.from_bus(endpoint_a),
+            ),
+            PhaseDomainConductorNode(
+                node_id="bus-2-B", kind=PhaseDomainNodeKind.BUS_CONDUCTOR,
+                conductor_role="B", conductor_id="bus-2:B", bus_id="bus-2",
+                topology_reference=TopologyEndpointReference.from_bus(endpoint_b),
+            ),
+        ),
+        connections=(),
+    )
+    monkeypatch.setattr(
+        network, "build_phase_domain_conductor_snapshot", lambda: phase_graph,
+    )
+
+    command = AttachVoltageInstrumentShuntCommand(
+        equipment_type="potential_transformer",
+        equipment_id="PT-END-TO-END",
+        primary_endpoint_a=endpoint_a,
+        primary_endpoint_b=endpoint_b,
+        insertion_position=(50.0, 40.0),
+        creation_parameters={
+            "primary_voltage_kv": 132.0,
+            "secondary_voltage_v": 110.0,
+        },
+        primary_connection_arrangement=PrimaryConnectionArrangement.PHASE_TO_PHASE,
+        primary_conductor_role_a="A",
+        primary_conductor_role_b="B",
+    )
+    connection_ids = (
+        f"SHUNT-{command.command_id.hex}-A",
+        f"SHUNT-{command.command_id.hex}-B",
+    )
+    if fail_second_lead:
+        original_create_connection = document.model.create_connection
+
+        def fail_second_projection(*args, **kwargs):
+            if kwargs.get("connection_id") == f"sld-wire-{connection_ids[1]}":
+                raise RuntimeError("injected failure on second PT lead projection")
+            return original_create_connection(*args, **kwargs)
+
+        monkeypatch.setattr(document.model, "create_connection", fail_second_projection)
+        with pytest.raises(ExecutionError):
+            application.execute(command)
+
+        with pytest.raises(KeyError):
+            network.get_by_identity("PT-END-TO-END")
+        assert not any(network.connectivity.contains(item) for item in connection_ids)
+        assert document.model.get_node_by_equipment_id_optional("PT-END-TO-END") is None
+        assert document.model.get_connection_optional(f"sld-wire-{connection_ids[0]}") is None
+        assert document.model.get_connection_optional(f"sld-wire-{connection_ids[1]}") is None
+        assert application.undo_count() == 0
+        return
+
+    result = application.execute(command)
+    assert result.success
+    instrument = network.get_by_identity("PT-END-TO-END")
+    assert tuple(
+        (terminal.role, terminal.endpoint is not None)
+        for terminal in instrument.terminals
+        if terminal.role in {"primary_a", "primary_b"}
+    ) == (("primary_a", True), ("primary_b", True))
+    assert all(network.connectivity.contains(item) for item in connection_ids)
+
+    projected = document.model.get_node_by_equipment_id_optional("PT-END-TO-END")
+    assert projected is not None
+    for connection_id in connection_ids:
+        projected_lead = document.model.get_connection(f"sld-wire-{connection_id}")
+        assert projected_lead.properties["core_connection_id"] == connection_id
+        assert projected_lead.layer_id == "default"
+
+    application.undo()
+    with pytest.raises(KeyError):
+        network.get_by_identity("PT-END-TO-END")
+    assert not any(network.connectivity.contains(item) for item in connection_ids)
+    assert document.model.get_node_by_equipment_id_optional("PT-END-TO-END") is None
+    assert all(
+        document.model.get_connection_optional(f"sld-wire-{item}") is None
+        for item in connection_ids
+    )
+
+    application.redo()
+    assert network.get_by_identity("PT-END-TO-END") is instrument
+    assert all(network.connectivity.contains(item) for item in connection_ids)
+    assert document.model.get_node_by_equipment_id_optional("PT-END-TO-END") is not None
