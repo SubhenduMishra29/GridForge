@@ -774,7 +774,6 @@ class SelectionProjectionCoordinator:
                     and topology.get("kind") == "terminal"
                     and isinstance(endpoint, Mapping)
                     and str(endpoint.get("object_id", "")) == equipment_id
-                    and str(endpoint.get("equipment_type", "")).strip().lower() == equipment_type
                     and str(endpoint.get("terminal_role", "")).strip() == terminal_role
                 ):
                     selected_index = index
@@ -801,16 +800,23 @@ class SelectionProjectionCoordinator:
                 str(selected_endpoint.get("kind", "")).strip().lower()
                 if isinstance(selected_endpoint, Mapping) else ""
             )
-            selected_endpoint_integrity_status = (
-                "valid" if selected_endpoint_kind == "terminal"
-                else "selected_endpoint_kind_mismatch"
+            selected_endpoint_equipment_type = (
+                str(selected_endpoint.get("equipment_type", "")).strip().lower()
+                if isinstance(selected_endpoint, Mapping) else ""
             )
+            if selected_endpoint_kind != "terminal":
+                selected_endpoint_integrity_status = "selected_endpoint_kind_mismatch"
+            elif selected_endpoint_equipment_type != equipment_type:
+                selected_endpoint_integrity_status = "selected_endpoint_equipment_type_mismatch"
+            else:
+                selected_endpoint_integrity_status = "valid"
 
             if selected_endpoint_integrity_status != "valid":
                 integrity_status = selected_endpoint_integrity_status
                 peer_label = (
                     "Malformed selected terminal endpoint · "
-                    f"reference kind {selected_endpoint_kind or 'missing'!r}"
+                    f"reference kind {selected_endpoint_kind or 'missing'!r} · "
+                    f"equipment type {selected_endpoint_equipment_type or 'missing'!r}"
                 )
             elif (
                 peer_kind in {"terminal", "bus"}
