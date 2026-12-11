@@ -867,6 +867,15 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         if isinstance(event, ProjectClosed):
             self.set_target(None)
             return
+        if isinstance(event, ProjectLoaded):
+            # A matching equipment ID in another project is not the same
+            # engineering object. Wait for the new project's canonical
+            # SelectionProjection before binding an Inspector target.
+            self.set_target(None)
+            self._status.setText(
+                "Project activated. Select a PT or CVT in the new project to inspect its secondary wiring."
+            )
+            return
         if isinstance(event, ProjectTransitionFailed):
             lifecycle = getattr(self._application, "project_lifecycle", None)
             if lifecycle is None or getattr(lifecycle, "state", None) != "ACTIVE":
