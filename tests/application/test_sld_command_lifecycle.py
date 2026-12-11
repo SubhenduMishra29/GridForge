@@ -1059,3 +1059,38 @@ def test_sld_projected_equipment_and_electrical_insertion_use_document_scoped_hi
     assert shunt_scope["document_id"] == application.presentation.document_id
     assert bus_scope["document_id"] == application.presentation.document_id
     assert wire_scope["document_id"] == application.presentation.document_id
+
+
+
+def test_locked_sld_layer_rejects_existing_node_and_connection_edits_atomically():
+    application, document = _application()
+    application.execute(CreateSLDLayerCommand(layer_id="locked-edit", name="Locked edit"))
+    application.execute(AddSLDNodeCommand(node_id="locked-edit-a", layer_id="locked-edit", x=1, y=2))
+    application.execute(AddSLDNodeCommand(node_id="locked-edit-b", layer_id="locked-edit", x=3, y=4))
+    application.execute(AddSLDConnectionCommand(
+        connection_id="locked-edit-wire",
+        source_node_id="locked-edit-a",
+        target_node_id="locked-edit-b",
+        layer_id="locked-edit",
+    ))
+    application.execute(UpdateSLDLayerCommand(layer_id="locked-edit", locked=True))
+    before = document.to_dict()
+    history_before = application.undo_count()
+
+    from core.application.commands.sld_commands import (
+        SetSLDNodePositionCommand,
+        SetSLDNodePropertiesCommand,
+        SetSLDConnectionRouteCommand,
+    )
+    attempts = (
+        SetSLDNodePositionCommand(node_id="locked-edit-a", x=90, y=80),
+        SetSLDNodePropertiesCommand(node_id="locked-edit-a", properties={"labels": {"name": "Changed"}}),
+        SetSLDConnectionRouteCommand(connection_id="locked-edit-wire", route={
+            "routing_mode": "manual", "ownership": "engineer", "points": [[10, 10]],
+        }),
+    )
+    for command in attempts:
+        with pytest.raises(ExecutionError, match="locked SLD layer"):
+            application.execute(command)
+        assert document.to_dict() == before
+        assert application.undo_count() == history_before
