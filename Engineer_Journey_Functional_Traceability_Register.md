@@ -168,3 +168,13 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - Both equipment families cover successful creation, undo, redo, and injected failure during the second SLD lead projection with transaction rollback assertions.
 - CVT nameplate data is explicit (primary/secondary voltage, frequency, polarity); the two primary conductor roles remain explicitly mapped to A/B Bus conductor nodes.
 - Verification boundary: test source updated and fetched back from GitHub. Tests not executed; no CI or live GUI acceptance. CVT secondary measurement wiring is not asserted by this primary-only shunt lifecycle test.
+
+
+### SLD-19 follow-up — CVT secondary measurement isolation
+
+- Added a Core MeasurementProvisioning regression using a real four-terminal CVT model.
+- The test verifies H1/H2 are the primary terminals and X1/X2 are the secondary pair; all four begin electrically unattached.
+- A voltage MeasurementChannel is provisioned from the canonical X1/X2 pair without attaching either terminal to primary Network topology. The CVT primary terminal H1 is rejected as a measurement-channel source.
+- Extended the Application/Core/SLD CVT shunt lifecycle regression to assert X1/X2 remain unattached while H1/H2 are attached through the two primary shunt leads.
+- This establishes the domain boundary: primary shunt attachments are electrical topology; secondary X1/X2 are measurement interfaces provisioned as a logical channel. It does not yet cover a complete physical secondary wiring circuit, instrumentation inventory, acquisition, or live sample validation.
+- Verification boundary: source/test files fetched back from GitHub. Tests not executed; no CI or live GUI acceptance.
