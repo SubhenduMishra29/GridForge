@@ -2029,7 +2029,27 @@ class PropertiesPanelWidget(QWidget):
             result = self._engineering_editor.submit_batch_per_target(
                 self._batch_targets, tuple(changes_by_target)
             )
-        except (ExecutionError, RuntimeError, TypeError, ValueError, KeyError, OverflowError) as exc:
+        except ApplicationError as exc:
+            if self._batch_status_label is not None:
+                details = dict(exc.details or {})
+                equipment_id = details.get("equipment_id") or details.get("object_id")
+                parameter_ids = tuple(details.get("parameter_ids", ()))
+                parameter_id = details.get("parameter_id")
+                identity = f" for {equipment_id}" if equipment_id else ""
+                field = (
+                    f" / {parameter_id}"
+                    if parameter_id
+                    else (
+                        " / " + ", ".join(str(value) for value in parameter_ids)
+                        if parameter_ids else ""
+                    )
+                )
+                self._batch_status_label.setText(
+                    f"Batch update rejected; no changes committed "
+                    f"[{exc.code}]{identity}{field}: {exc.message}"
+                )
+            return
+        except (RuntimeError, TypeError, ValueError, KeyError, OverflowError) as exc:
             if self._batch_status_label is not None:
                 detail = getattr(exc, "cause", None) or getattr(exc, "__cause__", None) or exc
                 self._batch_status_label.setText(
