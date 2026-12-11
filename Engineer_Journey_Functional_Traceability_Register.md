@@ -783,3 +783,14 @@ The requested acceptance identifier families were absent from the earlier versio
 | INST-28 | Instrumentation; criterion-level mapping pending | CT/PT/CVT Core models, InstrumentationWiringInventory/Service, MeasurementChannel read APIs and Protection binding contracts | Primary topology, secondary physical wiring, carrier/hop/accessory continuity, channel provenance, binding integrity and stale invalidation | **Open — not accepted** | PR #1696 for SLD-facing instrumentation boundary; Control/Protection consumers remain follow-on |
 | INST-29 | Instrumentation; criterion-level mapping pending | CT/PT/CVT Core models, InstrumentationWiringInventory/Service, MeasurementChannel read APIs and Protection binding contracts | Primary topology, secondary physical wiring, carrier/hop/accessory continuity, channel provenance, binding integrity and stale invalidation | **Open — not accepted** | PR #1696 for SLD-facing instrumentation boundary; Control/Protection consumers remain follow-on |
 | INST-30 | Instrumentation; criterion-level mapping pending | CT/PT/CVT Core models, InstrumentationWiringInventory/Service, MeasurementChannel read APIs and Protection binding contracts | Primary topology, secondary physical wiring, carrier/hop/accessory continuity, channel provenance, binding integrity and stale invalidation | **Open — not accepted** | PR #1696 for SLD-facing instrumentation boundary; Control/Protection consumers remain follow-on |
+
+
+## 2026-12-11 implementation evidence update — SLD lifecycle and diagnostics
+
+| Functional area | Implemented behavior | Owning authority | Verification status |
+|---|---|---|---|
+| SLD realization teardown | Renderer removal tolerates an absent transient selection-outline registry while continuing selection, snap and scene cleanup. The normal renderer constructor still initializes the registry. | UI SLDCanvasRenderSystem | Code committed; automated verification pending current CI. |
+| Locked-layer enforcement | Existing node, connection and annotation edits are rejected before mutation when their owning layer is locked. | Application SLDService | Structured diagnostic correction committed; current PR-head CI running. |
+| Locked-layer diagnostics | Rejections expose stable code `SLD_LAYER_LOCKED` and identify the layer plus affected node/connection/annotation and command where available. | Application SLDService → CommandManager → UI | Code committed; focused test execution and GUI acceptance pending. |
+
+These changes do not establish complete SLD acceptance. Terminal-aware placement, insertion/reconnection, CT/PT/CVT association workflows, project save/reopen identity preservation and interactive GUI acceptance remain separate verification gates. No Control, Protection or Studies completion is claimed.
