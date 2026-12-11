@@ -14,7 +14,7 @@ from ui.equipment.symbol.built_in_symbol_catalogue import register_builtin_symbo
 from ui.equipment.symbol.symbol_registry import SymbolRegistry
 from ui.items.bus_item import BusItem
 from ui.items.equipment_item import EquipmentItem
-from ui.core.qt import QApplication, QGraphicsScene
+from ui.core.qt import QApplication, QGraphicsScene, QGraphicsRectItem, QGraphicsItem
 import os
 
 
@@ -443,3 +443,24 @@ def test_annotation_projection_priority_prefers_identity_then_type_then_secondar
     assert SLDCanvasProjection._annotation_priority(("parameter:voltage",)) == 20
     assert SLDCanvasProjection._annotation_priority(("label:name",)) == 30
     assert SLDCanvasProjection._annotation_priority(("attribute:rating",)) == 40
+
+
+def test_locked_layer_badge_ignores_parent_opacity_but_inherits_visibility(qapp):
+    parent = QGraphicsRectItem(0.0, 0.0, 100.0, 60.0)
+    parent.setOpacity(0.15)
+
+    SLDCanvasRenderSystem._apply_layer_lock_presentation(
+        parent, "protection", True
+    )
+    badge = parent._gridforge_lock_badge
+
+    assert badge.parentItem() is parent
+    assert badge.opacity() == pytest.approx(1.0)
+    assert badge.effectiveOpacity() == pytest.approx(1.0)
+    assert badge.flags() & QGraphicsItem.GraphicsItemFlag.ItemIgnoresParentOpacity
+    assert not badge.flags() & QGraphicsItem.GraphicsItemFlag.ItemIsSelectable
+    assert not badge.flags() & QGraphicsItem.GraphicsItemFlag.ItemIsMovable
+
+    parent.setVisible(False)
+    assert not badge.isVisible()
+
