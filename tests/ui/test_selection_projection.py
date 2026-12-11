@@ -350,6 +350,77 @@ def test_selection_projection_inspects_canonical_equipment_terminal_identity():
     coordinator.dispose()
 
 
+def test_selection_projection_scopes_protection_bindings_to_exact_equipment_terminal():
+    manager = SelectionManager()
+    element = ElementReadModel(
+        object_id="ct-1",
+        element_type="CURRENT_TRANSFORMERS",
+        labels={"name": "Feeder CT"},
+        connectivity_refs=(),
+        attributes={
+            "terminal_inventory": (
+                {"terminal_id": "ct-s1", "terminal_role": "S1", "endpoint_id": "junction-1"},
+                {"terminal_id": "ct-s2", "terminal_role": "S2", "endpoint_id": "junction-2"},
+            ),
+        },
+    )
+    channels = (
+        SimpleNamespace(channel_id="channel-s1", source_id="ct-1"),
+        SimpleNamespace(channel_id="channel-s2", source_id="ct-1"),
+    )
+    bindings = (
+        SimpleNamespace(
+            binding_id="binding-s1", protection_element_id="oc-1",
+            source_equipment_id="ct-1", instrument_id="ct-1",
+            channel_id="channel-s1", relay_input_id="relay-1:IA",
+            measurement_type="CURRENT", phase_or_sequence="A",
+            electrical_side="SECONDARY",
+            source_endpoint_reference={
+                "kind": "terminal", "object_id": "ct-1",
+                "equipment_type": "ct", "terminal_role": "S1",
+            },
+        ),
+        SimpleNamespace(
+            binding_id="binding-s2", protection_element_id="oc-2",
+            source_equipment_id="ct-1", instrument_id="ct-1",
+            channel_id="channel-s2", relay_input_id="relay-2:IA",
+            measurement_type="CURRENT", phase_or_sequence="A",
+            electrical_side="SECONDARY",
+            source_endpoint_reference={
+                "kind": "terminal", "object_id": "ct-1",
+                "equipment_type": "ct", "terminal_role": "S2",
+            },
+        ),
+    )
+    app = SimpleNamespace(
+        read_network=lambda: NetworkReadModel(elements=(element,)),
+        read_element=lambda element_type, object_id: element,
+        read_measurement_channel_configurations=lambda: channels,
+        read_protection_measurement_bindings=lambda: bindings,
+        read_simple_wire=lambda connection_id: (_ for _ in ()).throw(KeyError(connection_id)),
+        read_draft_network=lambda: {"equipment": (), "connections": ()},
+    )
+    panel = _FakePanel()
+    coordinator = SelectionProjectionCoordinator(
+        selection_manager=manager, application=app, properties_panel=panel,
+    )
+
+    manager.select_single(("ct-1", "S1"), domain=manager.TERMINAL)
+    assert panel.target is not None
+    assert tuple(
+        item["binding_id"]
+        for item in panel.target.attributes["protection_measurement_bindings"]
+    ) == ("binding-s1",)
+
+    manager.select_single(("ct-1", "S2"), domain=manager.TERMINAL)
+    assert panel.target is not None
+    assert tuple(
+        item["binding_id"]
+        for item in panel.target.attributes["protection_measurement_bindings"]
+    ) == ("binding-s2",)
+    coordinator.dispose()
+
+
 def test_selection_projection_fails_closed_for_ambiguous_equipment_terminal_role():
     manager = SelectionManager()
     bus = ElementReadModel(
