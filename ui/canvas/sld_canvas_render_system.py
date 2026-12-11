@@ -1888,6 +1888,11 @@ class SLDCanvasRenderSystem:
                 badge.setAcceptedMouseButtons(Qt.NoButton)
                 badge.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsSelectable, False)
                 badge.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIsMovable, False)
+                # Keep the lock state legible at low layer opacity. Visibility still
+                # inherits from the parent, so a hidden layer hides its badge.
+                badge.setFlag(
+                    QGraphicsItem.GraphicsItemFlag.ItemIgnoresParentOpacity, True
+                )
                 badge.setZValue(1000.0)
                 badge.setToolTip(prefix)
                 item._gridforge_lock_badge = badge
