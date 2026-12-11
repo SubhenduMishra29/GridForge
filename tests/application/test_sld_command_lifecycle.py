@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import pytest
+from uuid import uuid4
 
 from core.application.bootstrap import create_application
 from core.application.command import Command
@@ -407,7 +408,7 @@ def test_atomic_selection_batch_rejects_cross_document_and_unknown_identities():
     application.execute(AddSLDNodeCommand(node_id="batch-known"))
     application.clear_history()
 
-    with pytest.raises(ExecutionError):
+    with pytest.raises(RuntimeError, match="does not target the active document"):
         application.execute(DeleteSelectionBatchCommand(
             document_id="another-document",
             commands=(RemoveSLDNodeCommand(node_id="batch-known"),),
@@ -437,7 +438,7 @@ def test_atomic_selection_batch_rejects_duplicate_and_unsupported_children():
     with pytest.raises(ExecutionError):
         application.execute(DeleteSelectionBatchCommand(
             document_id=document.document_id,
-            commands=(remove_a, Command(command_type="connectivity.remove_junction", payload={"junction_id": "junction-1"})),
+            commands=(remove_a, Command(command_type="connectivity.remove_junction", command_id=uuid4(), payload={"junction_id": "junction-1"})),
         ))
 
     assert document.model.has_node("duplicate-a")
@@ -622,7 +623,7 @@ def test_application_insertion_rolls_back_core_and_sld_when_second_projection_wi
 
     def create_then_fail_on_second_replacement(*args, **kwargs):
         nonlocal replacement_creations
-        connection_id = kwargs.get("connection_id")
+        connection_id = kwargs.get("connection_id", args[0] if args else None)
         if connection_id in {
             "sld-wire-wire-insertion-rollback-A",
             "sld-wire-wire-insertion-rollback-B",
@@ -957,7 +958,8 @@ def test_pt_cvt_shunt_application_command_commits_or_rolls_back_core_and_sld_tog
         original_create_connection = document.model.create_connection
 
         def fail_second_projection(*args, **kwargs):
-            if kwargs.get("connection_id") == f"sld-wire-{connection_ids[1]}":
+            connection_id = kwargs.get("connection_id", args[0] if args else None)
+            if connection_id == f"sld-wire-{connection_ids[1]}":
                 raise RuntimeError("injected failure on second PT lead projection")
             return original_create_connection(*args, **kwargs)
 
@@ -1053,10 +1055,13 @@ def test_sld_projected_equipment_and_electrical_insertion_use_document_scoped_hi
     bus_scope = application._command_history_scope(projected_bus)
     wire_scope = application._command_history_scope(projected_wire)
 
-    assert shunt_scope["scope_kind"] == "document"
+    # PT/CVT shunt insertion changes canonical Core equipment and Network
+    # topology, so its undo record is project-scoped. Presentation-only bus
+    # projection and Simple Wire edits remain scoped to the active SLD document.
+    assert shunt_scope["scope_kind"] == "project"
     assert bus_scope["scope_kind"] == "document"
     assert wire_scope["scope_kind"] == "document"
-    assert shunt_scope["document_id"] == application.presentation.document_id
+    assert shunt_scope["document_id"] is None
     assert bus_scope["document_id"] == application.presentation.document_id
     assert wire_scope["document_id"] == application.presentation.document_id
 
@@ -1090,7 +1095,7 @@ def test_locked_sld_layer_rejects_existing_node_and_connection_edits_atomically(
         }),
     )
     for command in attempts:
-        with pytest.raises(ExecutionError, match="locked SLD layer"):
+        with pytest.raises(ValidationError, match="locked SLD layer"):
             application.execute(command)
         assert document.to_dict() == before
         assert application.undo_count() == history_before
@@ -1123,7 +1128,7 @@ def test_locked_sld_layer_rejects_annotation_block_changes_and_removal():
         SetSLDAnnotationBlocksCommand(annotation_blocks=[]),
     )
     for command in attempts:
-        with pytest.raises(ExecutionError, match="locked SLD layer"):
+        with pytest.raises(ValidationError, match="locked SLD layer"):
             application.execute(command)
         assert document.to_dict() == before
         assert application.undo_count() == history_before
