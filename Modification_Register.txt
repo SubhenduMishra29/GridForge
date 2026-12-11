@@ -16169,3 +16169,21 @@ Date: 2026-12-11
   executed; no CI or live Qt acceptance. PR #1696 remains Draft.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — PT/CVT secondary circuit editor stale-inventory fail-closed
+Date: 2026-12-11
+
+- When Application.read_instrumentation_wiring() fails, the PT/CVT Inspector
+  now clears stale circuit selector entries and all inventory-backed choices.
+- Circuit creation/update is disabled until a successful authoritative
+  inventory refresh; delete remains disabled when no record can be resolved.
+- Selecting no PT/CVT target also disables circuit creation.
+- No duplicate wiring inventory or circuit model introduced.
+- Verification: updated source and registers fetched back from GitHub. No
+  dedicated Qt regression added; tests, Qt runtime and GUI acceptance not run.
+  PR #1696 remains Draft.
+
+======================================================================
