@@ -188,6 +188,12 @@ _INSTRUMENTATION_WIRING_COLLECTIONS = (
     "signal_bindings",
     "connection_hops",
     "tag_policy",
+    "terminal_blocks",
+    "terminal_points",
+    "terminal_accessories",
+    "endpoint_bindings",
+    "ct_secondary_circuits",
+    "voltage_transformer_secondary_circuits",
 )
 
 
