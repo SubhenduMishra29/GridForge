@@ -16711,5 +16711,5 @@ Date: 2026-12-11
 
 [2026-12-11] Acceptance identifier coverage reconciliation
 - Audit found that Engineer_Journey_Functional_Traceability_Register.md did not contain the requested EJ, WB-COMP, SLD-WB, INS, DIAG, CTRL, PROT-UI, STUDY, TR, MOT, CL, BUS and INST acceptance identifiers; it used a separate SLD-01..SLD-20 list instead.
-- Restored all 304 requested identifiers as explicit Open rows with authoritative source families, required evidence, ownership and a clear “criterion-level mapping pending” qualification. No criterion details or implementation status were fabricated. Follow-on Control, Protection and Studies identifiers remain deferred to separate PRs.
+- Restored all 296 requested identifiers as explicit Open rows with authoritative source families, required evidence, ownership and a clear “criterion-level mapping pending” qualification. No criterion details or implementation status were fabricated. Follow-on Control, Protection and Studies identifiers remain deferred to separate PRs.
 - Verification: fetched register back after commit and checked all 13 identifier-family prefixes. This is traceability correction only; acceptance remains open pending criterion-level mapping and executed tests/GUI evidence.
