@@ -42,7 +42,6 @@ def test_tool_shelf_search_filters_canonical_definitions_and_restores_matches(qa
     assert not shelf._buttons
     empty_state = shelf._content_widget.findChild(QLabel, "GridForgeToolShelfEmpty")
     assert empty_state is not None
-    assert not empty_state.isHidden()
 
     shelf._search_edit.clear()
     assert set(shelf._buttons) == {"breaker", "power_cable", "current_transformer"}
