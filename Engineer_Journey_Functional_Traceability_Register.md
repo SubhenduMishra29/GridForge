@@ -385,3 +385,10 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - Added an explicit panel dispose lifecycle that unsubscribes wiring, project-load and project-close handlers and releases retained project references.
 - Added regressions for undo/redo inventory refresh, stale-generation event rejection, project activation reset and project close cleanup.
 - Verification: source/test fetch-back and static checks only. Tests, Qt runtime and GUI acceptance have not been executed.
+
+
+### SLD-19 — Complete instrumentation inventory event scope
+
+- Reconciled InstrumentationWiringChanged validation and Application event publication against the full InstrumentationWiringInventory schema. Events now identify endpoint bindings, CT secondary circuits and PT/CVT secondary circuits in addition to cables, cores, panel wires, signals, hops, terminal blocks, points and accessories.
+- Added a regression that constructs one event covering every canonical inventory collection. This prevents PT/CVT Inspector refresh from silently missing changes to its own authoritative circuit collection.
+- Verification: source and test fetch-back only; automated tests have not been executed.
