@@ -361,11 +361,18 @@ class PTCVTSecondarySchematic(QWidget):
             box_width = min(104.0, max(58.0, available / max(1, len(carriers)) - 8.0))
             gap = max(5.0, (available - len(carriers) * box_width) / max(1, len(carriers) + 1))
             cursor = start_x
+            fuse_input_id = str(record.get("fuse_input_terminal_point_id") or "") if leg == fused_leg else ""
+            fuse_output_id = str(record.get("fuse_output_terminal_point_id") or "") if leg == fused_leg else ""
+            carrier_lookup = {str(self._field(item, "id")): item for item in tuple(self._inventory.cores) + tuple(self._inventory.panel_wires)}
             for carrier_id in carriers:
                 painter.setPen(QPen(route_color, 2))
                 painter.drawLine(int(cursor), y + 12, int(cursor + gap), y + 12)
                 cursor += gap
-                draw_box(cursor, y, box_width, 25, carrier_id[:18], QColor("#4E718F"))
+                carrier_record = carrier_lookup.get(carrier_id)
+                terminal_path = tuple(self._field(carrier_record, "terminal_path", ())) if carrier_record is not None else ()
+                endpoint_points = {str(self._field(terminal, "terminal_point_id")) for terminal in ((terminal_path[0], terminal_path[-1]) if terminal_path else ())}
+                endpoint_mark = " · ".join(mark for point_id, mark in ((fuse_input_id, "FUSE IN"), (fuse_output_id, "FUSE OUT")) if point_id and point_id in endpoint_points)
+                draw_box(cursor, y, box_width, 25, (carrier_id[:12] + ((" [" + endpoint_mark + "]") if endpoint_mark else ""))[:25], QColor("#9A6A32") if endpoint_mark else QColor("#4E718F"))
                 self._register_hit(cursor, y, box_width, 25, "carrier", carrier_id)
                 if self._selected == ("carrier", carrier_id):
                     painter.setPen(QPen(QColor("#2457C5"), 2.5))
