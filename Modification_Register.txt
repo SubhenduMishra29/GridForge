@@ -16674,3 +16674,10 @@ Date: 2026-12-11
 - Unchanged blocks on locked layers may remain in a collection replacement; this avoids blocking unrelated annotation edits elsewhere in the document.
 - Added regression coverage for modification and removal rejection, unchanged locked-block retention, document snapshot preservation and unchanged undo-history depth.
 - Tests NOT executed; no CI, Qt runtime or GUI acceptance performed.
+
+
+[2026-12-11] SLD hidden-layer selection lifecycle
+- Added domain-aware deselection to the transient UI SelectionManager.
+- During renderer reconciliation, committed node and connection identities and draft-wire identities are removed from canonical selection when their owning layer is hidden. Hidden-layer content remains persisted and rendered as invisible; only transient selection is cleared.
+- Added a Qt-offscreen regression for a previously selected committed node becoming hidden, asserting canonical selection and graphical selection are both cleared.
+- Tests authored and fetched back; NOT executed. No CI or GUI acceptance performed.
