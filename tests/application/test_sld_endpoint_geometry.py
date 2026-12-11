@@ -468,3 +468,109 @@ def test_series_insertion_resolves_both_terminal_anchors_in_symbol_coordinates()
 
     assert input_anchor == pytest.approx((100.0, 80.0))
     assert output_anchor == pytest.approx((100.0, 120.0))
+
+
+def test_reconcile_insertion_rolls_back_partial_second_wire_creation(monkeypatch):
+    from core.application.transaction import Transaction
+    from ui.equipment.symbol.symbol_base import SymbolBase
+    from ui.sld.sld_document import SLDDocument
+    from ui.sld.sld_model import SLDEndpoint, SLDEndpointKind, SLDRoute
+
+    document = SLDDocument("project-a:sld", project_id="project-a")
+    source_endpoint = SLDEndpoint(
+        kind=SLDEndpointKind.BUS,
+        node_id="source",
+        bus_id="BUS-A",
+        attachment_id="attachment-0",
+    )
+    target_endpoint = SLDEndpoint(
+        kind=SLDEndpointKind.BUS,
+        node_id="target",
+        bus_id="BUS-B",
+        attachment_id="attachment-0",
+    )
+    document.model.create_node("source", equipment_id="BUS-A", x=0.0, y=0.0)
+    document.model.create_node("target", equipment_id="BUS-B", x=100.0, y=0.0)
+    original = document.model.create_connection(
+        connection_id="sld-wire-core-wire",
+        source_node_id="source",
+        target_node_id="target",
+        source_endpoint=source_endpoint,
+        target_endpoint=target_endpoint,
+        route=SLDRoute(routing_mode="direct", ownership="auto", points=()),
+        properties={
+            "connection_kind": "SIMPLE_WIRE",
+            "core_connection_id": "core-wire",
+            "presentation_owner": "projection",
+        },
+    )
+    original_snapshot = original.to_dict()
+    service = SLDService(
+        document,
+        symbol_presentation_factory=lambda _kind: SymbolBase(
+            "breaker", "breaker"
+        ).to_dict(),
+        endpoint_anchor_resolver=lambda node, _endpoint: node.position,
+    )
+    transaction = Transaction()
+    original_create_connection = document.model.create_connection
+    calls = 0
+
+    def create_then_fail_on_second_replacement(*args, **kwargs):
+        nonlocal calls
+        calls += 1
+        created = original_create_connection(*args, **kwargs)
+        if calls == 2:
+            # Simulate a model operation that mutates its collection and then
+            # raises before SLDService can capture the returned object identity.
+            raise RuntimeError("simulated second replacement construction failure")
+        return created
+
+    monkeypatch.setattr(
+        document.model,
+        "create_connection",
+        create_then_fail_on_second_replacement,
+    )
+
+    with pytest.raises(RuntimeError, match="second replacement construction failure"):
+        service.reconcile_insertion(
+            connection_id="core-wire",
+            equipment_id="BRK-1",
+            equipment_type="breaker",
+            insertion_position=(50.0, 0.0),
+            orientation=0.0,
+            segment_index=0,
+            input_endpoint={
+                "kind": "terminal",
+                "object_id": "BRK-1",
+                "terminal_role": "A",
+            },
+            output_endpoint={
+                "kind": "terminal",
+                "object_id": "BRK-1",
+                "terminal_role": "B",
+            },
+            replacement_connection_ids=("core-wire-A", "core-wire-B"),
+            transaction=transaction,
+            terminal_anchors={"A": (-5.0, 0.0), "B": (5.0, 0.0)},
+            route_geometry={
+                "presentation_id": "sld-wire-core-wire",
+                "core_connection_id": "core-wire",
+                "source_endpoint": source_endpoint.to_dict(),
+                "target_endpoint": target_endpoint.to_dict(),
+                "source": (0.0, 0.0),
+                "target": (100.0, 0.0),
+                "points": (),
+                "route_ownership": "auto",
+                "routing_mode": "direct",
+            },
+        )
+
+    assert transaction.undo_count == 1
+    transaction.rollback()
+
+    assert document.model.get_connection_optional("sld-wire-core-wire").to_dict() == original_snapshot
+    assert document.model.get_node_by_equipment_id_optional("BRK-1") is None
+    assert document.model.get_connection_optional("sld-wire-core-wire-A") is None
+    assert document.model.get_connection_optional("sld-wire-core-wire-B") is None
+    assert transaction.rolled_back
