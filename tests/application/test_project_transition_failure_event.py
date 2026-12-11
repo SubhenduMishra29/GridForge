@@ -33,7 +33,7 @@ def _application_for_transition_failure(*, lifecycle_state="ACTIVE", context_id=
     application = Application.__new__(Application)
     application._revision_service = _RevisionService()
     application._event_bus = _EventBus(fail_publish=fail_publish)
-    application.project_lifecycle = SimpleNamespace(
+    application._project_lifecycle = SimpleNamespace(
         state=lifecycle_state,
         context=SimpleNamespace(project_id=context_id) if context_id else None,
         activation_generation=generation,
