@@ -298,10 +298,13 @@ def test_add_sld_objects_use_requested_layer_and_locked_layer_rejects_edits():
 
     application.execute(UpdateSLDLayerCommand(layer_id="detail", locked=True))
     before = document.layer_state_snapshot()
-    with pytest.raises(ExecutionError):
+    with pytest.raises(ValidationError, match="locked SLD layer") as position_error:
         application.execute(SetSLDNodePositionCommand(node_id="detail-a", x=100, y=200))
-    with pytest.raises(ExecutionError):
+    assert position_error.value.code == "SLD_LAYER_LOCKED"
+    assert position_error.value.details["layer_id"] == "detail"
+    with pytest.raises(ValidationError, match="locked SLD layer") as insertion_error:
         application.execute(AddSLDNodeCommand(node_id="blocked", layer_id="detail"))
+    assert insertion_error.value.code == "SLD_LAYER_LOCKED"
     assert document.layer_state_snapshot() == before
     assert not document.model.has_node("blocked")
 
