@@ -16785,3 +16785,22 @@ Date: 2026-12-11
   workflow changes or runtime verification performed.
 
 ======================================================================
+
+======================================================================
+
+[2026-12-11] Inspector terminal-scoped protection measurement associations
+
+- Equipment-terminal selection now projects protection measurement bindings only
+  when the binding's canonical source endpoint exactly matches the selected
+  terminal's equipment ID, equipment type and terminal role.
+- The terminal Inspector exposes the matching binding identities and channel /
+  instrument / relay-input semantics, plus integrity diagnostics for invalid
+  channel associations. Bindings for other terminals on the same equipment
+  are deliberately excluded.
+- The projection remains read-only and uses the Application association
+  read models; no terminal identity, Core topology or binding ownership is
+  duplicated or mutated.
+- Code-only implementation. No tests, CI, workflow changes, runtime
+  verification or GUI acceptance performed.
+
+======================================================================
