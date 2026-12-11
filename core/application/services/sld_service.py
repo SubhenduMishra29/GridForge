@@ -1585,6 +1585,21 @@ class SLDService:
                 },
             )
 
+        snapshot_routing_mode = route_geometry.get("routing_mode")
+        current_routing_mode = route.get("routing_mode")
+        if snapshot_routing_mode != current_routing_mode:
+            raise ValidationError(
+                code="INSERTION_ROUTE_GEOMETRY_STALE",
+                message="The SLD routing mode changed after the insertion target was captured.",
+                details={
+                    "connection_id": str(connection_id),
+                    "presentation_id": str(presentation_id),
+                    "reason": "routing_mode_changed",
+                    "snapshot_routing_mode": snapshot_routing_mode,
+                    "current_routing_mode": current_routing_mode,
+                },
+            )
+
         snapshot_ownership = route_geometry.get("route_ownership")
         current_ownership = route.get("ownership")
         if snapshot_ownership != current_ownership:
