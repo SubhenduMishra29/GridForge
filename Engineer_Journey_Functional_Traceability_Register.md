@@ -375,3 +375,13 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - Circuit projection replacement and unavailable-inventory handling share the same clear_selection lifecycle, preventing a removed hop/accessory or old circuit identity from surviving a refresh.
 - Added event-driven panel regressions for accessory removal, circuit removal, and verifying stale hop selection is invalidated before refresh begins.
 - Verification: fetched source and tests back and performed static content checks. Qt tests have not been executed; no CI or live GUI acceptance performed.
+
+
+
+### SLD-19 — PT/CVT Inspector project-generation and undo/redo invalidation
+
+- PT/CVT Inspector wiring events are now scoped to the active Application project ID and activation generation. Execute, undo and redo refreshes are accepted only for that exact active scope; stale prior-generation events are ignored.
+- ProjectLoaded and ProjectClosed are explicit projection boundaries: activation clears previous-project selection/hit targets before loading the new inventory; close clears the selected equipment target and all project-scoped records.
+- Added an explicit panel dispose lifecycle that unsubscribes wiring, project-load and project-close handlers and releases retained project references.
+- Added regressions for undo/redo inventory refresh, stale-generation event rejection, project activation reset and project close cleanup.
+- Verification: source/test fetch-back and static checks only. Tests, Qt runtime and GUI acceptance have not been executed.
