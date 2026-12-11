@@ -443,3 +443,9 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
   service and neutral type module. Authored and fetched back; not executed.
 - Static fetch-back confirms the new module and corrected imports. Automated
   tests, Qt runtime, visual acceptance and CI remain pending.
+
+
+### SLD-LAYER-LOCK — Locked-layer editing contract
+- Locked presentation layers now reject mutation of existing content as well as insertion: node position, group transform, symbol presentation, node properties and connection route edits are guarded in Application before mutation.
+- Batch position commands apply the same check per member. Failed attempts leave the serialized SLD document and command-history depth unchanged.
+- Focused regression authored for position, property and route edits; not executed. Runtime/GUI acceptance and CI remain pending.
