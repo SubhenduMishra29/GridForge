@@ -877,8 +877,31 @@ def test_pt_cvt_projection_rejects_incomplete_primary_lead_metadata_before_mutat
 
 
 @pytest.mark.parametrize("fail_second_lead", (False, True))
-def test_pt_shunt_application_command_commits_or_rolls_back_core_and_sld_together(
-    monkeypatch, fail_second_lead
+@pytest.mark.parametrize(
+    "equipment_type,equipment_id,creation_parameters,terminal_roles",
+    (
+        (
+            "potential_transformer",
+            "PT-END-TO-END",
+            {"primary_voltage_kv": 132.0, "secondary_voltage_v": 110.0},
+            ("primary_a", "primary_b"),
+        ),
+        (
+            "cvt",
+            "CVT-END-TO-END",
+            {
+                "rated_primary_voltage_kv": 132.0,
+                "rated_secondary_voltage_v": 110.0,
+                "frequency_hz": 50.0,
+                "polarity": "NORMAL",
+            },
+            ("H1", "H2"),
+        ),
+    ),
+)
+def test_pt_cvt_shunt_application_command_commits_or_rolls_back_core_and_sld_together(
+    monkeypatch, fail_second_lead, equipment_type, equipment_id,
+    creation_parameters, terminal_roles
 ) -> None:
     from core.application.commands.insertion_commands import (
         AttachVoltageInstrumentShuntCommand,
@@ -931,15 +954,12 @@ def test_pt_shunt_application_command_commits_or_rolls_back_core_and_sld_togethe
     application.clear_history()
 
     command = AttachVoltageInstrumentShuntCommand(
-        equipment_type="potential_transformer",
-        equipment_id="PT-END-TO-END",
+        equipment_type=equipment_type,
+        equipment_id=equipment_id,
         primary_endpoint_a=endpoint_a,
         primary_endpoint_b=endpoint_b,
         insertion_position=(50.0, 40.0),
-        creation_parameters={
-            "primary_voltage_kv": 132.0,
-            "secondary_voltage_v": 110.0,
-        },
+        creation_parameters=creation_parameters,
         primary_connection_arrangement=PrimaryConnectionArrangement.PHASE_TO_PHASE,
         primary_conductor_role_a="A",
         primary_conductor_role_b="B",
@@ -961,9 +981,9 @@ def test_pt_shunt_application_command_commits_or_rolls_back_core_and_sld_togethe
             application.execute(command)
 
         with pytest.raises(KeyError):
-            network.get_by_identity("PT-END-TO-END")
+            network.get_by_identity(equipment_id)
         assert not any(network.connectivity.contains(item) for item in connection_ids)
-        assert document.model.get_node_by_equipment_id_optional("PT-END-TO-END") is None
+        assert document.model.get_node_by_equipment_id_optional(equipment_id) is None
         assert document.model.get_connection_optional(f"sld-wire-{connection_ids[0]}") is None
         assert document.model.get_connection_optional(f"sld-wire-{connection_ids[1]}") is None
         assert application.undo_count() == 0
@@ -971,15 +991,15 @@ def test_pt_shunt_application_command_commits_or_rolls_back_core_and_sld_togethe
 
     result = application.execute(command)
     assert result.success
-    instrument = network.get_by_identity("PT-END-TO-END")
+    instrument = network.get_by_identity(equipment_id)
     assert tuple(
         (terminal.role, terminal.endpoint is not None)
         for terminal in instrument.terminals
-        if terminal.role in {"primary_a", "primary_b"}
-    ) == (("primary_a", True), ("primary_b", True))
+        if terminal.role in set(terminal_roles)
+    ) == tuple((role, True) for role in terminal_roles)
     assert all(network.connectivity.contains(item) for item in connection_ids)
 
-    projected = document.model.get_node_by_equipment_id_optional("PT-END-TO-END")
+    projected = document.model.get_node_by_equipment_id_optional(equipment_id)
     assert projected is not None
     for connection_id in connection_ids:
         projected_lead = document.model.get_connection(f"sld-wire-{connection_id}")
@@ -988,15 +1008,15 @@ def test_pt_shunt_application_command_commits_or_rolls_back_core_and_sld_togethe
 
     application.undo()
     with pytest.raises(KeyError):
-        network.get_by_identity("PT-END-TO-END")
+        network.get_by_identity(equipment_id)
     assert not any(network.connectivity.contains(item) for item in connection_ids)
-    assert document.model.get_node_by_equipment_id_optional("PT-END-TO-END") is None
+    assert document.model.get_node_by_equipment_id_optional(equipment_id) is None
     assert all(
         document.model.get_connection_optional(f"sld-wire-{item}") is None
         for item in connection_ids
     )
 
     application.redo()
-    assert network.get_by_identity("PT-END-TO-END").id == instrument.id
+    assert network.get_by_identity(equipment_id).id == instrument.id
     assert all(network.connectivity.contains(item) for item in connection_ids)
-    assert document.model.get_node_by_equipment_id_optional("PT-END-TO-END") is not None
+    assert document.model.get_node_by_equipment_id_optional(equipment_id) is not None
