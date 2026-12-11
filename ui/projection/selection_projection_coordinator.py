@@ -1030,7 +1030,7 @@ class SelectionProjectionCoordinator:
                     "channel_id": item.channel_id,
                     "name": item.name,
                     "source_id": item.source_id,
-                    "source_equipment_type": item.source_equipment_type,
+                    "source_equipment_type": getattr(item, "source_equipment_type", None),
                     "source_terminal_reference": item.source_terminal_reference,
                     "signal_type": item.signal_type,
                     "phase": item.phase,
