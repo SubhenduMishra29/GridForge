@@ -997,6 +997,10 @@ def test_pt_cvt_shunt_application_command_commits_or_rolls_back_core_and_sld_tog
         for terminal in instrument.terminals
         if terminal.role in set(terminal_roles)
     ) == tuple((role, True) for role in terminal_roles)
+    if equipment_type == "cvt":
+        assert instrument.x1_terminal.endpoint is None
+        assert instrument.x2_terminal.endpoint is None
+        assert tuple(item.role for item in instrument.secondary_terminals) == ("X1", "X2")
     assert all(network.connectivity.contains(item) for item in connection_ids)
 
     projected = document.model.get_node_by_equipment_id_optional(equipment_id)
