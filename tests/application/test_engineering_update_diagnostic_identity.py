@@ -7,6 +7,7 @@ from core.application import engineering_configuration as configuration
 from core.application.errors import ValidationError
 from core.application.command import Command
 from core.application.bootstrap import _execute_engineering_update_batch
+from core.application.command_manager import CommandManager
 
 
 class _UpdateBusCommand:
@@ -163,3 +164,56 @@ def test_batch_handler_keeps_unexpected_child_failure_wrapping():
         _execute_engineering_update_batch(command, manager, object())
 
     assert isinstance(captured.value.__cause__, RuntimeError)
+
+
+
+def test_real_command_manager_rolls_back_prior_batch_mutation_and_preserves_diagnostic():
+    state = []
+
+    def update_bus_handler(child, _context, transaction):
+        bus_id = child.payload["bus_id"]
+        if bus_id == "BUS-26":
+            raise ValidationError(
+                code="INVALID_ENGINEERING_UPDATE_PARAMETERS",
+                message="Bus voltage is invalid.",
+                details={
+                    "equipment_id": bus_id,
+                    "object_id": bus_id,
+                    "equipment_type": "bus",
+                    "parameter_ids": ("voltage_kv",),
+                    "parameter_id": "voltage_kv",
+                },
+            )
+        transaction.record_undo(lambda: state.remove(bus_id))
+        state.append(bus_id)
+        from core.application.results import ApplicationResult
+        return ApplicationResult.success_result(message="Updated.")
+
+    manager = CommandManager(
+        context=object(),
+        handlers={"model.update_bus": update_bus_handler},
+    )
+    manager.register_handler(
+        "application.engineering_update_batch",
+        lambda command, _context, transaction: _execute_engineering_update_batch(
+            command, manager, transaction
+        ),
+    )
+    batch = Command(
+        command_type="application.engineering_update_batch",
+        payload={
+            "commands": (
+                UpdateBusCommand("BUS-25"),
+                UpdateBusCommand("BUS-26"),
+            )
+        },
+        command_id=uuid4(),
+    )
+
+    with pytest.raises(ValidationError) as captured:
+        manager.execute(batch)
+
+    assert state == []
+    assert captured.value.code == "INVALID_ENGINEERING_UPDATE_PARAMETERS"
+    assert captured.value.details["equipment_id"] == "BUS-26"
+    assert captured.value.details["parameter_id"] == "voltage_kv"
