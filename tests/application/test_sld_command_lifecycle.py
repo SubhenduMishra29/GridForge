@@ -1041,6 +1041,7 @@ def test_sld_projected_equipment_and_electrical_insertion_use_document_scoped_hi
         PrimaryConnectionArrangement,
     )
     from core.application.commands.model_commands import CreateBusCommand
+    from core.application.commands.simple_wire_commands import CreateSimpleWireConnectionCommand
     from core.model.endpoint_reference import EndpointReference
 
     application, _document = _application()
@@ -1064,11 +1065,20 @@ def test_sld_projected_equipment_and_electrical_insertion_use_document_scoped_hi
         presentation_x=40.0,
         presentation_y=50.0,
     )
+    projected_wire = CreateSimpleWireConnectionCommand(
+        connection_id="WIRE-PRESENTED",
+        endpoint_a=bus_a,
+        endpoint_b=bus_b,
+        presentation_route={"routing_mode": "direct", "ownership": "auto", "points": []},
+    )
 
     shunt_scope = application._command_history_scope(shunt)
     bus_scope = application._command_history_scope(projected_bus)
+    wire_scope = application._command_history_scope(projected_wire)
 
     assert shunt_scope["scope_kind"] == "document"
     assert bus_scope["scope_kind"] == "document"
+    assert wire_scope["scope_kind"] == "document"
     assert shunt_scope["document_id"] == application.presentation.document_id
     assert bus_scope["document_id"] == application.presentation.document_id
+    assert wire_scope["document_id"] == application.presentation.document_id
