@@ -33,7 +33,7 @@ No row is accepted solely because a widget, panel, symbol or screen is visible.
 | SLD-13 | Undo/redo placement, connection, insertion and property changes | CommandManager and projection refresh | Open | Run end-to-end undo/redo sequences and verify no stale selection or duplicate identity |
 | SLD-14 | Inspect selected equipment identity, ratings, terminal inventory and connectivity | Application read models → SelectionProjectionCoordinator → PropertiesPanelWidget | Code present — unverified | Selection matrix across buses, transformers, breakers, CT/PT, cables, machines and loads |
 | SLD-15 | Edit permitted engineering parameters through immutable commands | EngineeringParameterEditor → Application.execute | Code present — unverified | Valid/invalid edits, Core validation, command history and read-model refresh |
-| SLD-16 | Inspect measurement/protection associations and validation diagnostics | Measurement/Protection read services and inspector projections | Open | Verify authoritative references, navigation to affected item and stale-reference behavior |
+| SLD-16 | Inspect measurement/protection associations and validation diagnostics | Measurement/Protection read services and inspector projections | Regression authored — unverified | Execute instrument and relay association projection tests; verify GUI rendering, navigation to affected item and stale-reference behavior |
 | SLD-17 | Route invalid-operation feedback to affected equipment or connection | Application diagnostics and Messages panel | Open | Invalid topology, stale route, missing anchor and persistence gate GUI tests |
 | SLD-18 | Save and reopen without model drift or duplicate presentation records | Project package serializer and SLD persistence lifecycle | Open | Before/after canonical Core and SLD identity snapshots |
 | SLD-19 | Inspect connection route, ownership and terminal endpoint geometry | SLD model and route projection | Regression authored — unverified | First/middle/last segment, orthogonal/manual/direct routes and transformed anchors |
@@ -71,3 +71,16 @@ The following remain authoritative and must not be duplicated: ControlSurfaceHos
 ## Release decision
 
 PR #1696 remains **Draft**. No issue is closed by this register. The SLD workbench is not accepted and commercial readiness is not claimed until the required functional and visual evidence is recorded.
+
+
+### SLD-16 association projection update — 2026-12-11
+
+- Code present: selected CT/PT/CVT equipment now projects its matching
+  Application MeasurementChannel configuration and Protection measurement
+  bindings by canonical equipment/instrument identity.
+- Code present: selected Relay projects configured Protection functions and
+  physical measurement-to-relay-input bindings from Application read APIs.
+- Regression authored — unverified: tests cover instrument filtering and Relay
+  function/input binding projection.
+- Not accepted: execute the tests; verify Inspector rendering and navigation;
+  test missing/stale channel and binding references. No tests or Qt GUI were run.
