@@ -16646,3 +16646,17 @@ Date: 2026-12-11
   already journaled when invalidation fails and that rollback restores the
   complete equipment state.
 - Tests NOT executed; no CI, Qt runtime or GUI acceptance performed.
+
+
+[2026-12-11] SLD Application/UI dependency boundary — neutral presentation value types
+- Moved SLDEndpointKind, SLDEndpoint and SLDPresentationLayer into
+  core.application.sld_presentation_types, a UI-neutral module containing
+  immutable presentation identity/configuration values only.
+- SLDService now imports those types from its own Application package. The
+  UI SLD model re-exports the same class objects for compatibility, so existing
+  UI callers retain their import path without creating duplicate DTO types.
+- Added an AST-based architecture regression that rejects UI imports from the
+  Application service and neutral value-type module and verifies the UI
+  compatibility re-export. Test authored and fetched back; NOT executed.
+- No Core topology ownership was moved into the presentation types. No CI,
+  Qt runtime or GUI acceptance performed.
