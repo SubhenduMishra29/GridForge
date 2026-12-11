@@ -391,6 +391,7 @@ def test_selection_projection_fails_closed_when_equipment_owner_is_stale():
         object_id="bus-stale",
         element_type="BUS",
         labels={"name": "Stale Bus"},
+        connectivity_refs=(),
         attributes={
             "terminal_inventory": ({
                 "terminal_id": "terminal-a",
@@ -428,6 +429,7 @@ def test_selection_projection_removes_only_stale_terminal_from_mixed_selection()
         object_id="node-1",
         element_type="BUS",
         labels={"name": "Bus 1"},
+        connectivity_refs=(),
         attributes={"terminal_inventory": ()},
     )
     app = SimpleNamespace(
@@ -461,6 +463,7 @@ def test_selection_projection_fails_closed_when_selected_terminal_role_is_missin
         object_id="bus-1",
         element_type="BUS",
         labels={"name": "Bus 1"},
+        connectivity_refs=(),
         attributes={
             "terminal_inventory": ({
                 "terminal_id": "terminal-b",
@@ -493,6 +496,7 @@ def test_selection_projection_fails_closed_when_selected_terminal_role_is_missin
 def test_selection_projection_inspects_draft_equipment_terminal_by_draft_identity():
     manager = SelectionManager()
     app = SimpleNamespace(
+    read_element=lambda *args, **kwargs: None,
         read_draft_network=lambda: {
             "equipment": ({
                 "draft_id": "draft-breaker-1",
@@ -528,6 +532,7 @@ def test_selection_projection_inspects_draft_equipment_terminal_by_draft_identit
 def test_selection_projection_inspects_draft_bus_attachment_by_attachment_identity():
     manager = SelectionManager()
     app = SimpleNamespace(
+    read_element=lambda *args, **kwargs: None,
         read_draft_network=lambda: {
             "equipment": ({
                 "draft_id": "draft-bus-1",
