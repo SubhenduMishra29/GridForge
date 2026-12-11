@@ -16667,3 +16667,10 @@ Date: 2026-12-11
 - Added one Application-level layer guard and applied it before node position, grouped transform, node presentation/property and connection-route mutations. Batch position commands inherit the same guard for every member; the command transaction remains the rollback boundary.
 - Added a regression covering position, property and route edits on existing locked-layer content, asserting the document snapshot and undo history remain unchanged after every rejected command.
 - Tests NOT executed; no CI, Qt runtime or GUI acceptance performed.
+
+
+[2026-12-11] SLD annotation-block locked-layer enforcement
+- Closed the annotation-block bypass in the SLD layer lock contract. Collection replacement now compares canonical block identities and checks the old and destination layer for every added, removed, modified or reassigned block.
+- Unchanged blocks on locked layers may remain in a collection replacement; this avoids blocking unrelated annotation edits elsewhere in the document.
+- Added regression coverage for modification and removal rejection, unchanged locked-block retention, document snapshot preservation and unchanged undo-history depth.
+- Tests NOT executed; no CI, Qt runtime or GUI acceptance performed.
