@@ -910,3 +910,64 @@ def test_selected_instrument_inspector_refreshes_only_for_its_measurement_channe
     ))
     assert panel.target.attributes["measurement_channels"][0]["name"] == "CT secondary phase A — revised"
     coordinator.dispose()
+
+
+def test_selected_relay_inspector_refreshes_when_its_bound_measurement_channel_changes():
+    manager = SelectionManager()
+    relay = ElementReadModel(
+        object_id="relay-1",
+        element_type="RELAY",
+        labels={"name": "Feeder Relay"},
+        connectivity_refs=(),
+        attributes={},
+    )
+    channel = SimpleNamespace(
+        channel_id="ct-ia",
+        name="CT phase A",
+        source_id="ct-1",
+        source_equipment_type="current_transformer",
+        source_terminal_reference={"terminal_role": "S1"},
+        signal_type="CURRENT",
+        phase="A",
+        unit="A",
+    )
+    bindings = (
+        SimpleNamespace(
+            binding_id="binding-1",
+            protection_element_id="oc-1",
+            source_equipment_id="ct-1",
+            instrument_id="ct-1",
+            channel_id="ct-ia",
+            relay_input_id="relay-1:IA",
+            measurement_type="CURRENT",
+            phase_or_sequence="A",
+            electrical_side="SECONDARY",
+        ),
+    )
+    channels = [channel]
+    app = SimpleNamespace(
+        read_network=lambda: NetworkReadModel(elements=(relay,)),
+        read_element=lambda element_type, object_id: relay if object_id == "relay-1" else None,
+        read_measurement_channel_configurations=lambda: tuple(channels),
+        read_protection_measurement_bindings=lambda: bindings,
+        read_protection_function_configurations=lambda **kwargs: (
+            SimpleNamespace(element_id="oc-1", function_code="51",
+                            implementation_status="IMPLEMENTED", enabled=True, settings=()),
+        ),
+        read_simple_wire=lambda connection_id: (_ for _ in ()).throw(KeyError(connection_id)),
+        read_draft_network=lambda: {"equipment": (), "connections": ()},
+    )
+    panel = _FakePanel()
+    coordinator = SelectionProjectionCoordinator(
+        selection_manager=manager, application=app, properties_panel=panel,
+    )
+
+    manager.select_single("relay-1")
+    assert panel.target.attributes["protection_measurement_bindings"][0]["integrity_status"] == "valid"
+
+    channels.clear()
+    coordinator.refresh(MeasurementChannelChanged(
+        operation="execute", channel_id="ct-ia", source_id="ct-1",
+    ))
+    assert panel.target.attributes["protection_measurement_bindings"][0]["integrity_status"] == "missing_channel"
+    coordinator.dispose()
