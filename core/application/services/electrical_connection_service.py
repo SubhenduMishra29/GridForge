@@ -52,12 +52,16 @@ class ElectricalConnectionService:
                 metadata=self._metadata(terminal_ref, target_ref, terminal, target, operation, changed=False),
             )
 
-        self._set_endpoint(context, terminal, target)
+        # Register compensation before the first mutation. _set_endpoint()
+        # also invalidates the Network topology; if that invalidation raises
+        # after Terminal.attach(), the outer transaction must still be able
+        # to restore the original endpoint.
         transaction.record_undo(
             lambda terminal=terminal, previous=previous, context=context: self._restore_endpoint(
                 context, terminal, previous
             )
         )
+        self._set_endpoint(context, terminal, target)
         return ApplicationResult.success_result(
             message=f"Terminal {terminal_ref} {operation}ed.",
             metadata=self._metadata(terminal_ref, target_ref, terminal, target, operation, changed=True),
@@ -84,12 +88,14 @@ class ElectricalConnectionService:
                     details={"equipment_id": terminal_ref.object_id, "terminal_role": terminal_ref.terminal_role},
                 )
 
-        self._set_endpoint(context, terminal, None)
+        # As in connect/reconnect, compensation must exist before detach or
+        # topology invalidation can partially complete.
         transaction.record_undo(
             lambda terminal=terminal, current=current, context=context: self._restore_endpoint(
                 context, terminal, current
             )
         )
+        self._set_endpoint(context, terminal, None)
         return ApplicationResult.success_result(
             message=f"Terminal {terminal_ref} disconnected.",
             metadata=self._metadata(terminal_ref, expected_target, terminal, current, "disconnect", changed=True),
