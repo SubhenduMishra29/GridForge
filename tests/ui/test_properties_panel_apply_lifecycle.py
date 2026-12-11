@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from core.application.errors import ValidationError\nfrom ui.panels.default_panels import PropertiesPanelWidget
+from core.application.errors import ValidationError
+from ui.panels.default_panels import PropertiesPanelWidget
 
 
 class _Button:
