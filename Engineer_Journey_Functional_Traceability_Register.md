@@ -159,3 +159,12 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - The failure path injects an error while projecting the second SLD lead after the Core PT and both primary connections have been created; it asserts that the command transaction removes the PT, both Core connections, the partial SLD lead, and the SLD symbol.
 - The test supplies an explicit phase-domain snapshot with distinct A/B Bus attachment conductor nodes; it does not infer conductor roles.
 - Verification boundary: test source fetched back from GitHub. Tests not executed; no CI or live GUI acceptance.
+
+
+### SLD-19 follow-up — PT and CVT Application/Core/SLD transaction matrix
+
+- Expanded the command-level Application regression from PT-only to a PT/CVT matrix.
+- PT uses the canonical primary_a/primary_b terminal roles; CVT uses H1/H2. Both are exercised through the registered Application shunt command, actual Core equipment and Simple Wire child commands, Core connectivity validation, and SLD projection.
+- Both equipment families cover successful creation, undo, redo, and injected failure during the second SLD lead projection with transaction rollback assertions.
+- CVT nameplate data is explicit (primary/secondary voltage, frequency, polarity); the two primary conductor roles remain explicitly mapped to A/B Bus conductor nodes.
+- Verification boundary: test source updated and fetched back from GitHub. Tests not executed; no CI or live GUI acceptance. CVT secondary measurement wiring is not asserted by this primary-only shunt lifecycle test.
