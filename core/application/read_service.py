@@ -417,6 +417,10 @@ class NetworkReadService(ReadService):
     def _to_read_model(element_type: str, model: Any) -> ElementReadModel:
         object_id = str(getattr(model, "id")); name = getattr(model, "name", None); labels = {"name": str(name)} if name is not None else {}
         connectivity_refs, terminal_connectivity = NetworkReadService._connectivity(model); attributes = NetworkReadService._project_attributes(element_type, model)
+        raw_equipment_type = str(getattr(type(model), "TYPE", "")).strip()
+        if not raw_equipment_type or raw_equipment_type.lower() == "electrical_object":
+            raw_equipment_type = type(model).__name__
+        attributes["canonical_equipment_type"] = raw_equipment_type.lower()
         terminal_inventory = NetworkReadService._terminal_inventory(model)
         engineering_parameters = NetworkReadService._engineering_parameters(
             element_type,
@@ -445,7 +449,7 @@ class NetworkReadService(ReadService):
                 attributes.setdefault(optional_field, None)
         basis = str(attributes.get("impedance_basis", "")).lower()
         for parameter_id, value in attributes.items():
-            if parameter_id in {"from_endpoint", "endpoint_from_id", "from_terminal", "to_endpoint", "endpoint_to_id", "to_terminal", "terminal_connectivity", "terminal_inventory"}:
+            if parameter_id in {"from_endpoint", "endpoint_from_id", "from_terminal", "to_endpoint", "endpoint_to_id", "to_terminal", "terminal_connectivity", "terminal_inventory", "canonical_equipment_type"}:
                 continue
             metadata = dict(_PARAMETER_METADATA.get(parameter_id, {}))
             if element_type == "grids" and parameter_id in {
