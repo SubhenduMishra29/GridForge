@@ -580,3 +580,38 @@ def test_reconcile_insertion_rolls_back_partial_second_wire_creation(monkeypatch
     assert document.model.get_connection_optional("sld-wire-core-wire-A") is None
     assert document.model.get_connection_optional("sld-wire-core-wire-B") is None
     assert transaction.rolled_back
+
+
+def test_sld_endpoint_from_dict_requires_only_kind_specific_identity_fields():
+    from ui.sld.sld_model import SLDEndpoint, SLDEndpointKind
+
+    equipment = SLDEndpoint.from_dict({
+        "kind": "equipment",
+        "node_id": "breaker-node",
+        "equipment_id": "BRK-1",
+        "terminal_role": "A",
+    })
+    bus = SLDEndpoint.from_dict({
+        "kind": "bus",
+        "node_id": "bus-node",
+        "bus_id": "BUS-1",
+        "attachment_id": "attachment-0",
+    })
+
+    assert equipment.kind is SLDEndpointKind.EQUIPMENT
+    assert equipment.bus_id is None
+    assert equipment.attachment_id is None
+    assert bus.kind is SLDEndpointKind.BUS
+    assert bus.equipment_id is None
+    assert bus.terminal_role is None
+
+
+def test_sld_endpoint_from_dict_still_rejects_missing_required_bus_attachment_identity():
+    from ui.sld.sld_model import SLDEndpoint
+
+    with pytest.raises(ValueError, match="attachment_id"):
+        SLDEndpoint.from_dict({
+            "kind": "bus",
+            "node_id": "bus-node",
+            "bus_id": "BUS-1",
+        })
