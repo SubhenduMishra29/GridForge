@@ -10,7 +10,7 @@ from uuid import uuid4
 import logging
 from typing import Any
 
-from core.application.errors import ExecutionError
+from core.application.errors import ApplicationError, ExecutionError
 from core.application.draft.diagnostics import DraftNetworkValidationError, DraftValidationDiagnostic
 from core.model.instrument_wiring import (
     CarrierKind, CableAssembly, CableCore, PanelWire, PhysicalConnectionHop,
@@ -2894,9 +2894,17 @@ class PropertiesPanelWidget(QWidget):
         try:
             intent = self._engineering_editor.intent_from_projection(target, changes)
             result = self._engineering_editor.submit(intent)
+        except ApplicationError as exc:
+            self._present_application_error(exc)
+            # Rebuild from the panel's current projection, not the target
+            # captured before submission: selection may have changed while the
+            # Application command was being handled.
+            self._render_projection(self.logical_panel.target)
+            return
         except (RuntimeError, TypeError, ValueError) as exc:
             if self._validation_label is not None:
                 self._validation_label.setText(f"Engineering update rejected: {exc}")
+                self._validation_label.setProperty("role", "validationError")
             # Rebuild from the panel's current projection, not the target
             # captured before submission: selection may have changed while the
             # Application command was being handled.
@@ -2914,6 +2922,18 @@ class PropertiesPanelWidget(QWidget):
             return
 
         self._complete_apply_success(target)
+
+    def _present_application_error(self, error: ApplicationError) -> None:
+        """Show the stable Application diagnostic without parsing its message."""
+        if self._validation_label is None:
+            return
+        code = str(error.code).strip()
+        category = str(error.category).strip()
+        message = str(error.message).strip()
+        self._validation_label.setText(
+            f"Engineering update rejected [{code}] ({category}): {message}"
+        )
+        self._validation_label.setProperty("role", "validationError")
 
     def _complete_apply_success(self, submitted_target: Any) -> None:
         """Finalize Apply only while the Inspector still displays its submitted target.
