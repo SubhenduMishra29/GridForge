@@ -16408,3 +16408,24 @@ Date: 2026-12-11
   pre-refresh invalidation of a selected physical hop.
 - Tests NOT executed. No CI, live Qt runtime or visual acceptance performed.
   PR #1696 remains Draft; no issue closed.
+
+
+======================================================================
+
+GridForge V2 — PT/CVT Inspector project-generation and undo/redo invalidation
+Date: 2026-12-11
+
+- Wiring-change events are accepted only when their project_id and
+  activation_generation match the currently ACTIVE Application project.
+  This covers execute, undo and redo without allowing a delayed event from
+  a prior activation to repaint the current Inspector.
+- ProjectLoaded clears old selection/hit regions before refreshing against
+  the newly activated inventory. ProjectClosed clears the target, inventory,
+  records and selection.
+- Added explicit dispose() subscription cleanup for wiring, load and close
+  events.
+- Added four regressions for undo/redo refresh, stale-generation rejection,
+  project activation and project close.
+- Tests NOT executed. No CI, Qt runtime or visual acceptance performed.
+  PR #1696 remains Draft; no issue closed.
+
