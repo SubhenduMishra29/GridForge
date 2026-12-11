@@ -409,3 +409,13 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - The panel waits for a fresh canonical SelectionProjection before binding the new project's PT/CVT target. A regression covers project switching where the new project reuses the same equipment ID.
 - Corrected the Application transition-failure test fixture to initialize the existing _project_lifecycle authority rather than assigning through the read-only project_lifecycle property.
 - Status: source and regression authored and fetched back; tests not executed. No Qt runtime, GUI acceptance or CI run.
+
+
+### INST / SLD-19 — PT/CVT validation ownership correction
+
+- Core InstrumentationWiringInventory now produces structured PT/CVT secondary-circuit diagnostics for missing, ambiguous and inactive physical-hop evidence, open fuse state, open protective-earth bond and declared isolation.
+- The Application InstrumentationWiringReadModel carries those findings with the active project ID and activation generation. InstrumentationWiringService rejects candidate inventory mutations that contain ERROR-level PT/CVT physical-hop or PE findings.
+- The PT/CVT panel no longer classifies route continuity/accessory validity from UI-generated trace strings and no longer blocks Save using its own route-continuity algorithm. It renders the Core diagnostic status/findings and uses Core finding target identities for navigation.
+- Route detail is now a read-only projection of carrier paths, physical-hop records and accessory references. The UI does not infer whether the circuit is electrically valid.
+- Added six Core diagnostic regressions and four Inspector read-model regressions. Existing PT/CVT schematic interaction suite now contains 16 test functions.
+- Status: implementation and regression source fetched back; all tests remain unexecuted. No Qt runtime, visual acceptance or CI run. Project/revision-level unified diagnostics beyond the instrumentation read-model scope remain open.
