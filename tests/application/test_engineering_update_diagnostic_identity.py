@@ -79,3 +79,20 @@ def test_multiple_invalid_parameters_do_not_claim_a_single_field(preparer):
     assert error.details["equipment_id"] == "BUS-18"
     assert error.details["parameter_ids"] == ("name", "voltage_kv")
     assert "parameter_id" not in error.details
+
+
+def test_batch_preparation_preserves_rejected_equipment_and_parameter_identity(preparer):
+    intents = (
+        SimpleNamespace(element_type="bus", element_id="BUS-19", values={"name": "valid"}),
+        SimpleNamespace(element_type="bus", element_id="BUS-20", values={"name": "invalid"}),
+    )
+
+    with pytest.raises(ValidationError) as captured:
+        preparer.prepare_batch(intents)
+
+    error = captured.value
+    assert error.code == "INVALID_ENGINEERING_UPDATE_PARAMETERS"
+    assert error.details["equipment_id"] == "BUS-20"
+    assert error.details["parameter_id"] == "name"
+    assert error.details["parameter_ids"] == ("name",)
+    assert error.details["batch_index"] == 1
