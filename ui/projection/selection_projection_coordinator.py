@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 
+from core.model.endpoint_reference import is_canonical_bus_attachment_id
+
 from core.application.events import (
     ApplicationEvent,
     DraftChanged,
@@ -855,6 +857,8 @@ class SelectionProjectionCoordinator:
                         integrity_status = "peer_equipment_type_mismatch"
                     elif not isinstance(attachment_id, str) or not attachment_id.strip():
                         integrity_status = "missing_bus_attachment"
+                    elif not is_canonical_bus_attachment_id(attachment_id):
+                        integrity_status = "invalid_bus_attachment"
                     else:
                         integrity_status = "valid"
                         peer_equipment = {
@@ -1055,7 +1059,6 @@ class SelectionProjectionCoordinator:
             and str(item.get("draft_id", "")) == draft_id
             and str(item.get("equipment_type", "")).strip().lower() == "bus"
         )
-        from core.model.endpoint_reference import is_canonical_bus_attachment_id
         if len(matches) != 1 or not is_canonical_bus_attachment_id(attachment_id):
             self.clear_projection()
             return
