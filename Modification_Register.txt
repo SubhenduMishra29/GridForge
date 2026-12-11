@@ -16388,7 +16388,7 @@ Date: 2026-12-11
   resolves the exact record identity; inspection remains read-only.
 - Added Qt interaction regression tests for physical-hop click selection,
   selection-detail publication, stale hit-region clearing on circuit refresh,
-  and empty-inventory projection clearing.
+  and empty-inventory projection clearing. Added exact accessory-target mapping regression for open-fuse and missing-PE findings.
 - Added QMouseEvent to the centralized UI Qt compatibility boundary.
 - Tests NOT executed. No Qt runtime, visual acceptance or CI performed. PR
   #1696 remains Draft; no issue closed.
