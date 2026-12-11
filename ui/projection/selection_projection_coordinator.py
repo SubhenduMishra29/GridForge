@@ -865,14 +865,20 @@ class SelectionProjectionCoordinator:
                     elif len(peer_terminals) != 1:
                         integrity_status = "ambiguous_peer_terminal"
                     else:
-                        integrity_status = "valid"
-                        peer_equipment = {
-                            "equipment_id": peer_id,
-                            "equipment_type": peer_type,
-                            "equipment_name": str(peer_name),
-                            "terminal_role": peer_role,
-                            "terminal_id": str(peer_terminals[0].get("terminal_id", "")),
-                        }
+                        peer_terminal_id = str(
+                            peer_terminals[0].get("terminal_id", "") or ""
+                        ).strip()
+                        if not peer_terminal_id:
+                            integrity_status = "missing_peer_terminal_identity"
+                        else:
+                            integrity_status = "valid"
+                            peer_equipment = {
+                                "equipment_id": peer_id,
+                                "equipment_type": peer_type,
+                                "equipment_name": str(peer_name),
+                                "terminal_role": peer_role,
+                                "terminal_id": peer_terminal_id,
+                            }
             elif peer_kind == "bus" and isinstance(peer_endpoint, Mapping):
                 peer_owner = element_by_id.get(peer_id)
                 attachment_id = peer_endpoint.get("attachment_id")
