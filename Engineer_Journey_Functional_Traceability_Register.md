@@ -1,0 +1,73 @@
+# GridForge V2 — Engineer Journey Functional Traceability Register
+
+Scope: PR #1696 — SLD Engineering Workbench only.
+Baseline: Additional Implementation Specification supplied 2026-12-11 and the 58-entry ZIP package (57 visual references plus folder entry).
+Authoritative repository: `SubhenduMishra29/GridForge`.
+Working branch: `ui-rebuild/engineering-workbench-foundation`.
+
+## Status vocabulary
+
+- **Code present — unverified**: implementation exists in the branch; behavior has not been demonstrated by a test run or interactive GUI acceptance.
+- **Regression authored — unverified**: a targeted regression exists but has not been executed.
+- **Open**: implementation or acceptance evidence is still required.
+- **Out of scope for #1696**: follow-on discipline work must remain in a separate PR.
+
+No row is accepted solely because a widget, panel, symbol or screen is visible.
+
+## SLD engineer journey
+
+| ID | Engineer action / requirement | Authoritative path / evidence target | Current status | Acceptance evidence required |
+|---|---|---|---|---|
+| SLD-01 | Open project and enter SLD workspace | Project/document lifecycle; SLD document activation | Open | Open/new/save/reopen GUI journey with stable document identity |
+| SLD-02 | See navigation, project/revision/save state and contextual commands | Application shell and workspace composition | Open | Visual and interaction comparison against reference pack |
+| SLD-03 | Search and select canonical electrical tools | ToolDefinition, ToolShelf, UIActionRouter | Code present — unverified | Search by name/category/ID, empty state, clear, selected state, activation |
+| SLD-04 | Navigate equipment hierarchy and synchronize selection | Explorer, SelectionManager, SelectionProjectionCoordinator | Code present — unverified | Select from explorer and canvas; verify same Core identity |
+| SLD-05 | Resize and show/hide Tool Shelf, Explorer, Canvas and Inspector independently | SLDEditor four-region splitter | Regression authored — unverified | Interactive resizing and visibility combinations; canvas remains dominant |
+| SLD-06 | Place equipment as an engineering draft | Tool/controller, DraftNetwork, Application command lifecycle | Code present — unverified | Drag/drop and click placement; verify draft identity and Core commit boundary |
+| SLD-07 | Rotate and scale symbols without moving electrical terminals incorrectly | Symbol transform and terminal anchor projection | Open | Rotation/scale matrix with endpoint-coordinate assertions and GUI snapping |
+| SLD-08 | Connect using actual terminal/attachment identities | EndpointReference, topology commands, SLDController | Open | Terminal hit/snap tests for each supported equipment family |
+| SLD-09 | Construct bus-breaker-bus and bus-bus arrangements | Electrical connection commands and topology validation | Open | GUI workflow plus Core topology assertions |
+| SLD-10 | Insert breaker/transformer/CT into first, middle and last route segments | ElectricalInsertionService, SLDService route split | Regression authored — unverified | Execute segment-boundary tests and inspect route geometry in GUI |
+| SLD-11 | Insert PT/CVT as shunt instrumentation | Insertion contracts and shunt command path | Code present — unverified | Verify primary shunt endpoints, secondary identity and retry/error feedback |
+| SLD-12 | Preserve source/target connectivity and object identity during failed insertion | CommandManager shared transaction and SLD pre-commit reconciliation | Regression authored — unverified | Execute Application-level rollback regression; inspect Core + SLD snapshots and history |
+| SLD-13 | Undo/redo placement, connection, insertion and property changes | CommandManager and projection refresh | Open | Run end-to-end undo/redo sequences and verify no stale selection or duplicate identity |
+| SLD-14 | Inspect selected equipment identity, ratings, terminal inventory and connectivity | Application read models → SelectionProjectionCoordinator → PropertiesPanelWidget | Code present — unverified | Selection matrix across buses, transformers, breakers, CT/PT, cables, machines and loads |
+| SLD-15 | Edit permitted engineering parameters through immutable commands | EngineeringParameterEditor → Application.execute | Code present — unverified | Valid/invalid edits, Core validation, command history and read-model refresh |
+| SLD-16 | Inspect measurement/protection associations and validation diagnostics | Measurement/Protection read services and inspector projections | Open | Verify authoritative references, navigation to affected item and stale-reference behavior |
+| SLD-17 | Route invalid-operation feedback to affected equipment or connection | Application diagnostics and Messages panel | Open | Invalid topology, stale route, missing anchor and persistence gate GUI tests |
+| SLD-18 | Save and reopen without model drift or duplicate presentation records | Project package serializer and SLD persistence lifecycle | Open | Before/after canonical Core and SLD identity snapshots |
+| SLD-19 | Inspect connection route, ownership and terminal endpoint geometry | SLD model and route projection | Regression authored — unverified | First/middle/last segment, orthogonal/manual/direct routes and transformed anchors |
+| SLD-20 | Visual quality and usability match functional composition of references | Uploaded 57-image reference pack | Open | Side-by-side review at representative window sizes; no third-party branding |
+
+## Current implementation evidence in PR #1696
+
+The branch contains the four-region SLD editor foundation, canonical searchable ToolShelf, Application-backed selection projection, engineering parameter inspector and specialized CT/PT/transformer inspector surfaces. It also contains focused insertion geometry and rollback regressions. These are source-level observations only. No targeted tests, Qt runtime, interactive visual acceptance or CI have been run in this work session.
+
+### Explicit verification blockers
+
+1. Execute the newly authored Application-level Core + SLD insertion rollback regression and correct any fixture/API mismatches it exposes.
+2. Complete the interactive contextual inspector matrix, including ratings, terminal inventory, connectivity, measurement/protection references and validation navigation.
+3. Verify all four splitter regions independently in the live Qt application.
+4. Execute terminal-aware placement, snapping, rotation, bus-breaker-bus and CT/PT insertion workflows.
+5. Verify undo/redo and save/reopen using canonical identity snapshots.
+6. Compare the running application against the reference pack and record visual findings.
+7. Run targeted application/UI tests and relevant CI only when authorized; until then report them as not run.
+
+## Common Engineering Workbench design-system boundary
+
+PR #1696 may extract or stabilize reusable SLD-origin components only where they are genuinely shared and do not introduce competing authorities: region/splitter behavior, ToolShelf presentation, explorer shell, inspector shell, contextual toolbar surface, diagnostics panel, selection/validation indicators and command-search presentation.
+
+The following remain authoritative and must not be duplicated: ControlSurfaceHost, ToolDefinition, UIActionRouter, CanvasComposition, SLDController, DocumentManager, equipment Core identities, symbol/tool registries, measurement identities and Application command lifecycle.
+
+## Follow-on discipline work — separate PRs, not part of #1696
+
+| Follow-on | Focused scope | Required boundary |
+|---|---|---|
+| Control Engineering Workbench | Control document schema, signal identity/channel bindings, ladder/FBD/C&I canvases, logic validation and SLD references | Reuse authoritative equipment and measurement identities; no duplicate equipment model |
+| Protection Engineering Workbench | Relay settings, CT/PT associations, protection zones, TCC coordination, trip-path visualization | Protection execution remains in Application/Core services; UI is a projection |
+| Study Management Workbench | Study cases/scenarios, solver provider contract/registry, orchestration, plots, tables, duty summaries and reports | Every result carries project/model revision, case/scenario, provider, input configuration, status and provenance |
+| Shared workbench design-system follow-up | Promote proven SLD shell components for other disciplines | Extract after SLD acceptance; no speculative parallel shell or premature Control/Protection/Studies implementation |
+
+## Release decision
+
+PR #1696 remains **Draft**. No issue is closed by this register. The SLD workbench is not accepted and commercial readiness is not claimed until the required functional and visual evidence is recorded.
