@@ -181,8 +181,6 @@ class SLDCanvasRenderSystem:
         self._semantic_realization = semantic_realization
         self._snap_system = snap_system
         self._selection_manager = None
-        if selection_manager is not None:
-            self.bind_selection_manager(selection_manager)
         if snap_system is not None:
             if getattr(snap_system, "get_scene", lambda: None)() is not scene:
                 raise ValueError("SLDCanvasRenderSystem snap_system must target the same active SLD scene.")
@@ -228,6 +226,8 @@ class SLDCanvasRenderSystem:
         # RuntimeWarning (rather than raising) when disconnecting an absent slot.
         self._route_edit_bound_items: dict[int, Any] = {}
         self._last_sync_metrics: dict[str, object] = {}
+        if selection_manager is not None:
+            self.bind_selection_manager(selection_manager)
 
     @property
     def last_sync_metrics(self) -> dict[str, object]:
