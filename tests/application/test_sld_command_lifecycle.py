@@ -585,7 +585,7 @@ def test_application_insertion_rolls_back_core_and_sld_when_second_projection_wi
 
     service._endpoint_anchor_resolver = lambda node, _endpoint: node.position
     service._symbol_presentation_factory = lambda _kind: SymbolBase(
-        "ct-primary", "current_transformer"
+        "ct-primary", "ct"
     ).to_dict()
 
     application.execute(
