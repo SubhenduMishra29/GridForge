@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from types import SimpleNamespace
+from types import MethodType, SimpleNamespace
 
 from core.application.errors import ValidationError
 from ui.panels.default_panels import PropertiesPanelWidget
@@ -24,6 +24,14 @@ class _Label:
 
     def setProperty(self, key, value) -> None:
         self.properties[key] = value
+
+
+def _bind_error_association(panel):
+    panel._associate_application_error_field = MethodType(
+        PropertiesPanelWidget._associate_application_error_field, panel
+    )
+    panel._parameter_tooltip = PropertiesPanelWidget._parameter_tooltip
+    return panel
 
 
 def _panel_with_target(target: object):
@@ -66,6 +74,7 @@ def test_application_validation_error_preserves_stable_code_and_category():
         "Rated voltage is outside the equipment limits.",
     )
 
+    _bind_error_association(panel)
     PropertiesPanelWidget._present_application_error(panel, error)
 
     assert label.value == (
@@ -191,6 +200,7 @@ def test_application_error_associates_explicit_parameter_identity():
         details={"equipment_id": "breaker-17", "parameter_id": "rated_voltage_kv"},
     )
 
+    _bind_error_association(panel)
     PropertiesPanelWidget._present_application_error(panel, error, submitted_target=target)
 
     assert field.properties["role"] == "validationError"
@@ -218,6 +228,7 @@ def test_application_error_does_not_associate_field_after_selection_change():
         details={"equipment_id": "breaker-17", "parameter_id": "rated_voltage_kv"},
     )
 
+    _bind_error_association(panel)
     PropertiesPanelWidget._present_application_error(panel, error, submitted_target=submitted_target)
 
     assert field.properties == {}
@@ -244,6 +255,7 @@ def test_application_error_does_not_highlight_derived_parameter():
         details={"equipment_id": "breaker-17", "parameter_id": "calculated_impedance"},
     )
 
+    _bind_error_association(panel)
     PropertiesPanelWidget._present_application_error(panel, error, submitted_target=target)
 
     assert field.properties == {}
