@@ -16761,3 +16761,27 @@ Date: 2026-12-11
   Core topology, Application command or electrical model state is changed.
 - Code-only correction committed on PR #1696 branch. No tests, CI, workflow
   edits, Qt runtime or interactive GUI acceptance performed.
+
+======================================================================
+
+[2026-12-11] Inspector association lifecycle — primary source equipment projection
+
+- Extended MeasurementChannelChanged targeting so a selected primary source
+  equipment is refreshed when a channel referenced by its protection
+  measurement binding changes; instrument and relay selection matching remain
+  supported.
+- Removed the CT/PT/CVT-only gate from protection-measurement binding
+  projection. Any selected primary equipment referenced by source_equipment_id
+  now receives the canonical binding, instrument/channel identity, terminal
+  reference, measurement semantics and integrity diagnostic.
+- Kept measurement-channel inventory itself scoped to CT/PT/CVT instruments;
+  primary equipment receives association records, not a duplicated channel
+  registry or editable channel owner.
+- Relay projection retains relay-specific function validation and reports
+  missing channel/function registries as explicit integrity diagnostics.
+- Projection remains read-only and Application-backed. No Core electrical
+  truth, topology, command semantics or project persistence was changed.
+- Code-only implementation committed to PR #1696 branch. No tests, CI,
+  workflow changes or runtime verification performed.
+
+======================================================================
