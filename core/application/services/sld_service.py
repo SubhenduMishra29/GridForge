@@ -1718,6 +1718,33 @@ class SLDService:
             )
         return first_id, second_id
 
+    @staticmethod
+    def _split_insertion_route(
+        *,
+        polyline: list[tuple[float, float]],
+        segment_index: int,
+        input_anchor: tuple[float, float],
+        output_anchor: tuple[float, float],
+    ) -> tuple[list[tuple[float, float]], list[tuple[float, float]]]:
+        """Split the selected wire segment at the inserted equipment terminals.
+
+        The equipment centre is a placement coordinate, not a conductor bend.
+        Each replacement route must terminate/start at the actual terminal
+        anchor so neither conductor is routed through the symbol centre.
+        """
+        if not isinstance(polyline, list) or len(polyline) < 2:
+            raise ValueError("Insertion route requires at least two endpoint coordinates.")
+        if (
+            isinstance(segment_index, bool)
+            or not isinstance(segment_index, int)
+            or segment_index < 0
+            or segment_index >= len(polyline) - 1
+        ):
+            raise ValueError("Insertion segment index is outside the captured route.")
+        first = [*polyline[: segment_index + 1], input_anchor]
+        second = [output_anchor, *polyline[segment_index + 1 :]]
+        return first, second
+
     def reconcile_insertion(
         self,
         *,
@@ -1922,8 +1949,12 @@ class SLDService:
             orientation=float(orientation),
             presentation=presentation,
         )
-        first_polyline = [*polyline[: segment_index + 1], position, input_anchor]
-        second_polyline = [output_anchor, position, *polyline[segment_index + 1 :]]
+        first_polyline, second_polyline = self._split_insertion_route(
+            polyline=polyline,
+            segment_index=segment_index,
+            input_anchor=input_anchor,
+            output_anchor=output_anchor,
+        )
 
         def normalize_route(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
             normalized: list[tuple[float, float]] = []
