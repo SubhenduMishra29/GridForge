@@ -928,10 +928,17 @@ class SelectionProjectionCoordinator:
         channels = read_all("read_measurement_channel_configurations")
         bindings = read_all("read_protection_measurement_bindings")
 
-        def binding_record(item: Any, channel_by_id: Mapping[str, Any]) -> dict[str, Any]:
+        def binding_record(
+            item: Any,
+            channel_by_id: Mapping[str, Any],
+            channel_registry_available: bool,
+        ) -> dict[str, Any]:
             channel_id = str(getattr(item, "channel_id", ""))
             channel = channel_by_id.get(channel_id)
-            if channel is None:
+            if not channel_registry_available:
+                status = "channel_registry_unavailable"
+                diagnostic = "Measurement channel registry could not be read; association integrity is unknown."
+            elif channel is None:
                 status = "missing_channel"
                 diagnostic = f"Measurement channel '{channel_id}' is not present in the active project."
             elif str(getattr(channel, "source_id", "") or "") != str(getattr(item, "instrument_id", "")):
@@ -991,7 +998,7 @@ class SelectionProjectionCoordinator:
                 records = []
                 for item in bindings:
                     if str(item.protection_element_id) not in function_ids:
-                        record = binding_record(item, channel_by_id)
+                        record = binding_record(item, channel_by_id, channels is not None)
                         record["integrity_status"] = "missing_protection_function"
                         record["integrity_diagnostic"] = (
                             f"Protection function '{item.protection_element_id}' "
