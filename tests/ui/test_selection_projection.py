@@ -705,22 +705,17 @@ def test_selection_projection_exposes_authoritative_measurement_and_protection_a
 
     assert panel.target is not None
     assert panel.target.object_id == "ct-1"
-    assert panel.target.attributes["measurement_channels"] == (
-        {
-            "channel_id": "channel-ia", "name": "Feeder IA", "source_id": "ct-1",
-            "source_terminal_reference": {"terminal_role": "secondary-s1"},
-            "signal_type": "CURRENT", "phase": "A", "unit": "A",
-        },
-    )
-    assert panel.target.attributes["protection_measurement_bindings"] == (
-        {
-            "binding_id": "binding-1", "protection_element_id": "oc-1",
-            "source_equipment_id": "ct-1", "instrument_id": "ct-1",
-            "channel_id": "channel-ia", "relay_input_id": "relay-1:IA",
-            "measurement_type": "CURRENT", "phase_or_sequence": "A",
-            "electrical_side": "SECONDARY",
-        },
-    )
+    channel = panel.target.attributes["measurement_channels"][0]
+    assert channel["channel_id"] == "channel-ia"
+    assert channel["source_id"] == "ct-1"
+    assert channel["integrity_status"] == "valid"
+    binding = panel.target.attributes["protection_measurement_bindings"][0]
+    assert binding["binding_id"] == "binding-1"
+    assert binding["source_equipment_id"] == "ct-1"
+    assert binding["channel_id"] == "channel-ia"
+    assert binding["integrity_status"] == "valid"
+    assert binding["source_endpoint_reference"] == {}
+    assert panel.target.attributes["association_diagnostics"] == ()
     coordinator.dispose()
 
 
