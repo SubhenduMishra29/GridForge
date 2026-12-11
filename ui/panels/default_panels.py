@@ -2898,7 +2898,7 @@ class PropertiesPanelWidget(QWidget):
             # Projection rendering resets transient feedback, so render first
             # and then restore the authoritative diagnostic and safe retry input.
             self._render_projection(self.logical_panel.target)
-            self._present_application_error(exc)
+            self._present_application_error(exc, submitted_target=target)
             self._restore_rejected_parameter_values(target, changes)
             return
         except (RuntimeError, TypeError, ValueError) as exc:
@@ -2947,17 +2947,47 @@ class PropertiesPanelWidget(QWidget):
                 index = control.findText(str(value)) if value is not None else -1
                 control.setCurrentIndex(index)
 
-    def _present_application_error(self, error: ApplicationError) -> None:
-        """Show the stable Application diagnostic without parsing its message."""
-        if self._validation_label is None:
-            return
+    def _present_application_error(
+        self, error: ApplicationError, *, submitted_target: Any | None = None
+    ) -> None:
+        """Show a stable Application diagnostic and associate explicit field identity."""
         code = str(error.code).strip()
         category = str(error.category).strip()
         message = str(error.message).strip()
-        self._validation_label.setText(
-            f"Engineering update rejected [{code}] ({category}): {message}"
-        )
-        self._validation_label.setProperty("role", "validationError")
+        if self._validation_label is not None:
+            self._validation_label.setText(
+                f"Engineering update rejected [{code}] ({category}): {message}"
+            )
+            self._validation_label.setProperty("role", "validationError")
+        self._associate_application_error_field(error, submitted_target=submitted_target, message=message)
+
+    def _associate_application_error_field(
+        self, error: ApplicationError, *, submitted_target: Any | None, message: str
+    ) -> bool:
+        """Highlight a field only when structured identity matches the live Inspector.
+
+        Details may identify equipment via equipment_id/object_id and a field via
+        parameter_id. Never parse message text or infer a selection target.
+        """
+        details = error.details
+        if not isinstance(details, Mapping) or submitted_target is None:
+            return False
+        if self.logical_panel.target is not submitted_target:
+            return False
+        equipment_id = details.get("equipment_id") or details.get("object_id")
+        parameter_id = details.get("parameter_id")
+        if not isinstance(parameter_id, str) or not parameter_id.strip():
+            return False
+        if equipment_id is not None and str(equipment_id) != str(submitted_target.object_id):
+            return False
+        parameter = self._parameter_states.get(parameter_id)
+        control = self._parameter_controls.get(parameter_id)
+        if parameter is None or control is None or not parameter.inspectable or parameter.derived or not parameter.editable:
+            return False
+        control.setProperty("role", "validationError")
+        control.setToolTip(f"{self._parameter_tooltip(parameter)} {message}")
+        control.setFocus()
+        return True
 
     def _complete_apply_success(self, submitted_target: Any) -> None:
         """Finalize Apply only while the Inspector still displays its submitted target.
