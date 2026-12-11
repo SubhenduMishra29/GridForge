@@ -2217,7 +2217,7 @@ class PropertiesPanelWidget(QWidget):
             self._apply_button.setProperty("role", "primaryAction")
             self._apply_button.setEnabled(
                 not terminal_read_only
-                and any(item.editable and not item.derived for item in target.engineering_parameters)
+                and self._has_applicable_parameter_edits(target.engineering_parameters)
             )
         self._refresh_inspector_tab_order()
 
@@ -2765,6 +2765,14 @@ class PropertiesPanelWidget(QWidget):
         control.setText("" if value is None else str(value))
         control.setToolTip(tooltip)
         return control
+
+    @staticmethod
+    def _has_applicable_parameter_edits(parameters: Any) -> bool:
+        """Return whether at least one parameter can be edited from this read model."""
+        return any(
+            item.editable and item.inspectable and not item.derived
+            for item in parameters
+        )
 
     def _parameter_label(self, parameter: EngineeringParameterState) -> QLabel:
         suffix: list[str] = []
