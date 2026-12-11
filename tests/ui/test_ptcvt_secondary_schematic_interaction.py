@@ -1,7 +1,13 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
+
+from core.application.events import InstrumentationWiringChanged
 from ui.core.qt import QApplication, QEvent, QMouseEvent, QPointF, Qt
-from ui.panels.voltage_transformer_secondary_circuit_panel import PTCVTSecondarySchematic
+from ui.panels.voltage_transformer_secondary_circuit_panel import (
+    PTCVTSecondarySchematic,
+    VoltageTransformerSecondaryCircuitPanel,
+)
 
 
 def _application() -> QApplication:
@@ -95,3 +101,116 @@ def test_ptcvt_diagnostic_findings_resolve_to_their_exact_accessory_records():
         ("OPEN_FUSE", "accessory", "FUSE-1"),
         ("MISSING_PE", "accessory", "EARTH-1"),
     )
+
+
+
+class _EventBus:
+    def __init__(self):
+        self.handlers = []
+
+    def subscribe(self, event_type, handler):
+        self.handlers.append((event_type, handler))
+
+    def unsubscribe(self, event_type, handler):
+        self.handlers.remove((event_type, handler))
+
+    def publish(self, event):
+        for event_type, handler in tuple(self.handlers):
+            if isinstance(event, event_type):
+                handler(event)
+
+
+def _secondary_record():
+    return {
+        "id": "CVT-CIRCUIT-1",
+        "transformer_id": "CVT-2",
+        "transformer_kind": "CVT",
+        "phase": "B",
+        "state": "IN_SERVICE",
+        "fused_leg": "A",
+        "a_carrier_ids": (),
+        "b_carrier_ids": (),
+        "a_destination_terminal_point_id": "",
+        "b_destination_terminal_point_id": "",
+        "fuse_accessory_id": "FUSE-1",
+        "fuse_input_terminal_point_id": "",
+        "fuse_output_terminal_point_id": "",
+        "earth_accessory_id": "EARTH-1",
+        "earth_secondary_terminal_point_id": "",
+        "earth_pe_terminal_point_id": "",
+    }
+
+
+def _inventory(record=None, accessories=()):
+    return SimpleNamespace(
+        cores=(),
+        panel_wires=(),
+        terminal_points=(),
+        terminal_blocks=(),
+        terminal_accessories=tuple(accessories),
+        connection_hops=(),
+        voltage_transformer_secondary_circuits=(
+            (record,) if record is not None else ()
+        ),
+    )
+
+
+def _bound_panel(inventory_provider):
+    _application()
+    bus = _EventBus()
+    app = SimpleNamespace(
+        event_bus=bus,
+        read_instrumentation_wiring=inventory_provider,
+        add_instrumentation_wiring_record=lambda *args, **kwargs: None,
+        update_instrumentation_wiring_record=lambda *args, **kwargs: None,
+    )
+    panel = VoltageTransformerSecondaryCircuitPanel()
+    panel._target_id = "CVT-2"
+    panel._target_kind = "CVT"
+    panel.bind_application(app)
+    return panel, bus
+
+
+def _wiring_changed():
+    return InstrumentationWiringChanged(
+        operation="execute",
+        project_id="project-1",
+        activation_generation=1,
+        changed_collections=("terminal_accessories", "connection_hops"),
+    )
+
+
+def test_application_wiring_event_refreshes_selected_accessory_against_new_inventory():
+    current = {
+        "value": _inventory(
+            _secondary_record(),
+            accessories=({"id": "FUSE-1", "kind": "FUSE_LINK", "state": "CLOSED"},),
+        )
+    }
+    panel, bus = _bound_panel(lambda: current["value"])
+    panel._schematic._selected = ("accessory", "FUSE-1")
+    panel._schematic_detail.setText("Old fuse inventory detail")
+
+    current["value"] = _inventory(_secondary_record(), accessories=())
+    bus.publish(_wiring_changed())
+
+    assert panel._schematic._selected is None
+    assert "Select a winding terminal" in panel._schematic_detail.text()
+    assert panel._schematic._inventory is current["value"]
+    panel._application.event_bus.unsubscribe(InstrumentationWiringChanged, panel._event_callback)
+
+
+def test_application_wiring_event_clears_removed_circuit_and_old_hop_inspector():
+    current = {"value": _inventory(_secondary_record())}
+    panel, bus = _bound_panel(lambda: current["value"])
+    panel._schematic._selected = ("hop", "HOP-OLD")
+    panel._schematic_detail.setText("Old hop detail")
+
+    current["value"] = _inventory(record=None)
+    bus.publish(_wiring_changed())
+
+    assert panel._schematic._record == {}
+    assert panel._schematic._selected is None
+    assert "Select a winding terminal" in panel._schematic_detail.text()
+    assert panel._editing_id is None
+    panel._application.event_bus.unsubscribe(InstrumentationWiringChanged, panel._event_callback)
