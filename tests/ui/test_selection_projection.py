@@ -365,8 +365,18 @@ def test_selection_projection_scopes_protection_bindings_to_exact_equipment_term
         },
     )
     channels = (
-        SimpleNamespace(channel_id="channel-s1", source_id="ct-1"),
-        SimpleNamespace(channel_id="channel-s2", source_id="ct-1"),
+        SimpleNamespace(
+            channel_id="channel-s1", name="CT S1", source_id="ct-1",
+            source_equipment_type="current_transformers",
+            source_terminal_reference={"terminal_role": "S1"},
+            signal_type="CURRENT", phase="A", unit="A",
+        ),
+        SimpleNamespace(
+            channel_id="channel-s2", name="CT S2", source_id="ct-1",
+            source_equipment_type="current_transformers",
+            source_terminal_reference={"terminal_role": "S2"},
+            signal_type="CURRENT", phase="A", unit="A",
+        ),
     )
     bindings = (
         SimpleNamespace(
