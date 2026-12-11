@@ -528,20 +528,23 @@ class PTCVTSecondarySchematic(QWidget):
 
         # Physical-hop hit targets make individual connection records directly inspectable.
         hop_rows = []
+        seen_hop_ids: set[str] = set()
         for leg, route_key in (("A", "a_carrier_ids"), ("B", "b_carrier_ids")):
             for carrier_id in tuple(str(value) for value in record.get(route_key, ())):
                 for hop in self._inventory.connection_hops:
-                    if str(self._field(hop, "carrier_id")) == carrier_id:
+                    hop_id = str(self._field(hop, "id"))
+                    if str(self._field(hop, "carrier_id")) == carrier_id and hop_id not in seen_hop_ids:
                         hop_rows.append((leg, carrier_id, hop))
-        required_height = 238 + len(hop_rows) * 20
+                        seen_hop_ids.add(hop_id)
+        required_height = 290 + len(hop_rows) * 20
         if self.minimumHeight() != required_height:
             self.setMinimumHeight(required_height)
         painter.setPen(QColor("#263442"))
-        painter.drawText(14, 235, "Inspectable physical connection hops — select a row for exact terminal identities")
+        painter.drawText(14, 257, "Inspectable physical connection hops — select a row for exact terminal identities")
         for index, (leg, carrier_id, hop) in enumerate(hop_rows):
             hop_id = str(self._field(hop, "id"))
             lifecycle = str(self._field(hop, "lifecycle_status", "UNKNOWN"))
-            y = 242 + index * 20
+            y = 264 + index * 20
             selected = self._selected == ("hop", hop_id)
             painter.setPen(QPen(QColor("#2457C5") if selected else self._state_color(lifecycle), 1.4))
             painter.drawRect(14, y, max(120, width - 28), 18)
