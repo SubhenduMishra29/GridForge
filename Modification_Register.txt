@@ -16903,3 +16903,8 @@ Date: 2026-12-11
   validation paths. No Core topology or persistence mutation was introduced.
 - Code-only implementation. No tests, CI, workflow edits, runtime or GUI
   verification performed.
+
+[2026-12-11] Inspector selected topology endpoint kind integrity
+- Validate the selected terminal endpoint's nested canonical kind against its outer terminal topology discriminator before accepting the connection relationship.
+- Preserve malformed selected-side relationships in the Inspector connection reference with a dedicated selected_endpoint_kind_mismatch diagnostic; do not resolve the peer as connected equipment.
+- Keep the existing peer-side endpoint kind, equipment, terminal-role, Bus attachment and junction integrity checks intact.
