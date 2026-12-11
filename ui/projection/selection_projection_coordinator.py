@@ -749,7 +749,13 @@ class SelectionProjectionCoordinator:
         }
         connection_references = []
         connected_equipment = []
-        for wire in getattr(network, "simple_wires", ()):
+        simple_wires = tuple(getattr(network, "simple_wires", ()))
+        connection_id_counts: dict[str, int] = {}
+        for item in simple_wires:
+            item_id = str(getattr(item, "connection_id", "") or "").strip()
+            if item_id:
+                connection_id_counts[item_id] = connection_id_counts.get(item_id, 0) + 1
+        for wire in simple_wires:
             endpoints = (
                 getattr(wire, "endpoint_a", {}),
                 getattr(wire, "endpoint_b", {}),
@@ -900,7 +906,15 @@ class SelectionProjectionCoordinator:
                 integrity_status = "unsupported_peer_kind"
                 peer_label = f"Unsupported endpoint · {peer_kind}"
 
-            connection_id = str(getattr(wire, "connection_id", "") or "")
+            connection_id = str(getattr(wire, "connection_id", "") or "").strip()
+            if not connection_id:
+                integrity_status = "missing_connection_identity"
+                peer_label = "Connection has no canonical identity"
+                peer_equipment = None
+            elif connection_id_counts.get(connection_id, 0) > 1:
+                integrity_status = "duplicate_connection_identity"
+                peer_label = f"Ambiguous connection identity · {connection_id}"
+                peer_equipment = None
             reference = {
                 "connection_id": connection_id,
                 "connection_kind": str(getattr(wire, "kind", "SIMPLE_WIRE")),
