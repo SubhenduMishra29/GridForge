@@ -197,7 +197,7 @@ class SLDEditor(QWidget):
         shelf_region.set_widget(shelf)
         # Preserve a usable compact tool rail while allowing the canvas to
         # remain the dominant workspace surface.
-        shelf_region.setMinimumWidth(132)
+        shelf_region.setMinimumWidth(112)
 
         settings = tool_settings or ToolSettingsPanel(parent=self)
         settings_region = EditorRegionFrame("Tool Settings", parent=self)
@@ -208,7 +208,7 @@ class SLDEditor(QWidget):
         # Keep enough usable drawing area when secondary panels are opened.
         # These are presentation constraints only; the canvas remains owned
         # by CanvasPlugin and the electrical model is unaffected.
-        canvas_region.setMinimumSize(520, 360)
+        canvas_region.setMinimumSize(420, 360)
 
         explorer_region = EditorRegionFrame("Explorer", parent=self)
         explorer_region.set_widget(explorer or QWidget(self))
@@ -252,7 +252,7 @@ class SLDEditor(QWidget):
         body.setStretchFactor(3, 0)
         # Dedicated tool rail, independently resizable project explorer,
         # dominant drawing surface, and independently resizable inspector.
-        body.setSizes([56, 250, 900, 300])
+        body.setSizes([132, 200, 900, 220])
 
         diagnostics_region = EditorRegionFrame("Messages", parent=self)
         diagnostics_region.set_widget(diagnostics or QWidget(self))
@@ -505,13 +505,13 @@ class SLDEditor(QWidget):
                 or not self._region_widgets["overlay"].isHidden()
             )
             shelf_default = preferred.get(
-                "tool_shelf", self._region_preferred_sizes.get("tool_shelf", 56)
+                "tool_shelf", self._region_preferred_sizes.get("tool_shelf", 132)
             )
             explorer_default = preferred.get(
-                "explorer", self._region_preferred_sizes.get("explorer", 250)
+                "explorer", self._region_preferred_sizes.get("explorer", 200)
             )
             sidebar_default = preferred.get(
-                "sidebar", self._region_preferred_sizes.get("sidebar", 300)
+                "sidebar", self._region_preferred_sizes.get("sidebar", 220)
             )
             # Preserve live splitter widths for unaffected regions. Visibility
             # changes collapse only the requested column and restore its default.
