@@ -15785,3 +15785,25 @@ Date: 2026-12-11
   Qt runtime and visual GUI acceptance have NOT been executed. No CI run.
 - No issue closed.
 
+
+
+======================================================================
+
+GridForge V2 — Keep ToolShelf search usable in compact engineering mode
+Date: 2026-12-11
+
+- Corrected the searchable canonical ToolShelf's compact-mode sizing.
+  Previously compact mode reduced the complete shelf minimum width to 44 px,
+  leaving the newly added search input clipped or unusable in the narrowest
+  supported layout.
+- Compact mode now applies only to symbol/tool button presentation. The
+  shelf retains a 132 px minimum width and the search input a 112 px minimum
+  width, preserving a usable searchable palette while keeping icon-only tools.
+- Updated the ToolShelf search regression to assert the compact-mode sizing
+  and accessible search label in addition to filtering/empty/clear behavior.
+- This is presentation-only; ToolDefinition identity, ToolManager state and
+  UIActionRouter dispatch remain authoritative.
+- Verification: source and test fetch-back only. Tests, Qt runtime, GUI visual
+  acceptance and CI have not been run. No issue closed.
+
+======================================================================
