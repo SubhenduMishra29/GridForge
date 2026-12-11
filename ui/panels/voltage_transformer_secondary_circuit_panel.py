@@ -519,6 +519,7 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
             self._records = {}
             self._editing_id = None
             self._delete_button.setEnabled(False)
+            self._save_button.setEnabled(False)
             self._selector.blockSignals(True)
             self._selector.clear()
             self._selector.addItem("New circuit", None)
@@ -540,7 +541,16 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
             self._records = {}
             self._editing_id = None
             self._delete_button.setEnabled(False)
+            self._save_button.setEnabled(False)
+            # Do not leave records from a previous target/inventory snapshot
+            # selectable after the authoritative read has failed.
+            self._selector.blockSignals(True)
+            self._selector.clear()
+            self._selector.addItem("Inventory unavailable", None)
+            self._selector.blockSignals(False)
+            self._save_button.setText("Create circuit")
             return
+        self._save_button.setEnabled(True)
         self._records = {item["id"]: item for item in records}
         selected = self._selector.currentData()
         self._selector.blockSignals(True)
