@@ -16530,3 +16530,11 @@ Date: 2026-12-11
   it renders Core findings and exact source identities.
 - Six Core and four Inspector regressions authored; tests NOT executed.
   No Qt runtime, visual acceptance or CI performed.
+
+
+[2026-12-11] SLD contextual inspector — measurement-channel event invalidation
+- Corrected the selection projection lifecycle to subscribe to MeasurementChannelChanged.
+- A selected CT/PT/CVT Inspector now refreshes its Application-backed measurement-channel projection when the changed channel belongs to that selected instrument.
+- Changes for unrelated instrument sources are ignored, avoiding unnecessary Inspector churn.
+- Added a focused regression for selected-source refresh and unrelated-source isolation.
+- Verification: source and regression committed to PR #1696; tests, Qt runtime, GUI acceptance and CI have not been run.
