@@ -71,6 +71,7 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         self._route_inputs: dict[str, QLineEdit] = {}
         self._carrier_selectors: dict[str, QComboBox] = {}
         self._route_member_selectors: dict[str, QComboBox] = {}
+        self._route_feedback: dict[str, QLabel] = {}
         form = QFormLayout()
         form.addRow("Existing circuit", self._selector)
         form.addRow("Circuit ID", self._circuit_id)
@@ -113,6 +114,11 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
             controls.addWidget(remove_carrier)
             route_layout.addLayout(controls)
             route_layout.addWidget(route)
+            feedback = QLabel("Route continuity will be checked against the active wiring inventory.", route_row)
+            feedback.setObjectName("VoltageTransformerSecondary" + key.title() + "Continuity")
+            feedback.setWordWrap(True)
+            route_layout.addWidget(feedback)
+            self._route_feedback[key] = feedback
             self._inputs[key] = route
             self._route_inputs[key] = route
             self._carrier_selectors[key] = carrier_selector
@@ -130,6 +136,8 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         self._inputs["earth_accessory"].currentIndexChanged.connect(
             self._refresh_accessory_terminal_choices
         )
+        self._inputs["a_destination"].currentIndexChanged.connect(self._update_route_feedback)
+        self._inputs["b_destination"].currentIndexChanged.connect(self._update_route_feedback)
         editor = QWidget(self)
         editor.setLayout(form)
         self._content.addWidget(editor)
@@ -488,6 +496,88 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
             selected_index = selector.count() - 1
         selector.setCurrentIndex(selected_index)
         selector.blockSignals(blocked)
+        self._update_route_feedback()
+
+    def _route_continuity(self, route_key: str) -> tuple[bool, tuple[str, ...]]:
+        """Check the proposed carrier sequence against registered physical terminals."""
+        route = self._route_inputs.get(route_key)
+        if route is None:
+            return False, ("Route editor is unavailable.",)
+        carrier_ids = tuple(part.strip() for part in route.text().split(",") if part.strip())
+        if not carrier_ids:
+            return False, ("Add at least one registered carrier.",)
+        if self._inventory is None or not self._target_id or self._target_kind not in {"PT", "CVT"}:
+            return False, ("Authoritative wiring inventory or PT/CVT target is unavailable.",)
+        carriers = {
+            str(item.get("id")): item
+            for item in (*self._inventory.cores, *self._inventory.panel_wires)
+            if item.get("id")
+            and item.get("lifecycle_status", "PLANNED") in {"PLANNED", "INSTALLED"}
+        }
+        issues: list[str] = []
+        paths: list[tuple[dict[str, Any], ...]] = []
+        for carrier_id in carrier_ids:
+            carrier = carriers.get(carrier_id)
+            if carrier is None:
+                issues.append(f"{carrier_id}: carrier is missing or not active.")
+                paths.append(())
+                continue
+            path = tuple(carrier.get("terminal_path", ()))
+            if len(path) < 2:
+                issues.append(f"{carrier_id}: physical terminal path is incomplete.")
+            paths.append(path)
+        expected_role = (
+            "secondary_a" if self._target_kind == "PT" and route_key == "a_route"
+            else "secondary_b" if self._target_kind == "PT"
+            else "X1" if route_key == "a_route" else "X2"
+        )
+        first_path = paths[0]
+        source_matches = [
+            item for item in first_path
+            if item.get("equipment_id") == self._target_id
+            and item.get("terminal_role") == expected_role
+        ]
+        if len(source_matches) != 1:
+            issues.append(
+                f"First carrier must terminate at {self._target_id}:{expected_role}."
+            )
+        destination_key = "a_destination" if route_key == "a_route" else "b_destination"
+        destination_id = self._inputs[destination_key].currentData()
+        last_path = paths[-1]
+        if not isinstance(destination_id, str) or not destination_id:
+            issues.append("Select a registered destination terminal point.")
+        elif not any(item.get("terminal_point_id") == destination_id for item in last_path):
+            issues.append(f"Last carrier does not terminate at destination point {destination_id}.")
+        for index, (left, right) in enumerate(zip(paths, paths[1:]), start=1):
+            left_ids = {
+                (item.get("equipment_id"), item.get("terminal_role"), item.get("terminal_point_id"))
+                for item in left
+            }
+            right_ids = {
+                (item.get("equipment_id"), item.get("terminal_role"), item.get("terminal_point_id"))
+                for item in right
+            }
+            common = left_ids & right_ids
+            if not common:
+                issues.append(
+                    f"Disconnected transition {index}: {carrier_ids[index - 1]} does not share "
+                    f"a physical terminal with {carrier_ids[index]}."
+                )
+            elif len(common) > 1:
+                issues.append(
+                    f"Ambiguous transition {index}: adjacent carriers share multiple terminal identities."
+                )
+        return not issues, tuple(issues)
+
+    def _update_route_feedback(self, _index: int = -1) -> None:
+        for route_key, label in self._route_feedback.items():
+            valid, messages = self._route_continuity(route_key)
+            if valid:
+                label.setText("Continuity: proposed route is connected from instrument terminal to selected destination.")
+                label.setToolTip("This is an Inspector pre-check. Core/Application inventory validation remains authoritative.")
+            else:
+                label.setText("Continuity check: " + " ".join(messages))
+                label.setToolTip("Resolve the listed route issues before committing. Core/Application validation remains authoritative.")
 
     def _move_route_carrier(self, route_key: str, offset: int) -> None:
         route = self._route_inputs.get(route_key)
@@ -664,6 +754,7 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
             return
         self._save_button.setEnabled(True)
         self._records = {item["id"]: item for item in records}
+        self._update_route_feedback()
         selected = self._selector.currentData()
         self._selector.blockSignals(True)
         self._selector.clear()
