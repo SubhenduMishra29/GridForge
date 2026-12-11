@@ -198,9 +198,76 @@ class PTCVTSecondarySchematic(QWidget):
             lines.append(f"Destination reached: {destination}.")
         lines.append(f"Trace discrepancies: {discrepancies}")
         lines.append("Connectivity uses canonical terminal identities and physical hop records, not display tags.")
-        lines.append(f"Trace discrepancies: {discrepancies}")
-        lines.append("Connectivity uses canonical terminal identities and physical hop records, not display tags.")
         return "\n".join(lines)
+
+    def _diagnostic_summary(self) -> tuple[str, str]:
+        """Summarize structural route/accessory evidence without inferring live current flow."""
+        if self._inventory is None or not self._record:
+            return "UNKNOWN", "Authoritative wiring inventory or circuit record is unavailable."
+        traces = (self._trace_route("A"), self._trace_route("B"))
+        combined = "\n".join(traces)
+        normalized_state = str(getattr(self._record.get("state"), "value", self._record.get("state") or "UNKNOWN"))
+        fuse_id = str(self._record.get("fuse_accessory_id") or "")
+        earth_id = str(self._record.get("earth_accessory_id") or "")
+        accessories = {
+            str(self._field(item, "id")): item
+            for item in self._inventory.terminal_accessories
+        }
+        fuse = accessories.get(fuse_id)
+        earth = accessories.get(earth_id)
+        fuse_state = str(getattr(self._field(fuse, "state"), "value", self._field(fuse, "state", "UNKNOWN")))
+        earth_state = str(getattr(self._field(earth, "state"), "value", self._field(earth, "state", "UNKNOWN")))
+
+        findings: list[str] = []
+        if (
+            "references INVALID or INCOMPLETE" in combined
+            or "accessory record MISSING" in combined
+            or ("Fuse accessory" in combined and fuse is None)
+            or ("Earth accessory" in combined and earth is None)
+            or fuse_state in {"UNKNOWN", "REMOVED"}
+            or earth_state in {"UNKNOWN", "REMOVED"}
+        ):
+            findings.append("INVALID_ACCESSORY")
+        if any(marker in combined for marker in (
+            "DISCONNECTED boundary", "MISSING hop", "AMBIGUOUS hop",
+            ": MISSING carrier record",
+        )) or any(marker in combined for marker in ("· RETIRED", "· REPLACED")):
+            findings.append("BROKEN_CONDUCTOR")
+        if any(marker in combined for marker in (
+            "INCOMPLETE terminal path", "Destination mismatch/incomplete",
+            "No carrier route recorded", "Trace unavailable:",
+        )):
+            findings.append("INCOMPLETE_ROUTE")
+        if "PROTECTIVE-EARTH BOND OPEN" in combined or "PE bond not established" in combined:
+            findings.append("MISSING_PE")
+        if "INTENTIONAL OPEN FUSE" in combined or fuse_state == "OPEN":
+            findings.append("OPEN_FUSE")
+        if normalized_state == "ISOLATED":
+            findings.append("ISOLATED")
+
+        precedence = (
+            "INVALID_ACCESSORY", "BROKEN_CONDUCTOR", "INCOMPLETE_ROUTE",
+            "MISSING_PE", "OPEN_FUSE", "ISOLATED",
+        )
+        status = next((item for item in precedence if item in findings), None)
+        if status is None:
+            discrepancy_counts = []
+            for trace in traces:
+                marker = "Trace discrepancies: "
+                value = next((line[len(marker):] for line in trace.splitlines() if line.startswith(marker)), None)
+                discrepancy_counts.append(value)
+            if normalized_state == "IN_SERVICE" and fuse_state == "CLOSED" and earth_state == "CLOSED" and discrepancy_counts == ["0", "0"]:
+                status = "HEALTHY"
+            elif any(value not in {"0"} for value in discrepancy_counts):
+                status = "INCOMPLETE_ROUTE"
+                findings.append(status)
+            else:
+                status = "UNKNOWN"
+                findings.append(status)
+
+        details = ", ".join(dict.fromkeys(findings)) if findings else "No structural discrepancies detected."
+        return status, details
+
     def describe_selection(self) -> str:
         if self._selected is None or self._inventory is None:
             return "Select a carrier, fuse or earth symbol to inspect its physical references."
@@ -318,15 +385,19 @@ class PTCVTSecondarySchematic(QWidget):
         earth_record = accessories.get(str(record.get("earth_accessory_id") or ""))
         fuse_state = getattr(fuse_record.get("state"), "value", fuse_record.get("state")) if fuse_record else "UNAVAILABLE"
         earth_state = getattr(earth_record.get("state"), "value", earth_record.get("state")) if earth_record else "UNAVAILABLE"
-        circuit_state = str(record.get("state") or "UNKNOWN")
-        if circuit_state == "IN_SERVICE" and fuse_state == "CLOSED" and earth_state == "CLOSED":
+        circuit_state = str(getattr(record.get("state"), "value", record.get("state") or "UNKNOWN"))
+        fused_leg = str(record.get("fused_leg") or "").upper()
+        diagnostic_status, diagnostic_findings = self._diagnostic_summary()
+        if diagnostic_status == "HEALTHY":
             route_color = QColor("#23865B")
-        elif circuit_state == "ISOLATED" and fuse_state == "OPEN" and earth_state == "CLOSED":
+        elif diagnostic_status in {"ISOLATED", "OPEN_FUSE"}:
             route_color = QColor("#C17A19")
         else:
             route_color = QColor("#A64B4B")
         painter.setPen(QColor("#263442"))
-        painter.drawText(12, 20, f"{self._kind} {record.get('transformer_id')}  ·  Phase {record.get('phase')}  ·  {circuit_state}")
+        painter.drawText(12, 20, f"{self._kind} {record.get('transformer_id')}  ·  Phase {record.get('phase')}  ·  Declared {circuit_state}")
+        painter.setPen(self._state_color("CLOSED" if diagnostic_status == "HEALTHY" else "OPEN" if diagnostic_status in {"ISOLATED", "OPEN_FUSE"} else "UNKNOWN"))
+        painter.drawText(12, 38, f"Structural diagnostic: {diagnostic_status} — {diagnostic_findings}")
         for leg, route_key, dest_key, y in (
             ("A", "a_carrier_ids", "a_destination_terminal_point_id", 55),
             ("B", "b_carrier_ids", "b_destination_terminal_point_id", 112),
@@ -384,7 +455,6 @@ class PTCVTSecondarySchematic(QWidget):
                 painter.setPen(QColor("#A64B4B"))
                 painter.drawText(160, y + 17, "No carrier route recorded")
 
-        fused_leg = str(record.get("fused_leg") or "")
         fuse = accessories.get(str(record.get("fuse_accessory_id") or ""))
         fuse_state = getattr(fuse.get("state"), "value", fuse.get("state")) if fuse else "UNAVAILABLE"
         fuse_label = str(fuse.get("tag") or record.get("fuse_accessory_id") or "Fuse unavailable") if fuse else "Fuse unavailable"
