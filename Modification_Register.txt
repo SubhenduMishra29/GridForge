@@ -16392,3 +16392,19 @@ Date: 2026-12-11
 - Added QMouseEvent to the centralized UI Qt compatibility boundary.
 - Tests NOT executed. No Qt runtime, visual acceptance or CI performed. PR
   #1696 remains Draft; no issue closed.
+
+======================================================================
+
+GridForge V2 — PT/CVT wiring-event Inspector invalidation
+Date: 2026-12-11
+
+- Added PTCVTSecondarySchematic.clear_selection() as the single lifecycle
+  operation for clearing selected identities, stale hit regions and Inspector
+  detail text before a projection is replaced.
+- Replaced the anonymous Application event callback with an explicit
+  InstrumentationWiringChanged handler. It invalidates the selected Inspector
+  object first, then refreshes the authoritative inventory and selected circuit.
+- Added panel event regressions for accessory removal, circuit removal and
+  pre-refresh invalidation of a selected physical hop.
+- Tests NOT executed. No CI, live Qt runtime or visual acceptance performed.
+  PR #1696 remains Draft; no issue closed.
