@@ -6061,12 +6061,17 @@ class Application:
                 or self._selection_batch_contains_core_mutation(command)
             )
         )
+        command_type = str(command.command_type) if command is not None else ""
+        has_sld_presentation_geometry = (
+            command is not None
+            and isinstance(payload, Mapping)
+            and payload.get("presentation_x") is not None
+            and payload.get("presentation_y") is not None
+        )
         is_document_command = not is_project_core_commit and (
             isinstance(command_document_id, str) and bool(command_document_id.strip())
-            or (
-                command is not None
-                and str(command.command_type).startswith(("sld.", "draft."))
-            )
+            or command_type.startswith(("sld.", "draft.", "electrical_insertion."))
+            or has_sld_presentation_geometry
             or (
                 command is None and isinstance(active_document_id, str) and bool(active_document_id.strip())
             )
