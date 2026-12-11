@@ -704,3 +704,123 @@ def test_application_insertion_rolls_back_core_and_sld_when_second_projection_wi
     assert application.undo_count() == 0
     assert application.redo_count() == 0
     network.validate()
+
+
+
+@pytest.mark.parametrize("fail_second_lead", (False, True))
+def test_pt_cvt_shunt_projection_is_atomic_and_binds_both_primary_leads(
+    monkeypatch, fail_second_lead
+) -> None:
+    from types import SimpleNamespace
+
+    from core.application.commands.insertion_commands import (
+        AttachVoltageInstrumentShuntCommand,
+        PrimaryConnectionArrangement,
+    )
+    from core.application.results import ApplicationResult
+    from core.application.transaction import Transaction
+    from core.model.endpoint_reference import EndpointReference
+
+    application, document = _application()
+    network = application.project_lifecycle.network
+    application.execute(
+        CreateBusCommand(
+            bus_id="bus-2", name="Bus 2", nominal_voltage_kv=132.0,
+            voltage_pu=1.0, angle_deg=0.0, frequency_hz=50.0, in_service=True,
+        )
+    )
+    application.execute(AddSLDNodeCommand(
+        node_id="bus-2", equipment_id="bus-2", element_type="BUS", x=100.0, y=0.0,
+    ))
+    application.clear_history()
+
+    instrument = SimpleNamespace(id="PT-PROJECTION")
+    monkeypatch.setattr(network, "get_by_identity", lambda identity: instrument)
+    command = AttachVoltageInstrumentShuntCommand(
+        equipment_type="potential_transformer",
+        equipment_id="PT-PROJECTION",
+        primary_endpoint_a=EndpointReference.bus("bus-1", "attachment-0"),
+        primary_endpoint_b=EndpointReference.bus("bus-2", "attachment-0"),
+        insertion_position=(50.0, 40.0),
+        creation_parameters={"primary_voltage_kv": 132.0, "secondary_voltage_v": 110.0},
+        primary_connection_arrangement=PrimaryConnectionArrangement.PHASE_TO_PHASE,
+        primary_conductor_role_a="A",
+        primary_conductor_role_b="B",
+    )
+    bus_a = {
+        "kind": "bus", "object_id": "bus-1", "attachment_id": "attachment-0",
+    }
+    bus_b = {
+        "kind": "bus", "object_id": "bus-2", "attachment_id": "attachment-0",
+    }
+    pt_a = {
+        "kind": "terminal", "object_id": "PT-PROJECTION", "terminal_role": "primary_a",
+    }
+    pt_b = {
+        "kind": "terminal", "object_id": "PT-PROJECTION", "terminal_role": "primary_b",
+    }
+    metadata = {
+        "equipment_id": "PT-PROJECTION",
+        "sld_node_id": "sld-pt-projection",
+        "equipment_type": "POTENTIAL_TRANSFORMER",
+        "insertion_position": (50.0, 40.0),
+        "orientation": 0.0,
+        "layer_id": "default",
+        "connections": (
+            {
+                "sld_connection_id": "sld-pt-primary-a",
+                "connection_id": "core-pt-primary-a",
+                "endpoint_a": bus_a,
+                "endpoint_b": pt_a,
+                "layer_id": "default",
+            },
+            {
+                "sld_connection_id": "sld-pt-primary-b",
+                "connection_id": "core-pt-primary-b",
+                "endpoint_a": bus_b,
+                "endpoint_b": pt_b,
+                "layer_id": "default",
+            },
+        ),
+    }
+    result = ApplicationResult.success_result(
+        value=instrument, message="PT primary attached", metadata=metadata,
+    )
+
+    if fail_second_lead:
+        original_create_connection = document.model.create_connection
+        attempted: list[str] = []
+
+        def fail_before_second_lead(*args, **kwargs):
+            connection_id = kwargs.get("connection_id")
+            attempted.append(connection_id)
+            if connection_id == "sld-pt-primary-b":
+                raise RuntimeError("simulated second PT primary projection failure")
+            return original_create_connection(*args, **kwargs)
+
+        monkeypatch.setattr(document.model, "create_connection", fail_before_second_lead)
+
+    transaction = Transaction()
+    if fail_second_lead:
+        with pytest.raises(RuntimeError, match="second PT primary"):
+            application._coordinate_pre_commit(command, result, transaction)
+        transaction.rollback()
+        assert attempted == ["sld-pt-primary-a", "sld-pt-primary-b"]
+        assert document.model.get_node_optional("sld-pt-projection") is None
+        assert document.model.get_connection_optional("sld-pt-primary-a") is None
+        assert document.model.get_connection_optional("sld-pt-primary-b") is None
+        assert application.undo_count() == 0
+        return
+
+    application._coordinate_pre_commit(command, result, transaction)
+    transaction.commit()
+    projected_node = document.model.get_node("sld-pt-projection")
+    assert projected_node.equipment_id == "PT-PROJECTION"
+    assert projected_node.layer_id == "default"
+    lead_a = document.model.get_connection("sld-pt-primary-a")
+    lead_b = document.model.get_connection("sld-pt-primary-b")
+    assert (lead_a.source_node_id, lead_a.target_node_id) == ("bus-1", "sld-pt-projection")
+    assert (lead_b.source_node_id, lead_b.target_node_id) == ("bus-2", "sld-pt-projection")
+    assert lead_a.properties["core_connection_id"] == "core-pt-primary-a"
+    assert lead_b.properties["core_connection_id"] == "core-pt-primary-b"
+    assert lead_a.layer_id == lead_b.layer_id == "default"
