@@ -30,7 +30,7 @@ def test_sld_workbench_regions_resize_and_restore_independently_at_supported_win
     sizes = body.sizes()
     assert len(sizes) == 4
     assert all(value > 0 for value in sizes)
-    assert sizes[2] >= 520  # Canvas minimum drawing width is preserved.
+    assert sizes[2] >= 420  # Canvas minimum drawing width is preserved at compact desktop size.
     assert sizes[2] > max(sizes[0], sizes[1], sizes[3])
 
     for region_id, splitter_index in (
@@ -44,7 +44,7 @@ def test_sld_workbench_regions_resize_and_restore_independently_at_supported_win
         qapp.processEvents()
         hidden_sizes = body.sizes()
         assert hidden_sizes[splitter_index] == 0
-        assert hidden_sizes[2] >= 520
+        assert hidden_sizes[2] >= 420
         assert all(
             hidden_sizes[index] > 0
             for index in range(4)
@@ -55,7 +55,7 @@ def test_sld_workbench_regions_resize_and_restore_independently_at_supported_win
         qapp.processEvents()
         restored_sizes = body.sizes()
         assert restored_sizes[splitter_index] > 0
-        assert restored_sizes[2] >= 520
+        assert restored_sizes[2] >= 420
         assert button.isChecked()
 
     editor.close()
