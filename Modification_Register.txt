@@ -16697,6 +16697,6 @@ Date: 2026-12-11
 
 
 [2026-12-11] SLD equipment and bus selection-outline opacity isolation
-- Canonical selection projection now adds a transient child path outline for selected equipment and bus graphics. The outline uses the selected engineering visual style and ignores parent opacity, keeping selection legible when the owning layer is faded without changing the equipment/bus paint opacity.
+- Canonical selection projection now adds a transient child path outline for selected equipment and bus graphics. The renderer subscribes to SelectionManager selection changes so the outline tracks live selection as well as snapshot reconciliation. The outline uses the selected engineering visual style and ignores parent opacity, keeping selection legible when the owning layer is faded without changing the equipment/bus paint opacity.
 - Equipment outlines use the graphics item's existing local shape; bus outlines use the existing local bus span and end radii. The overlay is non-interactive and inherits parent visibility. Deselection removes the overlay.
 - Added a Qt-offscreen regression for effective opacity, visibility inheritance, non-interactive flags and cleanup. Test authored, not executed; no CI or GUI acceptance performed.
