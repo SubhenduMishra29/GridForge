@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from core.application.events import InstrumentationWiringChanged, ProjectClosed, ProjectLoaded
+from core.application.events import InstrumentationWiringChanged, ProjectClosed, ProjectLoaded, ProjectTransitionFailed
 from ui.core.qt import QApplication, QEvent, QMouseEvent, QPointF, Qt
 from ui.panels.voltage_transformer_secondary_circuit_panel import (
     PTCVTSecondarySchematic,
@@ -343,3 +343,89 @@ def test_wiring_event_contract_accepts_every_canonical_inventory_collection():
         "terminal_points", "terminal_accessories", "endpoint_bindings",
         "ct_secondary_circuits", "voltage_transformer_secondary_circuits",
     )
+
+
+
+def test_failed_project_activation_with_complete_rollback_restores_previous_inspector_inventory():
+    current = {"value": _inventory(_secondary_record())}
+    panel, bus = _bound_panel(lambda: current["value"])
+    panel._schematic._selected = ("hop", "PREVIOUS-PROJECT-HOP")
+    lifecycle = panel._application.project_lifecycle
+
+    bus.publish(ProjectTransitionFailed(metadata={
+        "operation": "open_project",
+        "project_id": "project-1",
+        "activation_generation": 1,
+        "lifecycle_state": "ACTIVE",
+        "rollback_complete": True,
+        "failure_type": "ValueError",
+    }))
+
+    assert lifecycle.state == "ACTIVE"
+    assert lifecycle.context.project_id == "project-1"
+    assert panel._target_id == "CVT-2"
+    assert panel._schematic._record["id"] == "CVT-CIRCUIT-1"
+    assert panel._schematic._selected is None
+    assert panel._schematic._inventory is current["value"]
+    panel.dispose()
+
+
+def test_failed_project_activation_with_incomplete_rollback_disables_inspector():
+    panel, bus = _bound_panel(lambda: _inventory(_secondary_record()))
+    lifecycle = panel._application.project_lifecycle
+    lifecycle.state = "ROLLBACK_FAILED"
+    lifecycle.context = None
+
+    bus.publish(ProjectTransitionFailed(metadata={
+        "operation": "open_project",
+        "project_id": None,
+        "activation_generation": 1,
+        "lifecycle_state": "ROLLBACK_FAILED",
+        "rollback_complete": False,
+        "failure_type": "RuntimeError",
+    }))
+
+    assert panel._target_id is None
+    assert panel._target_kind is None
+    assert panel._records == {}
+    assert panel._inventory is None
+    assert panel._schematic._selected is None
+    assert not panel.isVisible()
+    assert "rollback is incomplete" in panel._status.text().lower()
+    panel.dispose()
+
+
+def test_failed_transition_notification_with_wrong_restored_generation_fails_closed():
+    panel, bus = _bound_panel(lambda: _inventory(_secondary_record()))
+
+    bus.publish(ProjectTransitionFailed(metadata={
+        "operation": "open_project",
+        "project_id": "project-1",
+        "activation_generation": 99,
+        "lifecycle_state": "ACTIVE",
+        "rollback_complete": True,
+        "failure_type": "ValueError",
+    }))
+
+    assert panel._target_id is None
+    assert panel._records == {}
+    assert panel._inventory is None
+    assert not panel.isVisible()
+    assert "identity could not be verified" in panel._status.text().lower()
+    panel.dispose()
+
+
+def test_project_transition_failed_event_exposes_rollback_state_metadata():
+    event = ProjectTransitionFailed(metadata={
+        "operation": "open_project",
+        "project_id": "project-1",
+        "activation_generation": 4,
+        "lifecycle_state": "ACTIVE",
+        "rollback_complete": True,
+        "failure_type": "ValueError",
+    })
+
+    assert event.event_type == "project.transition_failed"
+    assert event.payload["project_id"] == "project-1"
+    assert event.payload["activation_generation"] == 4
+    assert event.payload["rollback_complete"] is True
