@@ -679,9 +679,10 @@ class SelectionProjectionCoordinator:
         if not terminal_id:
             self._clear_stale_equipment_terminal_selection(identity)
             return
+        equipment_type = str(getattr(element, "element_type", "")).strip().lower()
         terminal_attributes = {
             "equipment_id": equipment_id,
-            "equipment_type": str(getattr(element, "element_type", "")),
+            "equipment_type": equipment_type,
             "equipment_name": str(owner_name),
             "terminal_id": terminal_id,
             "terminal_role": terminal_role,
@@ -690,6 +691,33 @@ class SelectionProjectionCoordinator:
         for field in ("phase", "phase_id", "conductor", "conductor_id"):
             if field in terminal:
                 terminal_attributes[field] = terminal[field]
+
+        # A terminal Inspector must not show every protection association owned
+        # by the equipment: only bindings whose canonical source endpoint is
+        # this exact equipment terminal belong on this target.
+        association_attributes = self._read_engineering_association_attributes(
+            equipment_id, equipment_type
+        )
+        endpoint_matches = []
+        for binding in association_attributes.get("protection_measurement_bindings", ()):
+            endpoint = binding.get("source_endpoint_reference")
+            if not isinstance(endpoint, Mapping):
+                continue
+            if (
+                endpoint.get("kind") == "terminal"
+                and str(endpoint.get("object_id", "")) == equipment_id
+                and str(endpoint.get("equipment_type", "")).strip().lower() == equipment_type
+                and str(endpoint.get("terminal_role", "")).strip() == terminal_role
+            ):
+                endpoint_matches.append(binding)
+        if endpoint_matches:
+            terminal_attributes["protection_measurement_bindings"] = tuple(endpoint_matches)
+            terminal_attributes["association_diagnostics"] = tuple(
+                item.get("integrity_diagnostic", "")
+                for item in endpoint_matches
+                if item.get("integrity_status") != "valid"
+                and item.get("integrity_diagnostic")
+            )
         labels = [
             f"Equipment: {owner_name}",
             f"Type: {element.element_type}",
