@@ -264,3 +264,20 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
   remains authoritative for record, terminal, accessory, fuse and earth rules.
 - Verification boundary: source fetched back. No dedicated Qt regression,
   automated test execution or live GUI acceptance performed.
+
+
+### SLD-19 follow-up — PT/CVT fuse, earth and terminal-block Inspector detail
+
+- Existing PT/CVT circuit cards now resolve the selected fuse and earth
+  accessories against the authoritative instrumentation inventory.
+- The display includes accessory tag, kind, live declared state, associated
+  terminal-block tag/panel/location, selected terminal-point designations,
+  and whether the selected terminal pair is an explicitly declared
+  conductive bridge.
+- Missing accessories, terminal points or terminal blocks are visibly
+  identified as unavailable. Accessory-kind mismatches and undeclared
+  conductive pairs are displayed as discrepancies, not treated as valid.
+- The Inspector remains read-only for this topology; accessory state changes
+  continue through the existing Application inventory lifecycle.
+- Verification boundary: source fetched back. No Qt regression, automated
+  test execution or live GUI acceptance performed.
