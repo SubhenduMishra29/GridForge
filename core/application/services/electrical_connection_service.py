@@ -46,6 +46,20 @@ class ElectricalConnectionService:
         target = EndpointResolver.resolve(context, target_ref)
         previous = terminal.endpoint
 
+        if operation == "connect" and previous is not None and previous is not target:
+            raise ValidationError(
+                code="TERMINAL_ALREADY_CONNECTED",
+                message=(
+                    "Terminal already has an electrical endpoint. "
+                    "Use ReconnectTerminalCommand to replace an existing connection."
+                ),
+                details={
+                    "equipment_id": terminal_ref.object_id,
+                    "terminal_role": terminal_ref.terminal_role,
+                    "operation": operation,
+                },
+            )
+
         if previous is target:
             return ApplicationResult.success_result(
                 message=f"Terminal {terminal_ref} already targets the requested endpoint.",
