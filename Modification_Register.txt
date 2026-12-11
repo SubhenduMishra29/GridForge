@@ -16886,3 +16886,20 @@ Date: 2026-12-11
   topology mutation, persistence change or alternate Bus identity was added.
 - Code-only implementation. No tests, CI, workflow edits, runtime or GUI
   verification performed.
+
+
+======================================================================
+
+[2026-12-11] Inspector topology endpoint kind integrity
+
+- Validated the topology discriminator against the nested canonical
+  EndpointReference kind for terminal and Bus peers in each Simple Wire
+  relationship.
+- A topology endpoint declared as terminal/Bus but carrying a different or
+  missing nested reference kind is retained with the explicit
+  `endpoint_kind_mismatch` integrity diagnostic and is not projected as
+  connected equipment.
+- Preserved existing peer-owner, terminal-role, Bus attachment and junction
+  validation paths. No Core topology or persistence mutation was introduced.
+- Code-only implementation. No tests, CI, workflow edits, runtime or GUI
+  verification performed.
