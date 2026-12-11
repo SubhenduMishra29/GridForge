@@ -120,12 +120,84 @@ class PTCVTSecondarySchematic(QWidget):
                     if status not in {"PLANNED", "INSTALLED"}:
                         discrepancies += 1
             current = identity(path[-1])
+        if leg == str(self._record.get("fused_leg") or "").upper():
+            fuse_id = str(self._record.get("fuse_accessory_id") or "")
+            fuse = next((item for item in self._inventory.terminal_accessories if str(self._field(item, "id")) == fuse_id), None)
+            fuse_input = str(self._record.get("fuse_input_terminal_point_id") or "")
+            fuse_output = str(self._record.get("fuse_output_terminal_point_id") or "")
+            lines.append(f"FUSE INSERTION — {fuse_id or 'accessory identity unavailable'}")
+            if fuse is None:
+                lines.append("Fuse accessory record MISSING; do not interpret this as a conductor break.")
+                discrepancies += 1
+            else:
+                fuse_kind_value = self._field(fuse, "kind")
+                fuse_state_value = self._field(fuse, "state")
+                fuse_kind = str(getattr(fuse_kind_value, "value", fuse_kind_value))
+                fuse_state = str(getattr(fuse_state_value, "value", fuse_state_value))
+                fuse_points = set(str(value) for value in self._field(fuse, "terminal_point_ids", ()))
+                declared_pairs = {frozenset(str(value) for value in pair) for pair in self._field(fuse, "conductive_pairs", ())}
+                required_pair = frozenset((fuse_input, fuse_output))
+                input_ends, output_ends = [], []
+                for carrier_id in self._record.get(route_key, ()): 
+                    carrier = carriers.get(str(carrier_id))
+                    path = tuple(self._field(carrier, "terminal_path", ())) if carrier is not None else ()
+                    if path:
+                        ends = (str(self._field(path[0], "terminal_point_id")), str(self._field(path[-1], "terminal_point_id")))
+                        if fuse_input in ends: input_ends.append(str(carrier_id))
+                        if fuse_output in ends: output_ends.append(str(carrier_id))
+                lines.append(f"Kind/state: {fuse_kind} / {fuse_state}; input={fuse_input}; output={fuse_output}.")
+                lines.append(f"Carrier-side association: input={input_ends or 'not found'}; output={output_ends or 'not found'}.")
+                if fuse_kind != "FUSE_LINK" or not {fuse_input, fuse_output}.issubset(fuse_points) or required_pair not in declared_pairs:
+                    lines.append("Fuse insertion references INVALID or INCOMPLETE; continuity cannot be established.")
+                    discrepancies += 1
+                elif fuse_state == "OPEN":
+                    lines.append("INTENTIONAL OPEN FUSE: continuity is interrupted at the fuse accessory; this is not a broken conductor.")
+                elif fuse_state == "CLOSED":
+                    lines.append("Fuse bridge declared CLOSED; continuity also requires both carrier-side terminal references.")
+                    if not input_ends or not output_ends: discrepancies += 1
+                else:
+                    lines.append("Fuse state UNKNOWN/REMOVED; continuity is not established.")
+                    discrepancies += 1
+        else:
+            lines.append("Fuse is assigned to the other secondary leg; no fuse interruption is inserted in this leg.")
+
+        earth_id = str(self._record.get("earth_accessory_id") or "")
+        earth = next((item for item in self._inventory.terminal_accessories if str(self._field(item, "id")) == earth_id), None)
+        earth_secondary = str(self._record.get("earth_secondary_terminal_point_id") or "")
+        earth_pe = str(self._record.get("earth_pe_terminal_point_id") or "")
+        lines.append("PROTECTIVE-EARTH BRANCH — separate from the A/B measurement return route")
+        if earth is None:
+            lines.append(f"Earth accessory {earth_id or 'unidentified'} unavailable; PE bond not established.")
+            discrepancies += 1
+        else:
+            earth_kind_value = self._field(earth, "kind")
+            earth_state_value = self._field(earth, "state")
+            earth_kind = str(getattr(earth_kind_value, "value", earth_kind_value))
+            earth_state = str(getattr(earth_state_value, "value", earth_state_value))
+            earth_points = set(str(value) for value in self._field(earth, "terminal_point_ids", ()))
+            earth_pairs = {frozenset(str(value) for value in pair) for pair in self._field(earth, "conductive_pairs", ())}
+            earth_pair = frozenset((earth_secondary, earth_pe))
+            lines.append(f"{earth_id} · {earth_kind} · {earth_state}: secondary point {earth_secondary} → PE point {earth_pe}.")
+            if earth_kind != "EARTH_LINK" or not {earth_secondary, earth_pe}.issubset(earth_points) or earth_pair not in earth_pairs:
+                lines.append("Protective-earth branch references INVALID or INCOMPLETE.")
+                discrepancies += 1
+            elif earth_state == "CLOSED":
+                lines.append("Protective-earth bridge declared CLOSED; PE branch is separate from the measurement conductor path.")
+            elif earth_state == "OPEN":
+                lines.append("PROTECTIVE-EARTH BOND OPEN: PE continuity is interrupted; this is not a measurement conductor break.")
+                discrepancies += 1
+            else:
+                lines.append("Protective-earth state UNKNOWN/REMOVED; PE continuity is not established.")
+                discrepancies += 1
+
         destination = str(self._record.get(destination_key) or "")
         if current is None or current[2] != destination:
             lines.append(f"Destination mismatch/incomplete: declared {destination or 'unavailable'}; reached {current}.")
             discrepancies += 1
         else:
             lines.append(f"Destination reached: {destination}.")
+        lines.append(f"Trace discrepancies: {discrepancies}")
+        lines.append("Connectivity uses canonical terminal identities and physical hop records, not display tags.")
         lines.append(f"Trace discrepancies: {discrepancies}")
         lines.append("Connectivity uses canonical terminal identities and physical hop records, not display tags.")
         return "\n".join(lines)
