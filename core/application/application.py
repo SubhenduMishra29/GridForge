@@ -3607,8 +3607,24 @@ class Application:
         revision_state = self._revision_service.snapshot_state()
         try:
             result = transition()
-        except BaseException:
+        except BaseException as transition_failure:
             self._revision_service.restore_state(revision_state)
+            lifecycle = self.project_lifecycle
+            context = lifecycle.context
+            metadata = {
+                "operation": getattr(transition, "__name__", type(transition).__name__),
+                "project_id": context.project_id if context is not None else None,
+                "activation_generation": lifecycle.activation_generation,
+                "lifecycle_state": lifecycle.state,
+                "rollback_complete": lifecycle.state != "ROLLBACK_FAILED",
+                "failure_type": type(transition_failure).__name__,
+                "semantic_scope": "APPLICATION_PROJECT_TRANSITION",
+            }
+            try:
+                self._event_bus.publish(ProjectTransitionFailed(metadata=metadata))
+            except BaseException:
+                # Failure notification must never replace the original transition error.
+                pass
             raise
 
         # Lifecycle activation has committed. The outgoing project's history
