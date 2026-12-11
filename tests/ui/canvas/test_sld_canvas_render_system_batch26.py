@@ -14,7 +14,7 @@ from ui.equipment.symbol.built_in_symbol_catalogue import register_builtin_symbo
 from ui.equipment.symbol.symbol_registry import SymbolRegistry
 from ui.items.bus_item import BusItem
 from ui.items.equipment_item import EquipmentItem
-from ui.core.qt import QApplication, QGraphicsScene, QGraphicsRectItem, QGraphicsItem, QGraphicsPathItem, QPainterPath
+from ui.core.qt import QApplication, QGraphicsScene, QGraphicsRectItem, QGraphicsItem, QGraphicsPathItem, QPainterPath, Qt
 import os
 
 
@@ -464,7 +464,7 @@ def test_equipment_selection_outline_ignores_parent_layer_opacity(qapp):
     assert overlay.flags() & QGraphicsItem.GraphicsItemFlag.ItemIgnoresParentOpacity
     assert not overlay.flags() & QGraphicsItem.GraphicsItemFlag.ItemIsSelectable
     assert not overlay.flags() & QGraphicsItem.GraphicsItemFlag.ItemIsMovable
-    assert overlay.acceptedMouseButtons() == 0
+    assert overlay.acceptedMouseButtons() == Qt.MouseButton.NoButton
 
     parent.setVisible(False)
     assert not overlay.isVisible()
@@ -492,7 +492,7 @@ def test_instrumentation_highlight_overlay_ignores_layer_opacity_and_inherits_vi
     assert overlay.flags() & QGraphicsItem.GraphicsItemFlag.ItemIgnoresParentOpacity
     assert not overlay.flags() & QGraphicsItem.GraphicsItemFlag.ItemIsSelectable
     assert not overlay.flags() & QGraphicsItem.GraphicsItemFlag.ItemIsMovable
-    assert overlay.acceptedMouseButtons() == 0
+    assert overlay.acceptedMouseButtons() == Qt.MouseButton.NoButton
 
     parent.setVisible(False)
     assert not overlay.isVisible()
