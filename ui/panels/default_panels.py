@@ -2913,13 +2913,21 @@ class PropertiesPanelWidget(QWidget):
             self._render_projection(self.logical_panel.target)
             return
 
+        self._complete_apply_success(target)
+
+    def _complete_apply_success(self, submitted_target: Any) -> None:
+        """Finalize Apply only while the Inspector still displays its submitted target.
+
+        Application command execution may synchronously publish an event that
+        replaces the Inspector projection. In that case the newly rendered
+        target owns its controls and status; the completed command must not
+        disable or overwrite that newer selection.
+        """
+        if self.logical_panel.target is not submitted_target:
+            return
         if self._apply_button is not None:
             self._apply_button.setEnabled(False)
         if self._validation_label is not None:
-            # Application events are published synchronously by execute(); the
-            # projection coordinator may already have refreshed this panel.
-            # Do not overwrite that completed refresh with a misleading
-            # "waiting" status after control returns from the command path.
             self._validation_label.setText("Engineering update accepted.")
 
 
