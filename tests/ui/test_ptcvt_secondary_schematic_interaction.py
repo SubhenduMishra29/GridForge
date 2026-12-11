@@ -216,3 +216,25 @@ def test_application_wiring_event_clears_removed_circuit_and_old_hop_inspector()
     assert "Select a winding terminal" in panel._schematic_detail.text()
     assert panel._editing_id is None
     panel._application.event_bus.unsubscribe(InstrumentationWiringChanged, panel._event_callback)
+
+def test_wiring_event_invalidates_selected_hop_before_refresh_begins():
+    panel, _bus = _bound_panel(lambda: _inventory(_secondary_record()))
+    panel._schematic._selected = ("hop", "HOP-OLD")
+    panel._schematic._register_hit(10, 10, 100, 20, "hop", "HOP-OLD")
+    observed = []
+
+    def observe_refresh():
+        observed.append((
+            panel._schematic._selected,
+            tuple(panel._schematic._hit_regions),
+            panel._schematic_detail.text(),
+        ))
+
+    panel._refresh = observe_refresh
+    panel._handle_wiring_changed(_wiring_changed())
+
+    assert observed
+    assert observed[0][0] is None
+    assert observed[0][1] == ()
+    assert "refreshing" in observed[0][2].lower()
+    panel._application.event_bus.unsubscribe(InstrumentationWiringChanged, panel._event_callback)
