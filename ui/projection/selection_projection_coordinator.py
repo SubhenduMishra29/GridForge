@@ -710,18 +710,10 @@ class SelectionProjectionCoordinator:
             self._clear_stale_equipment_terminal_selection(identity)
             return
         read_model_type = str(getattr(element, "element_type", "")).strip().lower()
-        canonical_equipment_types = {
-            "buses": "bus", "grids": "grid", "generators": "generator",
-            "synchronous_machines": "synchronous_machine", "loads": "load",
-            "motors": "motor", "shunts": "shunt", "capacitors": "capacitor",
-            "reactors": "reactor", "solar": "solar", "batteries": "battery",
-            "current_transformers": "ct",
-            "potential_transformers": "pt",
-            "capacitive_voltage_transformers": "cvt", "lines": "line",
-            "cables": "cable", "transformers": "transformer", "breakers": "breaker",
-            "switches": "switch", "disconnectors": "disconnector", "fuses": "fuse",
-        }
-        equipment_type = canonical_equipment_types.get(read_model_type, read_model_type)
+        equipment_type = str(
+            getattr(element, "attributes", {}).get("canonical_equipment_type")
+            or read_model_type
+        ).strip().lower()
         terminal_attributes = {
             "equipment_id": equipment_id,
             "equipment_type": equipment_type,
