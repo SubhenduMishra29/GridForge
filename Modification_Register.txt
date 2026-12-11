@@ -16631,3 +16631,18 @@ Date: 2026-12-11
   and unchanged diagnostic identity at the caller.
 - Added explicit CT/PT/CVT batch acceptance coverage.
 - Tests NOT executed; Qt runtime, interactive GUI acceptance and CI remain pending.
+
+[2026-12-11] SLD Inspector batch — register Core model update compensation before topology invalidation
+- Production-path audit found BusModelService.update_bus() and
+  GeneratorModelService.update_generator() registered their transaction inverse
+  only after mutating the equipment and invalidating topology. An invalidation
+  failure could therefore escape before the inverse entered the shared batch
+  journal, leaving the equipment update outside rollback coverage.
+- Both services now register their complete state snapshot inverse before the
+  first mutation. Their existing local validation restoration remains in place;
+  topology invalidation and rollback use the same captured pre-update state.
+- Added focused failure-injection regressions using the real BusModelService,
+  GeneratorModelService, Network and Transaction; each asserts the inverse is
+  already journaled when invalidation fails and that rollback restores the
+  complete equipment state.
+- Tests NOT executed; no CI, Qt runtime or GUI acceptance performed.
