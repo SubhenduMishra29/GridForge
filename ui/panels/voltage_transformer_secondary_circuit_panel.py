@@ -634,6 +634,12 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
                 raise ValueError("Circuit ID and phase are mandatory.")
             a_ids = self._ids(self._inputs["a_route"].text(), "A carrier route")
             b_ids = self._ids(self._inputs["b_route"].text(), "B carrier route")
+            for route_key in ("a_route", "b_route"):
+                continuous, issues = self._route_continuity(route_key)
+                if not continuous:
+                    raise ValueError(
+                        f"{route_key} continuity check failed: " + " ".join(issues)
+                    )
             shared_carriers = set(a_ids) & set(b_ids)
             if shared_carriers:
                 raise ValueError(
