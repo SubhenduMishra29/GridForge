@@ -5,6 +5,7 @@ import pytest
 from core.application.endpoint_resolver import EndpointResolver
 from core.application.services.electrical_connection_service import ElectricalConnectionService
 from core.application.transaction import Transaction
+from core.application.errors import ValidationError
 
 
 class _Reference:
@@ -79,3 +80,73 @@ def test_terminal_mutation_is_compensated_when_topology_invalidation_fails(
     transaction.rollback()
     assert terminal.endpoint is previous_endpoint
     assert transaction.rolled_back
+
+
+def test_connect_rejects_replacing_an_existing_endpoint_without_reconnect(monkeypatch):
+    previous_endpoint = object()
+    requested_endpoint = object()
+    terminal = _Terminal(previous_endpoint)
+    context = SimpleNamespace(network=SimpleNamespace(invalidate_topology=lambda: None))
+    terminal_ref = SimpleNamespace(
+        object_id="equipment-1",
+        terminal_role="from",
+        to_mapping=lambda: {"object_id": "equipment-1", "terminal_role": "from"},
+    )
+    target_ref = _Reference("bus-2")
+    command = SimpleNamespace(payload={"terminal": terminal_ref, "target": target_ref})
+    monkeypatch.setattr(
+        ElectricalConnectionService,
+        "_resolve_terminal",
+        staticmethod(lambda _context, _reference: terminal),
+    )
+    monkeypatch.setattr(
+        EndpointResolver,
+        "resolve",
+        staticmethod(lambda _context, _reference: requested_endpoint),
+    )
+
+    transaction = Transaction()
+    with pytest.raises(ValidationError) as error:
+        ElectricalConnectionService()._connect(
+            command, context, transaction, operation="connect"
+        )
+
+    assert error.value.code == "TERMINAL_ALREADY_CONNECTED"
+    assert terminal.endpoint is previous_endpoint
+    assert transaction.undo_count == 0
+
+
+def test_reconnect_explicitly_replaces_an_existing_terminal_endpoint(monkeypatch):
+    previous_endpoint = object()
+    requested_endpoint = object()
+    terminal = _Terminal(previous_endpoint)
+    network = SimpleNamespace(invalidate_topology=lambda: None)
+    context = SimpleNamespace(network=network)
+    terminal_ref = SimpleNamespace(
+        object_id="equipment-1",
+        terminal_role="from",
+        to_mapping=lambda: {"object_id": "equipment-1", "terminal_role": "from"},
+    )
+    target_ref = _Reference("bus-2")
+    command = SimpleNamespace(payload={"terminal": terminal_ref, "target": target_ref})
+    monkeypatch.setattr(
+        ElectricalConnectionService,
+        "_resolve_terminal",
+        staticmethod(lambda _context, _reference: terminal),
+    )
+    monkeypatch.setattr(
+        EndpointResolver,
+        "resolve",
+        staticmethod(lambda _context, _reference: requested_endpoint),
+    )
+
+    transaction = Transaction()
+    result = ElectricalConnectionService()._connect(
+        command, context, transaction, operation="reconnect"
+    )
+
+    assert terminal.endpoint is requested_endpoint
+    assert transaction.undo_count == 1
+    assert result.metadata["connection_operation"] == "reconnect"
+    transaction.rollback()
+    assert terminal.endpoint is previous_endpoint
