@@ -494,3 +494,86 @@ def test_series_insertion_command_construction_error_is_reported_without_escapin
     assert messages
     assert "reselect a current wire segment" in messages[-1]
     assert "route snapshot is stale" in messages[-1]
+
+
+def test_pt_cvt_shunt_tool_completes_two_endpoint_selection_without_series_wire_target(qapp):
+    from core.application.commands.insertion_commands import AttachVoltageInstrumentShuntCommand
+
+    endpoint_a = object()
+    endpoint_b = object()
+    selected = []
+    executed = []
+    messages = []
+    definition = SymbolDefinition(
+        symbol_id="preview-pt",
+        display_name="Preview PT",
+        width=24.0,
+        height=18.0,
+        terminal_anchors={"primary_a": (-12.0, 0.0), "primary_b": (12.0, 0.0)},
+        primitives=({"kind": "line", "x1": -8.0, "y1": 0.0, "x2": 8.0, "y2": 0.0},),
+    )
+    tool = ElectricalInsertionTool(
+        controller=SimpleNamespace(
+            active_layer_id="engineering-layer",
+            show_status_message=messages.append,
+        ),
+        application=object(),
+        selection_manager=SimpleNamespace(select_single=selected.append),
+        snap_system=object(),
+        symbol_registry=FakeSymbolRegistry(definition),
+    )
+    tool.begin(
+        "potential_transformer",
+        equipment_id="PT-SHUNT-01",
+        creation_parameters={"primary_voltage_kv": 33.0, "secondary_voltage_v": 110.0},
+        primary_connection_arrangement="PHASE_TO_PHASE",
+        primary_conductor_role_a="A",
+        primary_conductor_role_b="B",
+    )
+    tool.activate()
+    tool._resolve_shunt_placement = lambda _event: {
+        "closest_point": (50.0, 40.0),
+        "insertion_mode": "SHUNT_PRIMARY",
+    }
+    tool._snap_shunt_endpoint = lambda event: (
+        (endpoint_a, (10.0, 40.0))
+        if event.endpoint_key == "A"
+        else (endpoint_b, (90.0, 40.0))
+    )
+    tool._show_shunt_preview = lambda *_args: None
+
+    def execute(command):
+        executed.append(command)
+        assert isinstance(command, AttachVoltageInstrumentShuntCommand)
+        return SimpleNamespace(
+            success=True,
+            metadata={"equipment_id": "PT-SHUNT-01"},
+            message="",
+        )
+
+    tool.execute_command = execute
+
+    placement = SimpleNamespace(endpoint_key="placement")
+    first = SimpleNamespace(endpoint_key="A")
+    second = SimpleNamespace(endpoint_key="B")
+
+    assert tool.on_mouse_press(placement) is True
+    assert tool.on_mouse_release(placement) is True
+    assert tool.on_mouse_press(first) is True
+    assert tool.on_mouse_release(first) is True
+    assert tool.on_mouse_press(second) is True
+    assert tool.on_mouse_release(second) is True
+
+    assert len(executed) == 1
+    payload = executed[0].payload
+    assert payload["primary_endpoint_a"] is endpoint_a
+    assert payload["primary_endpoint_b"] is endpoint_b
+    assert payload["insertion_position"] == (50.0, 40.0)
+    assert payload["layer_id"] == "engineering-layer"
+    assert payload["primary_connection_arrangement"] == "PHASE_TO_PHASE"
+    assert payload["primary_conductor_role_a"] == "A"
+    assert payload["primary_conductor_role_b"] == "B"
+    assert selected == ["PT-SHUNT-01"]
+    assert tool._shunt_position is None
+    assert tool._shunt_endpoint_a is None
+    assert any("attached in shunt" in message for message in messages)
