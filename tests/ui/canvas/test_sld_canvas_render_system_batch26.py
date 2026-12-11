@@ -445,6 +445,35 @@ def test_annotation_projection_priority_prefers_identity_then_type_then_secondar
     assert SLDCanvasProjection._annotation_priority(("attribute:rating",)) == 40
 
 
+def test_equipment_selection_outline_ignores_parent_layer_opacity(qapp):
+    path = QPainterPath()
+    path.addRect(0.0, 0.0, 40.0, 24.0)
+    parent = QGraphicsPathItem(path)
+    parent.setOpacity(0.15)
+    scene = QGraphicsScene()
+    scene.addItem(parent)
+
+    renderer = object.__new__(SLDCanvasRenderSystem)
+    renderer._selection_outline_overlays = {}
+    renderer._set_opacity_independent_selection_outline(parent, True)
+    overlay = renderer._selection_outline_overlays[id(parent)]
+
+    assert overlay.parentItem() is parent
+    assert overlay.opacity() == pytest.approx(1.0)
+    assert overlay.effectiveOpacity() == pytest.approx(1.0)
+    assert overlay.flags() & QGraphicsItem.GraphicsItemFlag.ItemIgnoresParentOpacity
+    assert not overlay.flags() & QGraphicsItem.GraphicsItemFlag.ItemIsSelectable
+    assert not overlay.flags() & QGraphicsItem.GraphicsItemFlag.ItemIsMovable
+    assert overlay.acceptedMouseButtons() == 0
+
+    parent.setVisible(False)
+    assert not overlay.isVisible()
+
+    renderer._set_opacity_independent_selection_outline(parent, False)
+    assert id(parent) not in renderer._selection_outline_overlays
+    assert overlay.scene() is None
+
+
 def test_instrumentation_highlight_overlay_ignores_layer_opacity_and_inherits_visibility(qapp):
     path = QPainterPath()
     path.moveTo(0.0, 0.0)
