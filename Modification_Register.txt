@@ -15934,3 +15934,25 @@ Date: 2026-12-11
   binding filtering and relay-side function/binding projection.
 - Static source review and fetch-back only. Tests, imports, Qt runtime, GUI
   rendering, navigation acceptance and CI have not been run.
+
+
+======================================================================
+
+GridForge V2 — SLD measurement/protection association integrity
+Date: 2026-12-11
+
+- SelectionProjectionCoordinator now projects explicit association integrity
+  status for missing MeasurementChannel references and channel/instrument
+  source mismatches.
+- Binding projection includes canonical source endpoint identity, instrument
+  ratio and result quantity when supplied by the Application read model.
+- Relay projection cross-checks configured protection function identities
+  against physical measurement bindings and reports unavailable channels.
+- PropertiesPanelWidget renders association integrity diagnostics as visible
+  engineering feedback; it does not create or own association state.
+- Added regression coverage for valid instrument associations, missing
+  channels and cross-wired channel sources.
+- Verification: source/test changes fetched back from branch. Tests, Qt GUI
+  acceptance and CI have NOT been executed. No issue closed.
+
+======================================================================
