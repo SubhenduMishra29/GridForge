@@ -560,6 +560,20 @@ class SLDService:
         return command.command_type in self.COMMAND_TYPES
 
     @staticmethod
+    @staticmethod
+    def _annotation_record_signature(value: Mapping[str, Any]) -> tuple[Any, ...]:
+        """Compare annotation semantics independently of list/tuple serialization."""
+        return (
+            str(value["block_id"]),
+            str(value["node_id"]),
+            tuple(value.get("fields", ())),
+            bool(value.get("visible", True)),
+            float(value.get("offset_x", 70.0)),
+            float(value.get("offset_y", -20.0)),
+            str(value.get("quadrant", "custom")),
+            str(value.get("layer_id", "default")),
+        )
+
     def _normalize_annotation_block_record(value: Mapping[str, Any]) -> dict[str, Any]:
         """Normalize immutable command payloads to the SLD document's DTO shape."""
         record = deepcopy(dict(value))
@@ -636,14 +650,16 @@ class SLDService:
                 )
             }
             for block_id, old_record in previous.items():
-                if old_record != updated.get(block_id):
+                new_record = updated.get(block_id)
+                if new_record is None or self._annotation_record_signature(old_record) != self._annotation_record_signature(new_record):
                     self._require_unlocked_layer(
                         old_record["layer_id"],
                         object_kind="SLD annotation block",
                         object_id=block_id,
                     )
             for block_id, new_record in updated.items():
-                if previous.get(block_id) != new_record:
+                old_record = previous.get(block_id)
+                if old_record is None or self._annotation_record_signature(old_record) != self._annotation_record_signature(new_record):
                     self._require_unlocked_layer(
                         str(new_record.get("layer_id", "default")),
                         object_kind="SLD annotation block",
@@ -3341,7 +3357,8 @@ class SLDService:
             }
             if old_block is not None and (
                 normalized_new is None
-                or normalized_new != old_block
+                or self._annotation_record_signature(normalized_new)
+                != self._annotation_record_signature(old_block)
             ):
                 self._require_unlocked_layer(
                     old_block.get("layer_id", "default"),
@@ -3350,14 +3367,20 @@ class SLDService:
                 )
             if normalized_new is not None and (
                 old_block is None
-                or normalized_new != old_block
+                or self._annotation_record_signature(normalized_new)
+                != self._annotation_record_signature(old_block)
             ):
                 self._require_unlocked_layer(
                     normalized_new["layer_id"],
                     object_kind="SLD annotation block",
                     object_id=block_id,
                 )
-        if updated == previous:
+        if all(
+            block_id in previous_by_id
+            and self._annotation_record_signature(previous_by_id[block_id])
+            == self._annotation_record_signature(record)
+            for block_id, record in updated_by_id.items()
+        ) and len(updated_by_id) == len(previous_by_id):
             return ApplicationResult.success_result(
                 message="SLD annotation blocks are unchanged.",
                 metadata={"presentation_operation": "set_annotation_blocks"},
