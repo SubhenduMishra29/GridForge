@@ -16584,3 +16584,15 @@ Date: 2026-12-11
 - Added regressions for exact equipment/parameter association, selection
   transition isolation and derived-parameter exclusion. Tests NOT executed;
   Qt runtime, interactive GUI acceptance and CI remain pending.
+
+[2026-12-11] SLD contextual Inspector — producer-side parameter diagnostic identity
+- Canonical EngineeringUpdatePreparer validation now raises a structured
+  Application ValidationError with stable code
+  INVALID_ENGINEERING_UPDATE_PARAMETERS and authoritative equipment/object
+  identity plus the exact invalid parameter IDs.
+- A singular parameter_id is emitted only when exactly one canonical
+  parameter is invalid; multi-field rejection does not falsely associate
+  the diagnostic with one control.
+- Added focused producer-contract regressions for single- and multi-field
+  invalid updates. Tests NOT executed; Qt runtime, interactive GUI
+  acceptance and CI remain pending.
