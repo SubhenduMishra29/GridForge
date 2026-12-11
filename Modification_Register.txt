@@ -16538,3 +16538,10 @@ Date: 2026-12-11
 - Changes for unrelated instrument sources are ignored, avoiding unnecessary Inspector churn.
 - Added focused regressions for selected-source refresh, unrelated-source isolation, and Relay binding invalidation when a referenced channel disappears.
 - Verification: source and regression committed to PR #1696; tests, Qt runtime, GUI acceptance and CI have not been run.
+
+
+[2026-12-11] SLD contextual Inspector — Apply completion and synchronous projection refresh
+- Corrected PropertiesPanelWidget Apply completion so a successful command cannot disable controls or overwrite status after the Application event path has already replaced the selected Inspector projection.
+- Success feedback is finalized only when the submitted projection remains the active Inspector target; a synchronously refreshed target retains its own state.
+- Added regression coverage for both refreshed-target preservation and normal same-target Apply completion.
+- Verification: changes committed to PR #1696 and fetched back; test execution, Qt runtime, interactive GUI acceptance and CI remain pending.
