@@ -16913,3 +16913,8 @@ Date: 2026-12-11
 - Materialize the authoritative Simple Wire read-model snapshot once for the selected terminal projection and count canonical connection identities across that snapshot.
 - Preserve selected-terminal connection references with explicit missing_connection_identity or duplicate_connection_identity diagnostics when an identity is blank or reused.
 - Exclude connections with missing or ambiguous identities from resolved connected_equipment so the Inspector cannot present an ambiguous relationship as authoritative.
+
+[2026-12-11] Inspector selected terminal equipment-type integrity
+- Match the selected topology terminal by its equipment identity and terminal role before validating the nested canonical equipment type, so a stale or mismatched equipment-type discriminator remains visible as a diagnostic instead of disappearing from the Inspector.
+- Emit selected_endpoint_equipment_type_mismatch when the selected endpoint's nested equipment type does not match the selected equipment's canonical type.
+- Keep malformed selected endpoint relationships out of resolved connected_equipment while retaining their connection reference and diagnostic.
