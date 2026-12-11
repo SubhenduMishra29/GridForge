@@ -41,7 +41,7 @@ class PTCVTSecondarySchematic(QWidget):
         self._selected = None
         self.update()
         if callable(self.on_selection_changed):
-            self.on_selection_changed("Select a carrier, fuse or earth symbol to inspect its physical references.")
+            self.on_selection_changed("Select a winding terminal, carrier, fuse or earth symbol to inspect its physical route and references.")
 
     @staticmethod
     def _state_color(value: Any) -> QColor:
@@ -267,6 +267,9 @@ class PTCVTSecondarySchematic(QWidget):
             if source_reference is not None:
                 source_identity = (str(self._field(source_reference, "equipment_id", "")), str(self._field(source_reference, "terminal_role", "")), str(self._field(source_reference, "terminal_point_id")) if self._field(source_reference, "terminal_point_id") is not None else None)
                 self._register_hit(8, y - 23, 170, 18, "terminal", repr(source_identity))
+                if self._selected == ("terminal", repr(source_identity)):
+                    painter.setPen(QPen(QColor("#2457C5"), 2.0))
+                    painter.drawRect(8, y - 23, 170, 18)
             painter.drawText(int(width - 132), y - 8, point_label(str(record.get(dest_key) or "")))
             route_ids = tuple(str(item) for item in record.get(route_key, ()))
             if route_ids:
@@ -278,6 +281,9 @@ class PTCVTSecondarySchematic(QWidget):
                     terminal_identity = (str(self._field(terminal, "equipment_id", "")), str(self._field(terminal, "terminal_role", "")), str(self._field(terminal, "terminal_point_id")) if self._field(terminal, "terminal_point_id") is not None else None)
                     if terminal_identity[2] == str(record.get(dest_key) or ""):
                         self._register_hit(width - 138, y - 23, 136, 18, "terminal", repr(terminal_identity))
+                        if self._selected == ("terminal", repr(terminal_identity)):
+                            painter.setPen(QPen(QColor("#2457C5"), 2.0))
+                            painter.drawRect(int(width - 138), y - 23, 136, 18)
             start_x, end_x = 14.0, float(width - 140)
             available = max(100.0, end_x - start_x)
             box_width = min(104.0, max(58.0, available / max(1, len(carriers)) - 8.0))
