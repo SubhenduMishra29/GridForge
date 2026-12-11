@@ -332,8 +332,8 @@ class SelectionProjectionCoordinator:
             "synchronous_machines": "synchronous_machine", "loads": "load",
             "motors": "motor", "shunts": "shunt", "capacitors": "capacitor",
             "reactors": "reactor", "solar": "solar", "batteries": "battery",
-            "current_transformers": "current_transformer",
-            "potential_transformers": "potential_transformer",
+            "current_transformers": "ct",
+            "potential_transformers": "pt",
             "capacitive_voltage_transformers": "cvt", "lines": "line",
             "cables": "cable", "transformers": "transformer", "breakers": "breaker",
             "switches": "switch", "disconnectors": "disconnector", "fuses": "fuse",
@@ -681,9 +681,30 @@ class SelectionProjectionCoordinator:
             and len(item) == 2
             and str(item[0]) == terminal_role
         )
-        connectivity_endpoint_ids = tuple(
+        connectivity_endpoint_ids = tuple(dict.fromkeys(
             str(item[1]) for item in terminal_connectivity if item[1] is not None
-        )
+        ))
+        inventory_endpoint_id = terminal.get("endpoint_id")
+        if not terminal_connectivity:
+            connectivity_reference_status = "unavailable"
+            endpoint_id = None
+        elif len(terminal_connectivity) != 1:
+            connectivity_reference_status = "ambiguous"
+            endpoint_id = None
+        else:
+            raw_endpoint_id = terminal_connectivity[0][1]
+            canonical_endpoint_id = (
+                None if raw_endpoint_id is None else str(raw_endpoint_id)
+            )
+            normalized_inventory_endpoint = (
+                None if inventory_endpoint_id is None else str(inventory_endpoint_id)
+            )
+            if canonical_endpoint_id != normalized_inventory_endpoint:
+                connectivity_reference_status = "mismatch"
+                endpoint_id = None
+            else:
+                connectivity_reference_status = "available"
+                endpoint_id = canonical_endpoint_id
         terminal_id = str(terminal.get("terminal_id", ""))
         if not terminal_id:
             self._clear_stale_equipment_terminal_selection(identity)
@@ -707,11 +728,10 @@ class SelectionProjectionCoordinator:
             "equipment_name": str(owner_name),
             "terminal_id": terminal_id,
             "terminal_role": terminal_role,
-            "endpoint_id": terminal.get("endpoint_id"),
+            "endpoint_id": endpoint_id,
+            "inventory_endpoint_id": inventory_endpoint_id,
             "connectivity_endpoint_ids": connectivity_endpoint_ids,
-            "connectivity_reference_status": (
-                "available" if terminal_connectivity else "unavailable"
-            ),
+            "connectivity_reference_status": connectivity_reference_status,
         }
 
         # Resolve the selected terminal against the canonical Application
@@ -850,12 +870,16 @@ class SelectionProjectionCoordinator:
             labels.append(f"Phase: {terminal['phase']}")
         if terminal.get("conductor") is not None:
             labels.append(f"Conductor: {terminal['conductor']}")
-        if connectivity_endpoint_ids:
+        if connectivity_reference_status == "available" and endpoint_id is not None:
             labels.append(
                 "Connected endpoint(s): " + ", ".join(connectivity_endpoint_ids)
             )
-        elif terminal_connectivity:
+        elif connectivity_reference_status == "available":
             labels.append("Connectivity: unconnected")
+        elif connectivity_reference_status == "ambiguous":
+            labels.append("Connectivity: ambiguous")
+        elif connectivity_reference_status == "mismatch":
+            labels.append("Connectivity: inconsistent")
         else:
             labels.append("Connectivity: unavailable")
         for reference in connection_references:
@@ -868,9 +892,9 @@ class SelectionProjectionCoordinator:
             labels=tuple(labels),
             connectivity_refs=tuple(getattr(element, "connectivity_refs", ())),
             status=(
-                "connected" if connectivity_endpoint_ids
-                else "unconnected" if terminal_connectivity
-                else "unknown"
+                "unknown" if connectivity_reference_status != "available"
+                else "connected" if endpoint_id is not None
+                else "unconnected"
             ),
             identity_kind="equipment_terminal",
             attributes=terminal_attributes,
