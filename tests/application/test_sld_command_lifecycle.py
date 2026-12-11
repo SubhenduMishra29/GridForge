@@ -1024,3 +1024,43 @@ def test_pt_cvt_shunt_application_command_commits_or_rolls_back_core_and_sld_tog
     assert network.get_by_identity(equipment_id).id == instrument.id
     assert all(network.connectivity.contains(item) for item in connection_ids)
     assert document.model.get_node_by_equipment_id_optional(equipment_id) is not None
+
+
+
+def test_sld_projected_equipment_and_electrical_insertion_use_document_scoped_history():
+    from core.application.commands.insertion_commands import (
+        AttachVoltageInstrumentShuntCommand,
+        PrimaryConnectionArrangement,
+    )
+    from core.application.commands.model_commands import CreateBusCommand
+    from core.model.endpoint_reference import EndpointReference
+
+    application, _document = _application()
+    bus_a = EndpointReference.bus("bus-1", "attachment-0")
+    bus_b = EndpointReference.bus("bus-2", "attachment-0")
+    shunt = AttachVoltageInstrumentShuntCommand(
+        equipment_type="potential_transformer",
+        equipment_id="PT-HISTORY-SCOPE",
+        primary_endpoint_a=bus_a,
+        primary_endpoint_b=bus_b,
+        insertion_position=(40.0, 50.0),
+        creation_parameters={"primary_voltage_kv": 33.0, "secondary_voltage_v": 110.0},
+        primary_connection_arrangement=PrimaryConnectionArrangement.PHASE_TO_PHASE,
+        primary_conductor_role_a="A",
+        primary_conductor_role_b="B",
+    )
+    projected_bus = CreateBusCommand(
+        bus_id="BUS-PRESENTED",
+        name="Presented bus",
+        nominal_voltage_kv=33.0,
+        presentation_x=40.0,
+        presentation_y=50.0,
+    )
+
+    shunt_scope = application._command_history_scope(shunt)
+    bus_scope = application._command_history_scope(projected_bus)
+
+    assert shunt_scope["scope_kind"] == "document"
+    assert bus_scope["scope_kind"] == "document"
+    assert shunt_scope["document_id"] == application.presentation.document_id
+    assert bus_scope["document_id"] == application.presentation.document_id
