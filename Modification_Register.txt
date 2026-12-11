@@ -16573,3 +16573,14 @@ Date: 2026-12-11
 - Added regressions for editable text/boolean restoration, derived-field
   exclusion and selection-change isolation. Tests NOT executed; Qt runtime,
   interactive GUI acceptance and CI remain pending.
+
+
+[2026-12-11] SLD contextual Inspector — structured diagnostic field association
+- ApplicationError.details may associate a rejection with explicit
+  equipment_id/object_id and parameter_id values. The Inspector highlights,
+  annotates and focuses the field only when the submitted ProjectionState is
+  still the active target and the parameter is editable, inspectable and not
+  derived. No error-message parsing or inferred selection changes are used.
+- Added regressions for exact equipment/parameter association, selection
+  transition isolation and derived-parameter exclusion. Tests NOT executed;
+  Qt runtime, interactive GUI acceptance and CI remain pending.
