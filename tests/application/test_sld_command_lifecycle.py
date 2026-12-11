@@ -578,6 +578,7 @@ def test_application_insertion_rolls_back_core_and_sld_when_second_projection_wi
     network = application.project_lifecycle.network
     service = application._sld_service
     assert service is not None
+    assert service.document is document
 
     service._endpoint_anchor_resolver = lambda node, _endpoint: node.position
     service._symbol_presentation_factory = lambda _kind: SymbolBase(
@@ -618,7 +619,7 @@ def test_application_insertion_rolls_back_core_and_sld_when_second_projection_wi
     target_endpoint = original_sld_connection.target_endpoint
     original_sld_snapshot = original_sld_connection.to_dict()
     application.clear_history()
-    original_create_connection = document.model.create_connection
+    original_create_connection = service.document.model.create_connection
     replacement_creations = 0
 
     def create_then_fail_on_second_replacement(*args, **kwargs):
@@ -635,7 +636,7 @@ def test_application_insertion_rolls_back_core_and_sld_when_second_projection_wi
         return created
 
     monkeypatch.setattr(
-        document.model,
+        service.document.model,
         "create_connection",
         create_then_fail_on_second_replacement,
     )
@@ -901,6 +902,9 @@ def test_pt_cvt_shunt_application_command_commits_or_rolls_back_core_and_sld_tog
     )
 
     application, document = _application()
+    service = application._sld_service
+    assert service is not None
+    assert service.document is document
     network = application._command_manager.context.network
     application.execute(AddSLDNodeCommand(
         node_id="bus-1", equipment_id="bus-1", element_type="BUS", x=0.0, y=0.0,
@@ -955,7 +959,7 @@ def test_pt_cvt_shunt_application_command_commits_or_rolls_back_core_and_sld_tog
         f"SHUNT-{command.command_id.hex}-B",
     )
     if fail_second_lead:
-        original_create_connection = document.model.create_connection
+        original_create_connection = service.document.model.create_connection
 
         def fail_second_projection(*args, **kwargs):
             connection_id = kwargs.get("connection_id", args[0] if args else None)
@@ -997,7 +1001,7 @@ def test_pt_cvt_shunt_application_command_commits_or_rolls_back_core_and_sld_tog
         assert projected_lead.properties["core_connection_id"] == connection_id
         assert projected_lead.layer_id == "default"
 
-    application.undo()
+    application.undo(scope_kind="project")
     with pytest.raises(KeyError):
         network.get_by_identity(equipment_id)
     assert not any(network.connectivity.contains(item) for item in connection_ids)
@@ -1007,14 +1011,14 @@ def test_pt_cvt_shunt_application_command_commits_or_rolls_back_core_and_sld_tog
         for item in connection_ids
     )
 
-    application.redo()
+    application.redo(scope_kind="project")
     assert network.get_by_identity(equipment_id).id == instrument.id
     assert all(network.connectivity.contains(item) for item in connection_ids)
     assert document.model.get_node_by_equipment_id_optional(equipment_id) is not None
 
 
 
-def test_sld_projected_equipment_and_electrical_insertion_use_document_scoped_history():
+def test_sld_projected_equipment_and_electrical_insertion_use_correct_history_scope():
     from core.application.commands.insertion_commands import (
         AttachVoltageInstrumentShuntCommand,
         PrimaryConnectionArrangement,
