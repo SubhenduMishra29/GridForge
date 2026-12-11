@@ -15,8 +15,114 @@ from core.model.instrument_wiring import (
 )
 from ui.core.qt import (
     QComboBox, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit,
-    QMessageBox, QPushButton, QVBoxLayout, QWidget,
+    QMessageBox, QPushButton, QVBoxLayout, QWidget, QPainter, QColor, QPen,
 )
+
+
+class PTCVTSecondarySchematic(QWidget):
+    """Read-only schematic projection of one authoritative PT/CVT wiring record."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setObjectName("PTCVTSecondarySchematic")
+        self.setMinimumHeight(245)
+        self._record: dict[str, Any] = {}
+        self._inventory: Any | None = None
+        self._kind = "PT"
+
+    def set_circuit(self, record: dict[str, Any], inventory: Any, kind: str) -> None:
+        self._record = dict(record)
+        self._inventory = inventory
+        self._kind = kind
+        self.update()
+
+    @staticmethod
+    def _state_color(value: Any) -> QColor:
+        state = getattr(value, "value", value)
+        if str(state) == "CLOSED":
+            return QColor("#23865B")
+        if str(state) == "OPEN":
+            return QColor("#C17A19")
+        return QColor("#A64B4B")
+
+    def paintEvent(self, event: Any) -> None:
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        painter.setPen(QPen(QColor("#8793A1"), 1))
+        painter.drawRect(0, 0, max(1, self.width() - 1), max(1, self.height() - 1))
+        if not self._record or self._inventory is None:
+            painter.setPen(QColor("#A64B4B"))
+            painter.drawText(16, 30, "Circuit schematic unavailable — authoritative inventory not loaded.")
+            painter.end()
+            return
+
+        record = self._record
+        points = {str(item.get("id")): item for item in self._inventory.terminal_points if item.get("id")}
+        blocks = {str(item.get("id")): item for item in self._inventory.terminal_blocks if item.get("id")}
+        accessories = {str(item.get("id")): item for item in self._inventory.terminal_accessories if item.get("id")}
+
+        def point_label(point_id: str) -> str:
+            point = points.get(point_id)
+            if point is None:
+                return f"{point_id} [missing]"
+            block = blocks.get(str(point.get("terminal_block_id")))
+            prefix = str(block.get("tag") or block.get("id")) if block else "Block unavailable"
+            return f"{prefix}:{point.get('terminal_number')}"
+
+        def draw_box(x: float, y: float, box_width: float, height: float, label: str, color: QColor) -> None:
+            painter.setPen(QPen(color, 1.6))
+            painter.drawRect(int(x), int(y), int(box_width), int(height))
+            painter.setPen(QColor("#263442"))
+            painter.drawText(int(x + 4), int(y + height / 2 + 4), label)
+
+        width = max(360, self.width())
+        painter.setPen(QColor("#263442"))
+        painter.drawText(12, 20, f"{self._kind} {record.get('transformer_id')}  ·  Phase {record.get('phase')}  ·  {record.get('state')}")
+        for leg, route_key, dest_key, y in (
+            ("A", "a_carrier_ids", "a_destination_terminal_point_id", 55),
+            ("B", "b_carrier_ids", "b_destination_terminal_point_id", 112),
+        ):
+            carriers = tuple(str(item) for item in record.get(route_key, ()))
+            role = (f"secondary_{'a' if leg == 'A' else 'b'}" if self._kind == "PT" else ("X1" if leg == "A" else "X2"))
+            painter.setPen(QColor("#263442"))
+            painter.drawText(12, y - 8, f"{leg}  {record.get('transformer_id')}:{role}")
+            painter.drawText(int(width - 132), y - 8, point_label(str(record.get(dest_key) or "")))
+            start_x, end_x = 14.0, float(width - 140)
+            available = max(100.0, end_x - start_x)
+            box_width = min(104.0, max(58.0, available / max(1, len(carriers)) - 8.0))
+            gap = max(5.0, (available - len(carriers) * box_width) / max(1, len(carriers) + 1))
+            cursor = start_x
+            for carrier_id in carriers:
+                painter.setPen(QPen(QColor("#4E718F"), 2))
+                painter.drawLine(int(cursor), y + 12, int(cursor + gap), y + 12)
+                cursor += gap
+                draw_box(cursor, y, box_width, 25, carrier_id[:18], QColor("#4E718F"))
+                cursor += box_width
+            painter.setPen(QPen(QColor("#4E718F"), 2))
+            painter.drawLine(int(cursor), y + 12, int(end_x), y + 12)
+            if not carriers:
+                painter.setPen(QColor("#A64B4B"))
+                painter.drawText(160, y + 17, "No carrier route recorded")
+
+        fused_leg = str(record.get("fused_leg") or "")
+        fuse = accessories.get(str(record.get("fuse_accessory_id") or ""))
+        fuse_state = getattr(fuse.get("state"), "value", fuse.get("state")) if fuse else "UNAVAILABLE"
+        fuse_label = str(fuse.get("tag") or record.get("fuse_accessory_id") or "Fuse unavailable") if fuse else "Fuse unavailable"
+        draw_box(14, 151, 190, 28, f"Fuse {fused_leg}: {fuse_label} [{fuse_state}]", self._state_color(fuse_state))
+        painter.setPen(QColor("#263442"))
+        fuse_in = str(record.get("fuse_input_terminal_point_id") or "")
+        fuse_out = str(record.get("fuse_output_terminal_point_id") or "")
+        painter.drawText(214, 169, f"{point_label(fuse_in)}  →  {point_label(fuse_out)}")
+
+        earth = accessories.get(str(record.get("earth_accessory_id") or ""))
+        earth_state = getattr(earth.get("state"), "value", earth.get("state")) if earth else "UNAVAILABLE"
+        earth_label = str(earth.get("tag") or record.get("earth_accessory_id") or "Earth link unavailable") if earth else "Earth link unavailable"
+        draw_box(14, 193, 190, 28, f"Earth link [{earth_state}]", self._state_color(earth_state))
+        painter.setPen(QColor("#263442"))
+        earth_secondary = str(record.get("earth_secondary_terminal_point_id") or "")
+        earth_pe = str(record.get("earth_pe_terminal_point_id") or "")
+        painter.drawText(214, 211, f"{earth_label}  {point_label(earth_secondary)}  →  PE {point_label(earth_pe)}")
+        painter.end()
 
 
 class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
@@ -159,6 +265,8 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         self._records_layout = QVBoxLayout(self._records_widget)
         self._records_layout.setContentsMargins(0, 0, 0, 0)
         self._content.addWidget(self._records_widget)
+        self._schematic = PTCVTSecondarySchematic(self)
+        self._content.addWidget(self._schematic)
         self.hide()
 
     def bind_application(self, application: Any) -> None:
@@ -225,6 +333,7 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
             self._editing_id = None
             self._save_button.setText("Create circuit")
             self._delete_button.setEnabled(False)
+            self._schematic.set_circuit({}, self._inventory, self._target_kind or "PT")
             return
         self._editing_id = str(record.get("id", ""))
         self._circuit_id.setText(str(record.get("id", "")))
@@ -257,6 +366,8 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
                 selector.setCurrentIndex(max(0, index))
         self._save_button.setText("Update circuit")
         self._delete_button.setEnabled(True)
+        if self._inventory is not None and self._target_kind:
+            self._schematic.set_circuit(record, self._inventory, self._target_kind)
 
     def _delete_record(self) -> None:
         record_id = self._editing_id
