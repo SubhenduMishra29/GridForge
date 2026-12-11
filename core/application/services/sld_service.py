@@ -559,6 +559,16 @@ class SLDService:
     def supports(self, command: Command) -> bool:
         return command.command_type in self.COMMAND_TYPES
 
+    @staticmethod
+    def _normalize_annotation_block_record(value: Mapping[str, Any]) -> dict[str, Any]:
+        """Normalize immutable command payloads to the SLD document's DTO shape."""
+        record = deepcopy(dict(value))
+        fields = record.get("fields")
+        if isinstance(fields, (tuple, list)):
+            record["fields"] = list(fields)
+        record.setdefault("layer_id", "default")
+        return record
+
     def _preflight_layer_locks(self, command: Command) -> None:
         """Reject locked-layer mutations with structured, target-specific diagnostics."""
         document = self.document
@@ -615,12 +625,15 @@ class SLDService:
 
         if command.command_type == "sld.set_annotation_blocks":
             previous = {
-                block.block_id: block.to_dict()
+                block.block_id: self._normalize_annotation_block_record(block.to_dict())
                 for block in document.annotation_blocks
             }
             updated = {
-                str(item["block_id"]): dict(item)
-                for item in payload["annotation_blocks"]
+                str(record["block_id"]): record
+                for record in (
+                    self._normalize_annotation_block_record(item)
+                    for item in payload["annotation_blocks"]
+                )
             }
             for block_id, old_record in previous.items():
                 if old_record != updated.get(block_id):
@@ -3305,8 +3318,14 @@ class SLDService:
         # mutable construction inputs and the immutable execution payload.
         if not isinstance(payload, (list, tuple)) or any(not isinstance(item, Mapping) for item in payload):
             raise TypeError("annotation_blocks must be a sequence of mappings")
-        previous = [block.to_dict() for block in self.document.annotation_blocks]
-        updated = [deepcopy(dict(item)) for item in payload]
+        previous = [
+            self._normalize_annotation_block_record(block.to_dict())
+            for block in self.document.annotation_blocks
+        ]
+        updated = [
+            self._normalize_annotation_block_record(item)
+            for item in payload
+        ]
         previous_by_id = {item["block_id"]: item for item in previous}
         updated_by_id = {item["block_id"]: item for item in updated}
         # A collection replacement is still subject to the layer lock contract.
