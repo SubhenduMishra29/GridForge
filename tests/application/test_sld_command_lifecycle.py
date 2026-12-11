@@ -621,14 +621,13 @@ def test_application_insertion_rolls_back_core_and_sld_when_second_projection_wi
     application.clear_history()
     original_create_connection = service.document.model.create_connection
     replacement_creations = 0
+    observed_connection_ids = []
 
     def create_then_fail_on_second_replacement(*args, **kwargs):
         nonlocal replacement_creations
         connection_id = kwargs.get("connection_id", args[0] if args else None)
-        if connection_id in {
-            "sld-wire-wire-insertion-rollback-A",
-            "sld-wire-wire-insertion-rollback-B",
-        }:
+        observed_connection_ids.append(connection_id)
+        if connection_id != original_sld_connection.connection_id:
             replacement_creations += 1
         created = original_create_connection(*args, **kwargs)
         if replacement_creations == 2:
@@ -661,10 +660,14 @@ def test_application_insertion_rolls_back_core_and_sld_when_second_projection_wi
         },
     )
 
-    with pytest.raises(ExecutionError):
+    with pytest.raises(ExecutionError) as execution_error:
         application.execute(command)
 
-    assert replacement_creations == 2
+    assert replacement_creations == 2, (
+        f"Expected the second SLD replacement creation to fail; "
+        f"observed IDs={observed_connection_ids!r}; "
+        f"underlying cause={execution_error.value.cause!r}"
+    )
     assert network.connectivity.contains("wire-insertion-rollback")
     assert not network.connectivity.contains("wire-insertion-rollback-A")
     assert not network.connectivity.contains("wire-insertion-rollback-B")
