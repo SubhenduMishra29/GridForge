@@ -791,8 +791,8 @@ class SelectionProjectionCoordinator:
                         "equipment_name": str(peer_name),
                         "attachment_id": peer_endpoint.get("attachment_id"),
                     }
-            elif isinstance(peer_topology, Mapping) and peer_topology.get("kind") == "junction":
-                peer_label = f"Junction · {peer_topology.get('junction_id', '')}"
+                elif peer_kind == "junction":
+                    peer_label = f"Junction · {peer_endpoint.get('junction_id', '')}"
             reference = {
                 "connection_id": str(getattr(wire, "connection_id", "")),
                 "connection_kind": str(getattr(wire, "kind", "SIMPLE_WIRE")),
