@@ -14,7 +14,7 @@ from ui.equipment.symbol.built_in_symbol_catalogue import register_builtin_symbo
 from ui.equipment.symbol.symbol_registry import SymbolRegistry
 from ui.items.bus_item import BusItem
 from ui.items.equipment_item import EquipmentItem
-from ui.core.qt import QApplication, QGraphicsScene, QGraphicsRectItem, QGraphicsItem
+from ui.core.qt import QApplication, QGraphicsScene, QGraphicsRectItem, QGraphicsItem, QGraphicsPathItem, QPainterPath
 import os
 
 
@@ -443,6 +443,30 @@ def test_annotation_projection_priority_prefers_identity_then_type_then_secondar
     assert SLDCanvasProjection._annotation_priority(("parameter:voltage",)) == 20
     assert SLDCanvasProjection._annotation_priority(("label:name",)) == 30
     assert SLDCanvasProjection._annotation_priority(("attribute:rating",)) == 40
+
+
+def test_instrumentation_highlight_overlay_ignores_layer_opacity_and_inherits_visibility(qapp):
+    path = QPainterPath()
+    path.moveTo(0.0, 0.0)
+    path.lineTo(100.0, 0.0)
+    parent = QGraphicsPathItem(path)
+    parent.setOpacity(0.15)
+    scene = QGraphicsScene()
+    scene.addItem(parent)
+
+    overlay = SLDCanvasRenderSystem._create_opacity_independent_highlight_overlay(parent)
+
+    assert isinstance(overlay, QGraphicsPathItem)
+    assert overlay.parentItem() is parent
+    assert overlay.opacity() == pytest.approx(1.0)
+    assert overlay.effectiveOpacity() == pytest.approx(1.0)
+    assert overlay.flags() & QGraphicsItem.GraphicsItemFlag.ItemIgnoresParentOpacity
+    assert not overlay.flags() & QGraphicsItem.GraphicsItemFlag.ItemIsSelectable
+    assert not overlay.flags() & QGraphicsItem.GraphicsItemFlag.ItemIsMovable
+    assert overlay.acceptedMouseButtons() == 0
+
+    parent.setVisible(False)
+    assert not overlay.isVisible()
 
 
 def test_locked_layer_badge_ignores_parent_opacity_but_inherits_visibility(qapp):
