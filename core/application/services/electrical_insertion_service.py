@@ -483,12 +483,43 @@ class ElectricalInsertionService:
                     details=dict(create_result.metadata),
                 )
 
+        # Simple Wire stores TopologyEndpointReference values. CONNECT_TERMINAL
+        # deliberately accepts only canonical EndpointReference values, so
+        # unwrap Bus/Terminal topology identities at this Application boundary.
+        # Junctions have no equipment-terminal identity and cannot be silently
+        # converted into one.
+        terminal_targets: list[EndpointReference] = []
+        for topology_endpoint in (endpoint_a, endpoint_b):
+            if isinstance(topology_endpoint, TopologyEndpointReference):
+                if topology_endpoint.is_junction:
+                    raise ValidationError(
+                        code="INSERTION_UNSUPPORTED_TOPOLOGY_ENDPOINT",
+                        message=(
+                            "Equipment insertion cannot attach a primary terminal "
+                            "directly to a topology junction."
+                        ),
+                        details={
+                            "connection_id": connection_id,
+                            "junction_id": topology_endpoint.junction_id,
+                        },
+                    )
+                target_reference = topology_endpoint.identity
+            else:
+                target_reference = topology_endpoint
+            if not isinstance(target_reference, EndpointReference):
+                raise ValidationError(
+                    code="INSERTION_INVALID_TOPOLOGY_ENDPOINT",
+                    message="The selected Simple Wire endpoint has no canonical electrical endpoint identity.",
+                    details={"connection_id": connection_id},
+                )
+            terminal_targets.append(target_reference)
+
         # Synchronize the inserted Core terminals through the canonical
         # Application connection path. Simple Wire relationships intentionally
         # remain separate topology records; the terminal endpoint is owned by
         # Terminal and is therefore established by CONNECT_TERMINAL rather than
         # by mutating Terminal directly here.
-        for role, target_ref in ((input_role, endpoint_a), (output_role, endpoint_b)):
+        for role, target_ref in ((input_role, terminal_targets[0]), (output_role, terminal_targets[1])):
             connect_result = self._command_executor(
                 ConnectTerminalCommand(
                     terminal=(input_ref if role == input_role else output_ref),
