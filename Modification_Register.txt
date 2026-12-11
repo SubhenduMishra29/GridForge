@@ -16736,3 +16736,11 @@ Date: 2026-12-11
 - CI code head: 768157e6cd6b8b39df2a3a27630aaf890bd4aa27. Startup workflow: source integrity/syntax passed; actual Qt application startup passed; runtime engineering smoke passed; startup tests 3 passed; relevant regression group 50 passed; full suite 2,063 passed, 88 failed, 32 skipped (1 warning). Solver/provider contract workflow passed compileall and 50 focused tests.
 - Baseline comparison on main 76539da18a5ad4098e88ebd2893e50825fe2e279: 1,934 passed, 95 failed, 32 skipped. Exact failed-node comparison found no PR-only failing tests; seven failures present on main are absent on this PR head. The 88 remaining failures are inherited baseline failures and remain unresolved.
 - GUI status: headless Qt application startup verified; no manual interactive GUI journey, splitter drag/restore, project save-close-reopen or live SLD editing acceptance performed. PR remains Draft; no merge or issue closure.
+
+
+[2026-12-11] Compact SLD Workbench constraints and final regression evidence
+- SLD Tool Shelf minimum width is 132 px so its search control remains usable; Explorer minimum width is 160 px; Inspector minimum width is 180 px; Canvas minimum drawing size remains 520×360 px. These are presentation constraints and do not alter Core engineering state.
+- Expanded the SLD layout regression to 1024×768, 1280×800 and 1920×1080 and added the SLD editor layout and Tool Shelf search suites to the CI relevant-regression command.
+- Verified code head 56bbb388bf317df863b1e09ef94e15cb776f3a96: source integrity/syntax passed; actual Qt application startup passed; runtime engineering smoke passed; startup lifecycle 3 passed; relevant regression suite 54 passed; DraftNetwork-to-Core commit boundary passed; solver/provider contract suite passed (50 tests).
+- Full suite command `python -m pytest -q`: 2,063 passed, 88 failed, 32 skipped, 1 warning. Main baseline: 1,934 passed, 95 failed, 32 skipped. Exact failed-node comparison found zero PR-only failures and seven baseline failures no longer present on this PR head. Startup workflow remains red because the 88 inherited baseline failures remain.
+- No manual interactive GUI acceptance was performed. Splitter dragging, user preference restoration, project save-close-reopen and the complete engineer journey remain open. PR remains Draft; no merge or issue closure.
