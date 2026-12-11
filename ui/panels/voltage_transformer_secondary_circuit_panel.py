@@ -70,11 +70,73 @@ class PTCVTSecondarySchematic(QWidget):
     def _field(value: Any, name: str, default: Any = None) -> Any:
         return value.get(name, default) if isinstance(value, dict) else getattr(value, name, default)
 
+    def _trace_route(self, leg: str) -> str:
+        """Trace one secondary leg by canonical terminal and physical-hop identities."""
+        if self._inventory is None:
+            return "Trace unavailable: authoritative inventory is not loaded."
+        route_key = "a_carrier_ids" if leg == "A" else "b_carrier_ids"
+        destination_key = "a_destination_terminal_point_id" if leg == "A" else "b_destination_terminal_point_id"
+        source_key = "secondary_a_terminal" if leg == "A" else "secondary_b_terminal"
+        source = self._record.get(source_key)
+        def identity(value: Any) -> tuple[str, str, str | None]:
+            point = self._field(value, "terminal_point_id")
+            return (str(self._field(value, "equipment_id", "")), str(self._field(value, "terminal_role", "")), str(point) if point is not None else None)
+        def label(value: Any) -> str:
+            key = identity(value)
+            return f"{key[0]}/{key[1]} · point {key[2] or 'not assigned'}"
+        carriers = {str(self._field(item, "id")): item for item in tuple(self._inventory.cores) + tuple(self._inventory.panel_wires)}
+        hops = tuple(self._inventory.connection_hops)
+        lines = [f"TERMINAL TRACE — leg {leg}", f"Source: {label(source) if source else 'unavailable'}"]
+        current = identity(source) if source else None
+        discrepancies = 0
+        for index, carrier_id in enumerate(tuple(str(x) for x in self._record.get(route_key, ())), 1):
+            carrier = carriers.get(carrier_id)
+            if carrier is None:
+                lines.append(f"{index}. {carrier_id}: MISSING carrier record")
+                current = None
+                discrepancies += 1
+                continue
+            path = tuple(self._field(carrier, "terminal_path", ()))
+            if len(path) < 2:
+                lines.append(f"{index}. {carrier_id}: INCOMPLETE terminal path")
+                current = None
+                discrepancies += 1
+                continue
+            if current is not None and identity(path[0]) != current:
+                lines.append(f"{index}. DISCONNECTED boundary: {current} → {identity(path[0])}")
+                discrepancies += 1
+            lines.append(f"{index}. {carrier_id} · {self._field(carrier, 'lifecycle_status', 'UNKNOWN')}")
+            for hop_index, pair in enumerate(zip(path, path[1:]), 1):
+                left, right = pair
+                wanted = {identity(left), identity(right)}
+                matches = [hop for hop in hops if str(self._field(hop, "carrier_id")) == carrier_id and {identity(self._field(hop, "from_terminal")), identity(self._field(hop, "to_terminal"))} == wanted]
+                if len(matches) != 1:
+                    lines.append(f"  {hop_index}. {'MISSING' if not matches else 'AMBIGUOUS'} hop: {label(left)} → {label(right)}")
+                    discrepancies += 1
+                else:
+                    hop = matches[0]
+                    status = str(self._field(hop, "lifecycle_status", "UNKNOWN"))
+                    lines.append(f"  {hop_index}. {label(left)} → {label(right)} [{self._field(hop, 'id')} · {status}]")
+                    if status not in {"PLANNED", "INSTALLED"}:
+                        discrepancies += 1
+            current = identity(path[-1])
+        destination = str(self._record.get(destination_key) or "")
+        if current is None or current[2] != destination:
+            lines.append(f"Destination mismatch/incomplete: declared {destination or 'unavailable'}; reached {current}.")
+            discrepancies += 1
+        else:
+            lines.append(f"Destination reached: {destination}.")
+        lines.append(f"Trace discrepancies: {discrepancies}")
+        lines.append("Connectivity uses canonical terminal identities and physical hop records, not display tags.")
+        return "\n".join(lines)
     def describe_selection(self) -> str:
         if self._selected is None or self._inventory is None:
             return "Select a carrier, fuse or earth symbol to inspect its physical references."
         kind, identity = self._selected
         if kind == "carrier":
+            for leg, route_key in (("A", "a_carrier_ids"), ("B", "b_carrier_ids")):
+                if identity in tuple(str(item) for item in self._record.get(route_key, ())):
+                    return self._trace_route(leg) + "\n\n" + self._describe_carrier(identity)
             carriers = tuple(self._inventory.cores) + tuple(self._inventory.panel_wires)
             carrier = next((item for item in carriers if str(self._field(item, "id")) == identity), None)
             if carrier is None:
