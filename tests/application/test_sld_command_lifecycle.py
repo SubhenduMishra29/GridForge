@@ -765,7 +765,9 @@ def test_pt_cvt_shunt_projection_is_atomic_and_binds_both_primary_leads(
     metadata = {
         "equipment_id": "PT-PROJECTION",
         "sld_node_id": "sld-pt-projection",
-        "equipment_type": "POTENTIAL_TRANSFORMER",
+        "equipment_type": "potential_transformer",
+        "terminal_mapping": ("primary_a", "primary_b"),
+        "shunt_attachment": True,
         "insertion_position": (50.0, 40.0),
         "orientation": 0.0,
         "layer_id": "default",
@@ -827,3 +829,48 @@ def test_pt_cvt_shunt_projection_is_atomic_and_binds_both_primary_leads(
     assert lead_a.properties["core_connection_id"] == "core-pt-primary-a"
     assert lead_b.properties["core_connection_id"] == "core-pt-primary-b"
     assert lead_a.layer_id == lead_b.layer_id == "default"
+
+
+def test_pt_cvt_projection_rejects_incomplete_primary_lead_metadata_before_mutation():
+    from types import SimpleNamespace
+
+    from core.application.commands.insertion_commands import ATTACH_VOLTAGE_INSTRUMENT_SHUNT
+    from core.application.results import ApplicationResult
+    from core.application.transaction import Transaction
+
+    application, document = _application()
+    command = SimpleNamespace(
+        command_type=ATTACH_VOLTAGE_INSTRUMENT_SHUNT,
+        correlation_id=None,
+        command_id=None,
+    )
+    metadata = {
+        "shunt_attachment": True,
+        "equipment_type": "potential_transformer",
+        "equipment_id": "PT-INCOMPLETE",
+        "sld_node_id": "sld-pt-incomplete",
+        "terminal_mapping": ("primary_a", "primary_b"),
+        "connections": ({
+            "sld_connection_id": "sld-pt-only-one-lead",
+            "connection_id": "core-pt-only-one-lead",
+            "endpoint_a": {
+                "kind": "terminal", "object_id": "PT-INCOMPLETE",
+                "terminal_role": "primary_a",
+            },
+            "endpoint_b": {
+                "kind": "bus", "object_id": "bus-1",
+                "attachment_id": "attachment-0",
+            },
+            "layer_id": "default",
+        },),
+    }
+    result = ApplicationResult.success_result(
+        value=object(), message="incomplete shunt metadata", metadata=metadata,
+    )
+
+    with pytest.raises(ValueError, match="exactly two distinct primary terminal mappings and leads"):
+        application._coordinate_pre_commit(command, result, Transaction())
+
+    assert document.model.get_node_optional("sld-pt-incomplete") is None
+    assert document.model.get_connection_optional("sld-pt-only-one-lead") is None
+    assert application.undo_count() == 0
