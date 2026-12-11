@@ -2900,6 +2900,7 @@ class PropertiesPanelWidget(QWidget):
             # captured before submission: selection may have changed while the
             # Application command was being handled.
             self._render_projection(self.logical_panel.target)
+            self._restore_rejected_parameter_values(target, changes)
             return
         except (RuntimeError, TypeError, ValueError) as exc:
             if self._validation_label is not None:
@@ -2919,9 +2920,36 @@ class PropertiesPanelWidget(QWidget):
             # of a mutation. Restore the currently selected projection; never
             # resurrect a previous target after a selection transition.
             self._render_projection(self.logical_panel.target)
+            self._restore_rejected_parameter_values(target, changes)
             return
 
         self._complete_apply_success(target)
+
+    def _restore_rejected_parameter_values(
+        self, submitted_target: Any, attempted_values: Mapping[str, Any]
+    ) -> None:
+        """Keep rejected edits visible only on the same still-selected target.
+
+        The committed projection remains authoritative; these values are an
+        explicitly uncommitted retry buffer in the Inspector, not model state.
+        """
+        if self.logical_panel.target is not submitted_target:
+            return
+        for parameter_id, value in attempted_values.items():
+            parameter = self._parameter_states.get(parameter_id)
+            control = self._parameter_controls.get(parameter_id)
+            if (
+                parameter is None or control is None
+                or not parameter.editable or parameter.derived or not parameter.inspectable
+            ):
+                continue
+            if isinstance(control, QLineEdit):
+                control.setText("" if value is None else str(value))
+            elif isinstance(control, QCheckBox):
+                control.setChecked(bool(value))
+            elif isinstance(control, QComboBox):
+                index = control.findText(str(value)) if value is not None else -1
+                control.setCurrentIndex(index)
 
     def _present_application_error(self, error: ApplicationError) -> None:
         """Show the stable Application diagnostic without parsing its message."""
