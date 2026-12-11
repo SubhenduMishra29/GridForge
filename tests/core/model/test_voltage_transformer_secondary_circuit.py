@@ -21,7 +21,7 @@ def _circuit(*, phase="A"):
         phase=phase,
         secondary_a_terminal=WiringTerminalReference("CVT-1", "X1", "X1"),
         secondary_b_terminal=WiringTerminalReference("CVT-1", "X2", "X2"),
-        a_carrier_ids=("CORE-A",),
+        a_carrier_ids=("CORE-A-IN", "CORE-A-OUT"),
         b_carrier_ids=("CORE-B",),
         a_destination_terminal_point_id="TB-A-01",
         b_destination_terminal_point_id="TB-B-01",
@@ -89,6 +89,8 @@ def _diagnostic_inventory(*, missing=(), duplicate=(), inactive=(), state="IN_SE
         b_carrier_ids=("CORE-B",),
         fuse_accessory_id="FUSE-1",
         earth_accessory_id="EARTH-1",
+        earth_secondary_terminal_point_id="TB-A-01",
+        earth_pe_terminal_point_id="TB-PE-01",
         fused_leg="A",
         state=VoltageTransformerSecondaryState(state),
     )
