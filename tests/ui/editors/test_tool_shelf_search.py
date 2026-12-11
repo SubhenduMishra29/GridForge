@@ -30,7 +30,11 @@ def test_tool_shelf_search_filters_canonical_definitions_and_restores_matches(qa
         ),
     )
     shelf = ToolShelf(definitions=definitions, editor_type="sld", compact_mode=True)
+    shelf.resize(132, 420)
+    shelf.show()
+    qapp.processEvents()
     assert shelf.minimumWidth() >= 132
+    assert shelf._search_edit.width() >= shelf._search_edit.minimumWidth() >= 112
     assert shelf._search_edit.minimumWidth() >= 112
     assert not shelf._search_edit.isHidden()
     assert shelf._search_edit.accessibleName() == "Search electrical symbols and engineering tools"
