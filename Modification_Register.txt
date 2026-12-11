@@ -15827,3 +15827,27 @@ Date: 2026-12-11
   GUI visual acceptance and CI have not been run.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — Application-level Core + SLD insertion rollback
+Date: 2026-12-11
+
+- Added an Application.execute() integration regression for series CT
+  insertion into a real Core Simple Wire between two buses.
+- The SLD model is configured to fail after the second replacement
+  presentation connection has been inserted. This places the failure after
+  Core equipment creation, both primary terminal attachments, original wire
+  removal, and both replacement Core wire creations.
+- Assertions require rollback of the original Core wire identity, removal of
+  both replacement Core wires and the inserted CT, exact restoration of the
+  original SLD connection, removal of the inserted SLD node/replacement
+  connections, empty undo/redo history, and a valid Core Network.
+- This is a full Application/Core/SLD transaction-path regression; it still
+  requires execution in the project test environment before it can be
+  considered verified.
+- Verification: source/test/register fetch-back only. Tests, Qt runtime,
+  GUI visual acceptance and CI have not been run.
+
+======================================================================
