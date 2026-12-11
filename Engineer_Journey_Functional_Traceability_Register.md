@@ -803,3 +803,12 @@ These changes do not establish complete SLD acceptance. Terminal-aware placement
 - Solver/provider contract workflow: compileall passed and its focused suite passed (50 tests).
 - SLD command lifecycle, Inspector Apply lifecycle, selection projection, PT/CVT secondary diagnostics/schematic and terminal marker cleanup regressions passed on this code head; no manual interactive GUI acceptance was performed.
 - Status rule: this evidence snapshot does not close any of the 296 restored acceptance IDs. Their criterion-level mapping remains pending, and each row remains Open until exact criterion-to-evidence mapping and required GUI/project-lifecycle verification are completed.
+
+
+## Latest execution evidence snapshot — 2026-12-11 (code head 56bbb388bf317df863b1e09ef94e15cb776f3a96)
+
+- The compact-workbench regression now runs at 1024×768, 1280×800 and 1920×1080. The SLD layout and Tool Shelf search tests are included explicitly in the CI relevant-regression command.
+- Startup tests: 3 passed. Relevant regression suite: 54 passed, including SLD project persistence/lifecycle, SLD editor layout, Tool Shelf search, transient stability and related project lifecycle checks.
+- Full suite: `python -m pytest -q` — 2,063 passed, 88 failed, 32 skipped, 1 warning. Main baseline: 1,934 passed, 95 failed, 32 skipped. Failed-node set comparison: no PR-only failing tests; seven failures from main are absent on this PR head.
+- The startup workflow remains red solely because the full suite retains those 88 inherited baseline failures. The DraftNetwork-to-Core commit-boundary workflow and solver/provider contract workflow passed.
+- This evidence is headless CI evidence, not interactive GUI acceptance. Manual splitter dragging/restoration, actual project save-close-reopen and the complete engineering journey remain unverified. All 296 acceptance IDs remain Open pending criterion-level mapping and the required evidence per row.
