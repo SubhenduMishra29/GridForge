@@ -16107,3 +16107,23 @@ Date: 2026-12-11
   Tests not executed; no CI or live Qt acceptance. PR #1696 remains Draft.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — PT and CVT Application/Core/SLD shunt transaction matrix
+Date: 2026-12-11
+
+- Expanded the command-level Application regression to cover both PT and CVT.
+- PT primary roles: primary_a/primary_b. CVT primary roles: H1/H2.
+- Both variants exercise the registered shunt Application command, real Core
+  creation/wiring handlers, Core Network connectivity, SLD symbol/lead
+  projection, undo, redo, and rollback after an injected second-lead
+  projection failure.
+- CVT uses explicit nameplate values and explicit A/B primary conductor roles.
+- This test covers the two primary leads only; it does not claim CVT secondary
+  measurement wiring coverage.
+- Verification boundary: test source and registers fetched back from GitHub.
+  Tests not executed; no CI or live Qt acceptance. PR #1696 remains Draft.
+
+======================================================================
