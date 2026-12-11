@@ -15851,3 +15851,21 @@ Date: 2026-12-11
   GUI visual acceptance and CI have not been run.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — Additional SLD Workbench Implementation Specification and Traceability
+Date: 2026-12-11
+
+- Added Engineer_Journey_Functional_Traceability_Register.md to map the supplied
+  visual/functional specification to authoritative implementation paths,
+  current evidence status and explicit acceptance requirements.
+- The register distinguishes source presence from executed verification and
+  records the SLD-only scope of PR #1696.
+- Added explicit follow-on boundaries for Control, Protection, Studies and
+  shared workbench design-system extraction. No duplicate engineering
+  authorities are authorized.
+- PR remains Draft. No tests, Qt GUI acceptance or CI are claimed as run.
+
+======================================================================
