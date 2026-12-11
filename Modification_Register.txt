@@ -16534,7 +16534,7 @@ Date: 2026-12-11
 
 [2026-12-11] SLD contextual inspector — measurement-channel event invalidation
 - Corrected the selection projection lifecycle to subscribe to MeasurementChannelChanged.
-- A selected CT/PT/CVT Inspector now refreshes its Application-backed measurement-channel projection when the changed channel belongs to that selected instrument.
+- A selected CT/PT/CVT Inspector now refreshes its Application-backed measurement-channel projection when the changed channel belongs to that selected instrument. A selected Relay Inspector also refreshes when the changed channel is referenced by one of its configured protection-function inputs.
 - Changes for unrelated instrument sources are ignored, avoiding unnecessary Inspector churn.
-- Added a focused regression for selected-source refresh and unrelated-source isolation.
+- Added focused regressions for selected-source refresh, unrelated-source isolation, and Relay binding invalidation when a referenced channel disappears.
 - Verification: source and regression committed to PR #1696; tests, Qt runtime, GUI acceptance and CI have not been run.
