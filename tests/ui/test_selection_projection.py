@@ -719,6 +719,61 @@ def test_selection_projection_exposes_authoritative_measurement_and_protection_a
     coordinator.dispose()
 
 
+def test_selection_projection_flags_missing_and_cross_wired_instrument_channels():
+    manager = SelectionManager()
+    element = ElementReadModel(
+        object_id="ct-1", element_type="CURRENT_TRANSFORMERS",
+        labels={"name": "Feeder CT"}, connectivity_refs=(),
+        attributes={}, engineering_parameters=(),
+    )
+    app = SimpleNamespace(
+        read_network=lambda: NetworkReadModel(elements=(element,)),
+        read_element=lambda element_type, object_id: element,
+        read_simple_wire=lambda connection_id: (_ for _ in ()).throw(KeyError(connection_id)),
+        read_draft_network=lambda: {"equipment": (), "connections": ()},
+        read_measurement_channel_configurations=lambda: (
+            SimpleNamespace(
+                channel_id="channel-crosswired", name="Wrong source", source_id="ct-2",
+                source_terminal_reference=None, source_equipment_type="CURRENT_TRANSFORMERS",
+                signal_type="CURRENT", phase="A", unit="A",
+            ),
+        ),
+        read_protection_measurement_bindings=lambda: (
+            SimpleNamespace(
+                binding_id="binding-crosswired", protection_element_id="oc-1",
+                source_equipment_id="ct-1", instrument_id="ct-1",
+                channel_id="channel-crosswired", relay_input_id="relay-1:IA",
+                measurement_type="CURRENT", result_quantity="CURRENT",
+                phase_or_sequence="A", electrical_side="SECONDARY",
+                source_endpoint_reference={},
+            ),
+            SimpleNamespace(
+                binding_id="binding-missing", protection_element_id="oc-1",
+                source_equipment_id="ct-1", instrument_id="ct-1",
+                channel_id="channel-deleted", relay_input_id="relay-1:IB",
+                measurement_type="CURRENT", result_quantity="CURRENT",
+                phase_or_sequence="B", electrical_side="SECONDARY",
+                source_endpoint_reference={},
+            ),
+        ),
+    )
+    panel = _FakePanel()
+    coordinator = SelectionProjectionCoordinator(
+        selection_manager=manager, application=app, properties_panel=panel,
+    )
+
+    manager.select_single("ct-1")
+
+    records = panel.target.attributes["protection_measurement_bindings"]
+    statuses = {item["binding_id"]: item["integrity_status"] for item in records}
+    assert statuses == {
+        "binding-crosswired": "channel_source_mismatch",
+        "binding-missing": "missing_channel",
+    }
+    assert len(panel.target.attributes["association_diagnostics"]) == 2
+    coordinator.dispose()
+
+
 def test_selection_projection_exposes_relay_protection_functions_and_input_bindings():
     manager = SelectionManager()
     relay = SimpleNamespace(
