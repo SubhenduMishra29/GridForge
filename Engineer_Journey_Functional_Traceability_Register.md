@@ -345,3 +345,10 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - HEALTHY requires IN_SERVICE, CLOSED fuse and earth accessories, and zero discrepancies on both terminal traces. OPEN fuse is reported as an intentional interruption, not a broken conductor. The projection is explicitly structural and does not claim measured continuity or live current flow.
 - Corrected a paint-time ordering defect by resolving the fused leg before carrier rendering; removed duplicated trace-discrepancy output.
 - Verification: source fetched back from the PR branch and static anchor checks confirmed. No automated tests, Qt runtime, visual acceptance or CI executed.
+
+
+### SLD-19 — PT/CVT diagnostic classification regression coverage
+
+- Extracted the structural diagnostic precedence into a deterministic classifier that accepts the declared circuit state, fuse state, earth-link state and both terminal trace results.
+- Added regression cases for healthy-only-when-both-routes-are-clean, intentional open fuse versus broken conductor, disconnected boundary, incomplete destination, open protective earth, isolated circuit with simultaneous open-fuse finding, invalid/removed accessory with simultaneous findings, and unavailable inventory state.
+- The classifier retains all simultaneous findings and selects one headline using documented precedence. These are source-level regression tests; they have not been executed.
