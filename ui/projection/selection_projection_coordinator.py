@@ -432,7 +432,6 @@ class SelectionProjectionCoordinator:
         except (AttributeError, KeyError, RuntimeError, TypeError, ValueError):
             return False
 
-        selected_relays: set[str] = set()
         for selected_id in selected_ids:
             if any(
                 str(getattr(binding, "channel_id", "")) == channel_id
