@@ -4850,6 +4850,57 @@ class Application:
                 metadata = result.metadata
                 equipment_id = str(metadata["equipment_id"])
                 node_id = str(metadata["sld_node_id"])
+                terminal_mapping = tuple(metadata.get("terminal_mapping", ()))
+                connections = tuple(metadata.get("connections", ()))
+                if (
+                    metadata.get("shunt_attachment") is not True
+                    or str(metadata.get("equipment_type", "")).strip().lower()
+                    not in {"potential_transformer", "cvt"}
+                    or len(terminal_mapping) != 2
+                    or len(set(str(role) for role in terminal_mapping)) != 2
+                    or len(connections) != 2
+                ):
+                    raise ValueError(
+                        "PT/CVT SLD projection requires one shunt instrument and "
+                        "exactly two distinct primary terminal mappings and leads."
+                    )
+                sld_connection_ids = []
+                core_connection_ids = []
+                projected_terminal_roles = []
+                for item in connections:
+                    if not isinstance(item, Mapping):
+                        raise TypeError("PT/CVT projection lead metadata must be a mapping.")
+                    sld_connection_id = str(item.get("sld_connection_id", "")).strip()
+                    core_connection_id = str(item.get("connection_id", "")).strip()
+                    if not sld_connection_id or not core_connection_id:
+                        raise ValueError("PT/CVT projection leads require SLD and Core connection identities.")
+                    sld_connection_ids.append(sld_connection_id)
+                    core_connection_ids.append(core_connection_id)
+                    endpoints = (item.get("endpoint_a"), item.get("endpoint_b"))
+                    instrument_endpoints = tuple(
+                        endpoint for endpoint in endpoints
+                        if isinstance(endpoint, Mapping)
+                        and str(endpoint.get("kind", "")).strip().lower() == "terminal"
+                        and str(endpoint.get("object_id", "")).strip() == equipment_id
+                    )
+                    if len(instrument_endpoints) != 1:
+                        raise ValueError(
+                            "Each PT/CVT primary projection lead must identify exactly "
+                            "one terminal on the shunt instrument."
+                        )
+                    role = str(instrument_endpoints[0].get("terminal_role", "")).strip()
+                    if not role:
+                        raise ValueError("PT/CVT primary projection lead has no terminal role.")
+                    projected_terminal_roles.append(role)
+                if (
+                    len(set(sld_connection_ids)) != 2
+                    or len(set(core_connection_ids)) != 2
+                    or set(projected_terminal_roles) != set(str(role) for role in terminal_mapping)
+                ):
+                    raise ValueError(
+                        "PT/CVT projection lead identities and terminal roles must be "
+                        "unique and match the canonical two-terminal insertion contract."
+                    )
                 if self._sld_service.document.model.get_node_by_equipment_id_optional(equipment_id) is not None:
                     raise ValueError(f"SLD node already exists for shunt instrument {equipment_id!r}.")
                 self._sld_service.execute(
@@ -4866,7 +4917,7 @@ class Application:
                     transaction,
                     authoritative_value=context.network.get_by_identity(equipment_id),
                 )
-                for item in tuple(metadata["connections"]):
+                for item in connections:
                     connection_id = str(item["sld_connection_id"])
                     if self._sld_service.document.model.get_connection_optional(connection_id) is not None:
                         raise ValueError(f"SLD connection identity collision for shunt lead {connection_id!r}.")
