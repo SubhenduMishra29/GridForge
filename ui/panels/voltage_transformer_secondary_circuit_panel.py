@@ -562,6 +562,7 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         self._records: dict[str, dict[str, Any]] = {}
         self._inventory: Any | None = None
         self._editing_id: str | None = None
+        self._pending_record_identity: tuple[str, int, str, str, str, str] | None = None
 
         self._content = QVBoxLayout(self)
         self._status = QLabel("Select a committed PT or CVT to inspect its physical secondary circuits.", self)
@@ -718,6 +719,7 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         self._records = {}
         self._inventory = None
         self._editing_id = None
+        self._pending_record_identity = None
         self._schematic.set_circuit({}, None, self._target_kind or "PT")
 
     def _active_wiring_scope(self) -> tuple[str, int] | None:
@@ -736,6 +738,22 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
             return None
         return project_id.strip(), generation
 
+    def _capture_pending_record_identity(self) -> None:
+        """Retain a stable selected circuit identity across same-generation undo/redo refreshes."""
+        scope = self._active_wiring_scope()
+        record_id = self._editing_id or self._selector.currentData()
+        record = self._records.get(str(record_id)) if record_id else None
+        if scope is None or record is None:
+            return
+        self._pending_record_identity = (
+            scope[0],
+            scope[1],
+            str(self._target_kind or ""),
+            str(self._target_id or ""),
+            str(record.get("id") or ""),
+            str(record.get("phase") or ""),
+        )
+
     def _handle_wiring_changed(self, event: InstrumentationWiringChanged) -> None:
         """Ignore stale generations; invalidate and refresh only the active project projection."""
         scope = self._active_wiring_scope()
@@ -745,6 +763,7 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         )
         if scope is None or event_scope != scope:
             return
+        self._capture_pending_record_identity()
         self._schematic.clear_selection(
             "Physical wiring changed — refreshing the selected circuit and its Inspector references."
         )
@@ -752,6 +771,10 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
 
     def _handle_project_lifecycle_changed(self, event: Any) -> None:
         """Reset project-scoped Inspector identities at activation and close boundaries."""
+        if isinstance(event, ProjectTransitionFailed):
+            self._capture_pending_record_identity()
+        else:
+            self._pending_record_identity = None
         self._schematic.clear_selection(
             "Project changed — discarding prior physical-wiring Inspector references."
         )
@@ -819,6 +842,7 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
                 target_id = str(getattr(projection, "object_id", "")).strip() or None
         next_kind = target_kind if target_id else None
         if (target_id, next_kind) != (self._target_id, self._target_kind):
+            self._pending_record_identity = None
             self._records = {}
             self._new_record()
         self._target_id = target_id
@@ -1357,6 +1381,23 @@ class VoltageTransformerSecondaryCircuitPanel(QGroupBox):
         self._records = {item["id"]: item for item in records}
         self._update_route_feedback()
         selected = self._selector.currentData()
+        pending = self._pending_record_identity
+        if selected and str(selected) in self._records:
+            self._pending_record_identity = None
+        elif pending is not None:
+            scope = self._active_wiring_scope()
+            pending_project, pending_generation, pending_kind, pending_target, pending_id, pending_phase = pending
+            if (
+                scope == (pending_project, pending_generation)
+                and pending_kind == self._target_kind
+                and pending_target == self._target_id
+            ):
+                restored = self._records.get(pending_id)
+                if restored is not None and str(restored.get("phase") or "") == pending_phase:
+                    selected = pending_id
+                    self._pending_record_identity = None
+            else:
+                self._pending_record_identity = None
         self._selector.blockSignals(True)
         self._selector.clear()
         self._selector.addItem("New circuit", None)
