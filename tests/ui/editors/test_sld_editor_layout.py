@@ -6,7 +6,7 @@ from ui.core.qt import QSplitter, QWidget
 from ui.editors.sld.sld_editor import SLDEditor
 
 
-@pytest.mark.parametrize("size", ((1280, 800), (1600, 1000), (1920, 1080)))
+@pytest.mark.parametrize("size", ((1024, 768), (1280, 800), (1920, 1080)))
 def test_sld_workbench_regions_resize_and_restore_independently_at_supported_window_sizes(qapp, size):
     editor = SLDEditor(
         canvas=QWidget(),
