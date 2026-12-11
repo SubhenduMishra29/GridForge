@@ -675,6 +675,15 @@ class SelectionProjectionCoordinator:
             return
         terminal = matches[0]
         owner_name = getattr(element, "labels", {}).get("name") or equipment_id
+        terminal_connectivity = tuple(
+            item for item in getattr(element, "attributes", {}).get("terminal_connectivity", ())
+            if isinstance(item, (tuple, list))
+            and len(item) == 2
+            and str(item[0]) == terminal_role
+        )
+        connectivity_endpoint_ids = tuple(
+            str(item[1]) for item in terminal_connectivity if item[1] is not None
+        )
         terminal_id = str(terminal.get("terminal_id", ""))
         if not terminal_id:
             self._clear_stale_equipment_terminal_selection(identity)
@@ -687,6 +696,10 @@ class SelectionProjectionCoordinator:
             "terminal_id": terminal_id,
             "terminal_role": terminal_role,
             "endpoint_id": terminal.get("endpoint_id"),
+            "connectivity_endpoint_ids": connectivity_endpoint_ids,
+            "connectivity_reference_status": (
+                "available" if terminal_connectivity else "unavailable"
+            ),
         }
         for field in ("phase", "phase_id", "conductor", "conductor_id"):
             if field in terminal:
@@ -706,6 +719,7 @@ class SelectionProjectionCoordinator:
             if (
                 endpoint.get("kind") == "terminal"
                 and str(endpoint.get("object_id", "")) == equipment_id
+                and str(endpoint.get("equipment_type", "")).strip().lower() == equipment_type
                 and str(binding.get("source_equipment_id", "") or "") == equipment_id
                 and str(endpoint.get("terminal_role", "")).strip() == terminal_role
             ):
@@ -728,14 +742,24 @@ class SelectionProjectionCoordinator:
             labels.append(f"Phase: {terminal['phase']}")
         if terminal.get("conductor") is not None:
             labels.append(f"Conductor: {terminal['conductor']}")
-        if terminal.get("endpoint_id") is not None:
-            labels.append(f"Connected endpoint: {terminal['endpoint_id']}")
+        if connectivity_endpoint_ids:
+            labels.append(
+                "Connected endpoint(s): " + ", ".join(connectivity_endpoint_ids)
+            )
+        elif terminal_connectivity:
+            labels.append("Connectivity: unconnected")
+        else:
+            labels.append("Connectivity: unavailable")
         self._set_panel_target(ProjectionState(
             object_id=equipment_id,
             display_type="EQUIPMENT_TERMINAL",
             labels=tuple(labels),
             connectivity_refs=tuple(getattr(element, "connectivity_refs", ())),
-            status="connected" if terminal.get("endpoint_id") is not None else "unconnected",
+            status=(
+                "connected" if connectivity_endpoint_ids
+                else "unconnected" if terminal_connectivity
+                else "unknown"
+            ),
             identity_kind="equipment_terminal",
             attributes=terminal_attributes,
         ))
