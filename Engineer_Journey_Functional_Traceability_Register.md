@@ -229,3 +229,20 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - Verification boundary: source fetched back from GitHub. No dedicated Qt
   regression was available or added in this increment; tests and live GUI
   acceptance remain unverified.
+
+
+### SLD-19 follow-up — PT/CVT individual route editing
+
+- Replaced the previous append/remove-last-only route gesture with an ordered
+  route member selector and explicit Move up, Move down, and Remove selected
+  operations for each A/B conductor.
+- Reordering changes only the selected carrier's position; it does not
+  recreate inventory objects or alter the canonical wiring model until the
+  engineer commits the circuit through the Application service.
+- The serialized ordered route field remains read-only and is synchronized
+  from the member selector, preventing direct text edits from bypassing
+  registered-carrier selection.
+- Updated route labels to describe physical ordered routes rather than
+  comma-separated IDs.
+- Verification: source fetched back. No dedicated Qt regression was added;
+  automated tests and live GUI interaction remain unverified.
