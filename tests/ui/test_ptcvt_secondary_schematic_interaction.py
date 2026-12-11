@@ -301,9 +301,25 @@ def test_project_loaded_discards_previous_generation_inspector_before_refresh():
 
     bus.publish(ProjectLoaded(metadata={"project_id": "project-2", "operation": "load"}))
 
+    assert panel._target_id is None
+    assert panel._target_kind is None
+    assert panel._records == {}
+    assert panel._inventory is None
     assert panel._schematic._selected is None
+    assert panel._schematic._record == {}
+    assert not panel.isVisible()
+
+    # Even when the new project reuses the same equipment ID, it must be
+    # rebound only after a fresh canonical selection projection arrives.
+    from types import SimpleNamespace
+    panel.set_target(SimpleNamespace(
+        identity_kind="element",
+        display_type="CVT",
+        attributes={},
+        object_id="CVT-2",
+    ))
+    assert panel._target_id == "CVT-2"
     assert panel._schematic._record["id"] == "CVT-CIRCUIT-1"
-    assert "Select a winding terminal" in panel._schematic_detail.text()
     panel.dispose()
 
 
