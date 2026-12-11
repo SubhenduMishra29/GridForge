@@ -485,8 +485,9 @@ def test_atomic_selection_batch_rolls_back_sld_removal_when_later_core_wire_chil
 
 
 def test_insertion_rejects_stale_persisted_route_bend_snapshot_before_mutation():
-    route = {"ownership": "engineer", "points": [[40.0, 20.0], [40.0, 80.0]]}
+    route = {"routing_mode": "orthogonal", "ownership": "engineer", "points": [[40.0, 20.0], [40.0, 80.0]]}
     stale_snapshot = {
+        "routing_mode": "orthogonal",
         "route_ownership": "engineer",
         "points": ((40.0, 20.0), (55.0, 80.0)),
     }
@@ -503,9 +504,30 @@ def test_insertion_rejects_stale_persisted_route_bend_snapshot_before_mutation()
     assert error.value.details["reason"] == "route_points_changed"
 
 
-def test_insertion_accepts_snapshot_when_persisted_route_bends_and_ownership_match():
-    route = {"ownership": "engineer", "points": [[40.0, 20.0], [40.0, 80.0]]}
+def test_insertion_rejects_changed_persisted_routing_mode_before_mutation():
+    route = {"routing_mode": "manual", "ownership": "engineer", "points": [[40.0, 20.0]]}
     snapshot = {
+        "routing_mode": "orthogonal",
+        "route_ownership": "engineer",
+        "points": ((40.0, 20.0),),
+    }
+
+    with pytest.raises(ValidationError) as error:
+        SLDService._validate_insertion_route_snapshot(
+            connection_id="core-wire-1",
+            presentation_id="sld-wire-core-wire-1",
+            route_geometry=snapshot,
+            route=route,
+        )
+
+    assert error.value.code == "INSERTION_ROUTE_GEOMETRY_STALE"
+    assert error.value.details["reason"] == "routing_mode_changed"
+
+
+def test_insertion_accepts_snapshot_when_persisted_route_bends_and_ownership_match():
+    route = {"routing_mode": "orthogonal", "ownership": "engineer", "points": [[40.0, 20.0], [40.0, 80.0]]}
+    snapshot = {
+        "routing_mode": "orthogonal",
         "route_ownership": "engineer",
         "points": ((40.0, 20.0), (40.0, 80.0)),
     }
