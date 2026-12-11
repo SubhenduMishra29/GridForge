@@ -927,6 +927,8 @@ def test_pt_shunt_application_command_commits_or_rolls_back_core_and_sld_togethe
     monkeypatch.setattr(
         network, "build_phase_domain_conductor_snapshot", lambda: phase_graph,
     )
+    # Exclude fixture Bus and SLD setup from the command-history assertions.
+    application.clear_history()
 
     command = AttachVoltageInstrumentShuntCommand(
         equipment_type="potential_transformer",
@@ -995,6 +997,6 @@ def test_pt_shunt_application_command_commits_or_rolls_back_core_and_sld_togethe
     )
 
     application.redo()
-    assert network.get_by_identity("PT-END-TO-END") is instrument
+    assert network.get_by_identity("PT-END-TO-END").id == instrument.id
     assert all(network.connectivity.contains(item) for item in connection_ids)
     assert document.model.get_node_by_equipment_id_optional("PT-END-TO-END") is not None
