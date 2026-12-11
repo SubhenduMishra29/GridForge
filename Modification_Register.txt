@@ -16024,3 +16024,23 @@ Date: 2026-12-11
   no CI, and no live Qt/SLD acceptance. No issue closed.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — PT/CVT shunt authoring gesture regression
+Date: 2026-12-11
+
+- Added a UI-tool regression for the complete two-endpoint shunt gesture:
+  place PT symbol, select the first explicit endpoint, select the second
+  distinct endpoint, and commit one AttachVoltageInstrumentShuntCommand.
+- Asserts exact canonical endpoint identities, explicit phase/conductor
+  mapping, symbol placement, active SLD layer, selection handoff and cleared
+  interaction state after success.
+- This closes a source-coverage gap between isolated endpoint-snap tests and
+  the full UI authoring state machine. It does not prove Core transaction,
+  SLD projection, undo/redo, save/reopen or rendered GUI behavior.
+- Test source committed and fetched back only. Tests, Qt runtime, visual
+  acceptance and CI have not been run. PR #1696 remains Draft; no issue closed.
+
+======================================================================
