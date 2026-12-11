@@ -972,9 +972,17 @@ class SLDService:
         layer_id = p.get("layer_id", self.document.default_layer_id)
         target_layer = next((layer for layer in self.document.layers if layer.layer_id == layer_id), None)
         if target_layer is None:
-            raise ValueError("Unknown SLD presentation layer: " + str(layer_id))
+            raise ValidationError(
+                code="SLD_LAYER_NOT_FOUND",
+                message=f"Unknown SLD presentation layer: {layer_id!r}.",
+                details={"layer_id": layer_id, "object_kind": "SLD node"},
+            )
         if target_layer.locked:
-            raise ValueError("Cannot add an SLD object to a locked presentation layer.")
+            raise ValidationError(
+                code="SLD_LAYER_LOCKED",
+                message=f"Cannot add an SLD node to locked SLD layer {layer_id!r}.",
+                details={"layer_id": layer_id, "object_kind": "SLD node"},
+            )
         equipment_id = p.get("equipment_id")
         if equipment_id is not None:
             self._validate_equipment_reference(
@@ -3030,9 +3038,17 @@ class SLDService:
         layer_id = p.get("layer_id", self.document.default_layer_id)
         target_layer = next((layer for layer in self.document.layers if layer.layer_id == layer_id), None)
         if target_layer is None:
-            raise ValueError("Unknown SLD presentation layer: " + str(layer_id))
+            raise ValidationError(
+                code="SLD_LAYER_NOT_FOUND",
+                message=f"Unknown SLD presentation layer: {layer_id!r}.",
+                details={"layer_id": layer_id, "object_kind": "SLD connection"},
+            )
         if target_layer.locked:
-            raise ValueError("Cannot add an SLD object to a locked presentation layer.")
+            raise ValidationError(
+                code="SLD_LAYER_LOCKED",
+                message=f"Cannot add an SLD connection to locked SLD layer {layer_id!r}.",
+                details={"layer_id": layer_id, "object_kind": "SLD connection"},
+            )
         source_endpoint = p.get("source_endpoint")
         target_endpoint = p.get("target_endpoint")
         route = p.get("route")
