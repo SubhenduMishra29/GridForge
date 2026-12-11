@@ -263,6 +263,68 @@ class PTCVTSecondarySchematic(QWidget):
                 findings.append(status)
         return status, tuple(dict.fromkeys(findings))
 
+    def _diagnostic_targets(self) -> tuple[tuple[str, str, str], ...]:
+        """Resolve each visible finding to a canonical inventory object for inspection."""
+        status, detail = self._diagnostic_summary()
+        findings = () if detail == "No structural discrepancies detected." else tuple(detail.split(", "))
+        if self._inventory is None or not self._record:
+            return ()
+        carriers = tuple(self._inventory.cores) + tuple(self._inventory.panel_wires)
+        carrier_ids = {str(self._field(item, "id")) for item in carriers}
+        route_ids = tuple(
+            dict.fromkeys(
+                str(value)
+                for key in ("a_carrier_ids", "b_carrier_ids")
+                for value in self._record.get(key, ())
+            )
+        )
+        hops = tuple(self._inventory.connection_hops)
+        accessories = {
+            str(self._field(item, "id")): item
+            for item in self._inventory.terminal_accessories
+        }
+        fuse_id = str(self._record.get("fuse_accessory_id") or "")
+        earth_id = str(self._record.get("earth_accessory_id") or "")
+        targets: list[tuple[str, str, str]] = []
+        for finding in findings:
+            kind, identity = "", ""
+            if finding == "INVALID_ACCESSORY":
+                invalid = []
+                for accessory_id, expected_kind in ((fuse_id, "FUSE_LINK"), (earth_id, "EARTH_LINK")):
+                    item = accessories.get(accessory_id)
+                    item_kind = str(getattr(self._field(item, "kind"), "value", self._field(item, "kind", "")))
+                    item_state = str(getattr(self._field(item, "state"), "value", self._field(item, "state", "")))
+                    if not item or item_kind != expected_kind or item_state in {"UNKNOWN", "REMOVED"}:
+                        invalid.append(accessory_id)
+                identity = next((value for value in invalid if value), fuse_id or earth_id)
+                kind = "accessory"
+            elif finding == "BROKEN_CONDUCTOR":
+                invalid_hop = next(
+                    (
+                        str(self._field(hop, "id"))
+                        for hop in hops
+                        if str(self._field(hop, "carrier_id")) in route_ids
+                        and str(self._field(hop, "lifecycle_status", "")) not in {"PLANNED", "INSTALLED"}
+                    ),
+                    "",
+                )
+                if invalid_hop:
+                    kind, identity = "hop", invalid_hop
+                else:
+                    kind, identity = "carrier", next(iter(route_ids), "")
+            elif finding == "INCOMPLETE_ROUTE":
+                missing_carrier = next((value for value in route_ids if value not in carrier_ids), "")
+                kind, identity = "carrier", missing_carrier or next(iter(route_ids), "")
+            elif finding == "MISSING_PE":
+                kind, identity = "accessory", earth_id
+            elif finding == "OPEN_FUSE":
+                kind, identity = "accessory", fuse_id
+            elif finding == "ISOLATED":
+                kind, identity = "circuit", str(self._record.get("id") or "")
+            if identity:
+                targets.append((finding, kind, identity))
+        return tuple(targets)
+
     def _diagnostic_summary(self) -> tuple[str, str]:
         """Summarize structural route/accessory evidence without inferring live current flow."""
         if self._inventory is None or not self._record:
@@ -286,6 +348,11 @@ class PTCVTSecondarySchematic(QWidget):
         if self._selected is None or self._inventory is None:
             return "Select a carrier, fuse or earth symbol to inspect its physical references."
         kind, identity = self._selected
+        if kind == "circuit":
+            if str(self._record.get("id") or "") != identity:
+                return f"Circuit {identity}: unavailable in the current selection."
+            status, findings = self._diagnostic_summary()
+            return f"Circuit: {identity}\\nDeclared state: {self._record.get('state')}\\nStructural diagnostic: {status}\\nFindings: {findings}"
         if kind == "terminal":
             matches = []
             for leg, source_key, route_key in (("A", "secondary_a_terminal", "a_carrier_ids"), ("B", "secondary_b_terminal", "b_carrier_ids")):
@@ -536,7 +603,8 @@ class PTCVTSecondarySchematic(QWidget):
                     if str(self._field(hop, "carrier_id")) == carrier_id and hop_id not in seen_hop_ids:
                         hop_rows.append((leg, carrier_id, hop))
                         seen_hop_ids.add(hop_id)
-        required_height = 290 + len(hop_rows) * 20
+        diagnostic_targets = self._diagnostic_targets()
+        required_height = 310 + len(hop_rows) * 20 + len(diagnostic_targets) * 20
         if self.minimumHeight() != required_height:
             self.setMinimumHeight(required_height)
         painter.setPen(QColor("#263442"))
@@ -551,6 +619,19 @@ class PTCVTSecondarySchematic(QWidget):
             painter.setPen(QColor("#263442"))
             painter.drawText(20, y + 13, f"{leg} · {carrier_id} · {hop_id} · {lifecycle}")
             self._register_hit(14, y, max(120, width - 28), 18, "hop", hop_id)
+
+        finding_y = 264 + len(hop_rows) * 20
+        if diagnostic_targets:
+            painter.setPen(QColor("#263442"))
+            painter.drawText(14, finding_y, "Diagnostic findings — select a finding to inspect its source record")
+        for index, (finding, target_kind, target_id) in enumerate(diagnostic_targets):
+            y = finding_y + 7 + index * 20
+            selected = self._selected == (target_kind, target_id)
+            painter.setPen(QPen(QColor("#2457C5") if selected else QColor("#A64B4B"), 1.4))
+            painter.drawRect(14, y, max(120, width - 28), 18)
+            painter.setPen(QColor("#263442"))
+            painter.drawText(20, y + 13, f"{finding}  →  {target_kind} {target_id}")
+            self._register_hit(14, y, max(120, width - 28), 18, target_kind, target_id)
         painter.end()
 
 
