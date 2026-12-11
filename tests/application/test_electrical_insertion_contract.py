@@ -704,7 +704,7 @@ def test_cvt_secondary_pair_is_measurement_only_and_never_primary_topology():
     )
     from core.measurement.measurement_provisioning import MeasurementProvisioning
     from core.model.cvt import CapacitiveVoltageTransformer
-    from core.model.endpoint_reference import EndpointReference
+    from core.model.endpoint_reference import EndpointReference, EquipmentType
 
     cvt = CapacitiveVoltageTransformer(
         id="CVT-SECONDARY-ISOLATION",
@@ -714,13 +714,13 @@ def test_cvt_secondary_pair_is_measurement_only_and_never_primary_topology():
         polarity="NORMAL",
     )
     h1 = EndpointReference.terminal(
-        equipment_type="cvt", equipment_id=cvt.id, terminal_role="H1",
+        equipment_type=EquipmentType.CVT, equipment_id=cvt.id, terminal_role="H1",
     )
     x1 = EndpointReference.terminal(
-        equipment_type="cvt", equipment_id=cvt.id, terminal_role="X1",
+        equipment_type=EquipmentType.CVT, equipment_id=cvt.id, terminal_role="X1",
     )
     x2 = EndpointReference.terminal(
-        equipment_type="cvt", equipment_id=cvt.id, terminal_role="X2",
+        equipment_type=EquipmentType.CVT, equipment_id=cvt.id, terminal_role="X2",
     )
 
     assert cvt.h1_terminal.endpoint is None
