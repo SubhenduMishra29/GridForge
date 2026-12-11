@@ -2196,6 +2196,18 @@ class PropertiesPanelWidget(QWidget):
                 row.setWordWrap(True)
                 row.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
                 self._form_layout.addRow(QLabel("", self), row)
+        association_diagnostics = tuple(target.attributes.get("association_diagnostics", ()))
+        if association_diagnostics:
+            self._form_layout.addRow(
+                QLabel("Association Integrity", self),
+                QLabel(f"{len(association_diagnostics)} issue(s) require correction.", self),
+            )
+            for diagnostic in association_diagnostics:
+                row = QLabel(str(diagnostic), self)
+                row.setWordWrap(True)
+                row.setProperty("role", "validationError")
+                row.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+                self._form_layout.addRow(QLabel("Configuration issue", self), row)
         if target.identity_kind not in {"terminal_block", "terminal_point", "equipment_terminal", "draft_terminal", "draft_bus_attachment"}:
             unavailable_count = sum(not item.inspectable for item in target.engineering_parameters)
             self._form_layout.addRow(QLabel("Engineering Parameters", self), QLabel(
