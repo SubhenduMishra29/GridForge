@@ -96,3 +96,11 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - Status: code and regression authored; execution and Qt visual acceptance remain pending. No CI run and no issue closed.
 
 - Additional Relay regression: a binding to a removed/non-configured protection function is classified as `missing_protection_function`; unavailable read registries are distinguished from confirmed missing records.
+
+### SLD-17 — Explicit terminal reconnect semantics — 2026-12-11
+
+- `ConnectTerminalCommand` now rejects an occupied terminal when the requested endpoint differs from its current endpoint.
+- The rejection is structured as `TERMINAL_ALREADY_CONNECTED`; the operation directs callers to `ReconnectTerminalCommand`.
+- `ReconnectTerminalCommand` retains the intentional endpoint replacement path, with transaction compensation preserving the previous endpoint on rollback.
+- Added focused regressions for occupied-terminal connect rejection, explicit reconnect success/rollback, and topology-invalidation compensation.
+- Status: source/test authored and fetched back; tests not executed, no CI, no GUI acceptance.
