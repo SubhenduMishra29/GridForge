@@ -401,3 +401,11 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - PT/CVT Inspector subscribes to this event. A verified ACTIVE rollback reloads the previous project's authoritative inventory and clears transient selection. ROLLBACK_FAILED or identity mismatch clears the target and disables inspection rather than presenting stale records.
 - Added UI regressions for complete rollback restoration, incomplete rollback fail-closed behavior, mismatched generation and event metadata, plus Application coordinator tests for restored-scope publication, rollback failure metadata and preservation of the original exception when event transport fails.
 - Tests not executed; no CI, Qt runtime or GUI acceptance performed.
+
+
+### SLD-19 follow-up — Project activation equipment identity isolation
+
+- ProjectLoaded now clears the PT/CVT target as well as the prior inventory, schematic selection and hit regions. A matching equipment ID in the newly opened project is not treated as the same selected engineering object.
+- The panel waits for a fresh canonical SelectionProjection before binding the new project's PT/CVT target. A regression covers project switching where the new project reuses the same equipment ID.
+- Corrected the Application transition-failure test fixture to initialize the existing _project_lifecycle authority rather than assigning through the read-only project_lifecycle property.
+- Status: source and regression authored and fetched back; tests not executed. No Qt runtime, GUI acceptance or CI run.
