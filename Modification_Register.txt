@@ -15978,3 +15978,23 @@ Date: 2026-12-11
   CI and live GUI acceptance have NOT been executed. No issue closed.
 
 ======================================================================
+
+======================================================================
+
+GridForge V2 — SLD-18 shared Bus attachment lifecycle
+Date: 2026-12-11
+
+- Added tests/core/network/test_simple_wire_multi_connection_lifecycle.py.
+- Covers multiple independent Bus-to-Bus Simple Wire relationships sharing
+  one Bus attachment, reversed duplicate rejection, independent removal,
+  topology rebuild after removal, and Network serialization/reopen.
+- Source reconciliation confirms the Core ConnectivityStore indexes Bus
+  attachments as multi-valued incidence vertices, rejects duplicate
+  undirected endpoint pairs, and de-indexes only the removed relationship.
+- TopologyManager projects Bus-only connectivity components into Bus
+  adjacency. Application draft preflight retains single-occupancy validation
+  for equipment terminals and does not apply it to Bus attachment endpoints.
+- Verification boundary: test source fetched back; no tests executed, no CI,
+  no live SLD GUI acceptance. No issue closed.
+
+======================================================================
