@@ -234,7 +234,7 @@ def test_batch_handler_accepts_canonical_ct_pt_and_cvt_update_commands():
     class UpdatePTCommand(Command):
         def __init__(self):
             super().__init__(
-                command_type="model.update_pt",
+                command_type="model.update_potential_transformer",
                 payload={"pt_id": "PT-1"},
                 command_id=uuid4(),
             )
