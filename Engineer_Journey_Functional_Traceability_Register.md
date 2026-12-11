@@ -150,3 +150,12 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - Each lead must carry distinct non-empty SLD and Core connection identities and exactly one terminal endpoint belonging to the new instrument; the two projected terminal roles must match the canonical insertion contract.
 - Added a regression for incomplete one-lead metadata, proving rejection occurs before an SLD symbol or lead is created. The successful and injected second-lead failure cases remain covered by the companion lifecycle test.
 - Verification boundary: source and test files fetched back from GitHub. Tests not executed; no CI, save/reopen, undo/redo, or live Qt acceptance.
+
+
+### SLD-19 follow-up — End-to-end PT command transaction
+
+- Added a command-level Application regression that uses the registered PT/CVT insertion handler and the real Core child-command handlers, Core Network connectivity store, SLDService, and shared CommandManager transaction.
+- The success path asserts canonical PT registration, both primary terminal attachments, both Core Simple Wire identities, both corresponding SLD lead projections, and then verifies Application undo/redo removes and reconstructs the Core and SLD state together.
+- The failure path injects an error while projecting the second SLD lead after the Core PT and both primary connections have been created; it asserts that the command transaction removes the PT, both Core connections, the partial SLD lead, and the SLD symbol.
+- The test supplies an explicit phase-domain snapshot with distinct A/B Bus attachment conductor nodes; it does not infer conductor roles.
+- Verification boundary: test source fetched back from GitHub. Tests not executed; no CI or live GUI acceptance.
