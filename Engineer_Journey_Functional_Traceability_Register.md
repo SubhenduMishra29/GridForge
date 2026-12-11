@@ -466,3 +466,10 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 ### SLD-LAYER-LOCK-INDICATOR — Lock badge opacity isolation
 - Locked-layer indicators use `ItemIgnoresParentOpacity` so reduced layer opacity does not fade the lock cue. Parent-child visibility remains intact, so hiding the owning layer hides its badge.
 - The badge remains non-selectable and non-movable. A Qt-offscreen regression covers effective opacity, hidden-parent behavior and interaction flags; authored, not executed. GUI acceptance remains pending.
+
+
+### SLD-LAYER-HIGHLIGHT — Instrumentation route highlight opacity isolation
+- Instrumentation route highlighting now uses a separate child path overlay copied from the route's selected visual pen and exact local path. The overlay ignores parent opacity so an active route remains legible when its owning layer is faded; the original route retains its layer opacity.
+- The overlay remains a child of the route and therefore inherits layer visibility. It accepts no mouse input and is neither selectable nor movable; hit-testing and engineering geometry remain on the canonical route item.
+- Clearing the transient highlight removes the overlay and restores the route's normal visual state.
+- Added a Qt-offscreen regression for opacity, visibility and interaction flags. Authored, not executed; GUI acceptance remains pending.
