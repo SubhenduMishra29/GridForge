@@ -67,3 +67,31 @@ def test_ptcvt_empty_inventory_projection_clears_selection_before_repaint():
     assert schematic._hit_regions == []
     assert schematic._record == {}
     assert schematic._inventory is None
+
+
+def test_ptcvt_diagnostic_findings_resolve_to_their_exact_accessory_records():
+    from types import SimpleNamespace
+
+    _application()
+    schematic = PTCVTSecondarySchematic()
+    schematic._record = {
+        "id": "CVT-CIRCUIT-1",
+        "fuse_accessory_id": "FUSE-1",
+        "earth_accessory_id": "EARTH-1",
+        "a_carrier_ids": (),
+        "b_carrier_ids": (),
+    }
+    schematic._inventory = SimpleNamespace(
+        cores=(),
+        panel_wires=(),
+        connection_hops=(),
+        terminal_accessories=(),
+    )
+    schematic._diagnostic_summary = lambda: ("OPEN_FUSE", "OPEN_FUSE, MISSING_PE")
+
+    targets = schematic._diagnostic_targets()
+
+    assert targets == (
+        ("OPEN_FUSE", "accessory", "FUSE-1"),
+        ("MISSING_PE", "accessory", "EARTH-1"),
+    )
