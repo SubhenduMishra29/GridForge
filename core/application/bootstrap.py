@@ -47,6 +47,7 @@ from core.solver.short_circuit.fault_types import FaultType
 
 from .application import Application
 from .command import Command
+from .errors import ApplicationError
 from .protection_execution_audit import ProtectionExecutionAuditStore
 from .control_dispatch import ControlTripBatchCommand
 from .commands.selection_commands import DELETE_SELECTION_BATCH, MOVE_SELECTION_BATCH, ENGINEERING_UPDATE_BATCH
@@ -91,6 +92,66 @@ from .draft import DraftNetwork, DraftNetworkCollection, DraftCommandHandlers, C
 from .creation_schema import creation_contracts_from_definitions
 from .services.motor_dynamics_service import MotorDynamicsComposition
 from .recovery import ApplicationRecoveryComposition
+
+
+
+def _execute_engineering_update_batch(command: Any, command_manager: Any, transaction: Any) -> Any:
+    """Execute canonical per-equipment updates in one shared transaction.
+
+    Expected Application diagnostics must cross this boundary unchanged so
+    equipment/parameter identity remains available to Inspector consumers.
+    Unexpected child failures retain the existing fail-fast wrapping behavior.
+    """
+    children = tuple(command.payload.get("commands", ()))
+    if len(children) < 2:
+        raise ValueError("Engineering update batch requires at least two equipment updates.")
+    identities: set[tuple[str, str]] = set()
+    validated_children: list[tuple[Command, str]] = []
+    excluded = {
+        "model.update_current_transformer",
+        "model.update_potential_transformer",
+        "model.update_capacitive_voltage_transformer",
+    }
+    for child in children:
+        if (
+            not isinstance(child, Command)
+            or not child.command_type.startswith("model.update_")
+            or child.command_type in excluded
+            or not type(child).__name__.startswith("Update")
+        ):
+            raise ValueError("Engineering update batch accepts only supported canonical model update commands.")
+        identity_fields = tuple(
+            key for key in child.payload
+            if key.endswith("_id") and key not in {"document_id"}
+        )
+        if len(identity_fields) != 1:
+            raise ValueError("Engineering update batch child must identify exactly one equipment target.")
+        identity = str(child.payload.get(identity_fields[0], "")).strip()
+        key = (child.command_type, identity)
+        if not identity or key in identities:
+            raise ValueError("Engineering update batch contains an empty or duplicate equipment identity.")
+        identities.add(key)
+        validated_children.append((child, identity))
+
+    # Every child was prepared before this handler. Execute them under the
+    # same outer transaction so any rejected child rolls back earlier edits.
+    for child, identity in validated_children:
+        try:
+            command_manager.execute_in_transaction(child, transaction)
+        except ApplicationError:
+            raise
+        except Exception as exc:
+            raise ValueError(
+                f"Engineering batch update failed for equipment {identity}: {exc}"
+            ) from exc
+    return ApplicationResult.success_result(
+        message=f"Atomically updated {len(children)} selected equipment items.",
+        metadata={
+            "child_command_ids": tuple(str(child.command_id) for child in children),
+            "equipment_count": len(children),
+            "atomic": True,
+        },
+    )
 
 
 def create_application(
@@ -656,56 +717,7 @@ def create_application(
         )
 
         def execute_engineering_update_batch(command: Any, _context: Any, transaction: Any) -> Any:
-            """Execute canonical per-equipment updates in one shared transaction."""
-            children = tuple(command.payload.get("commands", ()))
-            if len(children) < 2:
-                raise ValueError("Engineering update batch requires at least two equipment updates.")
-            identities: set[tuple[str, str]] = set()
-            validated_children: list[tuple[Command, str]] = []
-            excluded = {
-                "model.update_current_transformer",
-                "model.update_potential_transformer",
-                "model.update_capacitive_voltage_transformer",
-            }
-            for child in children:
-                if (
-                    not isinstance(child, Command)
-                    or not child.command_type.startswith("model.update_")
-                    or child.command_type in excluded
-                    or not type(child).__name__.startswith("Update")
-                ):
-                    raise ValueError("Engineering update batch accepts only supported canonical model update commands.")
-                identity_fields = tuple(
-                    key for key in child.payload
-                    if key.endswith("_id") and key not in {"document_id"}
-                )
-                if len(identity_fields) != 1:
-                    raise ValueError("Engineering update batch child must identify exactly one equipment target.")
-                identity = str(child.payload.get(identity_fields[0], "")).strip()
-                key = (child.command_type, identity)
-                if not identity or key in identities:
-                    raise ValueError("Engineering update batch contains an empty or duplicate equipment identity.")
-                identities.add(key)
-                validated_children.append((child, identity))
-
-            # All child commands have already been prepared and canonically
-            # validated by EngineeringUpdatePreparer before this handler runs.
-            # The child handlers now share one transaction and one history entry.
-            for child, identity in validated_children:
-                try:
-                    command_manager.execute_in_transaction(child, transaction)
-                except Exception as exc:
-                    raise ValueError(
-                        f"Engineering batch update failed for equipment {identity}: {exc}"
-                    ) from exc
-            return ApplicationResult.success_result(
-                message=f"Atomically updated {len(children)} selected equipment items.",
-                metadata={
-                    "child_command_ids": tuple(str(child.command_id) for child in children),
-                    "equipment_count": len(children),
-                    "atomic": True,
-                },
-            )
+            return _execute_engineering_update_batch(command, command_manager, transaction)
 
         command_manager.register_handler(
             ENGINEERING_UPDATE_BATCH,
