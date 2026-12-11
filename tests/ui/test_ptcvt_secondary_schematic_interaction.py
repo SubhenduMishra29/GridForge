@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from core.application.events import InstrumentationWiringChanged
+from core.application.events import InstrumentationWiringChanged, ProjectClosed, ProjectLoaded
 from ui.core.qt import QApplication, QEvent, QMouseEvent, QPointF, Qt
 from ui.panels.voltage_transformer_secondary_circuit_panel import (
     PTCVTSecondarySchematic,
@@ -160,6 +160,11 @@ def _bound_panel(inventory_provider):
     bus = _EventBus()
     app = SimpleNamespace(
         event_bus=bus,
+        project_lifecycle=SimpleNamespace(
+            state="ACTIVE",
+            context=SimpleNamespace(project_id="project-1"),
+            activation_generation=1,
+        ),
         read_instrumentation_wiring=inventory_provider,
         add_instrumentation_wiring_record=lambda *args, **kwargs: None,
         update_instrumentation_wiring_record=lambda *args, **kwargs: None,
@@ -199,7 +204,7 @@ def test_application_wiring_event_refreshes_selected_accessory_against_new_inven
     assert panel._schematic._selected is None
     assert "Select a winding terminal" in panel._schematic_detail.text()
     assert panel._schematic._inventory is current["value"]
-    panel._application.event_bus.unsubscribe(InstrumentationWiringChanged, panel._event_callback)
+    panel.dispose()
 
 
 def test_application_wiring_event_clears_removed_circuit_and_old_hop_inspector():
@@ -215,7 +220,7 @@ def test_application_wiring_event_clears_removed_circuit_and_old_hop_inspector()
     assert panel._schematic._selected is None
     assert "Select a winding terminal" in panel._schematic_detail.text()
     assert panel._editing_id is None
-    panel._application.event_bus.unsubscribe(InstrumentationWiringChanged, panel._event_callback)
+    panel.dispose()
 
 def test_wiring_event_invalidates_selected_hop_before_refresh_begins():
     panel, _bus = _bound_panel(lambda: _inventory(_secondary_record()))
@@ -237,4 +242,82 @@ def test_wiring_event_invalidates_selected_hop_before_refresh_begins():
     assert observed[0][0] is None
     assert observed[0][1] == ()
     assert "refreshing" in observed[0][2].lower()
-    panel._application.event_bus.unsubscribe(InstrumentationWiringChanged, panel._event_callback)
+    panel.dispose()
+
+
+
+def test_undo_and_redo_wiring_events_refresh_only_the_active_project_generation():
+    current = {"value": _inventory(_secondary_record())}
+    panel, bus = _bound_panel(lambda: current["value"])
+    panel._schematic._selected = ("hop", "HOP-UNDO")
+    current["value"] = _inventory(record=None)
+
+    bus.publish(InstrumentationWiringChanged(
+        operation="undo",
+        project_id="project-1",
+        activation_generation=1,
+        changed_collections=("voltage_transformer_secondary_circuits",),
+    ))
+    assert panel._schematic._record == {}
+    assert panel._schematic._selected is None
+
+    current["value"] = _inventory(_secondary_record())
+    bus.publish(InstrumentationWiringChanged(
+        operation="redo",
+        project_id="project-1",
+        activation_generation=1,
+        changed_collections=("voltage_transformer_secondary_circuits",),
+    ))
+    assert panel._schematic._record["id"] == "CVT-CIRCUIT-1"
+    panel.dispose()
+
+
+def test_stale_prior_project_generation_wiring_event_is_ignored():
+    current = {"value": _inventory(_secondary_record())}
+    panel, bus = _bound_panel(lambda: current["value"])
+    panel._schematic._selected = ("hop", "CURRENT-HOP")
+    panel._schematic_detail.setText("Current generation selection")
+    before = panel._schematic._selected
+
+    bus.publish(InstrumentationWiringChanged(
+        operation="undo",
+        project_id="project-1",
+        activation_generation=0,
+        changed_collections=("connection_hops",),
+    ))
+
+    assert panel._schematic._selected == before
+    assert panel._schematic_detail.text() == "Current generation selection"
+    panel.dispose()
+
+
+def test_project_loaded_discards_previous_generation_inspector_before_refresh():
+    current = {"value": _inventory(_secondary_record())}
+    panel, bus = _bound_panel(lambda: current["value"])
+    panel._schematic._selected = ("hop", "OLD-PROJECT-HOP")
+    panel._schematic_detail.setText("Old project detail")
+    panel._application.project_lifecycle.context.project_id = "project-2"
+    panel._application.project_lifecycle.activation_generation = 2
+
+    bus.publish(ProjectLoaded(metadata={"project_id": "project-2", "operation": "load"}))
+
+    assert panel._schematic._selected is None
+    assert panel._schematic._record["id"] == "CVT-CIRCUIT-1"
+    assert "Select a winding terminal" in panel._schematic_detail.text()
+    panel.dispose()
+
+
+def test_project_closed_clears_target_and_all_project_scoped_inspector_records():
+    panel, bus = _bound_panel(lambda: _inventory(_secondary_record()))
+    panel._schematic._selected = ("hop", "OLD-PROJECT-HOP")
+    panel._schematic_detail.setText("Old project detail")
+
+    bus.publish(ProjectClosed(metadata={"project_id": "project-1", "operation": "close"}))
+
+    assert panel._target_id is None
+    assert panel._target_kind is None
+    assert panel._records == {}
+    assert panel._inventory is None
+    assert panel._schematic._selected is None
+    assert not panel.isVisible()
+    panel.dispose()
