@@ -928,7 +928,7 @@ class SelectionProjectionCoordinator:
                     {
                         "element_id": item.element_id,
                         "function_code": item.function_code,
-                        "status": item.status,
+                        "status": item.implementation_status,
                         "enabled": item.enabled,
                         "settings": tuple(
                             (setting.key, setting.value, setting.unit)
