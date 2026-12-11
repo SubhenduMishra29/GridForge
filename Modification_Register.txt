@@ -16464,3 +16464,19 @@ Date: 2026-12-11
 - Tests NOT executed. No CI, Qt runtime or visual acceptance performed.
   PR #1696 remains Draft; no issue closed.
 
+
+
+======================================================================
+
+GridForge V2 — PT/CVT project activation target identity isolation
+Date: 2026-12-11
+
+- Clear the prior PT/CVT target on ProjectLoaded; do not rebind an old
+  equipment identity merely because the next project reuses its string ID.
+- Wait for the new project's canonical SelectionProjection before showing
+  the new target and loading its physical wiring.
+- Regression covers project switch with a reused equipment ID.
+- Corrected Application transition-failure test fixture to set the backing
+  _project_lifecycle authority rather than assigning a read-only property.
+- Tests NOT executed. No Qt runtime, GUI acceptance or CI performed.
+  PR #1696 remains Draft; no issue closed.
