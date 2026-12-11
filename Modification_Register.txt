@@ -16127,3 +16127,26 @@ Date: 2026-12-11
   Tests not executed; no CI or live Qt acceptance. PR #1696 remains Draft.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — CVT secondary measurement isolation and provisioning
+Date: 2026-12-11
+
+- Added a Core MeasurementProvisioning regression using the actual four-
+  terminal CapacitiveVoltageTransformer model.
+- Asserts primary H1/H2 and secondary X1/X2 terminal roles are distinct and
+  all four terminals remain physically unattached before provisioning.
+- Provisions a logical voltage MeasurementChannel from the canonical X1/X2
+  pair without mutating CVT terminal endpoint state or adding Simple Wire
+  topology. Rejects H1 as a measurement-channel source.
+- Extended the Application/Core/SLD CVT shunt command regression to assert
+  X1/X2 remain unattached while H1/H2 receive the two primary attachments.
+- Boundary: logical secondary channel provisioning is covered; a complete
+  physical secondary wiring circuit, inventory lifecycle, acquisition and
+  live sample validation remain separate work.
+- Verification: updated source/test files fetched back from GitHub. Tests not
+  executed; no CI or live Qt acceptance. PR #1696 remains Draft.
+
+======================================================================
