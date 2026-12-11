@@ -16150,3 +16150,22 @@ Date: 2026-12-11
   executed; no CI or live Qt acceptance. PR #1696 remains Draft.
 
 ======================================================================
+
+
+======================================================================
+
+GridForge V2 — Canonical PT/CVT secondary circuit phase identity
+Date: 2026-12-11
+
+- Audited the existing physical PT/CVT secondary wiring aggregate and its
+  Application/MeasurementChannel integration; no parallel circuit subsystem
+  was introduced.
+- Normalized VoltageTransformerSecondaryCircuit.phase to uppercase during
+  Core record construction. Phase is part of circuit uniqueness and channel
+  matching; this prevents case variants such as "a" and "A" from creating
+  conflicting identities.
+- Added tests for lowercase and whitespace normalization plus blank rejection.
+- Verification: source and test files fetched back from GitHub. Tests not
+  executed; no CI or live Qt acceptance. PR #1696 remains Draft.
+
+======================================================================
