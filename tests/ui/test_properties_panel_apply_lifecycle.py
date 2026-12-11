@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from ui.panels.default_panels import PropertiesPanelWidget
+from core.application.errors import ValidationError\nfrom ui.panels.default_panels import PropertiesPanelWidget
 
 
 class _Button:
@@ -51,3 +51,20 @@ def test_apply_success_finalizes_when_submitted_target_is_still_current():
 
     assert button.enabled is False
     assert label.value == "Engineering update accepted."
+
+
+
+def test_application_validation_error_preserves_stable_code_and_category():
+    panel, _button, label = _panel_with_target(object())
+    error = ValidationError(
+        "RATED_VOLTAGE_OUT_OF_RANGE",
+        "Rated voltage is outside the equipment limits.",
+    )
+
+    PropertiesPanelWidget._present_application_error(panel, error)
+
+    assert label.value == (
+        "Engineering update rejected [RATED_VOLTAGE_OUT_OF_RANGE] "
+        "(validation): Rated voltage is outside the equipment limits."
+    )
+    assert panel._validation_label is label
