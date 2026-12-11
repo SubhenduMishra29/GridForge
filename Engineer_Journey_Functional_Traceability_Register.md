@@ -399,5 +399,5 @@ PR #1696 remains **Draft**. No issue is closed by this register. The SLD workben
 - Added the Application semantic event ProjectTransitionFailed. The transition coordinator publishes it after restoring revision bookkeeping and inspecting the lifecycle's committed rollback state. Notification failure is isolated so it cannot replace the original activation exception.
 - The event reports the restored project ID, activation generation, lifecycle state, rollback completeness and failure type.
 - PT/CVT Inspector subscribes to this event. A verified ACTIVE rollback reloads the previous project's authoritative inventory and clears transient selection. ROLLBACK_FAILED or identity mismatch clears the target and disables inspection rather than presenting stale records.
-- Added regressions for complete rollback restoration, incomplete rollback fail-closed behavior, mismatched generation and event metadata.
+- Added UI regressions for complete rollback restoration, incomplete rollback fail-closed behavior, mismatched generation and event metadata, plus Application coordinator tests for restored-scope publication, rollback failure metadata and preservation of the original exception when event transport fails.
 - Tests not executed; no CI, Qt runtime or GUI acceptance performed.
