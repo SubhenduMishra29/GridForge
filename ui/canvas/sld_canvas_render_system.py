@@ -340,17 +340,32 @@ class SLDCanvasRenderSystem:
             raise TypeError("selection_manager must expose is_selected().")
         previous = self._selection_manager
         if previous is not None and previous is not selection_manager:
+            previous_signal = getattr(previous, "selection_changed", None)
+            disconnect = getattr(previous_signal, "disconnect", None)
+            if callable(disconnect):
+                try:
+                    disconnect(self._sync_selection_outline_overlays)
+                except (RuntimeError, TypeError):
+                    pass
             unregister = getattr(previous, "unregister_item", None)
             if callable(unregister):
                 for items in tuple(getattr(self, "_items", {}).values()):
                     for item in items:
                         unregister(item)
         self._selection_manager = selection_manager
+        changed_signal = getattr(selection_manager, "selection_changed", None)
+        connect = getattr(changed_signal, "connect", None)
+        if callable(connect):
+            try:
+                connect(self._sync_selection_outline_overlays)
+            except (RuntimeError, TypeError):
+                _LOGGER.exception("Unable to bind SLD selection-outline updates.")
         register = getattr(selection_manager, "register_item", None)
         if callable(register):
             for items in tuple(getattr(self, "_items", {}).values()):
                 for item in items:
                     register(item)
+        self._sync_selection_outline_overlays()
 
     @property
     def selection_manager(self) -> Any:
@@ -717,6 +732,26 @@ class SLDCanvasRenderSystem:
         overlay.setFlag(QGraphicsItem.GraphicsItemFlag.ItemIgnoresParentOpacity, True)
         overlay.setZValue(1001.0)
         self._selection_outline_overlays[key] = overlay
+
+    def _sync_selection_outline_overlays(self, *_args: Any) -> None:
+        """Keep opacity-independent equipment/bus outlines synchronized with live selection."""
+        manager = self._selection_manager
+        if manager is None:
+            return
+        for items in tuple(self._items.values()):
+            for item in items:
+                if not (hasattr(item, "_element_type") or (
+                    hasattr(item, "_start") and hasattr(item, "_end")
+                )):
+                    continue
+                object_id = getattr(item, "object_id", None)
+                if object_id is None:
+                    continue
+                try:
+                    selected = bool(manager.is_selected(str(object_id)))
+                except (RuntimeError, TypeError, ValueError):
+                    selected = False
+                self._set_opacity_independent_selection_outline(item, selected)
 
     def _restore_node_selection(self, node: Any, item: Any) -> None:
         """Project canonical Core selection onto the current permanent item."""
