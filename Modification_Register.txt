@@ -16545,3 +16545,19 @@ Date: 2026-12-11
 - Success feedback is finalized only when the submitted projection remains the active Inspector target; a synchronously refreshed target retains its own state.
 - Added regression coverage for both refreshed-target preservation and normal same-target Apply completion.
 - Verification: changes committed to PR #1696 and fetched back; test execution, Qt runtime, interactive GUI acceptance and CI remain pending.
+
+
+======================================================================
+
+GridForge V2 — SLD Inspector Application validation error presentation
+Date: 2026-12-11
+
+- Properties Inspector Apply now handles structured ApplicationError values
+  separately from ordinary input/runtime exceptions.
+- Rejected updates present the stable Application error code, category and
+  message; the UI does not infer error identity by parsing message text.
+- Failed Apply restores the Inspector from the currently authoritative
+  projection and does not report success or mutate the committed model.
+- Added focused regression for stable ValidationError code/category display.
+- Tests NOT executed. No Qt runtime, GUI acceptance or CI performed.
+  PR #1696 remains Draft; no issue closed.
