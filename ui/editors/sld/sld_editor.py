@@ -197,7 +197,7 @@ class SLDEditor(QWidget):
         shelf_region.set_widget(shelf)
         # Preserve a usable compact tool rail while allowing the canvas to
         # remain the dominant workspace surface.
-        shelf_region.setMinimumWidth(52)
+        shelf_region.setMinimumWidth(132)
 
         settings = tool_settings or ToolSettingsPanel(parent=self)
         settings_region = EditorRegionFrame("Tool Settings", parent=self)
@@ -212,11 +212,11 @@ class SLDEditor(QWidget):
 
         explorer_region = EditorRegionFrame("Explorer", parent=self)
         explorer_region.set_widget(explorer or QWidget(self))
-        explorer_region.setMinimumWidth(210)
+        explorer_region.setMinimumWidth(160)
 
         inspector_region = EditorRegionFrame("Inspector", parent=self)
         inspector_region.set_widget(inspector or QWidget(self))
-        inspector_region.setMinimumWidth(260)
+        inspector_region.setMinimumWidth(180)
 
         # The workbench is a four-column engineering layout:
         # tool rail | project/equipment explorer | drawing surface | inspector.
