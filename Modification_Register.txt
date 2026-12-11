@@ -16360,3 +16360,19 @@ Date: 2026-12-11
   invalid accessory with multiple findings, and unavailable inventory.
 - Tests are committed but NOT executed. No Qt runtime, live GUI acceptance or
   CI was performed. PR #1696 remains Draft and no issue was closed.
+
+
+======================================================================
+
+GridForge V2 — PT/CVT exact physical-hop Inspector navigation
+Date: 2026-12-11
+
+- The secondary-circuit schematic now renders selectable rows for each unique
+  physical connection hop referenced by the A/B carrier routes.
+- Selecting a hop opens exact hop/carrier identities, lifecycle status, both
+  canonical endpoint equipment/terminal/terminal-point references, and the
+  containing A/B route trace. Hop rows are inventory-backed and deduplicated.
+- This is read-only inspection; no topology is inferred or mutated.
+- Verification: source/register fetch-back and static checks only. No Qt mouse
+  event test, GUI runtime, visual acceptance or CI executed. PR #1696 remains
+  Draft; no issue closed.
