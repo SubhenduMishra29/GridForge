@@ -1,3 +1,18 @@
+GridForge V2 — Terminal mutation rollback registration
+
+- ElectricalConnectionService now registers the terminal endpoint inverse
+  before calling attach/detach and Network topology invalidation.
+- Previously, an invalidation exception after Terminal mutation could escape
+  before the inverse was journaled, leaving a partially changed terminal
+  during rollback. Connect, reconnect and disconnect now have compensation
+  available before the first mutation.
+- Added regression coverage for connect and disconnect when topology
+  invalidation raises after the terminal state changes.
+- Static source and fetch-back verification only. Tests, CI and live Qt GUI
+  acceptance have not been run. No issue closed.
+
+======================================================================
+
 GridForge V2 — SLD locked-layer annotation authoring guard
 Date: 2026-12-10
 Correction:
