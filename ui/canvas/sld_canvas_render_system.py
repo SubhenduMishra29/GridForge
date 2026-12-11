@@ -2139,7 +2139,9 @@ class SLDCanvasRenderSystem:
                         self._scene.removeItem(item)
                     elif scene is not None:
                         cleanup_failed = True
-                self._selection_outline_overlays.pop(id(item), None)
+                selection_overlays = getattr(self, "_selection_outline_overlays", None)
+                if isinstance(selection_overlays, dict):
+                    selection_overlays.pop(id(item), None)
             except (RuntimeError, ReferenceError):
                 # The C++ graphics object is already gone; there is no scene item to retry.
                 pass
