@@ -18088,3 +18088,27 @@ Date: 2026-12-14
   failure-path coverage.
 - No tests, imports, CI, workflows, Qt runtime or GUI checks were run, per
   instruction. Verification remains pending.
+
+
+======================================================================
+GridForge V2 — SLD Simple Wire identity-bearing rejection diagnostics
+Date: 2026-12-14
+
+Correction:
+- WireTool now routes same-equipment terminal rejection, draft connection
+  preflight rejection, obstacle-aware route failure, Application exceptions
+  and unsuccessful connection-command results through the existing
+  Controller.show_targeted_diagnostic() path when the snapped target has a
+  stable object_id or draft_id.
+- The target uses the existing node selection domain and the Messages panel's
+  canonical SelectionManager/SLD locator navigation. No new selection
+  authority or Core/UI dependency was introduced.
+- If a stable target identity is unavailable, feedback falls back to the
+  existing persistent status-message path. Transient mouse-move preview
+  feedback is not promoted to persistent diagnostics.
+- A rejected, uncreated wire is not assigned a fabricated connection_id.
+  Terminal-level targeting and stale-document activation coverage remain open.
+
+Verification:
+- Source and register fetch-back only. No tests, imports, CI, workflows,
+  Qt runtime or GUI checks were run, per instruction.
