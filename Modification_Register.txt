@@ -16959,3 +16959,13 @@ Date: 2026-12-11
 - PR #1698's source behavior was already present on PR #1696; its missing regression coverage has now been integrated. Close #1698 as superseded after confirming the new test commit is on the active branch. Do not merge either contribution PR.
 - CI result boundary: the previous observed head 889ef44799be84541566578e4db66720c69396d2 had draft-commit-boundary and solver-provider-contract pass, while the startup workflow remained in progress. The new splitter regression commit advances the head, so those earlier check results do not establish the status of the new head. Query checks for the latest head before making a current CI statement.
 - Local test execution and interactive Qt acceptance remain unavailable in this session. No test pass is claimed for the newly added layout regressions.
+
+
+## Follow-up status — latest PR #1696 reconciliation (2026-12-14)
+
+- Latest compared branch state: 422 commits ahead of main, 0 behind; 54 changed paths. The workflow path .github/workflows/targeted-remediation.yml is absent from the PR diff.
+- Added splitter-handle and manual-width restoration regression cases to tests/ui/editors/test_sld_editor_layout.py on the active PR branch. They cover all three outer horizontal splitter handles, both nested vertical handles, and preservation of user-adjusted panel widths after Explorer hide/show. They are authored, not executed.
+- Closed draft PR #1698 as superseded: its splitter implementation was already present in #1696 and its missing regression cases are now integrated directly into #1696.
+- Closed draft PR #1699 as superseded: its Tool Shelf metadata search and routing regressions are already integrated into #1696. Neither contribution PR was merged.
+- Latest branch head at this status update: 871d14216b45bd55477f77ac50b3d4c5e714b679. The startup, DraftNetwork-to-Core commit-boundary, and solver/provider-contract jobs were in progress at observation. No result is inferred from earlier heads.
+- Local Qt/Application/Core tests and interactive GUI acceptance remain unperformed. Keep PR #1696 Draft.
