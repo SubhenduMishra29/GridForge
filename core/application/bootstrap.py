@@ -1193,7 +1193,67 @@ def create_application(
                     for record in control_configuration.program.engine.records()
                 }
                 action_ids = {item.control_id for item in control_configuration.action_bindings}
+                candidate_read_service = NetworkReadService(candidate_network)
+                configured_measurements = {
+                    str(item.get("channel_id", item.get("id", ""))).strip(): item
+                    for item in loaded.measurement_definitions
+                    if isinstance(item, Mapping)
+                    and str(item.get("channel_id", item.get("id", ""))).strip()
+                }
                 for binding in mapping.bindings:
+                    source = binding.source
+                    if source.domain == "core":
+                        source_model = candidate_read_service.element(
+                            source.element_type,
+                            source.object_id,
+                        )
+                        source_attributes = getattr(source_model, "attributes", {})
+                        if source.signal not in source_attributes:
+                            raise ValueError(
+                                f"Control signal mapping references unavailable source signal "
+                                f"{source.element_type}:{source.object_id}.{source.signal}."
+                            )
+                        source_value = source_attributes[source.signal]
+                        if source.expected_type is not None:
+                            accepted_source_types = (
+                                source.expected_type
+                                if isinstance(source.expected_type, tuple)
+                                else (source.expected_type,)
+                            )
+                            if not isinstance(source_value, accepted_source_types):
+                                raise TypeError(
+                                    f"Control source {source.element_type}:{source.object_id}.{source.signal} "
+                                    "does not satisfy its declared expected_type."
+                                )
+                    elif source.domain == "measurement":
+                        measurement = configured_measurements.get(source.object_id)
+                        if measurement is None:
+                            raise ValueError(
+                                f"Control signal mapping references missing MeasurementChannel "
+                                f"{source.object_id!r}."
+                            )
+                        signal_type = str(measurement.get("signal_type", measurement.get("type", ""))).strip()
+                        if source.signal not in {"value", "engineering_value", signal_type.lower()}:
+                            raise ValueError(
+                                f"Control signal mapping source {source.object_id!r}.{source.signal} "
+                                f"is incompatible with MeasurementChannel type {signal_type!r}."
+                            )
+                        if source.expected_type is not None:
+                            accepted_source_types = (
+                                source.expected_type
+                                if isinstance(source.expected_type, tuple)
+                                else (source.expected_type,)
+                            )
+                            source_value_type = bool if signal_type.upper() == "DIGITAL" else float
+                            if source_value_type not in accepted_source_types:
+                                raise TypeError(
+                                    f"Control MeasurementChannel source {source.object_id!r} "
+                                    "does not satisfy its declared expected_type."
+                                )
+                    else:
+                        raise ValueError(
+                            f"Unsupported Control signal source domain {source.domain!r}."
+                        )
                     destination = binding.destination
                     component = component_by_id.get(destination.component_id)
                     if component is None:
