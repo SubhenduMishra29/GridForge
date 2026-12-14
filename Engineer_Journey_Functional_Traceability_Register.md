@@ -854,3 +854,13 @@ These changes do not establish complete SLD acceptance. Terminal-aware placement
 - Save/reopen and project-switch identity acceptance: **not performed**.
 
 **Release decision:** PR #1696 remains Draft. No SLD journey requirement is accepted solely from source presence or authored tests. Do not merge or close related issues until current-head targeted regressions, CI, interactive Qt acceptance and identity-preservation evidence are recorded.
+
+
+## Follow-up reconciliation — splitter regression coverage and CI head tracking (2026-12-14)
+
+- The current SLD editor source already contains the splitter-size capture/restore helpers and saved user-size state contributed by the splitter restoration work. Before this follow-up, the active PR #1696 layout test file did not contain the independent-handle or manual-width restoration regressions from draft PR #1698.
+- Integrated those two Qt regression cases directly into PR #1696. Coverage now exercises all three outer horizontal handles, both nested vertical handles, and restoration of manually adjusted outer widths after Explorer hide/show. These tests are authored, not executed.
+- The Tool Shelf search implementation and its token-order, shortcut/capability, editor-scope and canonical-router regressions from draft PR #1699 are already present on the active PR #1696 branch. PR #1699's patch is therefore superseded by the active branch content; close it as superseded rather than merge a stale-base duplicate.
+- PR #1698's source behavior was already present on PR #1696; its missing regression coverage has now been integrated. Close #1698 as superseded after confirming the new test commit is on the active branch. Do not merge either contribution PR.
+- CI result boundary: the previous observed head 889ef44799be84541566578e4db66720c69396d2 had draft-commit-boundary and solver-provider-contract pass, while the startup workflow remained in progress. The new splitter regression commit advances the head, so those earlier check results do not establish the status of the new head. Query checks for the latest head before making a current CI statement.
+- Local test execution and interactive Qt acceptance remain unavailable in this session. No test pass is claimed for the newly added layout regressions.
