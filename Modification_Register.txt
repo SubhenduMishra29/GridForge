@@ -17010,3 +17010,17 @@ The initial QtTest pointer-drag correction did not change the two outer splitter
 - This is a regression-test setup correction, not a confirmed production splitter defect. The new test head must complete CI before marking it verified. Actual pointer dragging remains unverified and requires interactive GUI acceptance.
 - Exact base-vs-PR comparison previously performed on older head `83e3db5c83084f046d1552ba48a9845a69c7294e`: base had 95 failures; that PR head had 88; 86 failures were common, 9 base failures were absent on the PR head, and 2 new splitter test failures appeared. This historical comparison does not classify every failure on the current head; the current 89-failure suite remains a blocker and must be re-evaluated after the latest test correction.
 - Current PR #1696 head at this entry: `9b250fe7cedca494a3031e8444f024b13c41b4f1`; 436 commits ahead of main, 0 behind, 55 changed paths. PR remains Draft. No local tests or interactive GUI acceptance were executed.
+
+
+### CI verification — splitter correction and exact failure-set reconciliation (2026-12-14)
+
+**Code/test head:** `9b250fe7cedca494a3031e8444f024b13c41b4f1`.
+
+- Solver/provider contract: **passed**.
+- Startup workflow: dependency installation, source integrity/syntax, actual application startup, runtime engineering smoke, targeted startup regressions and relevant regression tests: **passed**.
+- DraftNetwork-to-Core commit-boundary job: **passed**.
+- Full suite: **86 failed, 2,077 passed, 32 skipped, 1 warning**. No splitter or draft-wire reconnect test appears in the failure list.
+- Compared exact failed test identifiers with the earlier PR run on `83e3db5c83084f046d1552ba48a9845a69c7294e`: earlier PR had 88 failures; current run has 86; all 86 current failures are common to both; the only two failures removed are the two outer splitter-handle cases; there are **zero new failed test identifiers**.
+- In the earlier exact base-vs-PR reconciliation, these 86 common failures were also present on base. Nine base failures were absent on that earlier PR head and remain absent; the two PR-only splitter failures have now been corrected. Thus current full-suite failure set is exactly the 86 previously established common/base failures, not new PR regressions in this comparison.
+- The deterministic splitter regression correction is verified by CI. Interactive pointer-drag behavior and live GUI acceptance remain unverified. No local test execution was performed.
+- PR head at the time of recording is documentation commit `a2f45625af78f0eba054f42113a86e1baf8aae48`; code/test commit above is the tested head. PR remains Draft; main unchanged.
