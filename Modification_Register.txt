@@ -17859,3 +17859,11 @@ Date: 2026-12-14
 - A newly requested cycle now clears the prior cycle's report before evaluation/execution begins, so an in-progress cycle cannot leave an earlier outcome appearing current.
 - The synchronous Application cycle result remains the source for the completed report; failure reporting remains handled by the existing caller exception path. No report data is persisted and no project revision/history is changed.
 - No tests or CI were run, per implementation-first instruction.
+
+
+GridForge V2 — Control execution report timestamp-domain provenance
+Date: 2026-12-14
+- Extended the read-only execution report header to display the evaluation's declared timestamp_domain when the cycle carries one (including MeasurementChannel-backed cycles).
+- The value is read from immutable ControlEvaluationResult metadata; no clock conversion, inference, or new runtime authority is introduced.
+- The report continues to show the numeric simulation time and per-decision outcomes/diagnostics. This is presentation-only and does not affect project persistence, dirty state, or command history.
+- No tests or CI were run, per implementation-first instruction.
