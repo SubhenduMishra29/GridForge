@@ -18896,3 +18896,41 @@ Verification boundary:
 - No tests, imports, CI, Qt runtime, application startup or GUI interaction.
   Rung ordering and GUI acceptance remain pending.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Study ToolShelf action dispatch and truthful capability set
+Date: 2026-12-14
+Branch: ui-rebuild/engineering-workbench-foundation
+
+Corrections:
+- Replaced Study ToolShelf's label-only activation for Run Study, Inspect
+  Result, Compare Results and Filter with concrete presentation workflows.
+- Run Study resolves the selected structured Study Case UUID from the
+  Study Cases panel and delegates execution to StudyCaseController.
+- Inspect Result opens the published-results view and projects the selected
+  Application read model; if no row is selected it selects the first visible
+  result without inventing a result identity.
+- Compare Results opens the archived-execution comparison view and delegates
+  numerical comparison to the existing Application comparison service. It
+  requires exactly two selected archive identities.
+- Filter focuses the existing Study Case presentation filter; filtering
+  remains presentation-only.
+- Removed Plot and Navigate from active Study ToolDefinitions because no
+  generic immutable-result plot adapter or Study viewport navigation contract
+  is currently bound. They remain deferred rather than inert buttons.
+- Export remains routed to the existing atomic JSON export workflow and
+  StudyCaseController/Application boundary.
+- No duplicate solver, result store, toolbar, or Study authority introduced.
+
+Files:
+- ui/editors/study/study_tool_runtime.py
+- ui/workspace/engineering_workspace_tabs.py
+- main.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source updated and fetched back for content verification only.
+- No tests, CI/workflows, imports, application startup, Qt runtime or GUI
+  interaction were run. GUI acceptance remains pending.
+======================================================================
