@@ -956,3 +956,11 @@ The corrected deterministic splitter sizing regression passed the CI relevant-re
 - Exact failed-test identifier comparison with the preceding verified head `9b250fe7cedca494a3031e8444f024b13c41b4f1`: 86 failures on each; all 86 identical; zero failures removed and zero new failures. The nine added tests increased the passing count from 2,077 to 2,086.
 
 **Disposition:** group rotation/scale command-construction and finite-input validation are **CI-verified**. The separate terminal-anchor transform matrix tests remain in `tests/application/test_sld_endpoint_geometry.py`. Live single-symbol rotation, pointer-driven group transform, actual endpoint snapping after rotation/scale, undo/redo and visual acceptance remain open. Do not claim the entire SLD-07 journey accepted.
+
+
+### SLD-07 single-symbol rotation integration regression added — 2026-12-14
+
+- Added Qt-offscreen GraphicsView regressions for clockwise and counter-clockwise rotation of a committed SLD symbol through the SLDController presentation update path.
+- Assertions cover stable node coordinates, immutable source presentation, persisted normalized rotation, and terminal-anchor coordinates derived from the persisted presentation transform.
+- This complements the already CI-verified group transform command tests and the renderer-independent terminal-anchor matrix tests.
+- The new GraphicsView regression is committed but awaiting its current-head CI result. Do not mark single-symbol rotation integration verified until that run completes. Actual key/toolbar GUI input, live snapping, undo/redo and visual acceptance remain open.
