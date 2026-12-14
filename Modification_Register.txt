@@ -17492,3 +17492,11 @@ SLD persistent-route projection refresh — 2026-12-14
 - Rejects truncated or incomplete schema-v2 snapshots instead of silently interpreting missing graph collections as an empty draft network.
 - Retains the existing project identity match, collection-shape, entry-shape and endpoint validation before graph reconstruction.
 - No tests, CI, workflows or GUI checks were run.
+
+
+### SLD snapshot activation metadata completeness — 2026-12-14
+
+- DraftNetwork.from_dict() now requires the persisted activation_generation field emitted by the canonical snapshot serializer.
+- Rejects snapshots that omit the runtime fencing metadata instead of silently treating the field as optional; validates the persisted value as a positive non-boolean integer.
+- The loaded draft continues to rebase onto the caller's active runtime generation after validating the persisted snapshot metadata.
+- No tests, CI, workflows or GUI checks were run.
