@@ -72,6 +72,7 @@ class ControlUpdateCoordinator:
         application: Application,
         canvas: Any,
         canvas_refresh: CanvasRefresh,
+        project_reset: Callable[[], None] | None = None,
     ) -> None:
         if not isinstance(application, Application):
             raise TypeError("application must be an Application")
@@ -79,15 +80,20 @@ class ControlUpdateCoordinator:
             raise TypeError("canvas must expose a project(read_model) callable")
         if not callable(canvas_refresh):
             raise TypeError("canvas_refresh must be callable")
+        if project_reset is not None and not callable(project_reset):
+            raise TypeError("project_reset must be callable or None")
 
         self._application = application
         self._canvas = canvas
         self._canvas_refresh = canvas_refresh
+        self._project_reset = project_reset or (lambda: None)
 
     def refresh(self, event: ApplicationEvent) -> None:
         """Refresh the Control projection after a relevant Application fact."""
         if not isinstance(event, ApplicationEvent):
             raise TypeError("event must be an ApplicationEvent")
+        if isinstance(event, (ProjectLoaded, ProjectClosed)):
+            self._project_reset()
         if not isinstance(event, _CONTROL_EVENTS):
             return
 
@@ -129,6 +135,7 @@ class ControlUpdateCoordinator:
     def dispose(self) -> None:
         """Release coordinator-owned presentation references."""
         self._canvas_refresh = lambda: None
+        self._project_reset = lambda: None
         self._canvas = None
 
 
