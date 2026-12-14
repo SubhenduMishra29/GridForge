@@ -17452,3 +17452,11 @@ SLD persistent-route projection refresh — 2026-12-14
 - Requires route and validation-state metadata to be mappings before copying/freezing them.
 - Prevents malformed direct constructor inputs from bypassing the snapshot decoder's metadata shape checks.
 - No tests, CI, workflows or GUI checks were run.
+
+
+### SLD connection nested-state immutability — 2026-12-14
+
+- Replaced shallow `MappingProxyType` wrapping of DraftConnection route and validation-state metadata with the existing recursive `_freeze_nested()` boundary.
+- Nested route metadata and validation-state collections can no longer be mutated through references retained by callers after a DraftConnection is created.
+- Preserves canonical route bend normalization and the existing serialization thaw path.
+- No tests, CI, workflows or GUI checks were run.
