@@ -13,10 +13,12 @@ topology, study, or SLD authority.
 from __future__ import annotations
 
 from typing import Any
+from uuid import UUID
 
 from ui.core.qt import (
     QLabel,
     QListWidget,
+    QPushButton,
     QSplitter,
     QTabWidget,
     QTableWidget,
@@ -149,9 +151,45 @@ class ReportsWorkspaceView(QWidget):
         ))
         transient_layout.addWidget(self._transient_runs_list)
 
+        self._archive_records_by_id: dict[UUID, Any] = {}
+        self._archive_list = QListWidget(self)
+        self._archive_list.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
+        self._archive_details = QListWidget(self)
+        self._archive_comparison = QTableWidget(self)
+        self._archive_comparison.setColumnCount(5)
+        self._archive_comparison.setHorizontalHeaderLabels(
+            ("Electrical Quantity", "Left", "Right", "Delta (R-L)", "Unit / Base")
+        )
+        self._archive_comparison.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self._archive_comparison.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self._archive_comparison.setVisible(False)
+        self._compare_archives = QPushButton("Compare Selected Executions", self)
+        self._compare_archives.setEnabled(False)
+        self._compare_archives.clicked.connect(self._compare_selected_archives)
+        self._archive_list.itemSelectionChanged.connect(self._update_archive_compare_enabled)
+        archive_detail_panel = QWidget(self)
+        archive_detail_layout = QVBoxLayout(archive_detail_panel)
+        archive_detail_layout.addWidget(QLabel("Archived Execution Provenance", archive_detail_panel))
+        archive_detail_layout.addWidget(self._archive_details)
+        archive_detail_layout.addWidget(self._archive_comparison)
+        archive_splitter = QSplitter(Qt.Orientation.Horizontal, self)
+        archive_splitter.addWidget(self._archive_list)
+        archive_splitter.addWidget(archive_detail_panel)
+        archive_splitter.setStretchFactor(0, 1)
+        archive_splitter.setStretchFactor(1, 2)
+        archive_page = QWidget(self)
+        archive_layout = QVBoxLayout(archive_page)
+        archive_layout.addWidget(QLabel(
+            "Historical Study executions — select one to inspect provenance, or exactly two to compare.",
+            archive_page,
+        ))
+        archive_layout.addWidget(archive_splitter)
+        archive_layout.addWidget(self._compare_archives)
+
         self._tabs = QTabWidget(self)
         self._tabs.addTab(results_page, "Study Results")
         self._tabs.addTab(transient_page, "Transient Runs")
+        self._tabs.addTab(archive_page, "Execution Archive")
         layout = QVBoxLayout(self)
         layout.addWidget(self._tabs)
         self.refresh()
@@ -220,6 +258,42 @@ class ReportsWorkspaceView(QWidget):
             item = self._transient_runs_list.item(self._transient_runs_list.count() - 1)
             item.setData(Qt.ItemDataRole.UserRole, ("archive", str(record.record_id)))
 
+        previous_archive_id = None
+        current_archive = self._archive_list.currentItem()
+        if current_archive is not None:
+            previous_archive_id = current_archive.data(Qt.ItemDataRole.UserRole)
+        self._archive_records_by_id = {}
+        try:
+            archive_records = tuple(self._application.read_archived_study_results())
+        except Exception:
+            archive_records = ()
+        self._archive_list.clear()
+        for record in archive_records:
+            try:
+                record_id = UUID(str(record.record_id))
+            except (AttributeError, TypeError, ValueError):
+                continue
+            self._archive_records_by_id[record_id] = record
+            self._archive_list.addItem(
+                f"{str(record.study_type).replace('_', ' ').title()} | "
+                f"{str(record.status).upper()} | {record.saved_at} | {record.record_id}"
+            )
+            archive_item = self._archive_list.item(self._archive_list.count() - 1)
+            archive_item.setData(Qt.ItemDataRole.UserRole, record_id)
+            archive_item.setToolTip(
+                f"Record: {record.record_id}\\nStudy Case: {getattr(record, 'study_id', 'unknown')}\\n"
+                f"Project: {getattr(record, 'project_id', 'unknown')}\\n"
+                f"Source revision: {getattr(record, 'source_revision', 'unknown')}"
+            )
+        restored_archive = next(
+            (index for index in range(self._archive_list.count())
+             if self._archive_list.item(index).data(Qt.ItemDataRole.UserRole) == previous_archive_id),
+            0 if self._archive_list.count() else -1,
+        )
+        self._archive_list.setCurrentRow(restored_archive)
+        self._show_selected_archive()
+        self._update_archive_compare_enabled()
+
     def _show_selected_result(self, row: int) -> None:
         self._result_details.clear()
         self._bus_results.setRowCount(0)
@@ -285,6 +359,102 @@ class ReportsWorkspaceView(QWidget):
                         index, column, QTableWidgetItem(rendered)
                     )
             self._short_circuit_contributions.resizeColumnsToContents()
+
+
+    def _selected_archive_ids(self) -> tuple[UUID, ...]:
+        selected = []
+        for index in range(self._archive_list.count()):
+            item = self._archive_list.item(index)
+            if item.isSelected():
+                value = item.data(Qt.ItemDataRole.UserRole)
+                if isinstance(value, UUID):
+                    selected.append(value)
+        return tuple(selected)
+
+    def _update_archive_compare_enabled(self) -> None:
+        count = len(self._selected_archive_ids())
+        self._compare_archives.setEnabled(count == 2)
+        self._compare_archives.setToolTip(
+            "Compare exactly two archived Study executions."
+            if count == 2 else "Select exactly two archived executions to compare."
+        )
+        self._show_selected_archive()
+
+    def _show_selected_archive(self) -> None:
+        self._archive_comparison.setRowCount(0)
+        self._archive_comparison.setVisible(False)
+        self._archive_details.clear()
+        selected = self._selected_archive_ids()
+        if len(selected) != 1:
+            self._archive_details.addItem(
+                "Select one archived execution to inspect its provenance; select two to compare."
+            )
+            return
+        record = self._archive_records_by_id.get(selected[0])
+        if record is None:
+            self._archive_details.addItem("The selected archived execution is no longer available.")
+            return
+        for line in (
+            f"Archive record: {getattr(record, 'record_id', 'unknown')}",
+            f"Saved at (UTC): {getattr(record, 'saved_at', 'unknown')}",
+            f"Study Case: {getattr(record, 'study_id', 'unknown')}",
+            f"Project: {getattr(record, 'project_id', 'unknown')}",
+            f"Study type/status: {getattr(record, 'study_type', 'unknown')} / {getattr(record, 'status', 'unknown')}",
+            f"Activation generation: {getattr(record, 'activation_generation', 'unknown')}",
+            f"Source revision: {getattr(record, 'source_revision', 'unknown')}",
+            f"Message: {getattr(record, 'message', '') or '—'}",
+        ):
+            self._archive_details.addItem(line)
+
+    def _compare_selected_archives(self) -> None:
+        selected = self._selected_archive_ids()
+        if len(selected) != 2:
+            return
+        compare = getattr(self._application, "compare_archived_study_results", None)
+        if not callable(compare):
+            self._archive_details.clear()
+            self._archive_details.addItem("Application archive comparison service is unavailable.")
+            return
+        try:
+            result = compare(selected[0], selected[1])
+        except Exception:
+            self._archive_details.clear()
+            self._archive_details.addItem("The selected archived executions could not be compared.")
+            return
+        self._archive_details.clear()
+        for line in (
+            f"Compatibility: {'COMPATIBLE' if getattr(result, 'compatible', False) else 'INCOMPATIBLE'}",
+            str(getattr(result, "compatibility_message", "")),
+            f"Same source revision: {getattr(result, 'same_source_revision', 'unknown')}",
+            f"Same activation generation: {getattr(result, 'same_activation_generation', 'unknown')}",
+            f"Numerical comparison: {getattr(result, 'numeric_comparison_status', 'unknown')}",
+        ):
+            self._archive_details.addItem(line)
+        for label, record in (("LEFT", getattr(result, "left", None)), ("RIGHT", getattr(result, "right", None))):
+            if record is None:
+                continue
+            for line in (
+                f"{label} — Study Case: {getattr(record, 'study_id', 'unknown')}",
+                f"{label} — Project: {getattr(record, 'project_id', 'unknown')}",
+                f"{label} — Record / saved: {getattr(record, 'record_id', 'unknown')} / {getattr(record, 'saved_at', 'unknown')}",
+                f"{label} — Type / status: {getattr(record, 'study_type', 'unknown')} / {getattr(record, 'status', 'unknown')}",
+                f"{label} — Activation / source revision: {getattr(record, 'activation_generation', 'unknown')} / {getattr(record, 'source_revision', 'unknown')}",
+            ):
+                self._archive_details.addItem(line)
+        deltas = tuple(getattr(result, "numeric_deltas", ()) or ())
+        self._archive_comparison.setRowCount(len(deltas))
+        for row_index, delta in enumerate(deltas):
+            values = (
+                getattr(delta, "path", "—"),
+                getattr(delta, "left_value", "—"),
+                getattr(delta, "right_value", "—"),
+                getattr(delta, "delta", "—"),
+                " / ".join(str(value) for value in (getattr(delta, "unit", None), getattr(delta, "base", None)) if value not in (None, "")) or "—",
+            )
+            for column, value in enumerate(values):
+                self._archive_comparison.setItem(row_index, column, QTableWidgetItem(str(value)))
+        self._archive_comparison.setVisible(bool(deltas))
+        self._archive_comparison.resizeColumnsToContents()
 
     def selected_study_execution_refs(self) -> tuple[tuple[str, str], ...]:
         """Return selected live/archive execution identities in visible row order."""
