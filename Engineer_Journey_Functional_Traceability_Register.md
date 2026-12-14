@@ -24,8 +24,8 @@ No row is accepted solely because a widget, panel, symbol or screen is visible.
 | SLD-04 | Navigate equipment hierarchy and synchronize selection | Explorer, SelectionManager, SelectionProjectionCoordinator | Code present — unverified | Select from explorer and canvas; verify same Core identity |
 | SLD-05 | Resize and show/hide Tool Shelf, Explorer, Canvas and Inspector independently | SLDEditor four-region splitter | Deterministic splitter sizing regression CI-verified; interactive GUI unverified | Live pointer-drag, visibility combinations and canvas dominance across window sizes |
 | SLD-06 | Place equipment as an engineering draft | Tool/controller, DraftNetwork, Application command lifecycle | Code present — unverified | Drag/drop and click placement; verify draft identity and Core commit boundary |
-| SLD-07 | Rotate and scale symbols without moving electrical terminals incorrectly | SelectTool atomic group transforms, GraphicsView single-symbol rotation, SetSLDNodeTransformsCommand, terminal-anchor projection | Group rotation/scale and non-finite-input regressions CI-verified | Single-symbol GUI rotation, live terminal snapping, undo/redo and full visual acceptance |
-| SLD-08 | Connect using actual terminal/attachment identities | EndpointReference, topology commands, SLDController, WireTool exact-hit SnapSystem resolution | Fail-closed correction and identity regressions authored; CI pending | Execute terminal/attachment hit matrix, same-equipment rejection, B-B-B and live snapping for supported equipment families |
+| SLD-07 | Rotate and scale symbols without moving electrical terminals incorrectly | SelectTool atomic group transforms, GraphicsView single-symbol rotation, SetSLDNodeTransformsCommand, terminal-anchor projection | Single/group rotation, scale and terminal-anchor regressions CI-verified | Live keyboard/toolbar interaction, actual terminal snapping, undo/redo and full visual acceptance |
+| SLD-08 | Connect using actual terminal/attachment identities | EndpointReference, topology commands, SLDController, WireTool exact-hit SnapSystem resolution | WireTool exact-identity and fail-closed terminal regressions CI-verified | Execute terminal/attachment hit matrix, same-equipment rejection, B-B-B and live snapping for supported equipment families |
 | SLD-09 | Construct bus-breaker-bus and bus-bus arrangements | Electrical connection commands and topology validation | Open | GUI workflow plus Core topology assertions |
 | SLD-10 | Insert breaker/transformer/CT into first, middle and last route segments | ElectricalInsertionService, SLDService route split | Regression authored — unverified | Execute segment-boundary tests and inspect route geometry in GUI |
 | SLD-11 | Insert PT/CVT as shunt instrumentation | Insertion contracts and shunt command path | Code present — unverified | Verify primary shunt endpoints, secondary identity and retry/error feedback |
@@ -972,3 +972,16 @@ The corrected deterministic splitter sizing regression passed the CI relevant-re
 - This prevents a click on a non-electrical instrumentation terminal from silently acquiring a nearby breaker terminal or Bus attachment by proximity.
 - Added regression cases for terminal-block, terminal-point and unsupported terminal hits; they assert generic nearest snapping is never invoked. Added a positive equipment-terminal case asserting exact equipment/role/terminal identity and tolerance are passed to the exact resolver.
 - Code and tests are committed. CI is pending; no end-to-end Bus-Breaker-Bus or live GUI connection workflow is claimed.
+
+
+### SLD-07 / SLD-08 regression verification — 2026-12-14
+
+**Tested code head:** `a5cbfdf0468e9d3af4b3f77d4f77b779d8be38f9`.
+
+- GraphicsView committed-symbol clockwise/counter-clockwise rotation regressions passed. They verify Application-backed SLDController presentation updates, stable node position, immutable source presentation and transformed terminal-anchor coordinates.
+- Group rotation/scale tests passed, including endpoint anchor coordinates after the persisted symbol transform. Six NaN/infinity transform-input cases passed.
+- WireTool exact equipment-terminal resolver dispatch passed. Terminal-block, terminal-point and unsupported explicit terminal hits all failed closed without invoking generic nearest snapping.
+- Startup/source integrity, actual application startup, runtime smoke, targeted startup regressions, relevant regression tests, DraftNetwork-to-Core boundary and solver/provider contract passed.
+- Full suite: **86 failed, 2,092 passed, 32 skipped, 1 warning**. Exact failed-test identifier comparison with prior code head `98e2ce9bcbe63ed9bb31d53cdfff3c387813ef9d`: 86/86 identical; zero new failures. Six additional new UI regressions passed.
+
+**Disposition:** SLD-07 single/group transform command and terminal-anchor regressions = **CI-verified**. SLD-08 WireTool exact-identity/fail-closed regression = **CI-verified**. Live keyboard/toolbar use, live terminal snapping, B-B-B workflow, undo/redo and visual acceptance remain open. The full repository suite still reports the same 86 base-common failures; do not describe the full suite as passing.
