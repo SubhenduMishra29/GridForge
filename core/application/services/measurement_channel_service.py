@@ -22,10 +22,32 @@ from core.measurement.measurement_channel import (
     MeasurementPhase,
     MeasurementQuality,
     MeasurementSignalType,
+    MeasurementValidity,
 )
 from core.measurement.measurement_provisioning import MeasurementProvisioning
 from core.network.network import Network
 from core.network.voltage_instrument_measurement_association import VoltageInstrumentMeasurementAssociationResolver
+
+
+@dataclass(frozen=True, slots=True)
+class MeasurementFeedbackSnapshot:
+    """Detached view of one authenticated channel sample for feedback consumers."""
+
+    channel_id: str
+    project_id: str
+    activation_generation: int
+    producer_id: str
+    source_id: str
+    value: float | complex | None
+    timestamp: float | None
+    timestamp_domain: str | None
+    sample_sequence: int | None
+    quality: str
+    validity: str
+    available: bool
+    unit: str
+    signal_type: str
+    phase: str
 
 
 @dataclass(frozen=True, slots=True)
@@ -348,6 +370,59 @@ class MeasurementChannelService:
                     float(trusted_now),
                 )
             return None
+
+    def read_feedback_snapshot(self, channel_id: str) -> MeasurementFeedbackSnapshot:
+        """Capture authenticated sample provenance and trusted freshness for Control feedback.
+
+        The method exposes no mutable MeasurementChannel object. Unavailable,
+        stale or invalid samples carry no value so consumers cannot mistake a
+        retained last-good value for current equipment state.
+        """
+        with self._execution_lock:
+            if self._context is None or self._project_id is None or self._activation_generation < 1:
+                raise PermissionError("Control feedback requires an active project measurement registry.")
+            if self._clock is None or self._clock_domain is None or self._source_verifier is None:
+                raise PermissionError("Trusted measurement source verification and clock authority are not configured.")
+            channel = self.require(channel_id)
+            if not isinstance(channel.producer_id, str) or not channel.producer_id.strip():
+                raise PermissionError("Control feedback channel has no configured producer identity.")
+            if channel.timestamp is None or channel.timestamp_domain is None or channel.sample_sequence is None:
+                raise PermissionError("Control feedback channel has no authenticated sample provenance.")
+            if channel.stale_after is None:
+                raise PermissionError("Control feedback channel has no configured freshness ceiling.")
+            if channel.timestamp_domain != self._clock_domain:
+                raise PermissionError("Control feedback channel timestamp domain is not trusted by the Application.")
+            try:
+                trusted_now = self._clock()
+            except Exception as exc:
+                raise PermissionError("Trusted measurement clock is unavailable.") from exc
+            if isinstance(trusted_now, bool) or not isinstance(trusted_now, (int, float)) or not math.isfinite(trusted_now):
+                raise PermissionError("Trusted measurement clock returned an invalid timestamp.")
+            if channel.timestamp > trusted_now:
+                raise PermissionError("Control feedback sample is future-dated against the trusted clock.")
+            validity = channel.validity(current_time=float(trusted_now))
+            is_valid = validity is MeasurementValidity.VALID
+            value = channel.value if is_valid else None
+            source_id = str(getattr(channel, "source_id", "")).strip()
+            if not source_id:
+                raise PermissionError("Control feedback channel has no canonical engineering source identity.")
+            return MeasurementFeedbackSnapshot(
+                channel_id=channel.id,
+                project_id=self._project_id,
+                activation_generation=self._activation_generation,
+                producer_id=channel.producer_id,
+                source_id=source_id,
+                value=value,
+                timestamp=float(channel.timestamp),
+                timestamp_domain=channel.timestamp_domain,
+                sample_sequence=channel.sample_sequence,
+                quality=str(getattr(channel.quality, "value", channel.quality)),
+                validity=str(getattr(validity, "value", validity)),
+                available=bool(channel.available),
+                unit=str(channel.unit),
+                signal_type=str(getattr(channel.signal_type, "value", channel.signal_type)),
+                phase=str(getattr(channel.phase, "value", channel.phase)),
+            )
 
     def publish_unavailable(
         self,
