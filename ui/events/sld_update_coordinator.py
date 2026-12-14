@@ -39,6 +39,7 @@ from ui.canvas.draft_sld_projection import DraftSLDProjection
 
 CanvasRefresh = Callable[[], None]
 ProjectStateClear = Callable[[], None]
+DocumentInteractionClear = Callable[[], None]
 
 
 class SLDUpdateCoordinator:
@@ -68,6 +69,7 @@ class SLDUpdateCoordinator:
         canvas_refresh: CanvasRefresh,
         draft_projection: DraftSLDProjection | None = None,
         project_state_clear: ProjectStateClear | None = None,
+        document_interaction_clear: DocumentInteractionClear | None = None,
         documents_provider: Callable[[], Iterable[SLDDocument]] | None = None,
         active_document_provider: Callable[[], SLDDocument | None] | None = None,
     ) -> None:
@@ -90,6 +92,9 @@ class SLDUpdateCoordinator:
         if project_state_clear is not None and not callable(project_state_clear):
             raise TypeError("project_state_clear must be callable or None")
         self._project_state_clear = project_state_clear
+        if document_interaction_clear is not None and not callable(document_interaction_clear):
+            raise TypeError("document_interaction_clear must be callable or None")
+        self._document_interaction_clear = document_interaction_clear
         if draft_projection is not None and not isinstance(draft_projection, DraftSLDProjection):
             raise TypeError("draft_projection must be a DraftSLDProjection or None")
         self._draft_projection = draft_projection
@@ -144,6 +149,11 @@ class SLDUpdateCoordinator:
                 # projections from Application read models and repaint before
                 # exposing the replacement as the current canvas document.
                 self.bind_document(active)
+                # Selection and inspector targets are document-scoped transient
+                # state. Clear them on every active-document object transition,
+                # including same-ID replacement, before projecting the new model.
+                if self._document_interaction_clear is not None:
+                    self._document_interaction_clear()
                 self._synchronizer.synchronize_network(
                     active,
                     self._application.read_network(),
