@@ -17668,3 +17668,12 @@ Date: 2026-12-14
 - Measurement-domain sources must reference a MeasurementChannel present in the candidate package, use a signal name compatible with the persisted channel signal type, and satisfy the declared expected_type (DIGITAL -> bool; other measurement signal types -> float).
 - Unsupported source domains fail closed. Existing destination component/action/input and type checks remain in place.
 - No tests or CI were run, per implementation-first instruction.
+
+
+GridForge V2 — Serialize project transitions with Control execution
+Date: 2026-12-14
+- Wrapped the Application project-transition coordinator in the existing re-entrant _execution_lock.
+- Project open/new/close/discard activation and its revision/history cleanup now serialize against Application commands, Control cycles, and project save operations that use the same lock.
+- This prevents a Control cycle from resolving inputs on one project's Network and dispatching its resulting intents after another project has become active.
+- Kept lifecycle activation and rollback ownership in ProjectLifecycleService; no second runtime or history authority was introduced.
+- No tests or CI were run, per implementation-first instruction.
