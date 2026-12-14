@@ -17650,3 +17650,12 @@ SLD persistent-route projection refresh — 2026-12-14
 - After bind_document() succeeds, subsequent property reads no longer overwrite that binding with an independently changing or stale Application.presentation reference. ProjectLoaded and explicit workspace binding remain the synchronization boundaries; ProjectClosed still detaches the document.
 - Source commit: a8d4fecfa914deb97bd2f747edfda08e32321b30 (ui/events/sld_update_coordinator.py).
 - No tests, CI, workflows, Qt runtime or GUI checks were run, per the current instruction to defer testing.
+
+
+### Active document and active view lifecycle alignment — 2026-12-14
+
+- Added ViewManager.deactivate() so the workspace can represent the valid state where the active document has no registered view, rather than retaining an unrelated document's view.
+- ProjectWorkspaceLifecycle now synchronizes the active view after document activation, removal (including automatic fallback to another registered document), and replacement. If the selected document has no view, active_view_id is cleared.
+- This prevents the document registry and view registry from reporting different active documents after closing or switching SLD tabs.
+- Source commits: 87ce27cfdd335f332aa4a266dbea2f8485043b04 (ui/workspace/view_manager.py); bcc1b5225e67ae764c500084dbcfb779fc902b97 (ui/workspace/project_workspace.py).
+- No tests, CI, workflows, Qt runtime or GUI checks were run, per the current instruction to defer testing.
