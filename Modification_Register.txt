@@ -17964,3 +17964,35 @@ Boundary / remaining:
 
 Verification: static source fetch-back only. No tests, CI, imports or runtime
 execution. No issue closed.
+
+======================================================================
+GridForge V2 — Project-persisted Control feedback binding configuration
+Date: 2026-12-14
+Branch: integration/control-workbench-1696-current
+
+Implemented:
+- Added immutable ControlFeedbackBinding configuration with Control action ID,
+  MeasurementChannel ID, signal selector, explicit expected postcondition and
+  optional numeric tolerance.
+- Extended ControlConfiguration serialization/deserialization so existing
+  projects without feedback_bindings load as an empty binding collection.
+- Configuration validation enforces unique feedback binding per action and
+  requires every feedback binding to reference an existing Control action.
+- Application project activation, candidate validation and save-entry snapshot
+  now verify each configured feedback channel exists, is sourced from the
+  action's exact target equipment ID, and has producer identity, timestamp
+  domain and finite non-negative freshness policy.
+- Ordinary Control input signal mappings remain separate and are not reused
+  as physical feedback bindings.
+
+Boundary / remaining:
+- This records configuration only. It does not authenticate new samples,
+  evaluate expected postconditions, emit ACK/MISMATCH, or claim a provider
+  exists. Runtime feedback still requires trusted MeasurementChannel ingress
+  and an explicit evaluation path.
+- Feedback binding is an additive optional Control configuration field under
+  the current schema version; compatibility with upstream PR #1696 must be
+  reconciled before contribution.
+
+Verification: static source fetch-back only. No tests, CI, imports or runtime
+execution. No issue closed.
