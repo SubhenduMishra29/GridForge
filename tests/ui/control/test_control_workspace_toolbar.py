@@ -3,7 +3,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from core.application.bootstrap import create_application
-from core.application.commands.control_commands import AddControlComponent, MoveLadderElement
+from core.application.commands.control_commands import AddControlComponent, AddLadderRung, MoveLadderElement
 from core.application.events import ApplicationEvent
 from core.network.network import Network
 from ui.control.control_toolbar import ControlToolbar
@@ -349,6 +349,10 @@ def test_move_component_previews_and_commits_to_empty_rung_position(qapp, monkey
         )
     )
     assert added.success
+    rung_added = application.execute(
+        AddLadderRung(rung_id="move-preview-target-rung", order=1)
+    )
+    assert rung_added.success
     workspace.refresh()
 
     preview_types = []
@@ -370,11 +374,11 @@ def test_move_component_previews_and_commits_to_empty_rung_position(qapp, monkey
     assert workspace._interaction.place(source_x, source_y) is None
     assert workspace._interaction._move_source == "move-preview-source"
 
-    target_x = LadderGeometryPolicy.component_x(2) + 20.0
-    target_y = LadderGeometryPolicy.rung_y(0) + 20.0
+    target_x = LadderGeometryPolicy.component_x(0) + 20.0
+    target_y = LadderGeometryPolicy.rung_y(1) + 20.0
     workspace._interaction.preview(target_x, target_y)
     assert preview_types == ["normally_open_contact"]
-    assert preview_positions == [(0, 2)]
+    assert preview_positions == [(1, 0)]
 
     # A target outside every rung must not consume the selected move source.
     assert workspace._interaction.place(target_x, 1000.0) is None
@@ -386,8 +390,8 @@ def test_move_component_previews_and_commits_to_empty_rung_position(qapp, monkey
         item for item in application.read_control().components
         if item.component_id == "move-preview-source"
     )
-    assert component.rung_id == "move-preview-rung"
-    assert component.position == 2
+    assert component.rung_id == "move-preview-target-rung"
+    assert component.position == 0
     assert workspace._interaction._move_source is None
 
     workspace.dispose()
