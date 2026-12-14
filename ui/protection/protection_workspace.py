@@ -37,6 +37,7 @@ from .protection_engineering_panels import (
     ProtectionCoordinationStudyPanel,
 )
 from .protection_measurement_binding_editor import ProtectionMeasurementBindingEditor
+from .protection_workbench_status import ProtectionDiagnosticsPanel, ProtectionStatusPanel
 
 
 class ProtectionGraphicsNode(QGraphicsRectItem):
@@ -532,6 +533,14 @@ class ProtectionInspector(QGroupBox):
 
     def _on_selection_changed(self, _ids: Any) -> None:
         self.refresh()
+
+    @property
+    def editor_diagnostics(self) -> QWidget:
+        return self._diagnostics
+
+    @property
+    def editor_status(self) -> QWidget:
+        return self._status
 
     def bind_instrumentation_navigator(self, navigator: Any | None) -> None:
         """Bind the composition-root-owned cross-canvas navigation service."""
@@ -1109,6 +1118,10 @@ class ProtectionWorkspace(QWidget):
             parent=self,
         )
         self._inspector = ProtectionInspector(application=application, selection_manager=selection_manager, parent=self)
+        self._diagnostics = ProtectionDiagnosticsPanel(application=application, parent=self)
+        self._status = ProtectionStatusPanel(
+            application=application, selection_manager=selection_manager, parent=self
+        )
 
         # Engineer-facing navigation exposes the canonical function catalogue
         # alongside live relay objects; analysis remains a read-only projection.
@@ -1211,6 +1224,8 @@ class ProtectionWorkspace(QWidget):
         self._tcc_panel.refresh()
         self._analysis_coverage.refresh()
         self._coordination_study.refresh()
+        self._diagnostics.refresh()
+        self._status.refresh()
         self._toolbar.set_active(self._interaction.active_tool)
 
     def _on_application_event(self, event: Any) -> None:
