@@ -565,6 +565,49 @@ class ReportsWorkspaceView(QWidget):
                 chart.addSeries(series)
                 plotted_series.append(series)
                 max_index = max(max_index, start_index + len(records) - 1)
+            # Add phase-current magnitude traces only where the solver published
+            # explicit complex phase records. Do not synthesize missing phases.
+            phase_groups = (
+                ("Source", source_records, "source_contributions"),
+                ("Branch", branch_records, "branch_currents"),
+                ("Equipment", tuple(
+                    (getattr(record, "equipment_id", "unknown"), getattr(record, "magnitude", None))
+                    for record in (getattr(value, "equipment_currents", {}) or {}).values()
+                ), "equipment_currents"),
+            )
+            phase_points_added = False
+            for group_label, records, attribute in phase_groups:
+                source_mapping = getattr(value, attribute, {}) or {}
+                phase_names = sorted({
+                    str(phase)
+                    for record in source_mapping.values()
+                    for phase in (getattr(record, "phase_currents", {}) or {})
+                })
+                for phase_name in phase_names:
+                    points = []
+                    for index, record in enumerate(source_mapping.values(), start=1):
+                        phase_current = (getattr(record, "phase_currents", {}) or {}).get(phase_name)
+                        if phase_current is None:
+                            continue
+                        try:
+                            magnitude = abs(complex(phase_current))
+                        except (TypeError, ValueError, OverflowError):
+                            continue
+                        if not math.isfinite(magnitude):
+                            continue
+                        points.append((float(index), magnitude))
+                        finite_values.append(magnitude)
+                    if not points:
+                        continue
+                    series = QLineSeries()
+                    series.setName(f"{group_label} phase {phase_name}")
+                    for x_value, y_value in points:
+                        series.append(x_value, y_value)
+                    chart.addSeries(series)
+                    plotted_series.append(series)
+                    phase_points_added = True
+                    max_index = max(max_index, len(records))
+
             if not plotted_series:
                 self._result_details.clear()
                 self._result_details.addItem(
