@@ -15,6 +15,7 @@ from core.control.logic.contacts import NormallyOpenContact
 from core.control.logic.engine import LogicEngine
 from core.control.logic.ladder import LadderProgram
 from core.control.logic.coils import LogicCoil
+import pytest
 from core.control.configuration import ControlConfiguration
 
 
@@ -63,3 +64,73 @@ def test_control_connection_is_semantic_not_graphical():
 def test_application_commands_expose_the_expected_pipeline_types():
     assert AddLadderRung(rung_id="r1").command_type == "control.add_rung"
     assert ConnectControlSignals(source_component="a", source_output="OUT", target_component="b", target_input="IN").command_type == "control.connect_signals"
+
+def test_same_rung_component_move_uses_post_removal_order():
+    program = LadderProgram("test")
+    program.add_rung("r1")
+    for component_id in ("c1", "c2", "c3"):
+        program.add_component(LogicCoil(component_id), rung_id="r1")
+
+    program.move_component("c2", rung_id="r1", position=0)
+
+    assert tuple(item.component_id for item in program.rung("r1").elements) == (
+        "c2", "c1", "c3",
+    )
+    assert tuple(component.component_id for component in program.engine.components()) == (
+        "c1", "c2", "c3",
+    )
+
+
+def test_cross_rung_move_preserves_component_and_signal_connection_identity():
+    service = _service()
+    tx = Transaction()
+    service.add_component(
+        tx, component_id="contact-1",
+        component_type="normally_open_contact", rung_id="r1",
+    )
+    service.add_component(
+        tx, component_id="coil-1", component_type="coil", rung_id="r1",
+    )
+    service.program.add_rung("r2")
+    service.connect_signals(
+        tx, source_component="contact-1", source_output="OUT",
+        target_component="coil-1", target_input="IN",
+    )
+
+    result = service.move_element(
+        tx, component_id="contact-1", rung_id="r2", position=0,
+    )
+    snapshot = service.read()
+
+    assert result.success
+    moved = next(item for item in snapshot.components if item.component_id == "contact-1")
+    assert moved.rung_id == "r2"
+    assert moved.position == 0
+    assert tuple(
+        (item.source_component, item.source_output, item.target_component, item.target_input)
+        for item in snapshot.connections
+    ) == (("contact-1", "OUT", "coil-1", "IN"),)
+
+
+def test_move_rejects_unknown_component_and_stale_destination_without_mutation():
+    service = _service()
+    tx = Transaction()
+    service.add_component(
+        tx, component_id="contact-1",
+        component_type="normally_open_contact", rung_id="r1",
+    )
+    before = service.read()
+
+    with pytest.raises(ValueError, match="unknown or is not placed"):
+        service.move_element(
+            tx, component_id="missing", rung_id="r1", position=0,
+        )
+    with pytest.raises(ValueError, match="Unknown rung"):
+        service.move_element(
+            tx, component_id="contact-1", rung_id="missing-rung", position=0,
+        )
+
+    after = service.read()
+    assert after.rungs == before.rungs
+    assert after.components == before.components
+
