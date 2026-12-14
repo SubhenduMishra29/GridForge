@@ -42,6 +42,7 @@ from core.application.control_events import (
 CanvasRefresh = Callable[[], None]
 HistoryRefresh = Callable[[], None]
 StateRefresh = Callable[[], None]
+ProjectReset = Callable[[], None]
 
 _CONTROL_EVENTS = (
     ControlComponentCreated,
@@ -78,6 +79,7 @@ class ControlUpdateCoordinator:
         canvas_refresh: CanvasRefresh,
         history_refresh: HistoryRefresh | None = None,
         state_refresh: StateRefresh | None = None,
+        project_reset: ProjectReset | None = None,
     ) -> None:
         if not isinstance(application, Application):
             raise TypeError("application must be an Application")
@@ -89,12 +91,15 @@ class ControlUpdateCoordinator:
             raise TypeError("history_refresh must be callable or None")
         if state_refresh is not None and not callable(state_refresh):
             raise TypeError("state_refresh must be callable or None")
+        if project_reset is not None and not callable(project_reset):
+            raise TypeError("project_reset must be callable or None")
 
         self._application = application
         self._canvas = canvas
         self._canvas_refresh = canvas_refresh
         self._history_refresh = history_refresh or (lambda: None)
         self._state_refresh = state_refresh or (lambda: None)
+        self._project_reset = project_reset or (lambda: None)
 
     def refresh(self, event: ApplicationEvent) -> None:
         """Refresh project history for every event and Control projection when relevant."""
@@ -102,6 +107,8 @@ class ControlUpdateCoordinator:
             raise TypeError("event must be an ApplicationEvent")
         self._history_refresh()
         self._state_refresh()
+        if isinstance(event, (ProjectLoaded, ProjectClosed)):
+            self._project_reset()
         if not isinstance(event, _CONTROL_EVENTS):
             return
 
@@ -147,7 +154,8 @@ class ControlUpdateCoordinator:
         self._canvas_refresh = lambda: None
         self._history_refresh = lambda: None
         self._state_refresh = lambda: None
+        self._project_reset = lambda: None
         self._canvas = None
 
 
-__all__ = ["ControlUpdateCoordinator", "CanvasRefresh", "HistoryRefresh", "StateRefresh"]
+__all__ = ["ControlUpdateCoordinator", "CanvasRefresh", "HistoryRefresh", "StateRefresh", "ProjectReset"]
