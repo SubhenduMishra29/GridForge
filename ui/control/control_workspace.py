@@ -193,7 +193,8 @@ class ControlWorkspace(QWidget):
     def _reset_project_presentation(self) -> None:
         """Drop project-owned transient UI state before binding a new project."""
         self._interaction.clear_project_state()
-        self._selection_manager.clear()
+        self._selection_manager.clear(domain="control.component")
+        self._selection_manager.clear(domain="control.connection")
         self._inspector.reset_project_context()
 
     def _reset_execution_presentation(self) -> None:
