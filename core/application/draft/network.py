@@ -1015,6 +1015,23 @@ class DraftNetwork:
         revision: int = 0,
         snapshot_id: str | None = None,
     ) -> "DraftNetwork":
+        if not isinstance(data, Mapping):
+            raise TypeError("DraftNetwork snapshot must be a mapping.")
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ValueError("DraftNetwork restore requires a non-empty project_id.")
+        for collection_name in ("equipment", "connections"):
+            collection = data.get(collection_name, ())
+            if not isinstance(collection, (tuple, list)):
+                raise ValueError(
+                    f"DraftNetwork snapshot {collection_name} must be a sequence."
+                )
+            if any(not isinstance(item, Mapping) for item in collection):
+                raise ValueError(
+                    f"DraftNetwork snapshot {collection_name} entries must be mappings."
+                )
+        validation_state = data.get("validation_state", {})
+        if not isinstance(validation_state, Mapping):
+            raise ValueError("DraftNetwork snapshot validation_state must be a mapping.")
         if isinstance(revision, bool) or not isinstance(revision, int) or revision < 0:
             raise ValueError("DraftNetwork revision must be a non-negative integer.")
         if snapshot_id is not None and (not isinstance(snapshot_id, str) or not snapshot_id.strip()):
@@ -1036,7 +1053,7 @@ class DraftNetwork:
         draft = cls(project_id, activation_generation)
         for item in data.get("equipment", ()): draft.add_equipment(DraftEquipment.from_dict(item))
         for item in data.get("connections", ()): draft.add_connection(DraftConnection.from_dict(item))
-        draft.validation_state = dict(data.get("validation_state", {}))
+        draft.validation_state = dict(validation_state)
         draft._revision = revision
         draft._snapshot_id = snapshot_id.strip() if snapshot_id is not None else uuid4().hex
         return draft
