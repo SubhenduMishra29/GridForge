@@ -27,9 +27,10 @@ class Controller(QObject):
     state_changed = Signal()
     project_changed = Signal(object)
     reset_requested = Signal()
+    status_message_reported = Signal(str)
 
     _SIGNAL_NAMES = frozenset(
-        {"tool_changed", "state_changed", "project_changed", "reset_requested"}
+        {"tool_changed", "state_changed", "project_changed", "reset_requested", "status_message_reported"}
     )
 
     def __init__(
@@ -118,9 +119,13 @@ class Controller(QObject):
     def show_status_message(self, message: str) -> None:
         """Route transient tool feedback to the canonical status presentation."""
         self._ensure_active()
+        if not isinstance(message, str) or not message.strip():
+            return
+        normalized = message.strip()
+        self.status_message_reported.emit(normalized)
         plugin = self._status_plugin
         if plugin is not None:
-            plugin.set_message(message)
+            plugin.set_message(normalized)
 
     def _on_tool_manager_changed(self, tool_id: str | None, previous_tool_id: str | None) -> None:
         """Receive authoritative tool lifecycle changes from ToolManager."""
