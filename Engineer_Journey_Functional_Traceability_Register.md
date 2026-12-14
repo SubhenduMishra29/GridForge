@@ -1101,3 +1101,7 @@ These results verify service/read-model/command/persistence regression behavior.
 - This is an Inspector entry point into the existing SelectTool reconnect workflow; it does not bypass endpoint snapping, DraftNetwork validation, project/document generation fencing or the Application reconnect command.
 - The existing reconnect implementation preserves the opposite endpoint and route and refreshes the SLD presentation after commit.
 - Fetch-back only. No tests, imports, CI, workflows, Qt runtime or GUI checks were run, per instruction.
+
+## SLD-17 — Inspector-to-canvas draft-wire selection — 2026-12-14
+
+The terminal Inspector reconnect action now activates the canonical Select Tool, resolves the exact draft Simple Wire by its DraftNetwork connection identity in the active SLD scene, constructs the reconnect hit from the connection item's own route geometry, selects it in the connection domain, and centers the active SLD view on it. The existing R → S/T → endpoint snap/commit flow remains authoritative. The action fails closed when the wire is absent, stale, not a Simple Wire, or on a locked layer. No Core equipment/topology mutation is performed by selection.
