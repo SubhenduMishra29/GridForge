@@ -343,6 +343,11 @@ def _result_lines(result: Any) -> tuple[str, ...]:
     return tuple(lines)
 
 
+def study_result_detail_lines(result: Any) -> tuple[str, ...]:
+    """Return the bounded, read-only engineering summary used by Study views."""
+    return _result_lines(result)
+
+
 class StudyProjection:
     """Project Application-owned study lifecycle and results into the Study Cases UI."""
 
