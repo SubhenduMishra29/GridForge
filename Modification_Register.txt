@@ -15918,3 +15918,39 @@ Verification boundary:
 - No tests, imports, CI/workflows, application startup, Qt runtime or GUI
   acceptance checks were run, per user instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Protection measurement-binding inventory and validity view
+Date: 2026-12-14
+Branch: feat/protection-workbench-diagnostics-status-1713
+
+Corrections:
+- Reworked the persisted measurement-binding inventory into a structured,
+  multi-line engineering record showing binding identity, protection
+  element, RelayInput, measurement type/result quantity, physical instrument,
+  explicit ratio, measurement channel, phase/sequence, electrical side and
+  canonical source endpoint.
+- Each persisted binding is projected against the active project's
+  Application read models and classified as CONSISTENT, REVIEW or INVALID.
+- Validation checks the configured protection element and RelayInput/channel
+  association, channel source identity, measurement type and phase, physical
+  instrument presence/family, source equipment presence and endpoint identity.
+- Explicit instrument ratios are compared with the authoritative model ratio
+  only when that ratio is exposed. Missing or non-numeric model ratios produce
+  REVIEW; no ratio is inferred or silently substituted.
+- Supports CT identity classification for inventory review while keeping the
+  existing PT/CVT-only authoring choices unchanged.
+- Retained Application command execution and all existing explicit authoring
+  guards, including project activation scope, instrument/channel association,
+  phase and positive explicit ratio.
+
+Files:
+- ui/protection/protection_measurement_binding_editor.py
+- Modification_Register.txt
+
+Verification boundary:
+- Changed source fetched back and reviewed.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per user instruction.
+======================================================================
