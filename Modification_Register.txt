@@ -17835,3 +17835,11 @@ Date: 2026-12-14
 - Cycle exceptions now display their type/message and any structured diagnostics exposed by the exception, while the status bar retains the concise cycle summary.
 - The report is presentation-only and holds no project configuration, revision, command-history, or persistence state. It is cleared by the existing runtime-presentation reset on project activation/close and ControlProgramChanged (including undo/redo event replay).
 - No tests or CI were run, per implementation-first instruction.
+
+
+GridForge V2 — Clear Control runtime report before replacement projection
+Date: 2026-12-14
+- Corrected ControlUpdateCoordinator event ordering so the runtime-presentation reset runs immediately for ProjectLoaded, ProjectClosed, and ControlProgramChanged, before attempting to read/project the replacement Control model.
+- This closes the no-Control-model activation path: if read_control() raises RuntimeError for the newly active project, the canvas is cleared and the prior project's execution report has already been invalidated.
+- Runtime reset remains presentation-only; no Core runtime, project configuration, revision, command history, or persistence state is mutated.
+- No tests or CI were run, per implementation-first instruction.
