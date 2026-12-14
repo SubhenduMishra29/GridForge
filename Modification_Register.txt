@@ -17297,3 +17297,13 @@ SLD persistent-route projection refresh — 2026-12-14
 - Core endpoint membership remains independently checked against the active Network; the pair check intentionally omits Network resolution because newly drafted equipment does not exist in Core until the transaction executes.
 - Source commit: ad10ebf9d352ab278b8a4dd61c561a7345dc798b (`core/application/draft/network.py`).
 - Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+
+### Draft wire commit binds endpoint declarations to canonical terminal inventories — 2026-12-14
+
+- Strengthened `CommitNetworkHandler._validate_connection_terminal_compatibility()` so every terminal endpoint must resolve to a trusted contract whose declared `equipment_type` matches the endpoint's canonical equipment type.
+- Requires the endpoint role to exist in the contract's explicit `terminal_contract` inventory as well as its detailed `terminal_requirements`; malformed requirement collections/records now produce an identity-bearing validation diagnostic instead of an attribute/type failure.
+- These checks execute in the existing preflight validation pass, before Core equipment or connection commands are prepared or any Core mutation occurs.
+- Source commit: de8acb53dfcd5606dc069bd49c6d9421d9f57d7a (`core/application/draft/handlers.py`).
+- Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
