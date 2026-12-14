@@ -18048,3 +18048,41 @@ Correction:
   tolerance is retained in feedback metadata. This prevents a within-tolerance
   numeric readback from being rejected by the evidence DTO.
 - Static source fetch-back only; no tests, CI, imports or runtime execution.
+
+
+======================================================================
+
+GridForge V2 — Shared discipline-aware workbench selection
+Date: 2026-12-14
+Target: PR #1696 — SLD / Control shared project integration
+
+Correction:
+- Added SelectionManager.selection_state_changed carrying a detached
+  domain-to-identities snapshot while preserving the existing flattened
+  selection_changed signal for compatibility.
+- Selection change notifications now detect ownership changes even when
+  the flattened identity tuple is unchanged. Toggle, select, deselect,
+  clear and restore publish the domain-aware state consistently.
+- Control component and connection identities now occupy explicit
+  control.component and control.connection domains rather than colliding
+  with generic or SLD selection identities.
+- ControlWorkspace observes the domain-aware signal and projects only
+  Control-owned selections. Cross-discipline selections clear Control's
+  transient presentation without rewriting the canonical selection.
+- Canonical selection observation is projection-only; it does not feed
+  selection changes back into the shared authority.
+
+Architecture:
+- One SelectionManager remains the transient UI selection authority for
+  the workbench. SLD and Control retain discipline-specific graphics and
+  interaction behavior; their identity namespaces remain distinguishable.
+- This change does not create new engineering state or duplicate project
+  lifecycle/read-model authority.
+
+Verification:
+- Static source inspection and GitHub fetch-back only.
+- No tests, imports, CI, runtime/Qt GUI or project lifecycle experiments
+  were run, per instruction.
+- Shared workbench composition-root identity and navigator injection still
+  require follow-up audit; this correction alone does not prove complete
+  SLD/Control integration.
