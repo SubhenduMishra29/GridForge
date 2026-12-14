@@ -17708,3 +17708,12 @@ SLD persistent-route projection refresh — 2026-12-14
 - This covers same-ID replacement, where identity-based workspace tracking alone would otherwise leave the new SLD model with stale or missing committed projections. Existing documents are unaffected when the object identity is unchanged.
 - Source commit: a4fce8d00cf7263de58e0f4fb5d7f3eefb32a311 (ui/events/sld_update_coordinator.py).
 - No tests, CI, workflows, Qt runtime or GUI checks run, per the current instruction to defer testing.
+
+
+### Preserve explicit dirty-document state across workspace rollback — 2026-12-14
+
+- Extended the private workspace transition snapshot to capture DocumentManager.dirty_document_ids.
+- Rollback now restores those explicit dirty markers after re-registering the original document objects. This preserves dirty state established through DocumentManager.mark_dirty(), even when it is not reflected by a document's modified property.
+- The restoration step is independently guarded and participates in the existing aggregated rollback-failure reporting.
+- Source commit: 8b3db7091ce7e86780fc9e0e715e6ec95fed2d90 (ui/workspace/project_workspace.py).
+- No tests, CI, workflows, Qt runtime or GUI checks run, per the current instruction to defer testing.
