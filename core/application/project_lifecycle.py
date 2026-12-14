@@ -23,6 +23,27 @@ from .project_presentation import ProjectPresentationCollection
 
 ProjectLoader = Callable[[Path], LoadedProject]
 ProjectSaver = Callable[..., None]
+
+
+def _snapshot_value(value: Any) -> Any:
+    """Return a stable value representation for detached persistence snapshots."""
+    to_dict = getattr(value, "to_dict", None)
+    if callable(to_dict):
+        return _snapshot_value(to_dict())
+    if isinstance(value, Mapping):
+        return tuple(
+            sorted(
+                ((str(key), _snapshot_value(item)) for key, item in value.items()),
+                key=lambda pair: pair[0],
+            )
+        )
+    if isinstance(value, (tuple, list)):
+        return tuple(_snapshot_value(item) for item in value)
+    if isinstance(value, (set, frozenset)):
+        return frozenset(_snapshot_value(item) for item in value)
+    return value
+
+
 ProtectionSnapshotProvider = Callable[[str, int], ProtectionProjectConfigurationSnapshot]
 NetworkFactory = Callable[[], Any]
 NetworkActivator = Callable[[Any], Callable[[], None] | None]
@@ -115,6 +136,7 @@ class ProjectLifecycleService:
         self._presentation_collection_activator = presentation_collection_activator
         self._presentation_collection_snapshot_provider = presentation_collection_snapshot_provider
         self._protection_snapshot_provider = protection_snapshot_provider
+        self._control_snapshot_provider: Callable[[str, int], Any] | None = None
         self._protection_saved_snapshot: ProtectionProjectConfigurationSnapshot | None = None
         self._post_network_activator: Callable[[ProjectContext | None, LoadedProject | None, Any, int], Callable[[], None] | None] | None = None
         self._post_network_activation_mode = POST_NETWORK_ACTIVATION_READ_ONLY_AUDIT
@@ -203,6 +225,12 @@ class ProjectLifecycleService:
         self._presentation_collection_deserializer = snapshot.collection_deserializer
         self._presentation_collection_activator = snapshot.collection_activator
         self._presentation_collection_snapshot_provider = snapshot.collection_snapshot_provider
+
+    def configure_control_snapshot_provider(self, provider: Callable[[str, int], Any]) -> None:
+        """Configure the detached Control aggregate snapshot captured at save entry."""
+        if not callable(provider):
+            raise TypeError("control snapshot provider must be callable.")
+        self._control_snapshot_provider = provider
 
     def configure_protection_snapshot_provider(self, provider: ProtectionSnapshotProvider) -> None:
         """Configure the Application-owned immutable Protection save boundary."""
@@ -416,6 +444,10 @@ class ProjectLifecycleService:
             protection_snapshot = self._protection_snapshot_provider(context.project_id, starting_generation)
             self._validate_protection_snapshot(protection_snapshot, context.project_id, starting_generation)
 
+        control_snapshot = None
+        if self._control_snapshot_provider is not None:
+            control_snapshot = self._control_snapshot_provider(context.project_id, starting_generation)
+
         # The saver receives detached payloads so it cannot mutate the captured
         # serialized baseline through a shared nested mapping. The network and
         # activation identity are separately guarded below.
@@ -426,10 +458,12 @@ class ProjectLifecycleService:
             target,
             deepcopy(collection_data),
         )
+        saver_snapshot_arguments = {}
         if self._protection_snapshot_provider is not None:
-            self._saver(*saver_arguments, protection_snapshot)
-        else:
-            self._saver(*saver_arguments)
+            saver_snapshot_arguments["protection_snapshot"] = protection_snapshot
+        if self._control_snapshot_provider is not None:
+            saver_snapshot_arguments["control_snapshot"] = control_snapshot
+        self._saver(*saver_arguments, **saver_snapshot_arguments)
         # A saver/serializer may call back into Application and activate another
         # project synchronously. Never let this save clean documents or rewrite
         # the path on that newly activated project.
@@ -443,6 +477,22 @@ class ProjectLifecycleService:
                 "Project activation changed during save; the saved snapshot was not "
                 "applied to the active project's baseline."
             )
+        if self._control_snapshot_provider is not None:
+            try:
+                current_control_snapshot = self._control_snapshot_provider(
+                    context.project_id, starting_generation
+                )
+            except Exception as error:
+                raise RuntimeError(
+                    "Control configuration or signal mapping could not be revalidated after save; "
+                    "the persisted project baseline was not advanced."
+                ) from error
+            if _snapshot_value(current_control_snapshot) != _snapshot_value(control_snapshot):
+                raise RuntimeError(
+                    "Control configuration or signal mapping changed during save; "
+                    "the persisted project baseline was not advanced."
+                )
+
         if self._protection_snapshot_provider is not None:
             comparison_succeeded = False
             try:
