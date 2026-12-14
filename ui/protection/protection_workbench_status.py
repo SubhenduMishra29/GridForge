@@ -20,17 +20,7 @@ class ProtectionDiagnosticsPanel(QGroupBox):
         self._summary.setWordWrap(True)
         layout = QVBoxLayout(self)
         layout.addWidget(self._summary)
-        self._selection_manager.selection_changed.connect(self._on_selection_changed)
         self.refresh()
-
-    def _on_selection_changed(self, _selected: Any) -> None:
-        self.refresh()
-
-    def dispose(self) -> None:
-        try:
-            self._selection_manager.selection_changed.disconnect(self._on_selection_changed)
-        except (RuntimeError, TypeError):
-            pass
 
     def refresh(self) -> None:
         try:
