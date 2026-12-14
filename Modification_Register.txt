@@ -17780,3 +17780,12 @@ Date: 2026-12-14
 - Audited direct Control activation and mapping setter call sites. They are confined to project composition, activation, close, and rollback paths; the public mapping setter documents itself as reserved for those boundaries. UI authoring is explicitly directed through SetControlSignalMappingCommand.
 - No missing persistent Control mutation route was found in the audited composition. No additional revision mechanism or code change was warranted; adding one would duplicate the existing Application authority.
 - No tests or CI were run, per implementation-first instruction.
+
+
+GridForge V2 — Control project-package round-trip contract audit
+Date: 2026-12-14
+- Confirmed ProjectPersistenceService writes the captured ControlConfiguration under the canonical "control" project field and ControlSignalMapping under "control_signal_mapping"; no Control-specific sidecar or alternate package path exists.
+- Confirmed load reconstructs ControlConfiguration with ControlConfiguration.from_dict(), supplies an empty project-scoped configuration for older packages without the field, validates project identity and aggregate integrity, and reconstructs the optional mapping with ControlSignalMapping.from_dict().
+- Confirmed LoadedProject carries both typed values into the existing transactional project activation path, where the Control service, engine, cycle, and mapping are rebound to the candidate project and rollback restores outgoing state.
+- Confirmed the save path validates the detached configuration and the mapping type before canonical package serialization; mapping endpoint validation is performed at the Application snapshot boundary against the active Control graph.
+- No additional persistence format or migration change was required by this audit. No tests or CI were run, per implementation-first instruction.
