@@ -17242,3 +17242,13 @@ SLD persistent-route projection refresh — 2026-12-14
 - Kept unsupported/ambiguous terminal handling strict; no nearest-object fallback was added for explicit terminal hits.
 - Source commit: `7d7f8c25b2089a7f9c8c1a24d42e860942c4cd59` (`ui/tools/select_tool.py`).
 - Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+### Fence draft-wire reconnect to captured project and document — 2026-12-14
+
+- Captured project ID, activation generation and SLD document ID when reconnect mode is armed from the selected draft wire.
+- Before dispatching the reconnect command, compare the active snapshot and presentation document against that captured identity.
+- If the project activation or SLD document changes during reconnect interaction, cancel the stale operation, clear its preview and selected hit, and require the engineer to select the wire in the current document.
+- Clear the captured fence on tool activation/deactivation, Escape cancellation and successful reconnect.
+- Source commit: `0a25ff74ebf09168c5d0143c2a6b369dd9f4cc8f` (`ui/tools/select_tool.py`).
+- Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
