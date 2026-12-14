@@ -1054,5 +1054,14 @@ These results verify service/read-model/command/persistence regression behavior.
 - ElectricalInsertionTool now reports failed insertion, blocked persistence/commit preflight, and unsuccessful command results against the original connection_id.
 - MessagesPanelWidget retains targeted diagnostics across normal panel refreshes. Selecting a diagnostic row applies SelectionManager.select_single(identity, domain="connection") and invokes the existing canonical SLD diagnostic locator to center/focus the matching presentation item.
 - Composition root binds the Messages panel to the existing SelectionManager and diagnostic locator. No second selection manager or Core-side UI dependency was introduced.
-- Scope remains partial: WireTool topology/preflight failures, terminal-level diagnostics, stale-document activation checks and complete failure-path coverage are not yet wired to identity-bearing rows.
+- Scope remains partial: WireTool topology/preflight and command rejection feedback now carries the snapped target node identity into the same diagnostic navigation path. Terminal-level diagnostics, stale-document activation checks and complete failure-path coverage remain open.
+- Source and traceability update only. No tests, imports, CI, workflows, Qt runtime or GUI checks were run, per instruction.
+
+
+### SLD-17 — Simple Wire rejection diagnostics — 2026-12-14
+
+- WireTool now routes same-equipment terminal rejection, draft preflight rejection, obstacle-aware route failure, Application exceptions and unsuccessful connection-command results through Controller.show_targeted_diagnostic() when the snapped target exposes a stable object_id or draft_id.
+- Targeted rows use the existing node selection domain and MessagesPanelWidget navigation path; the diagnostic selects and focuses the snapped equipment presentation rather than creating a new selection mechanism.
+- When no stable snapped identity exists, feedback safely falls back to the existing persistent status-message path. Mouse-move preview feedback is not emitted as persistent diagnostics, avoiding per-frame diagnostic spam.
+- This does not claim terminal-marker selection or a connection identity for a rejected, uncreated wire. Terminal-level targeting, stale-document activation handling and remaining failure-path coverage remain open.
 - Source and traceability update only. No tests, imports, CI, workflows, Qt runtime or GUI checks were run, per instruction.
