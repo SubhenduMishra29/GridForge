@@ -15885,3 +15885,36 @@ Verification boundary:
 - No tests, imports, CI/workflows, application startup, Qt runtime or GUI
   acceptance checks were run, per user instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Protection Explorer commissioning and decision projection
+Date: 2026-12-14
+Branch: feat/protection-workbench-diagnostics-status-1713
+
+Corrections:
+- Replaced the flat relay/function-type row with a concise engineering
+  summary per canonical relay identity.
+- Relay rows now show configured function count, ANSI/function code and
+  element identity, plus a state derived from the current Application
+  configuration and decision projections.
+- Unconfigured relays are explicitly marked NOT COMMISSIONED; configured
+  elements distinguish not evaluated, invalid, blocked and trip-request
+  states where those states are present in the authoritative projection.
+- Configured relays are grouped ahead of unconfigured relays, then sorted by
+  relay name for predictable navigation.
+- Preserved canonical relay object IDs in item data and SelectionManager
+  synchronization; selection is restored after refresh and cleared when the
+  canonical selection is cleared.
+- Added refresh/disposal guards to avoid emitting selection changes while the
+  Explorer is rebuilding its rows.
+
+Files:
+- ui/protection/protection_workspace.py
+- Modification_Register.txt
+
+Verification boundary:
+- Changed source fetched back and reviewed.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per user instruction.
+======================================================================
