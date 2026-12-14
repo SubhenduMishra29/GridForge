@@ -1129,3 +1129,11 @@ Keyboard `R` activation and the Terminal Inspector reconnect action now share `S
 ## SLD-17 — reconnect commit read-back and refresh recovery — 2026-12-14
 
 After `ReconnectDraftConnectionCommand` reports success, SelectTool now reads the active DraftNetwork snapshot back and verifies the exact resulting source/target endpoint pair before attempting SLD presentation refresh. The opposite endpoint is checked for preservation. A failed presentation refresh is retried once because it is a read/projection operation; if both attempts fail, the status explicitly states that the reconnect is committed and verified and instructs the engineer not to repeat the mutation. If post-acceptance read-back fails or disagrees, the UI reports commit confirmation failure—not command rejection—and clears the reconnect session to prevent duplicate submission. No tests, imports, CI, workflows or GUI checks were run per instruction.
+
+
+### SLD rendering diagnostics — canonical target navigation — 2026-12-14
+
+- Rendering failures that identify a canonical SLD connection or equipment identity now enter the existing targeted-diagnostic path instead of appearing only as unlinked Messages rows.
+- Connection failures target the connection identity; equipment/draft-symbol failures target the equipment/draft identity. Failures without a stable target remain ordinary Messages entries; no synthetic identity is created.
+- The existing Messages navigation path resolves the target against the active scene before changing selection, then centers the viewport and refreshes the Application-backed Inspector through the canonical selection projection.
+- Verification boundary: source change committed and fetched back only. No tests, imports, Qt runtime or live GUI checks were run. Target resolution and Inspector refresh remain unverified interactively.
