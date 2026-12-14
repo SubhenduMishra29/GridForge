@@ -60,16 +60,26 @@ class ControlEngine:
     Control runtime binding.
     """
 
-    def __init__(self, logic_engine: LogicEngine | None = None, configuration: ControlConfiguration | None = None) -> None:
+    def __init__(
+        self,
+        logic_engine: LogicEngine | None = None,
+        configuration: ControlConfiguration | None = None,
+        *,
+        activation_generation: int | None = None,
+    ) -> None:
         if logic_engine is not None and not isinstance(logic_engine, LogicEngine):
             raise TypeError("logic_engine must be a LogicEngine or None.")
+        if activation_generation is not None and int(activation_generation) < 1:
+            raise ValueError("activation_generation must be positive when provided.")
+        if activation_generation is not None and configuration is None:
+            raise ValueError("activation_generation requires an active Control configuration.")
         self._logic_engine = logic_engine
         self._bindings: tuple[ControlActionBinding, ...] = ()
         self._interlocks: dict[str, ControlInterlock] = {}
         self._configuration = None
         self._activation_generation = 0
         if configuration is not None:
-            self.configure(configuration)
+            self.configure(configuration, activation_generation=activation_generation)
 
     @property
     def configuration(self) -> ControlConfiguration | None:
