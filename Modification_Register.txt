@@ -17076,3 +17076,12 @@ Tested code head `a5cbfdf0468e9d3af4b3f77d4f77b779d8be38f9`:
 - Full suite: **86 failed, 2,092 passed, 32 skipped, 1 warning**.
 - Exact failure-ID comparison with code head `98e2ce9bcbe63ed9bb31d53cdfff3c387813ef9d`: 86/86 identical, no new failures; six additional UI regressions passed.
 - SLD-07 and the WireTool portion of SLD-08 are CI-verified at the regression level. Live GUI, B-B-B, end-to-end topology, undo/redo and save/reopen remain open.
+
+
+### Bus-Breaker-Bus Core topology regression — 2026-12-14
+
+- Added a parameterized Core Network test for Bus A — Simple Wire — Breaker FROM/TO — Simple Wire — Bus B.
+- Closed Breaker case must produce bidirectional Bus adjacency; open Breaker case must retain both endpoint connections without creating conductive Bus adjacency.
+- Uses canonical `EndpointReference`, `TopologyEndpointReference`, `SimpleWireConnection`, Network connectivity validation and `Network.rebuild_topology()`.
+- Existing Bus-Bus shared-attachment tests remain unchanged. This is Core topology regression coverage, not a full UI wire-authoring/preview/snapping/rollback acceptance.
+- Test commit `d4acfbffe4cc722fafba48f6a2add756df4883ae`; CI pending.
