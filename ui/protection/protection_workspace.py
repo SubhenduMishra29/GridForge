@@ -889,7 +889,7 @@ class ProtectionInspector(QGroupBox):
     def _dependency_integrity_lines(
         self, configurations: tuple[Any, ...]
     ) -> list[str]:
-        """Render Application-owned Protection dependency evidence without revalidation."""
+        """Render dependency integrity and reverse-consumer impact without mutation."""
         if not configurations:
             return []
         reader = getattr(self._application, "read_protection_dependency_registry", None)
@@ -912,6 +912,7 @@ class ProtectionInspector(QGroupBox):
             f"  Activation Generation: {registry.activation_generation}",
             f"  Registry: {'COMPLETE' if registry.complete else 'INCOMPLETE'}",
         ]
+        impact_keys: set[tuple[str, str]] = set()
         for configuration in configurations:
             element_id = str(configuration.element_id)
             lines.append(f"  Element {element_id} / ANSI {configuration.function_code}")
@@ -926,9 +927,9 @@ class ProtectionInspector(QGroupBox):
             if descriptor.dependencies:
                 lines.append(f"    Dependencies ({len(descriptor.dependencies)}):")
                 for dependency in descriptor.dependencies:
-                    consumers = registry.consumers_for(
-                        dependency.kind, dependency.identity
-                    )
+                    key = (dependency.kind, dependency.identity)
+                    impact_keys.add(key)
+                    consumers = registry.consumers_for(*key)
                     consumer_text = ", ".join(consumers) if consumers else "none"
                     lines.append(
                         f"      {dependency.kind}: {dependency.identity} "
@@ -939,12 +940,29 @@ class ProtectionInspector(QGroupBox):
             if descriptor.diagnostics:
                 lines.append("    Dependency Diagnostics:")
                 lines.extend(f"      - {item}" for item in descriptor.diagnostics)
+
+        lines.append("Dependency Consumer Impact (current registry)")
+        if not impact_keys:
+            lines.append("  No dependency identities are available for impact projection.")
+        for kind, identity in sorted(impact_keys):
+            consumers = registry.consumers_for(kind, identity)
+            lines.append(f"  {kind}: {identity} — {len(consumers)} consumer(s)")
+            if not consumers:
+                lines.append("    No Protection consumers recorded.")
+                continue
+            for consumer_id in consumers:
+                consumer = registry.descriptor_for(consumer_id)
+                lines.append(
+                    f"    {consumer_id} / ANSI {consumer.function_code} — "
+                    f"{'COMPLETE' if consumer.complete else 'INCOMPLETE'}"
+                )
         if registry.diagnostics:
             lines.append("  Registry Diagnostics:")
             lines.extend(f"    - {item}" for item in registry.diagnostics)
         lines.append(
-            "  Scope: configuration/topology dependency integrity only; "
-            "not live-sample freshness or trip-dispatch readiness."
+            "  Impact scope: current reverse-consumer relationships only. "
+            "This is not change detection, automatic revalidation, live-sample "
+            "freshness or trip-dispatch readiness."
         )
         return lines
 
