@@ -237,6 +237,18 @@ class DraftSLDProjection:
     def refresh(self, event: Any) -> None:
         if self._disposed or not isinstance(event, self.event_types):
             return
+        if isinstance(event, ProjectClosed):
+            # A closed project invalidates every document-keyed projection;
+            # retaining these snapshots would expose stale topology if a later
+            # project reuses a document identity.
+            self.clear()
+            return
+        if isinstance(event, ProjectLoaded):
+            # ProjectLoaded establishes a new document ownership boundary.
+            # Rebuild from Application state rather than reusing prior caches.
+            self.clear()
+            self.project()
+            return
         if isinstance(event, DraftChanged):
             document_id = event.payload.get("document_id")
             if isinstance(document_id, str) and document_id.strip():
