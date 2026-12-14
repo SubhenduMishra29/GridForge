@@ -17252,3 +17252,12 @@ SLD persistent-route projection refresh — 2026-12-14
 - Clear the captured fence on tool activation/deactivation, Escape cancellation and successful reconnect.
 - Source commit: `0a25ff74ebf09168c5d0143c2a6b369dd9f4cc8f` (`ui/tools/select_tool.py`).
 - Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+### Draft-wire reconnect rejects malformed snapshot records — 2026-12-14
+
+- Centralized DraftNetwork connection lookup in SelectTool and validate the snapshot connection collection and every record before resolving a selected wire.
+- Reject non-list/tuple connection collections, non-dictionary records, missing/blank connection identities and duplicate matching identities. This prevents malformed Application snapshot data from raising an uncaught AttributeError in the reconnect pointer handler or being treated as a valid target.
+- Both reconnect arming (R) and endpoint commit now use the same fail-closed lookup. Rejected snapshots leave reconnect unarmed or uncommitted; no DraftNetwork mutation is dispatched.
+- Source commit: 9e87dfe0c824edd8c203ec07ca116e6c5b43ce76 (ui/tools/select_tool.py).
+- Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
