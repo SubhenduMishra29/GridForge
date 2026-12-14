@@ -17814,3 +17814,11 @@ SLD persistent-route projection refresh — 2026-12-14
 - ProjectLoaded now clears the shared committed SLD projection manager alongside canvas-owned project state and draft projections before binding/reconciling the newly loaded project's active document.
 - This closes the no-active-SLD case where prior-project committed symbols could remain registered because the event handler returned before read-model reconciliation.
 - Static source edit and fetch-back only. No tests, CI, workflows, or GUI checks were run, per the current implementation-only instruction.
+
+
+### Clear document-scoped SLD selection on active-document transitions — 2026-12-14
+
+- Added an optional document-interaction cleanup callback to SLDUpdateCoordinator and composed it with CanvasComposition.clear_document_interaction_state().
+- When the canonical workspace supplies a different active SLD document object, the coordinator now clears transient selection, inspector targets, active tool interaction, route-edit state and preview graphics before synchronizing the replacement document's committed projections. This includes same-ID document-object replacement and prevents a selection identity from the previous document resolving against the new document's read models.
+- Source commits: e32cf10f40753a1c026e18705d00cf1dd82e05e0 (ui/events/sld_update_coordinator.py) and ff24469760a25155886f0284b64de3ddc52b3187 (main.py).
+- No tests, CI, workflows, Qt runtime or GUI checks were run, per the current implementation-only instruction.
