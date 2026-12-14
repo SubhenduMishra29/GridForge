@@ -1103,6 +1103,13 @@ class ProtectionInspector(QGroupBox):
                         f"· recorded {record.recorded_at}{detail}"
                     )
                     payload = record.payload or {}
+                    if record.record_type == "ELEMENT_CYCLE_OUTCOME":
+                        lines.append(
+                            "      Configuration revision "
+                            + str(payload.get("configuration_revision", "n/a"))
+                            + " · evaluation time "
+                            + str(payload.get("evaluation_time", "n/a"))
+                        )
                     if record.record_type == "FIELD_FEEDBACK":
                         lines.append(
                             "      Feedback source " + str(payload.get("source_id", "n/a"))
