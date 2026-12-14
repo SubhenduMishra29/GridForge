@@ -260,6 +260,46 @@ def _protection_result_lines(value: Any) -> tuple[str, ...]:
     return tuple(lines)
 
 
+def _power_flow_result_lines(value: Any) -> tuple[str, ...]:
+    """Present canonical Power Flow solver and per-Bus engineering quantities."""
+    numerical = getattr(value, "numerical_result", value)
+    lines = [
+        "Power Flow engineering summary:",
+        f"Solver success: {getattr(numerical, 'success', 'unknown')}",
+        f"Iterations: {getattr(numerical, 'iterations', 'unknown')}",
+        f"Final solver error: {getattr(numerical, 'error', 'unknown')}",
+    ]
+    snapshot_id = getattr(numerical, "snapshot_id", None)
+    if snapshot_id is not None:
+        lines.append(f"Numerical input snapshot: {snapshot_id}")
+    message = getattr(numerical, "message", "")
+    if message:
+        lines.append(f"Solver message: {message}")
+
+    buses = getattr(value, "buses", ())
+    try:
+        bus_rows = tuple(buses)
+    except TypeError:
+        bus_rows = ()
+    if not bus_rows:
+        lines.append("Per-Bus engineering quantities: unavailable in this result payload")
+        lines.extend(_flatten_result_value(value, prefix="power_flow", budget=[48]))
+        return tuple(lines)
+
+    lines.append(f"Per-Bus voltage results: {len(bus_rows)}")
+    lines.append("Bus ID | Voltage (pu) | Voltage (kV) | Angle (deg)")
+    for bus in bus_rows[:100]:
+        lines.append(
+            f"{getattr(bus, 'bus_id', 'unknown')} | "
+            f"{getattr(bus, 'voltage_pu', 'unknown')} | "
+            f"{getattr(bus, 'voltage_kv', 'unknown')} | "
+            f"{getattr(bus, 'angle_deg', 'unknown')}"
+        )
+    if len(bus_rows) > 100:
+        lines.append(f"{len(bus_rows) - 100} additional Bus rows omitted")
+    return tuple(lines)
+
+
 def _result_lines(result: Any) -> tuple[str, ...]:
     """Build a bounded read-only summary for the selected Study Result."""
     lines = [
@@ -285,6 +325,8 @@ def _result_lines(result: Any) -> tuple[str, ...]:
         lines.append("value: no numerical payload was published")
     elif str(result.study_type).strip().lower() == "protection":
         lines.extend(_protection_result_lines(result.value))
+    elif str(result.study_type).strip().lower() == "power_flow":
+        lines.extend(_power_flow_result_lines(result.value))
     else:
         lines.extend(_flatten_result_value(result.value))
     return tuple(lines)
