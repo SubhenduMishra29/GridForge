@@ -197,3 +197,13 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Working branch: madhuri196mishra-cpu/GridForge:integration/control-workbench-1696-current.
 - Destination: existing Subhendu PR #1696 head branch only. Earlier PR #1700 mentions are historical branch bookkeeping, not a change in the requested destination.
 - No new independent delivery PR is created by this work; no PR is retargeted to #1700 or main.
+
+
+## 2026-12-14 — Final live reconciliation checkpoint
+
+- Latest existing Subhendu PR #1696 head included: `e47ffcb912ed618d83d7c6e6f93a4946f163c3b8`.
+- Madhuri branch head at this checkpoint: `dbf717d37089e60b94126a5f0f16c1f3c970158a`; compare against the PR #1696 head: 79 commits ahead, 0 behind.
+- Repeated non-force reconciliations preserved upstream-only `core/application/draft/network.py` changes and Modification Register entries while retaining the Control implementation and additional Qt regressions authored during the concurrent branch work.
+- Fetched back all 15 changed Control/audit/register paths. Current fetched Qt regression file is 535 lines; the Application history/persistence regression file is 296 lines.
+- GitHub Actions returned no workflow runs for the final reconciliation commit. Tests remain authored but not executed; no CI pass or live GUI acceptance is claimed.
+- This is the Madhuri contribution branch aligned to the existing #1696 head, ready for incorporation into that existing PR. The upstream PR head itself was not modified from this branch. No new independent PR was created, no retarget to #1700 occurred, and main was not modified.

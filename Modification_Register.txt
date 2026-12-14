@@ -17591,3 +17591,17 @@ Destination: Existing Subhendu PR #1696 only.
 - Added authored Qt regression coverage for project-history toolbar routing, Inspector refresh and canonical selection behavior.
 - Tests authored but not executed. CI and interactive Qt GUI acceptance pending; no tests are claimed as passing.
 - Delivery routing clarification: all work remains intended for existing PR #1696; earlier PR #1700 references are historical only. No new independent delivery PR is created or retargeted.
+
+
+
+
+GridForge V2 — Control Workbench live reconciliation checkpoint
+Date: 2026-12-14
+Branch: Madhuri fork integration/control-workbench-1696-current
+Latest included Subhendu PR #1696 head: e47ffcb912ed618d83d7c6e6f93a4946f163c3b8
+Madhuri branch head: dbf717d37089e60b94126a5f0f16c1f3c970158a
+- Final live comparison: 79 commits ahead, 0 behind the existing PR #1696 head.
+- Reconciled successive upstream draft-network and register-only updates with non-force two-parent commits, preserving upstream-only changes and the Control implementation.
+- Fetched back all 15 changed Control/audit/register paths. The Qt regression file is 535 lines; the Application history/persistence regression file is 296 lines.
+- Regression tests are authored but not executed. GitHub Actions returned no workflow runs for the final commit; no CI pass or GUI acceptance is claimed.
+- The Madhuri branch is aligned and ready for incorporation into existing PR #1696. The upstream PR head was not directly modified; no new independent PR was created, no retarget to #1700 occurred, and main was not modified.
