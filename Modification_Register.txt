@@ -16923,3 +16923,8 @@ Date: 2026-12-11
 - Require the uniquely resolved peer terminal inventory entry to carry a non-empty canonical terminal_id before projecting it as connected equipment.
 - Preserve the connection reference with missing_peer_terminal_identity when the peer role exists but its terminal identity is absent; do not publish an incomplete peer in connected_equipment.
 - Keep equipment-family, terminal-role uniqueness, connection identity and endpoint-kind diagnostics intact. Code-only correction; no tests, CI, workflows, runtime or GUI verification performed.
+
+[2026-12-14] SLD terminal hit identity disambiguation
+- Expanded overlapping terminal-hit deduplication to include canonical terminal_id and draft equipment type in addition to terminal kind, equipment identity, terminal role and Bus attachment identity.
+- Coincident projections that share an equipment/role tuple but carry different terminal identities or draft equipment families now remain distinct candidates and produce the existing ambiguous-terminal result instead of silently selecting the first Qt-stacked marker.
+- Duplicate visual projections of the same complete endpoint identity continue to collapse. Code-only correction; no tests, CI, workflow, runtime or GUI verification performed.
