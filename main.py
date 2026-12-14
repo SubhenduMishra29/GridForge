@@ -2060,13 +2060,30 @@ def _build_application_impl(
     )
 
     def _on_render_diagnostic(diagnostic: object) -> None:
-        messages_panel.append_message(
+        message = (
             "SLD rendering failure: "
             f"node={getattr(diagnostic, 'node_id', '<unknown>')} "
             f"equipment={getattr(diagnostic, 'equipment_id', None) or '<none>'} "
             f"symbol={getattr(diagnostic, 'symbol_id', None) or '<none>'} "
             f"{getattr(diagnostic, 'message', diagnostic)}"
         )
+        # Rendering failures are engineering diagnostics, not just log rows.
+        # Route failures with a canonical scene identity through the same
+        # Messages -> SelectionManager -> Inspector navigation path used by
+        # rejected wire/insertion gestures. Keep unidentifiable failures
+        # visible as ordinary messages rather than inventing a target.
+        connection_id = getattr(diagnostic, "connection_id", None)
+        equipment_id = getattr(diagnostic, "equipment_id", None)
+        if isinstance(connection_id, str) and connection_id.strip():
+            controller.show_targeted_diagnostic(
+                message, connection_id.strip(), "connection"
+            )
+        elif isinstance(equipment_id, str) and equipment_id.strip():
+            controller.show_targeted_diagnostic(
+                message, equipment_id.strip(), "node"
+            )
+        else:
+            messages_panel.append_message(message)
 
     sld_canvas_render_system.bind_diagnostic_sink(_on_render_diagnostic)
     for diagnostic in sld_canvas_render_system.render_diagnostics:        _on_render_diagnostic(diagnostic)
