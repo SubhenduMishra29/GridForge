@@ -17930,3 +17930,16 @@ Date: 2026-12-14
   EndpointReference identity or topology.
 - Source and register fetch-back only. No tests, imports, CI, workflows, Qt
   runtime or GUI checks were run, as directed. No issue closed.
+
+
+### SLD realized-item attachment rollback boundary
+Date: 2026-12-14
+
+- Moved SelectionManager registration inside the existing rollback-protected
+  attachment block in SLDCanvasRenderSystem._attach_realized_item(). If
+  selection registration raises after scene insertion, the renderer now
+  executes the same selection/snap unregister and scene-removal rollback
+  used for snap-registration failures instead of leaking an unadopted item
+  into the active SLD scene.
+- No topology or Core identity behavior changed. No tests, imports, CI,
+  workflows, Qt runtime or GUI checks were run, as directed.
