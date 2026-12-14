@@ -26,7 +26,7 @@ No row is accepted solely because a widget, panel, symbol or screen is visible.
 | SLD-06 | Place equipment as an engineering draft | Tool/controller, DraftNetwork, Application command lifecycle | Code present — unverified | Drag/drop and click placement; verify draft identity and Core commit boundary |
 | SLD-07 | Rotate and scale symbols without moving electrical terminals incorrectly | SelectTool atomic group transforms, GraphicsView single-symbol rotation, SetSLDNodeTransformsCommand, terminal-anchor projection | Single/group rotation, scale and terminal-anchor regressions CI-verified | Live keyboard/toolbar interaction, actual terminal snapping, undo/redo and full visual acceptance |
 | SLD-08 | Connect using actual terminal/attachment identities | EndpointReference, topology commands, SLDController, WireTool exact-hit SnapSystem resolution | WireTool exact-identity and fail-closed terminal regressions CI-verified | Execute terminal/attachment hit matrix, same-equipment rejection, B-B-B and live snapping for supported equipment families |
-| SLD-09 | Construct bus-breaker-bus and bus-bus arrangements | SimpleWireConnection, EndpointReference, ConnectivityResolver and TopologyManager switching-boundary projection | Core Bus-Breaker-Bus closed/open topology regression authored; CI pending | Verify closed/open topology assertions, then execute GUI workflow for Bus-Breaker-Bus and Bus-Bus |
+| SLD-09 | Construct bus-breaker-bus and bus-bus arrangements | SimpleWireConnection, EndpointReference, ConnectivityResolver and TopologyManager switching-boundary projection | Core closed/open Bus-Breaker-Bus topology regression CI-verified; Bus-Bus lifecycle tests retained | Execute full GUI workflow for Bus-Breaker-Bus and Bus-Bus; verify preview, endpoint identity and rendered routes |
 | SLD-10 | Insert breaker/transformer/CT into first, middle and last route segments | ElectricalInsertionService, SLDService route split | Regression authored — unverified | Execute segment-boundary tests and inspect route geometry in GUI |
 | SLD-11 | Insert PT/CVT as shunt instrumentation | Insertion contracts and shunt command path | Code present — unverified | Verify primary shunt endpoints, secondary identity and retry/error feedback |
 | SLD-12 | Preserve source/target connectivity and object identity during failed insertion | CommandManager shared transaction and SLD pre-commit reconciliation | Regression authored — unverified | Execute Application-level rollback regression; inspect Core + SLD snapshots and history |
@@ -998,3 +998,17 @@ The corrected deterministic splitter sizing regression passed the CI relevant-re
 ### SLD-09 B-B-B regression assertion correction — 2026-12-14
 
 The first CI execution reached the new B-B-B test and both closed/open Bus-adjacency assertions passed. The test then failed on an incorrect assertion that Simple Wire should set `Breaker.from_terminal.is_connected` / `to_terminal.is_connected`. That would violate the V2 architecture: Simple Wire incidence is owned by Network.connectivity and does not mutate the physical `Terminal.endpoint` field. The test now asserts each breaker terminal has one canonical Simple Wire incidence in the connectivity store instead. Correction commit: `b9cfeb7bbc573c5f8173e0751085ad9b671555a3`; fresh CI pending.
+
+
+### SLD-09 Core Bus-Breaker-Bus topology verification — 2026-12-14
+
+**Tested code head:** `b9cfeb7bbc573c5f8173e0751085ad9b671555a3`.
+
+- Closed Breaker case passed: Bus A and Bus B appear as mutual neighbors in `Network.rebuild_topology()` after canonical Bus-attachment ↔ Breaker-terminal Simple Wire connections.
+- Open Breaker case passed: both terminal Simple Wire incidences remain registered, but Bus A and Bus B are not electrically adjacent.
+- The test verifies Network-owned connectivity incidence rather than `Terminal.endpoint`, preserving the architectural distinction between Simple Wire relationships and direct physical terminal attachment.
+- Existing Bus-Bus shared attachment lifecycle and persistence tests remain passing.
+- Startup/source integrity, application startup, runtime smoke, targeted startup regressions, relevant regression tests, DraftNetwork-to-Core boundary and solver/provider contract passed.
+- Full suite: **86 failed, 2,094 passed, 32 skipped, 1 warning**. Exact failure IDs are unchanged from prior verified code head `a5cbfdf0468e9d3af4b3f77d4f77b779d8be38f9`: 86/86 common, no new failures; the two new B-B-B parameter cases passed.
+
+**Disposition:** Core B-B-B closed/open topology = **CI-verified**. Full UI wire authoring, terminal preview/snap, rollback, SLD route rendering and live GUI acceptance remain open. Do not mark SLD-09 end-to-end accepted.
