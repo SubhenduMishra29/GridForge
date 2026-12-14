@@ -108,6 +108,7 @@ class DraftSLDProjection:
         # Removed document IDs remain fenced until a new project boundary or
         # explicit activation proves that the identity is live again.
         self._retired_document_ids: set[str] = set()
+        self._project_identity: tuple[str, int] | None = None
         self._disposed = False
 
     @property
@@ -125,10 +126,33 @@ class DraftSLDProjection:
             snapshot = self.project(document_id=key)
         return snapshot
 
+    def _synchronize_project_identity(self) -> None:
+        """Invalidate document caches when Application project ownership changes."""
+        lifecycle = getattr(self._application, "project_lifecycle", None)
+        context = getattr(lifecycle, "context", None) if lifecycle is not None else None
+        project_id = getattr(context, "project_id", None) if context is not None else None
+        generation = getattr(lifecycle, "activation_generation", None) if lifecycle is not None else None
+        if (
+            not isinstance(project_id, str)
+            or not project_id.strip()
+            or isinstance(generation, bool)
+            or not isinstance(generation, int)
+            or generation < 1
+        ):
+            return
+        identity = (project_id.strip(), generation)
+        if self._project_identity is not None and identity != self._project_identity:
+            self._snapshots.clear()
+            self._retired_document_ids.clear()
+            self._active_document_id = None
+            self._snapshot = DraftSLDCanvasSnapshot(nodes=(), connections=())
+        self._project_identity = identity
+
     def project(self, document_id: str | None = None) -> DraftSLDCanvasSnapshot:
         """Read and deterministically project one document without activating it."""
         if self._disposed:
             return DraftSLDCanvasSnapshot(nodes=(), connections=())
+        self._synchronize_project_identity()
         if document_id is not None and isinstance(document_id, str) and document_id.strip():
             retired_key = document_id.strip()
             if retired_key in self._retired_document_ids:
@@ -395,6 +419,7 @@ class DraftSLDProjection:
     def clear(self) -> None:
         self._snapshots.clear()
         self._retired_document_ids.clear()
+        self._project_identity = None
         self._active_document_id = None
         self._snapshot = DraftSLDCanvasSnapshot(nodes=(), connections=())
 
