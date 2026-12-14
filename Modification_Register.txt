@@ -17603,3 +17603,13 @@ SLD persistent-route projection refresh — 2026-12-14
 - Keeps Application presentation state authoritative during document switches and prevents event delivery order from reverting the canvas to an inactive document.
 - Source commit: b393b91f9c21e06de160fa5c28448f38ec399ded (ui/canvas/draft_sld_projection.py).
 - No tests, CI, workflows, Qt runtime or GUI checks were run, per the current instruction to defer testing.
+
+
+### Retired SLD documents reject delayed draft events — 2026-12-14
+
+- DraftSLDProjection now tracks document identities retired by remove_document() and retain_documents().
+- Delayed DraftChanged events and direct projection requests for retired identities cannot recreate stale document caches or publish removed-document topology.
+- Removing the active document also retires its identity, including when no cached snapshot exists.
+- Explicit activate_document() clears the retirement fence for an identity confirmed live again; ProjectLoaded/ProjectClosed clear project-scoped retirement state.
+- Source commits: dbcc5d86d156ff54ec0edef031c8e9743d51ff91 and 50e177f768ed6bef5cf76260c5c155c72789f641 (ui/canvas/draft_sld_projection.py).
+- No tests, CI, workflows, Qt runtime or GUI checks were run, per the current instruction to defer testing.
