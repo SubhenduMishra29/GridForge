@@ -93,6 +93,8 @@ class ControlWorkspace(QWidget):
             on_move_rung_down=self._move_selected_rung_down,
             on_cancel_tool=self._interaction_cancel,
             on_execute_cycle=self._execute_cycle,
+            on_undo_project=self._undo_project,
+            on_redo_project=self._redo_project,
         )
         self._interaction = LadderInteraction(
             application=application,
@@ -109,6 +111,7 @@ class ControlWorkspace(QWidget):
             application=application,
             canvas=self._canvas,
             canvas_refresh=self._presentation_refresh,
+            history_refresh=self._toolbar.refresh_history_state,
         )
         self._inspector.setMinimumWidth(280)
         self._inspector.setMaximumWidth(420)
@@ -188,6 +191,37 @@ class ControlWorkspace(QWidget):
             self._status.set_status(
                 str(getattr(result, "message", None) or "Control command failed.")
             )
+        self._toolbar.refresh_history_state()
+
+    def _undo_project(self) -> None:
+        """Undo the latest project-scoped command through Application history."""
+        try:
+            result = self._application.undo_project()
+        except Exception as exc:
+            self._status.set_status(f"Control undo failed: {exc}")
+        else:
+            self._status.set_status(
+                str(getattr(result, "message", None))
+                if result is not None
+                else "No project command is available to undo."
+            )
+        finally:
+            self._toolbar.refresh_history_state()
+
+    def _redo_project(self) -> None:
+        """Redo the latest project-scoped command through Application history."""
+        try:
+            result = self._application.redo_project()
+        except Exception as exc:
+            self._status.set_status(f"Control redo failed: {exc}")
+        else:
+            self._status.set_status(
+                str(getattr(result, "message", None))
+                if result is not None
+                else "No project command is available to redo."
+            )
+        finally:
+            self._toolbar.refresh_history_state()
 
     def _add_rung(self) -> None:
         try:
@@ -472,6 +506,11 @@ class ControlWorkspace(QWidget):
         self._status.set_status(
             f"Selected connection: {identity[0]}.{identity[1]} -> {identity[2]}.{identity[3]}"
         )
+        try:
+            model = self._application.read_control()
+        except RuntimeError:
+            return
+        self._inspector.show_connection(model, identity)
 
     def dispose(self) -> None:
         if self._disposed:

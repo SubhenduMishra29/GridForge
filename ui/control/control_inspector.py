@@ -192,6 +192,33 @@ class ControlInspector(QWidget):
             self._application.supports("control.add_interlock")
         )
 
+    def show_connection(
+        self,
+        read_model: Any,
+        identity: tuple[str, str, str, str],
+    ) -> None:
+        """Refresh the Inspector for one canonical Control signal connection."""
+        source_component, source_output, target_component, target_input = identity
+        self._selected_id = None
+        self._selected_type = None
+        self._component_label.setText("Component: None")
+        self._rung_label.setText(
+            f"Connection: {source_component}.{source_output} -> "
+            f"{target_component}.{target_input}"
+        )
+        self._configuration_label.setText(
+            "Canonical Control signal identity: "
+            f"{(source_component, source_output, target_component, target_input)!r}"
+        )
+        self._mode_label.setText("Control signal connection")
+        self._outputs.clear()
+        self._targets.clear()
+        self._actions.clear()
+        self._refresh_signal_mapping_lists(read_model, None)
+        self.refresh_wiring_provenance(None)
+        self._update_locate_wiring_state()
+        self._set_enabled(False)
+
     def show_rung(self, read_model: Any, rung_id: str | None) -> None:
         self._selected_id = None
         self._selected_type = None

@@ -35,6 +35,7 @@ class ControlCommandHandlers:
         *,
         signal_mapping_getter: Callable[[], ControlSignalMapping | None] | None = None,
         signal_mapping_setter: Callable[[ControlSignalMapping | None], None] | None = None,
+        signal_mapping_validator: Callable[[ControlSignalMapping], None] | None = None,
     ) -> None:
         if service is None:
             raise ValueError("control service is required.")
@@ -44,9 +45,14 @@ class ControlCommandHandlers:
             raise TypeError("signal_mapping_getter must be callable.")
         if signal_mapping_setter is not None and not callable(signal_mapping_setter):
             raise TypeError("signal_mapping_setter must be callable.")
+        if signal_mapping_validator is not None and not callable(signal_mapping_validator):
+            raise TypeError("signal_mapping_validator must be callable.")
+        if signal_mapping_validator is not None and signal_mapping_getter is None:
+            raise ValueError("signal_mapping_validator requires the signal mapping getter.")
         self._service = service
         self._signal_mapping_getter = signal_mapping_getter
         self._signal_mapping_setter = signal_mapping_setter
+        self._signal_mapping_validator = signal_mapping_validator
 
     def handlers(self) -> Mapping[str, Handler]:
         return {
@@ -71,8 +77,19 @@ class ControlCommandHandlers:
     def add_component(self, command, context, transaction):
         return self._service.add_component(transaction, **dict(command.payload))
 
+    def _validate_current_signal_mapping(self) -> None:
+        if self._signal_mapping_getter is None or self._signal_mapping_validator is None:
+            return
+        mapping = self._signal_mapping_getter()
+        if mapping is not None:
+            self._signal_mapping_validator(mapping)
+
     def remove_component(self, command, context, transaction):
-        return self._service.remove_component(transaction, **dict(command.payload))
+        result = self._service.remove_component(transaction, **dict(command.payload))
+        # Let the shared CommandManager transaction restore the component,
+        # state and LogicEngine connections if a mapping would be stranded.
+        self._validate_current_signal_mapping()
+        return result
 
     def connect_signals(self, command, context, transaction):
         return self._service.connect_signals(transaction, **dict(command.payload))
@@ -96,7 +113,10 @@ class ControlCommandHandlers:
         return self._service.move_element(transaction, **dict(command.payload))
 
     def update_component(self, command, context, transaction):
-        return self._service.update_component(transaction, **dict(command.payload))
+        result = self._service.update_component(transaction, **dict(command.payload))
+        # A port/type change must not strand an engineering signal destination.
+        self._validate_current_signal_mapping()
+        return result
 
     def set_rung_enabled(self, command, context, transaction):
         return self._service.set_rung_enabled(transaction, **dict(command.payload))
@@ -105,7 +125,11 @@ class ControlCommandHandlers:
         return self._service.move_rung(transaction, **dict(command.payload))
 
     def add_action_binding(self, command, context, transaction): return self._service.add_action_binding(transaction, **dict(command.payload))
-    def remove_action_binding(self, command, context, transaction): return self._service.remove_action_binding(transaction, **dict(command.payload))
+    def remove_action_binding(self, command, context, transaction):
+        result = self._service.remove_action_binding(transaction, **dict(command.payload))
+        # Mapping destinations address action bindings by their canonical ID.
+        self._validate_current_signal_mapping()
+        return result
     def add_interlock(self, command, context, transaction): return self._service.add_interlock(transaction, **dict(command.payload))
     def remove_interlock(self, command, context, transaction): return self._service.remove_interlock(transaction, **dict(command.payload))
     def add_dynamic_association(self, command, context, transaction): return self._service.add_dynamic_association(transaction, **dict(command.payload))

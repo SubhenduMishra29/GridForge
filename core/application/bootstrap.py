@@ -344,6 +344,9 @@ def create_application(
             control_service,
             signal_mapping_getter=lambda: application.control_signal_mapping,
             signal_mapping_setter=lambda mapping: application.configure_control_signal_mapping(mapping),
+            signal_mapping_validator=lambda mapping: application._validate_control_signal_mapping(
+                mapping, control_service.configuration
+            ),
         ).handlers(), "control")
         command_manager = CommandManager(context=context, handlers=handlers)
 

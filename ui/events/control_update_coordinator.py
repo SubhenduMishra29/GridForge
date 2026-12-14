@@ -3,11 +3,11 @@
 # GridForge V2 — Control Update Coordinator
 # Author: Subhendu Mishra
 # ============================================================
-"""Coordinate Control Application read refreshes into the Control Canvas.
+"""Coordinate Application events into Control history and canvas projections.
 
-This adapter consumes semantic Control Application events, asks the public
-Application facade for the immutable Control read model, and projects that
-snapshot into the Control Canvas. It never mutates Core state.
+The coordinator observes the canonical Application event stream. Every event
+refreshes project-history affordances; Control-relevant events additionally
+rebuild the immutable Control read-model projection. No Core mutation occurs.
 """
 
 from __future__ import annotations
@@ -40,6 +40,7 @@ from core.application.control_events import (
 
 
 CanvasRefresh = Callable[[], None]
+HistoryRefresh = Callable[[], None]
 
 _CONTROL_EVENTS = (
     ControlComponentCreated,
@@ -64,7 +65,9 @@ _CONTROL_EVENTS = (
 class ControlUpdateCoordinator:
     """Apply authoritative Application Control changes to the open canvas."""
 
-    event_types = _CONTROL_EVENTS
+    # Subscribe once to the base event type so project-history controls also
+    # track commands initiated by other project workspaces.
+    event_types = (ApplicationEvent,)
 
     def __init__(
         self,
@@ -72,6 +75,7 @@ class ControlUpdateCoordinator:
         application: Application,
         canvas: Any,
         canvas_refresh: CanvasRefresh,
+        history_refresh: HistoryRefresh | None = None,
     ) -> None:
         if not isinstance(application, Application):
             raise TypeError("application must be an Application")
@@ -79,15 +83,19 @@ class ControlUpdateCoordinator:
             raise TypeError("canvas must expose a project(read_model) callable")
         if not callable(canvas_refresh):
             raise TypeError("canvas_refresh must be callable")
+        if history_refresh is not None and not callable(history_refresh):
+            raise TypeError("history_refresh must be callable or None")
 
         self._application = application
         self._canvas = canvas
         self._canvas_refresh = canvas_refresh
+        self._history_refresh = history_refresh or (lambda: None)
 
     def refresh(self, event: ApplicationEvent) -> None:
-        """Refresh the Control projection after a relevant Application fact."""
+        """Refresh project history for every event and Control projection when relevant."""
         if not isinstance(event, ApplicationEvent):
             raise TypeError("event must be an ApplicationEvent")
+        self._history_refresh()
         if not isinstance(event, _CONTROL_EVENTS):
             return
 
@@ -115,7 +123,8 @@ class ControlUpdateCoordinator:
         self._canvas_refresh()
 
     def refresh_current(self) -> None:
-        """Project the currently active Control read model, or clear when inactive."""
+        """Project the active Control read model and synchronize history affordances."""
+        self._history_refresh()
         try:
             self._canvas.project(self._application.read_control())
         except RuntimeError:
@@ -129,7 +138,8 @@ class ControlUpdateCoordinator:
     def dispose(self) -> None:
         """Release coordinator-owned presentation references."""
         self._canvas_refresh = lambda: None
+        self._history_refresh = lambda: None
         self._canvas = None
 
 
-__all__ = ["ControlUpdateCoordinator", "CanvasRefresh"]
+__all__ = ["ControlUpdateCoordinator", "CanvasRefresh", "HistoryRefresh"]

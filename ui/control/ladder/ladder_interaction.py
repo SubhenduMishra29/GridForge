@@ -363,9 +363,15 @@ class LadderInteraction:
             self._on_rung_selected(rung_id)
 
     def _select_component(self, component_id: str | None) -> None:
+        previous = self._selected_component_id
         self._selected_component_id = component_id
-        if component_id is not None and self._selection_manager is not None:
-            self._selection_manager.select_single(component_id)
+        if self._selection_manager is not None:
+            if component_id is not None:
+                self._selection_manager.select_single(component_id)
+            elif previous is not None:
+                # A deleted/stale Control component must not remain selected
+                # in the canonical cross-workbench SelectionManager.
+                self._selection_manager.deselect(previous, domain="default")
         if component_id is not None:
             self._selected_connection = None
             if self._on_connection_selected:
