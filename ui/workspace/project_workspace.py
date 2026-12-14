@@ -296,6 +296,30 @@ class ProjectWorkspaceLifecycle:
             self._restore_transition_snapshot(snapshot)
             raise
 
+    def remove_view(self, view_id: str) -> ViewRecord:
+        """Remove one logical view without changing another document's focus."""
+        view = self._views.get(view_id)
+        if view is None:
+            raise KeyError(view_id)
+
+        snapshot = self._capture_transition_snapshot()
+        try:
+            removed = self._views.unregister(view_id)
+            if self._documents.active_document_id == removed.document_id:
+                # Keep the active document's remaining view selected. If it
+                # has no views, leave the workspace view inactive rather than
+                # exposing a view owned by another document.
+                self._activate_document_view(removed.document_id)
+            elif snapshot.active_view_id is not None:
+                # Removing a background view must not disturb current focus.
+                self._views.activate(snapshot.active_view_id)
+            else:
+                self._views.deactivate()
+            return removed
+        except BaseException:
+            self._restore_transition_snapshot(snapshot)
+            raise
+
     def _activate_document_view(self, document_id: str) -> None:
         """Keep the active view scoped to the document selected by the registry."""
         views = self._views.views_for_document(document_id)
