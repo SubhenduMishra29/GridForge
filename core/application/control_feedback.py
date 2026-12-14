@@ -162,4 +162,107 @@ class ControlFeedback:
         )
 
 
-__all__ = ["ControlFeedbackStatus", "ControlFeedback"]
+class ControlFeedbackEvaluator:
+    """Evaluate one executed decision against its configured authenticated readback.
+
+    This evaluator is deliberately pull-based and side-effect free. It does not
+    acquire samples, dispatch commands, infer equipment state, or turn command
+    acceptance into acknowledgement.
+    """
+
+    @staticmethod
+    def evaluate(
+        decision: Any,
+        binding: Any,
+        snapshot: Any,
+        *,
+        executed_decisions: tuple[Any, ...],
+        project_id: str,
+        activation_generation: int,
+    ) -> ControlFeedback:
+        from core.control.decision import ControlDecision
+        from core.control.configuration import ControlFeedbackBinding
+        from core.application.services.measurement_channel_service import MeasurementFeedbackSnapshot
+
+        if not isinstance(decision, ControlDecision):
+            raise TypeError("decision must be a ControlDecision.")
+        if not isinstance(binding, ControlFeedbackBinding):
+            raise TypeError("binding must be a ControlFeedbackBinding.")
+        if not isinstance(snapshot, MeasurementFeedbackSnapshot):
+            raise TypeError("snapshot must be a MeasurementFeedbackSnapshot.")
+        if not isinstance(executed_decisions, tuple):
+            executed_decisions = tuple(executed_decisions)
+
+        action = str(getattr(decision.action_type, "value", decision.action_type))
+        target_id = str(decision.target_equipment_id)
+        metadata = {
+            "measurement_channel_id": snapshot.channel_id,
+            "target_equipment_type": str(decision.target_equipment_type),
+            "signal": binding.signal,
+        }
+        common = {
+            "control_id": decision.control_id,
+            "target_id": target_id,
+            "action": action,
+            "project_id": snapshot.project_id,
+            "activation_generation": snapshot.activation_generation,
+            "producer_id": snapshot.producer_id,
+            "source_id": snapshot.source_id,
+            "observed_at": snapshot.timestamp,
+            "timestamp_domain": snapshot.timestamp_domain,
+            "sample_sequence": snapshot.sample_sequence,
+            "expected_state": binding.expected_state,
+            "metadata": metadata,
+        }
+
+        def outcome(status: ControlFeedbackStatus, diagnostic: str, observed: Any = None) -> ControlFeedback:
+            return ControlFeedback(
+                status=status,
+                observed_state=observed,
+                diagnostic=diagnostic,
+                **common,
+            )
+
+        if not decision.valid or decision not in executed_decisions:
+            return outcome(
+                ControlFeedbackStatus.INVALID,
+                "Feedback is only evaluable for this exact successfully executed Control decision.",
+            )
+        if binding.control_id != decision.control_id:
+            return outcome(ControlFeedbackStatus.INVALID, "Feedback binding Control ID does not match the executed decision.")
+        if binding.signal != "value":
+            return outcome(ControlFeedbackStatus.INVALID, f"Unsupported MeasurementChannel feedback signal {binding.signal!r}.")
+        if snapshot.channel_id != binding.measurement_channel_id:
+            return outcome(ControlFeedbackStatus.INVALID, "Measurement snapshot channel does not match the persisted feedback binding.")
+        if snapshot.project_id != project_id or snapshot.activation_generation != activation_generation:
+            return outcome(ControlFeedbackStatus.INVALID, "Measurement feedback belongs to a different active project generation.")
+        if snapshot.source_id != target_id:
+            return outcome(ControlFeedbackStatus.INVALID, "Measurement feedback source does not match the executed decision target.")
+        if not snapshot.available:
+            return outcome(ControlFeedbackStatus.UNAVAILABLE, "The authenticated MeasurementChannel reports the source unavailable.")
+        validity = str(snapshot.validity).strip().upper()
+        if validity == "STALE":
+            return outcome(ControlFeedbackStatus.STALE, "The authenticated MeasurementChannel sample is stale.")
+        if validity != "VALID" or snapshot.value is None:
+            return outcome(ControlFeedbackStatus.INVALID, f"Measurement feedback is not valid (validity={snapshot.validity!r}).")
+
+        observed = snapshot.value
+        expected = binding.expected_state
+        if isinstance(expected, bool):
+            matches = isinstance(observed, bool) and observed is expected
+        elif isinstance(expected, (int, float)) and not isinstance(expected, bool):
+            matches = (
+                isinstance(observed, (int, float))
+                and not isinstance(observed, bool)
+                and math.isfinite(observed)
+                and abs(float(observed) - float(expected)) <= (binding.tolerance or 0.0)
+            )
+        else:
+            matches = isinstance(observed, str) and observed == expected
+        if matches:
+            return outcome(ControlFeedbackStatus.ACKNOWLEDGED, "Authenticated readback satisfies the configured postcondition.", observed)
+        return outcome(ControlFeedbackStatus.MISMATCH, "Authenticated readback does not satisfy the configured postcondition.", observed)
+
+
+__all__ = ["ControlFeedbackStatus", "ControlFeedback", "ControlFeedbackEvaluator"]
+
