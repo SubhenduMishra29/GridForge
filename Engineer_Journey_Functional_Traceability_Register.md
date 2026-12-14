@@ -34,7 +34,7 @@ No row is accepted solely because a widget, panel, symbol or screen is visible.
 | SLD-14 | Inspect selected equipment identity, ratings, terminal inventory and connectivity | Application read models → SelectionProjectionCoordinator → PropertiesPanelWidget | Selection projection, parameters, terminal identity and measurement/protection association regressions CI-verified; panel GUI unverified | Selection matrix across buses, transformers, breakers, CT/PT, cables, machines and loads |
 | SLD-15 | Edit permitted engineering parameters through immutable commands | EngineeringParameterEditor → Application.execute | Code present — unverified | Valid/invalid edits, Core validation, command history and read-model refresh |
 | SLD-16 | Inspect measurement/protection associations and validation diagnostics | Measurement/Protection read services and inspector projections | Regression authored — unverified | Execute instrument and relay association projection tests; verify GUI rendering, navigation to affected item and stale-reference behavior |
-| SLD-17 | Route invalid-operation feedback to affected equipment or connection | Application diagnostics and Messages panel | Open | Invalid topology, stale route, missing anchor and persistence gate GUI tests |
+| SLD-17 | Route invalid-operation feedback to affected equipment or connection | Application diagnostics and Messages panel | Partial code — unverified: Controller status feedback is mirrored into persistent Messages panel; identity-aware target navigation remains open | Invalid topology, stale route, missing anchor and persistence gate; select/focus the affected canonical equipment or connection |
 | SLD-18 | Save and reopen without model drift or duplicate presentation records | Project package serializer and SLD persistence lifecycle | SLD package save/reopen, transformed anchors, draft generation and layer membership regressions CI-verified; GUI switching unverified | Before/after canonical Core and SLD identity snapshots |
 | SLD-19 | Inspect connection route, ownership and terminal endpoint geometry | SLD model, route projection and persisted endpoint-anchor geometry | Route split, transformed anchor and stale-geometry regressions CI-verified; rendered GUI route inspection unverified | First/middle/last segment, orthogonal/manual/direct routes and transformed anchors in live SLD |
 | SLD-20 | Visual quality and usability match functional composition of references | Uploaded 57-image reference pack | Open | Side-by-side review at representative window sizes; no third-party branding |
@@ -1037,3 +1037,12 @@ The full suite executed these regression modules without failures:
 - `tests/startup/test_startup_lifecycle.py`: composition root startup and shutdown lifecycle.
 
 These results verify service/read-model/command/persistence regression behavior. They do not prove interactive Explorer/Inspector synchronization, live DocumentManager switching, visual panel layout, or end-to-end user undo/redo sequences. Corresponding rows have been updated to preserve this distinction.
+
+
+### SLD-17 — persistent engineering feedback bridge — 2026-12-14
+
+- Added `Controller.status_message_reported` as a typed presentation signal. `show_status_message()` now normalizes non-empty messages, emits the signal, and continues forwarding to the canonical StatusPlugin.
+- Connected the signal in the composition root to append tool feedback to the persistent Messages / Events panel, so WireTool and ElectricalInsertionTool rejection messages are not limited to transient status presentation.
+- This is a UI-only feedback projection; it does not mutate Core/Application state or invent a second diagnostic authority.
+- Remaining: attach canonical target identity to each actionable failure, select/focus the affected equipment or connection from the diagnostic row, and verify invalid topology/stale route/missing-anchor/persistence-gate journeys.
+- Source and traceability update only. No tests, imports, CI, workflows, Qt runtime or GUI checks were run, per instruction.
