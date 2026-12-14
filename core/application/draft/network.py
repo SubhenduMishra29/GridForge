@@ -1252,10 +1252,16 @@ class DraftNetwork:
                 f"Unsupported DraftNetwork snapshot schema {schema!r}; "
                 f"expected {cls.SCHEMA}."
             )
+        if "project_id" not in data:
+            raise ValueError("DraftNetwork snapshot is missing required project_id metadata.")
         if not isinstance(project_id, str) or not project_id.strip():
             raise ValueError("DraftNetwork restore requires a non-empty project_id.")
         for collection_name in ("equipment", "connections"):
-            collection = data.get(collection_name, ())
+            if collection_name not in data:
+                raise ValueError(
+                    f"DraftNetwork snapshot is missing required {collection_name} collection."
+                )
+            collection = data[collection_name]
             if not isinstance(collection, (tuple, list)):
                 raise ValueError(
                     f"DraftNetwork snapshot {collection_name} must be a sequence."
