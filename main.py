@@ -2123,6 +2123,7 @@ def _build_application_impl(
         canvas_refresh=synchronize_canvas,
         draft_projection=canvas_composition.draft_sld_projection,
         project_state_clear=canvas_composition.clear_project_state,
+        document_interaction_clear=canvas_composition.clear_document_interaction_state,
         documents_provider=lambda: project_workspace_lifecycle.documents.documents(),
         active_document_provider=lambda: project_workspace_lifecycle.documents.active_document,
     )
