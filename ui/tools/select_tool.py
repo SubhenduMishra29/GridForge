@@ -1357,6 +1357,46 @@ class SelectTool(ToolBase):
     def _scene(self) -> Any:
         return getattr(self.get_selection_manager(), "scene", None)
 
+    def select_draft_wire_for_reconnect(self, connection_id: str) -> bool:
+        """Select an active DraftNetwork Simple Wire and arm its canonical reconnect hit."""
+        if not isinstance(connection_id, str) or not connection_id.strip():
+            return False
+        if not self.is_active:
+            return False
+        scene = self._scene()
+        items_method = getattr(scene, "items", None)
+        if not callable(items_method):
+            return False
+        for item in tuple(items_method()):
+            if not isinstance(item, SLDConnectionItem):
+                continue
+            if getattr(item, "draft_connection_id", None) != connection_id:
+                continue
+            if str(getattr(item, "connection_kind", "") or "").upper() != "SIMPLE_WIRE":
+                return False
+            try:
+                source, target = item.visual_endpoints()
+                midpoint = (
+                    (float(source[0]) + float(target[0])) / 2.0,
+                    (float(source[1]) + float(target[1])) / 2.0,
+                )
+                hit_data = item.insertion_target(midpoint)
+                hit = CanvasHitTarget.from_connection_item(item, hit_data)
+            except (RuntimeError, ReferenceError, TypeError, ValueError, IndexError):
+                return False
+            if (
+                hit.kind is not CanvasHitKind.SIMPLE_WIRE_SEGMENT
+                or hit.draft_connection_id != connection_id
+            ):
+                return False
+            if self._locked_layer_for_hit(hit) is not None:
+                return False
+            self._selected_draft_wire_hit = hit
+            self._handle_connection_click(connection_id, 0)
+            self._clear_pointer_state()
+            return True
+        return False
+
     def _is_selected(self, object_id: Any) -> bool:
         return bool(self.get_selection_manager().is_selected(object_id))
 
