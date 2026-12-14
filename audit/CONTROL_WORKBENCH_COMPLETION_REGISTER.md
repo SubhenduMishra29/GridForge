@@ -156,3 +156,11 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Preserved component IDs and LogicEngine connection endpoint identities during cross-rung movement. Added transaction rollback coverage to restore the original rung/position without changing the signal connection identity.
 - Added regression cases for same-rung reorder, cross-rung move with a live signal connection, rollback, and stale/unknown identity rejection.
 - Source and test changes are committed and fetched back. Tests have not been executed; CI and interactive Control GUI acceptance remain pending. The broader Control move interaction, snapping policy, Inspector continuity and visible route reprojection are not marked accepted.
+
+
+### Control move selection/Inspector refresh follow-up — 2026-12-14
+
+- The Application event coordinator rebuilds the Control canvas from the new read model after a successful move. The previous workspace refresh reconciled IDs but did not reapply the selected component's graphics highlight or refresh its component Inspector projection.
+- The presentation refresh now reprojects a still-valid selected component and its Inspector from the new read model, or restores a still-valid selected connection/rung. Stale connection identities are cleared from the shared typed SelectionManager domain.
+- Added an Application-event regression that moves a selected component within a rung and asserts the projected graphics item remains selected and the Inspector receives the updated position.
+- Regression authored; test execution, CI and interactive GUI acceptance remain pending.
