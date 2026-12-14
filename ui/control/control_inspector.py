@@ -125,6 +125,36 @@ class ControlInspector(QWidget):
         root.addWidget(self._locate_wiring_status)
         self._set_enabled(False)
 
+    def reset_project_context(self) -> None:
+        """Clear selection-bound Inspector state before a project is rebound."""
+        self._selected_id = None
+        self._selected_type = None
+        self._preset = 1.0
+        self._mode = "ton"
+        self._pickup = 0.0
+        self._pickup_unit = "V"
+        self._component_label.setText("Component: None")
+        self._configuration_label.clear()
+        self._rung_label.setText("Rung: None")
+        self._mode_label.clear()
+        self._pickup_input.setText("0.0")
+        self._pickup_unit_input.setText("V")
+        for widget in (
+            self._outputs, self._targets, self._actions,
+            self._signal_sources, self._signal_inputs, self._signal_actions,
+            self._signal_bindings, self._wiring_provenance,
+        ):
+            widget.clear()
+        self._signal_status.setText(
+            "Signal mapping: select a source, Control input and action binding."
+        )
+        self._locate_wiring_status.clear()
+        self._update_locate_wiring_state()
+        self._set_enabled(False)
+        self._apply.setEnabled(False)
+        self._add_signal_binding_button.setEnabled(False)
+        self._remove_signal_binding_button.setEnabled(False)
+
     def show_read_model(self, read_model: Any, component_id: str | None) -> None:
         if self._selected_id != component_id:
             self._locate_wiring_status.setText("")
