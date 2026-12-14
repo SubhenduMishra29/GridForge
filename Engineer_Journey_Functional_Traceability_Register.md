@@ -1137,3 +1137,11 @@ After `ReconnectDraftConnectionCommand` reports success, SelectTool now reads th
 - Connection failures target the connection identity; equipment/draft-symbol failures target the equipment/draft identity. Failures without a stable target remain ordinary Messages entries; no synthetic identity is created.
 - The existing Messages navigation path resolves the target against the active scene before changing selection, then centers the viewport and refreshes the Application-backed Inspector through the canonical selection projection.
 - Verification boundary: source change committed and fetched back only. No tests, imports, Qt runtime or live GUI checks were run. Target resolution and Inspector refresh remain unverified interactively.
+
+
+### SLD connection diagnostic target identity correction — 2026-12-14
+
+- Corrected the diagnostic target contract for failed connection realization. A connection diagnostic now carries the canonical source endpoint owner identity (draft endpoint object ID, or committed equipment/Bus ID) separately from its connection/presentation ID.
+- The composition root routes the diagnostic to that endpoint owner through the existing targeted Messages navigation. This avoids attempting to select a removed wire graphics item or confusing the draft render key ("draft:<id>") with the draft connection's semantic selection identity (raw connection ID).
+- Connection identity remains available for diagnosis; endpoint-owner identity is used only for safe scene navigation. If no stable endpoint owner exists, the failure remains a plain message.
+- Source-only fetch-back verification; tests, imports, Qt runtime and GUI checks were not run. Interactive target selection and Inspector refresh remain unverified.
