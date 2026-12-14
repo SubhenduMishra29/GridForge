@@ -136,9 +136,7 @@ class SLDUpdateCoordinator:
                     )
             if active is None:
                 if self._document is not None:
-                    self.detach_document()
-                    if self._draft_projection is not None:
-                        self._draft_projection.clear()
+                    self._clear_document_projection()
             elif active is not self._document:
                 # A replacement may retain the same document ID while carrying
                 # a new SLD model instance. Rebinding the draft projection alone
@@ -207,6 +205,17 @@ class SLDUpdateCoordinator:
     def detach_document(self) -> None:
         """Drop the cached presentation reference during project close."""
         self._document = None
+
+    def _clear_document_projection(self) -> None:
+        """Remove all committed and draft projections when no SLD document is active."""
+        if self._project_state_clear is not None:
+            self._project_state_clear()
+        self._projection_manager.clear()
+        if self._draft_projection is not None:
+            self._draft_projection.clear()
+        self.detach_document()
+        self._last_reconciliation_error = None
+        self._refresh_canvas()
 
 
     @property
@@ -376,7 +385,8 @@ class SLDUpdateCoordinator:
             return
         presentation = self._application.presentation
         if not isinstance(presentation, SLDDocument):
-            self.detach_document()
+            if self._document is not None:
+                self._clear_document_projection()
             return
         self.bind_document(presentation)
         self._synchronizer.synchronize_network(presentation, self._application.read_network())
@@ -441,13 +451,7 @@ class SLDUpdateCoordinator:
             # Clear canvas-owned transient state before refreshing the empty
             # Application presentation; the later workspace notification must
             # not perform this project-boundary cleanup a second time.
-            if self._project_state_clear is not None:
-                self._project_state_clear()
-            self._projection_manager.clear()
-            if self._draft_projection is not None:
-                self._draft_projection.clear()
-            self.detach_document()
-            self._refresh_canvas()
+            self._clear_document_projection()
             return
 
         if isinstance(event, ProjectLoaded):
