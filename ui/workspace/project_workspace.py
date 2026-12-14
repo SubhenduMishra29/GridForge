@@ -275,10 +275,26 @@ class ProjectWorkspaceLifecycle:
             raise
 
     def add_view(self, view: ViewRecord) -> ProjectWorkspaceState:
-        if not isinstance(view, ViewRecord): raise TypeError("view must be a ViewRecord.")
-        if self._documents.get(view.document_id) is None: raise KeyError(f"Document does not exist: {view.document_id}")
-        self._views.register(view)
-        return self.state
+        if not isinstance(view, ViewRecord):
+            raise TypeError("view must be a ViewRecord.")
+        if self._documents.get(view.document_id) is None:
+            raise KeyError(f"Document does not exist: {view.document_id}")
+
+        snapshot = self._capture_transition_snapshot()
+        try:
+            self._views.register(view)
+            if self._documents.active_document_id == view.document_id:
+                self._views.activate(view.view_id)
+            elif snapshot.active_view_id is not None:
+                # Registering the first view for an inactive document must
+                # not steal the visible workspace from the active document.
+                self._views.activate(snapshot.active_view_id)
+            else:
+                self._views.deactivate()
+            return self.state
+        except BaseException:
+            self._restore_transition_snapshot(snapshot)
+            raise
 
     def _activate_document_view(self, document_id: str) -> None:
         """Keep the active view scoped to the document selected by the registry."""
