@@ -842,6 +842,68 @@ class ProtectionInspector(QGroupBox):
             getattr(result, "message", "Protection function settings updated.")
         )
 
+    def _dependency_integrity_lines(
+        self, configurations: tuple[Any, ...]
+    ) -> list[str]:
+        """Render Application-owned Protection dependency evidence without revalidation."""
+        if not configurations:
+            return []
+        reader = getattr(self._application, "read_protection_dependency_registry", None)
+        if not callable(reader):
+            return [
+                "Protection Dependency Integrity",
+                "  NOT EXPOSED — Application dependency snapshot is unavailable.",
+            ]
+        try:
+            registry = reader()
+        except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
+            return [
+                "Protection Dependency Integrity",
+                f"  UNAVAILABLE — {type(exc).__name__}: {exc}",
+            ]
+
+        lines = [
+            "Protection Dependency Integrity (Application snapshot)",
+            f"  Project: {registry.project_id}",
+            f"  Activation Generation: {registry.activation_generation}",
+            f"  Registry: {'COMPLETE' if registry.complete else 'INCOMPLETE'}",
+        ]
+        for configuration in configurations:
+            element_id = str(configuration.element_id)
+            lines.append(f"  Element {element_id} / ANSI {configuration.function_code}")
+            try:
+                descriptor = registry.descriptor_for(element_id)
+            except (AttributeError, KeyError, TypeError):
+                lines.append("    Descriptor: NOT AVAILABLE")
+                continue
+            lines.append(
+                f"    Dependency Integrity: {'COMPLETE' if descriptor.complete else 'INCOMPLETE'}"
+            )
+            if descriptor.dependencies:
+                lines.append(f"    Dependencies ({len(descriptor.dependencies)}):")
+                for dependency in descriptor.dependencies:
+                    consumers = registry.consumers_for(
+                        dependency.kind, dependency.identity
+                    )
+                    consumer_text = ", ".join(consumers) if consumers else "none"
+                    lines.append(
+                        f"      {dependency.kind}: {dependency.identity} "
+                        f"(consumers: {consumer_text})"
+                    )
+            else:
+                lines.append("    Dependencies: none recorded")
+            if descriptor.diagnostics:
+                lines.append("    Dependency Diagnostics:")
+                lines.extend(f"      - {item}" for item in descriptor.diagnostics)
+        if registry.diagnostics:
+            lines.append("  Registry Diagnostics:")
+            lines.extend(f"    - {item}" for item in registry.diagnostics)
+        lines.append(
+            "  Scope: configuration/topology dependency integrity only; "
+            "not live-sample freshness or trip-dispatch readiness."
+        )
+        return lines
+
     def refresh(self) -> None:
         self._clear_editor()
         self._locate_wiring_status.setText("")
@@ -931,6 +993,7 @@ class ProtectionInspector(QGroupBox):
             "Enabled", f"  {physical_configuration.enabled}",
             "Blocked", f"  {physical_configuration.blocked}",
         ]
+        lines.extend(self._dependency_integrity_lines(visible_configurations))
         for configuration in visible_configurations:
             element_id = str(configuration.element_id)
             lines.extend([
