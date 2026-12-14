@@ -777,18 +777,31 @@ class WireTool(ToolBase):
         return tuple(points)
 
     def _report_targeted_feedback(self, message: str, snap_result: Any = None) -> None:
-        """Attach wire rejection feedback to a stable equipment presentation when possible."""
+        """Target a rejected wire gesture at its exact terminal or equipment node."""
         identity = None
+        domain = "node"
         if snap_result is not None:
-            candidate = getattr(snap_result, "object_id", None)
-            if candidate is None:
-                candidate = getattr(snap_result, "draft_id", None)
-            if candidate is not None:
-                normalized = str(candidate).strip()
-                identity = normalized or None
+            source = getattr(snap_result, "source", None)
+            object_id = getattr(snap_result, "object_id", None)
+            if object_id is None:
+                object_id = getattr(source, "object_id", None)
+            normalized_id = str(object_id).strip() if object_id is not None else ""
+            terminal_role = getattr(snap_result, "terminal_name", None)
+            if bool(getattr(source, "is_draft_presentation", False)):
+                terminal_role = getattr(snap_result, "draft_terminal_role", terminal_role)
+                if normalized_id and isinstance(terminal_role, str) and terminal_role.strip():
+                    identity = (normalized_id, "DRAFT_TERMINAL", terminal_role.strip())
+                    domain = "terminal"
+            elif normalized_id and isinstance(terminal_role, str) and terminal_role.strip():
+                # Committed EquipmentTerminalMarkerItem.object_id is the
+                # canonical (equipment_id, terminal_role) selection identity.
+                identity = (normalized_id, terminal_role.strip())
+                domain = "terminal"
+            elif normalized_id:
+                identity = normalized_id
         reporter = getattr(self.controller, "show_targeted_diagnostic", None)
         if identity is not None and callable(reporter):
-            reporter(message, identity, "node")
+            reporter(message, identity, domain)
             return
         self._report_feedback(message)
 
