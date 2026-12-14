@@ -157,7 +157,7 @@ class WireTool(ToolBase):
                 valid=False,
                 reason=reason,
             )
-            self._report_feedback(reason)
+            self._report_targeted_feedback(reason, snap_result)
             self._show_preview()
             return False
         preflight = self._preflight_connection_candidate(endpoint_pair[0], endpoint_pair[1])
@@ -166,14 +166,14 @@ class WireTool(ToolBase):
             self._failure_reason = reason
             self._preview.update_target(endpoint_pair[1], valid=False, reason=reason)
             self._update_terminal_marker_feedback(self._start_snap, snap_result, target_state="invalid_target")
-            self._report_feedback(reason)
+            self._report_targeted_feedback(reason, snap_result)
             self._show_preview()
             return False
 
         if not self._calculate_auto_route(position, snap_result):
             self._preview.update_target(endpoint_pair[1], valid=False, reason=self._failure_reason)
             self._update_terminal_marker_feedback(self._start_snap, snap_result, target_state="invalid_target")
-            self._report_feedback(self._failure_reason)
+            self._report_targeted_feedback(self._failure_reason, snap_result)
             self._show_preview()
             return False
         presentation_route = self._route_payload_from_points(self._route_points)
@@ -200,7 +200,7 @@ class WireTool(ToolBase):
             self._update_terminal_marker_feedback(
                 self._start_snap, snap_result, target_state="invalid_target"
             )
-            self._report_feedback(self._failure_reason)
+            self._report_targeted_feedback(self._failure_reason, snap_result)
             self._show_preview()
             return False
 
@@ -220,6 +220,7 @@ class WireTool(ToolBase):
             self._update_terminal_marker_feedback(
                 self._start_snap, snap_result, target_state="invalid_target"
             )
+            self._report_targeted_feedback(self._failure_reason, snap_result)
             self._show_preview()
             return False
         self._clear_state()
@@ -774,6 +775,22 @@ class WireTool(ToolBase):
         # Keep both endpoint entries even when they coincide at wire start;
         # PreviewLayer safely omits zero-length graphics segments.
         return tuple(points)
+
+    def _report_targeted_feedback(self, message: str, snap_result: Any = None) -> None:
+        """Attach wire rejection feedback to a stable equipment presentation when possible."""
+        identity = None
+        if snap_result is not None:
+            candidate = getattr(snap_result, "object_id", None)
+            if candidate is None:
+                candidate = getattr(snap_result, "draft_id", None)
+            if candidate is not None:
+                normalized = str(candidate).strip()
+                identity = normalized or None
+        reporter = getattr(self.controller, "show_targeted_diagnostic", None)
+        if identity is not None and callable(reporter):
+            reporter(message, identity, "node")
+            return
+        self._report_feedback(message)
 
     def _report_feedback(self, message: str) -> None:
         for name in ("show_status_message", "set_status_message", "notify_user"):
