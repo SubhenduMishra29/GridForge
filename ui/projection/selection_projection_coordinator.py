@@ -176,6 +176,7 @@ class SelectionProjectionCoordinator:
                         return
 
         selected_ids = tuple(dict.fromkeys(self.selection_manager.get_selected_ids()))
+        selected_identity_keys = {str(value) for value in selected_ids}
         if self._batch_projection_active and len(selected_ids) > 1:
             return
         if not selected_ids or self.application is None:
@@ -207,7 +208,10 @@ class SelectionProjectionCoordinator:
             self.selection_manager.clear()
             self.clear_projection()
             return
-        if isinstance(event, ElementUpdated) and self._selected_event_id(event) not in selected_ids:
+        if (
+            isinstance(event, ElementUpdated)
+            and str(self._selected_event_id(event)) not in selected_identity_keys
+        ):
             return
 
         if len(selected_ids) > 1 and self.properties_panel is not None:
