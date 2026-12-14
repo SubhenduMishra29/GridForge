@@ -1,0 +1,157 @@
+"""Persistent read-only diagnostics and status for the Protection workbench.
+
+All values are projected from Application read models. This module owns no
+relay state, protection evaluation, command dispatch, or engineering logic.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from ui.core.qt import QGroupBox, QLabel, QVBoxLayout, QWidget
+
+
+class ProtectionDiagnosticsPanel(QGroupBox):
+    """Show durable Protection execution outcomes and configuration gaps."""
+
+    def __init__(self, *, application: Any, parent: QWidget | None = None) -> None:
+        super().__init__("Protection Diagnostics", parent)
+        self._application = application
+        self._summary = QLabel("Protection diagnostics have not been refreshed.", self)
+        self._summary.setWordWrap(True)
+        layout = QVBoxLayout(self)
+        layout.addWidget(self._summary)
+        self.refresh()
+
+    def refresh(self) -> None:
+        try:
+            lifecycle = self._application.project_lifecycle
+            project = lifecycle.context
+            if project is None or not lifecycle.has_project:
+                self._summary.setText("No active project. Protection diagnostics are unavailable.")
+                return
+
+            protection = self._application.read_protection()
+            configurations = self._application.read_protection_function_configurations()
+            configured_relay_ids = {str(item.relay_id) for item in configurations}
+            unconfigured = [
+                str(getattr(relay, "name", relay.object_id))
+                for relay in protection.relays
+                if str(relay.object_id) not in configured_relay_ids
+            ]
+
+            lines = [
+                f"Project: {project.project_id}",
+                f"Registered relays: {len(protection.relays)}",
+                f"Configured relays: {len(configured_relay_ids)}",
+            ]
+            if unconfigured:
+                lines.append(
+                    "Relays without a function configuration: " + ", ".join(unconfigured)
+                )
+
+            recent = self._application.read_protection_execution_audit(
+                project_id=str(project.project_id), limit=500
+            )
+            if not recent:
+                lines.append("Execution audit: no durable Protection cycle is recorded for this project.")
+                self._summary.setText("\n".join(lines))
+                return
+
+            cycle_id = recent[0].cycle_id
+            records = self._application.read_protection_execution_audit_cycle(
+                project_id=str(project.project_id), cycle_id=cycle_id
+            )
+            outcomes = tuple(
+                record for record in records
+                if record.record_type == "ELEMENT_CYCLE_OUTCOME"
+            )
+            lines.append(f"Latest durable cycle: {cycle_id}")
+            if not outcomes:
+                lines.append("The latest cycle contains no per-element outcome records.")
+            else:
+                lines.append("Per-element outcomes (read-only):")
+                for record in outcomes:
+                    payload = record.payload or {}
+                    element_id = record.element_id or record.record_key or "unknown element"
+                    function_code = payload.get("function_code") or record.function_code or "unknown"
+                    status = record.status or "unknown"
+                    category = payload.get("failure_category", "none")
+                    details = tuple(payload.get("diagnostics", ()))
+                    if not details:
+                        abort_reason = payload.get("cycle_abort_reason")
+                        if abort_reason and abort_reason != "not_applicable":
+                            details = (str(abort_reason),)
+                    detail_text = "; ".join(str(item) for item in details if item)[:400]
+                    line = f"{element_id} · ANSI {function_code}: {status} [{category}]"
+                    if detail_text:
+                        line += f" — {detail_text}"
+                    lines.append(line)
+            self._summary.setText("\n".join(lines))
+        except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
+            self._summary.setText(
+                f"Protection diagnostics unavailable: {type(exc).__name__}: {exc}"
+            )
+
+
+class ProtectionStatusPanel(QGroupBox):
+    """Show project-scoped relay/configuration and decision status."""
+
+    def __init__(
+        self,
+        *,
+        application: Any,
+        selection_manager: Any,
+        parent: QWidget | None = None,
+    ) -> None:
+        super().__init__("Protection Status", parent)
+        self._application = application
+        self._selection_manager = selection_manager
+        self._summary = QLabel("Protection status has not been refreshed.", self)
+        self._summary.setWordWrap(True)
+        layout = QVBoxLayout(self)
+        layout.addWidget(self._summary)
+        self.refresh()
+
+    def refresh(self) -> None:
+        try:
+            lifecycle = self._application.project_lifecycle
+            project = lifecycle.context
+            if project is None or not lifecycle.has_project:
+                self._summary.setText("No active project · Protection is idle.")
+                return
+
+            protection = self._application.read_protection()
+            configurations = self._application.read_protection_function_configurations()
+            configured = {str(item.relay_id) for item in configurations}
+            trip_requests = 0
+            invalid_decisions = 0
+            blocked_decisions = 0
+            for relay in protection.relays:
+                decisions = tuple(getattr(relay, "element_decisions", ()) or ())
+                if not decisions:
+                    decision = getattr(relay, "decision", None)
+                    decisions = (decision,) if decision is not None else ()
+                for decision in decisions:
+                    trip_requests += int(bool(getattr(decision, "trip_request", False)))
+                    invalid_decisions += int(not bool(getattr(decision, "valid", True)))
+                    blocked_decisions += int(bool(getattr(decision, "blocked", False)))
+
+            selected = tuple(str(item) for item in (self._selection_manager.selected_ids or ()))
+            selected_text = ", ".join(selected[:3]) if selected else "None"
+            if len(selected) > 3:
+                selected_text += f" (+{len(selected) - 3} more)"
+            self._summary.setText(
+                f"Project: {project.project_id}\n"
+                f"Relays: {len(protection.relays)} · Configured: {len(configured)} · "
+                f"Not configured: {max(0, len(protection.relays) - len(configured))}\n"
+                f"Current projected decisions: {sum(1 for relay in protection.relays for _ in (getattr(relay, 'element_decisions', ()) or ((getattr(relay, 'decision', None),) if getattr(relay, 'decision', None) is not None else ())))}\n"
+                f"Trip requests: {trip_requests} · Invalid: {invalid_decisions} · Blocked: {blocked_decisions}\n"
+                f"Selection: {selected_text}"
+            )
+        except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
+            self._summary.setText(
+                f"Protection status unavailable: {type(exc).__name__}: {exc}"
+            )
+
+
+__all__ = ["ProtectionDiagnosticsPanel", "ProtectionStatusPanel"]
