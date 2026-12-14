@@ -18205,3 +18205,6 @@ Updated ui/tools/select_tool.py with select_draft_wire_for_reconnect(connection_
 ## SLD-17 — Inspector direct reconnect arming — 2026-12-14
 
 Added SelectTool.arm_selected_draft_wire_reconnect() to validate the selected draft connection against the active DraftNetwork and active project/document generation before entering endpoint-choice mode. Updated the terminal Inspector action to focus/select the named wire and arm reconnect directly; user chooses S/T and then snaps/commits. Existing R keyboard entry remains intact. No tests, imports, CI, workflows, Qt runtime or GUI checks were run, per instruction.
+
+
+2026-12-14 — SLD-17 reconnect endpoint preview states: updated `ui/tools/select_tool.py` to render the selected source/target endpoint and semantic pointer feedback (valid, no target, ambiguous, invalid) through the shared PreviewLayer connection-preview API. Preview remains transient; topology changes only through the existing Application reconnect command on commit. Retained a plain-polyline fallback for older preview adapters. No tests, CI, workflows, imports, or runtime checks were run per instruction.
