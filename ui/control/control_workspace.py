@@ -181,7 +181,7 @@ class ControlWorkspace(QWidget):
 
     def _refresh_project_state(self) -> None:
         """Mirror the canonical Application dirty state after every project event."""
-        self._status.set_project_dirty(bool(self._application.is_dirty))
+        self._status.set_project_dirty(bool(self._application.is_dirty), active=True)
 
     def _reset_project_presentation(self) -> None:
         """Drop project-owned transient UI state before binding a new project."""
@@ -427,6 +427,7 @@ class ControlWorkspace(QWidget):
                 type("_Empty", (), {"rungs": ()})(),
                 None,
             )
+            self._status.set_project_dirty(False, active=False)
             self._status.set_status("Control: no active project")
 
     def _reconcile_selection(self, read_model: Any) -> None:
