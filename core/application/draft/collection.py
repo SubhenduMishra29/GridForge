@@ -99,6 +99,11 @@ class DraftNetworkCollection:
             )
         del self._networks[key]
 
+    def discard_document(self, document_id: str) -> bool:
+        """Idempotently discard an optional draft during committed document closure."""
+        key = self._document_id(document_id)
+        return self._networks.pop(key, None) is not None
+
     def snapshot(self) -> dict[str, DraftNetwork]:
         return {
             document_id: DraftNetwork.from_dict(
