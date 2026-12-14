@@ -578,6 +578,12 @@ class ProtectionInspector(QGroupBox):
         self._selection_manager = selection_manager
         self._label = QLabel("Select a protection object.", self)
         self._label.setWordWrap(True)
+        self._element_navigator = QComboBox(self)
+        self._element_navigator.setObjectName("ProtectionInspectorElementNavigator")
+        self._element_navigator.addItem("Relay overview", None)
+        self._navigator_relay_id: str | None = None
+        self._navigator_refreshing = False
+        self._element_navigator.currentIndexChanged.connect(self._navigate_to_element)
         self._editor_host = QWidget(self)
         self._editor_form = QFormLayout(self._editor_host)
         self._apply_button = QPushButton("Apply Function Settings", self)
@@ -596,6 +602,7 @@ class ProtectionInspector(QGroupBox):
         self._locate_wiring_button.setEnabled(False)
         self._locate_wiring_status = QLabel("", self)
         layout = QVBoxLayout(self)
+        layout.addWidget(self._element_navigator)
         layout.addWidget(self._label)
         layout.addWidget(self._locate_wiring_button)
         layout.addWidget(self._locate_wiring_status)
@@ -619,6 +626,18 @@ class ProtectionInspector(QGroupBox):
 
     def _on_selection_changed(self, _ids: Any) -> None:
         self.refresh()
+
+    def _navigate_to_element(self, index: int) -> None:
+        if self._navigator_refreshing or index < 0:
+            return
+        element_id = self._element_navigator.itemData(index)
+        if not element_id or not self._navigator_relay_id:
+            return
+        # Select the existing canonical canvas function node; no new selection
+        # identity or UI-owned Protection object is introduced.
+        self._selection_manager.select_single(
+            f"{self._navigator_relay_id}:element:{element_id}:function"
+        )
 
     def bind_instrumentation_navigator(self, navigator: Any | None) -> None:
         """Bind the composition-root-owned cross-canvas navigation service."""
@@ -960,6 +979,18 @@ class ProtectionInspector(QGroupBox):
                 key=lambda item: str(item.element_id),
             )
         )
+        self._navigator_relay_id = relay_id
+        self._navigator_refreshing = True
+        self._element_navigator.blockSignals(True)
+        self._element_navigator.clear()
+        self._element_navigator.addItem("Relay overview", None)
+        for item in relay_configurations:
+            self._element_navigator.addItem(
+                f"ANSI {item.function_code} · {item.element_id}", str(item.element_id)
+            )
+        self._element_navigator.setCurrentIndex(0)
+        self._element_navigator.blockSignals(False)
+        self._navigator_refreshing = False
         selected_configuration = next(
             (
                 item for item in relay_configurations
@@ -967,6 +998,12 @@ class ProtectionInspector(QGroupBox):
             ),
             None,
         )
+        if selected_configuration is not None:
+            self._navigator_refreshing = True
+            self._element_navigator.setCurrentIndex(
+                self._element_navigator.findData(str(selected_configuration.element_id))
+            )
+            self._navigator_refreshing = False
         visible_configurations = (
             (selected_configuration,)
             if selected_configuration is not None
@@ -1004,7 +1041,15 @@ class ProtectionInspector(QGroupBox):
             self._label.setText("Physical Relay configuration is no longer available; refresh the selection.")
             self._update_locate_wiring_state()
             return
+        lifecycle = self._application.project_lifecycle
+        project_context = lifecycle.context
+        project_id = str(project_context.project_id) if project_context is not None else "unavailable"
+        activation_generation = int(lifecycle.activation_generation)
         lines = [
+            "ENGINEERING CONTEXT",
+            f"  Project: {project_id} · Activation: {activation_generation}",
+            f"  Selected view: {selected_configuration.element_id if selected_configuration is not None else 'Relay overview'}",
+            "RELAY IDENTITY & CONFIGURATION",
             "Identity", f"  {relay.object_id}",
             "Relay", f"  {physical_configuration.name} ({physical_configuration.relay_type})",
             "Physical Relay Function Label", f"  {relay.function_type}",
@@ -1018,6 +1063,100 @@ class ProtectionInspector(QGroupBox):
             "Enabled", f"  {physical_configuration.enabled}",
             "Blocked", f"  {physical_configuration.blocked}",
         ]
+        # Read persisted binding and audit evidence through Application only.
+        inspector_scope = (
+            (project_id, activation_generation)
+            if lifecycle.has_project and lifecycle.state == "ACTIVE" and project_context is not None
+            else None
+        )
+        persisted_bindings: tuple[Any, ...] = ()
+        audit_records: tuple[Any, ...] = ()
+        latest_cycle_id: str | None = None
+        if inspector_scope is None:
+            lines.append("Inspection evidence unavailable: no active project activation.")
+        else:
+            try:
+                persisted_bindings = tuple(self._application.read_protection_measurement_bindings())
+            except (AttributeError, RuntimeError, TypeError):
+                lines.append("Measurement provenance: unavailable from the Application read model.")
+            try:
+                recent_audit = self._application.read_protection_execution_audit(
+                    project_id=project_id, limit=500
+                )
+                if recent_audit:
+                    latest_cycle_id = str(recent_audit[0].cycle_id)
+                    audit_records = tuple(self._application.read_protection_execution_audit_cycle(
+                        project_id=project_id, cycle_id=latest_cycle_id
+                    ))
+            except (AttributeError, RuntimeError, TypeError, ValueError):
+                audit_records = ()
+            current_lifecycle = self._application.project_lifecycle
+            current_context = current_lifecycle.context
+            current_scope = (
+                (str(current_context.project_id), int(current_lifecycle.activation_generation))
+                if current_lifecycle.has_project and current_lifecycle.state == "ACTIVE" and current_context is not None
+                else None
+            )
+            if current_scope != inspector_scope:
+                persisted_bindings = ()
+                audit_records = ()
+                latest_cycle_id = None
+                lines.append("Inspection evidence withheld: active project changed during read.")
+
+        if selected_configuration is None and audit_records:
+            relay_rows = tuple(
+                record for record in audit_records
+                if str(getattr(record, "relay_id", "") or "") == relay_id
+            )
+            relay_command_ids = {
+                str(record.command_id) for record in relay_rows
+                if getattr(record, "command_id", None)
+            }
+            relay_rows += tuple(
+                record for record in audit_records
+                if str(getattr(record, "record_type", "")) == "FIELD_FEEDBACK"
+                and str(getattr(record, "command_id", "")) in relay_command_ids
+                and record not in relay_rows
+            )
+            relay_rows = tuple(sorted(relay_rows, key=lambda record: int(record.sequence)))
+            lines.append("RELAY-WIDE EXECUTION AUDIT · DURABLE APPEND ORDER")
+            cycle_rows = tuple(
+                record for record in audit_records
+                if str(getattr(record, "record_type", "")) in {"CYCLE_STARTED", "CYCLE_COMPLETED"}
+            )
+            for record in sorted(cycle_rows, key=lambda item: int(item.sequence)):
+                payload = record.payload or {}
+                metadata = payload.get("metadata") or {}
+                lines.append(
+                    f"  #{record.sequence} {record.record_type} · {record.status or 'n/a'} "
+                    f"· recorded {record.recorded_at} · cycle {record.cycle_id}"
+                )
+                if metadata:
+                    lines.append("    Cycle metadata: " + str(dict(metadata))[:350])
+            if relay_rows:
+                for record in relay_rows[-40:]:
+                    identity = (
+                        f" · element {record.element_id}" if record.element_id else ""
+                    )
+                    if record.command_id:
+                        identity += f" · command {record.command_id}"
+                    if record.target_type or record.target_id:
+                        identity += f" · target {record.target_type or 'n/a'}:{record.target_id or 'n/a'}"
+                    lines.append(
+                        f"  #{record.sequence} {record.record_type} · {record.status or 'n/a'}"
+                        f" · {record.recorded_at}{identity}"
+                    )
+                    if record.record_type == "FIELD_FEEDBACK":
+                        payload = record.payload or {}
+                        lines.append(
+                            "    Feedback " + str(payload.get("delivery_status", "n/a"))
+                            + " · acknowledgement " + str(payload.get("acknowledgement_status", "n/a"))
+                            + " · quality " + str(payload.get("quality_status", "n/a"))
+                            + " · authenticity " + str(payload.get("authenticity_status", "n/a"))
+                        )
+            else:
+                lines.append("  No durable audit rows are associated with this Relay in the latest cycle.")
+
         for configuration in visible_configurations:
             element_id = str(configuration.element_id)
             lines.extend([
@@ -1057,6 +1196,97 @@ class ProtectionInspector(QGroupBox):
                     f"  Operating Time: {decision.operating_time if decision.operating_time is not None else 'n/a'}",
                     f"  Timestamp: {decision.timestamp if decision.timestamp is not None else 'n/a'}",
                 ])
+
+            element_bindings = tuple(
+                binding for binding in persisted_bindings
+                if str(getattr(binding, "protection_element_id", "")) == element_id
+            )
+            lines.append("  MEASUREMENT INPUT PROVENANCE")
+            if element_bindings:
+                for binding in element_bindings:
+                    lines.append(
+                        f"    {binding.relay_input_id} ← {binding.measurement_type} "
+                        f"{binding.result_quantity} · instrument {binding.instrument_id} "
+                        f"ratio {binding.instrument_ratio} · channel {binding.channel_id} "
+                        f"· phase {binding.phase_or_sequence} · source {binding.source_equipment_id} "
+                        f"({binding.electrical_side})"
+                    )
+            else:
+                lines.append("    No persisted physical measurement binding is associated with this element.")
+
+            # Audit rows carry a durable append sequence. Display that order
+            # verbatim; do not infer a relay operating sequence from decisions.
+            element_rows = tuple(
+                record for record in audit_records
+                if str(getattr(record, "element_id", "") or "") == element_id
+            )
+            element_command_ids = {
+                str(record.command_id) for record in element_rows
+                if getattr(record, "command_id", None)
+            }
+            element_rows += tuple(
+                record for record in audit_records
+                if str(getattr(record, "record_type", "")) == "FIELD_FEEDBACK"
+                and str(getattr(record, "command_id", "")) in element_command_ids
+                and record not in element_rows
+            )
+            element_rows = tuple(sorted(element_rows, key=lambda record: int(record.sequence)))
+            lines.append("  DURABLE EXECUTION AUDIT")
+            if element_rows:
+                lines.append(f"    Latest cycle: {latest_cycle_id or 'n/a'} · append order (not inferred operation order):")
+                for record in element_rows[-20:]:
+                    detail = (
+                        f" · target {record.target_type or 'n/a'}:{record.target_id or 'n/a'}"
+                        if record.target_type or record.target_id else ""
+                    )
+                    if record.command_id:
+                        detail += f" · command {record.command_id}"
+                    lines.append(
+                        f"    #{record.sequence} {record.record_type} · {record.status or 'n/a'} "
+                        f"· occurred {record.occurred_at:g} [{record.timestamp_domain}] "
+                        f"· recorded {record.recorded_at}{detail}"
+                    )
+                    payload = record.payload or {}
+                    if record.record_type == "ELEMENT_CYCLE_OUTCOME":
+                        lines.append(
+                            "      Configuration revision "
+                            + str(payload.get("configuration_revision", "n/a"))
+                            + " · evaluation time "
+                            + str(payload.get("evaluation_time", "n/a"))
+                        )
+                    if record.record_type == "FIELD_FEEDBACK":
+                        lines.append(
+                            "      Feedback source " + str(payload.get("source_id", "n/a"))
+                            + " · delivery " + str(payload.get("delivery_status", "n/a"))
+                            + " · acknowledgement " + str(payload.get("acknowledgement_status", "n/a"))
+                            + " · quality " + str(payload.get("quality_status", "n/a"))
+                            + " · authenticity " + str(payload.get("authenticity_status", "n/a"))
+                        )
+                    elif record.record_type == "OUTCOME":
+                        result = payload.get("application_result") or {}
+                        postcondition = payload.get("postcondition") or {}
+                        lines.append(
+                            "      Core observation " + str(payload.get("core_state_observation", "n/a"))
+                            + " · physical acknowledgement "
+                            + str(payload.get("physical_acknowledgement", "unknown/unavailable"))
+                        )
+                        if result:
+                            lines.append(
+                                "      Application result "
+                                + str(result.get("success", "n/a")) + " · "
+                                + str(result.get("message", ""))[:240]
+                            )
+                        if postcondition:
+                            lines.append(
+                                "      Postcondition " + str(postcondition.get("status", "n/a"))
+                                + " · expected " + str(postcondition.get("expected_state", "n/a"))
+                                + " · observed " + str(postcondition.get("observed_state", "n/a"))
+                            )
+                    diagnostics = tuple(payload.get("diagnostics", ()))
+                    if diagnostics:
+                        lines.append("      " + "; ".join(str(value) for value in diagnostics if value)[:350])
+            else:
+                lines.append("    No durable per-element execution audit rows are available in the latest cycle.")
 
         if not relay_configurations:
             lines.extend([
