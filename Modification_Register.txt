@@ -18201,3 +18201,7 @@ Correction:
 ## SLD-17 — Inspector-to-canvas draft-wire selection — 2026-12-14
 
 Updated ui/tools/select_tool.py with select_draft_wire_for_reconnect(connection_id), which resolves the exact projected DraftNetwork Simple Wire, derives its validated CanvasHitTarget from the item's route geometry, selects it, and centers the active SLD view. Updated ui/panels/default_panels.py so the Inspector Reconnect action invokes that method after activating the canonical Select Tool. Existing reconnect key flow remains unchanged. No tests, imports, CI, workflows, Qt runtime, or GUI checks were run, per instruction.
+
+## SLD-17 — Inspector direct reconnect arming — 2026-12-14
+
+Added SelectTool.arm_selected_draft_wire_reconnect() to validate the selected draft connection against the active DraftNetwork and active project/document generation before entering endpoint-choice mode. Updated the terminal Inspector action to focus/select the named wire and arm reconnect directly; user chooses S/T and then snaps/commits. Existing R keyboard entry remains intact. No tests, imports, CI, workflows, Qt runtime or GUI checks were run, per instruction.
