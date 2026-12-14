@@ -1,8 +1,9 @@
 from __future__ import annotations
 
 import pytest
+from PySide6.QtTest import QTest
 
-from ui.core.qt import QSplitter, QWidget, Qt
+from ui.core.qt import QPoint, QSplitter, QWidget, Qt
 from ui.editors.sld.sld_editor import SLDEditor
 
 
@@ -104,12 +105,11 @@ def test_sld_workbench_splitter_handles_resize_adjacent_regions(
 
     handle = splitter.handle(handle_index)
     assert handle is not None
-    coordinate = (
-        handle.pos().x()
-        if orientation == Qt.Orientation.Horizontal
-        else handle.pos().y()
-    )
-    splitter.moveSplitter(coordinate + 24, handle_index)
+    start = handle.rect().center()
+    delta = QPoint(24, 0) if orientation == Qt.Orientation.Horizontal else QPoint(0, 24)
+    QTest.mousePress(handle, Qt.MouseButton.LeftButton, pos=start)
+    QTest.mouseMove(handle, start + delta, delay=20)
+    QTest.mouseRelease(handle, Qt.MouseButton.LeftButton, pos=start + delta)
     qapp.processEvents()
 
     after = splitter.sizes()
