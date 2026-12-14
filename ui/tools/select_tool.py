@@ -424,11 +424,12 @@ class SelectTool(ToolBase):
             reader = getattr(self.application, "read_draft_network", None)
             try:
                 snapshot = reader() if callable(reader) else None
-                connections = snapshot.get("connections", ()) if isinstance(snapshot, dict) else ()
-                exists = any(
-                    isinstance(item, dict) and item.get("connection_id") == connection_id
-                    for item in connections
+                current = (
+                    self._draft_connection_from_snapshot(snapshot, connection_id)
+                    if isinstance(snapshot, dict)
+                    else None
                 )
+                exists = current is not None
             except (ApplicationError, RuntimeError, TypeError, ValueError):
                 exists = False
             presentation = getattr(self.application, "presentation", None)
@@ -524,6 +525,32 @@ class SelectTool(ToolBase):
         self._reconnect_document_id = None
         self._clear_pointer_state()
         return had_state
+
+    @staticmethod
+    def _draft_connection_from_snapshot(
+        snapshot: dict[str, Any], connection_id: str
+    ) -> dict[str, Any] | None:
+        """Resolve one draft connection from a structurally valid snapshot.
+
+        Snapshot payloads cross the Application/UI boundary. Reject malformed
+        collections and records rather than allowing an AttributeError to
+        escape a canvas event handler or treating partial data as authoritative.
+        """
+        connections = snapshot.get("connections", ())
+        if not isinstance(connections, (tuple, list)):
+            raise TypeError("DraftNetwork snapshot connections must be a list or tuple.")
+        matches = []
+        for item in connections:
+            if not isinstance(item, dict):
+                raise TypeError("DraftNetwork snapshot contains a malformed connection record.")
+            candidate_id = item.get("connection_id")
+            if not isinstance(candidate_id, str) or not candidate_id.strip():
+                raise ValueError("DraftNetwork snapshot contains a connection without a valid identity.")
+            if candidate_id == connection_id:
+                matches.append(item)
+        if len(matches) > 1:
+            raise ValueError(f"DraftNetwork snapshot contains duplicate connection identity {connection_id!r}.")
+        return matches[0] if matches else None
 
     def _report_reconnect_status(self, message: str) -> None:
         callback = getattr(self.controller, "show_status_message", None)
@@ -660,11 +687,8 @@ class SelectTool(ToolBase):
             snapshot = reader()
             if not isinstance(snapshot, dict):
                 raise RuntimeError("No active DraftNetwork is available.")
-            current = next(
-                (item for item in snapshot.get("connections", ()) if item.get("connection_id") == connection_id),
-                None,
-            )
-            if not isinstance(current, dict):
+            current = self._draft_connection_from_snapshot(snapshot, connection_id)
+            if current is None:
                 raise KeyError(f"Draft Simple Wire {connection_id!r} no longer exists.")
             source = DraftEndpointReference.from_value(current["source"])
             target = DraftEndpointReference.from_value(current["target"])
