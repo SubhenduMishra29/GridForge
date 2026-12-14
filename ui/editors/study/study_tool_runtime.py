@@ -20,6 +20,7 @@ class StudyToolRuntime:
         ToolDefinition("run_study", "Run Study", "Run the selected Study Case through StudyCaseController.", icon_id=None, editor_types=("study",), capabilities=("study", "execute"), supported_modes=("select",), default_mode="select", category="study"),
         ToolDefinition("inspect_result", "Inspect Result", "Inspect the selected Application-published Study Result.", icon_id=None, editor_types=("study",), capabilities=("result", "inspect"), supported_modes=("select",), default_mode="select", category="results"),
         ToolDefinition("compare_results", "Compare Results", "Compare exactly two archived Study executions through Application.", icon_id=None, editor_types=("study",), capabilities=("result", "compare"), supported_modes=("select",), default_mode="select", category="results"),
+        ToolDefinition("plot", "Plot", "Plot Power Flow bus voltages or the selected current transient time-series read model.", icon_id="chart-line", editor_types=("study",), capabilities=("result", "plot"), supported_modes=("select",), default_mode="select", category="results"),
         ToolDefinition("filter", "Filter", "Focus the Study Case, type and freshness presentation filters.", icon_id="filter", editor_types=("study",), capabilities=("result", "filter"), supported_modes=("select",), default_mode="select", category="results"),
         ToolDefinition("export", "Export", "Export the selected live/archive Study comparison through Application.", icon_id="export", editor_types=("study",), capabilities=("result", "export"), supported_modes=("select",), default_mode="select", category="results"),
     )
@@ -89,6 +90,8 @@ class StudyToolRuntime:
             return reports.open_archive_comparison()
         if normalized == "filter":
             return reports.focus_result_filters()
+        if normalized == "plot":
+            return reports.plot_selected_result()
         # Export is dispatched by the composition root to the host's existing
         # atomic-file export workflow, not through a second runtime path.
         return normalized
