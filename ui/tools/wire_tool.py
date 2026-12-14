@@ -114,6 +114,15 @@ class WireTool(ToolBase):
             return False
 
         if self._preview.source_endpoint is None:
+            presentation = getattr(self.application, "presentation", None)
+            document_id = getattr(presentation, "document_id", None)
+            if not isinstance(document_id, str) or not document_id.strip():
+                self._report_feedback("Simple Wire requires an active SLD document. Open or activate an SLD document, then start the wire again.")
+                return False
+            # Bind the first endpoint to the document that owns this gesture.
+            # Waiting until target preflight would allow a document switch
+            # between clicks to silently combine identities from two SLDs.
+            self._preflight_document_id = document_id.strip()
             self._failure_reason = ""
             self._preview.begin(endpoint)
             self._route_points = ()
