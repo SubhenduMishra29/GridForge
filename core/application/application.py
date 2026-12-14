@@ -591,7 +591,7 @@ class Application:
         with self._execution_lock:
             self._reject_during_async_commit()
             if self._draft_network_collection is not None:
-                self._draft_network_collection.remove_document(document_id.strip())
+                self._draft_network_collection.discard_document(document_id.strip())
             lifecycle = self._project_lifecycle
             context = lifecycle.context if lifecycle is not None else None
             project_id = getattr(context, "project_id", None) or "legacy"
