@@ -710,6 +710,7 @@ class DraftNetwork:
         """Return immutable structural and endpoint diagnostics without mutating draft state."""
         diagnostics: list[DraftValidationDiagnostic] = []
         seen_pairs: set[tuple[DraftEndpointReference, DraftEndpointReference]] = set()
+        seen_terminal_connections: dict[DraftEndpointReference, str] = {}
         for item in self._equipment.values():
             if item.placement is None:
                 diagnostics.append(self._validation_diagnostic(
@@ -762,6 +763,32 @@ class DraftNetwork:
                     ))
             if not endpoints_valid:
                 continue
+
+            # Revalidate terminal cardinality across the complete captured
+            # graph. Authoring commands enforce this incrementally, but imported,
+            # restored or externally modified snapshots must not bypass it at commit.
+            for endpoint in dict.fromkeys((item.source, item.target)):
+                if not endpoint.is_terminal:
+                    continue
+                previous_connection_id = seen_terminal_connections.get(endpoint)
+                if previous_connection_id is not None:
+                    diagnostics.append(self._validation_diagnostic(
+                        document_id=document_id,
+                        code="connection.terminal_multiple_connections",
+                        message=(
+                            f"{item.connection_id}: terminal {endpoint!r} already "
+                            f"participates in draft connection {previous_connection_id!r}."
+                        ),
+                        connection_id=item.connection_id,
+                        equipment_id=endpoint.object_id,
+                        endpoint_scope=endpoint.scope,
+                        endpoint_kind="terminal",
+                        terminal_role=endpoint.terminal_role,
+                        target_kind="terminal",
+                        corrective_action="Remove the duplicate wire or reconnect it to an available terminal.",
+                    ))
+                else:
+                    seen_terminal_connections[endpoint] = item.connection_id
 
             pair = self._endpoint_pair_key(item.source, item.target)
             if pair in seen_pairs:
