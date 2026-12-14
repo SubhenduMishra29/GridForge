@@ -211,6 +211,28 @@ class ProjectWorkspaceLifecycle:
             self._restore_transition_snapshot(snapshot)
             raise
 
+    def register_document(self, document: Document) -> ProjectWorkspaceState:
+        """Register a document without stealing focus from an existing document."""
+        if not isinstance(document, Document):
+            raise TypeError("document must be a Document.")
+        if self._project is None:
+            raise RuntimeError("Cannot register a document without an active project.")
+        if document.project_id not in (None, self._project.project_id):
+            raise ValueError("document belongs to a different project.")
+        if not isinstance(document.document_type, str) or not document.document_type.strip():
+            raise ValueError("document_type must be a non-empty string.")
+
+        previous_active_document_id = self._documents.active_document_id
+        snapshot = self._capture_transition_snapshot()
+        try:
+            self._documents.register(document)
+            if previous_active_document_id is None:
+                self._activate_document_view(document.document_id)
+            return self.state
+        except BaseException:
+            self._restore_transition_snapshot(snapshot)
+            raise
+
     def create_document(
         self,
         document_type: str,
