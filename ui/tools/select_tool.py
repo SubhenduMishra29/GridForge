@@ -806,6 +806,29 @@ class SelectTool(ToolBase):
             result = self.execute_command(command)
             if not getattr(result, "success", False):
                 raise RuntimeError(getattr(result, "message", "Application rejected draft Simple Wire reconnect."))
+            # A successful command result is the commit boundary. Read the
+            # DraftNetwork back before refreshing UI so a projection failure
+            # cannot be confused with a failed electrical mutation.
+            committed_snapshot = reader()
+            if not isinstance(committed_snapshot, dict):
+                raise RuntimeError(
+                    "Reconnect command was accepted, but committed DraftNetwork read-back is unavailable. Do not retry the reconnect; reload the active SLD projection first."
+                )
+            committed = self._draft_connection_from_snapshot(
+                committed_snapshot, connection_id
+            )
+            if committed is None:
+                raise RuntimeError(
+                    "Reconnect command was accepted, but the committed wire is absent from DraftNetwork read-back. Do not retry the reconnect; reconcile the active project state."
+                )
+            committed_source = DraftEndpointReference.from_value(committed["source"])
+            committed_target = DraftEndpointReference.from_value(committed["target"])
+            expected_source = replacement if self._reconnect_end == "source" else source
+            expected_target = replacement if self._reconnect_end == "target" else target
+            if committed_source != expected_source or committed_target != expected_target:
+                raise RuntimeError(
+                    "Reconnect command was accepted, but DraftNetwork read-back does not match the requested endpoints. Do not retry; reconcile the active project state."
+                )
         except (ApplicationError, KeyError, RuntimeError, TypeError, ValueError) as exc:
             # Keep reconnect mode armed for correction, but remove any preview
             # associated with the rejected endpoint/validation snapshot.
@@ -820,14 +843,21 @@ class SelectTool(ToolBase):
         refresh_presentation = getattr(sld_controller, "refresh_presentation", None)
         refresh_error = None
         if callable(refresh_presentation):
-            try:
-                refreshed = refresh_presentation()
-                if refreshed is False:
+            # Refresh is a read/projection operation. A single immediate retry
+            # is safe after the DraftNetwork commit has been read back exactly.
+            for attempt in range(2):
+                try:
+                    refreshed = refresh_presentation()
+                    if refreshed is not False:
+                        refresh_error = None
+                        break
                     refresh_error = RuntimeError(
                         "The SLD controller has no active presentation refresh handler."
                     )
-            except Exception as exc:
-                refresh_error = exc
+                except Exception as exc:
+                    refresh_error = exc
+                if attempt == 0:
+                    continue
         else:
             refresh_error = RuntimeError(
                 "The SLD controller does not expose presentation refresh."
@@ -835,7 +865,7 @@ class SelectTool(ToolBase):
         self._clear_draft_wire_reconnect_preview()
         if refresh_error is not None:
             self._report_reconnect_status(
-                f"Reconnect committed, but the SLD canvas refresh failed: {refresh_error}"
+                f"Reconnect committed and verified in DraftNetwork; the SLD canvas refresh failed after one retry: {refresh_error}. Do not repeat the reconnect. Re-select the wire or reopen the SLD projection to reconcile the display."
             )
         else:
             self._report_reconnect_status(
