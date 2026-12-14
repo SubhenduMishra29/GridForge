@@ -17516,3 +17516,12 @@ SLD persistent-route projection refresh — 2026-12-14
 - Duplicate draft equipment identities remain rejected before insertion; the existing equipment object is never silently replaced by an add operation.
 - This aligns equipment insertion with the explicit type and duplicate-identity guards on DraftNetwork.add_connection().
 - No tests, CI, workflows or GUI checks were run.
+
+
+### SLD snapshot graph restoration separated from new wire authoring — 2026-12-14
+
+- DraftNetwork.from_dict() now reconstructs captured DraftConnection records without routing them through add_connection(), which is reserved for new authoring mutations and requires active Core Network validation for Core endpoints.
+- Snapshot restoration rejects duplicate connection identities and runs the complete connection-graph structural/electrical diagnostics before returning the restored graph.
+- Draft-scope endpoint membership, terminal cardinality, duplicate endpoint pairs, self-connections and static electrical-domain compatibility remain checked during restoration. Core endpoint membership and persistent occupancy remain deferred until validation against the active Core Network.
+- This preserves valid SLD snapshots containing Core endpoints while retaining fail-closed checks at the Core validation/commit boundary.
+- No tests, CI, workflows or GUI checks were run.
