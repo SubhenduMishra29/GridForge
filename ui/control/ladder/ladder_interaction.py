@@ -148,12 +148,11 @@ class LadderInteraction:
                 self._move_source = None
                 self._status("Move source no longer exists. Select a component again.")
                 return
-            rung = LadderGeometryPolicy.snap_rung(y, model.rungs)
-            if rung is None:
+            rung, position, error = self._resolve_move_destination(x, y, model, source)
+            if error is not None:
                 self._canvas.clear_transient_preview()
-                self._status("Invalid move target: hover over a ladder rung.")
+                self._status(error)
                 return
-            position = LadderGeometryPolicy.snap_position(x)
             self._canvas.create_semantic_preview(source.component_type)
             self._canvas.update_semantic_preview(order=rung.order, position=position)
             self._status(f"Move {source.component_id} to {rung.rung_id}, position {position}.")
@@ -225,12 +224,11 @@ class LadderInteraction:
                 self._status("Move source no longer exists. Select a component again.")
                 return None
 
-            rung = LadderGeometryPolicy.snap_rung(y, model.rungs)
-            if rung is None:
-                self._status("Invalid move target: choose a position on a ladder rung.")
+            rung, position, error = self._resolve_move_destination(x, y, model, source)
+            if error is not None:
+                self._status(error)
                 return None
 
-            position = LadderGeometryPolicy.snap_position(x)
             result = self._application.execute(
                 MoveLadderElement(component_id=source_id, rung_id=rung.rung_id, position=position)
             )
