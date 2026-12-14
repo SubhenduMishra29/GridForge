@@ -100,6 +100,12 @@ class StudyCasesPanelWidget(QWidget):
 
         self._result_heading = QLabel("Study Results", self)
         self._result_list = QListWidget(self)
+        self._comparison_table = QTableWidget(self)
+        self._comparison_table.setColumnCount(5)
+        self._comparison_table.setHorizontalHeaderLabels(("Electrical Quantity", "Left", "Right", "Delta (R-L)", "Unit / Base"))
+        self._comparison_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self._comparison_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self._comparison_table.setVisible(False)
         self._transient_result_view = TransientResultViewWidget(self)
         self._archive_heading = QLabel("Archived Executions", self)
         self._archive_search = QLineEdit(self)
