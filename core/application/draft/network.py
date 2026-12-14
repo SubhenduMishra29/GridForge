@@ -460,7 +460,9 @@ class DraftConnection:
         if not isinstance(self.layer_id, str) or not self.layer_id.strip():
             raise ValueError("DraftConnection requires a non-empty presentation layer_id.")
         object.__setattr__(self, "layer_id", self.layer_id.strip())
-        connection_kind = str(self.connection_kind).strip().lower()
+        if not isinstance(self.connection_kind, str):
+            raise ValueError("DraftConnection connection_kind must be a string.")
+        connection_kind = self.connection_kind.strip().lower()
         if connection_kind != "simple_wire":
             raise ValueError(
                 "DraftConnection represents only a Simple Wire authoring relationship; "
@@ -473,6 +475,10 @@ class DraftConnection:
         # boundary and reject malformed/non-finite coordinates before they
         # reach projection or commit. Keep non-consecutive revisits intact:
         # they may represent an intentional authored route.
+        if not isinstance(self.route, Mapping):
+            raise TypeError("DraftConnection route must be a mapping.")
+        if not isinstance(self.validation_state, Mapping):
+            raise TypeError("DraftConnection validation_state must be a mapping.")
         route = dict(self.route)
         if "points" in route:
             raw_points = route["points"]

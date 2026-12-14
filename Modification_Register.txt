@@ -17445,6 +17445,14 @@ SLD persistent-route projection refresh — 2026-12-14
 - Required connection-terminal declarations now reject malformed sequence/value types instead of coercing them.
 - No tests, CI, workflows or GUI checks were run.
 
+
+### SLD connection constructor metadata validation — 2026-12-14
+
+- Hardened `DraftConnection.__post_init__()` to require a string `connection_kind` before normalization; only `simple_wire` remains supported.
+- Requires route and validation-state metadata to be mappings before copying/freezing them.
+- Prevents malformed direct constructor inputs from bypassing the snapshot decoder's metadata shape checks.
+- No tests, CI, workflows or GUI checks were run.
+
 ### SLD commit Core identity lookup fails closed — 2026-12-14
 
 - Hardened deterministic Core identity preflight in `core/application/draft/handlers.py`.
