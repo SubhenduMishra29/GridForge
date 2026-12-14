@@ -163,8 +163,11 @@ class SelectTool(ToolBase):
             return True
 
         if self._pressed_hit.kind == CanvasHitKind.SIMPLE_WIRE_SEGMENT:
-            if self._pressed_hit.draft_connection_id is not None:
-                self._selected_draft_wire_hit = self._pressed_hit
+            self._selected_draft_wire_hit = (
+                self._pressed_hit
+                if self._pressed_hit.draft_connection_id is not None
+                else None
+            )
             connection_selection_id = (
                 self._pressed_hit.core_connection_id
                 or self._pressed_hit.draft_connection_id
