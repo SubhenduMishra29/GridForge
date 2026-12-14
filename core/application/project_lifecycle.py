@@ -23,6 +23,25 @@ from .project_presentation import ProjectPresentationCollection
 
 ProjectLoader = Callable[[Path], LoadedProject]
 ProjectSaver = Callable[..., None]
+
+
+def _snapshot_value(value: Any) -> Any:
+    """Return a stable value representation for detached persistence snapshots."""
+    to_dict = getattr(value, "to_dict", None)
+    if callable(to_dict):
+        return _snapshot_value(to_dict())
+    if isinstance(value, Mapping):
+        return tuple(
+            sorted(
+                ((str(key), _snapshot_value(item)) for key, item in value.items()),
+                key=lambda pair: pair[0],
+            )
+        )
+    if isinstance(value, (tuple, list)):
+        return tuple(_snapshot_value(item) for item in value)
+    if isinstance(value, (set, frozenset)):
+        return frozenset(_snapshot_value(item) for item in value)
+    return value
 ProtectionSnapshotProvider = Callable[[str, int], ProtectionProjectConfigurationSnapshot]
 NetworkFactory = Callable[[], Any]
 NetworkActivator = Callable[[Any], Callable[[], None] | None]
@@ -437,14 +456,12 @@ class ProjectLifecycleService:
             target,
             deepcopy(collection_data),
         )
-        if self._protection_snapshot_provider is not None and self._control_snapshot_provider is not None:
-            self._saver(*saver_arguments, protection_snapshot, control_snapshot)
-        elif self._protection_snapshot_provider is not None:
-            self._saver(*saver_arguments, protection_snapshot)
-        elif self._control_snapshot_provider is not None:
-            self._saver(*saver_arguments, control_snapshot)
-        else:
-            self._saver(*saver_arguments)
+        saver_snapshot_arguments = {}
+        if self._protection_snapshot_provider is not None:
+            saver_snapshot_arguments["protection_snapshot"] = protection_snapshot
+        if self._control_snapshot_provider is not None:
+            saver_snapshot_arguments["control_snapshot"] = control_snapshot
+        self._saver(*saver_arguments, **saver_snapshot_arguments)
         # A saver/serializer may call back into Application and activate another
         # project synchronously. Never let this save clean documents or rewrite
         # the path on that newly activated project.
@@ -468,7 +485,7 @@ class ProjectLifecycleService:
                     "Control configuration or signal mapping could not be revalidated after save; "
                     "the persisted project baseline was not advanced."
                 ) from error
-            if current_control_snapshot != control_snapshot:
+            if _snapshot_value(current_control_snapshot) != _snapshot_value(control_snapshot):
                 raise RuntimeError(
                     "Control configuration or signal mapping changed during save; "
                     "the persisted project baseline was not advanced."
