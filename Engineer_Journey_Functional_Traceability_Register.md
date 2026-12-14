@@ -1109,3 +1109,8 @@ The terminal Inspector reconnect action now activates the canonical Select Tool,
 ## SLD-17 — Inspector direct reconnect arming — 2026-12-14
 
 The terminal Inspector Reconnect action now selects/focuses the identified draft Simple Wire and invokes SelectTool.arm_selected_draft_wire_reconnect(). The method validates the current DraftNetwork record, project identity, document identity and activation generation before arming reconnect mode. The engineer proceeds directly to S (source) or T (target) endpoint choice, then endpoint snapping and commit; R is no longer an extra step from this Inspector entry point. Existing keyboard R behavior remains available. Escape cancels. No Core topology is changed until the existing reconnect commit path executes.
+
+
+## SLD-17 — reconnect endpoint preview states — 2026-12-14
+
+The SelectTool reconnect interaction now uses PreviewLayer.show_connection_preview when available. Choosing S or T marks the original endpoint being replaced; pointer movement renders a dashed candidate route with distinct valid-target, no-target, ambiguous-terminal, and invalid-target markers/tooltips. The preview remains presentation-only and is cleared by the existing reconnect lifecycle; no Core topology is changed before the Application reconnect command commits. The older polyline preview adapter remains a compatibility fallback.
