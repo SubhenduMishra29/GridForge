@@ -87,6 +87,7 @@ class ControlWorkspace(QWidget):
             application=application,
             canvas=self._canvas,
             canvas_refresh=self._presentation_refresh,
+            project_reset=self._reset_project_presentation,
         )
         self._inspector.setMinimumWidth(280)
         self._inspector.setMaximumWidth(420)
@@ -99,7 +100,7 @@ class ControlWorkspace(QWidget):
         # registry metadata and activation, not a second tool-presentation widget.
 
         self.refresh()
-        self._selection_manager.selection_changed.connect(self._on_canonical_selection)
+        self._selection_manager.selection_state_changed.connect(self._on_canonical_selection)
 
     @property
     def update_coordinator(self) -> ControlUpdateCoordinator:
@@ -162,12 +163,8 @@ class ControlWorkspace(QWidget):
                 f"Control: {len(model.rungs)} rung(s), {len(model.components)} component(s)"
             )
         except RuntimeError:
-            self._interaction.clear_project_state()
+            self._reset_project_presentation()
             self._canvas.reset_scene()
-            self._inspector.show_rung(
-                type("_Empty", (), {"rungs": ()})(),
-                None,
-            )
             self._status.set_status("Control: no active project")
             self._status.set_project_dirty(False, active=False)
 
@@ -201,34 +198,64 @@ class ControlWorkspace(QWidget):
             return
         self._interaction.activate(descriptor)
 
-    def _on_canonical_selection(self, ids: object) -> None:
-        """Project canonical selection into the Control presentation when mapped."""
-        selected = {str(value) for value in (ids or ())}
+    def _reset_project_presentation(self) -> None:
+        """Clear only Control-owned transient selection and Inspector state."""
+        self._interaction.clear_project_state()
+        self._selection_manager.clear(domain="control.component")
+        self._selection_manager.clear(domain="control.connection")
+        self._inspector.reset_project_context()
+
+    def _on_canonical_selection(self, selection_by_domain: object) -> None:
+        """Project only Control-owned identities into the Control presentation."""
+        if not isinstance(selection_by_domain, dict):
+            return
+        component_ids = tuple(selection_by_domain.get("control.component", ()))
+        connection_ids = tuple(selection_by_domain.get("control.connection", ()))
         try:
             model = self._application.read_control()
         except RuntimeError:
-            # A shared selection can change while the project is being closed
-            # or switched. Do not leave the previous project's Control target
-            # visible when the Application can no longer resolve its model.
-            self._canvas.clear_graphical_selection()
-            self._interaction._select_component(None)
-            self._interaction._select_rung(None)
-            self._interaction._select_connection(None)
-            self._inspector.show_rung(type("_Empty", (), {"rungs": ()})(), None)
+            self._reset_project_presentation()
             return
-        component_ids = {str(component.component_id) for component in model.components}
-        component_id = next((value for value in selected if value in component_ids), None)
-        if component_id is None:
-            return
-        self._interaction._selected_component_id = component_id
-        component = next((item for item in model.components if str(item.component_id) == component_id), None)
+
         self._canvas.clear_graphical_selection()
-        item = self._canvas.find_item_by_object_id(component_id)
-        if item is not None:
-            item.setSelected(True)
-        self._inspector.show_read_model(model, component_id)
-        if component is not None and component.rung_id is not None:
-            self._interaction._selected_rung_id = str(component.rung_id)
+        if component_ids:
+            component_id = str(component_ids[-1])
+            component = next(
+                (item for item in model.components if str(item.component_id) == component_id),
+                None,
+            )
+            if component is None:
+                self._interaction._selected_component_id = None
+                self._interaction._selected_connection = None
+                self._interaction._selected_rung_id = None
+                self._on_component_selected(None)
+                return
+            self._interaction._selected_component_id = component_id
+            self._interaction._selected_connection = None
+            self._interaction._selected_rung_id = (
+                str(component.rung_id) if component.rung_id is not None else None
+            )
+            item = self._canvas.find_item_by_object_id(component_id)
+            if item is not None:
+                item.setSelected(True)
+            self._on_component_selected(component_id)
+            self._on_rung_selected(self._interaction._selected_rung_id)
+            return
+
+        if connection_ids:
+            identity = connection_ids[-1]
+            if isinstance(identity, tuple) and len(identity) == 4:
+                self._interaction._selected_component_id = None
+                self._interaction._selected_rung_id = None
+                self._interaction._selected_connection = identity
+                self._on_connection_selected(identity)
+                return
+
+        self._interaction._selected_component_id = None
+        self._interaction._selected_connection = None
+        self._interaction._selected_rung_id = None
+        self._on_component_selected(None)
+        self._on_rung_selected(None)
 
     def _on_rung_selected(self, rung_id: str | None) -> None:
         try:
@@ -254,10 +281,16 @@ class ControlWorkspace(QWidget):
         self._inspector.show_read_model(model, component_id)
 
     def _on_connection_selected(self, identity: tuple[str, str, str, str] | None) -> None:
-        if identity is not None:
-            self._status.set_status(
-                f"Selected connection: {identity[0]}.{identity[1]} -> {identity[2]}.{identity[3]}"
-            )
+        if identity is None:
+            return
+        try:
+            model = self._application.read_control()
+        except RuntimeError:
+            return
+        self._inspector.show_connection(model, identity)
+        self._status.set_status(
+            f"Selected connection: {identity[0]}.{identity[1]} -> {identity[2]}.{identity[3]}"
+        )
 
     def dispose(self) -> None:
         if self._disposed:
