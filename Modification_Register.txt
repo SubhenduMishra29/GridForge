@@ -17769,3 +17769,14 @@ Date: 2026-12-14
 - The saver now validates captured project identity, activation generation, ControlConfiguration ownership, and captured mapping ownership without substituting or rereading live Control state.
 - The snapshot provider remains the point that validates mapping endpoints and destinations against the active Control graph before detaching the typed values.
 - No tests or CI were run, per implementation-first instruction.
+
+
+GridForge V2 — Control persistent-mutation and dirty-state path audit
+Date: 2026-12-14
+- Audited all 19 registered Control command identities in ControlCommandHandlers: Ladder/component edits, connections/dependencies, rung state/order, action bindings, interlocks, dynamic associations, and project signal mapping all execute through Application.execute() and CommandManager transactions with undo journals.
+- Confirmed RevisionService classifies the complete "control." command namespace as persistent project mutations. The Application pre-commit coordinator records the revision transition only after handler success; failed transactions restore the captured revision state.
+- Confirmed project-scoped undo/redo uses the originating command identity to reverse/reapply the matching revision transition. A Control edit therefore participates in the canonical dirty baseline without a Control-specific dirty flag.
+- Confirmed ControlWorkspace routes authoring actions through Application.execute(), and its undo/redo controls use Application.undo_project()/redo_project().
+- Audited direct Control activation and mapping setter call sites. They are confined to project composition, activation, close, and rollback paths; the public mapping setter documents itself as reserved for those boundaries. UI authoring is explicitly directed through SetControlSignalMappingCommand.
+- No missing persistent Control mutation route was found in the audited composition. No additional revision mechanism or code change was warranted; adding one would duplicate the existing Application authority.
+- No tests or CI were run, per implementation-first instruction.
