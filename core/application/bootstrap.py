@@ -148,6 +148,51 @@ def _execute_engineering_update_batch(command: Any, command_manager: Any, transa
     )
 
 
+def _validate_control_feedback_channels(configuration: ControlConfiguration, definitions: Any) -> None:
+    """Fail closed unless each feedback binding names its action target's configured source."""
+    if not isinstance(configuration, ControlConfiguration):
+        raise TypeError("configuration must be ControlConfiguration.")
+    records = tuple(definitions or ())
+    by_id = {
+        str(item.get("channel_id", item.get("id", ""))).strip(): item
+        for item in records
+        if isinstance(item, Mapping)
+        and str(item.get("channel_id", item.get("id", ""))).strip()
+    }
+    actions = {item.control_id: item for item in configuration.action_bindings}
+    for binding in configuration.feedback_bindings:
+        action = actions.get(binding.control_id)
+        if action is None:
+            raise ValueError(f"Control feedback binding {binding.control_id!r} has no action binding.")
+        channel = by_id.get(binding.measurement_channel_id)
+        if channel is None:
+            raise ValueError(
+                f"Control feedback binding {binding.control_id!r} references missing MeasurementChannel "
+                f"{binding.measurement_channel_id!r}."
+            )
+        source_id = str(channel.get("source", "")).strip()
+        if source_id != action.target_equipment_id:
+            raise ValueError(
+                f"Control feedback channel {binding.measurement_channel_id!r} is sourced from "
+                f"{source_id!r}, not action target {action.target_equipment_id!r}."
+            )
+        producer_id = channel.get("producer_id")
+        if not isinstance(producer_id, str) or not producer_id.strip():
+            raise ValueError(
+                f"Control feedback channel {binding.measurement_channel_id!r} has no configured producer identity."
+            )
+        timestamp_domain = channel.get("timestamp_domain")
+        if not isinstance(timestamp_domain, str) or not timestamp_domain.strip():
+            raise ValueError(
+                f"Control feedback channel {binding.measurement_channel_id!r} has no configured timestamp domain."
+            )
+        stale_after = channel.get("stale_after")
+        if isinstance(stale_after, bool) or not isinstance(stale_after, (int, float)) or not math.isfinite(stale_after) or stale_after < 0:
+            raise ValueError(
+                f"Control feedback channel {binding.measurement_channel_id!r} requires a finite non-negative freshness ceiling."
+            )
+
+
 def create_application(
     network: Any,
     *,
@@ -1051,6 +1096,10 @@ def create_application(
                         "Control configuration project_id does not match the active project."
                     )
                 control_configuration.validate()
+                _validate_control_feedback_channels(
+                    control_configuration,
+                    loaded.measurement_definitions if loaded is not None else (),
+                )
                 # Install the candidate configuration before its mapping:
                 # mapping validation and project ownership must be evaluated
                 # against the candidate, not the outgoing lifecycle context.
@@ -1194,6 +1243,10 @@ def create_application(
             if control_configuration is not None:
                 if control_configuration.project_id != context.project_id: raise ValueError("Control configuration project_id does not match the candidate project.")
                 control_configuration.validate()
+                _validate_control_feedback_channels(
+                    control_configuration,
+                    loaded.measurement_definitions,
+                )
             mapping = loaded.control_signal_mapping
             if mapping is not None:
                 if control_configuration is None:
@@ -1309,6 +1362,10 @@ def create_application(
         configuration = control_service.configuration
         if configuration.project_id != project_id:
             raise RuntimeError("Control configuration project_id does not match the project being saved.")
+        _validate_control_feedback_channels(
+            configuration,
+            measurement_channel_service.serialize_definitions(),
+        )
         mapping = application.control_signal_mapping
         mapping_owner = application._control_signal_mapping_project_id
         if mapping is not None:
