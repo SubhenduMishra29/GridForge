@@ -18211,3 +18211,6 @@ Added SelectTool.arm_selected_draft_wire_reconnect() to validate the selected dr
 
 
 2026-12-14 — SLD-17 reconnect session invalidation: added active-context validation in `ui/tools/select_tool.py` for the selected DraftNetwork connection, project identity, activation generation and active SLD document before reconnect pointer movement, endpoint choice or commit. Stale context clears the reconnect preview and session and requires reselecting the current wire. This is event-boundary invalidation; no tests, imports, CI, workflows or GUI checks were run per instruction.
+
+
+2026-12-14 — SLD-17 unified reconnect activation: consolidated keyboard `R` and Terminal Inspector activation into `SelectTool._arm_draft_wire_reconnect`, sharing layer-lock and DraftNetwork/project/generation/document validation and reconnect-state initialization. Removed duplicated activation logic; retained interaction-time stale-context invalidation. No tests, imports, CI, workflows or GUI checks were run per instruction.
