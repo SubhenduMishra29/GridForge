@@ -727,6 +727,8 @@ class SelectTool(ToolBase):
         values = (rotation_degrees, scale_factor, delta_x, delta_y)
         if any(isinstance(value, bool) or not isinstance(value, (int, float)) for value in values):
             raise TypeError("group transform values must be numeric")
+        if any(not isfinite(float(value)) for value in values):
+            raise ValueError("group transform values must be finite")
         if not isinstance(mirror_x, bool) or not isinstance(mirror_y, bool):
             raise TypeError("group mirror flags must be boolean")
         if scale_factor <= 0.0:
@@ -803,7 +805,10 @@ class SelectTool(ToolBase):
             x = pivot[0] + (dx * c - dy * sn) * scale_factor + delta_x
             y = pivot[1] + (dx * sn + dy * c) * scale_factor + delta_y
             symbol.rotation = (symbol.rotation + float(rotation_degrees)) % 360.0
-            symbol.scale = symbol.scale * scale_factor
+            updated_scale = float(symbol.scale) * float(scale_factor)
+            if not isfinite(updated_scale) or updated_scale <= 0.0:
+                raise ValueError("group transform produces an invalid symbol scale")
+            symbol.scale = updated_scale
             transforms.append({
                 "node_id": str(node.node_id),
                 "x": x,
