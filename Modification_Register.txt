@@ -17724,3 +17724,12 @@ Date: 2026-12-14
 - This is essential during candidate activation because the lifecycle context is not switched until all activation callbacks succeed; the candidate mapping must be tagged with the candidate project's identity before publication.
 - Existing omitted-None behavior remains unchanged, and explicit empty/invalid values still fail the non-empty owner check.
 - No tests or CI were run, per implementation-first instruction.
+
+
+GridForge V2 — Validate persisted Control mapping sources through Application read boundaries
+Date: 2026-12-14
+- Extended Application._validate_control_signal_mapping so source endpoints are validated as well as destinations whenever a mapping is configured or saved.
+- Core-domain sources must resolve through the active ReadService, expose the declared signal attribute, and satisfy any declared expected_type.
+- Measurement-domain sources must resolve through MeasurementChannelReadService, use a supported value/engineering_value/signal-type signal name, and satisfy the declared expected_type (DIGITAL -> bool; other measurement signal types -> float), matching candidate-project preflight semantics.
+- The same validator is used by mapping configuration and the save boundary, preventing stale/deleted source references and incompatible source types from being persisted or activated through ordinary Application configuration.
+- No tests or CI were run, per implementation-first instruction.
