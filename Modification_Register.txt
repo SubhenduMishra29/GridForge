@@ -18294,3 +18294,18 @@ Date: 2026-12-14
   snapshot are assigned only after successful projection construction.
 - Source-only verification; no tests, imports, CI, workflows, Qt runtime or
   GUI checks were run.
+
+
+======================================================================
+GridForge V2 — explicit feedback for series insertion on draft wires
+Date: 2026-12-14
+
+- DraftNetwork Simple Wire insertion targets expose draft_connection_id but
+  intentionally have no Core connection_id. The existing series insertion
+  Application command requires a committed Core connection; a presentation
+  identity must not be substituted for that authority.
+- ElectricalInsertionTool now reports the exact draft wire and instructs
+  the engineer to commit the DraftNetwork connection before series insertion.
+  Other target misses explicitly identify the committed Simple Wire requirement.
+- No DraftNetwork-to-Core promotion or topology mutation was added. Source-only
+  correction; no tests, imports, CI, workflows, Qt runtime or GUI checks run.
