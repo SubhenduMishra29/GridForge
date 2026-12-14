@@ -17216,3 +17216,11 @@ SLD persistent-route projection refresh — 2026-12-14
 - Reconnect mode now consumes the double-click gesture until the endpoint reconnect is committed or Escape cancels it, preventing an accidental route mutation while the engineer is choosing or previewing a replacement endpoint.
 - Source commit: `3f066c918bc9afa0c78e7d8ca76d18bed4053885` (`ui/tools/select_tool.py`).
 - Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+### Clear stale draft reconnect target on persistent wire selection — 2026-12-14
+
+- Corrected Simple Wire selection so `_selected_draft_wire_hit` is assigned only for a DraftNetwork wire and explicitly cleared when the newly selected segment is a persistent Core connection.
+- This prevents pressing R after selecting a persistent wire from reconnecting a previously selected draft wire by stale hit identity.
+- Source commit: `59d7c8040e66e0cda91742a61c14e4f499e70c95` (`ui/tools/select_tool.py`).
+- Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
