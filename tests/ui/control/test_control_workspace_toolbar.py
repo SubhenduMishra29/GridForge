@@ -55,7 +55,10 @@ def test_control_toolbar_actions_dispatch_application_commands(qapp, monkeypatch
             SimpleNamespace(rung_id="rung-1", order=0, enabled=True),
             SimpleNamespace(rung_id="rung-2", order=1, enabled=True),
             SimpleNamespace(rung_id="rung-3", order=2, enabled=True),
-        )
+        ),
+        connections=(
+            SimpleNamespace(source_component="source-1", source_output="Q", target_component="target-1", target_input="IN"),
+        ),
     )
     dispatched = []
     monkeypatch.setattr(application, "read_control", lambda: model)
@@ -96,6 +99,16 @@ def test_control_toolbar_actions_dispatch_application_commands(qapp, monkeypatch
     assert dispatched[-1].command_type == "control.move_rung"
     assert dispatched[-1].payload["rung_id"] == "rung-2"
     assert dispatched[-1].payload["order"] == 2
+
+    workspace._interaction._select_connection(("source-1", "Q", "target-1", "IN"))
+    buttons["Remove Connection"].click()
+    assert dispatched[-1].command_type == "control.disconnect_signals"
+    assert dispatched[-1].payload == {
+        "source_component": "source-1",
+        "source_output": "Q",
+        "target_component": "target-1",
+        "target_input": "IN",
+    }
 
     workspace.dispose()
 
