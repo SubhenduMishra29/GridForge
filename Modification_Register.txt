@@ -18217,3 +18217,19 @@ Added SelectTool.arm_selected_draft_wire_reconnect() to validate the selected dr
 
 
 2026-12-14 — SLD-17 reconnect commit confirmation: after command success, read DraftNetwork back and verify the exact replacement endpoint plus preservation of the opposite endpoint before refreshing the SLD projection. Retry projection refresh once. Distinguish command rejection from post-acceptance read-back failure; on failed confirmation, clear reconnect state and explicitly direct reconciliation rather than retrying the mutation. No tests/imports/CI/workflows/GUI checks run per instruction.
+
+
+======================================================================
+
+GridForge V2 — SLD render diagnostic target navigation
+Date: 2026-12-14
+
+- Rendering failures with a canonical connection identity now publish a
+  targeted diagnostic for that connection. Equipment/draft-symbol failures
+  target their canonical equipment/draft identity.
+- The existing Messages navigation resolves the target against the active
+  SLD scene before selecting it, then uses the established Inspector
+  projection path. Failures without a stable identity remain plain messages.
+- No new selection registry, Core mutation, or synthetic identity was added.
+- Source-only verification: no tests, imports, Qt runtime, GUI checks or CI.
+  Interactive target resolution and Inspector refresh remain open.
