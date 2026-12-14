@@ -463,14 +463,14 @@ class SelectTool(ToolBase):
             self._report_reconnect_status("Reconnect mode: press S to replace the source end or T to replace the target end; Escape cancels.")
             return True
         if getattr(self, "_reconnect_armed", False) and key in (83, "S", "s"):
-            self._clear_draft_wire_reconnect_preview()
             self._reconnect_end = "source"
-            self._report_reconnect_status("Reconnect source end: move to a valid electrical endpoint and click to commit.")
+            self._show_reconnect_endpoint_choice()
+            self._report_reconnect_status("Reconnect source end: selected endpoint is highlighted; move to a valid electrical endpoint and click to commit.")
             return True
         if getattr(self, "_reconnect_armed", False) and key in (84, "T", "t"):
-            self._clear_draft_wire_reconnect_preview()
             self._reconnect_end = "target"
-            self._report_reconnect_status("Reconnect target end: move to a valid electrical endpoint and click to commit.")
+            self._show_reconnect_endpoint_choice()
+            self._report_reconnect_status("Reconnect target end: selected endpoint is highlighted; move to a valid electrical endpoint and click to commit.")
             return True
         if key in (71, "G", "g"):  # Grab: arm the next pointer drag for the selected group.
             locked = self._locked_layer_for_transform_selection()
@@ -623,18 +623,80 @@ class SelectTool(ToolBase):
             return None
         return result
 
+    def _show_reconnect_preview(
+        self,
+        points: tuple[tuple[float, float], ...],
+        target_position: tuple[float, float],
+        state: str,
+        reason: str,
+    ) -> None:
+        """Render reconnect route and endpoint state through the shared preview layer."""
+        layer = self._reconnect_preview_layer
+        show = getattr(layer, "show_connection_preview", None) if layer is not None else None
+        if callable(show):
+            show(
+                self._reconnect_preview_owner,
+                points,
+                target_position=target_position,
+                state=state,
+                reason=reason,
+            )
+            return
+        # Retain compatibility with older preview-layer adapters.
+        show_polyline = getattr(layer, "show_polyline", None) if layer is not None else None
+        if callable(show_polyline) and len(points) >= 2:
+            show_polyline(self._reconnect_preview_owner, points)
+
+    def _show_reconnect_endpoint_choice(self) -> None:
+        """Mark the original endpoint being replaced before the pointer moves."""
+        hit = self._selected_draft_wire_hit
+        if hit is None or self._reconnect_end is None:
+            return
+        source = WireTool._position_tuple(hit.source_point)
+        target = WireTool._position_tuple(hit.target_point)
+        route = tuple(hit.route_points)
+        points = (source, *route, target)
+        selected = source if self._reconnect_end == "source" else target
+        self._show_reconnect_preview(
+            points,
+            selected,
+            "pending_source",
+            f"Selected {self._reconnect_end} endpoint; move to a replacement electrical endpoint.",
+        )
+
     def _update_draft_wire_reconnect_preview(self, event: Any) -> bool:
         hit = self._selected_draft_wire_hit
         if hit is None or getattr(self, "_reconnect_end", None) is None:
             return False
         snap_result = self._reconnect_snap(event)
         if snap_result is None:
-            self._clear_draft_wire_reconnect_preview()
+            position = self._event_scene_position(event)
+            if position is not None:
+                cursor = WireTool._position_tuple(position)
+                fixed = hit.target_point if self._reconnect_end == "source" else hit.source_point
+                fixed_xy = WireTool._position_tuple(fixed)
+                points = (cursor, fixed_xy) if self._reconnect_end == "source" else (fixed_xy, cursor)
+                hit_target = self._event_presentation_hit(event)
+                ambiguous = hit_target.kind == CanvasHitKind.AMBIGUOUS_TERMINALS
+                self._show_reconnect_preview(
+                    points,
+                    cursor,
+                    "ambiguous" if ambiguous else "no_target",
+                    "Multiple terminal targets are ambiguous." if ambiguous else "No valid electrical endpoint at this pointer position.",
+                )
+            else:
+                self._clear_draft_wire_reconnect_preview()
             return True
         try:
             WireTool._authoring_endpoint(snap_result)
         except (TypeError, ValueError):
-            self._clear_draft_wire_reconnect_preview()
+            cursor = WireTool._position_tuple(snap_result.position)
+            self._show_reconnect_preview(
+                (cursor, cursor),
+                cursor,
+                "invalid_target",
+                "The snapped object is not a valid DraftNetwork endpoint.",
+            )
             return True
         fixed = hit.target_point if self._reconnect_end == "source" else hit.source_point
         if fixed is None:
@@ -652,10 +714,12 @@ class SelectTool(ToolBase):
         else:
             bends = [] if fixed_xy[0] == cursor[0] or fixed_xy[1] == cursor[1] else [(cursor[0], fixed_xy[1])]
             points = (fixed_xy, *bends, cursor)
-        layer = self._reconnect_preview_layer
-        show = getattr(layer, "show_polyline", None) if layer is not None else None
-        if callable(show):
-            show(self._reconnect_preview_owner, points)
+        self._show_reconnect_preview(
+            points,
+            cursor,
+            "valid_target",
+            f"Valid replacement for the {self._reconnect_end} endpoint; click to commit.",
+        )
         return True
 
     def _clear_draft_wire_reconnect_preview(self) -> None:
