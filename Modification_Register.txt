@@ -17453,6 +17453,22 @@ SLD persistent-route projection refresh — 2026-12-14
 - Prevents malformed direct constructor inputs from bypassing the snapshot decoder's metadata shape checks.
 - No tests, CI, workflows or GUI checks were run.
 
+
+### SLD connection nested-state immutability — 2026-12-14
+
+- Replaced shallow `MappingProxyType` wrapping of DraftConnection route and validation-state metadata with the existing recursive `_freeze_nested()` boundary.
+- Nested route metadata and validation-state collections can no longer be mutated through references retained by callers after a DraftConnection is created.
+- Preserves canonical route bend normalization and the existing serialization thaw path.
+- No tests, CI, workflows or GUI checks were run.
+
+
+### SLD DraftNetwork constructor identity validation — 2026-12-14
+
+- Removed silent string/integer coercion from DraftNetwork construction.
+- Require project_id to be a non-empty string and activation_generation to be a positive integer; reject booleans, floats and numeric strings.
+- Aligns direct construction with the strict persisted-snapshot identity contract and prevents malformed activation scope from being normalized into a different identity.
+- No tests, CI, workflows or GUI checks were run.
+
 ### SLD commit Core identity lookup fails closed — 2026-12-14
 
 - Hardened deterministic Core identity preflight in `core/application/draft/handlers.py`.
