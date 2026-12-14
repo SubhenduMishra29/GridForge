@@ -1,4 +1,35 @@
 ======================================================================
+GridForge V2 — Protection dependency change detection and affected consumers
+Date: 2026-12-14
+Branch: feat/protection-readiness-dependency-snapshot-1720
+
+Corrections:
+- Added a typed comparison of immutable Protection dependency registries from
+  the same project activation, comparing typed dependency identity and
+  canonical fingerprint rather than a project-wide revision counter.
+- Reports ADDED, REMOVED and CHANGED dependency identities with the union of
+  old and current Protection consumers, preserving removed consumers in the
+  impact result.
+- Exposed the comparison through an Application read method that captures
+  the current registry and rejects cross-activation baseline comparisons.
+- Added an explicit Inspector session baseline and rebase action. The Inspector
+  reports baseline-relative changes and current consumer integrity states.
+- Automatically resets the baseline when the active project generation changes.
+- Does not automatically revalidate Protection decisions or claim sample
+  freshness, field acknowledgement or trip-dispatch readiness.
+
+Files:
+- core/application/protection_dependency.py
+- core/application/application.py
+- ui/protection/protection_workspace.py
+- Modification_Register.txt
+
+Verification boundary:
+- Changed source fetched back and reviewed.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per user instruction.
+======================================================================
+======================================================================
 GridForge V2 — Protection dependency consumer-impact Inspector projection
 Date: 2026-12-14
 Branch: feat/protection-readiness-dependency-snapshot-1720
