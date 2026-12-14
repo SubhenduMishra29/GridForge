@@ -17687,3 +17687,12 @@ Date: 2026-12-14
 - The setter rejects an explicit mapping owner that differs from the installed ControlConfiguration project_id, preventing mappings from being tagged with the outgoing project's identity during candidate activation.
 - This corrects a lifecycle ordering defect where the lifecycle context remains the outgoing context until all activators succeed; without explicit candidate identity, a valid candidate mapping could be recorded under the previous project and fail subsequent Control execution provenance checks.
 - No tests or CI were run, per implementation-first instruction.
+
+
+GridForge V2 — Fail-closed explicit Control mapping project identity
+Date: 2026-12-14
+- Tightened Application.configure_control_signal_mapping() so an explicitly supplied project_id is used as-is rather than treated as a truthy fallback.
+- Empty explicit project identities now fail the existing non-empty owner validation instead of silently inheriting the outgoing/current lifecycle context.
+- Preserved active-context inference for callers that omit project_id (None); no changes to ordinary command-driven mapping edits.
+- Audited ControlCycleService composition and ProjectLifecycleService rollback ordering: candidate cycles bind to the candidate ReadService, and a later activation failure restores the exact previous cycle object through the network activator rollback. No parallel runtime snapshot authority was introduced.
+- No tests or CI were run, per implementation-first instruction.
