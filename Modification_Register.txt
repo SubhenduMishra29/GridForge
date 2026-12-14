@@ -18309,3 +18309,18 @@ Date: 2026-12-14
   Other target misses explicitly identify the committed Simple Wire requirement.
 - No DraftNetwork-to-Core promotion or topology mutation was added. Source-only
   correction; no tests, imports, CI, workflows, Qt runtime or GUI checks run.
+
+
+======================================================================
+GridForge V2 — asynchronous DraftNetwork failed-result presentation
+Date: 2026-12-14
+
+- Commit Network completion now checks ApplicationResult.success after
+  complete_network_commit(result) has finalized the Application operation.
+- An unsuccessful returned result is presented as a validation error and
+  its diagnostics are displayed; Future completion alone is not treated as
+  proof of a successful Core commit.
+- The existing Application finalization call remains in place so semantic
+  event handling and the async single-flight release are preserved.
+- Source-only correction; no tests, imports, CI, workflows, Qt runtime or
+  GUI checks were run.
