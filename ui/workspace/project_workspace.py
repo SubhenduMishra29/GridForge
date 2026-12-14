@@ -205,8 +205,25 @@ class ProjectWorkspaceLifecycle:
         )
         if not isinstance(document, Document):
             raise TypeError("document factory must return a Document.")
-        self._documents.register(document)
-        return document
+        if document.document_id != document_id:
+            raise ValueError("document factory must preserve the requested document_id.")
+        if document.project_id not in (None, self._project.project_id):
+            raise ValueError("document factory returned a document for a different project.")
+
+        previous_active_document_id = self._documents.active_document_id
+        snapshot = self._capture_transition_snapshot()
+        try:
+            self._documents.register(document)
+            # Registration activates the first document automatically. Keep
+            # the view registry aligned only when that registration actually
+            # changes the active document; adding a background tab must not
+            # disturb the currently displayed SLD view.
+            if previous_active_document_id is None:
+                self._activate_document_view(document.document_id)
+            return document
+        except BaseException:
+            self._restore_transition_snapshot(snapshot)
+            raise
 
     def remove_document(self, document_id: str) -> Document:
         if self._documents.get(document_id) is None:
