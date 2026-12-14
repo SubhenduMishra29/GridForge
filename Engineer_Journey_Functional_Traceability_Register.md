@@ -1074,3 +1074,12 @@ These results verify service/read-model/command/persistence regression behavior.
 - Draft equipment terminal targets use the established `(draft_id, "DRAFT_TERMINAL", terminal_role)` identity in the same domain. These identities match the selectable EquipmentTerminalMarkerItem and DraftEndpointMarkerItem presentation items and the existing SelectionProjectionCoordinator draft-terminal read-model path.
 - Bus attachments and non-terminal snaps retain their appropriate equipment-node fallback; no synthetic terminal identity is generated. Terminal markers remain presentation identities and are not promoted into Core EndpointReference or equipment terminal_id.
 - Source and traceability update only. No tests, imports, CI, workflows, Qt runtime or GUI checks were run, per instruction.
+
+
+### SLD-17 — fail-closed stale diagnostic navigation — 2026-12-14
+
+- MessagesPanelWidget now resolves the diagnostic target against the active SLD scene before changing SelectionManager state.
+- If the identity belongs to a closed, replaced or otherwise inactive document and cannot be resolved in the active scene, navigation reports that the target is no longer visible and returns without selecting the stale identity.
+- Valid targets are centered/focused first and then selected through the canonical SelectionManager terminal/node/connection domain.
+- This is an active-scene guard at the UI navigation boundary; it does not claim cross-document diagnostic routing or persistent document-qualified diagnostic identity.
+- Source and traceability update only. No tests, imports, CI, workflows, Qt runtime or GUI checks were run, per instruction.
