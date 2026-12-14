@@ -51,9 +51,13 @@ class MessagesPanelWidget(QWidget):
         locator = self._diagnostic_locator
         if manager is None or locator is None:
             return
-        manager.select_single(identity, domain=domain)
+        # Resolve against the active SLD scene before changing selection.
+        # A retained diagnostic from another document must not leave a stale
+        # identity in the current document's SelectionManager/Inspector.
         if not locator(identity, domain):
             self.append_message("Diagnostic target is no longer visible in the active SLD document.")
+            return
+        manager.select_single(identity, domain=domain)
     def _render(self)->None:
         self._list.clear()
         if self._validation: self._list.addItems(self._validation)
