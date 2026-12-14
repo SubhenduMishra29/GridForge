@@ -556,6 +556,33 @@ class PropertiesPanelWidget(QWidget):
         )
         self._refresh_sld_annotation_controls()
 
+    def _activate_terminal_wire_reconnect(self, connection_id: str) -> None:
+        """Route the user into the existing draft-wire reconnect interaction."""
+        controller = self._creation_controller
+        set_tool = getattr(controller, "set_tool", None)
+        if not callable(set_tool):
+            if self._validation_label is not None:
+                self._validation_label.setText(
+                    "Reconnect unavailable: the SLD Select Tool is not bound to this Inspector."
+                )
+            return
+        try:
+            activated = set_tool("select", cancel_active_creation=True)
+        except (RuntimeError, TypeError, ValueError) as exc:
+            if self._validation_label is not None:
+                self._validation_label.setText(f"Reconnect unavailable: {exc}")
+            return
+        if activated is False:
+            if self._validation_label is not None:
+                self._validation_label.setText("Reconnect unavailable: the SLD Select Tool could not be activated.")
+            return
+        if self._validation_label is not None:
+            self._validation_label.setText(
+                f"Reconnect {connection_id}: select that Simple Wire on the SLD canvas, "
+                "press R, choose S or T, then snap the replacement endpoint. "
+                "Escape cancels; the opposite endpoint and route are preserved."
+            )
+
     def bind_instrumentation_wiring_navigator(self, navigator: Any) -> None:
         """Bind the host-composed, read-only cross-canvas instrumentation navigator."""
         if navigator is None or not callable(getattr(navigator, "provenance_targets", None)) or not callable(
@@ -2217,6 +2244,23 @@ class PropertiesPanelWidget(QWidget):
                     if integrity not in {"valid", "draft"}:
                         detail.setProperty("role", "validationError")
                     self._form_layout.addRow(QLabel("Connection", self), detail)
+                    if (
+                        target.identity_kind == "draft_terminal"
+                        and integrity == "draft"
+                        and connection_id != "Unidentified connection"
+                    ):
+                        reconnect_button = QPushButton(
+                            f"Reconnect {connection_id}…", self
+                        )
+                        reconnect_button.setToolTip(
+                            "Activate Select Tool, select this Simple Wire on the SLD canvas, "
+                            "then press R to replace its source or target endpoint."
+                        )
+                        reconnect_button.clicked.connect(
+                            lambda checked=False, selected_id=connection_id:
+                                self._activate_terminal_wire_reconnect(selected_id)
+                        )
+                        self._form_layout.addRow(QLabel("Wire action", self), reconnect_button)
             connection_diagnostics = tuple(target.attributes.get("connection_diagnostics", ()))
             if connection_diagnostics:
                 self._form_layout.addRow(
