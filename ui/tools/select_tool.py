@@ -195,6 +195,10 @@ class SelectTool(ToolBase):
     def on_mouse_double_click(self, event: Any) -> bool:
         """Insert a route bend on an uncommitted Simple Wire without creating Core topology."""
         self._ensure_active()
+        if self._reconnect_armed:
+            # Reconnect owns pointer gestures until commit or Escape. Do not
+            # let a double-click fall through into the independent bend editor.
+            return True
         hit = self._event_presentation_hit(event)
         if hit.kind != CanvasHitKind.SIMPLE_WIRE_SEGMENT or hit.closest_point is None:
             return False
@@ -403,15 +407,18 @@ class SelectTool(ToolBase):
             if locked is not None:
                 self._report_locked_mutation(*locked)
                 return True
+            self._clear_draft_wire_reconnect_preview()
             self._reconnect_armed = True
             self._reconnect_end = None
             self._report_reconnect_status("Reconnect mode: press S to replace the source end or T to replace the target end; Escape cancels.")
             return True
         if getattr(self, "_reconnect_armed", False) and key in (83, "S", "s"):
+            self._clear_draft_wire_reconnect_preview()
             self._reconnect_end = "source"
             self._report_reconnect_status("Reconnect source end: move to a valid electrical endpoint and click to commit.")
             return True
         if getattr(self, "_reconnect_armed", False) and key in (84, "T", "t"):
+            self._clear_draft_wire_reconnect_preview()
             self._reconnect_end = "target"
             self._report_reconnect_status("Reconnect target end: move to a valid electrical endpoint and click to commit.")
             return True
