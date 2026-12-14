@@ -17867,3 +17867,40 @@ Date: 2026-12-14
 - The value is read from immutable ControlEvaluationResult metadata; no clock conversion, inference, or new runtime authority is introduced.
 - The report continues to show the numeric simulation time and per-decision outcomes/diagnostics. This is presentation-only and does not affect project persistence, dirty state, or command history.
 - No tests or CI were run, per implementation-first instruction.
+
+======================================================================
+GridForge V2 — Control physical-feedback reporting boundary
+Date: 2026-12-14
+Branch: integration/control-workbench-1696-current
+
+Audit:
+- ControlExecutionService dispatches immutable ControlDecision intent through
+  ControlCommandDispatcher and records successful ApplicationResult values as
+  executed decisions. It does not acquire or evaluate physical readback.
+- ControlFeedback defines status vocabulary, but no feedback provider or
+  decision-to-readback association is wired into the execution service.
+- MeasurementChannel samples are signed, project-scoped measurement inputs;
+  no configured contract currently identifies them as equipment command
+  acknowledgement/readback for Control decisions.
+- ElementReadModel exposes canonical Application equipment state, but this
+  model state is not independently authenticated field feedback and cannot
+  prove physical operation.
+
+Correction:
+- Control execution report now explicitly states that physical feedback has
+  not been evaluated because no feedback provider is bound. It also states
+  that successful Application dispatch is not physical acknowledgement.
+- Acknowledged and mismatched categories remain unpopulated until a trusted,
+  project-bound readback source and explicit target/action/state association
+  are implemented. No simulated/Core state is relabelled as field feedback.
+
+Remaining:
+- Define the feedback-source contract, trusted provenance, target identity,
+  expected postcondition per action, timestamp domain/freshness/sequence,
+  timeout and contradictory-sample semantics, and project activation binding.
+- Only then evaluate observed, acknowledged, mismatched, stale, unavailable,
+  invalid and timeout outcomes and expose them as distinct immutable results.
+
+Verification: static source inspection and GitHub fetch-back only. No tests,
+CI, imports, runtime simulation, field-device or hardware acceptance performed.
+No issue closed.
