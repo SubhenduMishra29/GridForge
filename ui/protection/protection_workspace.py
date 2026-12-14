@@ -37,6 +37,7 @@ from .protection_engineering_panels import (
     ProtectionCoordinationStudyPanel,
 )
 from .protection_measurement_binding_editor import ProtectionMeasurementBindingEditor
+from .protection_workbench_status import ProtectionDiagnosticsPanel, ProtectionStatusPanel
 
 
 class ProtectionGraphicsNode(QGraphicsRectItem):
@@ -425,7 +426,9 @@ class ProtectionGraphicsSurface(QGraphicsView):
 
 
 class ProtectionExplorer(QListWidget):
-    """Read-side relay explorer synchronized with the canonical SelectionManager."""
+    """Read-side relay explorer with configuration/evaluation summaries."""
+
+    _OBJECT_ID_ROLE = 256
 
     def __init__(self, application: Any, selection_manager: SelectionManager, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -434,6 +437,7 @@ class ProtectionExplorer(QListWidget):
         self.currentRowChanged.connect(self._selection_changed)
         self._selection_bound = False
         self._disposed = False
+        self._refreshing = False
 
     def bind_selection_manager(self) -> None:
         if self._disposed or self._selection_bound:
@@ -453,29 +457,112 @@ class ProtectionExplorer(QListWidget):
             self._selection_bound = False
 
     def refresh(self) -> None:
+        if self._disposed:
+            return
+        selected_ids = {str(value) for value in (self._selection_manager.selected_ids or ())}
+        self._refreshing = True
+        self.blockSignals(True)
         self.clear()
         try:
             protection = self._application.read_protection()
-        except RuntimeError:
-            self.addItem("No active protection project")
+            configurations = self._application.read_protection_function_configurations()
+        except (RuntimeError, AttributeError):
+            self.addItem("No active Protection project")
+            self.setCurrentRow(-1)
+            self.blockSignals(False)
+            self._refreshing = False
             return
-        for relay in protection.relays:
-            self.addItem(f"{relay.name}  |  {relay.function_type}")
-            self.item(self.count() - 1).setData(256, str(relay.object_id))
+
+        configurations_by_relay: dict[str, list[Any]] = {}
+        for configuration in configurations:
+            configurations_by_relay.setdefault(str(configuration.relay_id), []).append(configuration)
+
+        row_to_restore = -1
+        relays = sorted(
+            protection.relays,
+            key=lambda relay: (
+                not bool(configurations_by_relay.get(str(relay.object_id))),
+                str(relay.name).casefold(),
+                str(relay.object_id),
+            ),
+        )
+        for relay in relays:
+            relay_id = str(relay.object_id)
+            relay_configurations = tuple(sorted(
+                configurations_by_relay.get(relay_id, ()),
+                key=lambda item: (str(item.function_code), str(item.element_id)),
+            ))
+            decisions = {
+                str(decision.element_id): decision
+                for decision in (getattr(relay, "element_decisions", ()) or ())
+                if str(decision.relay_id) == relay_id
+            }
+            if not decisions:
+                legacy_decision = getattr(relay, "decision", None)
+                if legacy_decision is not None:
+                    decisions[str(getattr(legacy_decision, "element_id", ""))] = legacy_decision
+
+            if not relay_configurations:
+                state = "NOT COMMISSIONED"
+            else:
+                element_states = [
+                    ProtectionGraphicsSurface._decision_text(
+                        decisions.get(str(configuration.element_id))
+                    )
+                    for configuration in relay_configurations
+                ]
+                if any(value == "INVALID" for value in element_states):
+                    state = "INVALID"
+                elif any(value == "BLOCKED" for value in element_states):
+                    state = "BLOCKED"
+                elif any(value == "TRIP REQUEST" for value in element_states):
+                    state = "TRIP REQUEST"
+                elif any(value == "NOT EVALUATED" for value in element_states):
+                    state = "CONFIGURED · NOT EVALUATED"
+                else:
+                    state = "CONFIGURED"
+
+            function_summary = ", ".join(
+                f"{configuration.function_code} ({configuration.element_id})"
+                for configuration in relay_configurations
+            )
+            if not function_summary:
+                function_summary = "No configured protection function"
+            label = (
+                f"{relay.name}  |  {relay.function_type}  |  "
+                f"{len(relay_configurations)} function(s)  |  {state}\n"
+                f"  {function_summary}"
+            )
+            self.addItem(label)
+            row = self.count() - 1
+            self.item(row).setData(self._OBJECT_ID_ROLE, relay_id)
+            if relay_id in selected_ids:
+                row_to_restore = row
+
+        if not relays:
+            self.addItem("No relays registered in the active Protection project.")
+        self.setCurrentRow(row_to_restore)
+        self.blockSignals(False)
+        self._refreshing = False
 
     def _selection_changed(self, row: int) -> None:
-        if row < 0:
+        if self._refreshing or row < 0:
             return
-        object_id = self.item(row).data(256) if self.item(row) is not None else None
+        item = self.item(row)
+        object_id = item.data(self._OBJECT_ID_ROLE) if item is not None else None
         if object_id:
-            self._selection_manager.select_single(object_id)
+            self._selection_manager.select_single(str(object_id))
 
     def _selection_changed_from_manager(self, ids: object) -> None:
         selected = {str(value) for value in (ids or ())}
         if not selected:
+            self.blockSignals(True)
+            self.setCurrentRow(-1)
+            self.blockSignals(False)
             return
         for row in range(self.count()):
-            if str(self.item(row).data(256)) in selected:
+            item = self.item(row)
+            if item is not None and str(item.data(self._OBJECT_ID_ROLE)) in selected:
                 self.blockSignals(True)
                 self.setCurrentRow(row)
                 self.blockSignals(False)
@@ -1109,6 +1196,10 @@ class ProtectionWorkspace(QWidget):
             parent=self,
         )
         self._inspector = ProtectionInspector(application=application, selection_manager=selection_manager, parent=self)
+        self._diagnostics = ProtectionDiagnosticsPanel(application=application, parent=self)
+        self._status = ProtectionStatusPanel(
+            application=application, selection_manager=selection_manager, parent=self
+        )
 
         # Engineer-facing navigation exposes the canonical function catalogue
         # alongside live relay objects; analysis remains a read-only projection.
@@ -1190,6 +1281,14 @@ class ProtectionWorkspace(QWidget):
     def editor_inspector(self) -> QWidget:
         return self._inspector_tabs
 
+    @property
+    def editor_diagnostics(self) -> QWidget:
+        return self._diagnostics
+
+    @property
+    def editor_status(self) -> QWidget:
+        return self._status
+
     def bind_instrumentation_navigator(self, navigator: Any | None) -> None:
         """Bind the shared Application-backed SLD wiring navigator."""
         self._inspector.bind_instrumentation_navigator(navigator)
@@ -1211,6 +1310,8 @@ class ProtectionWorkspace(QWidget):
         self._tcc_panel.refresh()
         self._analysis_coverage.refresh()
         self._coordination_study.refresh()
+        self._diagnostics.refresh()
+        self._status.refresh()
         self._toolbar.set_active(self._interaction.active_tool)
 
     def _on_application_event(self, event: Any) -> None:
@@ -1295,6 +1396,7 @@ class ProtectionWorkspace(QWidget):
         self._explorer.dispose()
         self._canvas.dispose()
         self._inspector.dispose()
+        self._status.dispose()
         self._tcc_panel.dispose()
         self._interaction.dispose()
         self._state_machine.cancel()
