@@ -3552,6 +3552,7 @@ class Application:
                     candidate_engine = ControlEngine(
                         candidate_configuration.program.engine,
                         candidate_configuration,
+                        activation_generation=generation if context is not None else None,
                     )
                     self._control_engine = candidate_engine
                     self._control_cycle = ControlCycleService(
