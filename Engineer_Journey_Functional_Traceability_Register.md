@@ -26,7 +26,7 @@ No row is accepted solely because a widget, panel, symbol or screen is visible.
 | SLD-06 | Place equipment as an engineering draft | Tool/controller, DraftNetwork, Application command lifecycle | Code present — unverified | Drag/drop and click placement; verify draft identity and Core commit boundary |
 | SLD-07 | Rotate and scale symbols without moving electrical terminals incorrectly | SelectTool atomic group transforms, GraphicsView single-symbol rotation, SetSLDNodeTransformsCommand, terminal-anchor projection | Single/group rotation, scale and terminal-anchor regressions CI-verified | Live keyboard/toolbar interaction, actual terminal snapping, undo/redo and full visual acceptance |
 | SLD-08 | Connect using actual terminal/attachment identities | EndpointReference, topology commands, SLDController, WireTool exact-hit SnapSystem resolution | WireTool exact-identity and fail-closed terminal regressions CI-verified | Execute terminal/attachment hit matrix, same-equipment rejection, B-B-B and live snapping for supported equipment families |
-| SLD-09 | Construct bus-breaker-bus and bus-bus arrangements | Electrical connection commands and topology validation | Open | GUI workflow plus Core topology assertions |
+| SLD-09 | Construct bus-breaker-bus and bus-bus arrangements | SimpleWireConnection, EndpointReference, ConnectivityResolver and TopologyManager switching-boundary projection | Core Bus-Breaker-Bus closed/open topology regression authored; CI pending | Verify closed/open topology assertions, then execute GUI workflow for Bus-Breaker-Bus and Bus-Bus |
 | SLD-10 | Insert breaker/transformer/CT into first, middle and last route segments | ElectricalInsertionService, SLDService route split | Regression authored — unverified | Execute segment-boundary tests and inspect route geometry in GUI |
 | SLD-11 | Insert PT/CVT as shunt instrumentation | Insertion contracts and shunt command path | Code present — unverified | Verify primary shunt endpoints, secondary identity and retry/error feedback |
 | SLD-12 | Preserve source/target connectivity and object identity during failed insertion | CommandManager shared transaction and SLD pre-commit reconciliation | Regression authored — unverified | Execute Application-level rollback regression; inspect Core + SLD snapshots and history |
@@ -985,3 +985,11 @@ The corrected deterministic splitter sizing regression passed the CI relevant-re
 - Full suite: **86 failed, 2,092 passed, 32 skipped, 1 warning**. Exact failed-test identifier comparison with prior code head `98e2ce9bcbe63ed9bb31d53cdfff3c387813ef9d`: 86/86 identical; zero new failures. Six additional new UI regressions passed.
 
 **Disposition:** SLD-07 single/group transform command and terminal-anchor regressions = **CI-verified**. SLD-08 WireTool exact-identity/fail-closed regression = **CI-verified**. Live keyboard/toolbar use, live terminal snapping, B-B-B workflow, undo/redo and visual acceptance remain open. The full repository suite still reports the same 86 base-common failures; do not describe the full suite as passing.
+
+
+### SLD-09 Bus-Breaker-Bus Core topology regression added — 2026-12-14
+
+- Added a Core Network regression that attaches Bus A to the Breaker FROM terminal and the Breaker TO terminal to Bus B through two canonical Simple Wire connections.
+- The parameterized case verifies that a closed in-service Breaker contributes Bus A ↔ Bus B adjacency, while an open Breaker preserves both terminal connections but does not conduct between the Buses.
+- The existing Bus-Bus shared attachment lifecycle tests remain in place. This new test verifies Core switching topology only; it does not yet verify the full UI wire-authoring path, preview, snap identity, rollback or rendered SLD geometry.
+- Test commit: `d4acfbffe4cc722fafba48f6a2add756df4883ae`; CI pending.
