@@ -17357,3 +17357,13 @@ SLD persistent-route projection refresh — 2026-12-14
 - Existing occupied terminals remain rejected; missing/non-callable occupancy lookup remains fail-closed.
 - Source commit: 807b41dbf784742a5b6a21b2736a3b10fb118585 (`core/application/draft/network.py`).
 - Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+
+### SLD Core Junction membership lookup fails closed — 2026-12-14
+
+- Hardened `DraftNetwork._validate_endpoint()` for Core Junction endpoints.
+- Requires a callable Core Network `get_junction` lookup and rejects missing lookup support, provider exceptions, and empty lookup results with contextual validation errors.
+- Prevents unexpected Junction lookup failures from escaping draft connection preflight and validation diagnostics.
+- Source commit: cf517cdeafa3209ab245c985ded7b57b5d491f8d (`core/application/draft/network.py`).
+- Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
