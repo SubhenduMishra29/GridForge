@@ -18324,3 +18324,255 @@ Date: 2026-12-14
   event handling and the async single-flight release are preserved.
 - Source-only correction; no tests, imports, CI, workflows, Qt runtime or
   GUI checks were run.
+
+
+GridForge V2 — Studies workbench Power Flow result presentation
+Date: 2026-12-14
+Branch: studies/workspace-foundation-2026-12-14
+
+Corrections:
+- Preserved the specialized Power Flow engineering formatter in the active
+  Study Result formatting path. A later duplicate _result_lines definition
+  had shadowed the formatter and reduced Power Flow details to generic values.
+- Added a read-only Power Flow Bus Voltage table to the Study Results view.
+  The table is populated only from the published EngineeringPowerFlowResult
+  bus records and displays Bus ID, voltage pu, voltage kV and angle degrees.
+- Kept execution summary/provenance separate from structured Bus quantities.
+- Non-Power-Flow results leave the Bus table empty; no branch loading, losses,
+  limits or other unsupported quantities are inferred.
+
+Files:
+- ui/projection/study_projection.py
+- ui/workspace/engineering_workspace_tabs.py
+- Modification_Register.txt
+
+Verification boundary:
+- GitHub source fetch-back confirmed the formatter dispatch and Bus table
+  implementation on the Studies branch.
+- No tests, imports, CI, Qt runtime, application startup, GUI interaction,
+  solver execution or numerical engineering validation were run.
+- The Study Results workspace remains source-implemented, not GUI-accepted.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Studies workbench Short-Circuit result presentation
+Date: 2026-12-14
+Branch: studies/workspace-foundation-2026-12-14
+
+Corrections:
+- Added a dedicated bounded Short-Circuit result formatter using the
+  published ShortCircuitResult contract.
+- Present fault classification, faulted Bus identity, calculation status,
+  fault-current magnitude/angle, ground-current magnitude, sequence and
+  phase currents, source contributions, branch currents, terminal-current
+  status, conductor-current status, diagnostics and provenance when supplied.
+- Added a read-only contribution table for source and branch records,
+  retaining engineering identities, endpoints and published magnitude/angle.
+- Kept current units unspecified in the table because the displayed
+  contribution contracts do not provide one shared declared unit field.
+- Kept the Power Flow Bus Voltage table independent; switching result type
+  clears both structured tables before populating the applicable one.
+
+Files:
+- ui/projection/study_projection.py
+- ui/workspace/engineering_workspace_tabs.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source edits committed and fetched back from the Studies branch.
+- No tests, imports, CI, Qt runtime, GUI interaction, solver execution,
+  scenario comparison or numerical engineering validation were run.
+- Short-Circuit result presentation is source-implemented, not GUI-accepted.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Studies editor region composition guard
+Date: 2026-12-14
+Branch: studies/workspace-foundation-2026-12-14
+
+Corrections:
+- Made the Studies editor production composition explicitly validate its
+  injected Study Cases Explorer and contextual Inspector regions.
+- The Study Cases panel remains the single authoring/execution surface
+  bound to StudyCaseController; no duplicate case lifecycle was introduced.
+- Retained the Motor Dynamics dashboard as the contextual transient-study
+  inspector. Published Study Results remains the central canvas.
+- The composition root now fails early if either required Studies region is
+  missing or left as a construction placeholder.
+
+Files:
+- main.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source change committed; fetch-back verification follows.
+- No tests, imports, CI, Qt runtime, application startup or GUI interaction
+  were run. This is a composition guard, not GUI acceptance.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Study Case configuration and provenance in Explorer
+Date: 2026-12-14
+Branch: studies/workspace-foundation-2026-12-14
+
+Corrections:
+- Extended the StudyCaseRow projection with bounded configuration and
+  source-revision detail lines from the immutable Application definition.
+- Study Case Explorer rows now expose case identity, type, lifecycle status,
+  revision freshness, status message, configuration and source revision
+  through the row tooltip without changing the visible compact list layout.
+- Kept execution, cancellation, draft execution and case creation on the
+  existing StudyCaseController/Application path.
+- Configuration and revision details are projected read-only; no mutable
+  duplicate configuration model was introduced in the UI.
+
+Files:
+- ui/projection/study_projection.py
+- ui/panels/study_cases_panel.py
+- Modification_Register.txt
+
+Verification boundary:
+- Both source files committed and fetched back for content verification.
+- No tests, imports, CI, Qt runtime, application startup or GUI interaction
+  were run. Source implementation is not GUI acceptance.
+======================================================================
+
+
+======================================================================
+GridForge V2 — retain latest Study Case execution provenance
+Date: 2026-12-14
+Branch: studies/workspace-foundation-2026-12-14
+
+Corrections:
+- Kept the latest terminal StudyResult in a separate projection cache so
+  starting a rerun does not erase the last known execution outcome.
+- Added bounded last-execution details to Study Case Explorer tooltips:
+  terminal status, project identity, activation generation, source revision,
+  draft provenance when present, and result message.
+- Exposed lifecycle "started" as "running" in the compact case list while
+  preserving the Application event status internally.
+- Cleared retained execution details on project close/load and projection
+  disposal to prevent cross-project leakage.
+- Kept execution and cancellation on the existing Application service path.
+
+Files:
+- ui/projection/study_projection.py
+- ui/panels/study_cases_panel.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source committed and fetched back for content verification only.
+- No tests, imports, CI, Qt runtime, application startup or GUI interaction.
+======================================================================
+
+
+======================================================================
+GridForge V2 — archived execution provenance and comparison gating
+Date: 2026-12-14
+Branch: studies/workspace-foundation-2026-12-14
+
+Corrections:
+- Archived execution rows now expose record identity, UTC save time, Study
+  Case identity, project identity, activation generation, source revision,
+  study type/status and any published execution message in row tooltips.
+- The comparison action is enabled only when exactly two archive records
+  are selected and the existing comparison handler is connected.
+- Selection-count changes and archive refreshes update comparison availability.
+- Existing Application comparison service remains authoritative; no numerical
+  comparison or compatibility logic was duplicated in the UI.
+
+Files:
+- ui/panels/study_cases_panel.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source fetched back for content verification only.
+- No tests, imports, CI, Qt runtime, application startup or GUI interaction.
+======================================================================
+
+======================================================================
+GridForge V2 — structured archived execution comparison
+Date: 2026-12-14
+Branch: studies/workspace-foundation-2026-12-14
+
+Corrections:
+- Added a read-only comparison table for Application-published numerical
+  deltas: quantity path, left value, right value, right-minus-left delta,
+  and supplied unit/engineering base.
+- Added paired LEFT/RIGHT provenance summaries for Study Case, project,
+  archive record, saved time, study type/status, activation generation and
+  source revision.
+- Compatibility and numeric-comparison status remain sourced from the
+  Application comparison read model. The UI does not calculate deltas.
+- Transient time-series remain in their dedicated presentation view and are
+  not flattened into this table.
+- The projection passes the existing comparison read model to the panel;
+  a bounded text fallback remains for alternate panel implementations.
+
+Files:
+- ui/panels/study_cases_panel.py
+- ui/projection/study_projection.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source fetched back for content verification only.
+- No tests, imports, CI, Qt runtime, application startup or GUI interaction.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Reports workspace execution archive integration
+Date: 2026-12-14
+Branch: studies/workspace-foundation-2026-12-14
+
+Corrections:
+- Added an Execution Archive tab to the canonical Reports workspace,
+  separate from current published results and the transient run export list.
+- Archive rows retain record identity and expose Study Case, project and
+  source-revision provenance in tooltips.
+- Single selection displays historical execution provenance; exactly two
+  selected records enable comparison through the Application archive
+  comparison service.
+- Comparison shows compatibility, source/generation alignment, paired
+  LEFT/RIGHT provenance and Application-published numerical deltas in a
+  read-only table. No UI-side engineering arithmetic was introduced.
+- Selection identity is restored across archive refreshes where possible.
+
+Files:
+- ui/workspace/engineering_workspace_tabs.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source fetched back for content verification only.
+- No tests, imports, CI, Qt runtime, application startup or GUI interaction.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Reports Study Case, type and freshness filters
+Date: 2026-12-14
+Branch: studies/workspace-foundation-2026-12-14
+
+Corrections:
+- Added independent Study Case and Study Type filters to Published Study
+  Results and Execution Archive.
+- Published results add explicit Current and Stale state filtering based on
+  the published result current flag.
+- Archived executions remain explicitly historical and can be narrowed by
+  Study Case and Study Type; they are not mislabeled as current/stale.
+- Filter option lists are rebuilt from Application read models, preserve
+  still-valid selections, and fall back to All when a value vanishes.
+- Filtering changes item visibility only and retains existing provenance
+  and Application comparison paths.
+
+Files:
+- ui/workspace/engineering_workspace_tabs.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source fetched back for content verification only.
+- No tests, imports, CI, Qt runtime, application startup or GUI interaction.
+======================================================================
