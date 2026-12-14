@@ -246,7 +246,7 @@ class SelectionProjectionCoordinator:
             # Core identity can remain selected after its SLD projection is
             # removed. SelectionManager is intentionally transient; clearing
             # the selection is safer than retaining a stale mixed selection.
-            self.selection_manager.clear()
+            self._clear_sld_selection()
             self.clear_projection()
             return
 
@@ -480,7 +480,7 @@ class SelectionProjectionCoordinator:
         if event.payload.get("operation") not in {"execute", "undo", "redo"}:
             return False
 
-        selected_ids = {str(value) for value in self.selection_manager.get_selected_ids()}
+        selected_ids = {str(value) for value in self._sld_selected_ids()}
         if not selected_ids:
             return False
 
@@ -524,7 +524,7 @@ class SelectionProjectionCoordinator:
     def dispose(self) -> None:
         if self._disposed:
             return
-        signal = getattr(self.selection_manager, "selection_changed", None)
+        signal = getattr(self.selection_manager, "selection_state_changed", None)
         disconnect = getattr(signal, "disconnect", None)
         if callable(disconnect):
             try:
