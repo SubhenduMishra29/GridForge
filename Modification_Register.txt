@@ -17047,3 +17047,11 @@ Tested code head `98e2ce9bcbe63ed9bb31d53cdfff3c387813ef9d`:
 - Compared exact failed-test identifiers with previous code head `9b250fe7cedca494a3031e8444f024b13c41b4f1`: 86/86 identical; no new failures. The nine added passing tests account for the increase from 2,077 to 2,086 passed.
 - SLD-07 group transform command construction and finite-input validation are CI-verified. Live single-symbol rotation, actual pointer gestures, endpoint snapping after transform, undo/redo and visual acceptance remain open.
 - No local test execution or interactive GUI acceptance was performed.
+
+
+### Committed-symbol rotation and terminal-anchor regression — 2026-12-14
+
+- Added Qt-offscreen GraphicsView regressions for committed-symbol clockwise/counter-clockwise rotation through `SLDController.set_node_presentation`.
+- Verify persisted orientation normalization, unchanged node position, unchanged source SymbolBase, and terminal-anchor scene coordinates computed from the updated persisted presentation.
+- This complements the group rotation/scale and non-finite-input tests already passing on code head `98e2ce9b`.
+- New single-symbol rotation integration tests are authored and committed; current-head CI is pending. Live keyboard/toolbar input, snap acquisition and undo/redo remain unverified.
