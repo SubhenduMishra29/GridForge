@@ -17851,3 +17851,11 @@ Date: 2026-12-14
 - A single diagnostic string is now rendered as one message rather than being split into individual characters; scalar diagnostic objects are also rendered safely.
 - Exception type/message and structured diagnostic content remain presentation-only and are not retained in project configuration, persistence, or command history.
 - No tests or CI were run, per implementation-first instruction.
+
+
+GridForge V2 — Clear stale Control execution report at cycle start
+Date: 2026-12-14
+- Extended the Control runtime presentation reset boundary to include ControlExecutionStarted.
+- A newly requested cycle now clears the prior cycle's report before evaluation/execution begins, so an in-progress cycle cannot leave an earlier outcome appearing current.
+- The synchronous Application cycle result remains the source for the completed report; failure reporting remains handled by the existing caller exception path. No report data is persisted and no project revision/history is changed.
+- No tests or CI were run, per implementation-first instruction.
