@@ -260,6 +260,14 @@ class ProjectWorkspaceLifecycle:
             raise TypeError("document factory must return a Document.")
         if document.document_id != document_id:
             raise ValueError("document factory must preserve the requested document_id.")
+        if (
+            not isinstance(document.document_type, str)
+            or document.document_type.strip().lower()
+            != str(document_type).strip().lower()
+        ):
+            raise ValueError(
+                "document factory must preserve the requested document_type."
+            )
         if document.project_id not in (None, self._project.project_id):
             raise ValueError("document factory returned a document for a different project.")
 
