@@ -17779,3 +17779,10 @@ SLD persistent-route projection refresh — 2026-12-14
 - Resolves the registered view and owning document, requires an active project, validates project ownership and matching document/view types, then activates the document before the view.
 - Captures the complete workspace transition snapshot and restores it if either activation step fails, preventing an active view from belonging to a different document.
 - Static source edit and fetch-back only. No tests, CI, workflows, or GUI checks were run, per the current implementation-only instruction.
+
+
+### SLD controller rollback uses canonical workspace activation — 2026-12-14
+
+- Updated the isolated SLD controller compatibility path so a failed Application presentation activation restores the previous document through `ProjectWorkspaceLifecycle.activate_document_id()`, rather than directly mutating `DocumentManager.activate()`.
+- Keeps the workspace's active view synchronized with the restored document and preserves the lifecycle's transactional rollback behavior.
+- Static source edit and fetch-back only. No tests, CI, workflows, or GUI checks were run, per the current implementation-only instruction.
