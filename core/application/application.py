@@ -3513,6 +3513,10 @@ class Application:
                 previous_cycle = self._control_cycle
                 previous_mapping = self._control_signal_mapping
                 previous_mapping_project_id = self._control_signal_mapping_project_id
+                previous_dynamic_runtime = self._dynamic_control_runtime
+                previous_dynamic_cycle = self._dynamic_control_cycle
+                previous_dynamic_mapping = self._dynamic_control_signal_mapping
+                previous_dynamic_mapping_project_id = self._dynamic_control_signal_mapping_project_id
 
                 if context is None:
                     candidate_configuration = ControlConfiguration.empty(previous_configuration.project_id)
@@ -3549,12 +3553,23 @@ class Application:
                         candidate_mapping,
                         project_id=context.project_id if context is not None and candidate_mapping is not None else None,
                     )
+                    # Dynamic plugin adapters are runtime composition, not project
+                    # persistence. Never carry a previous project's runtime/mapping
+                    # into the newly activated association set.
+                    self._dynamic_control_runtime = None
+                    self._dynamic_control_cycle = None
+                    self._dynamic_control_signal_mapping = None
+                    self._dynamic_control_signal_mapping_project_id = None
                 except BaseException:
                     control_service.activate(previous_configuration)
                     self._control_engine = previous_engine
                     self._control_cycle = previous_cycle
                     self._control_signal_mapping = previous_mapping
                     self._control_signal_mapping_project_id = previous_mapping_project_id
+                    self._dynamic_control_runtime = previous_dynamic_runtime
+                    self._dynamic_control_cycle = previous_dynamic_cycle
+                    self._dynamic_control_signal_mapping = previous_dynamic_mapping
+                    self._dynamic_control_signal_mapping_project_id = previous_dynamic_mapping_project_id
                     raise
 
                 def rollback() -> None:
@@ -3563,6 +3578,10 @@ class Application:
                     self._control_cycle = previous_cycle
                     self._control_signal_mapping = previous_mapping
                     self._control_signal_mapping_project_id = previous_mapping_project_id
+                    self._dynamic_control_runtime = previous_dynamic_runtime
+                    self._dynamic_control_cycle = previous_dynamic_cycle
+                    self._dynamic_control_signal_mapping = previous_dynamic_mapping
+                    self._dynamic_control_signal_mapping_project_id = previous_dynamic_mapping_project_id
 
                 return rollback
 
