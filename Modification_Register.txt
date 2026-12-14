@@ -17717,3 +17717,12 @@ SLD persistent-route projection refresh — 2026-12-14
 - The restoration step is independently guarded and participates in the existing aggregated rollback-failure reporting.
 - Source commit: 8b3db7091ce7e86780fc9e0e715e6ec95fed2d90 (ui/workspace/project_workspace.py).
 - No tests, CI, workflows, Qt runtime or GUI checks run, per the current instruction to defer testing.
+
+
+### Make document creation atomic and synchronize first-document view activation — 2026-12-14
+
+- Corrected ProjectWorkspaceLifecycle.create_document(): factory output must preserve the requested document ID and belong to the active project.
+- Document registration now runs inside the workspace transition snapshot/rollback boundary.
+- When the new document becomes active because it is the first registered document, the view registry is synchronized to that document (or deactivated if it has no view). Adding a non-active document leaves the current view untouched.
+- Source commit: 0af6aac44cf3022cfa5cef6bf8c45d654e5d7700 (ui/workspace/project_workspace.py).
+- No tests, CI, workflows, Qt runtime or GUI checks run, per the current instruction to defer testing.
