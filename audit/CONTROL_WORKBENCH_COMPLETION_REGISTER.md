@@ -111,3 +111,11 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Control shares the canonical UI SelectionManager with other discipline workspaces. Previously, a selection event containing only an SLD/Protection/Study identity returned without clearing the Control-local selection, leaving a stale component/rung/connection target visible in the Control Inspector.
 - Updated the Control selection projection to clear its local component, rung and connection selection when the shared selection does not identify a current Control component. Canonical shared selection remains owned by SelectionManager; this does not mutate Core/Application state.
 - Added a Qt regression for external-workbench selection invalidating the stale Control Inspector target. Test authored; execution/CI/GUI verification pending.
+
+
+## 2026-12-14 — Ladder rung ordering completion increment
+
+- Added a symmetric Move Down action alongside Move Up in the Control toolbar.
+- The workspace resolves the selected rung from the Application read model, rejects stale selection and the last-rung boundary, and dispatches immutable `MoveLadderRung` with the next order through `Application.execute()`.
+- Extended the toolbar command-dispatch regression to verify the Move Down command identity, selected rung identity and target order.
+- Regression is authored; test execution and CI remain pending. This is not full Ladder authoring or GUI acceptance.
