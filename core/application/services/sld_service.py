@@ -560,7 +560,6 @@ class SLDService:
         return command.command_type in self.COMMAND_TYPES
 
     @staticmethod
-    @staticmethod
     def _annotation_record_signature(value: Mapping[str, Any]) -> tuple[Any, ...]:
         """Compare annotation semantics independently of list/tuple serialization."""
         return (

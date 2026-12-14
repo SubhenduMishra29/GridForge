@@ -17125,6 +17125,14 @@ On tested code head `b9cfeb7bbc573c5f8173e0751085ad9b671555a3`, these modules ex
 Traceability updates SLD-01, SLD-04, SLD-13, SLD-14 and SLD-18 now record CI-verified service/read-model/command/persistence behavior while retaining interactive Explorer/Inspector synchronization, DocumentManager switching, visual panel layout and complete GUI undo/redo sequences as open acceptance criteria. No live GUI acceptance is claimed.
 
 
+### SLD annotation service static-method correction — 2026-12-14
+
+- Removed an accidental duplicate `@staticmethod` decorator from `SLDService._annotation_record_signature`.
+- The helper remains a static method and retains its existing signature/behavior; no other source file was changed in this correction.
+- Commit: `999b0b128ba9348402e5f89aca4e23dd72a2d579`.
+- Verification: source fetched back from the PR branch. Tests and Qt runtime were not run, per the current instruction to defer testing.
+
+
 GridForge V2 — Integrated Engineering Workbench / Control slice
 Date: 2026-12-14
 Delivery: Madhuri fork branch integration/control-workbench-1696-current; contribution PR #1700 targeting SubhenduMishra29/GridForge PR #1696 head branch ui-rebuild/engineering-workbench-foundation.
