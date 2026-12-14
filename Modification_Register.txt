@@ -17764,3 +17764,10 @@ SLD persistent-route projection refresh — 2026-12-14
 - Hardened `ProjectWorkspaceLifecycle.add_view()` to validate non-empty view identity/type and require the view type to match its registered owning document before mutation.
 - Prevents a view for the wrong document domain (for example, a non-SLD view attached to an SLD document) from entering the canonical workspace registry. Existing transactional rollback remains in force for registration/activation failures.
 - Static source edit and fetch-back only. No tests, CI, workflows, or GUI checks were run, per the current implementation-only instruction.
+
+
+### Replacement document/view compatibility guard — 2026-12-14
+
+- Hardened `ProjectWorkspaceLifecycle.replace_document()` to inspect views already attached to the document identity before replacing its document object.
+- Rejects a replacement whose document type is invalid or differs from any attached view type, preventing existing logical views from silently becoming incompatible with their replacement document. The rejection occurs before registry mutation; compatible replacements retain the existing active-tab and view identity behavior.
+- Static source edit and fetch-back only. No tests, CI, workflows, or GUI checks were run, per the current implementation-only instruction.
