@@ -18153,3 +18153,27 @@ Correction:
   qualified cross-document diagnostic routing.
 - Fetch-back only. No tests, imports, CI, workflows, Qt runtime or GUI checks
   were run, per instruction.
+
+
+======================================================================
+GridForge V2 — terminal Inspector connectivity detail
+Date: 2026-12-14
+
+Correction:
+- Committed equipment-terminal Inspector displays connectivity reference
+  status, canonical endpoint ID, inventory endpoint ID and observed endpoint
+  IDs independently, exposing unavailable, ambiguous, malformed or
+  inconsistent references without implying a valid connection.
+- Each Simple Wire touching the selected committed terminal is displayed
+  with connection ID/kind, peer endpoint label and integrity status. Existing
+  connection-integrity diagnostics are rendered as explicit issues.
+- Draft terminal projection now scans the Application DraftNetwork snapshot
+  for matching draft Simple Wire endpoints and projects peer terminal, Bus
+  attachment or Core Junction references plus connection count.
+- Draft terminal Inspector displays draft connected/unconnected state and
+  peer references. Draft edges are marked as draft/uncommitted and are not
+  represented as committed Core connectivity.
+- Terminal identity remains presentation/selection identity; no Core
+  equipment terminal or endpoint ID is synthesized.
+- Fetch-back only. No tests, imports, CI, workflows, Qt runtime or GUI checks
+  were run, per instruction.
