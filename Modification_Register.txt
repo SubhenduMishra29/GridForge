@@ -17585,3 +17585,12 @@ SLD persistent-route projection refresh — 2026-12-14
 - Prevents malformed identity or non-finite geometry from entering the immutable canvas projection.
 - Source commit: be8574c6347a3ab120c2ebc4ae7053eece971631 (ui/canvas/draft_sld_projection.py).
 - No tests, CI, workflows, Qt runtime or GUI checks were run, per the current instruction to defer testing.
+
+
+### SLD document projection activation is atomic — 2026-12-14
+
+- DraftSLDProjection.project() no longer changes the active document identity before the Application draft snapshot has been validated and fully projected.
+- activate_document() now builds the requested document snapshot before publishing the new active identity and canvas snapshot.
+- If a document snapshot is malformed or its read fails, the previously active document identity and canvas projection remain unchanged; successfully built snapshots are still cached and activated together.
+- Source commit: 47b0a90b2ee7c7701f5b26a5ab7f3b145d277530 (ui/canvas/draft_sld_projection.py).
+- No tests, CI, workflows, Qt runtime or GUI checks were run, per the current instruction to defer testing.
