@@ -15864,3 +15864,5 @@ Correction:
 
 Verification: source edits only; no tests, CI/workflows, imports, startup, Qt runtime or GUI checks performed. Source implementation is not GUI acceptance.
 ======================================================================
+
+2026-12-14 | Studies Workbench | Initialized StudyCasesPanelWidget selection-change callback before signal-driven selection handling; prevents selection-time AttributeError and keeps contextual Study Inspector binding safe. | ui/panels/study_cases_panel.py
