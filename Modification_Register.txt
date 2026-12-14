@@ -17381,6 +17381,18 @@ SLD persistent-route projection refresh — 2026-12-14
 
 
 
+### SLD DraftEquipment snapshot field validation — 2026-12-14
+
+- Hardened `DraftEquipment.from_dict()` so each restored equipment record is structurally checked before reconstruction.
+- Validates mapping-shaped engineering, endpoint, presentation, validation, parameter, endpoint-mapping and command-disposition fields.
+- Validates terminal/requirement collections and mapping entries in parameter and conditional contracts.
+- Validates placement as a two-coordinate numeric pair before conversion, and explicitly requires equipment identity and canonical command-contract fields.
+- Prevents malformed persisted equipment payloads from being partially reconstructed or failing through incidental conversion/attribute errors.
+- Source commit: 8e8c73462b6885a78d4e7f480179303ce5a2b9f5 (`core/application/draft/network.py`).
+- Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+
 ### SLD commit Core identity lookup fails closed — 2026-12-14
 
 - Hardened deterministic Core identity preflight in `core/application/draft/handlers.py`.
