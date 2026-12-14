@@ -17798,3 +17798,10 @@ Date: 2026-12-14
 - Connected ControlWorkspace to the callback and placed its existing status bar in the workspace layout, so project dirty/saved state is visible rather than remaining an unattached widget.
 - The status indicator reads Application.is_dirty only; SAVE/DISCARD/CANCEL remains owned by the central Application project-transition coordinator.
 - No tests or CI were run, per implementation-first instruction.
+
+
+GridForge V2 — Control local history dirty-indicator refresh
+Date: 2026-12-14
+- Ensured ControlWorkspace refreshes its project-state indicator immediately after its own command execution, undo, redo, and explicit workspace refresh. This does not rely solely on asynchronous or external event routing.
+- Kept event-driven refresh for cross-workspace Application mutations and project lifecycle events; all displayed state is still read from Application.is_dirty.
+- No tests or CI were run, per implementation-first instruction.
