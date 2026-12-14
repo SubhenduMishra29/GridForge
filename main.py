@@ -2112,6 +2112,13 @@ def _build_application_impl(
         return True
 
     properties_panel.bind_diagnostic_locator(_focus_draft_diagnostic_target)
+    messages_panel.bind_diagnostic_navigation(
+        canvas_composition.selection_manager,
+        _focus_draft_diagnostic_target,
+    )
+    controller.targeted_diagnostic_reported.connect(
+        messages_panel.append_targeted_diagnostic
+    )
     workspace_controller.activate_default()
     _refresh_action_presentations(engineering_context.current)
     # Initial workspace activation may not publish a ProjectWorkspaceChanged
