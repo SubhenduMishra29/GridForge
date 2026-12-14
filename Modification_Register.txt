@@ -1,4 +1,30 @@
 ======================================================================
+GridForge V2 — Protection Diagnostics dependency evidence
+Date: 2026-12-14
+Branch: feat/protection-readiness-dependency-snapshot-1720
+
+Corrections:
+- Extended the Protection canvas Diagnostics action to include the
+  Application-owned dependency-integrity snapshot.
+- Shows registry completeness, activation provenance, per-element integrity
+  and the diagnostics emitted by the authoritative dependency builder.
+- Retains durable execution-cycle outcomes in the same read-only diagnostics
+  view and no longer suppresses dependency evidence when no execution cycle
+  has yet been recorded.
+- Keeps dependency validation and execution evidence ownership in Application;
+  the canvas only formats the returned read models.
+
+Files:
+- ui/protection/protection_workspace.py
+- Modification_Register.txt
+
+Verification boundary:
+- Changed source fetched back and reviewed.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per user instruction.
+======================================================================
+
+======================================================================
 GridForge V2 — Protection Inspector dependency-integrity projection
 Date: 2026-12-14
 Branch: feat/protection-readiness-dependency-snapshot-1720
