@@ -189,6 +189,14 @@ class ControlConfiguration:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "ControlConfiguration":
+        if not isinstance(data, Mapping):
+            raise TypeError("Control configuration data must be a mapping.")
+        schema_version = int(data.get("schema_version", 1))
+        if schema_version != 1:
+            raise ValueError(
+                f"Unsupported Control configuration schema_version {schema_version}; "
+                "this application supports schema_version 1."
+            )
         project_id = str(data["project_id"]).strip()
         program_data = dict(data.get("program") or {})
         program = LadderProgram(str(program_data.get("program_id", "control")))
