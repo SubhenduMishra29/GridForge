@@ -51,13 +51,19 @@ class DraftEndpointReference:
     scope: str = "draft"
 
     def __post_init__(self) -> None:
-        if self.kind not in {"terminal", "bus", "junction"}:
+        if not isinstance(self.kind, str) or self.kind not in {"terminal", "bus", "junction"}:
             raise ValueError("Draft endpoint kind must be terminal, bus, or junction.")
         if not isinstance(self.object_id, str) or not self.object_id.strip():
             raise ValueError("Draft endpoint object_id must be non-empty.")
         object.__setattr__(self, "object_id", self.object_id.strip())
-        if self.scope not in {"draft", "core"}:
+        if not isinstance(self.scope, str) or self.scope not in {"draft", "core"}:
             raise ValueError("Draft endpoint scope must be draft or core.")
+        for field_name in ("terminal_role", "attachment_id", "equipment_type"):
+            value = getattr(self, field_name)
+            if value is not None and not isinstance(value, str):
+                raise ValueError(
+                    f"Draft endpoint {field_name} must be a string when supplied."
+                )
         if self.kind == "terminal":
             if not isinstance(self.terminal_role, str) or not self.terminal_role.strip():
                 raise ValueError("Draft terminal endpoint requires terminal_role.")

@@ -17419,6 +17419,14 @@ SLD persistent-route projection refresh — 2026-12-14
 - No tests, CI, workflows or GUI checks were run.
 
 
+### SLD endpoint constructor type validation — 2026-12-14
+
+- Hardened `DraftEndpointReference.__post_init__()` so direct construction validates endpoint kind and scope types before set membership checks.
+- Validates optional terminal-role, Bus-attachment and equipment-type fields as strings when supplied.
+- Converts malformed direct-constructor inputs into deterministic validation errors rather than incidental Python type errors.
+- Aligns direct construction with the strict endpoint snapshot decoder.
+- No tests, CI, workflows or GUI checks were run.
+
 ### SLD commit Core identity lookup fails closed — 2026-12-14
 
 - Hardened deterministic Core identity preflight in `core/application/draft/handlers.py`.
