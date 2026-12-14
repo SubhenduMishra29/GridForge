@@ -195,6 +195,10 @@ class SelectTool(ToolBase):
     def on_mouse_double_click(self, event: Any) -> bool:
         """Insert a route bend on an uncommitted Simple Wire without creating Core topology."""
         self._ensure_active()
+        if self._reconnect_armed:
+            # Reconnect owns pointer gestures until commit or Escape. Do not
+            # let a double-click fall through into the independent bend editor.
+            return True
         hit = self._event_presentation_hit(event)
         if hit.kind != CanvasHitKind.SIMPLE_WIRE_SEGMENT or hit.closest_point is None:
             return False
