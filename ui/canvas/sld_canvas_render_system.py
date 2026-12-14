@@ -2080,6 +2080,23 @@ class SLDCanvasRenderSystem:
         retained: list[Any] = []
         for item in items:
             cleanup_failed = False
+            # Retire the presentation from interaction before unregistering
+            # external indexes. If snap cleanup fails, generic candidate
+            # discovery still filters this detached item by visibility.
+            try:
+                if item is not None:
+                    set_visible = getattr(item, "setVisible", None)
+                    if callable(set_visible):
+                        set_visible(False)
+            except (RuntimeError, ReferenceError):
+                pass
+            except Exception:
+                cleanup_failed = True
+                _LOGGER.exception(
+                    "Failed to deactivate SLD snap presentation for item %s",
+                    item_id,
+                )
+
             try:
                 self._unbind_route_edit_item(item)
             except (RuntimeError, ReferenceError):
