@@ -17368,6 +17368,58 @@ SLD persistent-route projection refresh — 2026-12-14
 - Source commit: cf517cdeafa3209ab245c985ded7b57b5d491f8d (`core/application/draft/network.py`).
 - Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
 
+
+
+### SLD DraftNetwork snapshot structure preflight — 2026-12-14
+
+- Hardened `DraftNetwork.from_dict()` before it constructs or mutates the restored authoring graph.
+- Requires a mapping snapshot, non-empty project identity, sequence-shaped equipment/connections collections with mapping entries, and mapping-shaped validation state.
+- Rejects malformed top-level snapshot structure with explicit validation errors instead of leaking incidental iteration/conversion exceptions or partially restoring records.
+- Existing project/generation/revision/snapshot fencing remains in place.
+- Source commit: 022878febcda4e51a77bd109212632843423017f (`core/application/draft/network.py`).
+- Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+
+### SLD commit Core identity lookup fails closed — 2026-12-14
+
+- Hardened deterministic Core identity preflight in `core/application/draft/handlers.py`.
+- A Core identity lookup now distinguishes an absent identity (`KeyError`) from an unexpected lookup failure; unexpected failures produce an identity-specific validation diagnostic and stop the commit before mutation.
+- A lookup that returns `None` without raising the documented absence signal is treated as an invalid Network lookup contract, not as proof that the identity is available.
+- Existing identities continue to produce the normal collision diagnostic.
+- Source commit: 11ff5a0a7dd4d08d63524bbbb04387a16ae967ed.
+- Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+
+### Draft wire endpoint replacement requires active Core Network — 2026-12-14
+
+- Updated `DraftNetwork.validate_connection_candidate()` so endpoint-replacement operations involving Core endpoints require the active Core Network, just like new Core-connected draft wires.
+- Route-only replacements retain their existing exemption because they preserve endpoint identities and do not re-resolve or replace electrical endpoints.
+- Prevents a reconnect operation from bypassing Core endpoint membership and persistent-terminal occupancy validation when invoked without a Network.
+- Source commit: 473ce006bb573133be2b9283c7d0e9acaf606bff (`core/application/draft/network.py`).
+- Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+
+### SLD Core terminal occupancy lookup fails closed on provider errors — 2026-12-14
+
+- Hardened `DraftNetwork._validate_endpoint()` so Core terminal occupancy verification treats failures while resolving the connectivity provider, resolving its lookup method, or querying endpoint connections as a validation rejection.
+- The complete occupancy lookup is now guarded; unexpected provider/runtime exceptions are converted to a contextual endpoint validation error rather than escaping the draft preflight boundary.
+- Existing occupied terminals remain rejected; missing/non-callable occupancy lookup remains fail-closed.
+- Source commit: 807b41dbf784742a5b6a21b2736a3b10fb118585 (`core/application/draft/network.py`).
+- Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+
+### SLD Core Junction membership lookup fails closed — 2026-12-14
+
+- Hardened `DraftNetwork._validate_endpoint()` for Core Junction endpoints.
+- Requires a callable Core Network `get_junction` lookup and rejects missing lookup support, provider exceptions, and empty lookup results with contextual validation errors.
+- Prevents unexpected Junction lookup failures from escaping draft connection preflight and validation diagnostics.
+- Source commit: cf517cdeafa3209ab245c985ded7b57b5d491f8d (`core/application/draft/network.py`).
+- Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
 GridForge V2 — Integrated Engineering Workbench / Control slice
 Date: 2026-12-14
 Delivery: Madhuri fork branch integration/control-workbench-1696-current; contribution PR #1700 targeting SubhenduMishra29/GridForge PR #1696 head branch ui-rebuild/engineering-workbench-foundation.
