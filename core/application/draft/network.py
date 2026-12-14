@@ -430,13 +430,44 @@ class DraftConnection:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "DraftConnection":
+        if not isinstance(data, Mapping):
+            raise TypeError("DraftConnection snapshot entry must be a mapping.")
         # Reject the former dual-source representation instead of silently
         # maintaining two independent endpoint identities.
         if "source" not in data or "target" not in data:
-            raise ValueError("DraftConnection requires canonical source and target DraftEndpointReference values.")
-        return cls(str(data["connection_id"]), DraftEndpointReference.from_value(data["source"]), DraftEndpointReference.from_value(data["target"]),
-                    str(data.get("connection_kind", "simple_wire")), dict(data.get("route", {})), dict(data.get("validation_state", {})),
-                    str(data.get("layer_id", "default")))
+            raise ValueError(
+                "DraftConnection requires canonical source and target DraftEndpointReference values."
+            )
+        if "connection_id" not in data:
+            raise ValueError("DraftConnection snapshot requires connection_id.")
+        for field_name in ("route", "validation_state"):
+            value = data.get(field_name, {})
+            if not isinstance(value, Mapping):
+                raise ValueError(
+                    f"DraftConnection {field_name} must be a mapping."
+                )
+        source = DraftEndpointReference.from_value(data["source"])
+        target = DraftEndpointReference.from_value(data["target"])
+        if source == target:
+            raise ValueError("DraftConnection snapshot endpoints must be distinct.")
+        connection_id = data["connection_id"]
+        if not isinstance(connection_id, str) or not connection_id.strip():
+            raise ValueError("DraftConnection snapshot connection_id must be non-empty.")
+        connection_kind = data.get("connection_kind", "simple_wire")
+        if not isinstance(connection_kind, str) or connection_kind.strip().lower() != "simple_wire":
+            raise ValueError("DraftConnection snapshot connection_kind must be 'simple_wire'.")
+        layer_id = data.get("layer_id", "default")
+        if not isinstance(layer_id, str) or not layer_id.strip():
+            raise ValueError("DraftConnection snapshot layer_id must be non-empty.")
+        return cls(
+            connection_id,
+            source,
+            target,
+            connection_kind,
+            dict(data.get("route", {})),
+            dict(data.get("validation_state", {})),
+            layer_id,
+        )
 
 
 class DraftNetwork:
