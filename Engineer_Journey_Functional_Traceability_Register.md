@@ -1065,3 +1065,12 @@ These results verify service/read-model/command/persistence regression behavior.
 - When no stable snapped identity exists, feedback safely falls back to the existing persistent status-message path. Mouse-move preview feedback is not emitted as persistent diagnostics, avoiding per-frame diagnostic spam.
 - This does not claim terminal-marker selection or a connection identity for a rejected, uncreated wire. Terminal-level targeting, stale-document activation handling and remaining failure-path coverage remain open.
 - Source and traceability update only. No tests, imports, CI, workflows, Qt runtime or GUI checks were run, per instruction.
+
+
+### SLD-17 — canonical terminal-targeted WireTool diagnostics — 2026-12-14
+
+- Extended WireTool's identity-bearing rejection feedback to prefer the exact terminal selected by the engineer when the snap result exposes a terminal.
+- Committed equipment terminal targets use the renderer's canonical selection identity `(equipment_id, terminal_role)` in SelectionManager's `terminal` domain.
+- Draft equipment terminal targets use the established `(draft_id, "DRAFT_TERMINAL", terminal_role)` identity in the same domain. These identities match the selectable EquipmentTerminalMarkerItem and DraftEndpointMarkerItem presentation items and the existing SelectionProjectionCoordinator draft-terminal read-model path.
+- Bus attachments and non-terminal snaps retain their appropriate equipment-node fallback; no synthetic terminal identity is generated. Terminal markers remain presentation identities and are not promoted into Core EndpointReference or equipment terminal_id.
+- Source and traceability update only. No tests, imports, CI, workflows, Qt runtime or GUI checks were run, per instruction.
