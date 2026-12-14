@@ -1258,7 +1258,7 @@ def _build_application_impl(
         *, rotation_delta: float = 0.0, mirror: str | None = None
     ) -> tuple[dict[str, object], ...] | None:
         return prepare_selected_symbol_transforms(
-            tuple(canvas_composition.selection_manager.get_selected_ids()),
+            _sld_selected_ids(),
             _find_sld_node,
             rotation_delta=rotation_delta,
             mirror=mirror,
