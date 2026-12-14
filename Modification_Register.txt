@@ -17734,3 +17734,12 @@ SLD persistent-route projection refresh — 2026-12-14
 - The existing transition snapshot/rollback boundary is retained, preventing a failed view activation from leaving document and view identities split.
 - Source commit: b2cc6a347ec5976cc3bb94de6ec98de9dbd04021 (ui/workspace/project_workspace.py).
 - No tests, CI, workflows, Qt runtime or GUI checks run, per the current instruction to defer testing.
+
+
+### Preserve active workspace focus when registering a view — 2026-12-14
+
+- Corrected ProjectWorkspaceLifecycle.add_view(): registering the first view for an inactive document can no longer leave that view active merely because ViewManager auto-activates its first registered view.
+- Views added to the active document are selected; views added to inactive documents preserve the existing active view, or leave the view manager deactivated when no view was active.
+- The operation now uses the workspace transition snapshot/rollback boundary so a failed activation cannot leave a partially registered view.
+- Source commit: 2e2f2371ff1abe05eed4162c139710b3df9f2e6e (ui/workspace/project_workspace.py).
+- No tests, CI, workflows, Qt runtime or GUI checks run, per the current instruction to defer testing.
