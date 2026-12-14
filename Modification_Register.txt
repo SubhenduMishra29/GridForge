@@ -17943,3 +17943,17 @@ Date: 2026-12-14
   into the active SLD scene.
 - No topology or Core identity behavior changed. No tests, imports, CI,
   workflows, Qt runtime or GUI checks were run, as directed.
+
+
+### SLD removal fail-closed snap deactivation
+Date: 2026-12-14
+
+- _remove_realized() now hides each renderer-owned graphics item before
+  unregistering route-edit, selection, snap, and scene resources. Generic
+  SnapSystem candidate discovery excludes effectively invisible items; this
+  prevents a detached item whose snap-unregister cleanup raises from remaining
+  an eligible electrical snap target while the renderer retains ownership
+  for a later cleanup retry.
+- The item remains retained in renderer ownership when cleanup fails. This
+  change does not alter Core endpoint identity or topology.
+- No tests, imports, CI, workflows, Qt runtime or GUI checks were run.
