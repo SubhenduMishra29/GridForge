@@ -91,8 +91,13 @@ class DraftNetworkCollection:
             self.get(document_id, create=True)
 
     def remove_document(self, document_id: str) -> None:
-        """Remove a document draft only as part of an explicit document lifecycle operation."""
-        self._networks.pop(self._document_id(document_id), None)
+        """Remove an existing document draft during an explicit document lifecycle transition."""
+        key = self._document_id(document_id)
+        if key not in self._networks:
+            raise KeyError(
+                f"No DraftNetwork is registered for SLD document {key!r}."
+            )
+        del self._networks[key]
 
     def snapshot(self) -> dict[str, DraftNetwork]:
         return {
