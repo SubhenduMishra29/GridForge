@@ -54,6 +54,7 @@ def test_control_toolbar_actions_dispatch_application_commands(qapp, monkeypatch
         rungs=(
             SimpleNamespace(rung_id="rung-1", order=0, enabled=True),
             SimpleNamespace(rung_id="rung-2", order=1, enabled=True),
+            SimpleNamespace(rung_id="rung-3", order=2, enabled=True),
         )
     )
     dispatched = []
@@ -90,6 +91,11 @@ def test_control_toolbar_actions_dispatch_application_commands(qapp, monkeypatch
     buttons["Move Up"].click()
     assert dispatched[-1].payload["rung_id"] == "rung-2"
     assert dispatched[-1].payload["order"] == 0
+
+    buttons["Move Down"].click()
+    assert dispatched[-1].command_type == "control.move_rung"
+    assert dispatched[-1].payload["rung_id"] == "rung-2"
+    assert dispatched[-1].payload["order"] == 2
 
     workspace.dispose()
 
