@@ -17733,3 +17733,12 @@ Date: 2026-12-14
 - Measurement-domain sources must resolve through MeasurementChannelReadService, use a supported value/engineering_value/signal-type signal name, and satisfy the declared expected_type (DIGITAL -> bool; other measurement signal types -> float), matching candidate-project preflight semantics.
 - The same validator is used by mapping configuration and the save boundary, preventing stale/deleted source references and incompatible source types from being persisted or activated through ordinary Application configuration.
 - No tests or CI were run, per implementation-first instruction.
+
+
+GridForge V2 — Control Workbench undo/redo projection refresh
+Date: 2026-12-14
+- Audited the canonical CommandHistory scope model and project lifecycle transition coordinator. Project transitions already clear undo/redo history after successful activation; history is scoped by project identity and activation generation, and project open/discard therefore cannot replay outgoing-project Control inverses against the new runtime.
+- Confirmed ControlWorkspace routes Undo/Redo through Application.undo_project()/redo_project(), and ControlToolbar derives availability from can_undo_project()/can_redo_project(); no second Control history was introduced.
+- Corrected a UI projection gap: ControlWorkspace previously refreshed only toolbar history affordances in its Undo/Redo handlers. It now explicitly asks the existing ControlUpdateCoordinator to rebuild the canvas/inspector projection after each history transition, while guaranteeing toolbar state refresh even if projection refresh raises.
+- This keeps the visible Ladder workspace aligned with the canonical Control aggregate after inverse execution and command re-execution.
+- No tests or CI were run, per implementation-first instruction.
