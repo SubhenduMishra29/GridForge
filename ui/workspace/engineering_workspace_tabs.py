@@ -575,7 +575,6 @@ class ReportsWorkspaceView(QWidget):
                     for record in (getattr(value, "equipment_currents", {}) or {}).values()
                 ), "equipment_currents"),
             )
-            phase_points_added = False
             for group_label, records, attribute in phase_groups:
                 source_mapping = getattr(value, attribute, {}) or {}
                 phase_names = sorted({
@@ -605,8 +604,45 @@ class ReportsWorkspaceView(QWidget):
                         series.append(x_value, y_value)
                     chart.addSeries(series)
                     plotted_series.append(series)
-                    phase_points_added = True
                     max_index = max(max_index, len(records))
+
+            # Sequence-current traces use only sequence components actually
+            # supplied by the solver result (for example positive/negative/zero).
+            sequence_groups = (
+                ("Source", "source_contributions"),
+                ("Branch", "branch_currents"),
+                ("Equipment", "equipment_currents"),
+            )
+            for group_label, attribute in sequence_groups:
+                records_by_id = getattr(value, attribute, {}) or {}
+                sequence_names = sorted({
+                    str(sequence)
+                    for record in records_by_id.values()
+                    for sequence in (getattr(record, "sequence_currents", {}) or {})
+                })
+                for sequence_name in sequence_names:
+                    points = []
+                    for index, record in enumerate(records_by_id.values(), start=1):
+                        sequence_current = (getattr(record, "sequence_currents", {}) or {}).get(sequence_name)
+                        if sequence_current is None:
+                            continue
+                        try:
+                            magnitude = abs(complex(sequence_current))
+                        except (TypeError, ValueError, OverflowError):
+                            continue
+                        if not math.isfinite(magnitude):
+                            continue
+                        points.append((float(index), magnitude))
+                        finite_values.append(magnitude)
+                    if not points:
+                        continue
+                    series = QLineSeries()
+                    series.setName(f"{group_label} sequence {sequence_name}")
+                    for x_value, y_value in points:
+                        series.append(x_value, y_value)
+                    chart.addSeries(series)
+                    plotted_series.append(series)
+                    max_index = max(max_index, len(records_by_id))
 
             if not plotted_series:
                 self._result_details.clear()
