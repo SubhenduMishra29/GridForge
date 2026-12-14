@@ -17706,3 +17706,12 @@ Date: 2026-12-14
 - Save now forwards the validated local configuration/mapping snapshots, avoiding repeated reads of mutable Application properties during the persistence call.
 - This prevents stale cross-project Control state from being written into another project's package. The existing loader and activation validation remain authoritative for reopen reconstruction; no duplicate serialization format or history persistence was introduced.
 - No tests or CI were run, per implementation-first instruction.
+
+
+GridForge V2 — Strict Control persistence schema version types
+Date: 2026-12-14
+- Hardened ControlConfiguration and ControlSignalMapping deserialization to accept only actual integer schema versions (ControlConfiguration v1; ControlSignalMapping v1/v2).
+- Rejected booleans and floating-point values that Python's int()/numeric equality could previously coerce or accept as supported schema versions.
+- Applied the same exact-integer contract to direct ControlConfiguration construction so invalid in-memory schema values cannot be normalized into a persistable v1 configuration.
+- This preserves supported legacy mapping schema v1 and current schema v2 while failing closed on malformed or ambiguous schema metadata.
+- No tests or CI were run, per implementation-first instruction.
