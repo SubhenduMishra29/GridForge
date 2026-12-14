@@ -1580,6 +1580,25 @@ class SnapSystem:
                 raise ValueError(
                     "Optional presentation terminal_id must be a non-empty string when supplied."
                 )
+            equipment = getattr(item, "equipment", None)
+            terminals = tuple(getattr(equipment, "terminals", ()) or ())
+            terminal_matches = [
+                terminal
+                for terminal in terminals
+                if str(getattr(terminal, "equipment_id", "")) == str(object_id)
+                and getattr(terminal, "terminal_name", None) == terminal_name
+                and (
+                    terminal_id is None
+                    or getattr(terminal, "terminal_id", None) == terminal_id
+                )
+            ]
+            if len(terminal_matches) != 1:
+                raise ValueError(
+                    "Equipment snap candidate must resolve to exactly one terminal "
+                    "owned by its EquipmentItem: "
+                    f"equipment_id={object_id!r}, terminal_name={terminal_name!r}, "
+                    f"terminal_id={terminal_id!r}, matches={len(terminal_matches)}."
+                )
         elif bool(getattr(item, "is_draft_presentation", False)):
             source_draft_id = getattr(item, "object_id", None)
             source_equipment_type = str(getattr(item, "_element_type", "")).strip().lower()
