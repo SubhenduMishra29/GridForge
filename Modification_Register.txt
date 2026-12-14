@@ -18690,3 +18690,35 @@ Additional inventory safeguards:
   switch.
 - Checks canonical source endpoint family and electrical-side consistency
   against the measured Bus attachment or terminal role.
+
+
+======================================================================
+GridForge V2 — Control Application mutation integrity and Ladder move validation
+Date: 2026-12-14
+Branch: ui-rebuild/engineering-workbench-foundation
+
+Corrections:
+- Control Ladder element movement now normalizes component and destination
+  rung identities and fails closed when the source component is unknown or
+  unplaced, or when the destination rung does not exist.
+- Captures the original source rung and element position before mutation so
+  the existing transaction undo operation can restore the original placement.
+- Wrapped every registered Control mutation handler in one Application
+  aggregate-integrity guard inside the existing CommandManager transaction.
+- Revalidates the active Control aggregate and canonical signal mapping after
+  each mutation; failures propagate through the shared transaction rollback.
+- Injected the Application-owned signal-mapping validator at composition.
+- Retained the existing CommandManager, handler inverse operations and
+  single command/history authority.
+
+Files:
+- core/application/services/control_service.py
+- core/application/control_command_handlers.py
+- core/application/bootstrap.py
+- Modification_Register.txt
+
+Verification boundary:
+- Changed source fetched back for content verification only.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per user instruction.
+======================================================================
