@@ -18177,3 +18177,23 @@ Correction:
   equipment terminal or endpoint ID is synthesized.
 - Fetch-back only. No tests, imports, CI, workflows, Qt runtime or GUI checks
   were run, per instruction.
+
+
+======================================================================
+GridForge V2 — terminal Inspector reconnect entry point
+Date: 2026-12-14
+
+Correction:
+- Draft terminal Inspector connection rows now expose a per-connection
+  Reconnect action.
+- The action activates the existing SLD Select Tool and reports the exact
+  Simple Wire connection ID and interaction sequence: select the named wire,
+  press R, choose S (source) or T (target), snap a replacement endpoint and
+  click to commit; Escape cancels.
+- Reconnect continues through the existing SelectTool/Application command
+  path. Endpoint snapping, topology validation, project/document generation
+  fencing and route/opposite-end preservation remain authoritative.
+- This Inspector action is an entry point, not a bypass or a new reconnect
+  implementation.
+- Fetch-back only. No tests, imports, CI, workflows, Qt runtime or GUI checks
+  were run, per instruction.
