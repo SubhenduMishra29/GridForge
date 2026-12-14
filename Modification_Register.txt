@@ -1,4 +1,29 @@
 ======================================================================
+GridForge V2 — Protection dependency consumer-impact Inspector projection
+Date: 2026-12-14
+Branch: feat/protection-readiness-dependency-snapshot-1720
+
+Corrections:
+- Extended the Protection Inspector dependency view with a deterministic
+  consumer-impact section for each dependency used by the visible elements.
+- Resolves every reverse-index consumer to its ANSI function and current
+  dependency-integrity state using the existing Application registry.
+- Makes shared-dependency fan-out explicit without creating a second graph,
+  mutation path, or validation implementation.
+- Labels the projection as current consumer relationships only; it does not
+  claim change detection, automatic revalidation, sample freshness or
+  trip-dispatch readiness.
+
+Files:
+- ui/protection/protection_workspace.py
+- Modification_Register.txt
+
+Verification boundary:
+- Changed source fetched back for review.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per user instruction.
+======================================================================
+======================================================================
 GridForge V2 — Protection Diagnostics dependency evidence
 Date: 2026-12-14
 Branch: feat/protection-readiness-dependency-snapshot-1720
