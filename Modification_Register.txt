@@ -17996,3 +17996,8 @@ Boundary / remaining:
 
 Verification: static source fetch-back only. No tests, CI, imports or runtime
 execution. No issue closed.
+
+Compatibility correction:
+- Kept ControlConfiguration.schema_version in its original positional field
+  slot and appended feedback_bindings after it, preserving existing positional
+  constructor callers. Static source fetch-back confirmed field order.
