@@ -114,6 +114,7 @@ class ControlWorkspace(QWidget):
             history_refresh=self._toolbar.refresh_history_state,
             state_refresh=self._refresh_project_state,
             project_reset=self._reset_project_presentation,
+            runtime_reset=self._reset_execution_presentation,
         )
         self._inspector.setMinimumWidth(280)
         self._inspector.setMaximumWidth(420)
@@ -188,6 +189,10 @@ class ControlWorkspace(QWidget):
         self._interaction.clear_project_state()
         self._selection_manager.clear()
         self._inspector.reset_project_context()
+
+    def _reset_execution_presentation(self) -> None:
+        """Discard the displayed runtime outcome when its project/program scope changes."""
+        self._status.set_status("Control: Ready")
 
     def _interaction_cancel(self) -> None:
         self._interaction.cancel()
