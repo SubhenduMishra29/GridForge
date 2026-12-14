@@ -1282,8 +1282,12 @@ class DraftNetwork:
         # activation_generation is a runtime fencing token, not durable project
         # identity. Validate the saved value as metadata, then rebase the loaded
         # draft onto the caller's newly active runtime generation.
-        persisted_generation = data.get("activation_generation")
-        if persisted_generation is not None and (
+        if "activation_generation" not in data:
+            raise ValueError(
+                "DraftNetwork snapshot is missing required activation_generation metadata."
+            )
+        persisted_generation = data["activation_generation"]
+        if (
             isinstance(persisted_generation, bool)
             or not isinstance(persisted_generation, int)
             or persisted_generation < 1
