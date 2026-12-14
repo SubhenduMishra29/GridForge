@@ -364,12 +364,21 @@ class DraftSLDProjection:
                 "the Application's active SLD document."
             )
         # Explicit activation is the only operation that can revive a retired
-        # identity after the owning project has confirmed it is live.
+        # identity after the owning project has confirmed it is live. Temporarily
+        # permit the read, but restore retirement if projection construction fails:
+        # a malformed/unavailable snapshot must not make a removed document
+        # eligible for later delayed DraftChanged events.
+        was_retired = key in self._retired_document_ids
         self._retired_document_ids.discard(key)
+        try:
+            snapshot = self.project(document_id=key)
+        except Exception:
+            if was_retired:
+                self._retired_document_ids.add(key)
+            raise
         # Build the complete projection before changing active identity. If the
         # Application snapshot is malformed or unavailable, the previously
         # active document and canvas remain intact.
-        snapshot = self.project(document_id=key)
         self._active_document_id = key
         self._snapshot = snapshot
         return snapshot
