@@ -17613,3 +17613,13 @@ SLD persistent-route projection refresh — 2026-12-14
 - Explicit activate_document() clears the retirement fence for an identity confirmed live again; ProjectLoaded/ProjectClosed clear project-scoped retirement state.
 - Source commits: dbcc5d86d156ff54ec0edef031c8e9743d51ff91 and 50e177f768ed6bef5cf76260c5c155c72789f641 (ui/canvas/draft_sld_projection.py).
 - No tests, CI, workflows, Qt runtime or GUI checks were run, per the current instruction to defer testing.
+
+
+### SLD projection caches are scoped to project activation generation — 2026-12-14
+
+- DraftSLDProjection now captures the active Application project identity as (project_id, activation_generation) before projecting a document.
+- When either identity component changes, all document snapshots, retired-document fences, active document identity and visible draft snapshot are invalidated before new project data is projected.
+- This prevents a reused SLD document ID or delayed event from carrying cached projection state across project replacement, including replacement with the same project ID under a new activation generation.
+- ProjectClosed/ProjectLoaded clearing also resets the captured project identity so the next projection binds to the newly committed lifecycle generation.
+- Source commit: a4e813c5874bd2bdb0f89ce1cd730f0b368ed750 (ui/canvas/draft_sld_projection.py).
+- No tests, CI, workflows, Qt runtime or GUI checks were run, per the current instruction to defer testing.
