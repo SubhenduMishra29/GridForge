@@ -146,6 +146,30 @@ def test_control_workspace_refreshes_canvas_and_status_from_application_events(q
     workspace.dispose()
 
 
+
+def test_remove_connection_rejects_stale_identity(qapp, monkeypatch):
+    application = create_application(Network())
+    workspace = ControlWorkspace(
+        application=application,
+        selection_manager=SelectionManager(),
+    )
+    model = SimpleNamespace(rungs=(), components=(), connections=())
+    dispatched = []
+    monkeypatch.setattr(application, "read_control", lambda: model)
+    monkeypatch.setattr(application, "execute", lambda command: dispatched.append(command))
+    workspace._interaction._select_connection(
+        ("source-stale", "Q", "target-stale", "IN")
+    )
+
+    workspace._remove_selected_connection()
+
+    assert dispatched == []
+    assert workspace._interaction.selected_connection is None
+    assert "no longer exists" in workspace.editor_status.findChild(QLabel).text()
+
+    workspace.dispose()
+
+
 def test_external_workbench_selection_clears_stale_control_inspector(qapp, monkeypatch):
     application = create_application(Network())
     selection_manager = SelectionManager()
