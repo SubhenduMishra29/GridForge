@@ -17185,3 +17185,14 @@ Delivery: PR #1700 into PR #1696.
 - Exposed the canonical connection identity as the projected graphics item's object_id for shared selection lookup.
 - ControlWorkspace now visibly highlights the selected connection line and clears the highlight when connection selection is removed.
 - Added regression coverage for highlight and clearing. Test execution and CI remain pending.
+
+
+GridForge V2 — Control Ladder component move lifecycle hardening
+Date: 2026-12-14
+Delivery: Madhuri fork branch integration/control-workbench-1696-current; contribution PR #1700 into PR #1696.
+- Retained the existing MoveLadderElement immutable Application command path; no duplicate UI/Core mutation authority was introduced.
+- Fixed same-rung reorder to derive destination ordering from the post-removal rung elements, avoiding duplicate component identity caused by a stale rung snapshot.
+- Added Application service preflight for unknown/unplaced component identity and stale destination rung identity before mutation.
+- Preserved canonical component identity and LogicEngine signal endpoint identities across cross-rung movement; added rollback regression coverage restoring the prior rung and position.
+- Added regressions for same-rung reorder, cross-rung move with a connected signal, rollback and stale/unknown identity rejection.
+- Tests are authored but not executed. CI, visual projection refresh, Inspector continuity and interactive Control GUI acceptance remain pending.
