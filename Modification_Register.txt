@@ -17055,3 +17055,11 @@ Tested code head `98e2ce9bcbe63ed9bb31d53cdfff3c387813ef9d`:
 - Verify persisted orientation normalization, unchanged node position, unchanged source SymbolBase, and terminal-anchor scene coordinates computed from the updated persisted presentation.
 - This complements the group rotation/scale and non-finite-input tests already passing on code head `98e2ce9b`.
 - New single-symbol rotation integration tests are authored and committed; current-head CI is pending. Live keyboard/toolbar input, snap acquisition and undo/redo remain unverified.
+
+
+### WireTool explicit terminal-hit fail-closed correction — 2026-12-14
+
+- Corrected `WireTool._snap` so an explicit `CanvasHitKind.TERMINAL` cannot fall through to generic nearest-object snapping when the terminal kind is non-electrical or unsupported.
+- Canonical electrical paths remain exact: committed equipment terminal, draft equipment terminal and draft Bus attachment each dispatch to their corresponding identity resolver with the captured endpoint tolerance.
+- Terminal block, terminal point and unknown terminal kinds now reject the hit. This prevents accidental wire attachment to a nearby electrical endpoint when the engineer clicked a non-electrical instrumentation terminal.
+- Added regression coverage for all three fail-closed terminal kinds and for exact equipment-terminal resolver dispatch. CI is pending; no live GUI or B-B-B acceptance is claimed.
