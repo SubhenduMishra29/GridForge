@@ -1016,6 +1016,47 @@ class ProtectionInspector(QGroupBox):
                 latest_cycle_id = None
                 lines.append("Inspection evidence withheld: active project changed during read.")
 
+        if selected_configuration is None and audit_records:
+            relay_rows = tuple(
+                record for record in audit_records
+                if str(getattr(record, "relay_id", "") or "") == relay_id
+            )
+            relay_command_ids = {
+                str(record.command_id) for record in relay_rows
+                if getattr(record, "command_id", None)
+            }
+            relay_rows += tuple(
+                record for record in audit_records
+                if str(getattr(record, "record_type", "")) == "FIELD_FEEDBACK"
+                and str(getattr(record, "command_id", "")) in relay_command_ids
+                and record not in relay_rows
+            )
+            relay_rows = tuple(sorted(relay_rows, key=lambda record: int(record.sequence)))
+            lines.append("RELAY-WIDE EXECUTION AUDIT · DURABLE APPEND ORDER")
+            if relay_rows:
+                for record in relay_rows[-40:]:
+                    identity = (
+                        f" · element {record.element_id}" if record.element_id else ""
+                    )
+                    if record.command_id:
+                        identity += f" · command {record.command_id}"
+                    if record.target_type or record.target_id:
+                        identity += f" · target {record.target_type or 'n/a'}:{record.target_id or 'n/a'}"
+                    lines.append(
+                        f"  #{record.sequence} {record.record_type} · {record.status or 'n/a'}"
+                        f" · {record.recorded_at}{identity}"
+                    )
+                    if record.record_type == "FIELD_FEEDBACK":
+                        payload = record.payload or {}
+                        lines.append(
+                            "    Feedback " + str(payload.get("delivery_status", "n/a"))
+                            + " · acknowledgement " + str(payload.get("acknowledgement_status", "n/a"))
+                            + " · quality " + str(payload.get("quality_status", "n/a"))
+                            + " · authenticity " + str(payload.get("authenticity_status", "n/a"))
+                        )
+            else:
+                lines.append("  No durable audit rows are associated with this Relay in the latest cycle.")
+
         for configuration in visible_configurations:
             element_id = str(configuration.element_id)
             lines.extend([
