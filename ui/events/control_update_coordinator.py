@@ -114,6 +114,12 @@ class ControlUpdateCoordinator:
         self._state_refresh()
         if isinstance(event, (ProjectLoaded, ProjectClosed)):
             self._project_reset()
+        # Runtime output belongs to the outgoing program/project. Clear it at
+        # the event boundary, before attempting to read the replacement model:
+        # projects without an available Control projection must not retain
+        # diagnostics from the previous project.
+        if isinstance(event, (ProjectLoaded, ProjectClosed, ControlProgramChanged)):
+            self._runtime_reset()
         if not isinstance(event, _CONTROL_EVENTS):
             return
 
@@ -124,7 +130,6 @@ class ControlUpdateCoordinator:
             else:
                 self._canvas.clear()
             self._canvas_refresh()
-            self._runtime_reset()
             return
 
         try:
@@ -140,8 +145,6 @@ class ControlUpdateCoordinator:
 
         self._canvas.project(read_model)
         self._canvas_refresh()
-        if isinstance(event, (ProjectLoaded, ProjectClosed, ControlProgramChanged)):
-            self._runtime_reset()
 
     def refresh_current(self) -> None:
         """Project the active Control read model and synchronize history affordances."""
