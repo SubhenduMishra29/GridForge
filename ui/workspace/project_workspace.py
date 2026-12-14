@@ -277,8 +277,17 @@ class ProjectWorkspaceLifecycle:
     def add_view(self, view: ViewRecord) -> ProjectWorkspaceState:
         if not isinstance(view, ViewRecord):
             raise TypeError("view must be a ViewRecord.")
-        if self._documents.get(view.document_id) is None:
+        document = self._documents.get(view.document_id)
+        if document is None:
             raise KeyError(f"Document does not exist: {view.document_id}")
+        if not isinstance(view.view_id, str) or not view.view_id.strip():
+            raise ValueError("view_id must be a non-empty string.")
+        if not isinstance(view.view_type, str) or not view.view_type.strip():
+            raise ValueError("view_type must be a non-empty string.")
+        if view.view_type.strip().lower() != document.document_type.strip().lower():
+            raise ValueError(
+                "view_type must match the owning document's document_type."
+            )
 
         snapshot = self._capture_transition_snapshot()
         try:
