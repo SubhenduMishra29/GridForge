@@ -15892,3 +15892,33 @@ Verification boundary:
 - No tests, imports, CI/workflows, application startup, Qt runtime or GUI
   acceptance checks were run, per user instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Protection Relay-wide audit overview
+Date: 2026-12-14
+Branch: feat/protection-inspector-provenance-closeout-1713
+
+Corrections:
+- Added a Relay-overview audit section that aggregates the selected physical
+  Relay's records from the latest durable Protection execution cycle.
+- Includes cycle-start/cycle-complete envelope records, Relay-associated
+  decisions, dispatch intents and outcomes, plus FIELD_FEEDBACK rows correlated
+  by the exact audited command ID.
+- Preserves the audit store's durable append sequence; the UI does not reorder
+  events by their source timestamps or claim an authoritative relay SOE.
+- Keeps per-element Inspector audit and measurement provenance available when
+  an individual ANSI function is selected.
+- The overview is read-only and consumes only the Application audit read model.
+  No Protection evaluation, dispatch, acknowledgement inference or Core
+  mutation was introduced.
+
+Files:
+- ui/protection/protection_workspace.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source fetched back for content review.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per user instruction.
+======================================================================
