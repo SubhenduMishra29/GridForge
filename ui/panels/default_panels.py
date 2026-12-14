@@ -557,29 +557,36 @@ class PropertiesPanelWidget(QWidget):
         self._refresh_sld_annotation_controls()
 
     def _activate_terminal_wire_reconnect(self, connection_id: str) -> None:
-        """Route the user into the existing draft-wire reconnect interaction."""
+        """Focus the named draft wire, then enter the existing reconnect workflow."""
         controller = self._creation_controller
         set_tool = getattr(controller, "set_tool", None)
-        if not callable(set_tool):
+        manager_getter = getattr(controller, "get_tool_manager", None)
+        if not callable(set_tool) or not callable(manager_getter):
             if self._validation_label is not None:
                 self._validation_label.setText(
                     "Reconnect unavailable: the SLD Select Tool is not bound to this Inspector."
                 )
             return
         try:
-            activated = set_tool("select", cancel_active_creation=True)
-        except (RuntimeError, TypeError, ValueError) as exc:
+            set_tool("select", cancel_active_creation=True)
+            manager = manager_getter()
+            get_tool = getattr(manager, "get_tool", None)
+            select_tool = get_tool("select") if callable(get_tool) else None
+            focus_wire = getattr(select_tool, "select_draft_wire_for_reconnect", None)
+            if not callable(focus_wire) or not focus_wire(connection_id):
+                if self._validation_label is not None:
+                    self._validation_label.setText(
+                        f"Reconnect unavailable: draft Simple Wire {connection_id} is not present "
+                        "in the active SLD projection, or its layer is locked."
+                    )
+                return
+        except (RuntimeError, TypeError, ValueError, KeyError) as exc:
             if self._validation_label is not None:
                 self._validation_label.setText(f"Reconnect unavailable: {exc}")
             return
-        if activated is False:
-            if self._validation_label is not None:
-                self._validation_label.setText("Reconnect unavailable: the SLD Select Tool could not be activated.")
-            return
         if self._validation_label is not None:
             self._validation_label.setText(
-                f"Reconnect {connection_id}: select that Simple Wire on the SLD canvas, "
-                "press R, choose S or T, then snap the replacement endpoint. "
+                f"Selected {connection_id}. Press R, choose S or T, then snap the replacement endpoint. "
                 "Escape cancels; the opposite endpoint and route are preserved."
             )
 
