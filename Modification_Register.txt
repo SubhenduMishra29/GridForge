@@ -17696,3 +17696,13 @@ Date: 2026-12-14
 - Preserved active-context inference for callers that omit project_id (None); no changes to ordinary command-driven mapping edits.
 - Audited ControlCycleService composition and ProjectLifecycleService rollback ordering: candidate cycles bind to the candidate ReadService, and a later activation failure restores the exact previous cycle object through the network activator rollback. No parallel runtime snapshot authority was introduced.
 - No tests or CI were run, per implementation-first instruction.
+
+
+GridForge V2 — Control project ownership preflight at save boundary
+Date: 2026-12-14
+- Audited ProjectPersistenceService load/save contracts: ControlConfiguration and ControlSignalMapping already have typed serialization/deserialization, and project activation reconstructs them before the candidate becomes active.
+- Identified a save-boundary gap: bootstrap save_project forwarded the current Control configuration and mapping without first proving that both belonged to the ProjectContext being serialized.
+- Added fail-closed checks before persistence.save(): ControlConfiguration.project_id must equal the target context project_id; a non-null mapping must carry the same Application mapping-owner project_id and pass the existing Application mapping/configuration validator.
+- Save now forwards the validated local configuration/mapping snapshots, avoiding repeated reads of mutable Application properties during the persistence call.
+- This prevents stale cross-project Control state from being written into another project's package. The existing loader and activation validation remain authoritative for reopen reconstruction; no duplicate serialization format or history persistence was introduced.
+- No tests or CI were run, per implementation-first instruction.
