@@ -88,6 +88,7 @@ class ControlWorkspace(QWidget):
             on_remove_component=self._remove_selected_component,
             on_toggle_rung=self._toggle_selected_rung,
             on_move_rung_up=self._move_selected_rung_up,
+            on_move_rung_down=self._move_selected_rung_down,
             on_cancel_tool=self._interaction_cancel,
             on_execute_cycle=self._execute_cycle,
         )
@@ -257,6 +258,28 @@ class ControlWorkspace(QWidget):
         self._execute_command(
             MoveLadderRung(rung_id=rung_id, order=rung.order - 1),
             f"Moved Ladder rung {rung_id} up.",
+        )
+
+    def _move_selected_rung_down(self) -> None:
+        rung_id = self._interaction.selected_rung_id
+        if rung_id is None:
+            self._status.set_status("Select a Ladder rung before moving it.")
+            return
+        try:
+            model = self._application.read_control()
+        except RuntimeError as exc:
+            self._status.set_status(f"Cannot move rung: {exc}")
+            return
+        rung = next((item for item in model.rungs if item.rung_id == rung_id), None)
+        if rung is None:
+            self._status.set_status("The selected Ladder rung no longer exists.")
+            return
+        if rung.order >= len(model.rungs) - 1:
+            self._status.set_status("The selected Ladder rung is already last.")
+            return
+        self._execute_command(
+            MoveLadderRung(rung_id=rung_id, order=rung.order + 1),
+            f"Moved Ladder rung {rung_id} down.",
         )
 
     def _execute_cycle(self) -> None:
