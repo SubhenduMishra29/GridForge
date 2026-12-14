@@ -15793,3 +15793,31 @@ Verification boundary:
 - Source fetched back for content verification only.
 - No tests, imports, CI, Qt runtime, application startup or GUI interaction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Reports workspace execution archive integration
+Date: 2026-12-14
+Branch: studies/workspace-foundation-2026-12-14
+
+Corrections:
+- Added an Execution Archive tab to the canonical Reports workspace,
+  separate from current published results and the transient run export list.
+- Archive rows retain record identity and expose Study Case, project and
+  source-revision provenance in tooltips.
+- Single selection displays historical execution provenance; exactly two
+  selected records enable comparison through the Application archive
+  comparison service.
+- Comparison shows compatibility, source/generation alignment, paired
+  LEFT/RIGHT provenance and Application-published numerical deltas in a
+  read-only table. No UI-side engineering arithmetic was introduced.
+- Selection identity is restored across archive refreshes where possible.
+
+Files:
+- ui/workspace/engineering_workspace_tabs.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source fetched back for content verification only.
+- No tests, imports, CI, Qt runtime, application startup or GUI interaction.
+======================================================================
