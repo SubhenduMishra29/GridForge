@@ -15848,3 +15848,40 @@ Verification boundary:
 - Source fetched back for content verification only.
 - No tests, imports, CI, Qt runtime, application startup or GUI interaction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Protection workbench persistent diagnostics and status
+Date: 2026-12-14
+Branch: feat/protection-workbench-diagnostics-status-1713
+
+Corrections:
+- Added a persistent read-only Protection Diagnostics region backed by the
+  Application's project-scoped durable execution audit and protection
+  configuration read models.
+- Diagnostics identify relays without configured protection functions and
+  display the latest durable per-element outcomes, failure categories and
+  supplied diagnostic details. No UI-side evaluation was introduced.
+- Added a Protection Status region showing active project, registered and
+  configured relay counts, projected decision counts, trip requests,
+  invalid/blocked decision counts and canonical selection.
+- Configuration counts are restricted to registered relay identities so
+  orphaned configuration references are not counted as commissioned relays.
+- Status follows canonical SelectionManager changes and disconnects its
+  subscription during workspace disposal.
+- Wired both widgets into the existing ProtectionEditor regions and made
+  Explorer, Inspector, Diagnostics and Status mandatory at composition time.
+- Existing ProtectionWorkspace, canvas, ToolShelf, typed settings, binding
+  editor, TCC and coordination projections remain the single authorities.
+
+Files:
+- ui/protection/protection_workbench_status.py
+- ui/protection/protection_workspace.py
+- main.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source changes committed and fetched back for content review.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per user instruction.
+======================================================================
