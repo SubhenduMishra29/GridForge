@@ -430,6 +430,10 @@ class ControlWorkspace(QWidget):
         evaluation = result.evaluation
         execution = result.execution
         lines = [f"Control execution report — simulation time {evaluation.simulation_time:g}"]
+        lines.append(
+            "Physical feedback: Not evaluated — no feedback provider is bound; "
+            "successful Application command dispatch is not physical acknowledgement."
+        )
         metadata = getattr(evaluation, "metadata", {})
         timestamp_domain = metadata.get("timestamp_domain") if isinstance(metadata, dict) else None
         if isinstance(timestamp_domain, str) and timestamp_domain.strip():
