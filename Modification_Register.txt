@@ -17549,3 +17549,11 @@ SLD persistent-route projection refresh — 2026-12-14
 - Added discard_document() as a distinct idempotent operation for committed document closure, where a document may legitimately have no transient draft entry.
 - Application.remove_draft_document() now uses discard_document() before purging document-scoped command history, preventing post-commit close cleanup from raising merely because an optional draft was absent.
 - No tests, CI, workflows or GUI checks were run.
+
+
+### SLD canvas projection cache invalidation at project boundaries — 2026-12-14
+
+- DraftSLDProjection.refresh() now clears all document-keyed canvas snapshots and active projection state on ProjectClosed.
+- ProjectLoaded also clears the previous project's cache before projecting the newly loaded Application state, preventing stale document topology from surviving project replacement or document-ID reuse.
+- DraftChanged continues to refresh only the affected document projection.
+- No tests, CI, workflows or GUI checks were run.
