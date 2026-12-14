@@ -18757,3 +18757,38 @@ Verification boundary:
 - No tests, imports, CI/workflows, application startup, Qt runtime or GUI
   acceptance checks were run, per user instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — detached Control save snapshot and rollback provenance
+Date: 2026-12-14
+Branch: ui-rebuild/engineering-workbench-foundation
+
+Corrections:
+- Added a project-scoped Control snapshot provider that captures detached
+  ControlConfiguration and ControlSignalMapping values at save entry.
+- Captured project ID, activation generation and mapping owner with the
+  snapshot; rejects a snapshot from a different project activation.
+- Project persistence now serializes the captured Control configuration and
+  mapping rather than reading mutable live state during serialization.
+- ProjectLifecycleService revalidates the Control snapshot after persistence
+  and does not advance the saved baseline if the project activation, Control
+  configuration or signal mapping changed during save.
+- Snapshot saver arguments are passed by explicit keyword, preserving the
+  independent Protection snapshot boundary.
+- Project activation compensation now restores the captured Control mapping
+  and owner through the narrow trusted rollback helper, without validating
+  against the transient candidate ReadService or rebuilding ControlCycleService.
+- Forward Control configuration continues to use the normal validated setter.
+
+Files:
+- core/application/project_lifecycle.py
+- core/application/bootstrap.py
+- core/application/application.py
+- Modification_Register.txt
+
+Verification boundary:
+- Changed source fetched back for content verification only.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per user instruction.
+======================================================================
