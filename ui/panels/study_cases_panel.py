@@ -409,6 +409,11 @@ class StudyCasesPanelWidget(QWidget):
         index = self._list.currentRow()
         return self._case_rows[index] if 0 <= index < len(self._case_rows) else None
 
+    @property
+    def transient_result_model(self) -> TransientResultPresentationReadModel | None:
+        """Expose the immutable model currently displayed by the transient result view."""
+        return self._transient_result_view._model
+
     def selected_case_id(self) -> UUID | None:
         row = self.selected_case()
         study_id = getattr(row, "study_id", None) if row is not None else None
