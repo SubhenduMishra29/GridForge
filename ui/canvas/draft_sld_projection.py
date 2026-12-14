@@ -137,7 +137,6 @@ class DraftSLDProjection:
                 self._snapshot = DraftSLDCanvasSnapshot(nodes=(), connections=())
                 return self._snapshot
             target_id = target_id.strip()
-            self._active_document_id = target_id
             data = self._application.read_draft_network()
         else:
             if not isinstance(document_id, str) or not document_id.strip():
@@ -321,10 +320,12 @@ class DraftSLDProjection:
         """Bind the cached projection for a newly active SLD document."""
         if not isinstance(document_id, str) or not document_id.strip():
             raise ValueError("A persistent document_id is required.")
-        self._active_document_id = document_id.strip()
-        # Re-read the authoritative per-document DraftNetwork on activation.
-        # The cache serves inactive projections; it is not the source of truth.
-        snapshot = self.project(document_id=self._active_document_id)
+        key = document_id.strip()
+        # Build the complete projection before changing active identity. If the
+        # Application snapshot is malformed or unavailable, the previously
+        # active document and canvas remain intact.
+        snapshot = self.project(document_id=key)
+        self._active_document_id = key
         self._snapshot = snapshot
         return snapshot
 
