@@ -17932,3 +17932,35 @@ Boundary:
 
 Verification: source fetch-back only. No tests, CI, imports or runtime execution.
 No issue closed.
+
+======================================================================
+GridForge V2 — Trusted MeasurementChannel feedback snapshot ingress
+Date: 2026-12-14
+Branch: integration/control-workbench-1696-current
+
+Implemented:
+- Added MeasurementFeedbackSnapshot, a detached immutable Application DTO.
+- Added MeasurementChannelService.read_feedback_snapshot(channel_id).
+- Snapshot acquisition requires an active project activation, configured
+  attestation verifier and trusted clock/domain, configured producer identity,
+  canonical engineering source identity, authenticated sample timestamp,
+  timestamp domain, monotonically accepted sample sequence and freshness policy.
+- Uses MeasurementChannel.validity against the trusted Application clock.
+  Unavailable, stale, suspect, invalid or unknown samples expose value=None;
+  retained last-good values are never surfaced as current feedback.
+- Snapshot carries project/generation, producer/channel/source identity,
+  sample sequence, source timestamp/domain, quality, validity, availability,
+  unit, signal type and phase.
+- Exported the snapshot and attestation contracts from the service module.
+
+Boundary / remaining:
+- This is a trusted measurement readback primitive, not yet a Control
+  feedback binding registry or Control decision acknowledgement evaluator.
+- A separately configured, persisted binding must still associate a Control
+  decision/action/target with an appropriate MeasurementChannel and expected
+  postcondition. Signal input mappings are not reused as feedback bindings.
+- No command dispatch, equipment mutation or acknowledgement status is
+  produced by this change.
+
+Verification: static source fetch-back only. No tests, CI, imports or runtime
+execution. No issue closed.
