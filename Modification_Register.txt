@@ -17541,3 +17541,11 @@ SLD persistent-route projection refresh — 2026-12-14
 - Unknown document IDs raise KeyError instead of being silently ignored, preventing lifecycle transitions from appearing to remove a draft that was never registered under that document.
 - Existing registered document drafts are removed explicitly by key; no fallback or cross-document reassignment is performed.
 - No tests, CI, workflows or GUI checks were run.
+
+
+### SLD committed document closure uses idempotent draft discard — 2026-12-14
+
+- Preserved strict DraftNetworkCollection.remove_document() semantics for callers that require an existing document draft.
+- Added discard_document() as a distinct idempotent operation for committed document closure, where a document may legitimately have no transient draft entry.
+- Application.remove_draft_document() now uses discard_document() before purging document-scoped command history, preventing post-commit close cleanup from raising merely because an optional draft was absent.
+- No tests, CI, workflows or GUI checks were run.
