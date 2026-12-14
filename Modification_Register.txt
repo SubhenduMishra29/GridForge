@@ -17208,3 +17208,11 @@ SLD persistent-route projection refresh — 2026-12-14
 - The selected draft wire remains the target; reconnect is not committed or cancelled by rearming.
 - Source commit: `c34ec6a3461014cb379d88009fda925be0c50311` (`ui/tools/select_tool.py`).
 - Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+### Draft-wire reconnect owns double-click gestures — 2026-12-14
+
+- Prevented `SelectTool.on_mouse_double_click` from invoking the independent Simple Wire bend-insertion path while draft-wire reconnect is armed.
+- Reconnect mode now consumes the double-click gesture until the endpoint reconnect is committed or Escape cancels it, preventing an accidental route mutation while the engineer is choosing or previewing a replacement endpoint.
+- Source commit: `3f066c918bc9afa0c78e7d8ca76d18bed4053885` (`ui/tools/select_tool.py`).
+- Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
