@@ -159,6 +159,10 @@ class ProjectWorkspaceLifecycle:
         snapshot = self._capture_transition_snapshot()
         try:
             self._documents.register(document)
+            # register() only auto-activates when the collection was empty.
+            # This API explicitly activates the supplied document, so update
+            # the document registry before selecting its corresponding view.
+            self._documents.activate(document.document_id)
             self._activate_document_view(document.document_id)
             return self.state
         except BaseException:
