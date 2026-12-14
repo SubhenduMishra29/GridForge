@@ -18010,3 +18010,16 @@ Date: 2026-12-14
 - Source commit: 5e7649f4ff962bfd9513a53246f279f7a6caa2bc.
 - No tests, imports, CI, workflows, Qt runtime or GUI checks were run, as
   directed. This is a source-level correction, not an acceptance claim.
+
+
+### Workspace document factory type contract
+Date: 2026-12-14
+
+- ProjectWorkspaceLifecycle.create_document() now verifies that a custom
+  document factory returns the requested document_type, case-insensitively,
+  in addition to preserving the requested document ID and project ownership.
+- This prevents a factory from silently registering a document for a different
+  discipline under the caller's requested type, which could later make view
+  activation and workspace routing inconsistent.
+- Source and register updated only. No tests, imports, CI, workflows, Qt
+  runtime or GUI checks were run, as directed.
