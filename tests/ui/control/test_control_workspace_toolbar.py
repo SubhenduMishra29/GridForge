@@ -380,6 +380,15 @@ def test_move_component_previews_and_commits_to_empty_rung_position(qapp, monkey
     assert preview_types == ["normally_open_contact"]
     assert preview_positions == [(1, 0)]
 
+    status_messages = []
+    monkeypatch.setattr(workspace._interaction, "_on_status", status_messages.append)
+    invalid_position_x = LadderGeometryPolicy.component_x(1) + 20.0
+    workspace._interaction.preview(invalid_position_x, target_y)
+    assert preview_types == ["normally_open_contact"]
+    assert "valid insertion positions are 0 through 0" in status_messages[-1]
+    assert workspace._interaction.place(invalid_position_x, target_y) is None
+    assert workspace._interaction._move_source == "move-preview-source"
+
     # A target outside every rung must not consume the selected move source.
     assert workspace._interaction.place(target_x, 1000.0) is None
     assert workspace._interaction._move_source == "move-preview-source"
