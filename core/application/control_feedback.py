@@ -136,16 +136,39 @@ class ControlFeedback:
             if value is not None:
                 _require_identity(name, value)
 
+        tolerance = 0.0
+        if self.metadata is not None and "tolerance" in self.metadata:
+            tolerance_value = self.metadata["tolerance"]
+            if (
+                isinstance(tolerance_value, bool)
+                or not isinstance(tolerance_value, (int, float))
+                or not math.isfinite(tolerance_value)
+                or tolerance_value < 0
+            ):
+                raise ValueError("feedback metadata tolerance must be finite and non-negative.")
+            tolerance = float(tolerance_value)
+
+        def postcondition_matches() -> bool:
+            if (
+                isinstance(self.expected_state, (int, float))
+                and not isinstance(self.expected_state, bool)
+                and isinstance(self.observed_state, (int, float))
+                and not isinstance(self.observed_state, bool)
+                and math.isfinite(self.observed_state)
+            ):
+                return abs(float(self.observed_state) - float(self.expected_state)) <= tolerance
+            return self.observed_state == self.expected_state
+
         if self.status == ControlFeedbackStatus.ACKNOWLEDGED:
             if self.observed_state is None or self.expected_state is None:
                 raise ValueError("Acknowledged feedback requires observed and expected states.")
-            if self.observed_state != self.expected_state:
-                raise ValueError("Acknowledged feedback must match its expected state.")
+            if not postcondition_matches():
+                raise ValueError("Acknowledged feedback must satisfy its configured postcondition.")
         if self.status == ControlFeedbackStatus.MISMATCH:
             if self.observed_state is None or self.expected_state is None:
                 raise ValueError("Mismatched feedback requires observed and expected states.")
-            if self.observed_state == self.expected_state:
-                raise ValueError("Mismatched feedback must differ from its expected state.")
+            if postcondition_matches():
+                raise ValueError("Mismatched feedback must violate its configured postcondition.")
 
         if self.diagnostic is not None and (
             not isinstance(self.diagnostic, str) or not self.diagnostic.strip()
@@ -199,6 +222,7 @@ class ControlFeedbackEvaluator:
             "measurement_channel_id": snapshot.channel_id,
             "target_equipment_type": str(decision.target_equipment_type),
             "signal": binding.signal,
+            "tolerance": binding.tolerance if binding.tolerance is not None else 0.0,
         }
         common = {
             "control_id": decision.control_id,
