@@ -380,6 +380,12 @@ class WireTool(ToolBase):
                         attachment_id=presentation_hit.attachment_id,
                         object_tolerance=tolerance,
                     )
+                # An explicit terminal marker is a semantic hit, not a hint
+                # for nearest-point acquisition. Terminal blocks/points and
+                # unknown terminal kinds are not Simple Wire endpoints; never
+                # downgrade them to a generic snap that could select a nearby
+                # breaker terminal or Bus attachment by distance.
+                return None
         snap = getattr(snap_system, "snap", None)
         if not callable(snap):
             raise TypeError("SnapSystem must provide snap().")
