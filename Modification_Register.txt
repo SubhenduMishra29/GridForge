@@ -17337,3 +17337,13 @@ SLD persistent-route projection refresh — 2026-12-14
 - Existing identities continue to produce the normal collision diagnostic.
 - Source commit: 11ff5a0a7dd4d08d63524bbbb04387a16ae967ed.
 - Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+
+### Draft wire endpoint replacement requires active Core Network — 2026-12-14
+
+- Updated `DraftNetwork.validate_connection_candidate()` so endpoint-replacement operations involving Core endpoints require the active Core Network, just like new Core-connected draft wires.
+- Route-only replacements retain their existing exemption because they preserve endpoint identities and do not re-resolve or replace electrical endpoints.
+- Prevents a reconnect operation from bypassing Core endpoint membership and persistent-terminal occupancy validation when invoked without a Network.
+- Source commit: 473ce006bb573133be2b9283c7d0e9acaf606bff (`core/application/draft/network.py`).
+- Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
