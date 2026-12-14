@@ -107,7 +107,20 @@ class LadderInteraction:
     def select_at(self, x: float, y: float) -> None:
         component = self._canvas.component_at(x, y)
         if component is not None:
+            self._select_connection(None)
             self._select_component(str(component.object_id))
+            return
+        connection = self._canvas.connection_at(x, y)
+        if connection is not None:
+            # A connection is its own selectable engineering object. Clear
+            # component/rung Inspector targets before projecting the connection.
+            self._select_component(None)
+            self._select_rung(None)
+            self._select_connection(connection)
+            self._status(
+                f"Selected connection: {connection[0]}.{connection[1]} -> "
+                f"{connection[2]}.{connection[3]}"
+            )
             return
         rung = self._canvas.rung_at(y)
         if rung is not None:
