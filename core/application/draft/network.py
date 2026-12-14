@@ -483,10 +483,37 @@ class DraftNetwork:
                 return
             raise ValueError(f"{prefix}unsupported Bus endpoint scope {endpoint.scope!r}.")
         if endpoint.scope == "core":
-            if network is None: return
-            from core.network.electrical_boundary import EndpointCompatibility, EndpointCompatibilityError
-            try: EndpointCompatibility.validate_reference(endpoint.to_core_reference(), network)
-            except EndpointCompatibilityError as exc: raise ValueError(f"{prefix}{exc}") from exc
+            if network is None:
+                return
+            from core.network.electrical_boundary import (
+                EndpointCompatibility,
+                EndpointCompatibilityError,
+            )
+            try:
+                core_reference = endpoint.to_core_reference()
+                EndpointCompatibility.validate_reference(core_reference, network)
+                if endpoint.is_terminal:
+                    connectivity = getattr(network, "connectivity", None)
+                    connections_for_endpoint = getattr(
+                        connectivity, "connections_for_endpoint", None
+                    )
+                    if not callable(connections_for_endpoint):
+                        raise ValueError(
+                            f"{prefix}Core Network cannot verify terminal connection occupancy."
+                        )
+                    try:
+                        existing_connections = connections_for_endpoint(core_reference)
+                    except (AttributeError, TypeError, ValueError) as exc:
+                        raise ValueError(
+                            f"{prefix}Core terminal connection occupancy could not be verified."
+                        ) from exc
+                    if existing_connections:
+                        raise ValueError(
+                            f"{prefix}Core terminal {endpoint!r} already participates "
+                            "in a persistent Simple Wire connection."
+                        )
+            except EndpointCompatibilityError as exc:
+                raise ValueError(f"{prefix}{exc}") from exc
             return
         equipment = self._equipment.get(endpoint.object_id)
         if equipment is None: raise ValueError(f"{prefix}unknown draft equipment {endpoint.object_id!r}.")
@@ -533,6 +560,14 @@ class DraftNetwork:
                 raise ValueError("Draft route replacement cannot change connection endpoints.")
         if connection.connection_kind != "simple_wire":
             raise ValueError("Only simple_wire DraftConnection is supported by the canonical authoring contract.")
+        if replacing_connection_id is None and network is None and any(
+            endpoint.scope == "core"
+            for endpoint in (connection.source, connection.target)
+        ):
+            raise ValueError(
+                f"{connection.connection_id}: creating a wire to a Core endpoint "
+                "requires the active Core Network for membership and occupancy validation."
+            )
         self._validate_endpoint(connection.source, connection_id=connection.connection_id, network=network)
         self._validate_endpoint(connection.target, connection_id=connection.connection_id, network=network)
         if connection.source == connection.target:
@@ -675,6 +710,7 @@ class DraftNetwork:
         """Return immutable structural and endpoint diagnostics without mutating draft state."""
         diagnostics: list[DraftValidationDiagnostic] = []
         seen_pairs: set[tuple[DraftEndpointReference, DraftEndpointReference]] = set()
+        seen_terminal_connections: dict[DraftEndpointReference, str] = {}
         for item in self._equipment.values():
             if item.placement is None:
                 diagnostics.append(self._validation_diagnostic(
@@ -727,6 +763,32 @@ class DraftNetwork:
                     ))
             if not endpoints_valid:
                 continue
+
+            # Revalidate terminal cardinality across the complete captured
+            # graph. Authoring commands enforce this incrementally, but imported,
+            # restored or externally modified snapshots must not bypass it at commit.
+            for endpoint in dict.fromkeys((item.source, item.target)):
+                if not endpoint.is_terminal:
+                    continue
+                previous_connection_id = seen_terminal_connections.get(endpoint)
+                if previous_connection_id is not None:
+                    diagnostics.append(self._validation_diagnostic(
+                        document_id=document_id,
+                        code="connection.terminal_multiple_connections",
+                        message=(
+                            f"{item.connection_id}: terminal {endpoint!r} already "
+                            f"participates in draft connection {previous_connection_id!r}."
+                        ),
+                        connection_id=item.connection_id,
+                        equipment_id=endpoint.object_id,
+                        endpoint_scope=endpoint.scope,
+                        endpoint_kind="terminal",
+                        terminal_role=endpoint.terminal_role,
+                        target_kind="terminal",
+                        corrective_action="Remove the duplicate wire or reconnect it to an available terminal.",
+                    ))
+                else:
+                    seen_terminal_connections[endpoint] = item.connection_id
 
             pair = self._endpoint_pair_key(item.source, item.target)
             if pair in seen_pairs:

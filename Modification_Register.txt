@@ -17242,6 +17242,53 @@ SLD persistent-route projection refresh — 2026-12-14
 - Kept unsupported/ambiguous terminal handling strict; no nearest-object fallback was added for explicit terminal hits.
 - Source commit: `7d7f8c25b2089a7f9c8c1a24d42e860942c4cd59` (`ui/tools/select_tool.py`).
 - Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+### Fence draft-wire reconnect to captured project and document — 2026-12-14
+
+- Captured project ID, activation generation and SLD document ID when reconnect mode is armed from the selected draft wire.
+- Before dispatching the reconnect command, compare the active snapshot and presentation document against that captured identity.
+- If the project activation or SLD document changes during reconnect interaction, cancel the stale operation, clear its preview and selected hit, and require the engineer to select the wire in the current document.
+- Clear the captured fence on tool activation/deactivation, Escape cancellation and successful reconnect.
+- Source commit: `0a25ff74ebf09168c5d0143c2a6b369dd9f4cc8f` (`ui/tools/select_tool.py`).
+- Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+### Draft-wire reconnect rejects malformed snapshot records — 2026-12-14
+
+- Centralized DraftNetwork connection lookup in SelectTool and validate the snapshot connection collection and every record before resolving a selected wire.
+- Reject non-list/tuple connection collections, non-dictionary records, missing/blank connection identities and duplicate matching identities. This prevents malformed Application snapshot data from raising an uncaught AttributeError in the reconnect pointer handler or being treated as a valid target.
+- Both reconnect arming (R) and endpoint commit now use the same fail-closed lookup. Rejected snapshots leave reconnect unarmed or uncommitted; no DraftNetwork mutation is dispatched.
+- Source commit: 9e87dfe0c824edd8c203ec07ca116e6c5b43ce76 (ui/tools/select_tool.py).
+- Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+### Draft wire preflight rejects occupied persistent Core terminals — 2026-12-14
+
+- Extended DraftNetwork Core-terminal validation to query the active Network ConnectivityStore after validating the exact Core terminal identity.
+- A draft Simple Wire can no longer be authored or reconnected onto a Core terminal that already participates in a persistent Simple Wire. This applies to both endpoints and is evaluated during candidate preflight, before DraftNetwork mutation or transaction registration.
+- Bus attachments and Junctions retain their shared-incidence behavior; the occupancy rule is restricted to equipment terminals. If the supplied Core Network cannot expose terminal-incidence lookup, validation fails closed rather than accepting an unverifiable endpoint.
+- Source commit: f766d6c2c7b41d822b23b326d2775579783d97df (core/application/draft/network.py).
+- Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+### Core-connected draft wire creation requires active Network validation — 2026-12-14
+
+- Tightened DraftNetwork candidate validation so a newly authored connection containing any Core-scoped endpoint is rejected when the active Core Network is unavailable.
+- Prevents add-connection paths from accepting a Core Bus, terminal or Junction reference without verifying its membership; Core terminal occupancy is checked by the same DraftNetwork preflight when the Network is present.
+- Existing route-only replacements retain their endpoint identities and do not require a new membership lookup solely to edit presentation geometry. Reconnect commands continue to require the active Network when Core endpoints are involved.
+- Source commit: 5d826eccf556a887f32c8fe6fa4ea04ed5fdf993 (core/application/draft/network.py).
+- Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+### Draft-to-Core commit revalidates terminal cardinality across the captured graph — 2026-12-14
+
+- Extended `DraftNetwork.validation_diagnostics()` to track every valid draft terminal endpoint across the complete connection graph and emit `connection.terminal_multiple_connections` when more than one draft wire claims the same terminal.
+- The check runs during the existing CommitNetworkHandler validation pass, before Core command preparation or mutation, so malformed, restored or externally modified snapshots cannot bypass incremental authoring-time terminal exclusivity.
+- Bus attachments and Junctions remain multi-incidence topology vertices; only equipment terminal endpoints are subject to this cardinality rule.
+- Source commit: f3836ffbec936551b74d3e0c83dda1237e81711e (`core/application/draft/network.py`).
+- Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
 GridForge V2 — Integrated Engineering Workbench / Control slice
 Date: 2026-12-14
 Delivery: Madhuri fork branch integration/control-workbench-1696-current; contribution PR #1700 targeting SubhenduMishra29/GridForge PR #1696 head branch ui-rebuild/engineering-workbench-foundation.
