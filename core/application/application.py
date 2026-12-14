@@ -3601,6 +3601,11 @@ class Application:
         raise RuntimeError(f"Unhandled transition decision: {normalized!r}")
 
     def _run_project_transition(self, transition: Any) -> Any:
+        """Serialize project activation against commands and Control execution."""
+        with self._execution_lock:
+            return self._run_project_transition_locked(transition)
+
+    def _run_project_transition_locked(self, transition: Any) -> Any:
         """Coordinate revision/validation state around one lifecycle activation transaction."""
         if not callable(transition):
             raise TypeError("transition must be callable.")
