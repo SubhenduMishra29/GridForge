@@ -719,8 +719,18 @@ class SelectionProjectionCoordinator:
             return
         terminal = matches[0]
         owner_name = getattr(element, "labels", {}).get("name") or equipment_id
+        raw_terminal_connectivity = tuple(
+            getattr(element, "attributes", {}).get("terminal_connectivity", ())
+        )
+        malformed_terminal_connectivity = any(
+            isinstance(item, (tuple, list))
+            and len(item) != 2
+            and bool(item)
+            and str(item[0]) == terminal_role
+            for item in raw_terminal_connectivity
+        )
         terminal_connectivity = tuple(
-            item for item in getattr(element, "attributes", {}).get("terminal_connectivity", ())
+            item for item in raw_terminal_connectivity
             if isinstance(item, (tuple, list))
             and len(item) == 2
             and str(item[0]) == terminal_role
@@ -729,7 +739,10 @@ class SelectionProjectionCoordinator:
             str(item[1]) for item in terminal_connectivity if item[1] is not None
         ))
         inventory_endpoint_id = terminal.get("endpoint_id")
-        if not terminal_connectivity:
+        if malformed_terminal_connectivity:
+            connectivity_reference_status = "malformed"
+            endpoint_id = None
+        elif not terminal_connectivity:
             connectivity_reference_status = "unavailable"
             endpoint_id = None
         elif len(terminal_connectivity) != 1:
@@ -1049,6 +1062,8 @@ class SelectionProjectionCoordinator:
             labels.append("Connectivity: ambiguous")
         elif connectivity_reference_status == "mismatch":
             labels.append("Connectivity: inconsistent")
+        elif connectivity_reference_status == "malformed":
+            labels.append("Connectivity: malformed read-model reference")
         else:
             labels.append("Connectivity: unavailable")
         for reference in connection_references:
