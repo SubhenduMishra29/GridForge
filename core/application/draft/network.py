@@ -245,18 +245,97 @@ class DraftEquipment:
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any]) -> "DraftEquipment":
+        if not isinstance(data, Mapping):
+            raise TypeError("DraftEquipment snapshot entry must be a mapping.")
+
+        mapping_fields = (
+            "engineering_data", "endpoints", "presentation", "validation_state",
+            "parameter_mapping", "endpoint_mapping", "command_field_dispositions",
+        )
+        mappings: dict[str, Mapping[str, Any]] = {}
+        for field_name in mapping_fields:
+            value = data.get(field_name, {})
+            if not isinstance(value, Mapping):
+                raise ValueError(
+                    f"DraftEquipment {field_name} must be a mapping."
+                )
+            mappings[field_name] = value
+
+        sequence_fields = (
+            "terminal_contract", "required_connection_terminals",
+            "parameter_contract", "conditional_requirements",
+        )
+        sequences: dict[str, tuple[Any, ...]] = {}
+        for field_name in sequence_fields:
+            value = data.get(field_name, ())
+            if not isinstance(value, (tuple, list)):
+                raise ValueError(
+                    f"DraftEquipment {field_name} must be a sequence."
+                )
+            sequences[field_name] = tuple(value)
+
+        for field_name in ("parameter_contract", "conditional_requirements"):
+            if any(not isinstance(item, Mapping) for item in sequences[field_name]):
+                raise ValueError(
+                    f"DraftEquipment {field_name} entries must be mappings."
+                )
+        if any(
+            not isinstance(value, Mapping)
+            for value in mappings["command_field_dispositions"].values()
+        ):
+            raise ValueError(
+                "DraftEquipment command_field_dispositions entries must be mappings."
+            )
+
         placement = data.get("placement")
-        return cls(str(data["draft_id"]), str(data["equipment_type"]), str(data.get("display_name", data["equipment_type"])),
-                    tuple(str(x) for x in data.get("terminal_contract", ())), dict(data.get("engineering_data", {})),
-                    {k: DraftEndpointReference.from_value(v) for k, v in dict(data.get("endpoints", {})).items()},
-                    None if placement is None else (float(placement[0]), float(placement[1])), dict(data.get("presentation", {})),
-                    dict(data.get("validation_state", {})), str(data["command_type"]), str(data["id_field"]),
-                    dict(data.get("parameter_mapping", {})), dict(data.get("endpoint_mapping", {})),
-                    tuple(str(x) for x in data.get("required_connection_terminals", ())),
-                    tuple(dict(x) for x in data.get("parameter_contract", ())),
-                    tuple(dict(x) for x in data.get("conditional_requirements", ())),
-                    {str(k): dict(v) for k, v in dict(data.get("command_field_dispositions", {})).items()},
-                    str(data.get("layer_id", "default")))
+        if placement is not None:
+            if (
+                not isinstance(placement, (tuple, list))
+                or len(placement) != 2
+                or any(
+                    isinstance(value, bool) or not isinstance(value, (int, float))
+                    for value in placement
+                )
+            ):
+                raise ValueError(
+                    "DraftEquipment placement must be a numeric (x, y) pair or None."
+                )
+
+        if "draft_id" not in data or "equipment_type" not in data:
+            raise ValueError(
+                "DraftEquipment snapshot requires draft_id and equipment_type."
+            )
+        if "command_type" not in data or "id_field" not in data:
+            raise ValueError(
+                "DraftEquipment snapshot requires its canonical command contract."
+            )
+
+        return cls(
+            str(data["draft_id"]),
+            str(data["equipment_type"]),
+            str(data.get("display_name", data["equipment_type"])),
+            tuple(str(value) for value in sequences["terminal_contract"]),
+            dict(mappings["engineering_data"]),
+            {
+                key: DraftEndpointReference.from_value(value)
+                for key, value in mappings["endpoints"].items()
+            },
+            None if placement is None else (float(placement[0]), float(placement[1])),
+            dict(mappings["presentation"]),
+            dict(mappings["validation_state"]),
+            str(data["command_type"]),
+            str(data["id_field"]),
+            dict(mappings["parameter_mapping"]),
+            dict(mappings["endpoint_mapping"]),
+            tuple(str(value) for value in sequences["required_connection_terminals"]),
+            tuple(dict(value) for value in sequences["parameter_contract"]),
+            tuple(dict(value) for value in sequences["conditional_requirements"]),
+            {
+                str(key): dict(value)
+                for key, value in mappings["command_field_dispositions"].items()
+            },
+            str(data.get("layer_id", "default")),
+        )
 
 
 @dataclass(frozen=True, slots=True)
