@@ -1012,9 +1012,12 @@ class SLDCanvasRenderSystem:
                 and node.node_id in self._items
                 and node.node_id not in self._degraded_node_ids
             ):
-                realized[node.node_id] = self._items[node.node_id][0]
+                retained_item = self._items[node.node_id][0]
+                self._restore_retained_realization(retained_item, register_snap=True)
+                retained_item.setVisible(bool(node.layer_visible))
+                realized[node.node_id] = retained_item
                 sync_metrics["committed_node_reuses"] = int(sync_metrics["committed_node_reuses"]) + 1
-                self._restore_node_selection(node, realized[node.node_id])
+                self._restore_node_selection(node, retained_item)
                 continue
 
             # A degraded placeholder is not a successful realization. Retry it
@@ -1153,7 +1156,10 @@ class SLDCanvasRenderSystem:
                 and render_id in self._items
                 and render_id not in self._degraded_node_ids
             ):
-                realized[render_id] = self._items[render_id][0]
+                retained_item = self._items[render_id][0]
+                self._restore_retained_realization(retained_item, register_snap=True)
+                retained_item.setVisible(bool(layer.visible))
+                realized[render_id] = retained_item
                 sync_metrics["draft_node_reuses"] = int(sync_metrics["draft_node_reuses"]) + 1
                 continue
             # A fallback is visible but is not a successful symbol realization.
@@ -2073,6 +2079,31 @@ class SLDCanvasRenderSystem:
                 if item.scene() is self._scene:
                     self._scene.removeItem(item)
             raise
+
+    def _restore_retained_realization(self, item: Any, *, register_snap: bool) -> None:
+        """Restore scene and interaction indexes before reusing a retained item."""
+        if item is None:
+            raise ValueError("A retained SLD realization must not be None.")
+        scene_getter = getattr(item, "scene", None)
+        if not callable(scene_getter) or scene_getter() is not self._scene:
+            self._attach_realized_item(item, register_snap=register_snap)
+            return
+
+        if self._selection_manager is not None:
+            register_selection_item = getattr(
+                self._selection_manager, "register_item", None
+            )
+            if callable(register_selection_item):
+                register_selection_item(item)
+
+        if (
+            register_snap
+            and self._snap_system is not None
+            and callable(getattr(item, "snap_points", None))
+        ):
+            registered_items = getattr(self._snap_system, "registered_items", ())
+            if not any(candidate is item for candidate in registered_items):
+                self._snap_system.register_item(item)
 
     def _remove_realized(self, item_id: str) -> None:
         """Remove one realization without dropping ownership before cleanup succeeds."""
