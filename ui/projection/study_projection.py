@@ -380,6 +380,8 @@ def _result_lines(result: Any) -> tuple[str, ...]:
         lines.append("value: no numerical payload was published")
     elif str(result.study_type).strip().lower() == "protection":
         lines.extend(_protection_result_lines(result.value))
+    elif str(result.study_type).strip().lower() == "power_flow":
+        lines.extend(_power_flow_result_lines(result.value))
     else:
         lines.extend(_flatten_result_value(result.value))
     return tuple(lines)
