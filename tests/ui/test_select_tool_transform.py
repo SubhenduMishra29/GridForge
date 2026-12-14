@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from types import SimpleNamespace
 
+import pytest
+
 from ui.equipment.symbol.symbol_base import SymbolBase
 from ui.tools.select_tool import SelectTool
 
@@ -101,9 +103,6 @@ def test_group_transform_rejects_incomplete_selection_without_application_mutati
     assert tool.apply_group_transform(rotation_degrees=90.0) is False
     assert commands == []
     assert messages
-
-
-import pytest
 
 
 @pytest.mark.parametrize(
