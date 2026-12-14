@@ -17533,3 +17533,11 @@ SLD persistent-route projection refresh — 2026-12-14
 - Every document's nested DraftNetwork snapshot must also explicitly carry activation_generation, and it must match the collection's persisted generation before restoration.
 - Prevents incomplete or mixed-generation document collections from being silently accepted during SLD project restoration.
 - No tests, CI, workflows or GUI checks were run.
+
+
+### SLD document draft removal fails closed for unknown ownership — 2026-12-14
+
+- DraftNetworkCollection.remove_document() now requires the requested persistent document identity to exist in the collection.
+- Unknown document IDs raise KeyError instead of being silently ignored, preventing lifecycle transitions from appearing to remove a draft that was never registered under that document.
+- Existing registered document drafts are removed explicitly by key; no fallback or cross-document reassignment is performed.
+- No tests, CI, workflows or GUI checks were run.
