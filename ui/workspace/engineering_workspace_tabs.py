@@ -17,6 +17,7 @@ from uuid import UUID
 
 from ui.core.qt import (
     QLabel,
+    QComboBox,
     QListWidget,
     QPushButton,
     QSplitter,
@@ -104,6 +105,17 @@ class ReportsWorkspaceView(QWidget):
         self._results_by_id: dict[Any, Any] = {}
 
         self._results_list = QListWidget(self)
+        self._result_case_filter = QComboBox(self)
+        self._result_type_filter = QComboBox(self)
+        self._result_freshness_filter = QComboBox(self)
+        self._result_case_filter.addItem("All Study Cases", None)
+        self._result_type_filter.addItem("All Study Types", None)
+        self._result_freshness_filter.addItem("All Result States", None)
+        self._result_freshness_filter.addItem("Current", "current")
+        self._result_freshness_filter.addItem("Stale", "stale")
+        self._result_case_filter.currentIndexChanged.connect(self._apply_result_filters)
+        self._result_type_filter.currentIndexChanged.connect(self._apply_result_filters)
+        self._result_freshness_filter.currentIndexChanged.connect(self._apply_result_filters)
         self._results_list.currentRowChanged.connect(self._show_selected_result)
         self._result_details = QListWidget(self)
         self._bus_results = QTableWidget(self)
@@ -139,6 +151,14 @@ class ReportsWorkspaceView(QWidget):
             "Published Study Results — select an execution to inspect its numerical summary and provenance.",
             results_page,
         ))
+        result_filter_row = QHBoxLayout()
+        result_filter_row.addWidget(QLabel("Study Case", results_page))
+        result_filter_row.addWidget(self._result_case_filter)
+        result_filter_row.addWidget(QLabel("Study Type", results_page))
+        result_filter_row.addWidget(self._result_type_filter)
+        result_filter_row.addWidget(QLabel("Result State", results_page))
+        result_filter_row.addWidget(self._result_freshness_filter)
+        results_layout.addLayout(result_filter_row)
         results_layout.addWidget(results_splitter)
 
         self._transient_runs_list = QListWidget(self)
@@ -152,6 +172,12 @@ class ReportsWorkspaceView(QWidget):
         transient_layout.addWidget(self._transient_runs_list)
 
         self._archive_records_by_id: dict[UUID, Any] = {}
+        self._archive_case_filter = QComboBox(self)
+        self._archive_type_filter = QComboBox(self)
+        self._archive_case_filter.addItem("All Study Cases", None)
+        self._archive_type_filter.addItem("All Study Types", None)
+        self._archive_case_filter.currentIndexChanged.connect(self._apply_archive_filters)
+        self._archive_type_filter.currentIndexChanged.connect(self._apply_archive_filters)
         self._archive_list = QListWidget(self)
         self._archive_list.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
         self._archive_details = QListWidget(self)
@@ -183,6 +209,12 @@ class ReportsWorkspaceView(QWidget):
             "Historical Study executions — select one to inspect provenance, or exactly two to compare.",
             archive_page,
         ))
+        archive_filter_row = QHBoxLayout()
+        archive_filter_row.addWidget(QLabel("Study Case", archive_page))
+        archive_filter_row.addWidget(self._archive_case_filter)
+        archive_filter_row.addWidget(QLabel("Study Type", archive_page))
+        archive_filter_row.addWidget(self._archive_type_filter)
+        archive_layout.addLayout(archive_filter_row)
         archive_layout.addWidget(archive_splitter)
         archive_layout.addWidget(self._compare_archives)
 
@@ -206,6 +238,14 @@ class ReportsWorkspaceView(QWidget):
             for result in results
             if getattr(result, "study_id", None) is not None
         }
+        self._set_filter_options(
+            self._result_case_filter, "All Study Cases",
+            tuple((str(getattr(result, "study_id", "unknown")), getattr(result, "study_id", None)) for result in results),
+        )
+        self._set_filter_options(
+            self._result_type_filter, "All Study Types",
+            tuple((str(result.study_type).replace("_", " ").title(), str(result.study_type).strip().lower()) for result in results),
+        )
         blocked = self._results_list.blockSignals(True)
         try:
             self._results_list.clear()
@@ -234,7 +274,7 @@ class ReportsWorkspaceView(QWidget):
             self._results_list.setCurrentRow(restored)
         finally:
             self._results_list.blockSignals(blocked)
-        self._show_selected_result(self._results_list.currentRow())
+        self._apply_result_filters()
 
         self._transient_runs_list.clear()
         live = tuple(
@@ -267,6 +307,14 @@ class ReportsWorkspaceView(QWidget):
             archive_records = tuple(self._application.read_archived_study_results())
         except Exception:
             archive_records = ()
+        self._set_filter_options(
+            self._archive_case_filter, "All Study Cases",
+            tuple((str(getattr(record, "study_id", "unknown")), getattr(record, "study_id", None)) for record in archive_records),
+        )
+        self._set_filter_options(
+            self._archive_type_filter, "All Study Types",
+            tuple((str(record.study_type).replace("_", " ").title(), str(record.study_type).strip().lower()) for record in archive_records),
+        )
         self._archive_list.clear()
         for record in archive_records:
             try:
@@ -291,7 +339,65 @@ class ReportsWorkspaceView(QWidget):
             0 if self._archive_list.count() else -1,
         )
         self._archive_list.setCurrentRow(restored_archive)
+        self._apply_archive_filters()
         self._show_selected_archive()
+        self._update_archive_compare_enabled()
+
+
+    @staticmethod
+    def _set_filter_options(combo: QComboBox, label: str, values: tuple[tuple[str, Any], ...]) -> None:
+        selected = combo.currentData()
+        blocked = combo.blockSignals(True)
+        try:
+            combo.clear()
+            combo.addItem(label, None)
+            seen = set()
+            for display, value in values:
+                if value in seen:
+                    continue
+                seen.add(value)
+                combo.addItem(display, value)
+            index = combo.findData(selected)
+            combo.setCurrentIndex(index if index >= 0 else 0)
+        finally:
+            combo.blockSignals(blocked)
+
+    def _apply_result_filters(self, *_args: Any) -> None:
+        case_id = self._result_case_filter.currentData()
+        study_type = self._result_type_filter.currentData()
+        freshness = self._result_freshness_filter.currentData()
+        for index in range(self._results_list.count()):
+            item = self._results_list.item(index)
+            result = self._results_by_id.get(item.data(Qt.ItemDataRole.UserRole))
+            visible = result is not None
+            if case_id is not None:
+                visible = visible and str(getattr(result, "study_id", "")) == str(case_id)
+            if study_type is not None:
+                visible = visible and str(getattr(result, "study_type", "")).strip().lower() == study_type
+            if freshness == "current":
+                visible = visible and bool(getattr(result, "current", False))
+            elif freshness == "stale":
+                visible = visible and not bool(getattr(result, "current", False))
+            item.setHidden(not visible)
+        row = self._results_list.currentRow()
+        if row >= 0 and self._results_list.item(row).isHidden():
+            self._results_list.setCurrentRow(-1)
+        elif row < 0:
+            self._show_selected_result(-1)
+
+    def _apply_archive_filters(self, *_args: Any) -> None:
+        case_id = self._archive_case_filter.currentData()
+        study_type = self._archive_type_filter.currentData()
+        for index in range(self._archive_list.count()):
+            item = self._archive_list.item(index)
+            record_id = item.data(Qt.ItemDataRole.UserRole)
+            record = self._archive_records_by_id.get(record_id)
+            visible = record is not None
+            if case_id is not None:
+                visible = visible and str(getattr(record, "study_id", "")) == str(case_id)
+            if study_type is not None:
+                visible = visible and str(getattr(record, "study_type", "")).strip().lower() == study_type
+            item.setHidden(not visible)
         self._update_archive_compare_enabled()
 
     def _show_selected_result(self, row: int) -> None:
