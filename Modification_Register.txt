@@ -18722,3 +18722,38 @@ Verification boundary:
 - No tests, imports, CI/workflows, application startup, Qt runtime or GUI
   acceptance checks were run, per user instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Control workspace domain-aware selection and project reset
+Date: 2026-12-14
+Branch: ui-rebuild/engineering-workbench-foundation
+
+Corrections:
+- ControlWorkspace now consumes SelectionManager.selection_state_changed and
+  projects only control.component and control.connection selections.
+- Component selection updates the canonical component/rung context; connection
+  selection displays the canonical four-part signal identity in the Inspector.
+- Selections owned by SLD or another discipline no longer leave stale Control
+  Inspector/canvas state visible.
+- Project load/close and inactive-project paths clear only Control-owned
+  transient selection and reset the Control Inspector.
+- ControlUpdateCoordinator receives one project-reset callback while retaining
+  its existing Control-specific event subscription.
+- Control connection graphics expose object_id through their canonical
+  connection identity for shared selection lookup.
+- The existing ControlEditor ToolShelf, SelectionManager, command router,
+  dirty-state authority and persistence lifecycle remain authoritative.
+
+Files:
+- ui/canvas/control_canvas.py
+- ui/control/control_inspector.py
+- ui/control/control_workspace.py
+- ui/events/control_update_coordinator.py
+- Modification_Register.txt
+
+Verification boundary:
+- Changed source fetched back for content verification only.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per user instruction.
+======================================================================
