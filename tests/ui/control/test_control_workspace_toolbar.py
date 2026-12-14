@@ -1,0 +1,331 @@
+from __future__ import annotations
+
+from types import SimpleNamespace
+
+from core.application.bootstrap import create_application
+from core.application.commands.control_commands import AddControlComponent, MoveLadderElement
+from core.application.events import ApplicationEvent
+from core.network.network import Network
+from ui.control.control_toolbar import ControlToolbar
+from ui.control.control_workspace import ControlWorkspace
+from ui.core.qt import QLabel, QPushButton
+from ui.core.selection_manager import SelectionManager
+
+
+def test_control_workspace_exposes_toolbar_as_part_of_editor_surface(qapp):
+    application = create_application(Network())
+    workspace = ControlWorkspace(
+        application=application,
+        selection_manager=SelectionManager(),
+    )
+
+    assert workspace.editor_canvas is workspace
+    assert workspace.findChild(ControlToolbar, "ControlToolbar") is not None
+    assert workspace.layout().count() == 2
+
+    workspace.dispose()
+
+
+def test_control_cycle_action_fails_closed_without_active_project(qapp):
+    application = create_application(Network())
+    workspace = ControlWorkspace(
+        application=application,
+        selection_manager=SelectionManager(),
+    )
+
+    workspace._execute_cycle()
+
+    status_label = workspace.editor_status.findChild(QLabel)
+    assert status_label is not None
+    assert status_label.text().startswith("Control cycle blocked:")
+    assert all(not button.isEnabled() for button in workspace.findChildren(QPushButton))
+
+    workspace.dispose()
+
+
+
+def test_control_toolbar_actions_dispatch_application_commands(qapp, monkeypatch):
+    application = create_application(Network())
+    workspace = ControlWorkspace(
+        application=application,
+        selection_manager=SelectionManager(),
+    )
+    model = SimpleNamespace(
+        rungs=(
+            SimpleNamespace(rung_id="rung-1", order=0, enabled=True),
+            SimpleNamespace(rung_id="rung-2", order=1, enabled=True),
+            SimpleNamespace(rung_id="rung-3", order=2, enabled=True),
+        ),
+        connections=(
+            SimpleNamespace(source_component="source-1", source_output="Q", target_component="target-1", target_input="IN"),
+        ),
+    )
+    dispatched = []
+    monkeypatch.setattr(application, "read_control", lambda: model)
+    monkeypatch.setattr(
+        application,
+        "execute",
+        lambda command: dispatched.append(command) or SimpleNamespace(success=True),
+    )
+    workspace._toolbar.set_editing_enabled(True)
+    buttons = {
+        button.text(): button
+        for button in workspace.findChildren(QPushButton)
+    }
+
+    buttons["Add Rung"].click()
+    assert dispatched[-1].command_type == "control.add_rung"
+    assert dispatched[-1].payload["order"] == 2
+
+    workspace._interaction._selected_rung_id = "rung-2"
+    buttons["Remove Rung"].click()
+    assert dispatched[-1].command_type == "control.remove_rung"
+    assert dispatched[-1].payload["rung_id"] == "rung-2"
+
+    workspace._interaction._selected_component_id = "component-2"
+    buttons["Remove Component"].click()
+    assert dispatched[-1].command_type == "control.remove_component"
+    assert dispatched[-1].payload["component_id"] == "component-2"
+
+    buttons["Enable / Disable"].click()
+    assert dispatched[-1].payload["rung_id"] == "rung-2"
+    assert dispatched[-1].payload["enabled"] is False
+
+    buttons["Move Up"].click()
+    assert dispatched[-1].payload["rung_id"] == "rung-2"
+    assert dispatched[-1].payload["order"] == 0
+
+    buttons["Move Down"].click()
+    assert dispatched[-1].command_type == "control.move_rung"
+    assert dispatched[-1].payload["rung_id"] == "rung-2"
+    assert dispatched[-1].payload["order"] == 2
+
+    workspace._interaction._select_connection(("source-1", "Q", "target-1", "IN"))
+    buttons["Remove Connection"].click()
+    assert dispatched[-1].command_type == "control.disconnect_signals"
+    assert dispatched[-1].payload == {
+        "source_component": "source-1",
+        "source_output": "Q",
+        "target_component": "target-1",
+        "target_input": "IN",
+    }
+
+    workspace.dispose()
+
+
+
+def test_control_workspace_refreshes_canvas_and_status_from_application_events(qapp):
+    application = create_application(Network())
+    workspace = ControlWorkspace(
+        application=application,
+        selection_manager=SelectionManager(),
+    )
+    application.event_bus.subscribe(
+        ApplicationEvent,
+        workspace.update_coordinator.refresh,
+    )
+
+    component_result = application.execute(
+        AddControlComponent(
+            component_id="contact-refresh",
+            component_type="normally_open_contact",
+            rung_id="rung-refresh",
+        )
+    )
+    assert component_result.success is True
+
+    read_model = workspace.canvas.control_read_model
+    assert read_model is not None
+    assert any(rung.rung_id == "rung-refresh" for rung in read_model.rungs)
+    assert any(component.component_id == "contact-refresh" for component in read_model.components)
+    status_label = workspace.editor_status.findChild(QLabel)
+    assert status_label is not None
+    assert "1 rung(s)" in status_label.text()
+    assert "1 component(s)" in status_label.text()
+
+    workspace.dispose()
+
+
+
+
+def test_connection_selection_projects_visible_graphical_highlight(qapp, monkeypatch):
+    application = create_application(Network())
+    workspace = ControlWorkspace(
+        application=application,
+        selection_manager=SelectionManager(),
+    )
+    identity = ("source-1", "Q", "target-1", "IN")
+    item = SimpleNamespace(
+        connection_identity=identity,
+        selected=False,
+        setSelected=lambda value: setattr(item, "selected", bool(value)),
+    )
+    monkeypatch.setattr(workspace.canvas, "items", lambda: (item,))
+    monkeypatch.setattr(
+        workspace.canvas,
+        "clear_graphical_selection",
+        lambda: setattr(item, "selected", False),
+    )
+
+    workspace._on_connection_selected(identity)
+    assert item.selected is True
+
+    workspace._on_connection_selected(None)
+    assert item.selected is False
+
+    workspace.dispose()
+
+
+def test_remove_connection_rejects_stale_identity(qapp, monkeypatch):
+    application = create_application(Network())
+    workspace = ControlWorkspace(
+        application=application,
+        selection_manager=SelectionManager(),
+    )
+    model = SimpleNamespace(rungs=(), components=(), connections=())
+    dispatched = []
+    monkeypatch.setattr(application, "read_control", lambda: model)
+    monkeypatch.setattr(application, "execute", lambda command: dispatched.append(command))
+    workspace._interaction._select_connection(
+        ("source-stale", "Q", "target-stale", "IN")
+    )
+
+    workspace._remove_selected_connection()
+
+    assert dispatched == []
+    assert workspace._interaction.selected_connection is None
+    assert "no longer exists" in workspace.editor_status.findChild(QLabel).text()
+
+    workspace.dispose()
+
+
+
+def test_canvas_connection_selection_exposes_connection_to_remove_action(qapp, monkeypatch):
+    application = create_application(Network())
+    selection_manager = SelectionManager()
+    workspace = ControlWorkspace(
+        application=application,
+        selection_manager=selection_manager,
+    )
+    identity = ("source-1", "Q", "target-1", "IN")
+    connection_hit = {"identity": identity}
+    monkeypatch.setattr(workspace.canvas, "component_at", lambda _x, _y: None)
+    monkeypatch.setattr(
+        workspace.canvas,
+        "connection_at",
+        lambda _x, _y: connection_hit["identity"],
+    )
+    monkeypatch.setattr(workspace.canvas, "rung_at", lambda _y: None)
+
+    workspace._interaction._selected_component_id = "stale-component"
+    workspace._interaction._selected_rung_id = "stale-rung"
+    workspace._interaction.select_at(125.0, 80.0)
+
+    assert workspace._interaction.selected_connection == identity
+    assert selection_manager.get_selected_ids(domain=SelectionManager.CONNECTION) == (identity,)
+    assert workspace._interaction.selected_component_id is None
+    assert workspace._interaction.selected_rung_id is None
+    assert workspace._inspector._selected_id is None
+    assert "source-1.Q -> target-1.IN" in workspace.editor_status.findChild(QLabel).text()
+
+    connection_hit["identity"] = None
+    workspace._interaction.select_at(300.0, 140.0)
+    assert workspace._interaction.selected_connection is None
+    assert selection_manager.get_selected_ids(domain=SelectionManager.CONNECTION) == ()
+
+    workspace.dispose()
+
+
+def test_external_workbench_selection_clears_stale_control_inspector(qapp, monkeypatch):
+    application = create_application(Network())
+    selection_manager = SelectionManager()
+    workspace = ControlWorkspace(
+        application=application,
+        selection_manager=selection_manager,
+    )
+    model = SimpleNamespace(
+        rungs=(SimpleNamespace(rung_id="rung-local", order=0, enabled=True, component_ids=()),),
+        components=(SimpleNamespace(component_id="control-local", rung_id="rung-local"),),
+    )
+    monkeypatch.setattr(application, "read_control", lambda: model)
+
+    workspace._interaction._selected_rung_id = "rung-local"
+    workspace._interaction._selected_component_id = "control-local"
+    workspace._interaction._selected_connection = (
+        "control-local", "Q", "control-other", "IN"
+    )
+    workspace._on_canonical_selection(("sld-bus-1",))
+
+    assert workspace._interaction.selected_rung_id is None
+    assert workspace._interaction.selected_component_id is None
+    assert workspace._interaction._selected_connection is None
+    assert workspace._inspector._selected_id is None
+
+    workspace.dispose()
+
+def test_component_move_refresh_preserves_canvas_selection_and_inspector(qapp, monkeypatch):
+    application = create_application(Network())
+    workspace = ControlWorkspace(
+        application=application,
+        selection_manager=SelectionManager(),
+    )
+    application.event_bus.subscribe(
+        ApplicationEvent,
+        workspace.update_coordinator.refresh,
+    )
+    first = application.execute(
+        AddControlComponent(
+            component_id="contact-move",
+            component_type="normally_open_contact",
+            rung_id="rung-move",
+            position=0,
+        )
+    )
+    second = application.execute(
+        AddControlComponent(
+            component_id="coil-move",
+            component_type="coil",
+            rung_id="rung-move",
+            position=1,
+        )
+    )
+    assert first.success and second.success
+
+    workspace._interaction._select_component("contact-move")
+    selected = workspace.canvas.find_item_by_object_id("contact-move")
+    assert selected is not None and selected.isSelected()
+
+    inspector_updates = []
+    original_show_read_model = workspace._inspector.show_read_model
+
+    def capture_inspector_read_model(model, component_id):
+        component = next(
+            (item for item in model.components if item.component_id == component_id),
+            None,
+        )
+        inspector_updates.append(
+            (component_id, None if component is None else component.position)
+        )
+        return original_show_read_model(model, component_id)
+
+    monkeypatch.setattr(
+        workspace._inspector,
+        "show_read_model",
+        capture_inspector_read_model,
+    )
+    moved = application.execute(
+        MoveLadderElement(
+            component_id="contact-move",
+            rung_id="rung-move",
+            position=1,
+        )
+    )
+
+    assert moved.success
+    projected = workspace.canvas.find_item_by_object_id("contact-move")
+    assert projected is not None and projected.isSelected()
+    assert workspace._interaction.selected_component_id == "contact-move"
+    assert inspector_updates[-1] == ("contact-move", 1)
+
+    workspace.dispose()
+
