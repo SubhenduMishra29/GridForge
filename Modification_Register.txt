@@ -18206,6 +18206,7 @@ Correction:
   generation; execution remains rejected by the active-project precondition.
 
 Verification:
-- Source commits recorded; fetch-back verification pending.
+- Both source files and this register entry fetched back from the branch;
+  constructor validation and candidate-generation propagation are confirmed.
 - No tests, imports, CI, runtime, or GUI checks run, per implementation-only
   instruction. Acceptance remains pending.
