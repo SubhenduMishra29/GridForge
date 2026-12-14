@@ -212,8 +212,8 @@ class ControlSignalMapping:
     def from_dict(cls, data: Mapping[str, Any]) -> "ControlSignalMapping":
         if not isinstance(data, Mapping):
             raise TypeError("Control signal mapping data must be a mapping.")
-        version = int(data.get("schema_version", 1))
-        if version not in {1, 2}:
+        version = data.get("schema_version", 1)
+        if type(version) is not int or version not in {1, 2}:
             raise ValueError(f"Unsupported Control signal mapping schema version {version}.")
         records = data.get("bindings", ())
         if not isinstance(records, (list, tuple)):
