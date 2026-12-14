@@ -18973,6 +18973,30 @@ Verification boundary:
 ======================================================================
 
 
+======================================================================
+GridForge V2 — Short-Circuit Study result plotting
+Date: 2026-12-14
+
+Implementation:
+- Extended the existing ReportsWorkspaceView Plot action to render the
+  Application-published Short-Circuit source-contribution and branch-current
+  magnitudes as separate chart series.
+- Uses immutable result records already published by the Study result read
+  model. It does not rerun the solver, derive new electrical values, or add a
+  second study/result authority.
+- Rejects empty or non-finite plotting inputs and identifies the x-axis as
+  record order, with the contribution table remaining the identity reference.
+- Current magnitudes are labelled in model units; no unsupported ampere or
+  per-unit conversion is inferred from the presentation layer.
+
+Verification:
+- Source updated on ui-rebuild/engineering-workbench-foundation and fetched
+  back for static verification.
+- No tests, imports, runtime, GUI acceptance, or CI were run.
+- Numerical plot acceptance and contribution ordering remain pending.
+======================================================================
+
+
 
 ======================================================================
 GridForge V2 — SLD draft terminal and Bus attachment selection promotion
@@ -18980,24 +19004,21 @@ Date: 2026-12-14
 Branch: fix/sld-draft-terminal-selection-promotion-1696
 
 Correction:
-- SelectionProjectionCoordinator now reconciles terminal-domain selections
-  before its early terminal Inspector projection on Draft-to-Core commit,
-  undo, and redo.
+- SelectionProjectionCoordinator reconciles terminal-domain selections before
+  the early Inspector projection on Draft-to-Core commit, undo, and redo.
 - Draft terminal selections are remapped to the committed Core equipment ID
   while preserving terminal role.
 - Draft Bus attachment selections are remapped to the committed Core Bus ID
-  while preserving the canonical attachment-N identity. The resulting
-  two-part identity uses the existing Application-backed Bus terminal
-  inventory projection.
-- Undo restores the draft selection marker based on the committed equipment
-  type (DRAFT_TERMINAL versus DRAFT_BUS_ATTACHMENT) and only when the restored
+  while preserving canonical attachment-N identity. The resulting two-part
+  identity uses the existing Application-backed Bus terminal inventory.
+- Undo restores the draft selection marker from committed equipment type
+  (DRAFT_TERMINAL or DRAFT_BUS_ATTACHMENT) and only when the restored
   DraftNetwork still contains that draft equipment identity.
-- The canonical SelectionManager and Application read models remain the
-  selection and engineering-data authorities; no Core mutation or duplicate
-  identity registry is introduced.
+- Canonical SelectionManager and Application read models remain authoritative;
+  no Core mutation or duplicate identity registry is introduced.
 
 Verification:
-- Source and Modification_Register fetched back from the contribution branch;
-  the transition mapping and register entry were confirmed.
-- No tests, imports, CI, runtime, or GUI checks run, per implementation-only
-  instruction. Acceptance remains pending.
+- Source and register were fetched back from the contribution branch.
+- Latest #1696 head was reconciled without reset or force-push; source file
+  was not modified by the intervening upstream commits.
+- No tests, imports, CI, runtime, or GUI checks run. Acceptance remains pending.
