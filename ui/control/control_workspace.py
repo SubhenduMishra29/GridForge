@@ -155,6 +155,7 @@ class ControlWorkspace(QWidget):
     def _presentation_refresh(self) -> None:
         try:
             model = self._application.read_control()
+            self._status.set_project_dirty(bool(self._application.is_dirty), active=True)
             self._reconcile_selection(model)
             self._inspector.refresh_wiring_provenance(self._interaction.selected_component_id)
             self._status.set_status(
@@ -168,6 +169,7 @@ class ControlWorkspace(QWidget):
                 None,
             )
             self._status.set_status("Control: no active project")
+            self._status.set_project_dirty(False, active=False)
 
     def _reconcile_selection(self, read_model: Any) -> None:
         rung_ids = {r.rung_id for r in read_model.rungs}
