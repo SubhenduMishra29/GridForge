@@ -436,10 +436,21 @@ class ControlWorkspace(QWidget):
         self._inspector.show_read_model(model, component_id)
 
     def _on_connection_selected(self, identity: tuple[str, str, str, str] | None) -> None:
-        if identity is not None:
-            self._status.set_status(
-                f"Selected connection: {identity[0]}.{identity[1]} -> {identity[2]}.{identity[3]}"
-            )
+        self._canvas.clear_graphical_selection()
+        if identity is None:
+            return
+        item = next(
+            (
+                candidate for candidate in self._canvas.items()
+                if getattr(candidate, "connection_identity", None) == identity
+            ),
+            None,
+        )
+        if item is not None:
+            item.setSelected(True)
+        self._status.set_status(
+            f"Selected connection: {identity[0]}.{identity[1]} -> {identity[2]}.{identity[3]}"
+        )
 
     def dispose(self) -> None:
         if self._disposed:
