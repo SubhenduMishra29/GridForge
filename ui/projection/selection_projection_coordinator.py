@@ -204,9 +204,13 @@ class SelectionProjectionCoordinator:
         removed_id = self._selected_event_id(event) if isinstance(
             event, (ElementRemoved, SimpleWireConnectionRemoved)
         ) else None
-        if removed_id is not None and any(str(value) == str(removed_id) for value in selected_ids):
-            self.selection_manager.clear()
-            self.clear_projection()
+        if removed_id is not None:
+            if str(removed_id) in selected_identity_keys:
+                self.selection_manager.clear()
+                self.clear_projection()
+            # A removal outside the current selection cannot change the
+            # selected Inspector target. Avoid resolving it again against
+            # Application read models after an unrelated deletion.
             return
         if (
             isinstance(event, ElementUpdated)
