@@ -483,10 +483,37 @@ class DraftNetwork:
                 return
             raise ValueError(f"{prefix}unsupported Bus endpoint scope {endpoint.scope!r}.")
         if endpoint.scope == "core":
-            if network is None: return
-            from core.network.electrical_boundary import EndpointCompatibility, EndpointCompatibilityError
-            try: EndpointCompatibility.validate_reference(endpoint.to_core_reference(), network)
-            except EndpointCompatibilityError as exc: raise ValueError(f"{prefix}{exc}") from exc
+            if network is None:
+                return
+            from core.network.electrical_boundary import (
+                EndpointCompatibility,
+                EndpointCompatibilityError,
+            )
+            try:
+                core_reference = endpoint.to_core_reference()
+                EndpointCompatibility.validate_reference(core_reference, network)
+                if endpoint.is_terminal:
+                    connectivity = getattr(network, "connectivity", None)
+                    connections_for_endpoint = getattr(
+                        connectivity, "connections_for_endpoint", None
+                    )
+                    if not callable(connections_for_endpoint):
+                        raise ValueError(
+                            f"{prefix}Core Network cannot verify terminal connection occupancy."
+                        )
+                    try:
+                        existing_connections = connections_for_endpoint(core_reference)
+                    except (AttributeError, TypeError, ValueError) as exc:
+                        raise ValueError(
+                            f"{prefix}Core terminal connection occupancy could not be verified."
+                        ) from exc
+                    if existing_connections:
+                        raise ValueError(
+                            f"{prefix}Core terminal {endpoint!r} already participates "
+                            "in a persistent Simple Wire connection."
+                        )
+            except EndpointCompatibilityError as exc:
+                raise ValueError(f"{prefix}{exc}") from exc
             return
         equipment = self._equipment.get(endpoint.object_id)
         if equipment is None: raise ValueError(f"{prefix}unknown draft equipment {endpoint.object_id!r}.")
