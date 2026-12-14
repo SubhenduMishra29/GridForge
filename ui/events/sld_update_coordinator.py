@@ -111,9 +111,14 @@ class SLDUpdateCoordinator:
         """Return the currently bound presentation document."""
         if self._disposed:
             return None
-        presentation = self._application.presentation
-        if isinstance(presentation, SLDDocument):
-            self._document = presentation
+        # The Application presentation is only an initial fallback. Once an
+        # explicit workspace bind has succeeded, that binding is authoritative;
+        # repeatedly reading Application.presentation here could overwrite it
+        # with a stale or not-yet-committed presentation during document switch.
+        if self._document is None:
+            presentation = self._application.presentation
+            if isinstance(presentation, SLDDocument):
+                self._document = presentation
         return self._document
 
     def bind_document(self, document: SLDDocument) -> None:
