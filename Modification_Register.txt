@@ -18264,3 +18264,20 @@ Date: 2026-12-14
 - A missing active SLD document is rejected before wire preview state is
   created. Application/Core remain authoritative for connection validation.
 - Source-only verification; no tests, imports, CI, Qt runtime or GUI checks.
+
+
+======================================================================
+GridForge V2 — DraftNetwork active-document projection guard
+Date: 2026-12-14
+
+- Updated `ui/canvas/draft_sld_projection.py` so
+  `DraftSLDProjection.activate_document(document_id)` first verifies the
+  requested ID equals `Application.presentation.document_id`.
+- Previously, `project(document_id=...)` protected the active canvas from
+  publishing a non-active document, but `activate_document()` then
+  unconditionally assigned that document snapshot to the canvas. A stale
+  or out-of-order activation could therefore display another SLD's draft.
+- The method now rejects missing/mismatched active document identity before
+  changing active projection state. Application presentation remains the
+  sole authority for which document owns the canvas.
+- Source-only verification; no tests, imports, CI, Qt runtime or GUI checks.
