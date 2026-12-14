@@ -61,6 +61,9 @@ class SelectTool(ToolBase):
         self._selected_draft_wire_hit: CanvasHitTarget | None = None
         self._reconnect_armed = False
         self._reconnect_end: str | None = None
+        self._reconnect_project_id: str | None = None
+        self._reconnect_activation_generation: int | None = None
+        self._reconnect_document_id: str | None = None
         self._reconnect_preview_owner = f"draft-wire-reconnect:{id(self)}"
         self._reconnect_preview_layer = preview_layer or getattr(controller, "preview_layer", None)
         self._pressed_mutation_blocked: tuple[str, str] | None = None
@@ -86,6 +89,9 @@ class SelectTool(ToolBase):
     def on_activate(self) -> None:
         self._reconnect_armed = False
         self._reconnect_end = None
+        self._reconnect_project_id = None
+        self._reconnect_activation_generation = None
+        self._reconnect_document_id = None
         self._selected_draft_wire_hit = None
         self._clear_draft_wire_reconnect_preview()
         self._clear_pointer_state()
@@ -99,6 +105,9 @@ class SelectTool(ToolBase):
         self._clear_draft_wire_reconnect_preview()
         self._reconnect_armed = False
         self._reconnect_end = None
+        self._reconnect_project_id = None
+        self._reconnect_activation_generation = None
+        self._reconnect_document_id = None
         self._selected_draft_wire_hit = None
         self._clear_pointer_state()
         self._grab_mode = False
@@ -422,13 +431,31 @@ class SelectTool(ToolBase):
                 )
             except (ApplicationError, RuntimeError, TypeError, ValueError):
                 exists = False
-            if not exists:
+            presentation = getattr(self.application, "presentation", None)
+            document_id = getattr(presentation, "document_id", None)
+            project_id = snapshot.get("project_id") if isinstance(snapshot, dict) else None
+            activation_generation = (
+                snapshot.get("activation_generation") if isinstance(snapshot, dict) else None
+            )
+            if (
+                not exists
+                or not isinstance(document_id, str)
+                or not document_id.strip()
+                or not isinstance(project_id, str)
+                or not project_id.strip()
+                or isinstance(activation_generation, bool)
+                or not isinstance(activation_generation, int)
+                or activation_generation < 1
+            ):
                 self._selected_draft_wire_hit = None
                 self._clear_draft_wire_reconnect_preview()
                 self._report_reconnect_status(
-                    "Reconnect unavailable: the selected DraftNetwork wire no longer exists. Select the current wire and try again."
+                    "Reconnect unavailable: the selected wire or its active project/document identity is stale. Select the current wire and try again."
                 )
                 return True
+            self._reconnect_project_id = project_id
+            self._reconnect_activation_generation = activation_generation
+            self._reconnect_document_id = document_id
             self._clear_draft_wire_reconnect_preview()
             self._reconnect_armed = True
             self._reconnect_end = None
@@ -492,6 +519,9 @@ class SelectTool(ToolBase):
         self._clear_draft_wire_reconnect_preview()
         self._reconnect_armed = False
         self._reconnect_end = None
+        self._reconnect_project_id = None
+        self._reconnect_activation_generation = None
+        self._reconnect_document_id = None
         self._clear_pointer_state()
         return had_state
 
@@ -645,6 +675,22 @@ class SelectTool(ToolBase):
             document_id = getattr(presentation, "document_id", None)
             project_id = snapshot.get("project_id")
             activation_generation = snapshot.get("activation_generation")
+            if (
+                project_id != self._reconnect_project_id
+                or activation_generation != self._reconnect_activation_generation
+                or document_id != self._reconnect_document_id
+            ):
+                self._clear_draft_wire_reconnect_preview()
+                self._reconnect_armed = False
+                self._reconnect_end = None
+                self._reconnect_project_id = None
+                self._reconnect_activation_generation = None
+                self._reconnect_document_id = None
+                self._selected_draft_wire_hit = None
+                self._report_reconnect_status(
+                    "Reconnect cancelled: the active project or SLD document changed. Select the wire again in the current document."
+                )
+                return False
             if not isinstance(project_id, str) or not project_id.strip():
                 raise RuntimeError("Reconnect snapshot lacks its canonical project identity.")
             if (
@@ -703,6 +749,9 @@ class SelectTool(ToolBase):
             )
         self._reconnect_armed = False
         self._reconnect_end = None
+        self._reconnect_project_id = None
+        self._reconnect_activation_generation = None
+        self._reconnect_document_id = None
         self._selected_draft_wire_hit = None
         return True
 
