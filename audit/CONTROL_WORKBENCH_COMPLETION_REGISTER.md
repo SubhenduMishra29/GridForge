@@ -129,3 +129,12 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Regression is authored; test execution, CI and live canvas selection/removal acceptance remain pending.
 
 - Added a negative regression proving that a stale selected connection is cleared and rejected without dispatching an Application command.
+
+
+## 2026-12-14 — Direct Control connection selection
+
+- Fixed the normal canvas click-selection path: component hits remain primary; connection hits now resolve the canonical four-part source/output/target/input identity before rung/background handling.
+- Selecting a connection clears stale component/rung Inspector targets and publishes the connection identity through the shared SelectionManager's typed `CONNECTION` domain.
+- Selecting a component, rung or blank canvas clears any prior Control connection selection. Blank-click cleanup also removes the typed connection identity from the shared selection authority.
+- Added regression coverage for direct connection hit selection, canonical typed selection, stale Inspector clearing and blank-click deselection.
+- Tests are authored only; execution, CI and live Qt hit-target verification remain pending.
