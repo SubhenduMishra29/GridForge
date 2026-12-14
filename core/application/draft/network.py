@@ -560,9 +560,13 @@ class DraftNetwork:
                 raise ValueError("Draft route replacement cannot change connection endpoints.")
         if connection.connection_kind != "simple_wire":
             raise ValueError("Only simple_wire DraftConnection is supported by the canonical authoring contract.")
-        if replacing_connection_id is None and network is None and any(
-            endpoint.scope == "core"
-            for endpoint in (connection.source, connection.target)
+        if (
+            network is None
+            and (replacing_connection_id is None or allow_endpoint_replacement)
+            and any(
+                endpoint.scope == "core"
+                for endpoint in (connection.source, connection.target)
+            )
         ):
             raise ValueError(
                 f"{connection.connection_id}: creating a wire to a Core endpoint "
