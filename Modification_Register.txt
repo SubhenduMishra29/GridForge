@@ -18149,3 +18149,14 @@ Addendum — shared selection isolation correction:
 - Cross-discipline selection snapshots are detached tuples and are delivered
   through selection_state_changed; the legacy flattened signal remains for
   compatibility.
+
+
+Addendum — SLD properties projection isolation:
+- SelectionProjectionCoordinator now subscribes to the domain-aware selection
+  snapshot and reads only SLD node, connection, terminal and legacy default
+  domains. It cannot mistake a Control or Protection identity for an SLD
+  Properties Inspector target.
+- Draft-to-Core identity reconciliation preserves the originating SLD
+  selection domain through commit, undo and redo.
+- SLD projection cleanup preserves Control/Protection selections, and
+  coordinator teardown disconnects the domain-aware signal.
