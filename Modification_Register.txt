@@ -17176,3 +17176,11 @@ SLD persistent-route projection refresh — 2026-12-14
 - The Application reconnect remains committed, the transient preview is cleared, and the final status now accurately distinguishes a successful projection refresh from a committed reconnect whose canvas refresh failed.
 - Source commit: `a7d3f5e1776f8d5362cb58620bcc532b832d9944` (`ui/tools/select_tool.py`).
 - Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+### Draft wire reconnect requires an available SLD refresh handler — 2026-12-14
+
+- Corrected reconnect completion so a missing SLD controller refresh method, or a refresh method that explicitly reports no active handler, is not treated as a successful canvas refresh.
+- The DraftNetwork reconnect remains committed; the transient preview is cleared; status explicitly reports that the canvas refresh could not be performed. Refresh exceptions remain separately surfaced.
+- Source commit: `ab0a74f42e1734d00ebd7dd54df0a904a00a640e` (`ui/tools/select_tool.py`).
+- Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
