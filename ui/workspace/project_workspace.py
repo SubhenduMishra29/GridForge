@@ -164,9 +164,7 @@ class ProjectWorkspaceLifecycle:
         snapshot = self._capture_transition_snapshot()
         try:
             self._documents.activate(document_id)
-            views = self._views.views_for_document(document_id)
-            if views:
-                self._views.activate(views[0].view_id)
+            self._activate_document_view(document_id)
             return self.state
         except BaseException:
             self._restore_transition_snapshot(snapshot)
@@ -206,7 +204,13 @@ class ProjectWorkspaceLifecycle:
         snapshot = self._capture_transition_snapshot()
         try:
             self._remove_document_views(document_id)
-            return self._documents.unregister(document_id)
+            removed = self._documents.unregister(document_id)
+            active_document_id = self._documents.active_document_id
+            if active_document_id is None:
+                self._views.deactivate()
+            else:
+                self._activate_document_view(active_document_id)
+            return removed
         except BaseException:
             self._restore_transition_snapshot(snapshot)
             raise
@@ -223,9 +227,7 @@ class ProjectWorkspaceLifecycle:
             else:
                 self._documents.replace(document)
             self._documents.activate(document.document_id)
-            views = self._views.views_for_document(document.document_id)
-            if views:
-                self._views.activate(views[0].view_id)
+            self._activate_document_view(document.document_id)
             return self.state
         except BaseException:
             self._restore_transition_snapshot(snapshot)
@@ -236,6 +238,14 @@ class ProjectWorkspaceLifecycle:
         if self._documents.get(view.document_id) is None: raise KeyError(f"Document does not exist: {view.document_id}")
         self._views.register(view)
         return self.state
+
+    def _activate_document_view(self, document_id: str) -> None:
+        """Keep the active view scoped to the document selected by the registry."""
+        views = self._views.views_for_document(document_id)
+        if views:
+            self._views.activate(views[0].view_id)
+        else:
+            self._views.deactivate()
 
     def _remove_document_views(self, document_id: str) -> None:
         for view in self._views.views_for_document(document_id):
