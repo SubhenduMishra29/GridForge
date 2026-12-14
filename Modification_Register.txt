@@ -18995,3 +18995,25 @@ Verification:
 - No tests, imports, runtime, GUI acceptance, or CI were run.
 - Numerical plot acceptance and contribution ordering remain pending.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Short-Circuit phase-current plotting
+Date: 2026-12-14
+
+Implementation:
+- Extended the ReportsWorkspaceView Short-Circuit plot to include phase-current
+  magnitude series for source, branch and equipment result records when those
+  records explicitly publish phase_currents.
+- Phase magnitudes are calculated from the immutable complex-current values
+  using abs(complex_current); missing phase entries are omitted, never
+  interpolated or synthesized.
+- Existing source-contribution and branch-current magnitude traces remain.
+- The presentation does not infer amperes or change terminal reference
+  directions. Current axis remains labelled in model units.
+
+Verification:
+- Source commit written to ui-rebuild/engineering-workbench-foundation.
+- Register entry written; static fetch-back verification pending.
+- No tests, imports, runtime, GUI acceptance or CI were run.
+======================================================================
