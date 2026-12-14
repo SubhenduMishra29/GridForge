@@ -147,6 +147,35 @@ def test_control_workspace_refreshes_canvas_and_status_from_application_events(q
 
 
 
+
+def test_connection_selection_projects_visible_graphical_highlight(qapp, monkeypatch):
+    application = create_application(Network())
+    workspace = ControlWorkspace(
+        application=application,
+        selection_manager=SelectionManager(),
+    )
+    identity = ("source-1", "Q", "target-1", "IN")
+    item = SimpleNamespace(
+        connection_identity=identity,
+        selected=False,
+        setSelected=lambda value: setattr(item, "selected", bool(value)),
+    )
+    monkeypatch.setattr(workspace.canvas, "items", lambda: (item,))
+    monkeypatch.setattr(
+        workspace.canvas,
+        "clear_graphical_selection",
+        lambda: setattr(item, "selected", False),
+    )
+
+    workspace._on_connection_selected(identity)
+    assert item.selected is True
+
+    workspace._on_connection_selected(None)
+    assert item.selected is False
+
+    workspace.dispose()
+
+
 def test_remove_connection_rejects_stale_identity(qapp, monkeypatch):
     application = create_application(Network())
     workspace = ControlWorkspace(
