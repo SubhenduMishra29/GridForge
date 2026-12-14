@@ -17800,3 +17800,10 @@ SLD persistent-route projection refresh — 2026-12-14
 - Routed both `new_project()` and `open_project()` document insertion through `ProjectWorkspaceLifecycle.register_document()` rather than calling `DocumentManager.register()` directly.
 - Project creation/opening now shares the same document validation, transactional rollback, and initial active-view synchronization path as SLD document registration. Project-level transition rollback remains the outer recovery boundary.
 - Static source edit and fetch-back only. No tests, CI, workflows, or GUI checks were run, per the current implementation-only instruction.
+
+
+### Clear committed SLD projections when active document disappears — 2026-12-14
+
+- Added one coordinator cleanup path that clears canvas-owned project state, committed network/protection projections, draft projections, the cached document reference, and stale reconciliation errors before refreshing the empty canvas.
+- Reused that path for `ProjectClosed`, workspace active-document disappearance, and bootstrap reconciliation when no SLD presentation exists. This prevents a closed/empty workspace from retaining the previous document's committed symbols in the shared canvas projection manager.
+- Static source edit and fetch-back only. No tests, CI, workflows, or GUI checks were run, per the current implementation-only instruction.
