@@ -45,6 +45,7 @@ class StudyCaseRow:
     status: str
     current: bool = True
     message: str = ""
+    details: tuple[str, ...] = ()
 
 
 def _flatten_result_value(
@@ -1016,6 +1017,21 @@ class StudyProjection:
                     status=str(entry["status"]),
                     current=entry.get("current", "true") == "true",
                     message=str(entry.get("message") or ""),
+                    details=(
+                        tuple(_flatten_result_value(
+                            case.configuration,
+                            prefix="configuration",
+                            max_depth=5,
+                            budget=[32],
+                        ))
+                        + tuple(_flatten_result_value(
+                            case.source_revision,
+                            prefix="source_revision",
+                            max_depth=3,
+                            budget=[16],
+                        ))
+                        if case is not None else ()
+                    ),
                 )
             )
         self._cases = tuple(rows)
