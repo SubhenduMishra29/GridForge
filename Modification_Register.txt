@@ -16933,3 +16933,8 @@ Date: 2026-12-11
 - Aligned CanvasHitTarget.ambiguous_terminals identity comparison with MouseEventAdapter hit deduplication by including terminal_id and draft equipment type.
 - Distinct canonical endpoint identities now remain ambiguous through both hit collection and ambiguity construction; the ambiguity factory can no longer collapse conflicting terminal IDs back to the first candidate.
 - Identical endpoint projections remain deduplicated. Code-only correction; no tests, CI, workflows, runtime or GUI verification performed.
+
+[2026-12-14] SLD committed Bus attachment acquisition integrity
+- Exclude effectively hidden Bus presentations from committed Bus attachment snapping, consistent with equipment-terminal acquisition.
+- When an explicit attachment identity is selected, require exactly one matching visible candidate across registered Bus presentations; duplicate identities fail closed rather than selecting by registration order.
+- Preserve nearest-attachment behavior for Bus-body hits, including the existing equal-distance ambiguity rejection. Code-only correction; no tests, CI, workflows, Qt runtime or GUI verification performed.
