@@ -17092,11 +17092,45 @@ Tested code head `a5cbfdf0468e9d3af4b3f77d4f77b779d8be38f9`:
 The initial B-B-B CI test reached both topology assertions successfully: closed Breaker produced Bus adjacency; open Breaker did not. The failure was in the test's final assertion, which incorrectly expected Simple Wire to set the Breaker's direct `Terminal.endpoint` state. Simple Wire connectivity is intentionally a separate Network-owned aggregate. The test now verifies one canonical Simple Wire incidence for each breaker terminal through `network.connectivity.connections_for_endpoint()` and retains `connectivity.validate()`. Correction commit `b9cfeb7bbc573c5f8173e0751085ad9b671555a3`; fresh CI pending.
 
 
+### Bus-Breaker-Bus Core topology regression CI verification — 2026-12-14
+
+Tested code head `b9cfeb7bbc573c5f8173e0751085ad9b671555a3`:
+- Closed Breaker: Bus A ↔ Bus B adjacency asserted and passed.
+- Open Breaker: both canonical Simple Wire incidences remain present while Bus A/B adjacency is absent; passed.
+- ConnectivityStore incidence assertions and full connectivity validation passed. The test correctly does not expect Simple Wire to mutate `Terminal.endpoint`.
+- Existing Bus-Bus shared-attachment lifecycle/persistence tests remain passing.
+- Startup/source integrity, application startup, runtime smoke, targeted startup regressions, relevant regression tests, DraftNetwork-to-Core boundary and solver/provider contract passed.
+- Full suite: **86 failed, 2,094 passed, 32 skipped, 1 warning**. Exact failure IDs compared with prior code head `a5cbfdf0468e9d3af4b3f77d4f77b779d8be38f9`: 86/86 identical; zero new failures; both new B-B-B parameter cases passed.
+- Core B-B-B topology is CI-verified. UI wire authoring/preview/snap, route rendering, rollback and live GUI acceptance remain open.
+
+
+### SLD insertion/route/rollback regression evidence reconciled — 2026-12-14
+
+On tested code head `b9cfeb7bbc573c5f8173e0751085ad9b671555a3`, the full CI suite executed the following test modules without failures:
+- `tests/application/test_sld_endpoint_geometry.py`: route split first/middle/last segments, transformed terminal anchors, stale endpoint geometry rejection, resolver fail-closed behavior and partial second-wire rollback.
+- `tests/application/test_electrical_insertion_contract.py`: CT series insertion contract, PT/CVT shunt-only contracts, explicit primary conductor arrangements/roles, breaker/disconnector initial state and standard insertion command family contracts.
+
+Traceability updated: SLD-10, SLD-11, SLD-12 and SLD-19 now reflect CI-verified regression coverage while preserving live GUI insertion, preview, route rendering, diagnostics navigation and undo/redo as open acceptance criteria. These results are test-level evidence only; no interactive GUI acceptance is claimed.
+
+
+### Lifecycle, selection, Inspector read-model and undo/redo regression evidence — 2026-12-14
+
+On tested code head `b9cfeb7bbc573c5f8173e0751085ad9b671555a3`, these modules executed without failures in CI:
+- `tests/core/application/test_project_lifecycle_r3.py`: SLD save/open restore and dirty-state handling.
+- `tests/core/persistence/test_project_persistence_sld.py`: project package SLD geometry/connections, Core identity/topology, symbol transforms/terminal identity/routes, draft rotation/generation and layer round trips.
+- `tests/application/test_sld_command_lifecycle.py`: Application history, undo/redo presentation events, group transform inverse journal, rollback/stale member handling and atomic insertion/selection commands.
+- `tests/ui/test_selection_projection.py`: selection identity, terminal/attachment inspection, engineering parameters, measurement/protection associations and refresh.
+- `tests/startup/test_startup_lifecycle.py`: application composition and startup/shutdown lifecycle.
+
+Traceability updates SLD-01, SLD-04, SLD-13, SLD-14 and SLD-18 now record CI-verified service/read-model/command/persistence behavior while retaining interactive Explorer/Inspector synchronization, DocumentManager switching, visual panel layout and complete GUI undo/redo sequences as open acceptance criteria. No live GUI acceptance is claimed.
+
+
 GridForge V2 — Integrated Engineering Workbench / Control slice
 Date: 2026-12-14
-Delivery: SubhenduMishra29/GridForge PR #1696, head branch ui-rebuild/engineering-workbench-foundation.
+Delivery: Madhuri fork branch integration/control-workbench-1696-current; contribution PR #1700 targeting SubhenduMishra29/GridForge PR #1696 head branch ui-rebuild/engineering-workbench-foundation.
 - Composed the existing ControlToolbar into the existing ControlWorkspace editor surface; no duplicate editor host or Control model introduced.
 - Added Add/Remove Rung, Remove Component, Enable/Disable, Move Up and Execute Cycle toolbar workflows through Application commands / Application execution boundary.
 - Corrected cross-view selection projection so an SLD/Protection/Study selection clears stale Control-local selection and Inspector state.
 - Added Qt regression coverage for toolbar composition, active-project gating, command dispatch, Application-event refresh and cross-view selection invalidation.
-- Source changes and tests are committed; test execution, CI and live GUI acceptance remain pending.
+- The Application Control service creates the target rung transactionally when AddControlComponent receives a previously absent rung identity; the event-refresh regression intentionally verifies this behavior.
+- Tests are authored but not executed in this environment. CI and live GUI acceptance remain pending.
