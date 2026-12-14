@@ -41,6 +41,7 @@ from core.application.control_events import (
 
 CanvasRefresh = Callable[[], None]
 HistoryRefresh = Callable[[], None]
+StateRefresh = Callable[[], None]
 
 _CONTROL_EVENTS = (
     ControlComponentCreated,
@@ -76,6 +77,7 @@ class ControlUpdateCoordinator:
         canvas: Any,
         canvas_refresh: CanvasRefresh,
         history_refresh: HistoryRefresh | None = None,
+        state_refresh: StateRefresh | None = None,
     ) -> None:
         if not isinstance(application, Application):
             raise TypeError("application must be an Application")
@@ -85,17 +87,21 @@ class ControlUpdateCoordinator:
             raise TypeError("canvas_refresh must be callable")
         if history_refresh is not None and not callable(history_refresh):
             raise TypeError("history_refresh must be callable or None")
+        if state_refresh is not None and not callable(state_refresh):
+            raise TypeError("state_refresh must be callable or None")
 
         self._application = application
         self._canvas = canvas
         self._canvas_refresh = canvas_refresh
         self._history_refresh = history_refresh or (lambda: None)
+        self._state_refresh = state_refresh or (lambda: None)
 
     def refresh(self, event: ApplicationEvent) -> None:
         """Refresh project history for every event and Control projection when relevant."""
         if not isinstance(event, ApplicationEvent):
             raise TypeError("event must be an ApplicationEvent")
         self._history_refresh()
+        self._state_refresh()
         if not isinstance(event, _CONTROL_EVENTS):
             return
 
@@ -125,6 +131,7 @@ class ControlUpdateCoordinator:
     def refresh_current(self) -> None:
         """Project the active Control read model and synchronize history affordances."""
         self._history_refresh()
+        self._state_refresh()
         try:
             self._canvas.project(self._application.read_control())
         except RuntimeError:
@@ -139,7 +146,8 @@ class ControlUpdateCoordinator:
         """Release coordinator-owned presentation references."""
         self._canvas_refresh = lambda: None
         self._history_refresh = lambda: None
+        self._state_refresh = lambda: None
         self._canvas = None
 
 
-__all__ = ["ControlUpdateCoordinator", "CanvasRefresh", "HistoryRefresh"]
+__all__ = ["ControlUpdateCoordinator", "CanvasRefresh", "HistoryRefresh", "StateRefresh"]
