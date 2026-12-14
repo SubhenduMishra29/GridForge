@@ -263,7 +263,7 @@ class StudyCasesPanelWidget(QWidget):
                 message = str(getattr(row, "message", "") or "").strip()
                 if message:
                     tooltip.append(f"Message: {message}")
-                item.setToolTip("\\n".join(tooltip))
+                item.setToolTip("\n".join(tooltip))
             restored = next((
                 index for index, row in enumerate(self._archive_rows)
                 if getattr(row, "record_id", None) == previous_id
