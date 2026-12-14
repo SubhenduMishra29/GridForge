@@ -15657,3 +15657,29 @@ Verification boundary:
   scenario comparison or numerical engineering validation were run.
 - Short-Circuit result presentation is source-implemented, not GUI-accepted.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Studies editor region composition guard
+Date: 2026-12-14
+Branch: studies/workspace-foundation-2026-12-14
+
+Corrections:
+- Made the Studies editor production composition explicitly validate its
+  injected Study Cases Explorer and contextual Inspector regions.
+- The Study Cases panel remains the single authoring/execution surface
+  bound to StudyCaseController; no duplicate case lifecycle was introduced.
+- Retained the Motor Dynamics dashboard as the contextual transient-study
+  inspector. Published Study Results remains the central canvas.
+- The composition root now fails early if either required Studies region is
+  missing or left as a construction placeholder.
+
+Files:
+- main.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source change committed; fetch-back verification follows.
+- No tests, imports, CI, Qt runtime, application startup or GUI interaction
+  were run. This is a composition guard, not GUI acceptance.
+======================================================================
