@@ -18086,3 +18086,53 @@ Verification:
 - Shared workbench composition-root identity and navigator injection still
   require follow-up audit; this correction alone does not prove complete
   SLD/Control integration.
+
+
+======================================================================
+
+GridForge V2 — Unified SLD / Control / Protection project selection
+Date: 2026-12-14
+Target: Existing Subhendu PR #1696
+Branch: integration/control-workbench-1696-current
+
+Composition-root findings:
+- main.py constructs one Application facade and injects that exact instance
+  into the SLD, ControlWorkspace and ProtectionWorkspace services.
+- CanvasComposer.prepare() creates one SelectionManager; the SLD canvas,
+  ControlWorkspace, ProtectionWorkspace, ToolManager and SLDState receive
+  the same canonical SelectionManager instance.
+- InstrumentationWiringNavigator is composition-root-owned and is bound
+  to both Control and Protection inspectors/workspaces. SLD provenance
+  navigation uses the same Application endpoint resolver.
+
+Corrections:
+- Replaced the obsolete "SLD selection authority only" context rule with
+  discipline-scoped selection reads over the shared domain snapshot.
+- Engineering EditorContext now carries the complete domain snapshot while
+  selected_ids contains only the active editor's own identities.
+- Workspace switches no longer clear canonical selections. SLD, Control
+  and Protection selections remain distinguishable and can be revisited.
+- SLD copy/delete/cut/transform/select-all operations now read and mutate
+  only SLD node/connection domains; Control and Protection identities can
+  no longer leak into SLD semantic operations.
+- Instrumentation consumer navigation selects Control components in
+  control.component and Protection objects in protection.object.
+- Protection canvas, explorer, inspector and interaction controller now
+  use protection.object and domain-aware selection notifications.
+- Protection blank-canvas clear and project-close cleanup clear only the
+  Protection domain, not unrelated discipline selections.
+
+Architecture:
+- One Application and one project lifecycle remain authoritative.
+- One SelectionManager owns transient cross-discipline selection state.
+- SLD, Control and Protection retain discipline-specific canvas geometry,
+  tools and presentation projections.
+- Application-owned instrumentation endpoint resolution remains the
+  authority for cross-view physical wiring relationships.
+- This does not claim that a complete unified equipment/control/protection
+  relationship read model or Study view selection domain has been delivered.
+
+Verification:
+- Static source fetch-back and call-site inspection only.
+- No tests, imports, CI, runtime/Qt GUI or project lifecycle experiments
+  were run, per instruction.
