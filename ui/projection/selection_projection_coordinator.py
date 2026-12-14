@@ -34,9 +34,9 @@ class SelectionProjectionCoordinator:
     """Project selection state using Application read models.
 
     Application events arrive through ``UIProjectionCoordinator``. The only
-    direct event source retained here is ``SelectionManager.selection_changed``
-    because selection is transient UI interaction state rather than a domain
-    event.
+    direct event source retained here is the domain-aware
+    ``SelectionManager.selection_state_changed`` signal because selection is
+    transient UI interaction state rather than a domain event.
     """
 
     event_types = (
