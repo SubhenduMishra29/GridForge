@@ -1168,3 +1168,10 @@ After `ReconnectDraftConnectionCommand` reports success, SelectTool now reads th
 - Hardened `DraftSLDProjection.activate_document()`: when activation temporarily permits a previously retired document so its Application DraftNetwork can be rebuilt, a projection-construction exception now restores that document's retired status before propagating the error.
 - This prevents a failed activation attempt from making a removed document eligible for later delayed `DraftChanged` events. Active canvas identity and snapshot are still assigned only after successful projection construction.
 - Source-only correction. No tests, imports, CI, workflows, Qt runtime or GUI checks were run.
+
+
+### Series insertion on uncommitted DraftNetwork wires — explicit rejection — 2026-12-14
+
+- Reconciled the insertion target contract with `SLDConnectionItem.insertion_target()`: a DraftNetwork Simple Wire exposes `draft_connection_id` but intentionally has no Core `connection_id`. The existing series-insertion Application command requires a committed Core connection and must not receive a presentation ID as a substitute.
+- `ElectricalInsertionTool` now distinguishes this case at release and reports the exact draft wire identity plus the required next action (commit the DraftNetwork connection first). Other misses now explicitly describe the committed Simple Wire requirement.
+- No DraftNetwork-to-Core promotion or topology mutation was added. Source-only correction; no tests, imports, CI, workflows, Qt runtime or GUI checks were run.
