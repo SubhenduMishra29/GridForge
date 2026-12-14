@@ -626,7 +626,12 @@ class DraftNetwork:
     def require_equipment(self, draft_id: str) -> DraftEquipment: return self._equipment[draft_id]
 
     def add_equipment(self, equipment: DraftEquipment) -> None:
-        if equipment.draft_id in self._equipment: raise ValueError(f"Draft equipment already exists: {equipment.draft_id}")
+        if not isinstance(equipment, DraftEquipment):
+            raise TypeError("equipment must be a DraftEquipment.")
+        if equipment.draft_id in self._equipment:
+            raise ValueError(
+                f"Draft equipment already exists: {equipment.draft_id}"
+            )
         self._equipment[equipment.draft_id] = equipment
         self.validation_state = {}
         self._mark_changed()
