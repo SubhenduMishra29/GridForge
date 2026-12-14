@@ -17659,3 +17659,11 @@ SLD persistent-route projection refresh — 2026-12-14
 - This prevents the document registry and view registry from reporting different active documents after closing or switching SLD tabs.
 - Source commits: 87ce27cfdd335f332aa4a266dbea2f8485043b04 (ui/workspace/view_manager.py); bcc1b5225e67ae764c500084dbcfb779fc902b97 (ui/workspace/project_workspace.py).
 - No tests, CI, workflows, Qt runtime or GUI checks were run, per the current instruction to defer testing.
+
+
+### SLD workspace active-document lifecycle binding — 2026-12-14
+
+- Added an explicit active-document provider to SLDUpdateCoordinator, sourced from the canonical DocumentManager in the application composition root.
+- Coordinator document access now follows the workspace's active SLD document after tab activation and active-document removal; it no longer relies on a potentially stale Application.presentation value once workspace authority is available.
+- When the workspace has no active SLD document, the coordinator detaches its binding and clears the transient draft projection. Rebinding an active document uses the existing live-document validation and atomic projection activation path.
+- Source updates: ui/events/sld_update_coordinator.py and main.py. No tests, CI, workflows, or GUI checks run, per current implementation directive.
