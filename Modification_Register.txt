@@ -18049,3 +18049,21 @@ Date: 2026-12-14
   reconciled as new commits; no history rewrite or force-push was performed.
 - No tests, CI, workflows, imports, Qt runtime or GUI checks were run, per
   the code-only instruction. Verification remains pending.
+
+
+### SLD persistent engineering feedback bridge
+Date: 2026-12-14
+
+- Added Controller.status_message_reported as a typed UI presentation signal.
+  Controller.show_status_message() now emits each non-empty normalized message
+  while retaining the canonical StatusPlugin forwarding behavior.
+- Connected the signal in main.py to append tool feedback to the persistent
+  Messages / Events diagnostics panel. WireTool and ElectricalInsertionTool
+  rejection feedback can therefore remain visible after transient status text
+  changes.
+- This is a presentation-only bridge; it does not mutate Core/Application
+  state or create a competing diagnostic authority.
+- Identity-bearing diagnostic targets and click-to-select/focus navigation
+  remain open follow-up work under SLD-17.
+- No tests, imports, CI, workflows, Qt runtime or GUI checks were run, per
+  instruction. Verification remains pending.
