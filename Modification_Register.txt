@@ -15764,3 +15764,32 @@ Verification boundary:
 - Source fetched back for content verification only.
 - No tests, imports, CI, Qt runtime, application startup or GUI interaction.
 ======================================================================
+
+======================================================================
+GridForge V2 — structured archived execution comparison
+Date: 2026-12-14
+Branch: studies/workspace-foundation-2026-12-14
+
+Corrections:
+- Added a read-only comparison table for Application-published numerical
+  deltas: quantity path, left value, right value, right-minus-left delta,
+  and supplied unit/engineering base.
+- Added paired LEFT/RIGHT provenance summaries for Study Case, project,
+  archive record, saved time, study type/status, activation generation and
+  source revision.
+- Compatibility and numeric-comparison status remain sourced from the
+  Application comparison read model. The UI does not calculate deltas.
+- Transient time-series remain in their dedicated presentation view and are
+  not flattened into this table.
+- The projection passes the existing comparison read model to the panel;
+  a bounded text fallback remains for alternate panel implementations.
+
+Files:
+- ui/panels/study_cases_panel.py
+- ui/projection/study_projection.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source fetched back for content verification only.
+- No tests, imports, CI, Qt runtime, application startup or GUI interaction.
+======================================================================
