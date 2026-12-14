@@ -15595,3 +15595,33 @@ Date: 2026-12-10
   remains unverified. Issue #1586 remains open pending verification.
 
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Studies workbench Power Flow result presentation
+Date: 2026-12-14
+Branch: studies/workspace-foundation-2026-12-14
+
+Corrections:
+- Preserved the specialized Power Flow engineering formatter in the active
+  Study Result formatting path. A later duplicate _result_lines definition
+  had shadowed the formatter and reduced Power Flow details to generic values.
+- Added a read-only Power Flow Bus Voltage table to the Study Results view.
+  The table is populated only from the published EngineeringPowerFlowResult
+  bus records and displays Bus ID, voltage pu, voltage kV and angle degrees.
+- Kept execution summary/provenance separate from structured Bus quantities.
+- Non-Power-Flow results leave the Bus table empty; no branch loading, losses,
+  limits or other unsupported quantities are inferred.
+
+Files:
+- ui/projection/study_projection.py
+- ui/workspace/engineering_workspace_tabs.py
+- Modification_Register.txt
+
+Verification boundary:
+- GitHub source fetch-back confirmed the formatter dispatch and Bus table
+  implementation on the Studies branch.
+- No tests, imports, CI, Qt runtime, application startup, GUI interaction,
+  solver execution or numerical engineering validation were run.
+- The Study Results workspace remains source-implemented, not GUI-accepted.
+======================================================================
