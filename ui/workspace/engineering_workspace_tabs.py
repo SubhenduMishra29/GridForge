@@ -398,6 +398,8 @@ class ReportsWorkspaceView(QWidget):
             if study_type is not None:
                 visible = visible and str(getattr(record, "study_type", "")).strip().lower() == study_type
             item.setHidden(not visible)
+            if not visible:
+                item.setSelected(False)
         self._update_archive_compare_enabled()
 
     def _show_selected_result(self, row: int) -> None:
