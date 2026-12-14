@@ -581,9 +581,18 @@ class DraftConnection:
 class DraftNetwork:
     SCHEMA = 2
     def __init__(self, project_id: str, activation_generation: int):
-        if not str(project_id).strip() or int(activation_generation) < 1: raise ValueError("DraftNetwork requires valid project scope.")
-        self.project_id = str(project_id)
-        self.activation_generation = int(activation_generation)
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ValueError("DraftNetwork project_id must be a non-empty string.")
+        if (
+            isinstance(activation_generation, bool)
+            or not isinstance(activation_generation, int)
+            or activation_generation < 1
+        ):
+            raise ValueError(
+                "DraftNetwork activation_generation must be a positive integer."
+            )
+        self.project_id = project_id
+        self.activation_generation = activation_generation
         self._equipment: dict[str, DraftEquipment] = {}
         self._connections: dict[str, DraftConnection] = {}
         self.validation_state: dict[str, Any] = {}
