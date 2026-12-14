@@ -17793,3 +17793,10 @@ SLD persistent-route projection refresh — 2026-12-14
 - Added `ProjectWorkspaceLifecycle.register_document()` with project/type validation and a workspace transition snapshot. Registration preserves the currently active document and view; if the new document becomes the first active document, the lifecycle synchronizes its view state. Failures restore the prior workspace snapshot.
 - Updated `SLDController.register_document()` to use lifecycle registration and replacement APIs instead of directly mutating `DocumentManager.register()` and `DocumentManager.replace()`.
 - Static source edits and fetch-back only. No tests, CI, workflows, or GUI checks were run, per the current implementation-only instruction.
+
+
+### Project open/create use canonical document registration — 2026-12-14
+
+- Routed both `new_project()` and `open_project()` document insertion through `ProjectWorkspaceLifecycle.register_document()` rather than calling `DocumentManager.register()` directly.
+- Project creation/opening now shares the same document validation, transactional rollback, and initial active-view synchronization path as SLD document registration. Project-level transition rollback remains the outer recovery boundary.
+- Static source edit and fetch-back only. No tests, CI, workflows, or GUI checks were run, per the current implementation-only instruction.
