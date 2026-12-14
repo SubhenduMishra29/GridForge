@@ -17633,3 +17633,12 @@ SLD persistent-route projection refresh — 2026-12-14
 - The validated live ID set is passed to DraftSLDProjection.retain_documents() before activation, preserving retirement fences for removed documents.
 - Source commit: f95fa4188447d5e222eef8dc129bdaf53c0b5494 (ui/events/sld_update_coordinator.py).
 - No tests, CI, workflows, Qt runtime or GUI checks were run, per the current instruction to defer testing.
+
+
+### SLD document binding publishes coordinator state only after projection activation succeeds — 2026-12-14
+
+- Reordered SLDUpdateCoordinator.bind_document() so DraftSLDProjection.activate_document() builds and validates the requested document snapshot before the coordinator replaces its bound SLDDocument reference.
+- Live-document retention is now applied only after activation succeeds. A failed projection build therefore cannot retire the previous active projection or leave the coordinator pointing at the requested document while the canvas remains on the prior document.
+- The live document collection is still validated before activation; the requested identity must be present in the current collection.
+- Source commit: 32df0a24a0d8106cf3c98609804f1a403f89ad1b (ui/events/sld_update_coordinator.py).
+- No tests, CI, workflows, Qt runtime or GUI checks were run, per the current instruction to defer testing.
