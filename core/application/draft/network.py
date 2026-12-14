@@ -764,6 +764,30 @@ class DraftNetwork:
             if not endpoints_valid:
                 continue
 
+            # Reapply the canonical electrical-domain policy to the captured
+            # graph. Authoring-time candidate checks are not a trust boundary:
+            # restored or externally supplied snapshots must receive the same
+            # secondary-terminal and cross-domain checks before Core mutation.
+            if not (item.source.is_junction or item.target.is_junction):
+                from core.network.electrical_boundary import (
+                    EndpointCompatibility,
+                    EndpointCompatibilityError,
+                )
+                try:
+                    EndpointCompatibility.validate_pair(
+                        item.source.to_core_reference(),
+                        item.target.to_core_reference(),
+                    )
+                except (EndpointCompatibilityError, TypeError, ValueError) as exc:
+                    diagnostics.append(self._validation_diagnostic(
+                        document_id=document_id,
+                        code="connection.endpoint_incompatible",
+                        message=f"{item.connection_id}: {exc}",
+                        connection_id=item.connection_id,
+                        target_kind="connection",
+                        corrective_action="Reconnect this wire using two endpoints in the same permitted electrical domain.",
+                    ))
+
             # Revalidate terminal cardinality across the complete captured
             # graph. Authoring commands enforce this incrementally, but imported,
             # restored or externally modified snapshots must not bypass it at commit.

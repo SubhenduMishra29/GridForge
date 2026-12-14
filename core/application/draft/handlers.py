@@ -744,15 +744,94 @@ class CommitNetworkHandler:
                         corrective_action="Refresh the equipment contract and reconnect this wire.",
                     ))
                     continue
+                canonical_equipment_type = contract.get("equipment_type")
+                if (
+                    not isinstance(canonical_equipment_type, str)
+                    or canonical_equipment_type.strip().lower() != endpoint.equipment_type
+                ):
+                    diagnostics.append(cls._validation_diagnostic(
+                        snapshot,
+                        document_id,
+                        "connection.terminal_contract_equipment_type_mismatch",
+                        f"{connection.connection_id}: trusted terminal contract identity does not match {endpoint.equipment_type!r}.",
+                        connection_id=connection.connection_id,
+                        equipment_id=endpoint.object_id,
+                        endpoint_side=side,
+                        endpoint_scope=endpoint.scope,
+                        endpoint_kind="terminal",
+                        terminal_role=endpoint.terminal_role,
+                        target_kind="connection",
+                        corrective_action="Refresh the canonical equipment contract and reconnect this wire.",
+                    ))
+                    continue
+
+                terminal_contract = contract.get("terminal_contract")
+                if (
+                    not isinstance(terminal_contract, (tuple, list))
+                    or endpoint.terminal_role not in terminal_contract
+                ):
+                    diagnostics.append(cls._validation_diagnostic(
+                        snapshot,
+                        document_id,
+                        "connection.terminal_not_in_contract",
+                        f"{connection.connection_id}: terminal {endpoint.equipment_type}.{endpoint.terminal_role} is absent from the canonical terminal inventory.",
+                        connection_id=connection.connection_id,
+                        equipment_id=endpoint.object_id,
+                        endpoint_side=side,
+                        endpoint_scope=endpoint.scope,
+                        endpoint_kind="terminal",
+                        terminal_role=endpoint.terminal_role,
+                        target_kind="connection",
+                        corrective_action="Choose a terminal exposed by the canonical equipment contract.",
+                    ))
+                    continue
+
                 requirements = contract.get("terminal_requirements", ())
-                requirement = next(
-                    (
-                        record for record in requirements
-                        if record.get("terminal_name") == endpoint.terminal_role
-                    ),
-                    None,
+                if not isinstance(requirements, (tuple, list)) or any(
+                    not isinstance(record, Mapping) for record in requirements
+                ):
+                    diagnostics.append(cls._validation_diagnostic(
+                        snapshot,
+                        document_id,
+                        "connection.terminal_requirements_invalid",
+                        f"{connection.connection_id}: trusted terminal requirements for {endpoint.equipment_type!r} are malformed.",
+                        connection_id=connection.connection_id,
+                        equipment_id=endpoint.object_id,
+                        endpoint_side=side,
+                        endpoint_scope=endpoint.scope,
+                        endpoint_kind="terminal",
+                        terminal_role=endpoint.terminal_role,
+                        target_kind="connection",
+                        corrective_action="Refresh the canonical equipment contract before reconnecting this wire.",
+                    ))
+                    continue
+                requirement_names = tuple(
+                    record.get("terminal_name") for record in requirements
                 )
-                if requirement is None:
+                if (
+                    any(not isinstance(name, str) or not name.strip() for name in requirement_names)
+                    or len(set(requirement_names)) != len(requirement_names)
+                ):
+                    diagnostics.append(cls._validation_diagnostic(
+                        snapshot,
+                        document_id,
+                        "connection.terminal_requirements_invalid",
+                        f"{connection.connection_id}: trusted terminal requirements for {endpoint.equipment_type!r} contain blank or duplicate terminal identities.",
+                        connection_id=connection.connection_id,
+                        equipment_id=endpoint.object_id,
+                        endpoint_side=side,
+                        endpoint_scope=endpoint.scope,
+                        endpoint_kind="terminal",
+                        terminal_role=endpoint.terminal_role,
+                        target_kind="connection",
+                        corrective_action="Refresh the canonical equipment contract before reconnecting this wire.",
+                    ))
+                    continue
+                matching_requirements = tuple(
+                    record for record in requirements
+                    if record.get("terminal_name") == endpoint.terminal_role
+                )
+                if len(matching_requirements) != 1:
                     diagnostics.append(cls._validation_diagnostic(
                         snapshot,
                         document_id,
@@ -768,7 +847,31 @@ class CommitNetworkHandler:
                         corrective_action="Choose a terminal exposed by the canonical equipment contract.",
                     ))
                     continue
-                allowed = set(requirement.get("allowed_connection_types", ()))
+                requirement = matching_requirements[0]
+                allowed_connection_types = requirement.get("allowed_connection_types", ())
+                if (
+                    not isinstance(allowed_connection_types, (tuple, list))
+                    or any(
+                        not isinstance(value, str) or not value.strip()
+                        for value in allowed_connection_types
+                    )
+                ):
+                    diagnostics.append(cls._validation_diagnostic(
+                        snapshot,
+                        document_id,
+                        "connection.terminal_connection_types_invalid",
+                        f"{connection.connection_id}: trusted connection-type permissions for {endpoint.equipment_type}.{endpoint.terminal_role} are malformed.",
+                        connection_id=connection.connection_id,
+                        equipment_id=endpoint.object_id,
+                        endpoint_side=side,
+                        endpoint_scope=endpoint.scope,
+                        endpoint_kind="terminal",
+                        terminal_role=endpoint.terminal_role,
+                        target_kind="terminal",
+                        corrective_action="Refresh the canonical equipment contract before reconnecting this wire.",
+                    ))
+                    continue
+                allowed = set(allowed_connection_types)
                 if not ({"electrical", "simple_wire"} & allowed):
                     diagnostics.append(cls._validation_diagnostic(
                         snapshot,
