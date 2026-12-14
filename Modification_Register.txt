@@ -17192,3 +17192,11 @@ SLD persistent-route projection refresh — 2026-12-14
 - Pointer input now re-prompts for S/T; Escape remains the cancellation path. Once S/T is selected, pointer press continues to perform endpoint reconnect as before.
 - Source commit: `e0d73fd76e1b248b5f4df8f409869af9ae85e33a` (`ui/tools/select_tool.py`).
 - Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+### Clear stale reconnect preview when switching endpoint side — 2026-12-14
+
+- Switching an armed draft-wire reconnect from source (S) to target (T), or vice versa, now clears the previous side's transient preview immediately. This prevents an old preview route from remaining visible until the next pointer-move event and being mistaken for the newly selected endpoint side.
+- The selected wire and reconnect mode remain active; a fresh preview is drawn on the next valid pointer move.
+- Source commit: `7aaa1e2a4c30757ac060004ed6a676e9987858e5` (`ui/tools/select_tool.py`).
+- Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
