@@ -17477,6 +17477,14 @@ SLD persistent-route projection refresh — 2026-12-14
 - Existing project identity, activation-generation, collection and object-level validation remains in place.
 - No tests, CI, workflows or GUI checks were run.
 
+
+### SLD restored validation-state ownership — 2026-12-14
+
+- DraftNetwork.from_dict() now deep-copies the complete validation_state mapping when restoring a snapshot.
+- Prevents nested mutable objects supplied by the persisted snapshot caller from remaining aliased to the live DraftNetwork state.
+- Aligns snapshot restoration with the deep-copy ownership already used by transaction rollback and serialization boundaries.
+- No tests, CI, workflows or GUI checks were run.
+
 ### SLD commit Core identity lookup fails closed — 2026-12-14
 
 - Hardened deterministic Core identity preflight in `core/application/draft/handlers.py`.
