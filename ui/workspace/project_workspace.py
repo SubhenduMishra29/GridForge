@@ -99,7 +99,7 @@ class ProjectWorkspaceLifecycle:
                     document_type=document_type,
                     name=document_name,
                 )
-            self._documents.register(document)
+            self.register_document(document)
             if activate_workspace:
                 self._activate_workspace(workspace_id)
             return self.state
@@ -123,7 +123,7 @@ class ProjectWorkspaceLifecycle:
             self._clear_active_presentation()
             self._project = project
             if document is not None:
-                self._documents.register(document)
+                self.register_document(document)
             if activate_workspace:
                 self._activate_workspace(workspace_id)
             return self.state
