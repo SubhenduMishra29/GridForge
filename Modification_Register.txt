@@ -17500,3 +17500,11 @@ SLD persistent-route projection refresh — 2026-12-14
 - Rejects snapshots that omit the runtime fencing metadata instead of silently treating the field as optional; validates the persisted value as a positive non-boolean integer.
 - The loaded draft continues to rebase onto the caller's active runtime generation after validating the persisted snapshot metadata.
 - No tests, CI, workflows or GUI checks were run.
+
+
+### SLD duplicate draft connection identity protection — 2026-12-14
+
+- DraftNetwork.add_connection() now rejects an existing connection_id before endpoint preflight or graph mutation.
+- Prevents a new Simple Wire insertion from silently replacing an existing wire with the same identity; explicit changes to an existing connection remain the responsibility of replace_connection().
+- Rejects non-DraftConnection inputs at the add boundary.
+- No tests, CI, workflows or GUI checks were run.
