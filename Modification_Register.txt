@@ -18112,3 +18112,26 @@ Correction:
 Verification:
 - Source and register fetch-back only. No tests, imports, CI, workflows,
   Qt runtime or GUI checks were run, per instruction.
+
+
+======================================================================
+GridForge V2 — canonical terminal-targeted WireTool diagnostics
+Date: 2026-12-14
+
+Correction:
+- WireTool targeted rejection feedback now selects the exact snapped terminal
+  when the snap exposes a terminal identity.
+- Committed equipment terminal selection uses (equipment_id, terminal_role)
+  in SelectionManager's terminal domain, matching
+  EquipmentTerminalMarkerItem.object_id.
+- Draft terminal selection uses
+  (draft_id, "DRAFT_TERMINAL", terminal_role), matching
+  DraftEndpointMarkerItem.object_id and the existing draft-terminal
+  SelectionProjectionCoordinator identity contract.
+- Bus attachment and non-terminal targets retain the equipment-node fallback.
+  No generated terminal ID is invented and presentation terminal identity is
+  not promoted into Core EndpointReference.
+- The existing Messages panel locator resolves the terminal marker through
+  SelectionManager.get_items_for_ids() and centers/focuses that marker.
+- Fetch-back only. No tests, imports, CI, workflows, Qt runtime or GUI checks
+  were run, per instruction.
