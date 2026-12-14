@@ -504,8 +504,8 @@ class DraftConnection:
             # Route points are intermediate bends, not endpoint-inclusive
             # polylines; a single bend is a valid authored route.
             route["points"] = tuple(normalized_points)
-        object.__setattr__(self, "route", MappingProxyType(route))
-        object.__setattr__(self, "validation_state", MappingProxyType(dict(self.validation_state)))
+        object.__setattr__(self, "route", _freeze_nested(route))
+        object.__setattr__(self, "validation_state", _freeze_nested(dict(self.validation_state)))
 
     @property
     def source_draft_id(self) -> str: return self.source.object_id
