@@ -17111,3 +17111,15 @@ On tested code head `b9cfeb7bbc573c5f8173e0751085ad9b671555a3`, the full CI suit
 - `tests/application/test_electrical_insertion_contract.py`: CT series insertion contract, PT/CVT shunt-only contracts, explicit primary conductor arrangements/roles, breaker/disconnector initial state and standard insertion command family contracts.
 
 Traceability updated: SLD-10, SLD-11, SLD-12 and SLD-19 now reflect CI-verified regression coverage while preserving live GUI insertion, preview, route rendering, diagnostics navigation and undo/redo as open acceptance criteria. These results are test-level evidence only; no interactive GUI acceptance is claimed.
+
+
+### Lifecycle, selection, Inspector read-model and undo/redo regression evidence — 2026-12-14
+
+On tested code head `b9cfeb7bbc573c5f8173e0751085ad9b671555a3`, these modules executed without failures in CI:
+- `tests/core/application/test_project_lifecycle_r3.py`: SLD save/open restore and dirty-state handling.
+- `tests/core/persistence/test_project_persistence_sld.py`: project package SLD geometry/connections, Core identity/topology, symbol transforms/terminal identity/routes, draft rotation/generation and layer round trips.
+- `tests/application/test_sld_command_lifecycle.py`: Application history, undo/redo presentation events, group transform inverse journal, rollback/stale member handling and atomic insertion/selection commands.
+- `tests/ui/test_selection_projection.py`: selection identity, terminal/attachment inspection, engineering parameters, measurement/protection associations and refresh.
+- `tests/startup/test_startup_lifecycle.py`: application composition and startup/shutdown lifecycle.
+
+Traceability updates SLD-01, SLD-04, SLD-13, SLD-14 and SLD-18 now record CI-verified service/read-model/command/persistence behavior while retaining interactive Explorer/Inspector synchronization, DocumentManager switching, visual panel layout and complete GUI undo/redo sequences as open acceptance criteria. No live GUI acceptance is claimed.
