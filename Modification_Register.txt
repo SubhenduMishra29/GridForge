@@ -17771,3 +17771,11 @@ SLD persistent-route projection refresh — 2026-12-14
 - Hardened `ProjectWorkspaceLifecycle.replace_document()` to inspect views already attached to the document identity before replacing its document object.
 - Rejects a replacement whose document type is invalid or differs from any attached view type, preventing existing logical views from silently becoming incompatible with their replacement document. The rejection occurs before registry mutation; compatible replacements retain the existing active-tab and view identity behavior.
 - Static source edit and fetch-back only. No tests, CI, workflows, or GUI checks were run, per the current implementation-only instruction.
+
+
+### Transactional workspace view activation — 2026-12-14
+
+- Added `ProjectWorkspaceLifecycle.activate_view(view_id)` as the canonical view activation operation.
+- Resolves the registered view and owning document, requires an active project, validates project ownership and matching document/view types, then activates the document before the view.
+- Captures the complete workspace transition snapshot and restores it if either activation step fails, preventing an active view from belonging to a different document.
+- Static source edit and fetch-back only. No tests, CI, workflows, or GUI checks were run, per the current implementation-only instruction.
