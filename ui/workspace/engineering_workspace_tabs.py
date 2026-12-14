@@ -17,6 +17,7 @@ from typing import Any
 from ui.core.qt import (
     QLabel,
     QListWidget,
+    QSplitter,
     QTabWidget,
     QTableWidget,
     QTableWidgetItem,
@@ -90,50 +91,131 @@ class MapWorkspaceView(QWidget):
 
 
 class ReportsWorkspaceView(QWidget):
-    """Project published results and selectable live or archived transient runs."""
+    """Project published Study Results and selectable live/archive transient runs."""
 
     def __init__(self, application: Any, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        from ui.projection.study_projection import study_result_detail_lines
+
         self._application = application
-        self._list = QListWidget(self)
+        self._study_result_detail_lines = study_result_detail_lines
+        self._results_by_id: dict[Any, Any] = {}
+
+        self._results_list = QListWidget(self)
+        self._results_list.currentRowChanged.connect(self._show_selected_result)
+        self._result_details = QListWidget(self)
+        results_splitter = QSplitter(Qt.Orientation.Horizontal, self)
+        results_splitter.addWidget(self._results_list)
+        results_splitter.addWidget(self._result_details)
+        results_splitter.setStretchFactor(0, 1)
+        results_splitter.setStretchFactor(1, 2)
+        results_page = QWidget(self)
+        results_layout = QVBoxLayout(results_page)
+        results_layout.addWidget(QLabel(
+            "Published Study Results — select an execution to inspect its numerical summary and provenance.",
+            results_page,
+        ))
+        results_layout.addWidget(results_splitter)
+
         self._transient_runs_list = QListWidget(self)
         self._transient_runs_list.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
+        transient_page = QWidget(self)
+        transient_layout = QVBoxLayout(transient_page)
+        transient_layout.addWidget(QLabel(
+            "Transient executions — select any two live/archive runs to export a comparison.",
+            transient_page,
+        ))
+        transient_layout.addWidget(self._transient_runs_list)
+
+        self._tabs = QTabWidget(self)
+        self._tabs.addTab(results_page, "Study Results")
+        self._tabs.addTab(transient_page, "Transient Runs")
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel("Study Reports", self))
-        layout.addWidget(self._list)
-        layout.addWidget(QLabel("Transient runs — select any two live/archive runs to export a comparison", self))
-        layout.addWidget(self._transient_runs_list)
+        layout.addWidget(self._tabs)
         self.refresh()
 
     def refresh(self) -> None:
-        self._list.clear()
+        selected_id = None
+        current = self._results_list.currentItem()
+        if current is not None:
+            selected_id = current.data(Qt.ItemDataRole.UserRole)
+
         results = tuple(self._application.read_study_results())
-        if not results:
-            self._list.addItem("No published study results.")
-        else:
+        self._results_by_id = {
+            result.study_id: result
+            for result in results
+            if getattr(result, "study_id", None) is not None
+        }
+        blocked = self._results_list.blockSignals(True)
+        try:
+            self._results_list.clear()
             for result in results:
-                self._list.addItem(
-                    f"{result.study_type} — {result.status} — "
-                    f"{result.message or 'No message'}"
+                study_type = str(result.study_type).replace("_", " ").title()
+                freshness = "CURRENT" if bool(result.current) else "STALE"
+                source_scope = (
+                    f"Draft SLD r{result.draft_revision}"
+                    if getattr(result, "draft_snapshot_id", None) is not None
+                    else "Committed project"
                 )
+                self._results_list.addItem(
+                    f"{study_type}  |  {str(result.status).upper()}  |  "
+                    f"{freshness}  |  {source_scope}"
+                )
+                self._results_list.item(self._results_list.count() - 1).setData(
+                    Qt.ItemDataRole.UserRole, result.study_id
+                )
+            restored = next(
+                (
+                    index for index in range(self._results_list.count())
+                    if self._results_list.item(index).data(Qt.ItemDataRole.UserRole) == selected_id
+                ),
+                0 if self._results_list.count() else -1,
+            )
+            self._results_list.setCurrentRow(restored)
+        finally:
+            self._results_list.blockSignals(blocked)
+        self._show_selected_result(self._results_list.currentRow())
+
         self._transient_runs_list.clear()
         live = tuple(
             result for result in results
-            if result.study_type == "transient_stability"
+            if str(result.study_type).strip().lower() == "transient_stability"
         )
         for result in live:
             self._transient_runs_list.addItem(
-                f"LIVE — generation {result.activation_generation} — {result.status} — {result.study_id}"
+                f"LIVE — generation {result.activation_generation} — "
+                f"{result.status} — {result.study_id}"
             )
             item = self._transient_runs_list.item(self._transient_runs_list.count() - 1)
             item.setData(Qt.ItemDataRole.UserRole, ("live", str(result.study_id)))
-        archived = tuple(self._application.read_archived_study_results(study_type="transient_stability"))
+        archived = tuple(
+            self._application.read_archived_study_results(study_type="transient_stability")
+        )
         for record in archived:
             self._transient_runs_list.addItem(
                 f"ARCHIVE — {record.saved_at} — {record.status} — {record.record_id}"
             )
             item = self._transient_runs_list.item(self._transient_runs_list.count() - 1)
             item.setData(Qt.ItemDataRole.UserRole, ("archive", str(record.record_id)))
+
+    def _show_selected_result(self, row: int) -> None:
+        self._result_details.clear()
+        if row < 0 or row >= self._results_list.count():
+            self._result_details.addItem("No published Study Result is available.")
+            return
+        item = self._results_list.item(row)
+        study_id = item.data(Qt.ItemDataRole.UserRole)
+        result = self._results_by_id.get(study_id)
+        if result is None:
+            self._result_details.addItem("The selected Study Result is no longer available.")
+            return
+        try:
+            lines = self._study_result_detail_lines(result)
+        except Exception as exc:
+            self._result_details.addItem(f"Study result details could not be formatted: {exc}")
+            return
+        for line in lines:
+            self._result_details.addItem(str(line))
 
     def selected_study_execution_refs(self) -> tuple[tuple[str, str], ...]:
         """Return selected live/archive execution identities in visible row order."""
