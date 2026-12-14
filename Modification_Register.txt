@@ -17743,3 +17743,10 @@ SLD persistent-route projection refresh — 2026-12-14
 - The operation now uses the workspace transition snapshot/rollback boundary so a failed activation cannot leave a partially registered view.
 - Source commit: 2e2f2371ff1abe05eed4162c139710b3df9f2e6e (ui/workspace/project_workspace.py).
 - No tests, CI, workflows, Qt runtime or GUI checks run, per the current instruction to defer testing.
+
+
+### SLD view removal isolation — 2026-12-14
+
+- Corrected `ViewManager.unregister()` so closing the active view selects a replacement only from the same owning document. It no longer falls through to the first globally registered view, which could silently switch presentation to an inactive document.
+- If the owning document has no remaining views, the active view is cleared; the workspace lifecycle remains responsible for activating the view of the newly active document.
+- Static source edit and fetch-back only. No tests, CI, workflows, or GUI checks were run, per the current implementation-only instruction.
