@@ -186,7 +186,7 @@ class StudyCasesPanelWidget(QWidget):
                 if message:
                     tooltip_lines.append(f"Status detail: {message}")
                 tooltip_lines.extend(details)
-                self._list.item(index).setToolTip("\\n".join(tooltip_lines))
+                self._list.item(index).setToolTip("\n".join(tooltip_lines))
             restored_index = next((i for i, row in enumerate(self._case_rows)
                                    if getattr(row, "study_id", None) == previous_id), -1)
             if restored_index >= 0:
