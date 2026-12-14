@@ -18288,7 +18288,7 @@ Correction:
   registry was introduced.
 
 Verification:
-- Source update committed on the Madhuri implementation branch.
-- Fetch-back verification is pending.
+- Source and register were fetched back from the Madhuri implementation branch;
+  the commit/undo/redo mapping and this traceability entry were confirmed.
 - No tests, imports, CI, runtime, or GUI checks run, per implementation-only
   instruction. Acceptance remains pending.
