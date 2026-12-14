@@ -848,11 +848,16 @@ def _build_application_impl(
         manager = canvas_composition.selection_manager
         if scene is None:
             return
-        manager.clear()
+        manager.clear(domain="node")
+        manager.clear(domain="connection")
         for item in tuple(scene.items()):
+            connection_id = getattr(item, "connection_id", None)
+            if connection_id is not None:
+                manager.add_to_selection(connection_id, domain="connection")
+                continue
             object_id = getattr(item, "object_id", None)
             if object_id is not None:
-                manager.add_to_selection(object_id)
+                manager.add_to_selection(object_id, domain="node")
 
     def _selection_supports(operation: str) -> bool:
         """Return whether the complete SLD selection has a safe semantic operation."""
