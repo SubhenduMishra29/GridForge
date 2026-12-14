@@ -128,8 +128,15 @@ class DraftSLDProjection:
         if document_id is None:
             presentation = getattr(self._application, "presentation", None)
             target_id = getattr(presentation, "document_id", None) if presentation is not None else None
-            if isinstance(target_id, str) and target_id.strip():
-                self._active_document_id = target_id.strip()
+            if not isinstance(target_id, str) or not target_id.strip():
+                # No active SLD document means there is no document whose
+                # draft may be projected onto the canvas. Do not leave the
+                # previous document's active identity or topology visible.
+                self._active_document_id = None
+                self._snapshot = DraftSLDCanvasSnapshot(nodes=(), connections=())
+                return self._snapshot
+            target_id = target_id.strip()
+            self._active_document_id = target_id
             data = self._application.read_draft_network()
         else:
             if not isinstance(document_id, str) or not document_id.strip():
