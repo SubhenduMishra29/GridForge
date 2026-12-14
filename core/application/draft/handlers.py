@@ -788,7 +788,7 @@ class CommitNetworkHandler:
 
                 requirements = contract.get("terminal_requirements", ())
                 if not isinstance(requirements, (tuple, list)) or any(
-                    not isinstance(record, dict) for record in requirements
+                    not isinstance(record, Mapping) for record in requirements
                 ):
                     diagnostics.append(cls._validation_diagnostic(
                         snapshot,
