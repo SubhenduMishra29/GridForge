@@ -327,6 +327,8 @@ class StudyCasesPanelWidget(QWidget):
 
     def set_transient_result(self, result: TransientResultPresentationReadModel) -> None:
         """Display complete aligned transient samples and their event timeline."""
+        self._comparison_table.setRowCount(0)
+        self._comparison_table.setVisible(False)
         self._result_heading.setText(
             "Archived Transient Stability Result"
             if result.historical
