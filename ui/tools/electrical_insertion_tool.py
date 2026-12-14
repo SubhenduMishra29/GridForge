@@ -52,6 +52,7 @@ class ElectricalInsertionTool(ToolBase):
         self._target: dict[str, Any] | None = None
         self._target_item: Any | None = None
         self._last_resolution_ambiguous = False
+        self._last_draft_connection_id: str | None = None
         self._preview_owner = f"electrical-insertion:{uuid4().hex}"
         self._shunt_mode = False
         self._shunt_position: tuple[float, float] | None = None
@@ -147,10 +148,18 @@ class ElectricalInsertionTool(ToolBase):
         # connection; stale hover state must never authorize topology mutation.
         target = self._resolve_target(event)
         if target is None:
+            draft_connection_id = self._last_draft_connection_id
             self._clear_target()
-            self._report_feedback(
-                "No eligible wire segment at the release point. Move to another segment to retry or press Esc to cancel."
-            )
+            if draft_connection_id is not None:
+                self._report_feedback(
+                    f"Draft Simple Wire {draft_connection_id} is not a committed Core connection. "
+                    "Commit the DraftNetwork connection before inserting series equipment."
+                )
+            else:
+                self._report_feedback(
+                    "No eligible committed Simple Wire segment at the release point. "
+                    "Move to another segment to retry or press Esc to cancel."
+                )
             return False
         anchors = self._terminal_anchors()
         required_roles = INSERTION_CONTRACTS[self._equipment_type].terminal_mapping
@@ -546,6 +555,7 @@ class ElectricalInsertionTool(ToolBase):
 
     def _resolve_target(self, event: Any) -> dict[str, Any] | None:
         self._last_resolution_ambiguous = False
+        self._last_draft_connection_id = None
         position = self._position_tuple(self.event_position(event))
         explicit_item = event.get("connection_item") if isinstance(event, dict) else None
         if explicit_item is not None:
@@ -643,7 +653,16 @@ class ElectricalInsertionTool(ToolBase):
             target = resolver(position)
         except (TypeError, ValueError, RuntimeError):
             return None
-        if not isinstance(target, dict) or not target.get("connection_id"):
+        if not isinstance(target, dict):
+            return None
+        connection_id = target.get("connection_id")
+        if not isinstance(connection_id, str) or not connection_id.strip():
+            # DraftNetwork wires intentionally have no Core connection ID.
+            # The insertion command mutates a committed Core connection, so
+            # never substitute a presentation/draft ID as its authority.
+            draft_id = target.get("draft_connection_id")
+            if isinstance(draft_id, str) and draft_id.strip():
+                self._last_draft_connection_id = draft_id.strip()
             return None
         resolved = dict(target)
         resolved["_graphics_item"] = item
