@@ -3878,10 +3878,35 @@ class Application:
         starting_generation = lifecycle.activation_generation
         revision_snapshot = self._revision_service.revision
 
+        def control_persistence_snapshot() -> tuple[Any, ...] | None:
+            control_service = self._control_service
+            if control_service is None:
+                return None
+            configuration = control_service.configuration
+            configuration_data = configuration.to_dict()
+            mapping = self._control_signal_mapping
+            mapping_data = mapping.to_dict() if mapping is not None else None
+            return (
+                configuration.project_id,
+                configuration_data,
+                self._control_signal_mapping_project_id,
+                mapping_data,
+            )
+
+        control_snapshot = control_persistence_snapshot()
         context = (
             lifecycle.save_project_as(path) if save_as
             else lifecycle.save_project(path)
         )
+
+        # Control configuration and signal bindings are persisted alongside the
+        # Core project. A successful file write must not clean the project if
+        # either authority changed while the persistence callback was running.
+        if control_persistence_snapshot() != control_snapshot:
+            raise RuntimeError(
+                "Control configuration or signal mapping changed during save; "
+                "persisted project baseline and ProjectSaved event were not updated."
+            )
 
         # Do not advance the persisted baseline if a re-entrant callback changed
         # the project while the synchronous saver was running.
