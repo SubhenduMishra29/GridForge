@@ -17642,3 +17642,11 @@ SLD persistent-route projection refresh — 2026-12-14
 - The live document collection is still validated before activation; the requested identity must be present in the current collection.
 - Source commit: 32df0a24a0d8106cf3c98609804f1a403f89ad1b (ui/events/sld_update_coordinator.py).
 - No tests, CI, workflows, Qt runtime or GUI checks were run, per the current instruction to defer testing.
+
+
+### Explicit SLD coordinator binding remains authoritative — 2026-12-14
+
+- Changed SLDUpdateCoordinator.document so Application.presentation is used only as an initial fallback while no explicit coordinator document is bound.
+- After bind_document() succeeds, subsequent property reads no longer overwrite that binding with an independently changing or stale Application.presentation reference. ProjectLoaded and explicit workspace binding remain the synchronization boundaries; ProjectClosed still detaches the document.
+- Source commit: a8d4fecfa914deb97bd2f747edfda08e32321b30 (ui/events/sld_update_coordinator.py).
+- No tests, CI, workflows, Qt runtime or GUI checks were run, per the current instruction to defer testing.
