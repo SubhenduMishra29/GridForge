@@ -96,6 +96,16 @@ def test_sld_workbench_splitter_handles_resize_adjacent_regions(
 
     splitter = editor._region_splitters[splitter_id]
     assert splitter.orientation() == orientation
+    # Start from deliberately non-minimum adjacent pane sizes. A splitter
+    # cannot move a handle when both adjacent widgets are already clamped
+    # to their minimum dimensions, which is not a meaningful resize test.
+    if splitter_id == "body":
+        splitter.setSizes([220, 280, 820, 260])
+    elif splitter_id == "center":
+        splitter.setSizes([120, 620])
+    else:
+        splitter.setSizes([520, 220])
+    qapp.processEvents()
     before = splitter.sizes()
     assert len(before) > handle_index
     assert before[handle_index - 1] > 0
