@@ -51,6 +51,7 @@ from .control_dispatch import (
     InvalidApplicationResultError,
 )
 from .control_execution import ControlExecutionResult, ControlExecutionService
+from .control_feedback import ControlFeedback, ControlFeedbackEvaluator, ControlFeedbackStatus
 from .control_signal_mapping import (
     ControlSignalBinding,
     ControlSignalDestination,
@@ -190,6 +191,9 @@ __all__ = [
     "DynamicControlCycleService",
     "ControlExecutionResult",
     "ControlExecutionService",
+    "ControlFeedback",
+    "ControlFeedbackEvaluator",
+    "ControlFeedbackStatus",
     "ControlCommandDispatcher",
     "ControlCommandTranslator",
     "InvalidApplicationResultError",
