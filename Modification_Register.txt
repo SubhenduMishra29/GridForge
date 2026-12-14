@@ -17715,3 +17715,12 @@ Date: 2026-12-14
 - Applied the same exact-integer contract to direct ControlConfiguration construction so invalid in-memory schema values cannot be normalized into a persistable v1 configuration.
 - This preserves supported legacy mapping schema v1 and current schema v2 while failing closed on malformed or ambiguous schema metadata.
 - No tests or CI were run, per implementation-first instruction.
+
+
+GridForge V2 — Preserve explicit Control mapping project identity during activation
+Date: 2026-12-14
+- Save/reopen audit found that Application.configure_control_signal_mapping accepted an explicit project_id but then reset the local parameter to None immediately before resolving ownership.
+- Removed the unintended reset. Candidate activation and rollback can now retain the explicitly supplied project identity instead of silently inferring ownership from the currently published lifecycle context.
+- This is essential during candidate activation because the lifecycle context is not switched until all activation callbacks succeed; the candidate mapping must be tagged with the candidate project's identity before publication.
+- Existing omitted-None behavior remains unchanged, and explicit empty/invalid values still fail the non-empty owner check.
+- No tests or CI were run, per implementation-first instruction.
