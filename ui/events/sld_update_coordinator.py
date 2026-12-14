@@ -140,7 +140,22 @@ class SLDUpdateCoordinator:
                     if self._draft_projection is not None:
                         self._draft_projection.clear()
             elif active is not self._document:
+                # A replacement may retain the same document ID while carrying
+                # a new SLD model instance. Rebinding the draft projection alone
+                # is insufficient: rebuild committed network/protection
+                # projections from Application read models and repaint before
+                # exposing the replacement as the current canvas document.
                 self.bind_document(active)
+                self._synchronizer.synchronize_network(
+                    active,
+                    self._application.read_network(),
+                )
+                self._synchronizer.synchronize_protection(
+                    active,
+                    self._application.read_protection(),
+                )
+                self._last_reconciliation_error = None
+                self._refresh_canvas()
             if live_documents is not None and self._draft_projection is not None:
                 # Retire removed inactive documents as well as the previously
                 # active one. Otherwise their cached draft projections could
