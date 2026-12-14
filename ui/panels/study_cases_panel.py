@@ -168,11 +168,12 @@ class StudyCasesPanelWidget(QWidget):
             for row in self._case_rows:
                 study_type = str(getattr(row, "study_type", "study"))
                 status = str(getattr(row, "status", "unknown"))
+                status_label = {"started": "running", "ready": "ready"}.get(status, status)
                 freshness = "" if bool(getattr(row, "current", True)) else " [STALE]"
                 display_name = str(getattr(row, "display_name", study_type))
                 message = str(getattr(row, "message", "") or "")
                 suffix = f" — {message}" if message else ""
-                labels.append(f"{display_name} [{status}]{freshness}{suffix}")
+                labels.append(f"{display_name} [{status_label}]{freshness}{suffix}")
             self._list.addItems(tuple(labels))
             for index, row in enumerate(self._case_rows):
                 details = tuple(getattr(row, "details", ()) or ())
@@ -180,7 +181,7 @@ class StudyCasesPanelWidget(QWidget):
                 tooltip_lines = [
                     f"Study Case: {getattr(row, 'display_name', 'Study')}",
                     f"Type: {getattr(row, 'study_type', 'unknown')}",
-                    f"Status: {getattr(row, 'status', 'unknown')}",
+                    f"Status: { {'started': 'running', 'ready': 'ready'}.get(str(getattr(row, 'status', 'unknown')), str(getattr(row, 'status', 'unknown'))) }",
                     f"Revision freshness: {'CURRENT' if bool(getattr(row, 'current', True)) else 'STALE'}",
                 ]
                 if message:
