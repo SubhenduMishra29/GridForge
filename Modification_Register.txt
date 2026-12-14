@@ -16928,3 +16928,8 @@ Date: 2026-12-11
 - Expanded overlapping terminal-hit deduplication to include canonical terminal_id and draft equipment type in addition to terminal kind, equipment identity, terminal role and Bus attachment identity.
 - Coincident projections that share an equipment/role tuple but carry different terminal identities or draft equipment families now remain distinct candidates and produce the existing ambiguous-terminal result instead of silently selecting the first Qt-stacked marker.
 - Duplicate visual projections of the same complete endpoint identity continue to collapse. Code-only correction; no tests, CI, workflow, runtime or GUI verification performed.
+
+[2026-12-14] SLD ambiguous hit identity consistency
+- Aligned CanvasHitTarget.ambiguous_terminals identity comparison with MouseEventAdapter hit deduplication by including terminal_id and draft equipment type.
+- Distinct canonical endpoint identities now remain ambiguous through both hit collection and ambiguity construction; the ambiguity factory can no longer collapse conflicting terminal IDs back to the first candidate.
+- Identical endpoint projections remain deduplicated. Code-only correction; no tests, CI, workflows, runtime or GUI verification performed.
