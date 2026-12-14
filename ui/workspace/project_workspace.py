@@ -229,14 +229,24 @@ class ProjectWorkspaceLifecycle:
         if self._project is None: raise RuntimeError("Cannot replace a document without an active project.")
         if document.project_id not in (None, self._project.project_id): raise ValueError("document belongs to a different project.")
         existing = self._documents.get(document.document_id)
+        was_active = (
+            existing is not None
+            and self._documents.active_document_id == document.document_id
+        )
         snapshot = self._capture_transition_snapshot()
         try:
             if existing is None:
                 self._documents.register(document)
+                self._documents.activate(document.document_id)
+                self._activate_document_view(document.document_id)
             else:
                 self._documents.replace(document)
-            self._documents.activate(document.document_id)
-            self._activate_document_view(document.document_id)
+                if was_active:
+                    # Keep the coordinator's canonical active-document provider
+                    # resolving to the replacement while preserving the active
+                    # tab/view identity. Inactive replacements must not switch tabs.
+                    self._documents.activate(document.document_id)
+                    self._activate_document_view(document.document_id)
             return self.state
         except BaseException:
             self._restore_transition_snapshot(snapshot)
