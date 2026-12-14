@@ -1194,4 +1194,4 @@ def _validate_voltage_phase_binding(association: Any, phase: MeasurementPhase) -
         raise ValueError(f"PT/CVT channel phase {phase.value!r} does not match resolved primary conductors; expected {expected.value!r}.")
 
 
-__all__ = ["MeasurementChannelService"]
+__all__ = ["MeasurementSampleAttestation", "MeasurementFeedbackSnapshot", "MeasurementChannelService"]
