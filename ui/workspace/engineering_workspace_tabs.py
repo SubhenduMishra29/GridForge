@@ -469,6 +469,46 @@ class ReportsWorkspaceView(QWidget):
             self._short_circuit_contributions.resizeColumnsToContents()
 
 
+    def inspect_selected_result(self) -> bool:
+        """Focus the selected Application-published result and refresh its detail projection."""
+        self._tabs.setCurrentIndex(0)
+        row = self._results_list.currentRow()
+        if row < 0:
+            row = next(
+                (index for index in range(self._results_list.count())
+                 if not self._results_list.item(index).isHidden()),
+                -1,
+            )
+            if row >= 0:
+                self._results_list.setCurrentRow(row)
+        if row < 0:
+            self._show_selected_result(-1)
+            self._results_list.setFocus()
+            return False
+        self._show_selected_result(row)
+        self._results_list.setFocus()
+        return True
+
+    def open_archive_comparison(self) -> bool:
+        """Open the archive comparison workflow; Application remains comparison authority."""
+        self._tabs.setCurrentIndex(2)
+        selected = self._selected_archive_ids()
+        if len(selected) == 2:
+            self._compare_selected_archives()
+            return True
+        self._archive_list.setFocus()
+        self._archive_details.clear()
+        self._archive_details.addItem(
+            "Select exactly two archived Study executions to compare their Application-published results."
+        )
+        self._update_archive_compare_enabled()
+        return False
+
+    def focus_result_filters(self) -> None:
+        """Focus the existing presentation-only Study Case filter."""
+        self._tabs.setCurrentIndex(0)
+        self._result_case_filter.setFocus()
+
     def _selected_archive_ids(self) -> tuple[UUID, ...]:
         selected = []
         for index in range(self._archive_list.count()):
