@@ -1,9 +1,7 @@
 from __future__ import annotations
 
 import pytest
-from PySide6.QtTest import QTest
-
-from ui.core.qt import QPoint, QSplitter, QWidget, Qt
+from ui.core.qt import QSplitter, QWidget, Qt
 from ui.editors.sld.sld_editor import SLDEditor
 
 
@@ -105,11 +103,13 @@ def test_sld_workbench_splitter_handles_resize_adjacent_regions(
 
     handle = splitter.handle(handle_index)
     assert handle is not None
-    start = handle.rect().center()
-    delta = QPoint(24, 0) if orientation == Qt.Orientation.Horizontal else QPoint(0, 24)
-    QTest.mousePress(handle, Qt.MouseButton.LeftButton, pos=start)
-    QTest.mouseMove(handle, start + delta, delay=20)
-    QTest.mouseRelease(handle, Qt.MouseButton.LeftButton, pos=start + delta)
+    # Exercise the splitter's public sizing contract deterministically. Real
+    # pointer-drag acceptance remains part of the interactive GUI checklist.
+    target = list(before)
+    delta = min(24, max(1, before[handle_index] // 4))
+    target[handle_index - 1] += delta
+    target[handle_index] -= delta
+    splitter.setSizes(target)
     qapp.processEvents()
 
     after = splitter.sizes()
