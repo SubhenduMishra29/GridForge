@@ -430,6 +430,10 @@ class ControlWorkspace(QWidget):
         evaluation = result.evaluation
         execution = result.execution
         lines = [f"Control execution report — simulation time {evaluation.simulation_time:g}"]
+        metadata = getattr(evaluation, "metadata", {})
+        timestamp_domain = metadata.get("timestamp_domain") if isinstance(metadata, dict) else None
+        if isinstance(timestamp_domain, str) and timestamp_domain.strip():
+            lines.append(f"Time domain: {timestamp_domain.strip()}")
         categories = (
             ("Executed", execution.executed_decisions),
             ("Failed", execution.failed_decisions),
