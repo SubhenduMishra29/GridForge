@@ -19,9 +19,12 @@ class ControlStatusBar(QWidget):
     def set_status(self, text: str) -> None:
         self._label.setText(str(text))
 
-    def set_project_dirty(self, dirty: bool) -> None:
-        """Display the canonical Application project dirty state."""
-        self._project_state.setText("Project: Modified" if dirty else "Project: Saved")
+    def set_project_dirty(self, dirty: bool, *, active: bool = True) -> None:
+        """Display canonical project state without implying a closed project is saved."""
+        if not active:
+            self._project_state.setText("Project: No active project")
+        else:
+            self._project_state.setText("Project: Modified" if dirty else "Project: Saved")
 
 
 __all__ = ["ControlStatusBar"]
