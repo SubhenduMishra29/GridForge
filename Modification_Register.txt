@@ -17024,3 +17024,13 @@ The initial QtTest pointer-drag correction did not change the two outer splitter
 - In the earlier exact base-vs-PR reconciliation, these 86 common failures were also present on base. Nine base failures were absent on that earlier PR head and remain absent; the two PR-only splitter failures have now been corrected. Thus current full-suite failure set is exactly the 86 previously established common/base failures, not new PR regressions in this comparison.
 - The deterministic splitter regression correction is verified by CI. Interactive pointer-drag behavior and live GUI acceptance remain unverified. No local test execution was performed.
 - PR head at the time of recording is documentation commit `a2f45625af78f0eba054f42113a86e1baf8aae48`; code/test commit above is the tested head. PR remains Draft; main unchanged.
+
+
+### SLD group transform hardening and regression coverage — 2026-12-14
+
+- Added `tests/ui/test_select_tool_transform.py` with command-payload assertions for group rotation about the selection pivot, symbol orientation updates, group scale and relative position changes, immutable source presentation, and all-or-nothing rejection of incomplete selections.
+- Hardened `SelectTool._commit_group_transform` to reject non-finite rotation, scale and translation inputs before calculating or submitting transforms. The resulting symbol scale is also checked for finite positive range to prevent overflow from reaching Application command execution.
+- Added parametrized NaN/infinity regressions for rotation, scale and translation.
+- Existing terminal-anchor transform matrix coverage remains in `tests/application/test_sld_endpoint_geometry.py`; these new tests verify the SelectTool command construction boundary, not the full GUI snapping workflow.
+- Commits: `b866349c` (group rotation/scale regressions), `5ed0cdac` (finite transform validation), `2f250d3f` / `98e2ce9b` (non-finite regression coverage/import cleanup).
+- CI is in progress on the current PR head. No local test execution or live GUI acceptance is claimed.
