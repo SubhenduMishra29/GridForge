@@ -17208,3 +17208,12 @@ Delivery: Madhuri fork branch integration/control-workbench-1696-current; contri
 - Preserved canonical component identity and LogicEngine signal endpoint identities across cross-rung movement; added rollback regression coverage restoring the prior rung and position.
 - Added regressions for same-rung reorder, cross-rung move with a connected signal, rollback and stale/unknown identity rejection.
 - Tests are authored but not executed. CI, visual projection refresh, Inspector continuity and interactive Control GUI acceptance remain pending.
+
+
+GridForge V2 — Control move selection and Inspector refresh
+Date: 2026-12-14
+Delivery: Madhuri fork branch integration/control-workbench-1696-current; contribution PR #1700 into PR #1696.
+- After the Control canvas is rebuilt from an Application read model, the workspace now reapplies a still-valid component/connection/rung selection and refreshes the selected component Inspector projection from the new snapshot.
+- Stale selected connection identities are cleared from the shared SelectionManager.CONNECTION domain during read-model reconciliation.
+- Added an Application-event regression for selected component move, visible selection restoration and updated Inspector position.
+- Test authored but not executed; CI and live Qt GUI acceptance remain pending.
