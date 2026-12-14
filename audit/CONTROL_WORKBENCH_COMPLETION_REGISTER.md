@@ -119,3 +119,11 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - The workspace resolves the selected rung from the Application read model, rejects stale selection and the last-rung boundary, and dispatches immutable `MoveLadderRung` with the next order through `Application.execute()`.
 - Extended the toolbar command-dispatch regression to verify the Move Down command identity, selected rung identity and target order.
 - Regression is authored; test execution and CI remain pending. This is not full Ladder authoring or GUI acceptance.
+
+
+## 2026-12-14 — Control signal connection removal increment
+
+- Exposed the selected connection's canonical source-component/output and target-component/input identity through a read-only LadderInteraction property.
+- Added a Remove Connection toolbar action. The workspace confirms the exact identity still exists in the current Application read model and then dispatches immutable `DisconnectControlSignals` through `Application.execute()`. Stale selections are cleared and rejected.
+- Extended the toolbar command-dispatch regression to assert the exact disconnect command payload.
+- Regression is authored; test execution, CI and live canvas selection/removal acceptance remain pending.
