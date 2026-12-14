@@ -18757,3 +18757,30 @@ Verification boundary:
 - No tests, imports, CI/workflows, application startup, Qt runtime or GUI
   acceptance checks were run, per user instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Protection per-cycle immutable MeasurementChannel snapshots
+Date: 2026-12-14
+Target: Subhendu PR #1696
+Branch: integration/protection-measurement-snapshot-1696-r2
+
+Corrections:
+- Capture each Protection MeasurementChannel sample once per evaluation
+  cycle and reuse the immutable snapshot across all consuming elements.
+- Preserve consumer-specific normalization while retaining shared raw
+  engineering value, timestamp/domain, quality, availability, usability,
+  validity, sequence and producer/acquisition-frame provenance.
+- Detect sample mutation during capture and retain final freshness,
+  producer and acquisition-frame consistency fences.
+- Compare final channel state against the captured raw engineering value,
+  not a consumer-normalized representation.
+
+Files:
+- core/application/application.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source fetch-back and static checks only.
+- No tests, CI, imports, runtime or GUI checks were run.
+======================================================================
