@@ -146,7 +146,7 @@ class ControlConfiguration:
             raise ValueError("project_id must be non-empty.")
         if not isinstance(self.program, LadderProgram):
             raise TypeError("program must be a LadderProgram.")
-        if isinstance(self.schema_version, bool) or self.schema_version != 1:
+        if type(self.schema_version) is not int or self.schema_version != 1:
             raise ValueError(
                 f"Unsupported Control configuration schema_version {self.schema_version!r}; "
                 "this application supports schema_version 1."
@@ -196,8 +196,8 @@ class ControlConfiguration:
     def from_dict(cls, data: Mapping[str, Any]) -> "ControlConfiguration":
         if not isinstance(data, Mapping):
             raise TypeError("Control configuration data must be a mapping.")
-        schema_version = int(data.get("schema_version", 1))
-        if schema_version != 1:
+        schema_version = data.get("schema_version", 1)
+        if type(schema_version) is not int or schema_version != 1:
             raise ValueError(
                 f"Unsupported Control configuration schema_version {schema_version}; "
                 "this application supports schema_version 1."
