@@ -527,6 +527,72 @@ class ReportsWorkspaceView(QWidget):
             self._tabs.setCurrentIndex(1)
             return True
 
+        if study_type == "short_circuit":
+            value = getattr(result, "value", None)
+            source_records = tuple(
+                (getattr(record, "source_id", "unknown"), getattr(record, "magnitude", None))
+                for record in (getattr(value, "source_contributions", {}) or {}).values()
+            )
+            branch_records = tuple(
+                (getattr(record, "branch_id", "unknown"), getattr(record, "magnitude", None))
+                for record in (getattr(value, "branch_currents", {}) or {}).values()
+            )
+            chart = QChart()
+            plotted_series = []
+            max_index = 0
+            finite_values = []
+            for label, records in (
+                ("Source contributions", source_records),
+                ("Branch currents", branch_records),
+            ):
+                points = []
+                for index, (_identity, magnitude) in enumerate(records, start=1):
+                    if (
+                        isinstance(magnitude, bool)
+                        or not isinstance(magnitude, (int, float))
+                        or not math.isfinite(float(magnitude))
+                    ):
+                        continue
+                    points.append((float(index), float(magnitude)))
+                    finite_values.append(float(magnitude))
+                if not points:
+                    continue
+                series = QLineSeries()
+                series.setName(label)
+                for x_value, y_value in points:
+                    series.append(x_value, y_value)
+                chart.addSeries(series)
+                plotted_series.append(series)
+                max_index = max(max_index, len(records))
+            if not plotted_series:
+                self._result_details.clear()
+                self._result_details.addItem(
+                    "Short-Circuit plot unavailable: no finite source-contribution or branch-current magnitudes are published."
+                )
+                self._tabs.setCurrentIndex(0)
+                return False
+
+            x_axis = QValueAxis(chart)
+            x_axis.setTitleText("Record order (see contribution table)")
+            x_axis.setRange(0.5, float(max(1.5, max_index + 0.5)))
+            y_axis = QValueAxis(chart)
+            y_axis.setTitleText("Current magnitude (model units)")
+            low = min(finite_values)
+            high = max(finite_values)
+            padding = max((high - low) * 0.05, abs(high) * 0.005, 1e-6)
+            y_axis.setRange(max(0.0, low - padding), high + padding)
+            chart.addAxis(x_axis, Qt.AlignmentFlag.AlignBottom)
+            chart.addAxis(y_axis, Qt.AlignmentFlag.AlignLeft)
+            for series in plotted_series:
+                series.attachAxis(x_axis)
+                series.attachAxis(y_axis)
+            chart.setTitle("Short-Circuit — Available Current Contributions")
+            chart.legend().setVisible(len(plotted_series) > 1)
+            self._power_flow_chart.setChart(chart)
+            self._power_flow_chart.setVisible(True)
+            self._tabs.setCurrentIndex(0)
+            return True
+
         if study_type != "power_flow":
             self._result_details.clear()
             self._result_details.addItem(
