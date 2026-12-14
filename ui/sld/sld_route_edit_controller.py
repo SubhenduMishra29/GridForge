@@ -242,6 +242,11 @@ class SLDRouteEditController:
                 routing_mode=self._routing_mode,
                 core_connection_id=self._core_connection_id,
             )
+            # set_connection_route persists and marks the document dirty; it
+            # does not itself rebuild the canvas projection. Refresh only after
+            # the Application command has succeeded, so rejected edits leave
+            # the last accepted graphics snapshot untouched.
+            self._refresh_after_edit()
         finally:
             # Proposed route state is interaction-local.  It must not survive
             # either acceptance or rejection of the command.
