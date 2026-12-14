@@ -17659,3 +17659,12 @@ Date: 2026-12-14
 - Removed the three operation-specific mapping-validation calls from component removal, component reconfiguration and action-binding removal; the centralized boundary now covers those cases plus rung, connection, dependency, interlock, dynamic-association and signal-mapping operations.
 - Validation failure propagates through the existing CommandManager transaction so registered inverses restore the mutation; no secondary history or rollback mechanism was introduced.
 - No tests or CI were run, per implementation-first instruction.
+
+
+GridForge V2 — Control signal source preflight during project activation
+Date: 2026-12-14
+- Extended validate_project_candidate() so persisted ControlSignalMapping sources are checked against the candidate project before activation mutates the active project.
+- Core-domain sources now resolve through a candidate-bound NetworkReadService and must expose the declared signal; declared expected_type is checked against the candidate read-model value.
+- Measurement-domain sources must reference a MeasurementChannel present in the candidate package, use a signal name compatible with the persisted channel signal type, and satisfy the declared expected_type (DIGITAL -> bool; other measurement signal types -> float).
+- Unsupported source domains fail closed. Existing destination component/action/input and type checks remain in place.
+- No tests or CI were run, per implementation-first instruction.
