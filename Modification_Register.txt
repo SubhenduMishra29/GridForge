@@ -18136,3 +18136,16 @@ Verification:
 - Static source fetch-back and call-site inspection only.
 - No tests, imports, CI, runtime/Qt GUI or project lifecycle experiments
   were run, per instruction.
+
+
+Addendum — shared selection isolation correction:
+- SelectionManager.clear(domain=...) now supports clearing one discipline
+  without erasing other domains; clear() with no domain retains its legacy
+  all-domain behavior.
+- SelectionManager.sync_graphics() projects only SLD node/connection and
+  legacy default identities into the SLD scene. Control/Protection selections
+  cannot accidentally highlight an SLD graphics item with a coincident ID.
+- SLD select-all, copy, delete, cut and transform paths use only SLD domains.
+- Cross-discipline selection snapshots are detached tuples and are delivered
+  through selection_state_changed; the legacy flattened signal remains for
+  compatibility.
