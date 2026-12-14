@@ -16994,3 +16994,8 @@ No local test was run in this session. Current-head CI was queued/in progress wh
 ### Attribution correction — repository-wide failures are not yet proven unrelated
 
 The 86 failures other than the four focused SLD/reconnect test failures have **not** been proven to be pre-existing or unrelated to this PR. They span analysis, instrumentation/temperature, persistence, protection, measurement generation, motor catalog and lifecycle/projection. Several of those domains overlap files and behavior changed in this PR (especially instrumentation wiring, PT/CVT, measurement association and projection). Do not classify these 86 as baseline failures until a comparison run on the exact base SHA `76539da18a5ad4098e88ebd2893e50825fe2e279` or equivalent per-test base-vs-PR evidence is obtained. They remain unresolved CI failures.
+
+
+### Splitter regression implementation clarification — 2026-12-14
+
+The initial QtTest pointer-drag correction did not change the two outer splitter sizes in the head `83e3db5c83084f046d1552ba48a9845a69c7294e` run; those two assertions still failed. Replaced that fragile offscreen pointer simulation with deterministic `QSplitter.setSizes()` contract coverage: each splitter handle is required to exist, one adjacent pane is expanded while its neighbor contracts, and all non-adjacent panes must retain their sizes. Added a minimum-size precondition so the contracted pane cannot collapse. This verifies independent splitter sizing at the Qt API/layout level; actual pointer dragging remains an explicit interactive GUI acceptance item and is not claimed tested.
