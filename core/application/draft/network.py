@@ -443,14 +443,21 @@ class DraftNetwork:
                 raise ValueError(f"{prefix}Junction endpoints must reference Core topology.")
             if network is not None:
                 try:
-                    junction = network.get_junction(endpoint.object_id)
-                except (KeyError, TypeError, ValueError) as exc:
+                    get_junction = getattr(network, "get_junction", None)
+                    if not callable(get_junction):
+                        raise ValueError(
+                            "Core Network cannot verify Junction membership."
+                        )
+                    junction = get_junction(endpoint.object_id)
+                except Exception as exc:
                     raise ValueError(
-                        f"{prefix}unknown Core Junction {endpoint.object_id!r}."
+                        f"{prefix}Core Junction membership could not be verified "
+                        f"for {endpoint.object_id!r}: {exc}"
                     ) from exc
                 if junction is None:
                     raise ValueError(
-                        f"{prefix}unknown Core Junction {endpoint.object_id!r}."
+                        f"{prefix}Core Junction membership lookup returned no result "
+                        f"for {endpoint.object_id!r}."
                     )
             return
         if endpoint.is_bus:
