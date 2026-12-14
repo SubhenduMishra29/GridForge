@@ -340,7 +340,19 @@ class ControlWorkspace(QWidget):
         try:
             model = self._application.read_control()
             self._reconcile_selection(model)
-            self._inspector.refresh_wiring_provenance(self._interaction.selected_component_id)
+            component_id = self._interaction.selected_component_id
+            connection = self._interaction.selected_connection
+            rung_id = self._interaction.selected_rung_id
+            if component_id is not None:
+                # Canvas projection replaces graphics items after an Application
+                # event. Reapply canonical component selection and refresh its
+                # Inspector from the new immutable read model.
+                self._on_component_selected(component_id)
+            elif connection is not None:
+                self._on_connection_selected(connection)
+            else:
+                self._on_rung_selected(rung_id)
+            self._inspector.refresh_wiring_provenance(component_id)
             self._toolbar.set_editing_enabled(True)
             self._status.set_status(
                 f"Control: {len(model.rungs)} rung(s), {len(model.components)} component(s)"
@@ -362,6 +374,15 @@ class ControlWorkspace(QWidget):
         component_ids = {c.component_id for c in read_model.components}
         if self._interaction.selected_component_id not in component_ids:
             self._interaction._select_component(None)
+        connection_ids = {
+            (
+                str(item.source_component), str(item.source_output),
+                str(item.target_component), str(item.target_input),
+            )
+            for item in read_model.connections
+        }
+        if self._interaction.selected_connection not in connection_ids:
+            self._interaction._select_connection(None)
 
     def _tool_selected(self, descriptor: ControlToolDescriptor) -> None:
         if descriptor.tool_id == "action_binding":
