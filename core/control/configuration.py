@@ -179,8 +179,8 @@ class ControlConfiguration:
     action_bindings: tuple[ControlActionBinding, ...] = ()
     interlocks: tuple[InterlockConfiguration, ...] = ()
     dynamic_control_associations: tuple[DynamicControlAssociation, ...] = ()
-    feedback_bindings: tuple[ControlFeedbackBinding, ...] = ()
     schema_version: int = 1
+    feedback_bindings: tuple[ControlFeedbackBinding, ...] = ()
 
     def __post_init__(self) -> None:
         project_id = str(self.project_id).strip()
