@@ -1342,6 +1342,22 @@ def _build_application_impl(
         else:
             raise ValueError(f"Unsupported instrumentation consumer editor: {editor_id!r}")
 
+    def _select_instrumentation_consumer_object(object_id: str) -> None:
+        """Select a resolved consumer in its own canonical discipline domain."""
+        discipline = engineering_context.current.discipline
+        if discipline == "control":
+            canvas_composition.selection_manager.select_single(
+                object_id, domain="control.component"
+            )
+        elif discipline == "protection":
+            canvas_composition.selection_manager.select_single(
+                object_id, domain="protection.object"
+            )
+        else:
+            raise RuntimeError(
+                f"Cannot select an instrumentation consumer in discipline {discipline!r}."
+            )
+
     instrumentation_wiring_navigator = InstrumentationWiringNavigator(
         application=gridforge_application,
         activate_sld=lambda: _activate_workspace(SLD_WORKSPACE_ID, "sld"),
@@ -1349,7 +1365,7 @@ def _build_application_impl(
         surface=canvas_composition.surface,
         activate_editor=_activate_instrumentation_consumer,
         refresh_editor=_refresh_instrumentation_consumer,
-        select_object=canvas_composition.selection_manager.select_single,
+        select_object=_select_instrumentation_consumer_object,
     )
     canvas_composition.sld_canvas_render_system.set_signal_provenance_provider(
         instrumentation_wiring_navigator.provenance_targets
