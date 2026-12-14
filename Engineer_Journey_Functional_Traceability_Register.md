@@ -874,3 +874,23 @@ These changes do not establish complete SLD acceptance. Terminal-aware placement
 - Closed draft PR #1699 as superseded: its Tool Shelf metadata search and routing regressions are already integrated into #1696. Neither contribution PR was merged.
 - Latest branch head at this status update: 871d14216b45bd55477f77ac50b3d4c5e714b679. The startup, DraftNetwork-to-Core commit-boundary, and solver/provider-contract jobs were in progress at observation. No result is inferred from earlier heads.
 - Local Qt/Application/Core tests and interactive GUI acceptance remain unperformed. Keep PR #1696 Draft.
+
+
+## CI failure reconciliation and engineering-path test corrections — 2026-12-14
+
+### Observed GitHub Actions result on head 6db632140aaadc682608fe83b03eaa0ab8a66c8a
+
+The GridForge startup workflow completed the following successfully: dependency installation, source integrity/syntax, actual application startup, runtime engineering workflow smoke, targeted startup regressions, and the workflow's relevant regression-test step. Its final full-suite step failed: **90 failed, 2,073 passed, 32 skipped, 1 warning**.
+
+The solver/provider contract workflow passed on that head. These results apply only to that exact SHA, not subsequent commits.
+
+Failure attribution from the full-suite log:
+- Two failures were in newly added `tests/ui/editors/test_sld_editor_layout.py` splitter-handle cases. The test used `QSplitter.moveSplitter()` with a handle-local coordinate as though it were splitter-local. Replaced it with a real QtTest mouse drag against the handle. The new interaction regression is authored but must be rerun on the next head.
+- Two failures were in `tests/core/application/test_draft_wire_reconnect.py` success/duplicate-pair cases. Those fixtures used Core-scoped Junction endpoints but passed `network=None`, contradicting the reconnect handler's explicit requirement for the active Core Network. Updated those fixtures to pass the existing Core-network fixture. This is a test-fixture correction; the production guard remains intact.
+- The remaining 86 full-suite failures are distributed across analysis, instrumentation/temperature models, persistence migrations, protection catalog, measurement generation, motor catalog and lifecycle/projection tests. They are outside the focused SLD workbench ownership boundary and are not changed as part of this correction. They remain visible blockers to the repository-wide full-suite acceptance criterion and require separate ownership/triage before merge.
+
+### Latest corrective commits
+- `352d850a9932b71cf9bce17ad4e4d7f12d89103e`: replace ineffective splitter coordinate movement with a real QtTest handle drag.
+- `b75459d807c495e196762bd14a64c62fa23efcb6`: provide active Core Network fixtures to the two reconnect success/duplicate-pair tests.
+
+No local test was run in this session. Current-head CI was queued/in progress when recorded; rerun/inspect the full suite and confirm both corrected test groups before changing their status to verified.
