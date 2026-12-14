@@ -787,8 +787,10 @@ class WireTool(ToolBase):
                 object_id = getattr(source, "object_id", None)
             normalized_id = str(object_id).strip() if object_id is not None else ""
             terminal_role = getattr(snap_result, "terminal_name", None)
-            if bool(getattr(source, "is_draft_presentation", False)):
-                terminal_role = getattr(snap_result, "draft_terminal_role", terminal_role)
+            draft_id = getattr(snap_result, "draft_id", None)
+            if draft_id is not None:
+                normalized_id = str(draft_id).strip()
+                terminal_role = getattr(snap_result, "draft_terminal_role", None)
                 if normalized_id and isinstance(terminal_role, str) and terminal_role.strip():
                     identity = (normalized_id, "DRAFT_TERMINAL", terminal_role.strip())
                     domain = "terminal"
