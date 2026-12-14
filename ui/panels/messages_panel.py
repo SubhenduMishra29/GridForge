@@ -10,7 +10,7 @@ class MessagesPanelWidget(QWidget):
     """Presentation surface combining semantic Application events and validation messages."""
     def __init__(self,parent:QWidget|None=None)->None:
         super().__init__(parent); self.setObjectName("GridForgePanel_messages")
-        self._validation:tuple[str,...]=(); self._events:tuple[str,...]=()
+        self._validation:tuple[str,...]=(); self._events:tuple[str,...]=(); self._targeted_diagnostics:tuple[tuple[str,Any,str],...]=()
         self._selection_manager: Any | None = None
         self._diagnostic_locator: Callable[[Any, str], bool] | None = None
         self._list=QListWidget(self); self._list.setObjectName("MessagesEventsList")
@@ -39,10 +39,8 @@ class MessagesPanelWidget(QWidget):
             raise ValueError("diagnostic message must be non-empty.")
         if identity is None or not isinstance(domain, str) or not domain.strip():
             raise ValueError("diagnostic target identity and domain are required.")
-        item = QListWidgetItem(message.strip())
-        item.setData(Qt.ItemDataRole.UserRole, (identity, domain.strip()))
-        item.setToolTip("Select and focus the affected SLD object.")
-        self._list.addItem(item)
+        self._targeted_diagnostics = (*self._targeted_diagnostics, (message.strip(), identity, domain.strip()))
+        self._render()
 
     def _navigate_diagnostic(self, item: QListWidgetItem) -> None:
         target = item.data(Qt.ItemDataRole.UserRole)
@@ -60,4 +58,9 @@ class MessagesPanelWidget(QWidget):
         self._list.clear()
         if self._validation: self._list.addItems(self._validation)
         if self._events: self._list.addItems(self._events)
+        for message, identity, domain in self._targeted_diagnostics:
+            item = QListWidgetItem(message)
+            item.setData(Qt.ItemDataRole.UserRole, (identity, domain))
+            item.setToolTip("Select and focus the affected SLD object.")
+            self._list.addItem(item)
 __all__=["MessagesPanelWidget"]
