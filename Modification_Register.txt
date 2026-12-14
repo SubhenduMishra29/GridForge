@@ -17826,3 +17826,12 @@ Date: 2026-12-14
 - Found a UI lifecycle gap: ControlWorkspace displayed the most recent cycle outcome in the shared status label, but project activation/close and Control program edits/undo/redo did not explicitly invalidate that runtime message. This could make an old cycle outcome appear current after the underlying program or project changed.
 - Added an optional runtime-reset callback to ControlUpdateCoordinator. It runs after the Control projection refresh for ProjectLoaded, ProjectClosed, and ControlProgramChanged, including command-history replays that publish the program-change event. The workspace returns the execution status presentation to “Control: Ready”; this changes presentation only and does not mutate Core runtime, project configuration, command history, or dirty state.
 - Runtime cycle results remain ephemeral and are not serialized or treated as project mutations. No tests or CI were run, per implementation-first instruction.
+
+
+GridForge V2 — Control execution outcomes and diagnostics presentation
+Date: 2026-12-14
+- Added a read-only, bounded-height execution report surface to ControlWorkspace using the existing Qt compatibility boundary. The report presents per-decision executed, failed, invalid, blocked, acknowledged, and mismatched-feedback outcomes, including action, target, reason, trigger provenance, and decision diagnostic when supplied.
+- Added separate evaluation, execution, and control-ID-attributed failure diagnostic sections using the immutable ControlCycleResult contract; no diagnostic is guessed or positionally attributed.
+- Cycle exceptions now display their type/message and any structured diagnostics exposed by the exception, while the status bar retains the concise cycle summary.
+- The report is presentation-only and holds no project configuration, revision, command-history, or persistence state. It is cleared by the existing runtime-presentation reset on project activation/close and ControlProgramChanged (including undo/redo event replay).
+- No tests or CI were run, per implementation-first instruction.
