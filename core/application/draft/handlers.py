@@ -1099,8 +1099,30 @@ class CommitNetworkHandler:
             else:
                 reverse_core_ids[core_id] = draft_id
             try:
-                network.get_by_identity(core_id)
+                existing_equipment = network.get_by_identity(core_id)
             except KeyError:
+                continue
+            except Exception as exc:
+                identity_diagnostics.append(self._validation_diagnostic(
+                    snapshot,
+                    document_id,
+                    "equipment.core_identity_lookup_failed",
+                    f"Cannot verify Core identity availability for draft equipment {draft_id!r} ({core_id!r}): {exc}",
+                    equipment_id=draft_id,
+                    target_kind="equipment",
+                    corrective_action="Restore the Core Network identity lookup and retry the SLD commit.",
+                ))
+                continue
+            if existing_equipment is None:
+                identity_diagnostics.append(self._validation_diagnostic(
+                    snapshot,
+                    document_id,
+                    "equipment.core_identity_lookup_invalid",
+                    f"Core Network returned no identity result for {core_id!r} without reporting that the identity is absent.",
+                    equipment_id=draft_id,
+                    target_kind="equipment",
+                    corrective_action="Restore the Core Network identity lookup contract and retry the SLD commit.",
+                ))
                 continue
             identity_diagnostics.append(self._validation_diagnostic(
                 snapshot,

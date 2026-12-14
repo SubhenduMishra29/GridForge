@@ -443,14 +443,21 @@ class DraftNetwork:
                 raise ValueError(f"{prefix}Junction endpoints must reference Core topology.")
             if network is not None:
                 try:
-                    junction = network.get_junction(endpoint.object_id)
-                except (KeyError, TypeError, ValueError) as exc:
+                    get_junction = getattr(network, "get_junction", None)
+                    if not callable(get_junction):
+                        raise ValueError(
+                            "Core Network cannot verify Junction membership."
+                        )
+                    junction = get_junction(endpoint.object_id)
+                except Exception as exc:
                     raise ValueError(
-                        f"{prefix}unknown Core Junction {endpoint.object_id!r}."
+                        f"{prefix}Core Junction membership could not be verified "
+                        f"for {endpoint.object_id!r}: {exc}"
                     ) from exc
                 if junction is None:
                     raise ValueError(
-                        f"{prefix}unknown Core Junction {endpoint.object_id!r}."
+                        f"{prefix}Core Junction membership lookup returned no result "
+                        f"for {endpoint.object_id!r}."
                     )
             return
         if endpoint.is_bus:
@@ -493,19 +500,19 @@ class DraftNetwork:
                 core_reference = endpoint.to_core_reference()
                 EndpointCompatibility.validate_reference(core_reference, network)
                 if endpoint.is_terminal:
-                    connectivity = getattr(network, "connectivity", None)
-                    connections_for_endpoint = getattr(
-                        connectivity, "connections_for_endpoint", None
-                    )
-                    if not callable(connections_for_endpoint):
-                        raise ValueError(
-                            f"{prefix}Core Network cannot verify terminal connection occupancy."
-                        )
                     try:
+                        connectivity = getattr(network, "connectivity", None)
+                        connections_for_endpoint = getattr(
+                            connectivity, "connections_for_endpoint", None
+                        )
+                        if not callable(connections_for_endpoint):
+                            raise ValueError(
+                                "Core Network cannot verify terminal connection occupancy."
+                            )
                         existing_connections = connections_for_endpoint(core_reference)
-                    except (AttributeError, TypeError, ValueError) as exc:
+                    except Exception as exc:
                         raise ValueError(
-                            f"{prefix}Core terminal connection occupancy could not be verified."
+                            f"{prefix}Core terminal connection occupancy could not be verified: {exc}"
                         ) from exc
                     if existing_connections:
                         raise ValueError(
@@ -560,9 +567,13 @@ class DraftNetwork:
                 raise ValueError("Draft route replacement cannot change connection endpoints.")
         if connection.connection_kind != "simple_wire":
             raise ValueError("Only simple_wire DraftConnection is supported by the canonical authoring contract.")
-        if replacing_connection_id is None and network is None and any(
-            endpoint.scope == "core"
-            for endpoint in (connection.source, connection.target)
+        if (
+            network is None
+            and (replacing_connection_id is None or allow_endpoint_replacement)
+            and any(
+                endpoint.scope == "core"
+                for endpoint in (connection.source, connection.target)
+            )
         ):
             raise ValueError(
                 f"{connection.connection_id}: creating a wire to a Core endpoint "
