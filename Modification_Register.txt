@@ -17200,3 +17200,11 @@ SLD persistent-route projection refresh — 2026-12-14
 - The selected wire and reconnect mode remain active; a fresh preview is drawn on the next valid pointer move.
 - Source commit: `7aaa1e2a4c30757ac060004ed6a676e9987858e5` (`ui/tools/select_tool.py`).
 - Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+### Clear stale preview when rearming draft-wire reconnect — 2026-12-14
+
+- Pressing R again while a draft-wire reconnect is armed now clears any transient endpoint preview before resetting endpoint selection to the S/T choice state. This prevents a previously selected side's route from remaining visible after the interaction has returned to the endpoint-choice stage.
+- The selected draft wire remains the target; reconnect is not committed or cancelled by rearming.
+- Source commit: `c34ec6a3461014cb379d88009fda925be0c50311` (`ui/tools/select_tool.py`).
+- Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
