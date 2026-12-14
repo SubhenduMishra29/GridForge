@@ -18214,3 +18214,6 @@ Added SelectTool.arm_selected_draft_wire_reconnect() to validate the selected dr
 
 
 2026-12-14 — SLD-17 unified reconnect activation: consolidated keyboard `R` and Terminal Inspector activation into `SelectTool._arm_draft_wire_reconnect`, sharing layer-lock and DraftNetwork/project/generation/document validation and reconnect-state initialization. Removed duplicated activation logic; retained interaction-time stale-context invalidation. No tests, imports, CI, workflows or GUI checks were run per instruction.
+
+
+2026-12-14 — SLD-17 reconnect commit confirmation: after command success, read DraftNetwork back and verify the exact replacement endpoint plus preservation of the opposite endpoint before refreshing the SLD projection. Retry projection refresh once. Distinguish command rejection from post-acceptance read-back failure; on failed confirmation, clear reconnect state and explicitly direct reconciliation rather than retrying the mutation. No tests/imports/CI/workflows/GUI checks run per instruction.
