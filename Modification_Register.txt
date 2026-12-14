@@ -15848,3 +15848,19 @@ Verification boundary:
 - Source fetched back for content verification only.
 - No tests, imports, CI, Qt runtime, application startup or GUI interaction.
 ======================================================================
+
+======================================================================
+GridForge V2 — Contextual Studies Inspector
+Date: 2026-12-14
+Issue: #1711
+Branch: feat/1711-study-context-inspector
+
+Correction:
+- Added StudyInspectorWidget as a read-only presentation of the selected immutable StudyCaseRow.
+- Exposes study identity/type, lifecycle status, revision freshness, configuration details, source revision and execution/solver diagnostics in the Study Editor Inspector.
+- Preserves the Motor Dynamics dashboard in the Inspector and reveals it only for Transient Stability cases.
+- Bound the existing Study Cases panel selection to the Inspector; no duplicate Study Case lifecycle or UI-owned mutable configuration was introduced.
+- Preserved the existing StudyProjection and ReportsWorkspaceView result-canvas authority.
+
+Verification: source edits only; no tests, CI/workflows, imports, startup, Qt runtime or GUI checks performed. Source implementation is not GUI acceptance.
+======================================================================
