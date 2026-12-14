@@ -122,13 +122,6 @@ class SelectionProjectionCoordinator:
         if isinstance(event, ProtectionChanged) and not self._is_selected_protection_target(event):
             return
 
-        terminal_selection = tuple(
-            self.selection_manager.get_selected_ids(domain="terminal")
-        )
-        if terminal_selection:
-            self._project_selected_terminal(terminal_selection)
-            return
-
         transition_operation = None
         if isinstance(event, NetworkCommitted):
             transition_operation = "commit"
@@ -139,6 +132,75 @@ class SelectionProjectionCoordinator:
             # entry without relying on presentation-only metadata.
             if operation in {"undo", "redo"} and "created_elements" in event.payload:
                 transition_operation = str(operation)
+
+        terminal_selection = tuple(
+            self.selection_manager.get_selected_ids(domain="terminal")
+        )
+        if terminal_selection and transition_operation is not None:
+            # Terminal-domain selections carry structured identities rather
+            # than a bare draft equipment ID. Reconcile both equipment
+            # terminals and Bus attachment points before projecting the
+            # selection, otherwise the early terminal projection would keep
+            # the stale draft Inspector target after commit.
+            terminal_identity = terminal_selection[0]
+            created_elements = event.payload.get("created_elements", ())
+            core_ids_by_draft_id = {
+                str(item.get("draft_id")): str(item.get("core_id"))
+                for item in created_elements
+                if isinstance(item, Mapping)
+                and item.get("draft_id")
+                and item.get("core_id")
+            }
+            draft_ids_by_core_id = {
+                core_id: draft_id for draft_id, core_id in core_ids_by_draft_id.items()
+            }
+            element_types_by_core_id = {
+                str(item.get("core_id")): str(item.get("element_type", "")).strip().lower()
+                for item in created_elements
+                if isinstance(item, Mapping) and item.get("core_id")
+            }
+            replacement = None
+            if (
+                isinstance(terminal_identity, tuple)
+                and len(terminal_identity) == 3
+                and terminal_identity[1] in {"DRAFT_TERMINAL", "DRAFT_BUS_ATTACHMENT"}
+                and transition_operation in {"commit", "redo"}
+            ):
+                core_id = core_ids_by_draft_id.get(str(terminal_identity[0]))
+                if core_id is not None:
+                    replacement = (core_id, terminal_identity[2])
+            elif (
+                isinstance(terminal_identity, tuple)
+                and len(terminal_identity) == 2
+                and transition_operation == "undo"
+            ):
+                core_id = str(terminal_identity[0])
+                draft_id = draft_ids_by_core_id.get(core_id)
+                if draft_id is not None and self.application is not None:
+                    draft_snapshot = self.application.read_draft_network()
+                    existing_draft_ids = {
+                        str(item.get("draft_id"))
+                        for item in (draft_snapshot or {}).get("equipment", ())
+                        if isinstance(item, Mapping) and item.get("draft_id")
+                    }
+                    if draft_id in existing_draft_ids:
+                        marker = (
+                            "DRAFT_BUS_ATTACHMENT"
+                            if element_types_by_core_id.get(core_id) == "bus"
+                            else "DRAFT_TERMINAL"
+                        )
+                        replacement = (draft_id, marker, terminal_identity[1])
+            if replacement is not None:
+                self.selection_manager.select_single(
+                    replacement,
+                    domain=getattr(self.selection_manager, "TERMINAL", "terminal"),
+                )
+                terminal_selection = tuple(
+                    self.selection_manager.get_selected_ids(domain="terminal")
+                )
+        if terminal_selection:
+            self._project_selected_terminal(terminal_selection)
+            return
 
         if transition_operation is not None:
             # Draft IDs are intentionally distinct from deterministic Core IDs.
