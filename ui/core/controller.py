@@ -125,7 +125,6 @@ class Controller(QObject):
         normalized = str(message).strip()
         if not normalized:
             return
-        self.status_message_reported.emit(normalized)
         plugin = self._status_plugin
         if plugin is not None:
             plugin.set_message(normalized)
