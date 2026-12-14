@@ -18039,3 +18039,12 @@ Boundary:
 Verification: static source fetch-back only. No tests, CI, imports, runtime
 execution, hardware acceptance or PR #1696 reconciliation performed.
 No issue closed.
+
+
+Correction:
+- Aligned the immutable ControlFeedback evidence validator with configured
+  numeric tolerance. ACKNOWLEDGED and MISMATCH are now validated against the
+  same absolute-tolerance postcondition used by the evaluator, and the applied
+  tolerance is retained in feedback metadata. This prevents a within-tolerance
+  numeric readback from being rejected by the evidence DTO.
+- Static source fetch-back only; no tests, CI, imports or runtime execution.
