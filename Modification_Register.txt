@@ -15683,3 +15683,31 @@ Verification boundary:
 - No tests, imports, CI, Qt runtime, application startup or GUI interaction
   were run. This is a composition guard, not GUI acceptance.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Study Case configuration and provenance in Explorer
+Date: 2026-12-14
+Branch: studies/workspace-foundation-2026-12-14
+
+Corrections:
+- Extended the StudyCaseRow projection with bounded configuration and
+  source-revision detail lines from the immutable Application definition.
+- Study Case Explorer rows now expose case identity, type, lifecycle status,
+  revision freshness, status message, configuration and source revision
+  through the row tooltip without changing the visible compact list layout.
+- Kept execution, cancellation, draft execution and case creation on the
+  existing StudyCaseController/Application path.
+- Configuration and revision details are projected read-only; no mutable
+  duplicate configuration model was introduced in the UI.
+
+Files:
+- ui/projection/study_projection.py
+- ui/panels/study_cases_panel.py
+- Modification_Register.txt
+
+Verification boundary:
+- Both source files committed and fetched back for content verification.
+- No tests, imports, CI, Qt runtime, application startup or GUI interaction
+  were run. Source implementation is not GUI acceptance.
+======================================================================
