@@ -17757,3 +17757,10 @@ SLD persistent-route projection refresh — 2026-12-14
 - Added `ProjectWorkspaceLifecycle.remove_view(view_id)` as the canonical view-close path. It validates the view, snapshots workspace state, removes the view, and restores the prior state if any transition step fails.
 - Removing a view from the active document selects only a remaining view owned by that document; if none remain, active view is cleared. Removing a background view preserves the currently active view and document.
 - Static source edit and fetch-back only. No tests, CI, workflows, or GUI checks were run, per the current implementation-only instruction.
+
+
+### Workspace view ownership validation — 2026-12-14
+
+- Hardened `ProjectWorkspaceLifecycle.add_view()` to validate non-empty view identity/type and require the view type to match its registered owning document before mutation.
+- Prevents a view for the wrong document domain (for example, a non-SLD view attached to an SLD document) from entering the canonical workspace registry. Existing transactional rollback remains in force for registration/activation failures.
+- Static source edit and fetch-back only. No tests, CI, workflows, or GUI checks were run, per the current implementation-only instruction.
