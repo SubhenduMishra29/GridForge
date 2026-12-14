@@ -132,7 +132,7 @@ class SelectionManager(QObject):
         if object_id is None:
             raise ValueError("object_id must not be None.")
         domain = self._require_domain(domain)
-        previous = self.get_selected_ids()
+        previous = self.snapshot_selection()
         selected_ids = self._selected_ids_by_domain.setdefault(domain, [])
         if self.is_selected(object_id, domain=domain):
             self._selected_ids_by_domain[domain] = [selected_id for selected_id in selected_ids if selected_id != object_id]
