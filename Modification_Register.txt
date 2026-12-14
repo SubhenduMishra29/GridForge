@@ -18188,3 +18188,24 @@ Verification:
   activation ordering and the register entry are confirmed present.
 - No tests, imports, CI, runtime, or GUI checks run, per implementation-only
   instruction. Acceptance remains pending.
+
+
+======================================================================
+GridForge V2 — Control engine project-generation binding
+Date: 2026-12-14
+Branch: integration/control-workbench-1696-current
+
+Correction:
+- Added an optional validated activation_generation constructor argument to
+  ControlEngine and pass it through the existing atomic configure operation.
+- ProjectLifecycleService's Control activation callback now constructs the
+  candidate ControlEngine with the candidate activation generation.
+- The Application stale-generation guard remains strict; the correction
+  supplies the correct provenance rather than bypassing the guard.
+- Closing a project creates an inactive-scope engine without a positive
+  generation; execution remains rejected by the active-project precondition.
+
+Verification:
+- Source commits recorded; fetch-back verification pending.
+- No tests, imports, CI, runtime, or GUI checks run, per implementation-only
+  instruction. Acceptance remains pending.
