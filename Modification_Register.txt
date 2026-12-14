@@ -15821,3 +15821,30 @@ Verification boundary:
 - Source fetched back for content verification only.
 - No tests, imports, CI, Qt runtime, application startup or GUI interaction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Reports Study Case, type and freshness filters
+Date: 2026-12-14
+Branch: studies/workspace-foundation-2026-12-14
+
+Corrections:
+- Added independent Study Case and Study Type filters to Published Study
+  Results and Execution Archive.
+- Published results add explicit Current and Stale state filtering based on
+  the published result current flag.
+- Archived executions remain explicitly historical and can be narrowed by
+  Study Case and Study Type; they are not mislabeled as current/stale.
+- Filter option lists are rebuilt from Application read models, preserve
+  still-valid selections, and fall back to All when a value vanishes.
+- Filtering changes item visibility only and retains existing provenance
+  and Application comparison paths.
+
+Files:
+- ui/workspace/engineering_workspace_tabs.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source fetched back for content verification only.
+- No tests, imports, CI, Qt runtime, application startup or GUI interaction.
+======================================================================
