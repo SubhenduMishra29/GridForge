@@ -153,12 +153,18 @@ class SelectionManager(QObject):
             ]
         self._emit_if_changed(previous)
 
-    def clear(self) -> None:
+    def clear(self, *, domain: Optional[str] = None) -> None:
+        """Clear one discipline domain or all selections when no domain is supplied."""
         previous = self.snapshot_selection()
-        if not any(previous.values()):
+        domains = (
+            (self._require_domain(domain),)
+            if domain is not None
+            else tuple(self._selected_ids_by_domain)
+        )
+        if not any(previous.get(selected_domain, ()) for selected_domain in domains):
             return
-        for selected_ids in self._selected_ids_by_domain.values():
-            selected_ids.clear()
+        for selected_domain in domains:
+            self._selected_ids_by_domain.setdefault(selected_domain, []).clear()
         self._emit_if_changed(previous)
 
     def _emit_if_changed(self, previous: dict[str, tuple[Any, ...]]) -> None:
