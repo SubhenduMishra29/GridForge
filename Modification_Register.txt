@@ -17160,3 +17160,11 @@ SLD persistent-route projection refresh — 2026-12-14
 - A projection refresh exception is reported distinctly as “reconnect committed, refresh failed” so the UI does not falsely tell the engineer that the command was rejected after it has already committed.
 - Source commits: `ddb1eb055daec435aa8a86f28f400a50a1f28b66` (`ui/sld/sld_controller.py`), `13b716462578b2964ae85de34a5210254bfba0e5` (`ui/tools/select_tool.py`).
 - Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+### Draft wire reconnect rejection preview cleanup — 2026-12-14
+
+- Corrected both invalid-snap and Application/preflight rejection paths in `SelectTool._commit_draft_wire_reconnect` to clear the transient reconnect polyline before reporting rejection.
+- Reconnect mode and the selected draft wire remain available for a corrected endpoint attempt; only the misleading preview for the rejected pointer/identity is removed. Successful reconnect behavior and canonical projection refresh remain unchanged.
+- Source commit: `0ffcbcc4f6088b3ad1d4c0007fe0c0efd172ac08` (`ui/tools/select_tool.py`).
+- Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
