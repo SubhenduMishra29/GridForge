@@ -17751,3 +17751,13 @@ Date: 2026-12-14
 - Added a save-boundary snapshot of the active ControlConfiguration and ControlSignalMapping (including project ownership). If either changes during the persistence callback, Application now refuses to advance the persisted revision baseline or publish ProjectSaved.
 - Existing transition behavior remains: CANCEL leaves the current project active; SAVE proceeds only when the save returns clean; DISCARD replaces outgoing state through the lifecycle transaction and its rollback callbacks.
 - No tests or CI were run, per implementation-first instruction.
+
+
+GridForge V2 — Serialize the exact lifecycle-captured Control snapshot
+Date: 2026-12-14
+- Added an Application-supplied Control snapshot provider to ProjectLifecycleService. It captures the active project identity, activation generation, detached ControlConfiguration, detached ControlSignalMapping, and mapping-owner identity at save entry.
+- Updated the canonical bootstrap saver to accept and persist those exact detached typed values. It no longer re-reads the live Control service or mapping after other persistence serializers have run.
+- The snapshot provider verifies active project/generation ownership and validates signal mappings against the active Control graph before detaching them.
+- Kept the existing Application post-save consistency comparison: if live Control configuration or mapping changes during persistence, the save does not advance the persisted revision baseline or publish ProjectSaved.
+- Control serialization continues through the existing ProjectPersistenceService schema; no parallel format or history persistence was introduced.
+- No tests or CI were run, per implementation-first instruction.
