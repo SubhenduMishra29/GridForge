@@ -32,6 +32,8 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         "pt": "PT",
         "potential_transformer": "PT",
         "cvt": "CVT",
+        "ct": "CT",
+        "current_transformer": "CT",
     }
 
     def __init__(self, *, application: Any, parent: Any | None = None) -> None:
@@ -498,6 +500,11 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             elif str(getattr(instrument, "object_id", "")) != str(binding.instrument_id):
                 issues.append("physical instrument identity does not match the binding")
             else:
+                instrument_kind = self._instrument_kind(instrument)
+                if str(binding.measurement_type).strip().lower() == "voltage" and instrument_kind not in {"PT", "CVT"}:
+                    issues.append("voltage binding instrument is not a PT/CVT")
+                elif str(binding.measurement_type).strip().lower() == "current" and instrument_kind != "CT":
+                    issues.append("current binding instrument is not a CT")
                 model_ratio = (getattr(instrument, "attributes", {}) or {}).get(
                     "voltage_ratio" if str(binding.measurement_type).lower() == "voltage"
                     else "current_ratio"
@@ -539,7 +546,8 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             if primary_side:
                 ratio_label += f" · primary {primary_side}"
             self._existing_bindings.addItem(
-                f"[{state}] {binding.protection_element_id}:{binding.relay_input_id} | "
+                f"[{state}] Binding {binding.binding_id} | "
+                f"{binding.protection_element_id}:{binding.relay_input_id} | "
                 f"{binding.measurement_type} {binding.result_quantity} | "
                 f"Instrument {binding.instrument_id} ratio {ratio_label} | "
                 f"Channel {binding.channel_id} phase {binding.phase_or_sequence}\n"
