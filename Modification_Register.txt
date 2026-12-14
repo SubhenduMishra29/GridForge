@@ -17390,3 +17390,13 @@ SLD persistent-route projection refresh — 2026-12-14
 - Prevents malformed persisted equipment payloads from being partially reconstructed or failing through incidental conversion/attribute errors.
 - Source commit: 8e8c73462b6885a78d4e7f480179303ce5a2b9f5 (`core/application/draft/network.py`).
 - Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+
+### SLD DraftConnection snapshot field validation — 2026-12-14
+
+- Hardened `DraftConnection.from_dict()` before restoring an authored Simple Wire.
+- Requires mapping-shaped records and route/validation metadata, canonical source and target endpoint references, a non-empty connection identity, the supported `simple_wire` kind, a non-empty layer identity, and distinct endpoints.
+- Rejects malformed connection records before they enter the restored SLD draft graph.
+- Source commit: d56a63f4d86d3acba59e91ae16bdb6023b1b976c (`core/application/draft/network.py`).
+- Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
