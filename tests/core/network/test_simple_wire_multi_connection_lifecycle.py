@@ -2,7 +2,8 @@
 
 import pytest
 
-from core.model import Bus, EndpointReference
+from core.model import Breaker, Bus, EndpointReference
+from core.model.endpoint_reference import EquipmentType
 from core.network import (
     ConnectivityError,
     Network,
@@ -110,3 +111,48 @@ def test_shared_bus_attachment_connections_survive_network_save_reopen():
         "BUS-B",
         "BUS-C",
     }
+
+
+@pytest.mark.parametrize(("closed", "connected"), [(True, True), (False, False)])
+def test_bus_breaker_bus_simple_wires_build_expected_switching_topology(closed, connected):
+    network = _network_with_buses()
+    breaker = Breaker("CB-001", closed=closed)
+    network.add_breaker(breaker)
+
+    from_terminal = TopologyEndpointReference.from_terminal(
+        EndpointReference.terminal(
+            equipment_type=EquipmentType.BREAKER,
+            equipment_id="CB-001",
+            terminal_role="from",
+        )
+    )
+    to_terminal = TopologyEndpointReference.from_terminal(
+        EndpointReference.terminal(
+            equipment_type=EquipmentType.BREAKER,
+            equipment_id="CB-001",
+            terminal_role="to",
+        )
+    )
+    network.add_simple_wire_connection(
+        SimpleWireConnection(
+            "WIRE-BUS-A-CB",
+            _bus_endpoint("BUS-A", "attachment-0"),
+            from_terminal,
+        )
+    )
+    network.add_simple_wire_connection(
+        SimpleWireConnection(
+            "WIRE-CB-BUS-B",
+            to_terminal,
+            _bus_endpoint("BUS-B", "attachment-0"),
+        )
+    )
+
+    graph = network.rebuild_topology()
+    bus_a = network.get_by_identity("BUS-A")
+    bus_b = network.get_by_identity("BUS-B")
+    assert (bus_b in graph[bus_a]) is connected
+    assert (bus_a in graph[bus_b]) is connected
+    assert breaker.from_terminal.is_connected
+    assert breaker.to_terminal.is_connected
+    network.connectivity.validate(network)
