@@ -1153,3 +1153,11 @@ After `ReconnectDraftConnectionCommand` reports success, SelectTool now reads th
 - The existing preflight document-generation guard therefore rejects a document switch between source and target acquisition instead of silently evaluating a source identity from one SLD against the currently active SLD.
 - Starting a wire without an active SLD document is rejected before preview state is created. The Application command remains authoritative for endpoint/topology validation and commit.
 - Fetch-back/source verification only. No tests, imports, CI, Qt runtime or GUI checks were run; cross-document interaction remains unverified.
+
+
+### SLD DraftNetwork activation ownership guard — 2026-12-14
+
+- Corrected `DraftSLDProjection.activate_document()` so the requested document must exactly match `Application.presentation.document_id` before it can become the active canvas projection.
+- Previously, `project(document_id=...)` correctly avoided publishing a non-active document, but `activate_document()` unconditionally assigned the returned snapshot to `_snapshot`, bypassing that ownership guard. A stale or out-of-order activation call could therefore replace the visible canvas with another document's DraftNetwork.
+- Activation now fails closed before changing the active snapshot when the Application has no active SLD document or the requested identity differs. The Application presentation remains authoritative; document-specific cache reads remain separate from canvas activation.
+- Source/fetch-back verification only. No tests, imports, CI, Qt runtime or GUI checks were run; delayed activation behavior remains unverified interactively.
