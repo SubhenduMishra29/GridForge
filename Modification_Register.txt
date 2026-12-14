@@ -18792,3 +18792,77 @@ Verification boundary:
 - No tests, imports, CI/workflows, application startup, Qt runtime or GUI
   acceptance checks were run, per user instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Protection Inspector contextual navigation and audit evidence
+Date: 2026-12-14
+Branch: feat/protection-inspector-provenance-closeout-1713
+
+Corrections:
+- Added an Inspector element navigator for the selected Relay's configured
+  ANSI Protection elements. Navigation selects the existing canonical
+  Protection function node through the shared SelectionManager.
+- Added active project and activation-generation context to the Inspector.
+- Extended per-element inspection with persisted measurement source
+  associations: RelayInput, measurement/result quantity, physical instrument,
+  explicit ratio, channel, phase/sequence, source equipment and electrical side.
+- Added the latest project-scoped durable audit cycle as a read-only ordered
+  audit trail using the Application audit record's append sequence, recorded
+  timestamp, occurred timestamp and timestamp domain.
+- Exposes available configuration revision/evaluation time, command/target,
+  Application result, Core postcondition observation and correlated field
+  feedback quality/authenticity/delivery/acknowledgement details.
+- Rechecks active project ID and activation generation after evidence reads;
+  withholds mixed-project evidence if activation changes.
+- Preserved typed settings, Apply/Discard, physical Relay lifecycle editing,
+  wiring navigation, and the existing Application command boundary.
+
+Contract boundary / blockers:
+- The Application exposes durable ordered audit append sequence and correlated
+  command/feedback records; the Inspector displays append order only. It does
+  not label this as a relay sequence-of-operation or infer operating chronology.
+- No dedicated relay-health/readiness model or freshness threshold is exposed
+  to this Inspector. No health state or stale/fresh classification is inferred.
+- Physical acknowledgement remains unknown/unavailable unless an explicit
+  correlated FIELD_FEEDBACK record supplies acknowledgement fields.
+
+Files:
+- ui/protection/protection_workspace.py
+- Modification_Register.txt
+
+Verification boundary:
+- Changed source fetched back for content review.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per user instruction.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Protection Relay-wide audit overview
+Date: 2026-12-14
+Branch: feat/protection-inspector-provenance-closeout-1713
+
+Corrections:
+- Added a Relay-overview audit section that aggregates the selected physical
+  Relay's records from the latest durable Protection execution cycle.
+- Includes cycle-start/cycle-complete envelope records, Relay-associated
+  decisions, dispatch intents and outcomes, plus FIELD_FEEDBACK rows correlated
+  by the exact audited command ID.
+- Preserves the audit store's durable append sequence; the UI does not reorder
+  events by their source timestamps or claim an authoritative relay SOE.
+- Keeps per-element Inspector audit and measurement provenance available when
+  an individual ANSI function is selected.
+- The overview is read-only and consumes only the Application audit read model.
+  No Protection evaluation, dispatch, acknowledgement inference or Core
+  mutation was introduced.
+
+Files:
+- ui/protection/protection_workspace.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source fetched back for content review.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per user instruction.
+======================================================================
