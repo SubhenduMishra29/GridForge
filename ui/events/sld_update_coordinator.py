@@ -462,6 +462,12 @@ class SLDUpdateCoordinator:
             # retain the previous canvas for rollback.
             if self._project_state_clear is not None:
                 self._project_state_clear()
+            # ProjectLoaded crosses the Application project boundary. Clear
+            # committed projections as well as transient draft state before
+            # reconciling the new project's read models; otherwise a project
+            # with no active SLD document can leave prior-project symbols
+            # registered in the shared projection manager.
+            self._projection_manager.clear()
             if self._draft_projection is not None:
                 self._draft_projection.clear()
             presentation = self._application.presentation
