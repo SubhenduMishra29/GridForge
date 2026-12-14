@@ -18023,3 +18023,29 @@ Date: 2026-12-14
   activation and workspace routing inconsistent.
 - Source and register updated only. No tests, imports, CI, workflows, Qt
   runtime or GUI checks were run, as directed.
+
+
+### Control inactive-project cross-view selection correction — PR #1696 integration
+Date: 2026-12-14
+
+- Reconciled Madhuri's source correction from original commit
+  e372f4e2524981f0e845af092c7dd98b9551a2ff, documented by commit
+  d6070692b4b918e3c5be74b9fc12efa4b9735384.
+- Integrated the source behavior into
+  ui/control/control_workspace.py on the PR #1696 head branch:
+  when Application.read_control() cannot resolve an active project during
+  a shared selection event, clear the Control canvas highlight, selected
+  component/rung/connection and Inspector target instead of retaining stale
+  state from the previous project.
+- Added audit/CONTROL_WORKBENCH_COMPLETION_REGISTER.md to the PR branch so
+  the Control delivery scope, architecture boundaries, evidence status and
+  outstanding work travel with the integrated workbench.
+- PR-branch source integration commit:
+  5b18fcd1fc6b159d86b3a0ab2a710a3da467b99d.
+- PR-branch Control register commit:
+  3880979b6cd126888ba4d981d4000a86b38590e3.
+- Original commits were not fast-forward mergeable into this PR branch because
+  their histories diverged. Their focused source and register changes were
+  reconciled as new commits; no history rewrite or force-push was performed.
+- No tests, CI, workflows, imports, Qt runtime or GUI checks were run, per
+  the code-only instruction. Verification remains pending.
