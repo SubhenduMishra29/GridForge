@@ -5,6 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from core.application.services.sld_endpoint_geometry import transform_presentation_anchor
 from ui.equipment.symbol.symbol_base import SymbolBase
 from ui.tools.select_tool import SelectTool
 
@@ -71,6 +72,16 @@ def test_group_rotation_updates_symbol_orientation_and_rotates_positions_about_s
         90.0,
         0.0,
     ]
+    assert transform_presentation_anchor(
+        (transforms[0]["x"], transforms[0]["y"]),
+        (10.0, 0.0),
+        transforms[0]["presentation"],
+    ) == (20.0, 20.0)
+    assert transform_presentation_anchor(
+        (transforms[1]["x"], transforms[1]["y"]),
+        (10.0, 0.0),
+        transforms[1]["presentation"],
+    ) == (30.0, 30.0)
     # Preflight and transform construction do not mutate the source Core/SLD
     # presentation objects; the immutable Application command owns the edit.
     assert nodes[0].presentation.rotation == 0.0
@@ -93,6 +104,16 @@ def test_group_scale_updates_symbol_scale_and_relative_positions(monkeypatch):
         2.0,
         3.0,
     ]
+    assert transform_presentation_anchor(
+        (transforms[0]["x"], transforms[0]["y"]),
+        (10.0, 0.0),
+        transforms[0]["presentation"],
+    ) == (20.0, 20.0)
+    assert transform_presentation_anchor(
+        (transforms[1]["x"], transforms[1]["y"]),
+        (10.0, 0.0),
+        transforms[1]["presentation"],
+    ) == (70.0, 20.0)
 
 
 def test_group_transform_rejects_incomplete_selection_without_application_mutation(monkeypatch):
