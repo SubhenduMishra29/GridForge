@@ -17898,3 +17898,20 @@ Correction:
 Verification:
 - Source and register fetch-back only. Tests, CI, workflows and live Qt GUI
   acceptance were not run, as deferred by instruction.
+
+
+======================================================================
+GridForge V2 — SLD terminal connectivity malformed-reference diagnostics
+Date: 2026-12-14
+
+Correction:
+- Terminal Inspector projection now detects malformed terminal_connectivity
+  entries that identify the selected terminal role but do not contain exactly
+  the required role/endpoint pair.
+- Such references are no longer silently discarded and reported as merely
+  unavailable. The Inspector reports malformed connectivity and withholds a
+  canonical endpoint identity rather than presenting an unreliable link.
+
+Verification:
+- Source and register fetch-back only. Tests, CI, workflows and live Qt GUI
+  acceptance were not run, as deferred by instruction.
