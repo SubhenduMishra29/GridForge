@@ -17316,3 +17316,13 @@ SLD persistent-route projection refresh — 2026-12-14
 - The canonical creation registry freezes nested contract records as immutable mapping proxies; the previous concrete-type check incorrectly rejected valid trusted terminal requirements at SLD draft commit.
 - Source commit: 53d366ff81cd52b0c964eb886040fcbedcd27320 (`core/application/draft/handlers.py`).
 - Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+
+### Draft commit fails closed on malformed canonical terminal requirements — 2026-12-14
+
+- Strengthened terminal requirement reconciliation to reject blank or duplicate terminal identities and require exactly one matching record for the endpoint role.
+- Validates that `allowed_connection_types` is a tuple/list of nonblank strings before constructing a set, preventing malformed trusted metadata from raising an uncaught `TypeError` during the SLD commit preflight.
+- Emits targeted validation diagnostics and stops before Core command preparation when terminal requirement identities or permissions are malformed.
+- Source commit: 655d3b498933515453a1e6c8d4debd687d22442a (`core/application/draft/handlers.py`).
+- Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
