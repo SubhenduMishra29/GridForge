@@ -43,6 +43,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         self._project_scope: tuple[str, int] | None = None
         self._network_elements: dict[str, Any] = {}
         self._functions: dict[str, Any] = {}
+        self._function_configurations: dict[str, Any] = {}
         self._channels: dict[str, Any] = {}
         self._instruments: dict[str, Any] = {}
 
@@ -152,6 +153,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
             self._add_placeholder(self._phase)
             self._network_elements = {}
             self._functions = {}
+            self._function_configurations = {}
             self._channels = {}
             self._instruments = {}
             try:
@@ -185,6 +187,7 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 if self._instrument_kind(item) in {"PT", "CVT"}
             }
             for configuration in sorted(functions, key=lambda item: (str(item.relay_id), str(item.element_id))):
+                self._function_configurations[str(configuration.element_id)] = configuration
                 eligible = False
                 for channel_id in configuration.input_channel_ids.values():
                     channel = self._channels.get(str(channel_id))
@@ -445,18 +448,105 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
         )
 
     def _refresh_existing_bindings(self) -> None:
+        """Project persisted bindings against current project read models."""
         try:
             bindings = self._application.read_protection_measurement_bindings()
-        except (RuntimeError, AttributeError):
+        except (RuntimeError, AttributeError) as exc:
+            self._existing_bindings.addItem(f"Binding inventory unavailable: {exc}")
             return
+
         self._existing_bindings.clear()
+        if not bindings:
+            self._existing_bindings.addItem("No persisted Protection measurement bindings.")
+            return
+
         for binding in bindings:
-            endpoint = dict(binding.source_endpoint_reference)
-            endpoint_label = ":".join(str(endpoint.get(key, "")) for key in ("kind", "object_id", "terminal_role", "attachment_id") if endpoint.get(key) is not None)
-            self._existing_bindings.addItem(
-                f"{binding.binding_id} | {binding.protection_element_id}:{binding.relay_input_id} | "
-                f"{binding.instrument_id} | {binding.channel_id} | {binding.phase_or_sequence} | {endpoint_label}"
+            issues: list[str] = []
+            review: list[str] = []
+            configuration = self._function_configurations.get(
+                str(binding.protection_element_id)
             )
+            if configuration is None:
+                issues.append("protection element is not configured")
+            else:
+                configured_channel = configuration.input_channel_ids.get(
+                    str(binding.relay_input_id)
+                )
+                if configured_channel is None:
+                    issues.append("RelayInput is absent from the function configuration")
+                elif str(configured_channel) != str(binding.channel_id):
+                    issues.append("binding channel differs from the configured RelayInput channel")
+
+            channel = self._channels.get(str(binding.channel_id))
+            if channel is None:
+                issues.append("measurement channel is missing")
+            else:
+                if str(getattr(channel, "source_id", "")) != str(binding.instrument_id):
+                    issues.append("channel source does not match the physical instrument")
+                if str(getattr(channel, "signal_type", "")).strip().lower() != str(
+                    binding.measurement_type
+                ).strip().lower():
+                    issues.append("channel signal type does not match the binding measurement")
+                if str(getattr(channel, "phase", "")).strip().upper() != str(
+                    binding.phase_or_sequence
+                ).strip().upper():
+                    issues.append("channel phase/sequence does not match the binding")
+
+            instrument = self._network_elements.get(str(binding.instrument_id))
+            if instrument is None:
+                issues.append("physical instrument is missing from the active project")
+            elif str(getattr(instrument, "object_id", "")) != str(binding.instrument_id):
+                issues.append("physical instrument identity does not match the binding")
+            else:
+                model_ratio = (getattr(instrument, "attributes", {}) or {}).get(
+                    "voltage_ratio" if str(binding.measurement_type).lower() == "voltage"
+                    else "current_ratio"
+                )
+                if model_ratio is None:
+                    review.append("model ratio not exposed; explicit ratio retained without inference")
+                else:
+                    try:
+                        if float(model_ratio) != float(binding.instrument_ratio):
+                            issues.append("explicit binding ratio differs from the instrument model ratio")
+                    except (TypeError, ValueError, OverflowError):
+                        review.append("instrument model ratio is not numeric; manual engineering review required")
+
+            endpoint = binding.source_endpoint_reference
+            source_id = str(binding.source_equipment_id)
+            source = self._network_elements.get(source_id)
+            if source is None:
+                issues.append("measured source equipment is missing")
+            if str(getattr(endpoint, "object_id", "")) != source_id:
+                issues.append("source endpoint identity differs from source equipment")
+            if getattr(endpoint, "is_terminal", False):
+                role = str(getattr(endpoint, "terminal_role", ""))
+                if not role:
+                    issues.append("source terminal role is missing")
+
+            if issues:
+                state = "INVALID"
+                detail = "; ".join(issues)
+            elif review:
+                state = "REVIEW"
+                detail = "; ".join(review)
+            else:
+                state = "CONSISTENT"
+                detail = "Current project links and explicit instrument ratio agree."
+
+            endpoint_label = str(endpoint)
+            ratio_label = f"{float(binding.instrument_ratio):g}"
+            primary_side = getattr(binding, "instrument_primary_side", None)
+            if primary_side:
+                ratio_label += f" · primary {primary_side}"
+            self._existing_bindings.addItem(
+                f"[{state}] {binding.protection_element_id}:{binding.relay_input_id} | "
+                f"{binding.measurement_type} {binding.result_quantity} | "
+                f"Instrument {binding.instrument_id} ratio {ratio_label} | "
+                f"Channel {binding.channel_id} phase {binding.phase_or_sequence}\n"
+                f"Source {source_id} / {binding.electrical_side} / {endpoint_label}\n"
+                f"{detail}"
+            )
+
 
 
 __all__ = ["ProtectionMeasurementBindingEditor"]
