@@ -113,6 +113,7 @@ class ControlWorkspace(QWidget):
             canvas_refresh=self._presentation_refresh,
             history_refresh=self._toolbar.refresh_history_state,
             state_refresh=self._refresh_project_state,
+            project_reset=self._reset_project_presentation,
         )
         self._inspector.setMinimumWidth(280)
         self._inspector.setMaximumWidth(420)
@@ -180,11 +181,13 @@ class ControlWorkspace(QWidget):
 
     def _refresh_project_state(self) -> None:
         """Mirror the canonical Application dirty state after every project event."""
-        try:
-            dirty = bool(self._application.is_dirty)
-        except Exception:
-            dirty = False
-        self._status.set_project_dirty(dirty)
+        self._status.set_project_dirty(bool(self._application.is_dirty))
+
+    def _reset_project_presentation(self) -> None:
+        """Drop project-owned transient UI state before binding a new project."""
+        self._interaction.clear_project_state()
+        self._selection_manager.clear()
+        self._inspector.reset_project_context()
 
     def _interaction_cancel(self) -> None:
         self._interaction.cancel()
