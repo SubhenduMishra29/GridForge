@@ -27,16 +27,16 @@ No row is accepted solely because a widget, panel, symbol or screen is visible.
 | SLD-07 | Rotate and scale symbols without moving electrical terminals incorrectly | SelectTool atomic group transforms, GraphicsView single-symbol rotation, SetSLDNodeTransformsCommand, terminal-anchor projection | Single/group rotation, scale and terminal-anchor regressions CI-verified | Live keyboard/toolbar interaction, actual terminal snapping, undo/redo and full visual acceptance |
 | SLD-08 | Connect using actual terminal/attachment identities | EndpointReference, topology commands, SLDController, WireTool exact-hit SnapSystem resolution | WireTool exact-identity and fail-closed terminal regressions CI-verified | Execute terminal/attachment hit matrix, same-equipment rejection, B-B-B and live snapping for supported equipment families |
 | SLD-09 | Construct bus-breaker-bus and bus-bus arrangements | SimpleWireConnection, EndpointReference, ConnectivityResolver and TopologyManager switching-boundary projection | Core closed/open Bus-Breaker-Bus topology regression CI-verified; Bus-Bus lifecycle tests retained | Execute full GUI workflow for Bus-Breaker-Bus and Bus-Bus; verify preview, endpoint identity and rendered routes |
-| SLD-10 | Insert breaker/transformer/CT into first, middle and last route segments | ElectricalInsertionService, SLDService route split | Regression authored — unverified | Execute segment-boundary tests and inspect route geometry in GUI |
-| SLD-11 | Insert PT/CVT as shunt instrumentation | Insertion contracts and shunt command path | Code present — unverified | Verify primary shunt endpoints, secondary identity and retry/error feedback |
-| SLD-12 | Preserve source/target connectivity and object identity during failed insertion | CommandManager shared transaction and SLD pre-commit reconciliation | Regression authored — unverified | Execute Application-level rollback regression; inspect Core + SLD snapshots and history |
+| SLD-10 | Insert breaker/transformer/CT into first, middle and last route segments | ElectricalInsertionService, SLDService route split and transformed terminal anchors | Route split, terminal-anchor and insertion contract regressions CI-verified; GUI insertion unverified | Execute first/middle/last insertion in live SLD and verify route identity/geometry |
+| SLD-11 | Insert PT/CVT as shunt instrumentation | Insertion contracts, shunt command path and explicit primary conductor roles | PT/CVT shunt command/service/contract regressions CI-verified; GUI unverified | Verify primary shunt endpoints, secondary identity and retry/error feedback in live SLD |
+| SLD-12 | Preserve source/target connectivity and object identity during failed insertion | CommandManager shared transaction and SLD pre-commit reconciliation | Partial insertion rollback and stale-anchor regressions CI-verified; full history/UI rollback unverified | Verify Core + SLD snapshots, command history and selection after failed live insertion |
 | SLD-13 | Undo/redo placement, connection, insertion and property changes | CommandManager and projection refresh | Open | Run end-to-end undo/redo sequences and verify no stale selection or duplicate identity |
 | SLD-14 | Inspect selected equipment identity, ratings, terminal inventory and connectivity | Application read models → SelectionProjectionCoordinator → PropertiesPanelWidget | Code present — unverified | Selection matrix across buses, transformers, breakers, CT/PT, cables, machines and loads |
 | SLD-15 | Edit permitted engineering parameters through immutable commands | EngineeringParameterEditor → Application.execute | Code present — unverified | Valid/invalid edits, Core validation, command history and read-model refresh |
 | SLD-16 | Inspect measurement/protection associations and validation diagnostics | Measurement/Protection read services and inspector projections | Regression authored — unverified | Execute instrument and relay association projection tests; verify GUI rendering, navigation to affected item and stale-reference behavior |
 | SLD-17 | Route invalid-operation feedback to affected equipment or connection | Application diagnostics and Messages panel | Open | Invalid topology, stale route, missing anchor and persistence gate GUI tests |
 | SLD-18 | Save and reopen without model drift or duplicate presentation records | Project package serializer and SLD persistence lifecycle | Open | Before/after canonical Core and SLD identity snapshots |
-| SLD-19 | Inspect connection route, ownership and terminal endpoint geometry | SLD model and route projection | Regression authored — unverified | First/middle/last segment, orthogonal/manual/direct routes and transformed anchors |
+| SLD-19 | Inspect connection route, ownership and terminal endpoint geometry | SLD model, route projection and persisted endpoint-anchor geometry | Route split, transformed anchor and stale-geometry regressions CI-verified; rendered GUI route inspection unverified | First/middle/last segment, orthogonal/manual/direct routes and transformed anchors in live SLD |
 | SLD-20 | Visual quality and usability match functional composition of references | Uploaded 57-image reference pack | Open | Side-by-side review at representative window sizes; no third-party branding |
 
 ## Current implementation evidence in PR #1696
@@ -1012,3 +1012,14 @@ The first CI execution reached the new B-B-B test and both closed/open Bus-adjac
 - Full suite: **86 failed, 2,094 passed, 32 skipped, 1 warning**. Exact failure IDs are unchanged from prior verified code head `a5cbfdf0468e9d3af4b3f77d4f77b779d8be38f9`: 86/86 common, no new failures; the two new B-B-B parameter cases passed.
 
 **Disposition:** Core B-B-B closed/open topology = **CI-verified**. Full UI wire authoring, terminal preview/snap, rollback, SLD route rendering and live GUI acceptance remain open. Do not mark SLD-09 end-to-end accepted.
+
+
+### SLD-10 / SLD-11 / SLD-12 / SLD-19 regression verification — 2026-12-14
+
+**Tested code head:** `b9cfeb7bbc573c5f8173e0751085ad9b671555a3`.
+
+The full CI suite executed the following existing regression groups without failures:
+- `tests/application/test_sld_endpoint_geometry.py`: first/middle/last route splitting, transformed terminal anchors, stale endpoint snapshot rejection, fail-closed resolver behavior and rollback after partial second-wire creation.
+- `tests/application/test_electrical_insertion_contract.py`: CT series contract, PT/CVT shunt-only contracts, explicit primary arrangement/roles, switching insertion validation and canonical command family coverage.
+
+These tests are CI-verified, but they do not replace live GUI insertion/preview, route rendering, source/target identity inspection, diagnostics navigation, or undo/redo acceptance. The corresponding engineer-journey rows now distinguish test-level verification from full workflow acceptance.
