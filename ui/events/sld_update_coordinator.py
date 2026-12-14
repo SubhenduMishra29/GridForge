@@ -122,6 +122,18 @@ class SLDUpdateCoordinator:
             active = self._active_document_provider()
             if active is not None and not isinstance(active, SLDDocument):
                 raise TypeError("active_document_provider must return an SLDDocument or None")
+            live_documents: tuple[SLDDocument, ...] | None = None
+            if self._documents_provider is not None:
+                provided = tuple(self._documents_provider())
+                if any(not isinstance(item, SLDDocument) for item in provided):
+                    raise TypeError("documents_provider must yield only SLDDocument instances")
+                live_documents = provided
+                if active is not None and all(
+                    item.document_id != active.document_id for item in live_documents
+                ):
+                    raise RuntimeError(
+                        "The active SLD document is absent from the live workspace document collection."
+                    )
             if active is None:
                 if self._document is not None:
                     self.detach_document()
@@ -129,6 +141,13 @@ class SLDUpdateCoordinator:
                         self._draft_projection.clear()
             elif active is not self._document:
                 self.bind_document(active)
+            if live_documents is not None and self._draft_projection is not None:
+                # Retire removed inactive documents as well as the previously
+                # active one. Otherwise their cached draft projections could
+                # accept delayed events after a tab was closed.
+                self._draft_projection.retain_documents(
+                    item.document_id for item in live_documents
+                )
         elif self._document is None:
             presentation = self._application.presentation
             if isinstance(presentation, SLDDocument):
