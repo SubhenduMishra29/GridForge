@@ -10,6 +10,7 @@ or a second canvas. DraftNetwork is read through the Application boundary.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import isfinite
 from types import MappingProxyType
 from typing import Any, Mapping
 
@@ -179,41 +180,124 @@ class DraftSLDProjection:
             ))
 
             nodes: list[DraftSLDCanvasNode] = []
+            seen_draft_ids: set[str] = set()
             for item in equipment:
+                draft_id = item.get("draft_id")
+                equipment_type = item.get("equipment_type")
+                if not isinstance(draft_id, str) or not draft_id.strip():
+                    raise ValueError("Draft SLD equipment requires a non-empty draft_id.")
+                if draft_id in seen_draft_ids:
+                    raise ValueError(f"Duplicate Draft SLD equipment identity: {draft_id!r}.")
+                seen_draft_ids.add(draft_id)
+                if not isinstance(equipment_type, str) or not equipment_type.strip():
+                    raise ValueError(f"Draft SLD equipment {draft_id!r} requires an equipment_type.")
                 placement = item.get("placement")
                 if placement is None:
                     continue
-                presentation = dict(item.get("presentation", {}))
+                if not isinstance(placement, (tuple, list)) or len(placement) != 2:
+                    raise ValueError(f"Draft SLD equipment {draft_id!r} has invalid placement geometry.")
+                coordinates = []
+                for coordinate in placement:
+                    if isinstance(coordinate, bool):
+                        raise ValueError(f"Draft SLD equipment {draft_id!r} has non-numeric placement geometry.")
+                    try:
+                        numeric = float(coordinate)
+                    except (TypeError, ValueError, OverflowError) as exc:
+                        raise ValueError(
+                            f"Draft SLD equipment {draft_id!r} has non-numeric placement geometry."
+                        ) from exc
+                    if not isfinite(numeric):
+                        raise ValueError(f"Draft SLD equipment {draft_id!r} has non-finite placement geometry.")
+                    coordinates.append(numeric)
+                presentation_data = item.get("presentation", {})
+                validation_data = item.get("validation_state", {})
+                if not isinstance(presentation_data, Mapping) or not isinstance(validation_data, Mapping):
+                    raise TypeError(f"Draft SLD equipment {draft_id!r} metadata must be mappings.")
+                presentation = dict(presentation_data)
                 rotation = presentation.get("rotation", presentation.get("orientation", 0.0))
+                if isinstance(rotation, bool):
+                    raise ValueError(f"Draft SLD equipment {draft_id!r} has invalid rotation.")
+                try:
+                    rotation = float(rotation or 0.0)
+                except (TypeError, ValueError, OverflowError) as exc:
+                    raise ValueError(f"Draft SLD equipment {draft_id!r} has invalid rotation.") from exc
+                if not isfinite(rotation):
+                    raise ValueError(f"Draft SLD equipment {draft_id!r} has non-finite rotation.")
+                terminal_contract = item.get("terminal_contract", ())
+                if not isinstance(terminal_contract, (tuple, list)) or any(
+                    not isinstance(role, str) or not role.strip() for role in terminal_contract
+                ):
+                    raise ValueError(f"Draft SLD equipment {draft_id!r} has invalid terminal roles.")
+                layer_id = item.get("layer_id", "default")
+                if not isinstance(layer_id, str) or not layer_id.strip():
+                    raise ValueError(f"Draft SLD equipment {draft_id!r} has invalid layer_id.")
                 nodes.append(DraftSLDCanvasNode(
-                    draft_id=str(item["draft_id"]),
-                    equipment_type=str(item["equipment_type"]),
-                    display_name=str(item.get("display_name") or item["equipment_type"]),
-                    x=float(placement[0]),
-                    y=float(placement[1]),
-                    rotation=float(rotation or 0.0),
-                    terminal_roles=tuple(str(v) for v in item.get("terminal_contract", ())),
+                    draft_id=draft_id,
+                    equipment_type=equipment_type,
+                    display_name=str(item.get("display_name") or equipment_type),
+                    x=coordinates[0],
+                    y=coordinates[1],
+                    rotation=rotation,
+                    terminal_roles=tuple(terminal_contract),
                     presentation=presentation,
-                    validation_state=dict(item.get("validation_state", {})),
-                    layer_id=str(item.get("layer_id", "default")),
+                    validation_state=dict(validation_data),
+                    layer_id=layer_id,
                 ))
 
             draft_connections: list[DraftSLDCanvasConnection] = []
+            seen_connection_ids: set[str] = set()
             for item in connections:
+                connection_id = item.get("connection_id")
+                if not isinstance(connection_id, str) or not connection_id.strip():
+                    raise ValueError("Draft SLD connection requires a non-empty connection_id.")
+                if connection_id in seen_connection_ids:
+                    raise ValueError(f"Duplicate Draft SLD connection identity: {connection_id!r}.")
+                seen_connection_ids.add(connection_id)
+                source = DraftEndpointReference.from_value(item.get("source"))
+                target = DraftEndpointReference.from_value(item.get("target"))
+                if source == target:
+                    raise ValueError(f"Draft SLD connection {connection_id!r} cannot connect an endpoint to itself.")
                 route_data = item.get("route", {})
-                points = ()
                 if isinstance(route_data, Mapping):
                     points = route_data.get("points", ())
                 elif isinstance(route_data, (tuple, list)):
                     points = route_data
+                else:
+                    raise TypeError(f"Draft SLD connection {connection_id!r} has invalid route metadata.")
+                if not isinstance(points, (tuple, list)):
+                    raise TypeError(f"Draft SLD connection {connection_id!r} route points must be a sequence.")
+                normalized_points = []
+                for point in points:
+                    if not isinstance(point, (tuple, list)) or len(point) != 2:
+                        raise ValueError(f"Draft SLD connection {connection_id!r} has invalid route geometry.")
+                    normalized_point = []
+                    for coordinate in point:
+                        if isinstance(coordinate, bool):
+                            raise ValueError(f"Draft SLD connection {connection_id!r} has non-numeric route geometry.")
+                        try:
+                            numeric = float(coordinate)
+                        except (TypeError, ValueError, OverflowError) as exc:
+                            raise ValueError(
+                                f"Draft SLD connection {connection_id!r} has non-numeric route geometry."
+                            ) from exc
+                        if not isfinite(numeric):
+                            raise ValueError(f"Draft SLD connection {connection_id!r} has non-finite route geometry.")
+                        normalized_point.append(numeric)
+                    normalized_points.append(tuple(normalized_point))
+                connection_validation = item.get("validation_state", {})
+                if not isinstance(connection_validation, Mapping):
+                    raise TypeError(f"Draft SLD connection {connection_id!r} validation state must be a mapping.")
+                layer_id = item.get("layer_id", "default")
+                if not isinstance(layer_id, str) or not layer_id.strip():
+                    raise ValueError(f"Draft SLD connection {connection_id!r} has invalid layer_id.")
                 draft_connections.append(DraftSLDCanvasConnection(
-                    connection_id=str(item["connection_id"]),
-                    source=DraftEndpointReference.from_value(item["source"]),
-                    target=DraftEndpointReference.from_value(item["target"]),
-                    connection_kind=str(item.get("connection_kind", "simple_wire")),
-                    route=tuple(points),
-                    validation_state=dict(item.get("validation_state", {})),
-                    layer_id=str(item.get("layer_id", "default")),
+                    connection_id=connection_id,
+                    source=source,
+                    target=target,
+                    connection_kind=item.get("connection_kind", "simple_wire"),
+                    route=tuple(normalized_points),
+                    validation_state=dict(connection_validation),
+                    layer_id=layer_id,
                 ))
 
             snapshot = DraftSLDCanvasSnapshot(
