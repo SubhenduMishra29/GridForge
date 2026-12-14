@@ -153,6 +153,8 @@ def test_bus_breaker_bus_simple_wires_build_expected_switching_topology(closed, 
     bus_b = network.get_by_identity("BUS-B")
     assert (bus_b in graph[bus_a]) is connected
     assert (bus_a in graph[bus_b]) is connected
-    assert breaker.from_terminal.is_connected
-    assert breaker.to_terminal.is_connected
+    # Simple Wire is a separate connectivity aggregate; it does not mutate
+    # the Breaker's direct physical Terminal.endpoint field.
+    assert len(network.connectivity.connections_for_endpoint(from_terminal)) == 1
+    assert len(network.connectivity.connections_for_endpoint(to_terminal)) == 1
     network.connectivity.validate(network)
