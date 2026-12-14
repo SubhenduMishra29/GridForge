@@ -347,6 +347,8 @@ class DraftSLDProjection:
         """Release cached projections for documents removed from the project."""
         live = {str(value).strip() for value in document_ids if isinstance(value, str) and value.strip()}
         removed = set(self._snapshots) - live
+        if self._active_document_id is not None and self._active_document_id not in live:
+            removed.add(self._active_document_id)
         self._retired_document_ids.update(removed)
         for document_id in tuple(self._snapshots):
             if document_id not in live:
