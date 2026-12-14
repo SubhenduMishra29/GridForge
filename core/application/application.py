@@ -750,7 +750,6 @@ class Application:
                 read_service=self._read_service,
                 measurement_read_service=self._measurement_channel_read_service,
             )
-        project_id = None
         if mapping is not None:
             lifecycle = self._project_lifecycle
             active_context = lifecycle.context if lifecycle is not None else None
