@@ -17876,3 +17876,25 @@ Correction:
 Verification:
 - Source and register fetch-back only. Tests, CI, workflows and live Qt GUI
   acceptance were not run, as deferred by instruction.
+
+
+======================================================================
+GridForge V2 — SLD terminal selection commit/undo reconciliation
+Date: 2026-12-14
+
+Correction:
+- Reconcile selected draft equipment terminal identities before projecting the
+  terminal Inspector target on NetworkCommitted and commit-related redo events.
+  The draft terminal identity is translated through the authoritative
+  created_elements draft_id/core_id mapping to the committed equipment
+  terminal identity.
+- On undo, translate the selected committed equipment terminal back to its
+  draft terminal identity only when the corresponding draft equipment is
+  present in the Application draft read model.
+- Keep terminal selection in the terminal selection domain and preserve the
+  terminal role. Unmapped identities continue through the normal terminal
+  projection path.
+
+Verification:
+- Source and register fetch-back only. Tests, CI, workflows and live Qt GUI
+  acceptance were not run, as deferred by instruction.
