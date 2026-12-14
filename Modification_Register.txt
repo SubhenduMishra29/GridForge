@@ -17805,3 +17805,14 @@ Date: 2026-12-14
 - Ensured ControlWorkspace refreshes its project-state indicator immediately after its own command execution, undo, redo, and explicit workspace refresh. This does not rely solely on asynchronous or external event routing.
 - Kept event-driven refresh for cross-workspace Application mutations and project lifecycle events; all displayed state is still read from Application.is_dirty.
 - No tests or CI were run, per implementation-first instruction.
+
+
+GridForge V2 — Control project transition presentation reset
+Date: 2026-12-14
+- ControlUpdateCoordinator now invokes a project-reset callback on ProjectLoaded and ProjectClosed before rebuilding/clearing the Control projection.
+- ControlWorkspace clears transient Ladder tool/preview state, local selection and the canonical SelectionManager selection at project boundaries. This prevents matching object IDs in a replacement project from retaining selection belonging to the outgoing project.
+- ControlInspector now exposes reset_project_context() to clear selection-bound component/configuration fields, action-binding/interlock presentation, signal lists and wiring provenance without altering persistent project data or dropping the application-scoped instrumentation navigator.
+- Project activation rebinds the new Control read model after the reset; project close clears the canvas and Inspector. Existing workspace projection continues to gate editing actions and history controls based on active-project state.
+- The status indicator now distinguishes “Project: No active project” from “Project: Saved”.
+- SAVE updates the canonical dirty-state indicator; CANCEL emits no project transition and therefore preserves the current transient workspace context; DISCARD is reflected by the subsequent close/activation event.
+- No tests or CI were run, per implementation-first instruction.
