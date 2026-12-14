@@ -424,52 +424,7 @@ class SelectTool(ToolBase):
             self._invalidate_reconnect_context()
             return True
         if key in (82, "R", "r") and getattr(self, "_selected_draft_wire_hit", None) is not None:
-            selected_hit = self._selected_draft_wire_hit
-            locked = self._locked_layer_for_hit(selected_hit)
-            if locked is not None:
-                self._report_locked_mutation(*locked)
-                return True
-            connection_id = selected_hit.draft_connection_id
-            reader = getattr(self.application, "read_draft_network", None)
-            try:
-                snapshot = reader() if callable(reader) else None
-                current = (
-                    self._draft_connection_from_snapshot(snapshot, connection_id)
-                    if isinstance(snapshot, dict)
-                    else None
-                )
-                exists = current is not None
-            except (ApplicationError, RuntimeError, TypeError, ValueError):
-                exists = False
-            presentation = getattr(self.application, "presentation", None)
-            document_id = getattr(presentation, "document_id", None)
-            project_id = snapshot.get("project_id") if isinstance(snapshot, dict) else None
-            activation_generation = (
-                snapshot.get("activation_generation") if isinstance(snapshot, dict) else None
-            )
-            if (
-                not exists
-                or not isinstance(document_id, str)
-                or not document_id.strip()
-                or not isinstance(project_id, str)
-                or not project_id.strip()
-                or isinstance(activation_generation, bool)
-                or not isinstance(activation_generation, int)
-                or activation_generation < 1
-            ):
-                self._selected_draft_wire_hit = None
-                self._clear_draft_wire_reconnect_preview()
-                self._report_reconnect_status(
-                    "Reconnect unavailable: the selected wire or its active project/document identity is stale. Select the current wire and try again."
-                )
-                return True
-            self._reconnect_project_id = project_id
-            self._reconnect_activation_generation = activation_generation
-            self._reconnect_document_id = document_id
-            self._clear_draft_wire_reconnect_preview()
-            self._reconnect_armed = True
-            self._reconnect_end = None
-            self._report_reconnect_status("Reconnect mode: press S to replace the source end or T to replace the target end; Escape cancels.")
+            self._arm_draft_wire_reconnect(self._selected_draft_wire_hit)
             return True
         if getattr(self, "_reconnect_armed", False) and key in (83, "S", "s"):
             self._reconnect_end = "source"
@@ -1527,11 +1482,22 @@ class SelectTool(ToolBase):
         selected_hit = getattr(self, "_selected_draft_wire_hit", None)
         if selected_hit is None:
             return False
+        return self._arm_draft_wire_reconnect(selected_hit)
+
+    def _arm_draft_wire_reconnect(self, selected_hit: CanvasHitTarget) -> bool:
+        """Single validation and activation path for keyboard and Inspector reconnect."""
         locked = self._locked_layer_for_hit(selected_hit)
         if locked is not None:
             self._report_locked_mutation(*locked)
             return False
-        connection_id = selected_hit.draft_connection_id
+        connection_id = getattr(selected_hit, "draft_connection_id", None)
+        if not isinstance(connection_id, str) or not connection_id.strip():
+            self._selected_draft_wire_hit = None
+            self._clear_draft_wire_reconnect_preview()
+            self._report_reconnect_status(
+                "Reconnect unavailable: select a current DraftNetwork Simple Wire."
+            )
+            return False
         reader = getattr(self.application, "read_draft_network", None)
         try:
             snapshot = reader() if callable(reader) else None
@@ -1540,10 +1506,9 @@ class SelectTool(ToolBase):
                 if isinstance(snapshot, dict)
                 else None
             )
-            exists = current is not None
         except (ApplicationError, RuntimeError, TypeError, ValueError):
-            exists = False
             snapshot = None
+            current = None
         presentation = getattr(self.application, "presentation", None)
         document_id = getattr(presentation, "document_id", None)
         project_id = snapshot.get("project_id") if isinstance(snapshot, dict) else None
@@ -1551,7 +1516,7 @@ class SelectTool(ToolBase):
             snapshot.get("activation_generation") if isinstance(snapshot, dict) else None
         )
         if (
-            not exists
+            current is None
             or not isinstance(document_id, str)
             or not document_id.strip()
             or not isinstance(project_id, str)
@@ -1566,6 +1531,7 @@ class SelectTool(ToolBase):
                 "Reconnect unavailable: the selected wire or its active project/document identity is stale. Select the current wire and try again."
             )
             return False
+        self._selected_draft_wire_hit = selected_hit
         self._reconnect_project_id = project_id
         self._reconnect_activation_generation = activation_generation
         self._reconnect_document_id = document_id
