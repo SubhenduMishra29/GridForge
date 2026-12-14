@@ -1224,7 +1224,26 @@ def create_application(
         # installed only by the successful activation transaction.
         return persistence.load(path)
 
-    def save_project(context, active_network, presentation, path, presentation_collection=None, protection_snapshot=None):
+    def save_project(
+        context,
+        active_network,
+        presentation,
+        path,
+        presentation_collection=None,
+        protection_snapshot=None,
+        control_snapshot=None,
+    ):
+        if not isinstance(control_snapshot, tuple) or len(control_snapshot) != 5:
+            raise RuntimeError("Project save requires a captured Control configuration and mapping snapshot.")
+        snapshot_project_id, snapshot_generation, control_configuration, control_signal_mapping, mapping_owner = control_snapshot
+        if snapshot_project_id != context.project_id:
+            raise RuntimeError("Captured Control snapshot belongs to a different project.")
+        if control_configuration.project_id != context.project_id:
+            raise RuntimeError("Control configuration project_id does not match the project being saved.")
+        if lifecycle.activation_generation != snapshot_generation:
+            raise RuntimeError("Control snapshot activation generation changed before persistence.")
+        if control_signal_mapping is not None and mapping_owner != context.project_id:
+            raise RuntimeError("Captured Control signal mapping belongs to a different project and cannot be saved.")
         persistence.save(
             context,
             active_network,
@@ -1233,8 +1252,8 @@ def create_application(
             dynamic_models=dynamic_models.all(),
             protection_configuration=protection_snapshot,
             measurement_definitions=measurement_channel_service.serialize_definitions(),
-            control_configuration=control_service.configuration,
-            control_signal_mapping=application.control_signal_mapping,
+            control_configuration=control_configuration,
+            control_signal_mapping=control_signal_mapping,
             draft_network_collection=application.draft_network_collection,
             presentation_collection=presentation_collection,
             study_cases=application.study_cases,
@@ -1305,7 +1324,38 @@ def create_application(
             raise RuntimeError("Active Protection configuration belongs to a different project.")
         return configuration.create_snapshot(generation)
 
+    def control_snapshot_for_project(project_id: str, generation: int):
+        context = lifecycle.context
+        if (
+            context is None
+            or context.project_id != project_id
+            or lifecycle.activation_generation != generation
+        ):
+            raise RuntimeError("Control snapshot request does not match the active project activation.")
+        configuration = control_service.configuration
+        if configuration.project_id != project_id:
+            raise RuntimeError("Control configuration project_id does not match the project being saved.")
+        mapping = application.control_signal_mapping
+        mapping_owner = application._control_signal_mapping_project_id
+        if mapping is not None:
+            if mapping_owner != project_id:
+                raise RuntimeError("Control signal mapping belongs to a different project and cannot be saved.")
+            application._validate_control_signal_mapping(mapping, configuration)
+        detached_configuration = ControlConfiguration.from_dict(configuration.to_dict())
+        detached_mapping = (
+            ControlSignalMapping.from_dict(mapping.to_dict())
+            if mapping is not None else None
+        )
+        return (
+            project_id,
+            generation,
+            detached_configuration,
+            detached_mapping,
+            mapping_owner,
+        )
+
     lifecycle.configure_protection_snapshot_provider(protection_snapshot_for_project)
+    lifecycle.configure_control_snapshot_provider(control_snapshot_for_project)
     application.attach_project_lifecycle(lifecycle)
     # Draft initialization reads Application.presentation, which is lifecycle-owned.
     # Attach the lifecycle first so initial composition does not access an unconfigured service.
