@@ -18971,3 +18971,27 @@ Verification boundary:
 - Source edits only; no tests, CI/workflows, imports, startup, Qt runtime or
   GUI interaction were run. GUI acceptance remains pending.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Short-Circuit Study result plotting
+Date: 2026-12-14
+
+Implementation:
+- Extended the existing ReportsWorkspaceView Plot action to render the
+  Application-published Short-Circuit source-contribution and branch-current
+  magnitudes as separate chart series.
+- Uses immutable result records already published by the Study result read
+  model. It does not rerun the solver, derive new electrical values, or add a
+  second study/result authority.
+- Rejects empty or non-finite plotting inputs and identifies the x-axis as
+  record order, with the contribution table remaining the identity reference.
+- Current magnitudes are labelled in model units; no unsupported ampere or
+  per-unit conversion is inferred from the presentation layer.
+
+Verification:
+- Source updated on ui-rebuild/engineering-workbench-foundation and fetched
+  back for static verification.
+- No tests, imports, runtime, GUI acceptance, or CI were run.
+- Numerical plot acceptance and contribution ordering remain pending.
+======================================================================
