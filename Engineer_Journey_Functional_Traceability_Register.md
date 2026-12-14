@@ -1092,3 +1092,12 @@ These results verify service/read-model/command/persistence regression behavior.
 - Draft terminal projection now derives matching draft Simple Wire relationships from the Application DraftNetwork snapshot. It displays peer equipment/terminal, Bus attachment or Core Junction references, connection count and connected/unconnected draft state without fabricating a Core terminal ID.
 - Draft and committed terminal identity remain distinct. Draft relationships are explicitly marked draft/uncommitted, not passed off as validated Core connectivity.
 - Source and register fetch-back only. No tests, imports, CI, workflows, Qt runtime or GUI checks were run, per instruction.
+
+
+### SLD-17 — terminal Inspector reconnect entry point — 2026-12-14
+
+- Draft terminal connection rows now provide a per-connection Reconnect action.
+- The action activates the existing SLD Select Tool and displays the exact selected connection ID plus the supported interaction sequence: select the named Simple Wire, press R, choose source (S) or target (T), snap the replacement endpoint, and commit by click. Escape cancels.
+- This is an Inspector entry point into the existing SelectTool reconnect workflow; it does not bypass endpoint snapping, DraftNetwork validation, project/document generation fencing or the Application reconnect command.
+- The existing reconnect implementation preserves the opposite endpoint and route and refreshes the SLD presentation after commit.
+- Fetch-back only. No tests, imports, CI, workflows, Qt runtime or GUI checks were run, per instruction.
