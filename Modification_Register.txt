@@ -17427,6 +17427,15 @@ SLD persistent-route projection refresh — 2026-12-14
 - Aligns direct construction with the strict endpoint snapshot decoder.
 - No tests, CI, workflows or GUI checks were run.
 
+
+### SLD equipment constructor identity validation — 2026-12-14
+
+- Hardened `DraftEquipment.__post_init__()` to validate direct construction, not only snapshot decoding.
+- Requires non-empty string equipment identity, equipment type, display name, canonical command type, ID field and layer identity.
+- Requires terminal contracts to be tuple/list collections of unique, non-empty string roles; removes silent coercion of malformed role values.
+- Normalizes validated identity fields before freezing the equipment record.
+- No tests, CI, workflows or GUI checks were run.
+
 ### SLD commit Core identity lookup fails closed — 2026-12-14
 
 - Hardened deterministic Core identity preflight in `core/application/draft/handlers.py`.

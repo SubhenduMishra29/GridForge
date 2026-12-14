@@ -204,11 +204,25 @@ class DraftEquipment:
     layer_id: str = "default"
 
     def __post_init__(self) -> None:
-        if not self.draft_id.strip() or not self.equipment_type.strip(): raise ValueError("Draft equipment identity is required.")
-        if not self.command_type.strip() or not self.id_field.strip(): raise ValueError("DraftEquipment requires its canonical command contract.")
-        if not isinstance(self.layer_id, str) or not self.layer_id.strip(): raise ValueError("DraftEquipment requires a non-empty presentation layer_id.")
+        for field_name in ("draft_id", "equipment_type", "display_name", "command_type", "id_field", "layer_id"):
+            value = getattr(self, field_name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(
+                    f"DraftEquipment {field_name} must be a non-empty string."
+                )
+        if not isinstance(self.terminal_contract, (tuple, list)):
+            raise TypeError("DraftEquipment terminal_contract must be a sequence.")
+        if any(not isinstance(role, str) or not role.strip() for role in self.terminal_contract):
+            raise ValueError("DraftEquipment terminal_contract entries must be non-empty strings.")
+        if len(set(self.terminal_contract)) != len(self.terminal_contract):
+            raise ValueError("DraftEquipment terminal_contract entries must be unique.")
+        object.__setattr__(self, "draft_id", self.draft_id.strip())
+        object.__setattr__(self, "equipment_type", self.equipment_type.strip())
+        object.__setattr__(self, "display_name", self.display_name.strip())
+        object.__setattr__(self, "command_type", self.command_type.strip())
+        object.__setattr__(self, "id_field", self.id_field.strip())
         object.__setattr__(self, "layer_id", self.layer_id.strip())
-        object.__setattr__(self, "terminal_contract", tuple(str(x) for x in self.terminal_contract))
+        object.__setattr__(self, "terminal_contract", tuple(role.strip() for role in self.terminal_contract))
         if self.placement is not None:
             if (
                 not isinstance(self.placement, (tuple, list))
