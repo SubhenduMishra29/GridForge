@@ -68,9 +68,9 @@ class SelectionProjectionCoordinator:
         self._disposed = False
         self._batch_projection_active = False
 
-        signal = getattr(selection_manager, "selection_changed", None)
+        signal = getattr(selection_manager, "selection_state_changed", None)
         if signal is None or not callable(getattr(signal, "connect", None)):
-            raise TypeError("selection_manager must expose a selection_changed signal.")
+            raise TypeError("selection_manager must expose a selection_state_changed signal.")
         signal.connect(self._on_selection_changed)
 
         if application is not None:
@@ -105,7 +105,7 @@ class SelectionProjectionCoordinator:
     def refresh(self, event: ApplicationEvent | None = None) -> None:
         self._ensure_active()
         if isinstance(event, (ProjectLoaded, ProjectClosed)):
-            self.selection_manager.clear()
+            self._clear_sld_selection()
             self.clear_projection()
             return
 
@@ -144,7 +144,7 @@ class SelectionProjectionCoordinator:
             # Draft IDs are intentionally distinct from deterministic Core IDs.
             # Reconcile transient selection across commit, undo and redo using
             # the identity mapping emitted by the authoritative commit handler.
-            selected_before_transition = tuple(self.selection_manager.get_selected_ids())
+            selected_before_transition = self._sld_selection_entries()
             created_elements = event.payload.get("created_elements", ())
             core_ids_by_draft_id = {
                 str(item.get("draft_id")): str(item.get("core_id"))
@@ -162,20 +162,22 @@ class SelectionProjectionCoordinator:
                 for item in (draft_snapshot or {}).get("equipment", ())
                 if item.get("draft_id")
             }
-            for selected_id in selected_before_transition:
+            for domain, selected_id in selected_before_transition:
                 selected_key = str(selected_id)
                 if transition_operation in {"commit", "redo"}:
                     core_id = core_ids_by_draft_id.get(selected_key)
                     if core_id is not None:
-                        self.selection_manager.select_single(core_id)
+                        self.selection_manager.select_single(core_id, domain=domain)
                         return
                 elif transition_operation == "undo":
                     draft_id = draft_ids_by_core_id.get(selected_key)
                     if draft_id is not None and draft_id in existing_draft_ids:
-                        self.selection_manager.select_single(draft_id)
+                        self.selection_manager.select_single(draft_id, domain=domain)
                         return
 
-        selected_ids = tuple(dict.fromkeys(self.selection_manager.get_selected_ids()))
+        selected_ids = tuple(dict.fromkeys(
+            value for _domain, value in self._sld_selection_entries()
+        ))
         if self._batch_projection_active and len(selected_ids) > 1:
             return
         if not selected_ids or self.application is None:
@@ -204,7 +206,7 @@ class SelectionProjectionCoordinator:
             event, (ElementRemoved, SimpleWireConnectionRemoved)
         ) else None
         if removed_id is not None and any(str(value) == str(removed_id) for value in selected_ids):
-            self.selection_manager.clear()
+            self._clear_sld_selection()
             self.clear_projection()
             return
         if isinstance(event, ElementUpdated) and self._selected_event_id(event) not in selected_ids:
@@ -217,8 +219,8 @@ class SelectionProjectionCoordinator:
                 projected: list[ProjectionState] = []
                 self._batch_projection_active = True
                 try:
-                    for selected_id in selected_ids:
-                        with temporary_selection(selected_id):
+                    for domain, selected_id in self._sld_selection_entries():
+                        with temporary_selection(selected_id, domain=domain):
                             self.refresh()
                             target = getattr(self.properties_panel, "target", None)
                             if isinstance(target, ProjectionState):
@@ -251,7 +253,7 @@ class SelectionProjectionCoordinator:
         if isinstance(event, ElementUpdated) and self._selected_event_id(event) not in selected_ids:
             return
 
-        if isinstance(event, NetworkChanged) and not self.selection_manager.has_selection():
+        if isinstance(event, NetworkChanged) and not self._sld_selection_entries():
             return
 
         draft = self._read_selected_draft(object_id)
@@ -325,7 +327,7 @@ class SelectionProjectionCoordinator:
             # has reconciled. During temporary multi-selection projection,
             # however, preserve the caller's original selection snapshot.
             if not self._batch_projection_active:
-                self.selection_manager.clear()
+                self._clear_sld_selection()
             self.clear_projection()
             return
 
@@ -413,7 +415,7 @@ class SelectionProjectionCoordinator:
             return False
         selected_ids = {
             str(value).strip()
-            for value in self.selection_manager.get_selected_ids()
+            for value in self._sld_selected_ids()
             if str(value).strip()
         }
         if not selected_ids:
@@ -534,10 +536,32 @@ class SelectionProjectionCoordinator:
         self.properties_panel = None
         self._disposed = True
 
-    def _on_selection_changed(self, selected_ids: Any) -> None:
-        del selected_ids
+    def _on_selection_changed(self, selection_by_domain: Any) -> None:
+        del selection_by_domain
         if not self._disposed:
             self.refresh()
+
+    def _sld_selection_entries(self) -> tuple[tuple[str, Any], ...]:
+        """Return only SLD-owned identities with their exact selection domains."""
+        snapshot = self.selection_manager.snapshot_selection()
+        return tuple(
+            (domain, value)
+            for domain in ("node", "connection", "terminal", "default")
+            for value in snapshot.get(domain, ())
+        )
+
+    def _sld_selected_ids(self) -> tuple[Any, ...]:
+        return tuple(value for _domain, value in self._sld_selection_entries())
+
+    def _clear_sld_selection(self) -> None:
+        """Clear SLD selection while preserving Control/Protection selections."""
+        snapshot = self.selection_manager.snapshot_selection()
+        retained = {
+            domain: values
+            for domain, values in snapshot.items()
+            if domain not in {"node", "connection", "terminal", "default"}
+        }
+        self.selection_manager.restore_selection(retained)
 
     def _project_selected_terminal(self, selected_ids: tuple[Any, ...]) -> None:
         """Project one selected terminal identity from the canonical Application inventory."""
