@@ -528,6 +528,8 @@ class StudyProjection:
         self._cases: tuple[StudyCaseRow, ...] = ()
         self._active: dict[str, dict[str, str]] = {}
         self._results: dict[UUID, Any] = {}
+        # Retain the latest terminal execution separately while a rerun is active.
+        self._last_results: dict[UUID, Any] = {}
         self._selected_study_id: UUID | None = None
         self._disposed = False
         bind_selection = getattr(panel, "set_result_selection_handler", None)
@@ -559,6 +561,7 @@ class StudyProjection:
         if isinstance(event, ProjectClosed):
             self._active.clear()
             self._results.clear()
+            self._last_results.clear()
             self._cases = ()
             self._selected_study_id = None
             self._panel.set_cases(())
@@ -569,6 +572,7 @@ class StudyProjection:
         if isinstance(event, ProjectLoaded):
             self._active.clear()
             self._results.clear()
+            self._last_results.clear()
             self._selected_study_id = None
             self._refresh_all_results()
             self._render()
@@ -653,6 +657,7 @@ class StudyProjection:
             if result is not None:
                 result_id = result.study_id
                 self._results[result_id] = result
+                self._last_results[result_id] = result
                 entry["study_type"] = str(result.study_type)
                 entry["status"] = str(result.status)
                 entry["current"] = "true" if bool(getattr(result, "current", False)) else "false"
@@ -732,6 +737,7 @@ class StudyProjection:
             if not isinstance(result_id, UUID):
                 continue
             self._results[result_id] = result
+            self._last_results[result_id] = result
             # A refresh during a rerun may still read the previous completed
             # result from Application storage. Preserve the in-flight state
             # until this execution publishes its terminal lifecycle event.
@@ -996,6 +1002,30 @@ class StudyProjection:
             # failure must not hide the result details already shown in-panel.
             _LOGGER.exception("Study result overlay refresh failed")
 
+    def _last_execution_detail_lines(self, result: Any | None) -> tuple[str, ...]:
+        """Return bounded provenance for the latest terminal execution of a case."""
+        if result is None:
+            return ("last_execution: no completed execution recorded",)
+        lines = [
+            f"last_execution.status: {getattr(result, 'status', 'unknown')}",
+            f"last_execution.project_id: {getattr(result, 'project_id', 'unknown')}",
+            f"last_execution.activation_generation: {getattr(result, 'activation_generation', 'unknown')}",
+        ]
+        lines.extend(_flatten_result_value(
+            getattr(result, "source_revision", None),
+            prefix="last_execution.source_revision",
+            max_depth=3,
+            budget=[16],
+        ))
+        for name in ("draft_document_id", "draft_snapshot_id", "draft_revision"):
+            value = getattr(result, name, None)
+            if value is not None:
+                lines.append(f"last_execution.{name}: {value}")
+        message = str(getattr(result, "message", "") or "").strip()
+        if message:
+            lines.append(f"last_execution.message: {message}")
+        return tuple(lines)
+
     def _render(self) -> None:
         rows: list[StudyCaseRow] = []
         for entry in self._active.values():
@@ -1018,19 +1048,22 @@ class StudyProjection:
                     current=entry.get("current", "true") == "true",
                     message=str(entry.get("message") or ""),
                     details=(
-                        tuple(_flatten_result_value(
-                            case.configuration,
-                            prefix="configuration",
-                            max_depth=5,
-                            budget=[32],
-                        ))
-                        + tuple(_flatten_result_value(
-                            case.source_revision,
-                            prefix="source_revision",
-                            max_depth=3,
-                            budget=[16],
-                        ))
-                        if case is not None else ()
+                        (
+                            tuple(_flatten_result_value(
+                                case.configuration,
+                                prefix="configuration",
+                                max_depth=5,
+                                budget=[32],
+                            ))
+                            + tuple(_flatten_result_value(
+                                case.source_revision,
+                                prefix="case_source_revision",
+                                max_depth=3,
+                                budget=[16],
+                            ))
+                            if case is not None else ()
+                        )
+                        + self._last_execution_detail_lines(self._last_results.get(study_id))
                     ),
                 )
             )
@@ -1042,6 +1075,7 @@ class StudyProjection:
             return
         self._active.clear()
         self._results.clear()
+        self._last_results.clear()
         self._cases = ()
         self._selected_study_id = None
         self._panel.set_cases(())
