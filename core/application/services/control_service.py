@@ -395,12 +395,42 @@ class ControlApplicationService:
         return ApplicationResult.success_result(value=rung, message=f"Ladder rung '{rung.rung_id}' removed.", metadata={"rung_id": rung.rung_id})
 
     def move_element(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
-        component_id = payload["component_id"]
-        old_rung = next(r for r in self.program.rungs() if any(e.component_id == component_id for e in r.elements))
-        old_position = next(e.position for e in old_rung.elements if e.component_id == component_id)
-        self.program.move_component(component_id, rung_id=payload["rung_id"], position=int(payload["position"]))
-        transaction.record_undo(lambda: self.program.move_component(component_id, rung_id=old_rung.rung_id, position=old_position))
-        return ApplicationResult.success_result(value=None, message=f"Ladder element '{component_id}' moved.", metadata={"component_id": component_id})
+        component_id = str(payload["component_id"]).strip()
+        target_rung_id = str(payload["rung_id"]).strip()
+        source_rung = next(
+            (r for r in self.program.rungs()
+             if any(e.component_id == component_id for e in r.elements)),
+            None,
+        )
+        if source_rung is None:
+            raise ValueError(
+                f"Control component '{component_id}' is unknown or is not placed in a Ladder rung."
+            )
+        # Resolve the destination before mutation so a stale rung identity fails
+        # closed without changing the source rung or its component order.
+        self.program.rung(target_rung_id)
+        old_position = next(
+            e.position for e in source_rung.elements
+            if e.component_id == component_id
+        )
+        target_position = int(payload["position"])
+        self.program.move_component(
+            component_id,
+            rung_id=target_rung_id,
+            position=target_position,
+        )
+        transaction.record_undo(
+            lambda: self.program.move_component(
+                component_id,
+                rung_id=source_rung.rung_id,
+                position=old_position,
+            )
+        )
+        return ApplicationResult.success_result(
+            value=None,
+            message=f"Ladder element '{component_id}' moved.",
+            metadata={"component_id": component_id, "rung_id": target_rung_id},
+        )
 
     def update_component(self, transaction: Transaction, **payload: Any) -> ApplicationResult:
         component_id = str(payload["component_id"])
