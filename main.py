@@ -1231,7 +1231,7 @@ def _build_application_impl(
         return deleted
 
     def _cut_selection() -> None:
-        selected_ids = tuple(canvas_composition.selection_manager.get_selected_ids())
+        selected_ids = _sld_selected_ids()
         if not selected_ids:
             return
         if not _selection_supports("copy") or not _selection_supports("delete"):
