@@ -8,6 +8,7 @@ from core.application.events import ApplicationEvent
 from core.network.network import Network
 from ui.control.control_toolbar import ControlToolbar
 from ui.control.control_workspace import ControlWorkspace
+from ui.control.ladder.ladder_geometry import LadderGeometryPolicy
 from ui.core.qt import QLabel, QPushButton
 from ui.core.selection_manager import SelectionManager
 
@@ -326,6 +327,68 @@ def test_component_move_refresh_preserves_canvas_selection_and_inspector(qapp, m
     assert projected is not None and projected.isSelected()
     assert workspace._interaction.selected_component_id == "contact-move"
     assert inspector_updates[-1] == ("contact-move", 1)
+
+    workspace.dispose()
+
+def test_move_component_previews_and_commits_to_empty_rung_position(qapp, monkeypatch):
+    application = create_application(Network())
+    workspace = ControlWorkspace(
+        application=application,
+        selection_manager=SelectionManager(),
+    )
+    application.event_bus.subscribe(
+        ApplicationEvent,
+        workspace.update_coordinator.refresh,
+    )
+    added = application.execute(
+        AddControlComponent(
+            component_id="move-preview-source",
+            component_type="normally_open_contact",
+            rung_id="move-preview-rung",
+            position=0,
+        )
+    )
+    assert added.success
+    workspace.refresh()
+
+    preview_types = []
+    preview_positions = []
+    monkeypatch.setattr(
+        workspace.canvas,
+        "create_semantic_preview",
+        lambda component_type: preview_types.append(component_type),
+    )
+    monkeypatch.setattr(
+        workspace.canvas,
+        "update_semantic_preview",
+        lambda *, order, position: preview_positions.append((order, position)),
+    )
+
+    workspace.activate_tool_id("component.move")
+    source_x = LadderGeometryPolicy.component_x(0) + 45.0
+    source_y = LadderGeometryPolicy.rung_y(0) + 23.0
+    assert workspace._interaction.place(source_x, source_y) is None
+    assert workspace._interaction._move_source == "move-preview-source"
+
+    target_x = LadderGeometryPolicy.component_x(2) + 20.0
+    target_y = LadderGeometryPolicy.rung_y(0) + 20.0
+    workspace._interaction.preview(target_x, target_y)
+    assert preview_types == ["normally_open_contact"]
+    assert preview_positions == [(0, 2)]
+
+    # A target outside every rung must not consume the selected move source.
+    assert workspace._interaction.place(target_x, 1000.0) is None
+    assert workspace._interaction._move_source == "move-preview-source"
+
+    moved = workspace._interaction.place(target_x, target_y)
+    assert moved.success
+    component = next(
+        item for item in application.read_control().components
+        if item.component_id == "move-preview-source"
+    )
+    assert component.rung_id == "move-preview-rung"
+    assert component.position == 2
+    assert workspace._interaction._move_source is None
 
     workspace.dispose()
 
