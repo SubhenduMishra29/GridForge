@@ -17623,3 +17623,13 @@ SLD persistent-route projection refresh — 2026-12-14
 - ProjectClosed/ProjectLoaded clearing also resets the captured project identity so the next projection binds to the newly committed lifecycle generation.
 - Source commit: a4e813c5874bd2bdb0f89ce1cd730f0b368ed750 (ui/canvas/draft_sld_projection.py).
 - No tests, CI, workflows, Qt runtime or GUI checks were run, per the current instruction to defer testing.
+
+
+### SLD coordinator rejects activation of non-live documents — 2026-12-14
+
+- SLDUpdateCoordinator.bind_document() now resolves the current live SLD document set before changing its bound document or draft projection.
+- When a workspace documents_provider is configured, every yielded entry must be an SLDDocument and the requested document ID must belong to that collection.
+- Without a workspace registry, binding is limited to the Application's current SLD presentation; arbitrary document IDs are rejected rather than trusted.
+- The validated live ID set is passed to DraftSLDProjection.retain_documents() before activation, preserving retirement fences for removed documents.
+- Source commit: f95fa4188447d5e222eef8dc129bdaf53c0b5494 (ui/events/sld_update_coordinator.py).
+- No tests, CI, workflows, Qt runtime or GUI checks were run, per the current instruction to defer testing.
