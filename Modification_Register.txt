@@ -17645,3 +17645,9 @@ Working branch: integration/control-workbench-1696-current; destination remains 
 - ControlConfiguration.from_dict now requires a mapping and explicitly accepts the current schema_version 1 (including legacy payloads that omit the version, which default to 1).
 - Unsupported future schema versions now fail closed with a clear ValueError instead of being silently loaded as if their fields were understood. This prevents a newer Control project from being partially interpreted and then rewritten by an older application.
 - No test or CI execution was started, per the implementation-first instruction.
+
+
+GridForge V2 — Control configuration schema construction guard
+Date: 2026-12-14
+- Applied the same schema_version 1 fail-closed contract to direct ControlConfiguration construction, not only deserialization. In-memory objects can no longer be created with an unsupported version and subsequently serialized into a project file that the application cannot safely interpret.
+- This complements the from_dict mapping/type/version checks recorded above. No tests or CI were run.
