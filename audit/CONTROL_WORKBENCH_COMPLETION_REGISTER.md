@@ -164,3 +164,12 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - The presentation refresh now reprojects a still-valid selected component and its Inspector from the new read model, or restores a still-valid selected connection/rung. Stale connection identities are cleared from the shared typed SelectionManager domain.
 - Added an Application-event regression that moves a selected component within a rung and asserts the projected graphics item remains selected and the Inspector receives the updated position.
 - Regression authored; test execution, CI and interactive GUI acceptance remain pending.
+
+
+### Control component move destination-preview interaction — 2026-12-14
+
+- Corrected the Move Component interaction from a component-to-component second click into a source-to-destination workflow. After selecting a source component, the second click now targets any snapped position on a valid Ladder rung; an existing component is not required at the destination.
+- Added a transient semantic preview using the source component's actual component type. The preview follows the destination rung/position and is cleared with an explicit invalid-target status when the cursor is outside all rung snap tolerances.
+- A stale/deleted source component clears the pending move and preview. Invalid destination clicks do not consume the pending source selection, allowing correction without restarting the workflow.
+- A successful Application command clears the move interaction; a rejected command keeps the source armed for a corrected destination. Persistent mutation remains exclusively `MoveLadderElement` through `Application.execute()`.
+- Added a Qt regression for preview type/position, empty-slot destination commit and invalid-target retry behavior. Test authored but not executed; CI and live GUI acceptance remain pending.
