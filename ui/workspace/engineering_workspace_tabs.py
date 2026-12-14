@@ -111,12 +111,21 @@ class ReportsWorkspaceView(QWidget):
         )
         self._bus_results.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self._bus_results.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self._short_circuit_contributions = QTableWidget(self)
+        self._short_circuit_contributions.setColumnCount(6)
+        self._short_circuit_contributions.setHorizontalHeaderLabels(
+            ("Record", "Identity", "From / Bus", "To", "Current Magnitude", "Angle (deg)")
+        )
+        self._short_circuit_contributions.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self._short_circuit_contributions.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         result_detail_panel = QWidget(self)
         result_detail_layout = QVBoxLayout(result_detail_panel)
         result_detail_layout.addWidget(QLabel("Execution Summary and Provenance", result_detail_panel))
         result_detail_layout.addWidget(self._result_details)
         result_detail_layout.addWidget(QLabel("Power Flow Bus Voltages", result_detail_panel))
         result_detail_layout.addWidget(self._bus_results)
+        result_detail_layout.addWidget(QLabel("Short-Circuit Contributions", result_detail_panel))
+        result_detail_layout.addWidget(self._short_circuit_contributions)
         results_splitter = QSplitter(Qt.Orientation.Horizontal, self)
         results_splitter.addWidget(self._results_list)
         results_splitter.addWidget(result_detail_panel)
@@ -214,6 +223,7 @@ class ReportsWorkspaceView(QWidget):
     def _show_selected_result(self, row: int) -> None:
         self._result_details.clear()
         self._bus_results.setRowCount(0)
+        self._short_circuit_contributions.setRowCount(0)
         if row < 0 or row >= self._results_list.count():
             self._result_details.addItem("No published Study Result is available.")
             return
@@ -231,22 +241,50 @@ class ReportsWorkspaceView(QWidget):
         for line in lines:
             self._result_details.addItem(str(line))
 
-        if str(result.study_type).strip().lower() != "power_flow":
-            return
+        study_type = str(result.study_type).strip().lower()
         value = getattr(result, "value", None)
-        buses = tuple(getattr(value, "buses", ()) or ())
-        self._bus_results.setRowCount(len(buses))
-        for index, bus in enumerate(buses):
-            values = (
-                getattr(bus, "bus_id", None),
-                getattr(bus, "voltage_pu", None),
-                getattr(bus, "voltage_kv", None),
-                getattr(bus, "angle_deg", None),
-            )
-            for column, value in enumerate(values):
-                rendered = "—" if value is None else str(value)
-                self._bus_results.setItem(index, column, QTableWidgetItem(rendered))
-        self._bus_results.resizeColumnsToContents()
+        if study_type == "power_flow":
+            buses = tuple(getattr(value, "buses", ()) or ())
+            self._bus_results.setRowCount(len(buses))
+            for index, bus in enumerate(buses):
+                values = (
+                    getattr(bus, "bus_id", None),
+                    getattr(bus, "voltage_pu", None),
+                    getattr(bus, "voltage_kv", None),
+                    getattr(bus, "angle_deg", None),
+                )
+                for column, cell_value in enumerate(values):
+                    rendered = "—" if cell_value is None else str(cell_value)
+                    self._bus_results.setItem(index, column, QTableWidgetItem(rendered))
+            self._bus_results.resizeColumnsToContents()
+        elif study_type in {"short_circuit", "short-circuit"}:
+            rows = []
+            for record in (getattr(value, "source_contributions", {}) or {}).values():
+                rows.append((
+                    "Source",
+                    getattr(record, "source_id", "—"),
+                    getattr(record, "bus_id", "—"),
+                    "—",
+                    getattr(record, "magnitude", None),
+                    getattr(record, "angle_deg", None),
+                ))
+            for record in (getattr(value, "branch_currents", {}) or {}).values():
+                rows.append((
+                    "Branch",
+                    getattr(record, "branch_id", "—"),
+                    getattr(record, "from_bus_id", "—"),
+                    getattr(record, "to_bus_id", "—"),
+                    getattr(record, "magnitude", None),
+                    getattr(record, "angle_deg", None),
+                ))
+            self._short_circuit_contributions.setRowCount(len(rows))
+            for index, values in enumerate(rows):
+                for column, cell_value in enumerate(values):
+                    rendered = "—" if cell_value is None else str(cell_value)
+                    self._short_circuit_contributions.setItem(
+                        index, column, QTableWidgetItem(rendered)
+                    )
+            self._short_circuit_contributions.resizeColumnsToContents()
 
     def selected_study_execution_refs(self) -> tuple[tuple[str, str], ...]:
         """Return selected live/archive execution identities in visible row order."""
