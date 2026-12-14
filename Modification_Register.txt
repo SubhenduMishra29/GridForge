@@ -16999,3 +16999,14 @@ The 86 failures other than the four focused SLD/reconnect test failures have **n
 ### Splitter regression implementation clarification — 2026-12-14
 
 The initial QtTest pointer-drag correction did not change the two outer splitter sizes in the head `83e3db5c83084f046d1552ba48a9845a69c7294e` run; those two assertions still failed. Replaced that fragile offscreen pointer simulation with deterministic `QSplitter.setSizes()` contract coverage: each splitter handle is required to exist, one adjacent pane is expanded while its neighbor contracts, and all non-adjacent panes must retain their sizes. Added a minimum-size precondition so the contracted pane cannot collapse. This verifies independent splitter sizing at the Qt API/layout level; actual pointer dragging remains an explicit interactive GUI acceptance item and is not claimed tested.
+
+
+### CI follow-up — splitter regression retest on head a155e5c3 (2026-12-14)
+
+- Solver/provider contract workflow: **passed**.
+- Startup workflow: dependency installation, source integrity/syntax, actual application startup, runtime engineering workflow smoke, targeted startup regressions, relevant regression step, and DraftNetwork-to-Core commit-boundary job: **passed**. Full repository suite: **failed — 89 failed, 2,074 passed, 32 skipped, 1 warning**.
+- The two reconnect fixture failures are no longer present in this run.
+- Three splitter-handle cases still fail: outer body handles 1 and 2, and the nested center vertical handle. The prior test adjusted panes that Qt had clamped at their minimum dimensions, so the expected movement was infeasible. Updated the test to initialize each splitter with deliberately non-minimum pane sizes before applying the deterministic setSizes adjustment (commit `9b250fe7cedca494a3031e8444f024b13c41b4f1`).
+- This is a regression-test setup correction, not a confirmed production splitter defect. The new test head must complete CI before marking it verified. Actual pointer dragging remains unverified and requires interactive GUI acceptance.
+- Exact base-vs-PR comparison previously performed on older head `83e3db5c83084f046d1552ba48a9845a69c7294e`: base had 95 failures; that PR head had 88; 86 failures were common, 9 base failures were absent on the PR head, and 2 new splitter test failures appeared. This historical comparison does not classify every failure on the current head; the current 89-failure suite remains a blocker and must be re-evaluated after the latest test correction.
+- Current PR #1696 head at this entry: `9b250fe7cedca494a3031e8444f024b13c41b4f1`; 436 commits ahead of main, 0 behind, 55 changed paths. PR remains Draft. No local tests or interactive GUI acceptance were executed.
