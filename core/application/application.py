@@ -17,6 +17,7 @@ from typing import Any, Mapping
 from uuid import UUID, uuid4
 
 from core.control.context import ControlExecutionContext
+from core.control.configuration import ControlConfiguration
 from core.control.decision import ControlActionType, ControlDecision
 from core.control.engine import ControlEngine
 from core.model import EndpointReference, Terminal
@@ -3502,6 +3503,70 @@ class Application:
             return rollback
 
         service.compose_project_state_activator(activate_configuration_reviews)
+
+        if self._control_service is not None:
+            control_service = self._control_service
+
+            def activate_control_configuration(context: ProjectContext | None, loaded: Any, network: Any, generation: int):
+                previous_configuration = control_service.configuration
+                previous_engine = self._control_engine
+                previous_cycle = self._control_cycle
+                previous_mapping = self._control_signal_mapping
+                previous_mapping_project_id = self._control_signal_mapping_project_id
+
+                if context is None:
+                    candidate_configuration = ControlConfiguration.empty(previous_configuration.project_id)
+                    candidate_mapping = None
+                else:
+                    candidate_configuration = (
+                        loaded.control_configuration
+                        if loaded is not None and loaded.control_configuration is not None
+                        else ControlConfiguration.empty(context.project_id)
+                    )
+                    candidate_mapping = loaded.control_signal_mapping if loaded is not None else None
+
+                expected_project_id = context.project_id if context is not None else previous_configuration.project_id
+                if candidate_configuration.project_id != expected_project_id:
+                    raise ValueError("Control configuration does not belong to the candidate project.")
+
+                try:
+                    # Rebind the runtime to the candidate project's LadderProgram;
+                    # the outgoing engine must never survive a project transition.
+                    control_service.activate(candidate_configuration)
+                    candidate_engine = ControlEngine(
+                        candidate_configuration.program.engine,
+                        candidate_configuration,
+                    )
+                    self._control_engine = candidate_engine
+                    self._control_cycle = ControlCycleService(
+                        candidate_engine,
+                        self._control_execution,
+                        signal_mapping=None,
+                        read_service=self._read_service,
+                        measurement_read_service=self._measurement_channel_read_service,
+                    )
+                    self.configure_control_signal_mapping(
+                        candidate_mapping,
+                        project_id=context.project_id if context is not None and candidate_mapping is not None else None,
+                    )
+                except BaseException:
+                    control_service.activate(previous_configuration)
+                    self._control_engine = previous_engine
+                    self._control_cycle = previous_cycle
+                    self._control_signal_mapping = previous_mapping
+                    self._control_signal_mapping_project_id = previous_mapping_project_id
+                    raise
+
+                def rollback() -> None:
+                    control_service.activate(previous_configuration)
+                    self._control_engine = previous_engine
+                    self._control_cycle = previous_cycle
+                    self._control_signal_mapping = previous_mapping
+                    self._control_signal_mapping_project_id = previous_mapping_project_id
+
+                return rollback
+
+            service.compose_project_state_activator(activate_control_configuration)
 
         if self._measurement_lifecycle_service is not service and self._measurement_channel_service is not None:
             measurement_service = self._measurement_channel_service
