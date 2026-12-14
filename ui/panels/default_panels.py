@@ -580,14 +580,22 @@ class PropertiesPanelWidget(QWidget):
                         "in the active SLD projection, or its layer is locked."
                     )
                 return
+            arm_reconnect = getattr(select_tool, "arm_selected_draft_wire_reconnect", None)
+            if not callable(arm_reconnect) or not arm_reconnect():
+                if self._validation_label is not None:
+                    self._validation_label.setText(
+                        f"Reconnect unavailable: {connection_id} could not be validated against "
+                        "the active DraftNetwork."
+                    )
+                return
         except (RuntimeError, TypeError, ValueError, KeyError) as exc:
             if self._validation_label is not None:
                 self._validation_label.setText(f"Reconnect unavailable: {exc}")
             return
         if self._validation_label is not None:
             self._validation_label.setText(
-                f"Selected {connection_id}. Press R, choose S or T, then snap the replacement endpoint. "
-                "Escape cancels; the opposite endpoint and route are preserved."
+                f"Reconnect armed for {connection_id}. Choose S (source) or T (target), "
+                "then snap the replacement endpoint. Escape cancels; the opposite endpoint and route are preserved."
             )
 
     def bind_instrumentation_wiring_navigator(self, navigator: Any) -> None:
