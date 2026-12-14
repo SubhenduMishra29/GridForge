@@ -1441,7 +1441,8 @@ class SnapSystem:
             elif abs(distance - best[0]) <= 1e-9:
                 previous = best[2]
                 same_endpoint = (
-                    str(previous.object_id) == str(result.object_id)
+                    previous.source is result.source
+                    and str(previous.object_id) == str(result.object_id)
                     and str(previous.terminal_id) == str(result.terminal_id)
                     and str(previous.terminal_name) == str(result.terminal_name)
                     and str(previous.bus_id) == str(result.bus_id)
