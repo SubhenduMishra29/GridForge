@@ -17326,3 +17326,14 @@ SLD persistent-route projection refresh — 2026-12-14
 - Emits targeted validation diagnostics and stops before Core command preparation when terminal requirement identities or permissions are malformed.
 - Source commit: 655d3b498933515453a1e6c8d4debd687d22442a (`core/application/draft/handlers.py`).
 - Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+
+### SLD commit Core identity lookup fails closed — 2026-12-14
+
+- Hardened deterministic Core identity preflight in `core/application/draft/handlers.py`.
+- A Core identity lookup now distinguishes an absent identity (`KeyError`) from an unexpected lookup failure; unexpected failures produce an identity-specific validation diagnostic and stop the commit before mutation.
+- A lookup that returns `None` without raising the documented absence signal is treated as an invalid Network lookup contract, not as proof that the identity is available.
+- Existing identities continue to produce the normal collision diagnostic.
+- Source commit: 11ff5a0a7dd4d08d63524bbbb04387a16ae967ed.
+- Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
