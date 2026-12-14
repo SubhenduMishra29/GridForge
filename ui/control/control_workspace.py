@@ -14,6 +14,7 @@ from uuid import uuid4
 
 from core.application.commands.control_commands import (
     AddLadderRung,
+    DisconnectControlSignals,
     MoveLadderRung,
     RemoveControlComponent,
     RemoveLadderRung,
@@ -86,6 +87,7 @@ class ControlWorkspace(QWidget):
             on_add_rung=self._add_rung,
             on_remove_rung=self._remove_selected_rung,
             on_remove_component=self._remove_selected_component,
+            on_remove_connection=self._remove_selected_connection,
             on_toggle_rung=self._toggle_selected_rung,
             on_move_rung_up=self._move_selected_rung_up,
             on_move_rung_down=self._move_selected_rung_down,
@@ -217,6 +219,37 @@ class ControlWorkspace(QWidget):
         self._execute_command(
             RemoveControlComponent(component_id=component_id),
             f"Removed Ladder component {component_id}.",
+        )
+
+    def _remove_selected_connection(self) -> None:
+        identity = self._interaction.selected_connection
+        if identity is None:
+            self._status.set_status("Select a Control signal connection before removing it.")
+            return
+        source_component, source_output, target_component, target_input = identity
+        try:
+            model = self._application.read_control()
+        except RuntimeError as exc:
+            self._status.set_status(f"Cannot remove connection: {exc}")
+            return
+        if not any(
+            connection.source_component == source_component
+            and connection.source_output == source_output
+            and connection.target_component == target_component
+            and connection.target_input == target_input
+            for connection in model.connections
+        ):
+            self._interaction._select_connection(None)
+            self._status.set_status("The selected Control connection no longer exists.")
+            return
+        self._execute_command(
+            DisconnectControlSignals(
+                source_component=source_component,
+                source_output=source_output,
+                target_component=target_component,
+                target_input=target_input,
+            ),
+            f"Disconnected {source_component}.{source_output} from {target_component}.{target_input}.",
         )
 
     def _toggle_selected_rung(self) -> None:
