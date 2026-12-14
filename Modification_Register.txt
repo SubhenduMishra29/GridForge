@@ -17169,3 +17169,11 @@ Delivery: PR #1700 into the PR #1696 Engineering Workbench branch.
 - Added command-payload regression coverage. Test authored; execution and CI pending.
 
 - Added a negative regression proving stale connection identity is cleared and rejected without Application command dispatch.
+
+
+GridForge V2 — Direct Control connection selection increment
+Date: 2026-12-14
+Delivery: PR #1700 into PR #1696.
+- Added connection hit-testing to the ordinary Ladder canvas selection path, using canonical source/output/target/input identity.
+- Connection selection clears stale Control component/rung Inspector targets and is published through SelectionManager.CONNECTION. Selecting a component, rung or blank canvas clears the previous connection identity.
+- Added regression coverage for hit selection, shared typed selection and blank-canvas deselection. Test execution and CI remain pending.
