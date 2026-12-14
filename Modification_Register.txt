@@ -17168,3 +17168,11 @@ SLD persistent-route projection refresh — 2026-12-14
 - Reconnect mode and the selected draft wire remain available for a corrected endpoint attempt; only the misleading preview for the rejected pointer/identity is removed. Successful reconnect behavior and canonical projection refresh remain unchanged.
 - Source commit: `0ffcbcc4f6088b3ad1d4c0007fe0c0efd172ac08` (`ui/tools/select_tool.py`).
 - Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+### Draft wire reconnect refresh-failure status preservation — 2026-12-14
+
+- Corrected the successful reconnect path so a failed SLD presentation refresh is not immediately overwritten by the generic “reconnected” success status.
+- The Application reconnect remains committed, the transient preview is cleared, and the final status now accurately distinguishes a successful projection refresh from a committed reconnect whose canvas refresh failed.
+- Source commit: `a7d3f5e1776f8d5362cb58620bcc532b832d9944` (`ui/tools/select_tool.py`).
+- Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
