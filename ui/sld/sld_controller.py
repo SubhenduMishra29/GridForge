@@ -239,7 +239,7 @@ class SLDController:
                     self.application.activate_presentation(document)
                 except BaseException:
                     if previous is not None:
-                        lifecycle.documents.activate(previous)
+                        lifecycle.activate_document_id(previous)
                         previous_document = lifecycle.documents.active_document
                         if previous_document is not None:
                             try:
