@@ -1206,7 +1206,7 @@ def _build_application_impl(
         )
 
     def _delete_selection() -> bool:
-        selected_ids = tuple(canvas_composition.selection_manager.get_selected_ids())
+        selected_ids = _sld_selected_ids()
         if not selected_ids:
             return False
         if not _selection_supports("delete"):
