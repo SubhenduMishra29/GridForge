@@ -375,6 +375,7 @@ class StudyProjection:
         application: Any,
         panel: Any,
         result_changed: Callable[[Any | None], object] | None = None,
+        results_changed: Callable[[], object] | None = None,
     ) -> None:
         if application is None or not callable(getattr(application, "read_study_result", None)):
             raise TypeError("application must provide read_study_result().")
@@ -382,9 +383,12 @@ class StudyProjection:
             raise TypeError("panel must provide set_cases().")
         if result_changed is not None and not callable(result_changed):
             raise TypeError("result_changed must be callable or None.")
+        if results_changed is not None and not callable(results_changed):
+            raise TypeError("results_changed must be callable or None.")
         self._application = application
         self._panel = panel
         self._result_changed = result_changed
+        self._results_changed = results_changed
         self._cases: tuple[StudyCaseRow, ...] = ()
         self._active: dict[str, dict[str, str]] = {}
         self._results: dict[UUID, Any] = {}
@@ -405,6 +409,10 @@ class StudyProjection:
         self._refresh_all_results()
         self._render()
 
+    def _notify_results_changed(self) -> None:
+        if self._results_changed is not None:
+            self._results_changed()
+
     @property
     def cases(self) -> tuple[StudyCaseRow, ...]:
         return self._cases
@@ -419,6 +427,7 @@ class StudyProjection:
             self._selected_study_id = None
             self._panel.set_cases(())
             self._show_empty_result()
+            self._notify_results_changed()
             return
 
         if isinstance(event, ProjectLoaded):
@@ -429,6 +438,7 @@ class StudyProjection:
             self._render()
             if not self._cases:
                 self._show_empty_result()
+            self._notify_results_changed()
             return
 
         if isinstance(event, StudyCaseCreated):
@@ -514,6 +524,7 @@ class StudyProjection:
                     entry["message"] = str(result.message)
         self._active[str(study_id)] = entry
         self._render()
+        self._notify_results_changed()
         if status == "started" and self._selected_study_id == UUID(str(study_id)):
             self.select_result(self._selected_study_id)
             return
@@ -608,6 +619,7 @@ class StudyProjection:
                 archive_setter(tuple(archive_reader()))
             except Exception:
                 _LOGGER.exception("Archived Study Result history refresh failed")
+        self._notify_results_changed()
 
     def search_archived_results(self, query: str) -> None:
         """Apply the Study Cases panel's text filter to durable execution history."""
