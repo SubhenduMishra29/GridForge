@@ -1119,3 +1119,8 @@ The SelectTool reconnect interaction now uses PreviewLayer.show_connection_previ
 ## SLD-17 — reconnect session invalidation on stale context — 2026-12-14
 
 SelectTool now revalidates the selected DraftNetwork connection identity, project ID, activation generation and active SLD document ID before reconnect pointer movement, endpoint choice and pointer commit. If any component changes or the connection disappears, it clears only its owned transient preview and reconnect state, reports cancellation and requires selecting the current wire again. This prevents a stale endpoint preview or reconnect target from surviving a project/document transition into a later pointer gesture; no Core topology is changed by invalidation.
+
+
+## SLD-17 — unified reconnect activation validation — 2026-12-14
+
+Keyboard `R` activation and the Terminal Inspector reconnect action now share `SelectTool._arm_draft_wire_reconnect`. The shared entry point enforces the same layer-lock, DraftNetwork connection identity, project ID, activation generation and active document ID checks, then initializes one consistent reconnect session. The Inspector-facing method is now a thin adapter; duplicate activation validation has been removed from the keyboard handler. Stale-session checks during subsequent interactions remain in place.
