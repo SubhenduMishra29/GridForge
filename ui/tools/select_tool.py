@@ -117,6 +117,9 @@ class SelectTool(ToolBase):
 
     def on_mouse_press(self, event: Any) -> bool:
         self._ensure_active()
+        if self._reconnect_armed and not self._reconnect_context_is_current():
+            self._invalidate_reconnect_context()
+            return True
         if getattr(self, "_reconnect_end", None) is not None:
             return self._commit_draft_wire_reconnect(event)
         if getattr(self, "_reconnect_armed", False):
@@ -238,6 +241,9 @@ class SelectTool(ToolBase):
 
     def on_mouse_move(self, event: Any) -> bool:
         self._ensure_active()
+        if self._reconnect_armed and not self._reconnect_context_is_current():
+            self._invalidate_reconnect_context()
+            return True
         if getattr(self, "_reconnect_end", None) is not None:
             return self._update_draft_wire_reconnect_preview(event)
         if self._pressed_scene_position is None:
@@ -414,6 +420,9 @@ class SelectTool(ToolBase):
         key = self._event_key(event)
         if key == 16777216 or key in ("Escape", "escape"):  # Qt.Key_Escape
             return self.on_cancel()
+        if self._reconnect_armed and not self._reconnect_context_is_current():
+            self._invalidate_reconnect_context()
+            return True
         if key in (82, "R", "r") and getattr(self, "_selected_draft_wire_hit", None) is not None:
             selected_hit = self._selected_draft_wire_hit
             locked = self._locked_layer_for_hit(selected_hit)
@@ -551,6 +560,48 @@ class SelectTool(ToolBase):
         if len(matches) > 1:
             raise ValueError(f"DraftNetwork snapshot contains duplicate connection identity {connection_id!r}.")
         return matches[0] if matches else None
+
+    def _reconnect_context_is_current(self) -> bool:
+        """Confirm the armed wire still belongs to the active project/document generation."""
+        hit = self._selected_draft_wire_hit
+        connection_id = getattr(hit, "draft_connection_id", None) if hit is not None else None
+        if not isinstance(connection_id, str) or not connection_id.strip():
+            return False
+        reader = getattr(self.application, "read_draft_network", None)
+        if not callable(reader):
+            return False
+        try:
+            snapshot = reader()
+            if not isinstance(snapshot, dict):
+                return False
+            connection = self._draft_connection_from_snapshot(snapshot, connection_id)
+        except (ApplicationError, RuntimeError, TypeError, ValueError):
+            return False
+        presentation = getattr(self.application, "presentation", None)
+        document_id = getattr(presentation, "document_id", None)
+        generation = snapshot.get("activation_generation")
+        return bool(
+            connection is not None
+            and snapshot.get("project_id") == self._reconnect_project_id
+            and generation == self._reconnect_activation_generation
+            and not isinstance(generation, bool)
+            and isinstance(generation, int)
+            and generation >= 1
+            and document_id == self._reconnect_document_id
+        )
+
+    def _invalidate_reconnect_context(self) -> None:
+        """Drop stale reconnect selection and its owned preview without touching topology."""
+        self._clear_draft_wire_reconnect_preview()
+        self._reconnect_armed = False
+        self._reconnect_end = None
+        self._reconnect_project_id = None
+        self._reconnect_activation_generation = None
+        self._reconnect_document_id = None
+        self._selected_draft_wire_hit = None
+        self._report_reconnect_status(
+            "Reconnect cancelled: the active wire, project, or SLD document changed. Select the current wire again."
+        )
 
     def _report_reconnect_status(self, message: str) -> None:
         callback = getattr(self.controller, "show_status_message", None)
