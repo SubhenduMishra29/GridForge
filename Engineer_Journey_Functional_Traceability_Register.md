@@ -1124,3 +1124,8 @@ SelectTool now revalidates the selected DraftNetwork connection identity, projec
 ## SLD-17 — unified reconnect activation validation — 2026-12-14
 
 Keyboard `R` activation and the Terminal Inspector reconnect action now share `SelectTool._arm_draft_wire_reconnect`. The shared entry point enforces the same layer-lock, DraftNetwork connection identity, project ID, activation generation and active document ID checks, then initializes one consistent reconnect session. The Inspector-facing method is now a thin adapter; duplicate activation validation has been removed from the keyboard handler. Stale-session checks during subsequent interactions remain in place.
+
+
+## SLD-17 — reconnect commit read-back and refresh recovery — 2026-12-14
+
+After `ReconnectDraftConnectionCommand` reports success, SelectTool now reads the active DraftNetwork snapshot back and verifies the exact resulting source/target endpoint pair before attempting SLD presentation refresh. The opposite endpoint is checked for preservation. A failed presentation refresh is retried once because it is a read/projection operation; if both attempts fail, the status explicitly states that the reconnect is committed and verified and instructs the engineer not to repeat the mutation. If post-acceptance read-back fails or disagrees, the UI reports commit confirmation failure—not command rejection—and clears the reconnect session to prevent duplicate submission. No tests, imports, CI, workflows or GUI checks were run per instruction.
