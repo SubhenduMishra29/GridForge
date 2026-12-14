@@ -17557,3 +17557,10 @@ SLD persistent-route projection refresh — 2026-12-14
 - ProjectLoaded also clears the previous project's cache before projecting the newly loaded Application state, preventing stale document topology from surviving project replacement or document-ID reuse.
 - DraftChanged continues to refresh only the affected document projection.
 - No tests, CI, workflows or GUI checks were run.
+
+
+### SLD projection clears when no active document exists — 2026-12-14
+
+- DraftSLDProjection.project() now clears the active document identity and canvas snapshot and returns an empty projection when called for the active document but the Application has no active SLD presentation.
+- Prevents a previous document's topology from remaining visible during document deactivation or project lifecycle transitions; explicit inactive-document projection remains document-keyed and unchanged.
+- No tests, CI, workflows or GUI checks were run.
