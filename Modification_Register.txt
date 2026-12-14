@@ -17742,3 +17742,12 @@ Date: 2026-12-14
 - Corrected a UI projection gap: ControlWorkspace previously refreshed only toolbar history affordances in its Undo/Redo handlers. It now explicitly asks the existing ControlUpdateCoordinator to rebuild the canvas/inspector projection after each history transition, while guaranteeing toolbar state refresh even if projection refresh raises.
 - This keeps the visible Ladder workspace aligned with the canonical Control aggregate after inverse execution and command re-execution.
 - No tests or CI were run, per implementation-first instruction.
+
+
+GridForge V2 — Control SAVE transition consistency guard
+Date: 2026-12-14
+- Confirmed ControlWorkspace owns no separate unsaved document buffer: Ladder edits and signal-mapping edits are Application commands, and the existing project transition coordinator already enforces SAVE / DISCARD / CANCEL through the canonical project dirty state.
+- Preserved the single Application/CommandManager history and ProjectLifecycleService transition path; no duplicate Control dirty flag or UI-owned save prompt was introduced.
+- Added a save-boundary snapshot of the active ControlConfiguration and ControlSignalMapping (including project ownership). If either changes during the persistence callback, Application now refuses to advance the persisted revision baseline or publish ProjectSaved.
+- Existing transition behavior remains: CANCEL leaves the current project active; SAVE proceeds only when the save returns clean; DISCARD replaces outgoing state through the lifecycle transaction and its rollback callbacks.
+- No tests or CI were run, per implementation-first instruction.
