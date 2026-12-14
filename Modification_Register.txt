@@ -18208,3 +18208,6 @@ Added SelectTool.arm_selected_draft_wire_reconnect() to validate the selected dr
 
 
 2026-12-14 — SLD-17 reconnect endpoint preview states: updated `ui/tools/select_tool.py` to render the selected source/target endpoint and semantic pointer feedback (valid, no target, ambiguous, invalid) through the shared PreviewLayer connection-preview API. Preview remains transient; topology changes only through the existing Application reconnect command on commit. Retained a plain-polyline fallback for older preview adapters. No tests, CI, workflows, imports, or runtime checks were run per instruction.
+
+
+2026-12-14 — SLD-17 reconnect session invalidation: added active-context validation in `ui/tools/select_tool.py` for the selected DraftNetwork connection, project identity, activation generation and active SLD document before reconnect pointer movement, endpoint choice or commit. Stale context clears the reconnect preview and session and requires reselecting the current wire. This is event-boundary invalidation; no tests, imports, CI, workflows or GUI checks were run per instruction.
