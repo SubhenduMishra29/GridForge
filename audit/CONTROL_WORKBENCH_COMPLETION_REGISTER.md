@@ -146,3 +146,13 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Updated the Control workspace connection-selection projection to clear prior graphical selection and visibly select the matching connection line; clearing the connection selection removes the highlight.
 - Added a regression for selected-line highlight and highlight clearing.
 - Tests are authored only; execution, CI and live Qt GUI acceptance remain pending.
+
+
+## 2026-12-14 — Ladder component move lifecycle hardening
+
+- Audited the existing two-point Move Component interaction and retained the existing immutable `MoveLadderElement` → `Application.execute()` path. No second drag-mutation or command authority was introduced.
+- Corrected same-rung movement to calculate the insertion list after removing the source component. The previous implementation reused a stale pre-move rung snapshot, which could reinsert the same component identity and violate the rung's unique-component invariant.
+- Added explicit source-placement and destination-rung preflight in the Application service. Unknown/unplaced component IDs and stale destination rung IDs now reject before mutation.
+- Preserved component IDs and LogicEngine connection endpoint identities during cross-rung movement. Added transaction rollback coverage to restore the original rung/position without changing the signal connection identity.
+- Added regression cases for same-rung reorder, cross-rung move with a live signal connection, rollback, and stale/unknown identity rejection.
+- Source and test changes are committed and fetched back. Tests have not been executed; CI and interactive Control GUI acceptance remain pending. The broader Control move interaction, snapping policy, Inspector continuity and visible route reprojection are not marked accepted.
