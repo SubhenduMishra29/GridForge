@@ -549,11 +549,16 @@ class ProtectionInspector(QGroupBox):
         self._relay_setting_snapshot: dict[str, Any] = {}
         self._instrumentation_navigator: Any | None = None
         self._visible_element_ids: tuple[str, ...] = ()
+        self._dependency_baseline_registry: Any | None = None
+        self._dependency_baseline_button = QPushButton("Rebase Dependency Baseline", self)
+        self._dependency_baseline_status = QLabel("Dependency baseline is captured on first Inspector read.", self)
         self._locate_wiring_button = QPushButton("Locate physical wiring in SLD", self)
         self._locate_wiring_button.setEnabled(False)
         self._locate_wiring_status = QLabel("", self)
         layout = QVBoxLayout(self)
         layout.addWidget(self._label)
+        layout.addWidget(self._dependency_baseline_button)
+        layout.addWidget(self._dependency_baseline_status)
         layout.addWidget(self._locate_wiring_button)
         layout.addWidget(self._locate_wiring_status)
         layout.addWidget(self._editor_host)
@@ -562,6 +567,7 @@ class ProtectionInspector(QGroupBox):
         layout.addWidget(self._editor_status)
         self._apply_button.clicked.connect(self._apply_settings)
         self._discard_button.clicked.connect(self._discard_changes)
+        self._dependency_baseline_button.clicked.connect(self._capture_dependency_baseline)
         self._locate_wiring_button.clicked.connect(
             lambda _checked=False: self._locate_selected_wiring()
         )
@@ -886,31 +892,60 @@ class ProtectionInspector(QGroupBox):
             getattr(result, "message", "Protection function settings updated.")
         )
 
+    def _capture_dependency_baseline(self) -> None:
+        """Explicitly rebase session-local dependency comparison to current project state."""
+        reader = getattr(self._application, "read_protection_dependency_registry", None)
+        if not callable(reader):
+            self._dependency_baseline_status.setText("Dependency baseline unavailable: Application read contract is not exposed.")
+            return
+        try:
+            self._dependency_baseline_registry = reader()
+        except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
+            self._dependency_baseline_status.setText(f"Dependency baseline unavailable: {type(exc).__name__}: {exc}")
+            return
+        self._dependency_baseline_status.setText(
+            f"Baseline captured for project {self._dependency_baseline_registry.project_id}, "
+            f"activation {self._dependency_baseline_registry.activation_generation}."
+        )
+
     def _dependency_integrity_lines(
         self, configurations: tuple[Any, ...]
     ) -> list[str]:
-        """Render dependency integrity and reverse-consumer impact without mutation."""
+        """Render current integrity and baseline-relative dependency changes."""
         if not configurations:
             return []
         reader = getattr(self._application, "read_protection_dependency_registry", None)
+        comparator = getattr(self._application, "read_protection_dependency_changes", None)
         if not callable(reader):
-            return [
-                "Protection Dependency Integrity",
-                "  NOT EXPOSED — Application dependency snapshot is unavailable.",
-            ]
+            return ["Protection Dependency Integrity", "  NOT EXPOSED — Application dependency snapshot is unavailable."]
         try:
-            registry = reader()
-        except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
-            return [
-                "Protection Dependency Integrity",
-                f"  UNAVAILABLE — {type(exc).__name__}: {exc}",
-            ]
+            if self._dependency_baseline_registry is None:
+                self._dependency_baseline_registry = reader()
+            if callable(comparator):
+                registry, changes = comparator(self._dependency_baseline_registry)
+            else:
+                registry = reader()
+                changes = ()
+        except ValueError as exc:
+            # A new project activation is not comparable with the old baseline.
+            try:
+                registry = reader()
+            except (AttributeError, RuntimeError, TypeError, ValueError) as read_exc:
+                return ["Protection Dependency Integrity", f"  UNAVAILABLE — {type(read_exc).__name__}: {read_exc}"]
+            self._dependency_baseline_registry = registry
+            changes = ()
+            self._dependency_baseline_status.setText(
+                "Project activation changed; dependency baseline was reset to the new activation."
+            )
+        except (AttributeError, RuntimeError, TypeError) as exc:
+            return ["Protection Dependency Integrity", f"  UNAVAILABLE — {type(exc).__name__}: {exc}"]
 
         lines = [
             "Protection Dependency Integrity (Application snapshot)",
             f"  Project: {registry.project_id}",
             f"  Activation Generation: {registry.activation_generation}",
             f"  Registry: {'COMPLETE' if registry.complete else 'INCOMPLETE'}",
+            "  Comparison: Inspector session baseline",
         ]
         impact_keys: set[tuple[str, str]] = set()
         for configuration in configurations:
@@ -921,48 +956,48 @@ class ProtectionInspector(QGroupBox):
             except (AttributeError, KeyError, TypeError):
                 lines.append("    Descriptor: NOT AVAILABLE")
                 continue
-            lines.append(
-                f"    Dependency Integrity: {'COMPLETE' if descriptor.complete else 'INCOMPLETE'}"
-            )
-            if descriptor.dependencies:
-                lines.append(f"    Dependencies ({len(descriptor.dependencies)}):")
-                for dependency in descriptor.dependencies:
-                    key = (dependency.kind, dependency.identity)
-                    impact_keys.add(key)
-                    consumers = registry.consumers_for(*key)
-                    consumer_text = ", ".join(consumers) if consumers else "none"
-                    lines.append(
-                        f"      {dependency.kind}: {dependency.identity} "
-                        f"(consumers: {consumer_text})"
-                    )
-            else:
-                lines.append("    Dependencies: none recorded")
+            lines.append(f"    Dependency Integrity: {'COMPLETE' if descriptor.complete else 'INCOMPLETE'}")
+            for dependency in descriptor.dependencies:
+                key = (dependency.kind, dependency.identity)
+                impact_keys.add(key)
+                consumers = registry.consumers_for(*key)
+                lines.append(
+                    f"      {dependency.kind}: {dependency.identity} "
+                    f"(consumers: {', '.join(consumers) if consumers else 'none'})"
+                )
             if descriptor.diagnostics:
                 lines.append("    Dependency Diagnostics:")
                 lines.extend(f"      - {item}" for item in descriptor.diagnostics)
 
+        lines.append("Dependency Change Impact")
+        if not changes:
+            lines.append("  No dependency fingerprint changes detected against the Inspector session baseline.")
+        for change in changes:
+            lines.append(f"  {change.change_type}: {change.kind}:{change.identity}")
+            if not change.affected_element_ids:
+                lines.append("    No Protection consumers in either snapshot.")
+            for consumer_id in change.affected_element_ids:
+                try:
+                    consumer = registry.descriptor_for(consumer_id)
+                    state = "COMPLETE" if consumer.complete else "INCOMPLETE"
+                    function_code = consumer.function_code
+                except (AttributeError, KeyError, TypeError):
+                    state, function_code = "REMOVED / NOT PRESENT", "unknown"
+                lines.append(f"    Affected: {consumer_id} / ANSI {function_code} — {state}")
+
         lines.append("Dependency Consumer Impact (current registry)")
-        if not impact_keys:
-            lines.append("  No dependency identities are available for impact projection.")
         for kind, identity in sorted(impact_keys):
             consumers = registry.consumers_for(kind, identity)
             lines.append(f"  {kind}: {identity} — {len(consumers)} consumer(s)")
-            if not consumers:
-                lines.append("    No Protection consumers recorded.")
-                continue
             for consumer_id in consumers:
                 consumer = registry.descriptor_for(consumer_id)
-                lines.append(
-                    f"    {consumer_id} / ANSI {consumer.function_code} — "
-                    f"{'COMPLETE' if consumer.complete else 'INCOMPLETE'}"
-                )
+                lines.append(f"    {consumer_id} / ANSI {consumer.function_code} — {'COMPLETE' if consumer.complete else 'INCOMPLETE'}")
         if registry.diagnostics:
             lines.append("  Registry Diagnostics:")
             lines.extend(f"    - {item}" for item in registry.diagnostics)
         lines.append(
-            "  Impact scope: current reverse-consumer relationships only. "
-            "This is not change detection, automatic revalidation, live-sample "
-            "freshness or trip-dispatch readiness."
+            "  Change scope: fingerprint differences against the Inspector session baseline. "
+            "This does not automatically revalidate Protection decisions or establish live-sample freshness / trip-dispatch readiness."
         )
         return lines
 
