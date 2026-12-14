@@ -993,3 +993,8 @@ The corrected deterministic splitter sizing regression passed the CI relevant-re
 - The parameterized case verifies that a closed in-service Breaker contributes Bus A ↔ Bus B adjacency, while an open Breaker preserves both terminal connections but does not conduct between the Buses.
 - The existing Bus-Bus shared attachment lifecycle tests remain in place. This new test verifies Core switching topology only; it does not yet verify the full UI wire-authoring path, preview, snap identity, rollback or rendered SLD geometry.
 - Test commit: `d4acfbffe4cc722fafba48f6a2add756df4883ae`; CI pending.
+
+
+### SLD-09 B-B-B regression assertion correction — 2026-12-14
+
+The first CI execution reached the new B-B-B test and both closed/open Bus-adjacency assertions passed. The test then failed on an incorrect assertion that Simple Wire should set `Breaker.from_terminal.is_connected` / `to_terminal.is_connected`. That would violate the V2 architecture: Simple Wire incidence is owned by Network.connectivity and does not mutate the physical `Terminal.endpoint` field. The test now asserts each breaker terminal has one canonical Simple Wire incidence in the connectivity store instead. Correction commit: `b9cfeb7bbc573c5f8173e0751085ad9b671555a3`; fresh CI pending.
