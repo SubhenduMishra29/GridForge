@@ -18576,3 +18576,117 @@ Verification boundary:
 - Source fetched back for content verification only.
 - No tests, imports, CI, Qt runtime, application startup or GUI interaction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Protection workbench persistent diagnostics and status
+Date: 2026-12-14
+Branch: feat/protection-workbench-diagnostics-status-1713
+
+Corrections:
+- Added a persistent read-only Protection Diagnostics region backed by the
+  Application's project-scoped durable execution audit and protection
+  configuration read models.
+- Diagnostics identify relays without configured protection functions and
+  display the latest durable per-element outcomes, failure categories and
+  supplied diagnostic details. No UI-side evaluation was introduced.
+- Added a Protection Status region showing active project, registered and
+  configured relay counts, projected decision counts, trip requests,
+  invalid/blocked decision counts and canonical selection.
+- Configuration counts are restricted to registered relay identities so
+  orphaned configuration references are not counted as commissioned relays.
+- Status follows canonical SelectionManager changes and disconnects its
+  subscription during workspace disposal.
+- Wired both widgets into the existing ProtectionEditor regions and made
+  Explorer, Inspector, Diagnostics and Status mandatory at composition time.
+- Existing ProtectionWorkspace, canvas, ToolShelf, typed settings, binding
+  editor, TCC and coordination projections remain the single authorities.
+
+Files:
+- ui/protection/protection_workbench_status.py
+- ui/protection/protection_workspace.py
+- main.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source changes committed and fetched back for content review.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per user instruction.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Protection Explorer commissioning and decision projection
+Date: 2026-12-14
+Branch: feat/protection-workbench-diagnostics-status-1713
+
+Corrections:
+- Replaced the flat relay/function-type row with a concise engineering
+  summary per canonical relay identity.
+- Relay rows now show configured function count, ANSI/function code and
+  element identity, plus a state derived from the current Application
+  configuration and decision projections.
+- Unconfigured relays are explicitly marked NOT COMMISSIONED; configured
+  elements distinguish not evaluated, invalid, blocked and trip-request
+  states where those states are present in the authoritative projection.
+- Configured relays are grouped ahead of unconfigured relays, then sorted by
+  relay name for predictable navigation.
+- Preserved canonical relay object IDs in item data and SelectionManager
+  synchronization; selection is restored after refresh and cleared when the
+  canonical selection is cleared.
+- Added refresh/disposal guards to avoid emitting selection changes while the
+  Explorer is rebuilding its rows.
+
+Files:
+- ui/protection/protection_workspace.py
+- Modification_Register.txt
+
+Verification boundary:
+- Changed source fetched back and reviewed.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per user instruction.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Protection measurement-binding inventory and validity view
+Date: 2026-12-14
+Branch: feat/protection-workbench-diagnostics-status-1713
+
+Corrections:
+- Reworked the persisted measurement-binding inventory into a structured,
+  multi-line engineering record showing binding identity, protection
+  element, RelayInput, measurement type/result quantity, physical instrument,
+  explicit ratio, measurement channel, phase/sequence, electrical side and
+  canonical source endpoint.
+- Each persisted binding is projected against the active project's
+  Application read models and classified as CONSISTENT, REVIEW or INVALID.
+- Validation checks the configured protection element and RelayInput/channel
+  association, channel source identity, measurement type and phase, physical
+  instrument presence/family, source equipment presence and endpoint identity.
+- Explicit instrument ratios are compared with the authoritative model ratio
+  only when that ratio is exposed. Missing or non-numeric model ratios produce
+  REVIEW; no ratio is inferred or silently substituted.
+- Supports CT identity classification for inventory review while keeping the
+  existing PT/CVT-only authoring choices unchanged.
+- Retained Application command execution and all existing explicit authoring
+  guards, including project activation scope, instrument/channel association,
+  phase and positive explicit ratio.
+
+Files:
+- ui/protection/protection_measurement_binding_editor.py
+- Modification_Register.txt
+
+Verification boundary:
+- Changed source fetched back and reviewed.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per user instruction.
+======================================================================
+
+
+Additional inventory safeguards:
+- Rechecks active project ID and activation generation before reading the
+  persisted inventory, withholding mixed-project projections after a project
+  switch.
+- Checks canonical source endpoint family and electrical-side consistency
+  against the measured Bus attachment or terminal role.
