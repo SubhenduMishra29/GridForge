@@ -2054,6 +2054,13 @@ def _build_application_impl(
         explorer=detached.get("study_cases"),
         inspector=motor_dynamics_dashboard,
     )
+    # The Study Cases panel is the canonical authoring/execution surface in
+    # Explorer; the dashboard remains the contextual transient-study inspector.
+    # Reject an incomplete Study editor composition before workspace activation.
+    workspace_surface_host.validate_required_region_widgets(
+        "study",
+        ("explorer", "sidebar"),
+    )
 
     def _on_render_diagnostic(diagnostic: object) -> None:
         messages_panel.append_message(
