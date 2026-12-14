@@ -184,6 +184,33 @@ class ProjectWorkspaceLifecycle:
             self._restore_transition_snapshot(snapshot)
             raise
 
+    def activate_view(self, view_id: str) -> ProjectWorkspaceState:
+        """Activate a view together with its owning document as one transition."""
+        if self._project is None:
+            raise RuntimeError("Cannot activate a view without an active project.")
+        view = self._views.require(view_id)
+        document = self._documents.require(view.document_id)
+        if document.project_id not in (None, self._project.project_id):
+            raise ValueError("view belongs to a document in a different project.")
+        if (
+            not isinstance(document.document_type, str)
+            or not isinstance(view.view_type, str)
+            or view.view_type.strip().lower()
+            != document.document_type.strip().lower()
+        ):
+            raise ValueError(
+                "view_type must match the owning document's document_type."
+            )
+
+        snapshot = self._capture_transition_snapshot()
+        try:
+            self._documents.activate(document.document_id)
+            self._views.activate(view.view_id)
+            return self.state
+        except BaseException:
+            self._restore_transition_snapshot(snapshot)
+            raise
+
     def create_document(
         self,
         document_type: str,
