@@ -374,6 +374,13 @@ class ProtectionGraphicsSurface(QGraphicsView):
                     record for record in cycle_records
                     if record.record_type == "ELEMENT_CYCLE_OUTCOME"
                 )
+                current_dependency_registry = None
+                dependency_reader = getattr(self._application, "read_protection_dependency_registry", None)
+                if callable(dependency_reader):
+                    try:
+                        current_dependency_registry = dependency_reader()
+                    except (AttributeError, RuntimeError, TypeError, ValueError):
+                        current_dependency_registry = None
                 if not element_records:
                     lines.append(
                         f"Execution audit: latest cycle {latest_cycle_id} has no per-element outcomes."
@@ -394,6 +401,19 @@ class ProtectionGraphicsSurface(QGraphicsView):
                             or "unknown"
                         )
                         status = record.status or "unknown"
+                        evaluated_fingerprint = payload.get("dependency_fingerprint")
+                        current_descriptor = (
+                            current_dependency_registry.descriptors.get(str(element_id))
+                            if current_dependency_registry is not None else None
+                        )
+                        if not isinstance(evaluated_fingerprint, str) or not evaluated_fingerprint:
+                            dependency_state = "DEPENDENCY PROVENANCE UNAVAILABLE"
+                        elif current_descriptor is None:
+                            dependency_state = "STALE — ELEMENT DEPENDENCY DESCRIPTOR REMOVED"
+                        elif current_descriptor.fingerprint != evaluated_fingerprint:
+                            dependency_state = "STALE — DEPENDENCIES CHANGED; RE-EVALUATION REQUIRED"
+                        else:
+                            dependency_state = "CURRENT — DEPENDENCY FINGERPRINT MATCHES"
                         category = payload.get("failure_category", "none")
                         details = tuple(payload.get("diagnostics", ()))
                         if not details:
@@ -410,6 +430,7 @@ class ProtectionGraphicsSurface(QGraphicsView):
                         if detail_text:
                             line += f" — {detail_text}"
                         lines.append(line)
+                        lines.append(f"    Evaluation evidence: {dependency_state}")
 
             self._adapter.feedback(CanvasFeedback.NONE, "\n".join(lines))
         except (AttributeError, RuntimeError, TypeError, ValueError) as exc:
