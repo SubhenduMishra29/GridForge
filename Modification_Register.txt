@@ -17789,3 +17789,12 @@ Date: 2026-12-14
 - Confirmed LoadedProject carries both typed values into the existing transactional project activation path, where the Control service, engine, cycle, and mapping are rebound to the candidate project and rollback restores outgoing state.
 - Confirmed the save path validates the detached configuration and the mapping type before canonical package serialization; mapping endpoint validation is performed at the Application snapshot boundary against the active Control graph.
 - No additional persistence format or migration change was required by this audit. No tests or CI were run, per implementation-first instruction.
+
+
+GridForge V2 — Control workspace dirty-state and lifecycle presentation
+Date: 2026-12-14
+- Added a dedicated project-state indicator to ControlStatusBar. It reflects Application.is_dirty and does not maintain a second workspace dirty flag.
+- Wired ControlUpdateCoordinator with an optional state-refresh callback, invoked for every ApplicationEvent and explicit refresh_current() calls. This covers Control edits, commands initiated by other workspaces, undo/redo, ProjectLoaded/ProjectClosed, and ProjectSaved baseline changes.
+- Connected ControlWorkspace to the callback and placed its existing status bar in the workspace layout, so project dirty/saved state is visible rather than remaining an unattached widget.
+- The status indicator reads Application.is_dirty only; SAVE/DISCARD/CANCEL remains owned by the central Application project-transition coordinator.
+- No tests or CI were run, per implementation-first instruction.
