@@ -186,7 +186,14 @@ class SelectionManager(QObject):
         target_scene = scene if scene is not None else self.scene
         if target_scene is None:
             return
-        selected_ids = self.get_selected_ids()
+        # This manager's graphics scene is the SLD canvas. Only SLD-owned
+        # domains (plus the legacy default domain) may project into it;
+        # Control/Protection identities remain in their own canvas scenes.
+        selected_ids = tuple(
+            value
+            for domain in ("node", "connection", "default")
+            for value in self.get_selected_ids(domain=domain)
+        )
         clear_selection = getattr(target_scene, "clearSelection", None)
         if callable(clear_selection):
             # Qt tracks selected items internally, so clearing the current
