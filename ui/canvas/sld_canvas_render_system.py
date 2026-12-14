@@ -2045,11 +2045,11 @@ class SLDCanvasRenderSystem:
         resources before propagating the failure to the caller.
         """
         self._scene.addItem(item)
-        if self._selection_manager is not None:
-            register_selection_item = getattr(self._selection_manager, "register_item", None)
-            if callable(register_selection_item):
-                register_selection_item(item)
         try:
+            if self._selection_manager is not None:
+                register_selection_item = getattr(self._selection_manager, "register_item", None)
+                if callable(register_selection_item):
+                    register_selection_item(item)
             if (
                 register_snap
                 and self._snap_system is not None
