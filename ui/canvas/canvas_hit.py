@@ -145,7 +145,9 @@ class CanvasHitTarget:
                 candidate.terminal_kind,
                 candidate.equipment_id,
                 candidate.terminal_role,
+                candidate.terminal_id,
                 candidate.attachment_id,
+                candidate.draft_equipment_type,
             )
             for candidate in normalized
         }
