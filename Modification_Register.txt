@@ -17525,3 +17525,11 @@ SLD persistent-route projection refresh — 2026-12-14
 - Draft-scope endpoint membership, terminal cardinality, duplicate endpoint pairs, self-connections and static electrical-domain compatibility remain checked during restoration. Core endpoint membership and persistent occupancy remain deferred until validation against the active Core Network.
 - This preserves valid SLD snapshots containing Core endpoints while retaining fail-closed checks at the Core validation/commit boundary.
 - No tests, CI, workflows or GUI checks were run.
+
+
+### SLD document collection generation metadata completeness — 2026-12-14
+
+- DraftNetworkCollection.from_dict() now requires the collection-level activation_generation field emitted by the canonical serializer; missing, boolean, non-integer and non-positive values are rejected.
+- Every document's nested DraftNetwork snapshot must also explicitly carry activation_generation, and it must match the collection's persisted generation before restoration.
+- Prevents incomplete or mixed-generation document collections from being silently accepted during SLD project restoration.
+- No tests, CI, workflows or GUI checks were run.
