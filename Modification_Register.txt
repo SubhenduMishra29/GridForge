@@ -17233,3 +17233,12 @@ SLD persistent-route projection refresh — 2026-12-14
 - This avoids entering reconnect mode with an obsolete presentation hit and defers no invalid target detection until the endpoint commit click.
 - Source commit: `c908026a8ce100fce2dfea7cd591670536c65fc7` (`ui/tools/select_tool.py`).
 - Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+### Handle reconnect snap resolver failures safely — 2026-12-14
+
+- Guarded exact typed-terminal and generic object snap resolution in the SLD reconnect path against expected Application, runtime, type and value errors.
+- A stale or temporarily invalid snap resolution now behaves as an unavailable endpoint: reconnect preview is cleared by the existing caller and the commit path reports a rejected endpoint instead of allowing the resolver exception to escape the pointer event handler.
+- Kept unsupported/ambiguous terminal handling strict; no nearest-object fallback was added for explicit terminal hits.
+- Source commit: `7d7f8c25b2089a7f9c8c1a24d42e860942c4cd59` (`ui/tools/select_tool.py`).
+- Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
