@@ -534,14 +534,6 @@ class ProtectionInspector(QGroupBox):
     def _on_selection_changed(self, _ids: Any) -> None:
         self.refresh()
 
-    @property
-    def editor_diagnostics(self) -> QWidget:
-        return self._diagnostics
-
-    @property
-    def editor_status(self) -> QWidget:
-        return self._status
-
     def bind_instrumentation_navigator(self, navigator: Any | None) -> None:
         """Bind the composition-root-owned cross-canvas navigation service."""
         if navigator is not None and not callable(
@@ -1202,6 +1194,14 @@ class ProtectionWorkspace(QWidget):
     @property
     def editor_inspector(self) -> QWidget:
         return self._inspector_tabs
+
+    @property
+    def editor_diagnostics(self) -> QWidget:
+        return self._diagnostics
+
+    @property
+    def editor_status(self) -> QWidget:
+        return self._status
 
     def bind_instrumentation_navigator(self, navigator: Any | None) -> None:
         """Bind the shared Application-backed SLD wiring navigator."""
