@@ -170,6 +170,31 @@ def test_remove_connection_rejects_stale_identity(qapp, monkeypatch):
     workspace.dispose()
 
 
+
+def test_canvas_connection_selection_exposes_connection_to_remove_action(qapp, monkeypatch):
+    application = create_application(Network())
+    workspace = ControlWorkspace(
+        application=application,
+        selection_manager=SelectionManager(),
+    )
+    identity = ("source-1", "Q", "target-1", "IN")
+    monkeypatch.setattr(workspace.canvas, "component_at", lambda _x, _y: None)
+    monkeypatch.setattr(workspace.canvas, "connection_at", lambda _x, _y: identity)
+    monkeypatch.setattr(workspace.canvas, "rung_at", lambda _y: None)
+
+    workspace._interaction._selected_component_id = "stale-component"
+    workspace._interaction._selected_rung_id = "stale-rung"
+    workspace._interaction.select_at(125.0, 80.0)
+
+    assert workspace._interaction.selected_connection == identity
+    assert workspace._interaction.selected_component_id is None
+    assert workspace._interaction.selected_rung_id is None
+    assert workspace._inspector._selected_id is None
+    assert "source-1.Q -> target-1.IN" in workspace.editor_status.findChild(QLabel).text()
+
+    workspace.dispose()
+
+
 def test_external_workbench_selection_clears_stale_control_inspector(qapp, monkeypatch):
     application = create_application(Network())
     selection_manager = SelectionManager()
