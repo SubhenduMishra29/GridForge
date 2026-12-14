@@ -2126,7 +2126,7 @@ class PropertiesPanelWidget(QWidget):
         assert self._form_layout is not None
         self._form_layout.addRow(QLabel("Identity", self), QLabel(str(target.object_id), self))
         self._form_layout.addRow(QLabel("Type", self), QLabel(str(target.display_type), self))
-        if target.identity_kind in {"terminal_block", "terminal_point", "equipment_terminal", "draft_terminal", "draft_bus_attachment"}:
+        if target.identity_kind in {"terminal_block", "terminal_point", "equipment_terminal"}:
             status_text = "Read-only canonical inventory"
         else:
             status_text = "Draft" if target.identity_kind == "draft" else str(target.status or "Unknown")
@@ -2169,6 +2169,7 @@ class PropertiesPanelWidget(QWidget):
                 ("Equipment type", target.attributes.get("equipment_type")),
                 ("Terminal role", target.attributes.get("terminal_role")),
                 ("Draft terminal reference", target.attributes.get("draft_terminal_reference")),
+                ("Draft connection count", target.attributes.get("connection_count")),
             )
         elif target.identity_kind == "draft_bus_attachment":
             terminal_details = (
@@ -2196,7 +2197,7 @@ class PropertiesPanelWidget(QWidget):
                 )
         if target.connectivity_refs:
             self._form_layout.addRow(QLabel("Connections", self), QLabel(", ".join(map(str, target.connectivity_refs)), self))
-        if target.identity_kind == "equipment_terminal":
+        if target.identity_kind in {"equipment_terminal", "draft_terminal"}:
             connection_references = tuple(target.attributes.get("connection_references", ()))
             if connection_references:
                 self._form_layout.addRow(QLabel("Terminal Connections", self), QLabel("", self))
@@ -2213,7 +2214,7 @@ class PropertiesPanelWidget(QWidget):
                     )
                     detail.setWordWrap(True)
                     detail.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-                    if integrity != "valid":
+                    if integrity not in {"valid", "draft"}:
                         detail.setProperty("role", "validationError")
                     self._form_layout.addRow(QLabel("Connection", self), detail)
             connection_diagnostics = tuple(target.attributes.get("connection_diagnostics", ()))
