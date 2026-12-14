@@ -723,7 +723,12 @@ class Application:
                         f"({input_definition.value_type.__name__}) is incompatible with {names}."
                     )
 
-    def configure_control_signal_mapping(self, mapping: ControlSignalMapping | None) -> None:
+    def configure_control_signal_mapping(
+        self,
+        mapping: ControlSignalMapping | None,
+        *,
+        project_id: str | None = None,
+    ) -> None:
         """Configure or clear project-scoped signal bindings through Application.
 
         UI edits use SetControlSignalMappingCommand so configuration participates
@@ -749,15 +754,24 @@ class Application:
         if mapping is not None:
             lifecycle = self._project_lifecycle
             active_context = lifecycle.context if lifecycle is not None else None
-            project_id = (
+            resolved_project_id = project_id or (
                 active_context.project_id if active_context is not None
                 else self._control_service.configuration.project_id if self._control_service is not None
                 else None
             )
-            if not isinstance(project_id, str) or not project_id.strip():
+            if not isinstance(resolved_project_id, str) or not resolved_project_id.strip():
                 raise RuntimeError("Control signal mapping requires an identifiable project owner.")
+            if (
+                self._control_service is not None
+                and self._control_service.configuration.project_id != resolved_project_id
+            ):
+                raise ValueError(
+                    "Control signal mapping project_id does not match the active Control configuration."
+                )
+        else:
+            resolved_project_id = None
         self._control_signal_mapping = mapping
-        self._control_signal_mapping_project_id = project_id
+        self._control_signal_mapping_project_id = resolved_project_id
         if next_cycle is not None:
             self._control_cycle = next_cycle
     def configure_dynamic_control_runtime(
