@@ -17162,9 +17162,67 @@ SLD persistent-route projection refresh — 2026-12-14
 - Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
 
 
-### Draft wire reconnect rejection preview cleanup — 2026-12-14
+GridForge V2 — Integrated Engineering Workbench / Control slice
+Date: 2026-12-14
+Delivery: Madhuri fork branch integration/control-workbench-1696-current; contribution PR #1700 targeting SubhenduMishra29/GridForge PR #1696 head branch ui-rebuild/engineering-workbench-foundation.
+- Composed the existing ControlToolbar into the existing ControlWorkspace editor surface; no duplicate editor host or Control model introduced.
+- Added Add/Remove Rung, Remove Component, Enable/Disable, Move Up and Execute Cycle toolbar workflows through Application commands / Application execution boundary.
+- Corrected cross-view selection projection so an SLD/Protection/Study selection clears stale Control-local selection and Inspector state.
+- Added Qt regression coverage for toolbar composition, active-project gating, command dispatch, Application-event refresh and cross-view selection invalidation.
+- The Application Control service creates the target rung transactionally when AddControlComponent receives a previously absent rung identity; the event-refresh regression intentionally verifies this behavior.
+- Tests are authored but not executed in this environment. CI and live GUI acceptance remain pending.
 
-- Corrected both invalid-snap and Application/preflight rejection paths in `SelectTool._commit_draft_wire_reconnect` to clear the transient reconnect polyline before reporting rejection.
-- Reconnect mode and the selected draft wire remain available for a corrected endpoint attempt; only the misleading preview for the rejected pointer/identity is removed. Successful reconnect behavior and canonical projection refresh remain unchanged.
-- Source commit: `0ffcbcc4f6088b3ad1d4c0007fe0c0efd172ac08` (`ui/tools/select_tool.py`).
-- Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+GridForge V2 — Control Ladder rung ordering increment
+Date: 2026-12-14
+Delivery: PR #1700 into the PR #1696 Engineering Workbench branch.
+- Added Move Down alongside Move Up in the Control toolbar.
+- Workspace resolves current rung order from the Application read model, rejects missing/stale selection and the last-rung boundary, and submits immutable MoveLadderRung through Application.execute().
+- Extended toolbar command-dispatch regression for the Move Down action.
+- Test authored; execution and CI pending.
+
+
+GridForge V2 — Control signal connection removal increment
+Date: 2026-12-14
+Delivery: PR #1700 into the PR #1696 Engineering Workbench branch.
+- Added a read-only selected-connection identity on LadderInteraction.
+- Added a Control toolbar Remove Connection action that validates the exact source/output and target/input identity against the Application read model and dispatches DisconnectControlSignals through Application.execute(). Stale connection selections fail closed.
+- Added command-payload regression coverage. Test authored; execution and CI pending.
+
+- Added a negative regression proving stale connection identity is cleared and rejected without Application command dispatch.
+
+
+GridForge V2 — Direct Control connection selection increment
+Date: 2026-12-14
+Delivery: PR #1700 into PR #1696.
+- Added connection hit-testing to the ordinary Ladder canvas selection path, using canonical source/output/target/input identity.
+- Connection selection clears stale Control component/rung Inspector targets and is published through SelectionManager.CONNECTION. Selecting a component, rung or blank canvas clears the previous connection identity.
+- Added regression coverage for hit selection, shared typed selection and blank-canvas deselection. Test execution and CI remain pending.
+
+
+GridForge V2 — Visible Control connection selection projection
+Date: 2026-12-14
+Delivery: PR #1700 into PR #1696.
+- Exposed the canonical connection identity as the projected graphics item's object_id for shared selection lookup.
+- ControlWorkspace now visibly highlights the selected connection line and clears the highlight when connection selection is removed.
+- Added regression coverage for highlight and clearing. Test execution and CI remain pending.
+
+
+GridForge V2 — Control Ladder component move lifecycle hardening
+Date: 2026-12-14
+Delivery: Madhuri fork branch integration/control-workbench-1696-current; contribution PR #1700 into PR #1696.
+- Retained the existing MoveLadderElement immutable Application command path; no duplicate UI/Core mutation authority was introduced.
+- Fixed same-rung reorder to derive destination ordering from the post-removal rung elements, avoiding duplicate component identity caused by a stale rung snapshot.
+- Added Application service preflight for unknown/unplaced component identity and stale destination rung identity before mutation.
+- Preserved canonical component identity and LogicEngine signal endpoint identities across cross-rung movement; added rollback regression coverage restoring the prior rung and position.
+- Added regressions for same-rung reorder, cross-rung move with a connected signal, rollback and stale/unknown identity rejection.
+- Tests are authored but not executed. CI, visual projection refresh, Inspector continuity and interactive Control GUI acceptance remain pending.
+
+
+GridForge V2 — Control move selection and Inspector refresh
+Date: 2026-12-14
+Delivery: Madhuri fork branch integration/control-workbench-1696-current; contribution PR #1700 into PR #1696.
+- After the Control canvas is rebuilt from an Application read model, the workspace now reapplies a still-valid component/connection/rung selection and refreshes the selected component Inspector projection from the new snapshot.
+- Stale selected connection identities are cleared from the shared SelectionManager.CONNECTION domain during read-model reconciliation.
+- Added an Application-event regression for selected component move, visible selection restoration and updated Inspector position.
+- Test authored but not executed; CI and live Qt GUI acceptance remain pending.
