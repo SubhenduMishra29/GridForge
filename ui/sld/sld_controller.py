@@ -175,10 +175,10 @@ class SLDController:
             raise RuntimeError("SLDController requires the canonical ProjectWorkspaceLifecycle.")
         existing = lifecycle.documents.get(document.document_id)
         if existing is None:
-            lifecycle.documents.register(document)
+            lifecycle.register_document(document)
         elif existing is not document:
             self._active_layer_by_document.pop(document.document_id, None)
-            lifecycle.documents.replace(document)
+            lifecycle.replace_document(document)
         if lifecycle.documents.active_document_id == document.document_id:
             self.reconcile_presentation()
 
