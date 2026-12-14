@@ -17139,3 +17139,9 @@ Traceability updates SLD-01, SLD-04, SLD-13, SLD-14 and SLD-18 now record CI-ver
 - Removed conflicting workspace defaults that requested a 52-DIP Tool Shelf despite the searchable shelf's 112-DIP usability floor, and that overrode the editor's 200/220-DIP Explorer/Inspector defaults.
 - Commit: `134cc95bc8014c8d99ca27631434fbe8ee933aec`.
 - Source fetched back; tests and live Qt resizing acceptance not run.
+
+SLD draft-route projection refresh — 2026-12-14
+- Corrected `ui/sld/sld_route_edit_controller.py` so a successful `UpdateDraftConnectionRouteCommand` invokes the bound canvas refresh callback before returning.
+- Previously the DraftNetwork route command could succeed while the SLD canvas continued displaying the old realized route until an unrelated refresh. The route edit now follows the same command-success → projection-refresh lifecycle used by physical instrumentation route edits.
+- Commit: `cf26237d57a64ceb9949788bb630465086031527`.
+- Static source fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current implementation instruction.
