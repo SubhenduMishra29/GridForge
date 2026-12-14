@@ -1344,21 +1344,18 @@ def create_application(
         # ProjectLifecycleService at the start of this save operation.
         if not isinstance(control_snapshot, tuple) or len(control_snapshot) != 5:
             raise RuntimeError("Project save requires a captured Control configuration and mapping snapshot.")
-        snapshot_project_id, _snapshot_generation, control_configuration, control_signal_mapping, mapping_owner = control_snapshot
+        snapshot_project_id, snapshot_generation, control_configuration, control_signal_mapping, mapping_owner = control_snapshot
         if snapshot_project_id != context.project_id:
             raise RuntimeError("Captured Control snapshot belongs to a different project.")
         if control_configuration.project_id != context.project_id:
             raise RuntimeError(
                 "Control configuration project_id does not match the project being saved."
             )
-        if control_signal_mapping is not None:
-            if application._control_signal_mapping_project_id != context.project_id:
-                raise RuntimeError(
-                    "Control signal mapping belongs to a different project and cannot be saved."
-                )
-            application._validate_control_signal_mapping(
-                control_signal_mapping,
-                control_configuration,
+        if lifecycle.activation_generation != snapshot_generation:
+            raise RuntimeError("Control snapshot activation generation changed before persistence.")
+        if control_signal_mapping is not None and mapping_owner != context.project_id:
+            raise RuntimeError(
+                "Captured Control signal mapping belongs to a different project and cannot be saved."
             )
         persistence.save(
             context,
