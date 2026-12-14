@@ -1309,11 +1309,34 @@ class DraftNetwork:
                 "Persisted DraftNetwork activation_generation must be a positive integer."
             )
         draft = cls(project_id, activation_generation)
-        for item in data.get("equipment", ()): draft.add_equipment(DraftEquipment.from_dict(item))
-        for item in data.get("connections", ()): draft.add_connection(DraftConnection.from_dict(item))
+        for item in data.get("equipment", ()):
+            draft.add_equipment(DraftEquipment.from_dict(item))
+        for item in data.get("connections", ()):
+            connection = DraftConnection.from_dict(item)
+            if connection.connection_id in draft._connections:
+                raise ValueError(
+                    "DraftNetwork snapshot contains duplicate connection identity: "
+                    f"{connection.connection_id}"
+                )
+            # Snapshot reconstruction is not a new authoring operation. Keep
+            # the captured graph intact here, then run structural/electrical
+            # graph validation below. Core membership and occupancy are
+            # deliberately deferred until the restored graph is validated
+            # against its active Core Network.
+            draft._connections[connection.connection_id] = connection
         draft.validation_state = deepcopy(dict(validation_state))
         draft._revision = revision
         draft._snapshot_id = snapshot_id.strip() if snapshot_id is not None else uuid4().hex
+        connection_diagnostics = tuple(
+            item for item in draft.validation_diagnostics()
+            if item.code.startswith("connection.")
+        )
+        if connection_diagnostics:
+            details = "; ".join(item.message for item in connection_diagnostics)
+            raise ValueError(
+                "DraftNetwork snapshot contains an invalid connection graph: "
+                + details
+            )
         return draft
 
     @classmethod
