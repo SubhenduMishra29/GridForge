@@ -17256,3 +17256,13 @@ Delivery: Madhuri fork branch integration/control-workbench-1696-current; contri
 - Stale selected connection identities are cleared from the shared SelectionManager.CONNECTION domain during read-model reconciliation.
 - Added an Application-event regression for selected component move, visible selection restoration and updated Inspector position.
 - Test authored but not executed; CI and live Qt GUI acceptance remain pending.
+
+
+GridForge V2 — Control component move destination preview and empty-slot placement
+Date: 2026-12-14
+Delivery: Madhuri fork branch integration/control-workbench-1696-current; contribution PR #1700 into PR #1696.
+- Corrected Move Component so the first click selects a source component and the second click can commit to any snapped position on a valid rung, including an empty position. The second click no longer requires an existing component hit.
+- Added a transient semantic preview of the source component's actual type, following the snapped destination rung and position. Invalid targets clear the preview but preserve the pending source for retry.
+- A source that disappears before commit is rejected and clears the stale pending move. Application command rejection retains the source selection; successful commit cancels the transient move state.
+- Persistent state continues to change only through immutable MoveLadderElement dispatched by Application.execute().
+- Added a Qt regression for preview identity/position, empty-slot drop and invalid-target retry. Test authored but not executed; CI and live Qt GUI acceptance remain pending.
