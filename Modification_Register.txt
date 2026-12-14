@@ -1,4 +1,37 @@
 ======================================================================
+GridForge V2 — Per-element Protection evaluation dependency provenance
+Date: 2026-12-14
+Branch: feat/protection-readiness-dependency-snapshot-1720
+
+Corrections:
+- At the Application live Protection evaluation boundary, capture the active
+  immutable dependency registry and record each configured element's
+  canonical dependency fingerprint in the cycle metadata.
+- Persist the corresponding fingerprint and snapshot completeness status in
+  each durable ELEMENT_CYCLE_OUTCOME record. Existing append-only hash-chain
+  storage remains the authority; no audit records are rewritten.
+- Protection Diagnostics compares the latest durable per-element evaluation
+  fingerprint with the active dependency descriptor. A mismatch is labelled
+  STALE and explicitly requires a new evaluation; missing provenance is
+  UNAVAILABLE rather than assumed current.
+- A dependency removed with its element is identified as a removed descriptor.
+- Dependency provenance capture is observational and best-effort; failures
+  are diagnostic and do not suppress Protection evaluation or dispatch.
+- This does not trigger automatic re-evaluation, invalidate physical actions,
+  or establish sample freshness, field acknowledgement or trip readiness.
+
+Files:
+- core/application/application.py
+- core/application/protection_execution_audit.py
+- ui/protection/protection_workspace.py
+- Modification_Register.txt
+
+Verification boundary:
+- Changed source fetched back and reviewed.
+- No tests, imports, CI/workflows, startup, Qt runtime or GUI checks were run,
+  per user instruction.
+======================================================================
+======================================================================
 GridForge V2 — Protection dependency change detection and affected consumers
 Date: 2026-12-14
 Branch: feat/protection-readiness-dependency-snapshot-1720
