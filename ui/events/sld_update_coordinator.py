@@ -122,14 +122,26 @@ class SLDUpdateCoordinator:
             raise RuntimeError("SLDUpdateCoordinator has been disposed")
         if not isinstance(document, SLDDocument):
             raise TypeError("document must be an SLDDocument")
+        live_documents: tuple[SLDDocument, ...] | None = None
+        if self._documents_provider is not None:
+            provided = tuple(self._documents_provider())
+            if any(not isinstance(item, SLDDocument) for item in provided):
+                raise TypeError("documents_provider must yield only SLDDocument instances")
+            live_documents = provided
+        else:
+            # Without the workspace registry, only the Application's current
+            # presentation is authoritative. Do not activate an arbitrary ID.
+            active = self._application.presentation
+            live_documents = (active,) if isinstance(active, SLDDocument) else ()
+        live_ids = {item.document_id for item in live_documents}
+        if document.document_id not in live_ids:
+            raise ValueError(
+                f"Cannot bind SLD document {document.document_id!r}: "
+                "it is not present in the live project document collection."
+            )
         self._document = document
         if self._draft_projection is not None:
-            if self._documents_provider is not None:
-                self._draft_projection.retain_documents(
-                    item.document_id
-                    for item in self._documents_provider()
-                    if isinstance(item, SLDDocument)
-                )
+            self._draft_projection.retain_documents(live_ids)
             self._draft_projection.activate_document(document.document_id)
 
     def detach_document(self) -> None:
