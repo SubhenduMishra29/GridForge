@@ -572,6 +572,9 @@ class SelectTool(ToolBase):
             return False
         snap_result = self._reconnect_snap(event)
         if snap_result is None:
+            # A failed click must not leave the last valid hover route visible
+            # as though it represented the endpoint under the current pointer.
+            self._clear_draft_wire_reconnect_preview()
             self._report_reconnect_status("Reconnect rejected: click a valid electrical endpoint.")
             return False
         try:
@@ -621,6 +624,9 @@ class SelectTool(ToolBase):
             if not getattr(result, "success", False):
                 raise RuntimeError(getattr(result, "message", "Application rejected draft Simple Wire reconnect."))
         except (ApplicationError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+            # Keep reconnect mode armed for correction, but remove any preview
+            # associated with the rejected endpoint/validation snapshot.
+            self._clear_draft_wire_reconnect_preview()
             self._report_reconnect_status(f"Reconnect not committed: {exc}")
             return False
         # DraftNetwork commands do not mutate the persistent SLDDocument; refresh
