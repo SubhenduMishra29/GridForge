@@ -104,11 +104,24 @@ class ReportsWorkspaceView(QWidget):
         self._results_list = QListWidget(self)
         self._results_list.currentRowChanged.connect(self._show_selected_result)
         self._result_details = QListWidget(self)
+        self._bus_results = QTableWidget(self)
+        self._bus_results.setColumnCount(4)
+        self._bus_results.setHorizontalHeaderLabels(
+            ("Bus ID", "Voltage (pu)", "Voltage (kV)", "Angle (deg)")
+        )
+        self._bus_results.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self._bus_results.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        result_detail_panel = QWidget(self)
+        result_detail_layout = QVBoxLayout(result_detail_panel)
+        result_detail_layout.addWidget(QLabel("Execution Summary and Provenance", result_detail_panel))
+        result_detail_layout.addWidget(self._result_details)
+        result_detail_layout.addWidget(QLabel("Power Flow Bus Voltages", result_detail_panel))
+        result_detail_layout.addWidget(self._bus_results)
         results_splitter = QSplitter(Qt.Orientation.Horizontal, self)
         results_splitter.addWidget(self._results_list)
-        results_splitter.addWidget(self._result_details)
+        results_splitter.addWidget(result_detail_panel)
         results_splitter.setStretchFactor(0, 1)
-        results_splitter.setStretchFactor(1, 2)
+        results_splitter.setStretchFactor(1, 3)
         results_page = QWidget(self)
         results_layout = QVBoxLayout(results_page)
         results_layout.addWidget(QLabel(
@@ -200,6 +213,7 @@ class ReportsWorkspaceView(QWidget):
 
     def _show_selected_result(self, row: int) -> None:
         self._result_details.clear()
+        self._bus_results.setRowCount(0)
         if row < 0 or row >= self._results_list.count():
             self._result_details.addItem("No published Study Result is available.")
             return
@@ -216,6 +230,23 @@ class ReportsWorkspaceView(QWidget):
             return
         for line in lines:
             self._result_details.addItem(str(line))
+
+        if str(result.study_type).strip().lower() != "power_flow":
+            return
+        value = getattr(result, "value", None)
+        buses = tuple(getattr(value, "buses", ()) or ())
+        self._bus_results.setRowCount(len(buses))
+        for index, bus in enumerate(buses):
+            values = (
+                getattr(bus, "bus_id", None),
+                getattr(bus, "voltage_pu", None),
+                getattr(bus, "voltage_kv", None),
+                getattr(bus, "angle_deg", None),
+            )
+            for column, value in enumerate(values):
+                rendered = "—" if value is None else str(value)
+                self._bus_results.setItem(index, column, QTableWidgetItem(rendered))
+        self._bus_results.resizeColumnsToContents()
 
     def selected_study_execution_refs(self) -> tuple[tuple[str, str], ...]:
         """Return selected live/archive execution identities in visible row order."""
