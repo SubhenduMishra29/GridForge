@@ -17143,3 +17143,11 @@ Delivery: PR #1700 into the PR #1696 Engineering Workbench branch.
 - Workspace resolves current rung order from the Application read model, rejects missing/stale selection and the last-rung boundary, and submits immutable MoveLadderRung through Application.execute().
 - Extended toolbar command-dispatch regression for the Move Down action.
 - Test authored; execution and CI pending.
+
+
+GridForge V2 — Control signal connection removal increment
+Date: 2026-12-14
+Delivery: PR #1700 into the PR #1696 Engineering Workbench branch.
+- Added a read-only selected-connection identity on LadderInteraction.
+- Added a Control toolbar Remove Connection action that validates the exact source/output and target/input identity against the Application read model and dispatches DisconnectControlSignals through Application.execute(). Stale connection selections fail closed.
+- Added command-payload regression coverage. Test authored; execution and CI pending.
