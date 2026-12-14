@@ -444,7 +444,12 @@ def test_control_project_history_toolbar_uses_application_undo_redo(qapp, monkey
 
 
 def test_control_history_events_refresh_inspector_and_canonical_selection(qapp):
-    from core.application.commands.control_commands import RemoveControlComponent, UpdateControlComponent
+    from core.application.commands.control_commands import (
+        ConnectControlSignals,
+        DisconnectControlSignals,
+        RemoveControlComponent,
+        UpdateControlComponent,
+    )
 
     application = create_application(Network())
     selection_manager = SelectionManager()
@@ -485,4 +490,45 @@ def test_control_history_events_refresh_inspector_and_canonical_selection(qapp):
     assert workspace._interaction.selected_component_id is None
     assert selection_manager.selected_ids == ()
     assert workspace._inspector._selected_id is None
+
+    # Connection selection is a canonical typed selection. Its Inspector view
+    # refreshes on selection, and disconnect history clears stale identities.
+    assert application.execute(AddControlComponent(
+        component_id="contact-history",
+        component_type="normally_open_contact",
+        rung_id="rung-history",
+    )).success is True
+    assert application.execute(AddControlComponent(
+        component_id="coil-history",
+        component_type="coil",
+        rung_id="rung-history",
+    )).success is True
+    identity = ("contact-history", "OUT", "coil-history", "IN")
+    assert application.execute(ConnectControlSignals(
+        source_component=identity[0],
+        source_output=identity[1],
+        target_component=identity[2],
+        target_input=identity[3],
+    )).success is True
+    workspace._interaction._select_connection(identity)
+    assert selection_manager.selected_ids == (identity,)
+    assert str(identity) in workspace._inspector._configuration_label.text()
+
+    disconnected = application.execute(DisconnectControlSignals(
+        source_component=identity[0],
+        source_output=identity[1],
+        target_component=identity[2],
+        target_input=identity[3],
+    ))
+    assert disconnected.success is True
+    assert selection_manager.selected_ids == ()
+    assert workspace._interaction._selected_connection is None
+
+    assert application.undo_project().success is True
+    restored_connections = {
+        (item.source_component, item.source_output, item.target_component, item.target_input)
+        for item in application.read_control().connections
+    }
+    assert identity in restored_connections
+    assert selection_manager.selected_ids == ()
     workspace.dispose()
