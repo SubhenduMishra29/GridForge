@@ -1288,7 +1288,7 @@ class DraftNetwork:
         draft = cls(project_id, activation_generation)
         for item in data.get("equipment", ()): draft.add_equipment(DraftEquipment.from_dict(item))
         for item in data.get("connections", ()): draft.add_connection(DraftConnection.from_dict(item))
-        draft.validation_state = dict(validation_state)
+        draft.validation_state = deepcopy(dict(validation_state))
         draft._revision = revision
         draft._snapshot_id = snapshot_id.strip() if snapshot_id is not None else uuid4().hex
         return draft
