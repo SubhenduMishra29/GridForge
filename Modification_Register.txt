@@ -17133,6 +17133,14 @@ Traceability updates SLD-01, SLD-04, SLD-13, SLD-14 and SLD-18 now record CI-ver
 - Verification: source fetched back from the PR branch. Tests and Qt runtime were not run, per the current instruction to defer testing.
 
 
+### SLD four-region workspace sizing reconciliation — 2026-12-14
+
+- Aligned `SLD_EDITOR_REGIONS` minimum/preferred sizes with the actual `SLDEditor` four-column layout and its initial splitter proportions: Tool Shelf 112/132 DIP, Explorer 160/200 DIP, Inspector 180/220 DIP.
+- Removed conflicting workspace defaults that requested a 52-DIP Tool Shelf despite the searchable shelf's 112-DIP usability floor, and that overrode the editor's 200/220-DIP Explorer/Inspector defaults.
+- Commit: `134cc95bc8014c8d99ca27631434fbe8ee933aec`.
+- Source fetched back; tests and live Qt resizing acceptance not run.
+
+
 GridForge V2 — Integrated Engineering Workbench / Control slice
 Date: 2026-12-14
 Delivery: Madhuri fork branch integration/control-workbench-1696-current; contribution PR #1700 targeting SubhenduMishra29/GridForge PR #1696 head branch ui-rebuild/engineering-workbench-foundation.
