@@ -367,11 +367,11 @@ class LadderInteraction:
         self._selected_component_id = component_id
         if self._selection_manager is not None:
             if component_id is not None:
-                self._selection_manager.select_single(component_id)
+                self._selection_manager.select_single(component_id, domain="control.component")
             elif previous is not None:
                 # A deleted/stale Control component must not remain selected
                 # in the canonical cross-workbench SelectionManager.
-                self._selection_manager.deselect(previous, domain="default")
+                self._selection_manager.deselect(previous, domain="control.component")
         if component_id is not None:
             self._selected_connection = None
             if self._on_connection_selected:
@@ -391,12 +391,12 @@ class LadderInteraction:
             if identity is not None:
                 self._selection_manager.select_single(
                     identity,
-                    domain=SelectionManager.CONNECTION,
+                    domain="control.connection",
                 )
             elif previous is not None:
                 self._selection_manager.deselect(
                     previous,
-                    domain=SelectionManager.CONNECTION,
+                    domain="control.connection",
                 )
         if self._on_connection_selected:
             self._on_connection_selected(identity)
