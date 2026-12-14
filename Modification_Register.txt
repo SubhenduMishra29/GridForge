@@ -17270,3 +17270,12 @@ SLD persistent-route projection refresh — 2026-12-14
 - Bus attachments and Junctions retain their shared-incidence behavior; the occupancy rule is restricted to equipment terminals. If the supplied Core Network cannot expose terminal-incidence lookup, validation fails closed rather than accepting an unverifiable endpoint.
 - Source commit: f766d6c2c7b41d822b23b326d2775579783d97df (core/application/draft/network.py).
 - Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+### Core-connected draft wire creation requires active Network validation — 2026-12-14
+
+- Tightened DraftNetwork candidate validation so a newly authored connection containing any Core-scoped endpoint is rejected when the active Core Network is unavailable.
+- Prevents add-connection paths from accepting a Core Bus, terminal or Junction reference without verifying its membership; Core terminal occupancy is checked by the same DraftNetwork preflight when the Network is present.
+- Existing route-only replacements retain their endpoint identities and do not require a new membership lookup solely to edit presentation geometry. Reconnect commands continue to require the active Network when Core endpoints are involved.
+- Source commit: 5d826eccf556a887f32c8fe6fa4ea04ed5fdf993 (core/application/draft/network.py).
+- Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
