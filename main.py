@@ -2052,6 +2052,12 @@ def _build_application_impl(
         "protection",
         explorer=protection_workspace.editor_explorer,
         inspector=protection_workspace.editor_inspector,
+        diagnostics=protection_workspace.editor_diagnostics,
+        status=protection_workspace.editor_status,
+    )
+    workspace_surface_host.validate_required_region_widgets(
+        "protection",
+        ("explorer", "sidebar", "diagnostics", "status"),
     )
     workspace_surface_host.set_region_widgets(
         "study",
