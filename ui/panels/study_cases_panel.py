@@ -112,6 +112,7 @@ class StudyCasesPanelWidget(QWidget):
         self._archive_rows: tuple[object, ...] = ()
         self._compare_archive = QPushButton("Compare Selected Executions", self)
         self._compare_archive.clicked.connect(self._compare_selected_archives)
+        self._compare_archive.setEnabled(False)
         self._run = QPushButton("Run Study", self)
         self._run.clicked.connect(self._run_selected)
         self._run_draft = QPushButton("Run Draft Study", self)
@@ -141,6 +142,7 @@ class StudyCasesPanelWidget(QWidget):
         layout.addWidget(self._archive_list)
         layout.addWidget(self._compare_archive)
         self._archive_list.currentRowChanged.connect(self._on_archive_selected)
+        self._archive_list.itemSelectionChanged.connect(self._update_archive_comparison_enabled)
         self._archive_search.textChanged.connect(self._on_archive_search_changed)
         self.set_result_details("Select a completed study to inspect its results.", ())
 
@@ -247,9 +249,21 @@ class StudyCasesPanelWidget(QWidget):
                     f"{str(getattr(row, 'record_id', ''))[:8]}"
                 )
                 self._archive_list.addItem(label)
-                self._archive_list.item(self._archive_list.count() - 1).setData(
-                    32, getattr(row, "record_id", None)
-                )
+                item = self._archive_list.item(self._archive_list.count() - 1)
+                item.setData(32, getattr(row, "record_id", None))
+                tooltip = [
+                    f"Archive record: {getattr(row, 'record_id', 'unknown')}",
+                    f"Saved at (UTC): {getattr(row, 'saved_at', 'unknown')}",
+                    f"Study Case: {getattr(row, 'study_id', 'unknown')}",
+                    f"Project: {getattr(row, 'project_id', 'unknown')}",
+                    f"Activation generation: {getattr(row, 'activation_generation', 'unknown')}",
+                    f"Source revision: {getattr(row, 'source_revision', 'unknown')}",
+                    f"Study type/status: {getattr(row, 'study_type', 'unknown')} / {getattr(row, 'status', 'unknown')}",
+                ]
+                message = str(getattr(row, "message", "") or "").strip()
+                if message:
+                    tooltip.append(f"Message: {message}")
+                item.setToolTip("\\n".join(tooltip))
             restored = next((
                 index for index, row in enumerate(self._archive_rows)
                 if getattr(row, "record_id", None) == previous_id
@@ -258,6 +272,7 @@ class StudyCasesPanelWidget(QWidget):
                 self._archive_list.setCurrentRow(restored)
         finally:
             self._archive_list.blockSignals(blocked)
+        self._update_archive_comparison_enabled()
 
     def set_archive_selection_handler(
         self, handler: Callable[[UUID | None], object] | None
@@ -270,6 +285,18 @@ class StudyCasesPanelWidget(QWidget):
         self, handler: Callable[[tuple[UUID, ...]], object] | None
     ) -> None:
         self._archive_comparison_handler = handler
+        self._update_archive_comparison_enabled()
+
+    def _update_archive_comparison_enabled(self) -> None:
+        selected_count = len(self.selected_archived_record_ids())
+        self._compare_archive.setEnabled(
+            self._archive_comparison_handler is not None and selected_count == 2
+        )
+        self._compare_archive.setToolTip(
+            "Select exactly two archived executions to compare their provenance and compatible numerical values."
+            if selected_count == 2
+            else "Select exactly two archived executions to enable comparison."
+        )
 
     def selected_archived_record_ids(self) -> tuple[UUID, ...]:
         values = []
@@ -289,6 +316,7 @@ class StudyCasesPanelWidget(QWidget):
         return value if isinstance(value, UUID) else None
 
     def _on_archive_selected(self, _index: int) -> None:
+        self._update_archive_comparison_enabled()
         if self._archive_selection_handler is not None:
             self._archive_selection_handler(self.selected_archived_record_id())
 
