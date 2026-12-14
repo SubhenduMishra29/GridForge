@@ -17915,3 +17915,18 @@ Correction:
 Verification:
 - Source and register fetch-back only. Tests, CI, workflows and live Qt GUI
   acceptance were not run, as deferred by instruction.
+
+
+### SLD snap ambiguity — duplicate presentation identity guard
+Date: 2026-12-14
+
+- Tightened SnapSystem's equal-distance endpoint ambiguity comparison to
+  require the same registered presentation source as well as the same
+  endpoint metadata. Two simultaneously registered Bus/equipment graphics
+  that advertise the same Core endpoint identity can no longer be collapsed
+  into one apparently unambiguous snap and selected by registration order.
+- Exact-terminal resolution remains identity-based; this change affects only
+  ambiguous generic object-snap candidate resolution and does not alter Core
+  EndpointReference identity or topology.
+- Source and register fetch-back only. No tests, imports, CI, workflows, Qt
+  runtime or GUI checks were run, as directed. No issue closed.
