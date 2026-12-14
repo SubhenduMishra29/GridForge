@@ -17063,3 +17063,16 @@ Tested code head `98e2ce9bcbe63ed9bb31d53cdfff3c387813ef9d`:
 - Canonical electrical paths remain exact: committed equipment terminal, draft equipment terminal and draft Bus attachment each dispatch to their corresponding identity resolver with the captured endpoint tolerance.
 - Terminal block, terminal point and unknown terminal kinds now reject the hit. This prevents accidental wire attachment to a nearby electrical endpoint when the engineer clicked a non-electrical instrumentation terminal.
 - Added regression coverage for all three fail-closed terminal kinds and for exact equipment-terminal resolver dispatch. CI is pending; no live GUI or B-B-B acceptance is claimed.
+
+
+### SLD rotation and WireTool terminal-identity CI verification — 2026-12-14
+
+Tested code head `a5cbfdf0468e9d3af4b3f77d4f77b779d8be38f9`:
+- GraphicsView committed-symbol CW/CCW rotation and terminal-anchor regressions passed.
+- SelectTool group rotation/scale and terminal-anchor geometry regressions passed.
+- Six non-finite transform-input cases passed.
+- WireTool exact equipment-terminal dispatch passed; terminal-block, terminal-point and unsupported explicit terminal hits rejected without generic nearest snapping.
+- Startup/source integrity, actual application startup, runtime engineering smoke, targeted startup regressions, relevant regression tests, DraftNetwork-to-Core boundary and solver/provider contract passed.
+- Full suite: **86 failed, 2,092 passed, 32 skipped, 1 warning**.
+- Exact failure-ID comparison with code head `98e2ce9bcbe63ed9bb31d53cdfff3c387813ef9d`: 86/86 identical, no new failures; six additional UI regressions passed.
+- SLD-07 and the WireTool portion of SLD-08 are CI-verified at the regression level. Live GUI, B-B-B, end-to-end topology, undo/redo and save/reopen remain open.
