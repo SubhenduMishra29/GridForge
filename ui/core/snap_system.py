@@ -778,6 +778,8 @@ class SnapSystem:
             if not self._is_attached_to_active_scene(item):
                 self.unregister_item(item)
                 continue
+            if not self._is_effectively_visible(item):
+                continue
             for candidate in self._get_item_snap_points(item):
                 position, object_id, _terminal_id, _terminal_role, candidate_bus_id, candidate_attachment_id, *_ = self._normalize_candidate(candidate, item)
                 if str(object_id) != bus_id or str(candidate_bus_id) != bus_id:
@@ -788,6 +790,11 @@ class SnapSystem:
                 if distance <= tolerance:
                     matches.append((distance, item, position, str(candidate_attachment_id)))
         if not matches:
+            return None
+        # An explicitly hit attachment must resolve to one visible canonical
+        # candidate. Registration order is not a valid tie-breaker when stale
+        # or duplicate Bus presentations expose the same attachment identity.
+        if attachment_id is not None and len(matches) != 1:
             return None
         matches.sort(key=lambda item: item[0])
         if attachment_id is None and len(matches) > 1 and abs(matches[0][0] - matches[1][0]) <= 1e-6:
