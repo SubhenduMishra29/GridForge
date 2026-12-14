@@ -141,6 +141,8 @@ class ControlSurfaceHost(QWidget):
 
         study_surface = ReportsWorkspaceView(application, parent=self._host)
         self._study_reports_view = study_surface
+        if study_runtime is not None:
+            study_runtime.bind_reports_view(study_surface)
         self._host.register_editor(
             "study-editor",
             StudyEditor(
