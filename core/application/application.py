@@ -696,10 +696,50 @@ class Application:
             destination = binding.destination
             if source.domain not in {"core", "measurement"}:
                 raise ValueError(f"Unsupported signal domain {source.domain!r} for {source.element_type}:{source.object_id}:{source.signal}.")
-            if source.domain == "measurement":
+            if source.domain == "core":
+                source_model = self._read_service.element(
+                    source.element_type,
+                    source.object_id,
+                )
+                source_attributes = source_model.attributes
+                if source.signal not in source_attributes:
+                    raise ValueError(
+                        f"Signal mapping references unavailable Core source signal "
+                        f"{source.element_type}:{source.object_id}.{source.signal}."
+                    )
+                source_value = source_attributes[source.signal]
+                if source.expected_type is not None:
+                    accepted_source_types = (
+                        source.expected_type
+                        if isinstance(source.expected_type, tuple)
+                        else (source.expected_type,)
+                    )
+                    if not isinstance(source_value, accepted_source_types):
+                        raise TypeError(
+                            f"Core source {source.element_type}:{source.object_id}.{source.signal} "
+                            "does not satisfy its declared expected_type."
+                        )
+            else:
                 if self._measurement_channel_read_service is None:
                     raise ValueError("MeasurementChannelReadService is required for measurement-domain Control bindings.")
-                self._measurement_channel_read_service.channel(source.object_id)
+                measurement = self._measurement_channel_read_service.channel(source.object_id)
+                if source.signal not in {"value", "engineering_value", measurement.signal_type.lower()}:
+                    raise ValueError(
+                        f"Signal mapping references unavailable MeasurementChannel signal "
+                        f"{source.object_id}.{source.signal}."
+                    )
+                if source.expected_type is not None:
+                    accepted_source_types = (
+                        source.expected_type
+                        if isinstance(source.expected_type, tuple)
+                        else (source.expected_type,)
+                    )
+                    source_value_type = bool if measurement.signal_type.upper() == "DIGITAL" else float
+                    if source_value_type not in accepted_source_types:
+                        raise TypeError(
+                            f"MeasurementChannel source {source.object_id!r} "
+                            "does not satisfy its declared expected_type."
+                        )
             component = records.get(destination.component_id)
             if component is None:
                 raise ValueError(f"Signal mapping destination component {destination.component_id!r} does not exist.")
