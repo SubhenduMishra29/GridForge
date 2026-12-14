@@ -1130,22 +1130,77 @@ class SelectionProjectionCoordinator:
         if not equipment_type or roles.count(terminal_role) != 1:
             self.clear_projection()
             return
+        connection_references = []
+        for connection in snapshot.get("connections", ()):
+            if not isinstance(connection, Mapping):
+                continue
+            if str(connection.get("connection_kind", "simple_wire")).strip().lower() != "simple_wire":
+                continue
+            endpoints = tuple(
+                connection.get(name, {})
+                for name in ("source", "target")
+            )
+            selected_indices = tuple(
+                index for index, endpoint in enumerate(endpoints)
+                if isinstance(endpoint, Mapping)
+                and endpoint.get("kind") == "terminal"
+                and endpoint.get("scope", "draft") == "draft"
+                and str(endpoint.get("object_id", "")) == draft_id
+                and str(endpoint.get("equipment_type", "")).strip().lower() == equipment_type
+                and str(endpoint.get("terminal_role", "")).strip() == terminal_role
+            )
+            for selected_index in selected_indices:
+                peer = endpoints[1 - selected_index]
+                peer_label = "Unresolved peer endpoint"
+                if isinstance(peer, Mapping):
+                    peer_kind = str(peer.get("kind", "")).strip().lower()
+                    peer_id = str(peer.get("object_id", "")).strip()
+                    peer_scope = str(peer.get("scope", "draft")).strip().lower()
+                    if peer_kind == "terminal":
+                        peer_label = (
+                            f"{peer_scope} equipment {peer_id} · "
+                            f"{str(peer.get('terminal_role', '')).strip() or 'unnamed terminal'}"
+                        )
+                    elif peer_kind == "bus":
+                        peer_label = (
+                            f"{peer_scope} Bus {peer_id} · "
+                            f"attachment {str(peer.get('attachment_id', '')).strip() or 'unknown'}"
+                        )
+                    elif peer_kind == "junction":
+                        peer_label = f"Core Junction {peer_id or 'unidentified'}"
+                    elif peer_kind:
+                        peer_label = f"Unsupported endpoint · {peer_kind}"
+                connection_references.append({
+                    "connection_id": str(connection.get("connection_id", "") or ""),
+                    "connection_kind": "simple_wire",
+                    "peer_label": peer_label,
+                    "integrity_status": "draft",
+                })
+        connection_references = tuple(connection_references)
+        labels = [
+            f"Draft equipment: {draft_id}",
+            f"Equipment type: {equipment_type}",
+            f"Terminal role: {terminal_role}",
+            f"Draft terminal reference: {draft_id}:{terminal_role}",
+            f"Draft connections: {len(connection_references)}",
+        ]
+        labels.extend(
+            f"Connection: {item['connection_id'] or 'unidentified'} · {item['peer_label']}"
+            for item in connection_references
+        )
         self._set_panel_target(ProjectionState(
             object_id=draft_id,
             display_type="DRAFT_EQUIPMENT_TERMINAL",
-            labels=(
-                f"Draft equipment: {draft_id}",
-                f"Equipment type: {equipment_type}",
-                f"Terminal role: {terminal_role}",
-                f"Draft terminal reference: {draft_id}:{terminal_role}",
-            ),
-            status="draft / uncommitted",
+            labels=tuple(labels),
+            status="draft / connected" if connection_references else "draft / unconnected",
             identity_kind="draft_terminal",
             attributes={
                 "draft_id": draft_id,
                 "equipment_type": equipment_type,
                 "terminal_role": terminal_role,
                 "draft_terminal_reference": f"{draft_id}:{terminal_role}",
+                "connection_references": connection_references,
+                "connection_count": len(connection_references),
                 "read_only": True,
             },
         ))
