@@ -977,37 +977,44 @@ class ProtectionInspector(QGroupBox):
             "Blocked", f"  {physical_configuration.blocked}",
         ]
         # Read persisted binding and audit evidence through Application only.
-        inspector_scope = (project_id, activation_generation)
+        inspector_scope = (
+            (project_id, activation_generation)
+            if lifecycle.has_project and lifecycle.state == "ACTIVE" and project_context is not None
+            else None
+        )
         persisted_bindings: tuple[Any, ...] = ()
         audit_records: tuple[Any, ...] = ()
         latest_cycle_id: str | None = None
-        try:
-            persisted_bindings = tuple(self._application.read_protection_measurement_bindings())
-        except (AttributeError, RuntimeError, TypeError):
-            lines.append("Measurement provenance: unavailable from the Application read model.")
-        try:
-            recent_audit = self._application.read_protection_execution_audit(
-                project_id=project_id, limit=500
+        if inspector_scope is None:
+            lines.append("Inspection evidence unavailable: no active project activation.")
+        else:
+            try:
+                persisted_bindings = tuple(self._application.read_protection_measurement_bindings())
+            except (AttributeError, RuntimeError, TypeError):
+                lines.append("Measurement provenance: unavailable from the Application read model.")
+            try:
+                recent_audit = self._application.read_protection_execution_audit(
+                    project_id=project_id, limit=500
+                )
+                if recent_audit:
+                    latest_cycle_id = str(recent_audit[0].cycle_id)
+                    audit_records = tuple(self._application.read_protection_execution_audit_cycle(
+                        project_id=project_id, cycle_id=latest_cycle_id
+                    ))
+            except (AttributeError, RuntimeError, TypeError, ValueError):
+                audit_records = ()
+            current_lifecycle = self._application.project_lifecycle
+            current_context = current_lifecycle.context
+            current_scope = (
+                (str(current_context.project_id), int(current_lifecycle.activation_generation))
+                if current_lifecycle.has_project and current_lifecycle.state == "ACTIVE" and current_context is not None
+                else None
             )
-            if recent_audit:
-                latest_cycle_id = str(recent_audit[0].cycle_id)
-                audit_records = tuple(self._application.read_protection_execution_audit_cycle(
-                    project_id=project_id, cycle_id=latest_cycle_id
-                ))
-        except (AttributeError, RuntimeError, TypeError, ValueError):
-            audit_records = ()
-        current_lifecycle = self._application.project_lifecycle
-        current_context = current_lifecycle.context
-        current_scope = (
-            (str(current_context.project_id), int(current_lifecycle.activation_generation))
-            if current_lifecycle.has_project and current_lifecycle.state == "ACTIVE" and current_context is not None
-            else None
-        )
-        if current_scope != inspector_scope:
-            persisted_bindings = ()
-            audit_records = ()
-            latest_cycle_id = None
-            lines.append("Inspection evidence withheld: active project changed during read.")
+            if current_scope != inspector_scope:
+                persisted_bindings = ()
+                audit_records = ()
+                latest_cycle_id = None
+                lines.append("Inspection evidence withheld: active project changed during read.")
 
         for configuration in visible_configurations:
             element_id = str(configuration.element_id)
@@ -1071,10 +1078,6 @@ class ProtectionInspector(QGroupBox):
             element_rows = tuple(
                 record for record in audit_records
                 if str(getattr(record, "element_id", "") or "") == element_id
-                or (
-                    str(getattr(record, "relay_id", "") or "") == relay_id
-                    and str(getattr(record, "record_type", "")) in {"DECISION", "ELEMENT_CYCLE_OUTCOME"}
-                )
             )
             element_command_ids = {
                 str(record.command_id) for record in element_rows
