@@ -99,7 +99,7 @@ def test_sld_workbench_splitter_handles_resize_adjacent_regions(
     before = splitter.sizes()
     assert len(before) > handle_index
     assert before[handle_index - 1] > 0
-    assert before[handle_index] > 0
+    assert before[handle_index] > 24
 
     handle = splitter.handle(handle_index)
     assert handle is not None
