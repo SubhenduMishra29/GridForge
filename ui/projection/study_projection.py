@@ -837,7 +837,11 @@ class StudyProjection:
             if delta_loops:
                 lines.append(f"{label} internal delta-loop currents (diagnostic only; not CT/CBCT measurements):")
                 lines.extend(_flatten_result_value(delta_loops, prefix=f"{label.lower()}.delta_loop"))
-        self._set_result_details("Study Result Comparison", tuple(lines))
+        structured_setter = getattr(self._panel, "set_archive_comparison_result", None)
+        if callable(structured_setter):
+            structured_setter(result)
+        else:
+            self._set_result_details("Study Result Comparison", tuple(lines))
         self._notify_result_changed(None)
 
     def select_archived_result(self, record_id: UUID | None) -> None:
