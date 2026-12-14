@@ -17974,3 +17974,21 @@ Date: 2026-12-14
 - Source commit: 3f8b3ea628d789b3615475986486311ee98b19be.
 - No tests, imports, CI, workflows, Qt runtime or GUI checks were run, as
   directed. This is a source-level correction, not an acceptance claim.
+
+
+
+### SLD terminal endpoint adapter provenance validation
+Date: 2026-12-14
+
+- EndpointIdentityAdapter now requires a committed terminal SnapResult to
+  originate from an EquipmentItem whose object_id matches the snapped object
+  identity. A fabricated or mismatched presentation source can no longer
+  provide a terminal reference merely by exposing compatible-looking fields.
+- When a presentation source carries an EndpointReference, its equipment
+  family must also match the canonical equipment_type on the source read
+  model before the reference is reused. Equipment identity and terminal role
+  checks remain in force; Core endpoint identity remains equipment_id plus
+  terminal_role, with no terminal_id promotion.
+- Source commit: 9891aaecc5dfdb9a483066ef02cf9f890b4192e5.
+- No tests, imports, CI, workflows, Qt runtime or GUI checks were run, as
+  directed. This is a source-level correction, not an acceptance claim.
