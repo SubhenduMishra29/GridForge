@@ -392,8 +392,8 @@ class ControlWorkspace(QWidget):
     def _execute_cycle(self) -> None:
         try:
             result = self._application.execute_control_cycle()
-        except (RuntimeError, ValueError) as exc:
-            self._status.set_status(f"Control cycle blocked: {exc}")
+        except Exception as exc:
+            self._status.set_status(f"Control cycle failed: {exc}")
             details = [f"Cycle could not complete: {type(exc).__name__}: {exc}"]
             diagnostics = getattr(exc, "diagnostics", ())
             for diagnostic in diagnostics or ():
