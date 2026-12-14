@@ -163,8 +163,11 @@ class SelectTool(ToolBase):
             return True
 
         if self._pressed_hit.kind == CanvasHitKind.SIMPLE_WIRE_SEGMENT:
-            if self._pressed_hit.draft_connection_id is not None:
-                self._selected_draft_wire_hit = self._pressed_hit
+            self._selected_draft_wire_hit = (
+                self._pressed_hit
+                if self._pressed_hit.draft_connection_id is not None
+                else None
+            )
             connection_selection_id = (
                 self._pressed_hit.core_connection_id
                 or self._pressed_hit.draft_connection_id
@@ -403,9 +406,28 @@ class SelectTool(ToolBase):
         if key == 16777216 or key in ("Escape", "escape"):  # Qt.Key_Escape
             return self.on_cancel()
         if key in (82, "R", "r") and getattr(self, "_selected_draft_wire_hit", None) is not None:
-            locked = self._locked_layer_for_hit(self._selected_draft_wire_hit)
+            selected_hit = self._selected_draft_wire_hit
+            locked = self._locked_layer_for_hit(selected_hit)
             if locked is not None:
                 self._report_locked_mutation(*locked)
+                return True
+            connection_id = selected_hit.draft_connection_id
+            reader = getattr(self.application, "read_draft_network", None)
+            try:
+                snapshot = reader() if callable(reader) else None
+                connections = snapshot.get("connections", ()) if isinstance(snapshot, dict) else ()
+                exists = any(
+                    isinstance(item, dict) and item.get("connection_id") == connection_id
+                    for item in connections
+                )
+            except (ApplicationError, RuntimeError, TypeError, ValueError):
+                exists = False
+            if not exists:
+                self._selected_draft_wire_hit = None
+                self._clear_draft_wire_reconnect_preview()
+                self._report_reconnect_status(
+                    "Reconnect unavailable: the selected DraftNetwork wire no longer exists. Select the current wire and try again."
+                )
                 return True
             self._clear_draft_wire_reconnect_preview()
             self._reconnect_armed = True

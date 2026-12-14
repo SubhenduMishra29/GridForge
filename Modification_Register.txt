@@ -17216,6 +17216,23 @@ SLD persistent-route projection refresh — 2026-12-14
 - Reconnect mode now consumes the double-click gesture until the endpoint reconnect is committed or Escape cancels it, preventing an accidental route mutation while the engineer is choosing or previewing a replacement endpoint.
 - Source commit: `3f066c918bc9afa0c78e7d8ca76d18bed4053885` (`ui/tools/select_tool.py`).
 - Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+### Clear stale draft reconnect target on persistent wire selection — 2026-12-14
+
+- Corrected Simple Wire selection so `_selected_draft_wire_hit` is assigned only for a DraftNetwork wire and explicitly cleared when the newly selected segment is a persistent Core connection.
+- This prevents pressing R after selecting a persistent wire from reconnecting a previously selected draft wire by stale hit identity.
+- Source commit: `59d7c8040e66e0cda91742a61c14e4f499e70c95` (`ui/tools/select_tool.py`).
+- Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+### Validate selected DraftNetwork wire before arming reconnect — 2026-12-14
+
+- Added a current DraftNetwork snapshot check to the R-key reconnect entry path.
+- If the selected draft connection has been removed or the active snapshot is unavailable, reconnect is not armed; the stale hit identity and preview are cleared and the engineer is prompted to select the current wire.
+- This avoids entering reconnect mode with an obsolete presentation hit and defers no invalid target detection until the endpoint commit click.
+- Source commit: `c908026a8ce100fce2dfea7cd591670536c65fc7` (`ui/tools/select_tool.py`).
+- Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
 GridForge V2 — Integrated Engineering Workbench / Control slice
 Date: 2026-12-14
 Delivery: Madhuri fork branch integration/control-workbench-1696-current; contribution PR #1700 targeting SubhenduMishra29/GridForge PR #1696 head branch ui-rebuild/engineering-workbench-foundation.
