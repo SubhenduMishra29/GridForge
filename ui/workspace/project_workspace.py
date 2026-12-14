@@ -149,11 +149,20 @@ class ProjectWorkspaceLifecycle:
         if self._project is None: raise RuntimeError("Cannot activate a document without an active project.")
         if document.project_id not in (None, self._project.project_id): raise ValueError("document belongs to a different project.")
         existing = self._documents.get(document.document_id)
-        if existing is None:
-            self._documents.register(document)
-        else:
+        if existing is not None:
             return self.activate_document_id(document.document_id)
-        return self.state
+
+        # Registration can make the new document active immediately. Keep the
+        # view registry synchronized within the same rollback boundary so the
+        # previous document's view is never left active by itself.
+        snapshot = self._capture_transition_snapshot()
+        try:
+            self._documents.register(document)
+            self._activate_document_view(document.document_id)
+            return self.state
+        except BaseException:
+            self._restore_transition_snapshot(snapshot)
+            raise
 
     def activate_document_id(self, document_id: str) -> ProjectWorkspaceState:
         if self._project is None:
