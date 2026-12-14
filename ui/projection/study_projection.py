@@ -355,6 +355,95 @@ def _study_event_matches_active_project(application: Any, payload: Any) -> bool:
     except (AttributeError, RuntimeError, TypeError, ValueError):
         return False
 
+def _short_circuit_result_lines(value: Any) -> tuple[str, ...]:
+    """Present bounded Short-Circuit fault, contribution and provenance data."""
+    lines = [
+        "Short-Circuit fault summary:",
+        f"Calculation success: {getattr(value, 'success', 'unknown')}",
+        f"Calculation status: {getattr(value, 'status', 'unknown')}",
+        f"Fault type: {getattr(value, 'fault_type', 'unknown')}",
+        f"Faulted Bus: {getattr(value, 'fault_bus_id', 'unknown')}",
+        f"Fault Bus index: {getattr(value, 'fault_bus_index', 'unknown')}",
+    ]
+    magnitude = getattr(value, "fault_current_magnitude", None)
+    angle = getattr(value, "fault_current_angle_deg", None)
+    current = getattr(value, "fault_current", None)
+    if magnitude is not None:
+        lines.append(f"Fault current magnitude: {magnitude}")
+    elif current is not None:
+        lines.append(f"Fault current (complex): {current}")
+    if angle is not None:
+        lines.append(f"Fault current angle (deg): {angle}")
+    ground_magnitude = getattr(value, "ground_current_magnitude", None)
+    if ground_magnitude is not None:
+        lines.append(f"Ground current magnitude: {ground_magnitude}")
+    elif getattr(value, "ground_current", None) is not None:
+        lines.append(f"Ground current (complex): {value.ground_current}")
+
+    for title, attribute, status_attribute, diagnostics_attribute in (
+        ("Source contributions", "source_contributions", "contribution_status", "diagnostics"),
+        ("Terminal currents", "terminal_currents", "terminal_current_status", "terminal_current_diagnostics"),
+        ("Physical conductor currents", "conductor_currents", "conductor_current_status", "conductor_current_diagnostics"),
+    ):
+        records = getattr(value, attribute, {}) or {}
+        lines.append(f"{title}: {len(records)}")
+        lines.append(f"{title} status: {getattr(value, status_attribute, 'unknown')}")
+        for key, record in tuple(records.items())[:50]:
+            identity = (
+                getattr(record, "source_id", None)
+                or getattr(record, "equipment_id", None)
+                or getattr(record, "record_id", None)
+                or key
+            )
+            bus_id = getattr(record, "bus_id", None)
+            magnitude_value = getattr(record, "magnitude", None)
+            angle_value = getattr(record, "angle_deg", None)
+            details = [f"id={identity}"]
+            if bus_id is not None:
+                details.append(f"bus={bus_id}")
+            if magnitude_value is not None:
+                details.append(f"|I|={magnitude_value}")
+            if angle_value is not None:
+                details.append(f"angle={angle_value} deg")
+            lines.append("  " + ", ".join(details))
+        if len(records) > 50:
+            lines.append(f"  {len(records) - 50} additional records omitted")
+        diagnostics = getattr(value, diagnostics_attribute, ()) or ()
+        for diagnostic in tuple(diagnostics)[:20]:
+            lines.append(f"  Diagnostic: {diagnostic}")
+
+    branches = getattr(value, "branch_currents", {}) or {}
+    lines.append(f"Branch current records: {len(branches)}")
+    for key, record in tuple(branches.items())[:50]:
+        lines.append(
+            f"  {getattr(record, 'branch_id', key)}: "
+            f"{getattr(record, 'from_bus_id', '?')} -> {getattr(record, 'to_bus_id', '?')}, "
+            f"|I|={getattr(record, 'magnitude', 'unknown')}, "
+            f"angle={getattr(record, 'angle_deg', 'unknown')} deg"
+        )
+    if len(branches) > 50:
+        lines.append(f"  {len(branches) - 50} additional branch records omitted")
+
+    for label, mapping_name in (
+        ("Sequence currents", "sequence_currents"),
+        ("Phase currents", "phase_currents"),
+    ):
+        currents = getattr(value, mapping_name, {}) or {}
+        lines.append(f"{label}:")
+        for key, item in tuple(currents.items())[:12]:
+            lines.append(f"  {key}: {item}")
+        if len(currents) > 12:
+            lines.append(f"  {len(currents) - 12} additional entries omitted")
+
+    diagnostics = tuple(getattr(value, "diagnostics", ()) or ())
+    for diagnostic in diagnostics[:20]:
+        lines.append(f"Diagnostic: {diagnostic}")
+    provenance = getattr(value, "provenance", {}) or {}
+    if provenance:
+        lines.extend(_flatten_result_value(provenance, prefix="provenance", budget=[24]))
+    return tuple(lines)
+
+
 def _result_lines(result: Any) -> tuple[str, ...]:
     """Build a bounded read-only summary for the selected Study Result."""
     lines = [
@@ -382,6 +471,8 @@ def _result_lines(result: Any) -> tuple[str, ...]:
         lines.extend(_protection_result_lines(result.value))
     elif str(result.study_type).strip().lower() == "power_flow":
         lines.extend(_power_flow_result_lines(result.value))
+    elif str(result.study_type).strip().lower() in {"short_circuit", "short-circuit"}:
+        lines.extend(_short_circuit_result_lines(result.value))
     else:
         lines.extend(_flatten_result_value(result.value))
     return tuple(lines)
