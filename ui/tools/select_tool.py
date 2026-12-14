@@ -623,6 +623,19 @@ class SelectTool(ToolBase):
         except (ApplicationError, KeyError, RuntimeError, TypeError, ValueError) as exc:
             self._report_reconnect_status(f"Reconnect not committed: {exc}")
             return False
+        # DraftNetwork commands do not mutate the persistent SLDDocument; refresh
+        # the composite projection explicitly so the replacement endpoint is
+        # resolved against current terminal geometry immediately after commit.
+        get_sld_controller = getattr(self.controller, "get_sld_controller", None)
+        sld_controller = get_sld_controller() if callable(get_sld_controller) else None
+        refresh_presentation = getattr(sld_controller, "refresh_presentation", None)
+        if callable(refresh_presentation):
+            try:
+                refresh_presentation()
+            except Exception as exc:
+                self._report_reconnect_status(
+                    f"Reconnect committed, but the SLD canvas refresh failed: {exc}"
+                )
         self._clear_draft_wire_reconnect_preview()
         self._report_reconnect_status(f"Draft Simple Wire {connection_id} reconnected; the opposite endpoint and route were preserved.")
         self._reconnect_armed = False
