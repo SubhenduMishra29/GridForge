@@ -135,7 +135,7 @@ class ControlWorkspace(QWidget):
         # registry metadata and activation, not a second tool-presentation widget.
 
         self.refresh()
-        self._selection_manager.selection_changed.connect(self._on_canonical_selection)
+        self._selection_manager.selection_state_changed.connect(self._on_canonical_selection)
 
     @property
     def update_coordinator(self) -> ControlUpdateCoordinator:
@@ -554,32 +554,58 @@ class ControlWorkspace(QWidget):
             return
         self._interaction.activate(descriptor)
 
-    def _on_canonical_selection(self, ids: object) -> None:
-        """Project canonical selection into the Control presentation when mapped."""
-        selected = {str(value) for value in (ids or ())}
+    def _on_canonical_selection(self, selection_by_domain: object) -> None:
+        """Project only Control-owned identities into the Control presentation."""
+        if not isinstance(selection_by_domain, dict):
+            return
+        component_ids = tuple(selection_by_domain.get("control.component", ()))
+        connection_ids = tuple(selection_by_domain.get("control.connection", ()))
         try:
             model = self._application.read_control()
         except RuntimeError:
             return
-        component_ids = {str(component.component_id) for component in model.components}
-        component_id = next((value for value in selected if value in component_ids), None)
-        if component_id is None:
-            # Selection is shared across discipline workspaces. When another
-            # view owns the canonical selection, clear this workspace's local
-            # projection instead of leaving a stale Control Inspector target.
-            self._canvas.clear_graphical_selection()
-            self._interaction._select_component(None)
-            self._interaction._select_rung(None)
-            self._interaction._select_connection(None)
-            return
-        self._interaction._select_component(component_id)
-        component = next((item for item in model.components if str(item.component_id) == component_id), None)
+
         self._canvas.clear_graphical_selection()
-        item = self._canvas.find_item_by_object_id(component_id)
-        if item is not None:
-            item.setSelected(True)
-        if component is not None and component.rung_id is not None:
-            self._interaction._select_rung(str(component.rung_id))
+        if component_ids:
+            component_id = str(component_ids[-1])
+            component = next(
+                (item for item in model.components if str(item.component_id) == component_id),
+                None,
+            )
+            if component is None:
+                self._interaction._selected_component_id = None
+                self._interaction._selected_connection = None
+                self._interaction._selected_rung_id = None
+                self._on_component_selected(None)
+                return
+            # Projection only: never write back while observing canonical state.
+            self._interaction._selected_component_id = component_id
+            self._interaction._selected_connection = None
+            self._interaction._selected_rung_id = (
+                str(component.rung_id) if component.rung_id is not None else None
+            )
+            item = self._canvas.find_item_by_object_id(component_id)
+            if item is not None:
+                item.setSelected(True)
+            self._on_component_selected(component_id)
+            self._on_rung_selected(self._interaction._selected_rung_id)
+            return
+
+        if connection_ids:
+            identity = connection_ids[-1]
+            if isinstance(identity, tuple) and len(identity) == 4:
+                self._interaction._selected_component_id = None
+                self._interaction._selected_rung_id = None
+                self._interaction._selected_connection = identity
+                self._on_connection_selected(identity)
+                return
+
+        # Another discipline owns selection: clear only this local projection.
+        self._interaction._selected_component_id = None
+        self._interaction._selected_connection = None
+        self._interaction._selected_rung_id = None
+        self._on_component_selected(None)
+        self._on_rung_selected(None)
 
     def _on_rung_selected(self, rung_id: str | None) -> None:
         try:
@@ -632,7 +658,7 @@ class ControlWorkspace(QWidget):
         self._disposed = True
         self.bind_instrumentation_navigator(None)
         try:
-            self._selection_manager.selection_changed.disconnect(self._on_canonical_selection)
+            self._selection_manager.selection_state_changed.disconnect(self._on_canonical_selection)
         except (RuntimeError, TypeError):
             pass
         self._interaction.clear_project_state()
