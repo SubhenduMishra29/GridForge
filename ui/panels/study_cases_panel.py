@@ -174,6 +174,19 @@ class StudyCasesPanelWidget(QWidget):
                 suffix = f" — {message}" if message else ""
                 labels.append(f"{display_name} [{status}]{freshness}{suffix}")
             self._list.addItems(tuple(labels))
+            for index, row in enumerate(self._case_rows):
+                details = tuple(getattr(row, "details", ()) or ())
+                message = str(getattr(row, "message", "") or "")
+                tooltip_lines = [
+                    f"Study Case: {getattr(row, 'display_name', 'Study')}",
+                    f"Type: {getattr(row, 'study_type', 'unknown')}",
+                    f"Status: {getattr(row, 'status', 'unknown')}",
+                    f"Revision freshness: {'CURRENT' if bool(getattr(row, 'current', True)) else 'STALE'}",
+                ]
+                if message:
+                    tooltip_lines.append(f"Status detail: {message}")
+                tooltip_lines.extend(details)
+                self._list.item(index).setToolTip("\\n".join(tooltip_lines))
             restored_index = next((i for i, row in enumerate(self._case_rows)
                                    if getattr(row, "study_id", None) == previous_id), -1)
             if restored_index >= 0:
