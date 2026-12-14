@@ -18135,3 +18135,21 @@ Correction:
   SelectionManager.get_items_for_ids() and centers/focuses that marker.
 - Fetch-back only. No tests, imports, CI, workflows, Qt runtime or GUI checks
   were run, per instruction.
+
+
+======================================================================
+GridForge V2 — fail-closed stale diagnostic navigation
+Date: 2026-12-14
+
+Correction:
+- MessagesPanelWidget now asks the existing SLD diagnostic locator to resolve
+  the target in the active scene before changing SelectionManager state.
+- If the target is absent (for example, a diagnostic retained from a previous
+  document), navigation reports that it is no longer visible and returns
+  without leaving a stale node/connection/terminal identity selected.
+- For a valid active-scene target, the locator centers/focuses the item and
+  SelectionManager then applies the canonical target domain.
+- This prevents stale selection leakage; it does not implement document-
+  qualified cross-document diagnostic routing.
+- Fetch-back only. No tests, imports, CI, workflows, Qt runtime or GUI checks
+  were run, per instruction.
