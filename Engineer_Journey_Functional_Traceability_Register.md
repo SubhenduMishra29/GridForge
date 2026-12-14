@@ -1083,3 +1083,12 @@ These results verify service/read-model/command/persistence regression behavior.
 - Valid targets are centered/focused first and then selected through the canonical SelectionManager terminal/node/connection domain.
 - This is an active-scene guard at the UI navigation boundary; it does not claim cross-document diagnostic routing or persistent document-qualified diagnostic identity.
 - Source and traceability update only. No tests, imports, CI, workflows, Qt runtime or GUI checks were run, per instruction.
+
+
+### SLD-17 — terminal Inspector connectivity detail — 2026-12-14
+
+- Committed equipment-terminal Inspector now exposes connectivity-reference status, canonical endpoint ID, inventory endpoint ID and all observed connectivity endpoint IDs separately, so a mismatch or unavailable reference is not presented as a normal attached endpoint.
+- The Inspector lists each Simple Wire touching the selected committed terminal, including connection ID/kind, peer endpoint label and integrity state; projection-level connection diagnostics are shown as explicit integrity issues.
+- Draft terminal projection now derives matching draft Simple Wire relationships from the Application DraftNetwork snapshot. It displays peer equipment/terminal, Bus attachment or Core Junction references, connection count and connected/unconnected draft state without fabricating a Core terminal ID.
+- Draft and committed terminal identity remain distinct. Draft relationships are explicitly marked draft/uncommitted, not passed off as validated Core connectivity.
+- Source and register fetch-back only. No tests, imports, CI, workflows, Qt runtime or GUI checks were run, per instruction.
