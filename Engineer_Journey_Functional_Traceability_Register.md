@@ -820,3 +820,37 @@ These changes do not establish complete SLD acceptance. Terminal-aware placement
 - SLD-08 remains Open pending the full supported-equipment terminal hit/snap matrix, topology command integration and interactive GUI acceptance. No tests, CI, Qt runtime or GUI verification were run.
 - Follow-up implementation: the ambiguity result factory uses the same complete endpoint identity tuple as hit collection, so distinct terminal IDs/draft equipment families cannot be collapsed after ambiguity is detected. Static fetch-back only; no tests or GUI verification.
 - SLD endpoint acquisition follow-up: committed Bus attachment snapping now excludes effectively hidden Bus presentations and rejects duplicate candidates for an explicitly selected attachment identity. Bus-body nearest-attachment selection retains its equal-distance ambiguity guard. Static fetch-back only; no tests or GUI verification.
+
+
+## Final SLD workbench study reconciliation — 2026-12-14
+
+**Reconciliation baseline:** PR #1696 branch `ui-rebuild/engineering-workbench-foundation`; `main` base SHA `76539da18a5ad4098e88ebd2893e50825fe2e279`. The branch comparison before this register update reported 416 commits ahead and 0 behind, with 54 changed paths. The unsolicited workflow delta was restored to the exact `main` version on this branch.
+
+### Requirement disposition
+
+| Study area | Disposition | Evidence found | Remaining acceptance |
+|---|---|---|---|
+| A. Workbench composition | **Implemented but unverified** | Four-column body splitter; nested contextual-settings/canvas and Inspector/overlay splitters; user-size capture and restoration; maximize/restore visibility state; compact layout regression source. | Execute Qt layout tests; drag every splitter independently; verify hide/restore and maximize/restore at compact and normal sizes; visually accept Inspector overlay and responsive behavior. |
+| B. Tool Shelf | **Partially implemented** | Canonical `ToolDefinition` filtering by editor; `UIActionRouter`-scoped dispatch; active/enabled state refresh; empty state and clear behavior; search now matches every token in any order across display name, ID, category, description, shortcuts and capabilities. New regression source covers token order, shortcut/capability discovery, editor scope and fail-closed routing. | Execute tests; verify keyboard traversal/focus and activation in Qt; verify explicit category/equipment filter interaction if required beyond metadata search. No parallel registry introduced. |
+| C. Equipment engineering journey | **Partially implemented** | Existing SLD controller/draft/command path; insertion service and immutable command contracts; route split and terminal-anchor validation; insertion rollback regressions; terminal hit identity and Bus attachment ambiguity corrections. | Placement/rotation/mirroring matrix; transformed anchors; terminal snap matrix; real Bus-Breaker-Bus and Bus-Transformer-Bus; CT/PT and transformer insertion; reconnect UI; invalid-operation feedback; executed transaction rollback and identity checks. |
+| D. Engineering Inspector | **Partially implemented** | Application-backed SelectionProjectionCoordinator; selected equipment/read-model projection; parameter editor command path; terminal/connectivity relationship integrity; measurement/protection association projection and stale-reference invalidation source. | Execute selection/edit/undo-redo tests; verify ratings and all supported equipment families in Qt; verify association presentation, diagnostics navigation, validation feedback and stale identity invalidation interactively. |
+| E. Document lifecycle | **Partially implemented** | SLD document tabs bind to the existing DocumentManager lifecycle; project transition and projection invalidation paths are present in source. | Execute save/close/reopen and project-switch journeys; compare canonical Core equipment, terminal, connection and SLD presentation identities; verify dirty-state prompts and undo/redo consistency. |
+
+### Architecture disposition
+
+- **No architectural violation confirmed in the inspected composition and Tool Shelf paths.** The canonical ToolDefinition/UIActionRouter, CanvasComposition/SLDController, Application read-model/command path and DocumentManager remain the visible authorities.
+- This is a bounded source inspection, not a complete architecture proof. No duplicate engineering authority was identified in the inspected files; full changed-path review and runtime evidence remain required.
+- No requirement is classified as architecturally incorrect on the available evidence. The workflow delta was an out-of-scope repository change and has been reverted.
+- The PR still combines SLD workbench, insertion/topology, instrumentation secondary-circuit and Inspector projection changes. Separate ownership/review boundaries remain a reviewability gap; do not wholesale reset valid implementation.
+
+### Execution and acceptance evidence
+
+- Local checkout attempt: `git clone --filter=blob:none --no-checkout https://github.com/SubhenduMishra29/GridForge.git /tmp/GridForge` — **not completed**; environment DNS failed with `Could not resolve host: github.com`. Consequently no local pytest, import, compile, Qt runtime or GUI command was executed in this session.
+- Tool Shelf token-search and routing regressions were added to the branch, but are **authored, not executed**.
+- The workflow delta was restored from `main`; no CI workflow was added or modified by this correction.
+- GitHub Actions observed on the preceding PR head included the startup verification and solver/provider contract workflows in progress; those results are not evidence for the subsequent source commits. Query the current head's runs before reporting CI status.
+- Interactive Qt acceptance: **not performed**.
+- Visual comparison against the 57-image reference pack: **not performed in this session**.
+- Save/reopen and project-switch identity acceptance: **not performed**.
+
+**Release decision:** PR #1696 remains Draft. No SLD journey requirement is accepted solely from source presence or authored tests. Do not merge or close related issues until current-head targeted regressions, CI, interactive Qt acceptance and identity-preservation evidence are recorded.
