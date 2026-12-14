@@ -173,3 +173,10 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - A stale/deleted source component clears the pending move and preview. Invalid destination clicks do not consume the pending source selection, allowing correction without restarting the workflow.
 - A successful Application command clears the move interaction; a rejected command keeps the source armed for a corrected destination. Persistent mutation remains exclusively `MoveLadderElement` through `Application.execute()`.
 - Added a Qt regression for preview type/position, empty-slot destination commit and invalid-target retry behavior. Test authored but not executed; CI and live GUI acceptance remain pending.
+
+
+### Control move insertion-boundary validation — 2026-12-14
+
+- Destination preview and commit preflight now enforce the Ladder model's insertion-index contract. Valid indices are contiguous insertion positions from zero through the destination rung's current element count; for a same-rung move, the source is first excluded from that count.
+- Out-of-range snapped positions are reported as invalid before dispatch and the pending source remains selected for correction. This avoids showing a seemingly valid empty gap that the Application model would reject.
+- The Qt regression now covers a valid cross-rung move into an empty rung, invalid insertion position feedback/retry, and invalid rung feedback/retry. Test authored but not executed.
