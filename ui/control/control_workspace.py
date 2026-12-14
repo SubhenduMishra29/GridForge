@@ -395,8 +395,19 @@ class ControlWorkspace(QWidget):
         except Exception as exc:
             self._status.set_status(f"Control cycle failed: {exc}")
             details = [f"Cycle could not complete: {type(exc).__name__}: {exc}"]
-            diagnostics = getattr(exc, "diagnostics", ())
-            for diagnostic in diagnostics or ():
+            diagnostics = getattr(exc, "diagnostics", None)
+            if diagnostics is None:
+                diagnostic_items = ()
+            elif isinstance(diagnostics, (str, bytes)):
+                # A single diagnostic string is one message, not an iterable
+                # of characters.
+                diagnostic_items = (diagnostics,)
+            else:
+                try:
+                    diagnostic_items = tuple(diagnostics)
+                except TypeError:
+                    diagnostic_items = (diagnostics,)
+            for diagnostic in diagnostic_items:
                 details.append(f"  {diagnostic}")
             self._execution_report.setPlainText("\n".join(details))
             return
