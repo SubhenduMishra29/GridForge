@@ -894,3 +894,8 @@ Failure attribution from the full-suite log:
 - `b75459d807c495e196762bd14a64c62fa23efcb6`: provide active Core Network fixtures to the two reconnect success/duplicate-pair tests.
 
 No local test was run in this session. Current-head CI was queued/in progress when recorded; rerun/inspect the full suite and confirm both corrected test groups before changing their status to verified.
+
+
+### Attribution correction — repository-wide failures are not yet proven unrelated
+
+The 86 failures other than the four focused SLD/reconnect test failures have **not** been proven to be pre-existing or unrelated to this PR. They span analysis, instrumentation/temperature, persistence, protection, measurement generation, motor catalog and lifecycle/projection. Several of those domains overlap files and behavior changed in this PR (especially instrumentation wiring, PT/CVT, measurement association and projection). Do not classify these 86 as baseline failures until a comparison run on the exact base SHA `76539da18a5ad4098e88ebd2893e50825fe2e279` or equivalent per-test base-vs-PR evidence is obtained. They remain unresolved CI failures.
