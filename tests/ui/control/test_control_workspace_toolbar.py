@@ -173,13 +173,19 @@ def test_remove_connection_rejects_stale_identity(qapp, monkeypatch):
 
 def test_canvas_connection_selection_exposes_connection_to_remove_action(qapp, monkeypatch):
     application = create_application(Network())
+    selection_manager = SelectionManager()
     workspace = ControlWorkspace(
         application=application,
-        selection_manager=SelectionManager(),
+        selection_manager=selection_manager,
     )
     identity = ("source-1", "Q", "target-1", "IN")
+    connection_hit = {"identity": identity}
     monkeypatch.setattr(workspace.canvas, "component_at", lambda _x, _y: None)
-    monkeypatch.setattr(workspace.canvas, "connection_at", lambda _x, _y: identity)
+    monkeypatch.setattr(
+        workspace.canvas,
+        "connection_at",
+        lambda _x, _y: connection_hit["identity"],
+    )
     monkeypatch.setattr(workspace.canvas, "rung_at", lambda _y: None)
 
     workspace._interaction._selected_component_id = "stale-component"
@@ -187,10 +193,16 @@ def test_canvas_connection_selection_exposes_connection_to_remove_action(qapp, m
     workspace._interaction.select_at(125.0, 80.0)
 
     assert workspace._interaction.selected_connection == identity
+    assert selection_manager.get_selected_ids(domain=SelectionManager.CONNECTION) == (identity,)
     assert workspace._interaction.selected_component_id is None
     assert workspace._interaction.selected_rung_id is None
     assert workspace._inspector._selected_id is None
     assert "source-1.Q -> target-1.IN" in workspace.editor_status.findChild(QLabel).text()
+
+    connection_hit["identity"] = None
+    workspace._interaction.select_at(300.0, 140.0)
+    assert workspace._interaction.selected_connection is None
+    assert selection_manager.get_selected_ids(domain=SelectionManager.CONNECTION) == ()
 
     workspace.dispose()
 
