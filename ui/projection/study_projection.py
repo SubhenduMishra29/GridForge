@@ -898,4 +898,4 @@ class StudyProjection:
         self._disposed = True
 
 
-__all__ = ["StudyCaseRow", "StudyProjection"]
+__all__ = ["StudyCaseRow", "StudyProjection", "study_result_detail_lines"]
