@@ -398,7 +398,7 @@ class ControlWorkspace(QWidget):
             diagnostics = getattr(exc, "diagnostics", ())
             for diagnostic in diagnostics or ():
                 details.append(f"  {diagnostic}")
-            self._execution_report.setPlainText("\\n".join(details))
+            self._execution_report.setPlainText("\n".join(details))
             return
 
         execution = result.execution
@@ -428,7 +428,7 @@ class ControlWorkspace(QWidget):
             ("Mismatched feedback", execution.mismatched_decisions),
         )
         for title, decisions in categories:
-            lines.append(f"\\n{title} ({len(decisions)})")
+            lines.append(f"\n{title} ({len(decisions)})")
             if not decisions:
                 lines.append("  None")
                 continue
@@ -448,17 +448,17 @@ class ControlWorkspace(QWidget):
             ("Evaluation diagnostics", result.evaluation_diagnostics),
             ("Execution diagnostics", result.execution_diagnostics),
         ):
-            lines.append(f"\\n{title} ({len(diagnostics)})")
+            lines.append(f"\n{title} ({len(diagnostics)})")
             lines.extend(f"  {message}" for message in diagnostics)
             if not diagnostics:
                 lines.append("  None")
 
         failures = result.execution_failure_diagnostics
-        lines.append(f"\\nAttributed failure diagnostics ({len(failures)})")
+        lines.append(f"\nAttributed failure diagnostics ({len(failures)})")
         lines.extend(f"  {control_id}: {message}" for control_id, message in failures)
         if not failures:
             lines.append("  None")
-        return "\\n".join(lines)
+        return "\n".join(lines)
 
     def bind_instrumentation_navigator(self, navigator: Any | None) -> None:
         """Bind the composition-root-owned SLD cross-canvas navigation service."""
