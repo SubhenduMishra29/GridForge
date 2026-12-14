@@ -2124,6 +2124,7 @@ def _build_application_impl(
         draft_projection=canvas_composition.draft_sld_projection,
         project_state_clear=canvas_composition.clear_project_state,
         documents_provider=lambda: project_workspace_lifecycle.documents.documents(),
+        active_document_provider=lambda: project_workspace_lifecycle.documents.active_document,
     )
     sld_update_coordinator_ref["value"] = sld_update_coordinator
     bind_refresh_metrics = getattr(
