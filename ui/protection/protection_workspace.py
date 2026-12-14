@@ -483,6 +483,9 @@ class ProtectionExplorer(QListWidget):
             for value in selection_by_domain.get("protection.object", ())
         }
         if not selected:
+            self.blockSignals(True)
+            self.setCurrentRow(-1)
+            self.blockSignals(False)
             return
         for row in range(self.count()):
             if str(self.item(row).data(256)) in selected:
@@ -490,6 +493,9 @@ class ProtectionExplorer(QListWidget):
                 self.setCurrentRow(row)
                 self.blockSignals(False)
                 return
+        self.blockSignals(True)
+        self.setCurrentRow(-1)
+        self.blockSignals(False)
 
 
 class ProtectionInspector(QGroupBox):
