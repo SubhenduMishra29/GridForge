@@ -18281,3 +18281,16 @@ Date: 2026-12-14
   changing active projection state. Application presentation remains the
   sole authority for which document owns the canvas.
 - Source-only verification; no tests, imports, CI, Qt runtime or GUI checks.
+
+
+======================================================================
+GridForge V2 — DraftNetwork activation failure preserves retirement state
+Date: 2026-12-14
+
+- Updated DraftSLDProjection.activate_document() to restore a document's
+  retired status if rebuilding its Application DraftNetwork projection raises.
+- This prevents a failed activation attempt from making a removed document
+  eligible for later delayed DraftChanged events. Active canvas identity and
+  snapshot are assigned only after successful projection construction.
+- Source-only verification; no tests, imports, CI, workflows, Qt runtime or
+  GUI checks were run.
