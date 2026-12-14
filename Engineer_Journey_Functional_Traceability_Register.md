@@ -918,3 +918,16 @@ The initial QtTest pointer-drag correction did not change the two outer splitter
 - The prior exact base comparison on older head `83e3db5c83084f046d1552ba48a9845a69c7294e` showed 95 failures on base and 88 on that PR head (86 common, 9 base-only, 2 PR-only splitter failures). That historical comparison is not a substitute for re-running the latest head, and it does not resolve the current 89 failures.
 
 **Acceptance disposition:** splitter resizing remains **implemented/unverified**; deterministic Qt sizing test currently failing on the previous head; actual pointer-drag acceptance not performed. Full-suite gate remains **failed**. No local Qt/Application/Core test execution, live GUI acceptance, save/reopen identity acceptance or reference-pack visual comparison was performed. Keep PR #1696 Draft.
+
+
+### Splitter regression verification and full-suite failure-set comparison — 2026-12-14
+
+**Tested code head:** `9b250fe7cedca494a3031e8444f024b13c41b4f1`.
+
+- The corrected splitter test setup passed the CI relevant-regression step and is absent from the full-suite failure list. The two outer splitter failures seen on the preceding head are resolved. This verifies deterministic Qt splitter sizing assertions; it does not verify actual pointer dragging in a live desktop session.
+- Draft-wire reconnect failures remain absent.
+- Startup, syntax/source integrity, actual application startup, runtime engineering smoke, targeted startup regressions, relevant regressions, DraftNetwork-to-Core commit-boundary and solver/provider contract all passed.
+- Full suite: **86 failed, 2,077 passed, 32 skipped, 1 warning**.
+- Exact failed-test identifier comparison with the earlier PR head `83e3db5c83084f046d1552ba48a9845a69c7294e`: earlier PR 88 failures; current 86; 86 common; two earlier splitter failures removed; zero new failures. The prior exact base comparison established that the same 86 common failures were present on base, while nine base-only failures were already absent on the earlier PR head. Those nine remain absent on this run.
+
+**Updated disposition:** SLD splitter deterministic sizing regression = **implemented and CI-verified**. Actual pointer drag, hide/restore under live GUI interaction, maximize/restore visual behavior and responsive layout acceptance remain **unverified**. Repository full-suite gate still reports 86 failures, but the current failure identifiers match the previously established base-common set; no new failures are present in this comparison. Other SLD engineer-journey requirements (placement, rotation, terminal snapping, B-B-B, CT/PT insertion/reconnect, Inspector command/undo refresh, save/reopen identity and reference-pack visual comparison) remain open pending explicit targeted/GUI evidence. Keep PR #1696 Draft.
