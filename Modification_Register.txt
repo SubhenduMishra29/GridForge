@@ -17957,3 +17957,20 @@ Date: 2026-12-14
 - The item remains retained in renderer ownership when cleanup fails. This
   change does not alter Core endpoint identity or topology.
 - No tests, imports, CI, workflows, Qt runtime or GUI checks were run.
+
+
+
+### SLD retained realization recovery before snapshot reuse
+Date: 2026-12-14
+
+- Added a renderer recovery path for retained committed and draft SLD graphics.
+  A same-signature snapshot reuse now restores scene attachment when cleanup
+  previously detached the item, re-establishes SelectionManager identity
+  registration, and restores SnapSystem candidate registration when absent.
+- Reapplies snapshot layer visibility before returning the retained item to
+  the realized projection. This closes the path where partial removal cleanup
+  left a retained item hidden or absent from the electrical snap registry while
+  its unchanged render signature incorrectly allowed immediate reuse.
+- Source commit: 3f8b3ea628d789b3615475986486311ee98b19be.
+- No tests, imports, CI, workflows, Qt runtime or GUI checks were run, as
+  directed. This is a source-level correction, not an acceptance claim.
