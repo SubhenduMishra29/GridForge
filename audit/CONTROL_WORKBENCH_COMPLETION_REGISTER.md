@@ -127,3 +127,5 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Added a Remove Connection toolbar action. The workspace confirms the exact identity still exists in the current Application read model and then dispatches immutable `DisconnectControlSignals` through `Application.execute()`. Stale selections are cleared and rejected.
 - Extended the toolbar command-dispatch regression to assert the exact disconnect command payload.
 - Regression is authored; test execution, CI and live canvas selection/removal acceptance remain pending.
+
+- Added a negative regression proving that a stale selected connection is cleared and rejected without dispatching an Application command.
