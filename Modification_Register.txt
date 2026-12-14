@@ -17843,3 +17843,11 @@ Date: 2026-12-14
 - This closes the no-Control-model activation path: if read_control() raises RuntimeError for the newly active project, the canvas is cleared and the prior project's execution report has already been invalidated.
 - Runtime reset remains presentation-only; no Core runtime, project configuration, revision, command history, or persistence state is mutated.
 - No tests or CI were run, per implementation-first instruction.
+
+
+GridForge V2 — Robust Control cycle exception diagnostic formatting
+Date: 2026-12-14
+- Hardened the ControlWorkspace cycle-failure report against diagnostic payloads represented as a single string, bytes value, iterable collection, or scalar object.
+- A single diagnostic string is now rendered as one message rather than being split into individual characters; scalar diagnostic objects are also rendered safely.
+- Exception type/message and structured diagnostic content remain presentation-only and are not retained in project configuration, persistence, or command history.
+- No tests or CI were run, per implementation-first instruction.
