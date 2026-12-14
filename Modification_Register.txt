@@ -18184,6 +18184,7 @@ Correction:
 - No Core, UI, project schema, solver, or standards behavior was changed.
 
 Verification:
-- Source change committed and fetch-back verification pending.
+- Source and register changes fetched back from the implementation branch;
+  activation ordering and the register entry are confirmed present.
 - No tests, imports, CI, runtime, or GUI checks run, per implementation-only
   instruction. Acceptance remains pending.
