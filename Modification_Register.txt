@@ -15625,3 +15625,35 @@ Verification boundary:
   solver execution or numerical engineering validation were run.
 - The Study Results workspace remains source-implemented, not GUI-accepted.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Studies workbench Short-Circuit result presentation
+Date: 2026-12-14
+Branch: studies/workspace-foundation-2026-12-14
+
+Corrections:
+- Added a dedicated bounded Short-Circuit result formatter using the
+  published ShortCircuitResult contract.
+- Present fault classification, faulted Bus identity, calculation status,
+  fault-current magnitude/angle, ground-current magnitude, sequence and
+  phase currents, source contributions, branch currents, terminal-current
+  status, conductor-current status, diagnostics and provenance when supplied.
+- Added a read-only contribution table for source and branch records,
+  retaining engineering identities, endpoints and published magnitude/angle.
+- Kept current units unspecified in the table because the displayed
+  contribution contracts do not provide one shared declared unit field.
+- Kept the Power Flow Bus Voltage table independent; switching result type
+  clears both structured tables before populating the applicable one.
+
+Files:
+- ui/projection/study_projection.py
+- ui/workspace/engineering_workspace_tabs.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source edits committed and fetched back from the Studies branch.
+- No tests, imports, CI, Qt runtime, GUI interaction, solver execution,
+  scenario comparison or numerical engineering validation were run.
+- Short-Circuit result presentation is source-implemented, not GUI-accepted.
+======================================================================
