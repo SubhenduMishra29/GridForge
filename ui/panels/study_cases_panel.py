@@ -33,6 +33,7 @@ class StudyCasesPanelWidget(QWidget):
         self._active_study_id: UUID | None = None
         self._create_handler: Callable[..., object] | None = None
         self._result_selection_handler: Callable[[UUID | None], object] | None = None
+        self._selection_changed_handler: Callable[[object | None], object] | None = None
         self._case_rows: tuple[object, ...] = ()
         self._run_future = None
         self._run_timer = QTimer(self)
