@@ -19017,3 +19017,22 @@ Verification:
 - Register entry written; static fetch-back verification pending.
 - No tests, imports, runtime, GUI acceptance or CI were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Short-Circuit sequence-current plotting
+Date: 2026-12-14
+
+Implementation:
+- Added separate sequence-current magnitude traces for source, branch and
+  equipment result records when the immutable result records publish explicit
+  sequence_currents mappings.
+- Sequence names are taken from the result data; the UI does not fabricate
+  positive, negative or zero-sequence values when absent.
+- Magnitudes are calculated from the published complex-current components.
+- Removed an unused phase-plot bookkeeping variable while extending the plot.
+
+Verification:
+- Source committed to ui-rebuild/engineering-workbench-foundation.
+- No tests, imports, runtime, GUI acceptance or CI were run.
+======================================================================
