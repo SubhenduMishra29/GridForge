@@ -17279,3 +17279,12 @@ SLD persistent-route projection refresh — 2026-12-14
 - Existing route-only replacements retain their endpoint identities and do not require a new membership lookup solely to edit presentation geometry. Reconnect commands continue to require the active Network when Core endpoints are involved.
 - Source commit: 5d826eccf556a887f32c8fe6fa4ea04ed5fdf993 (core/application/draft/network.py).
 - Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+### Draft-to-Core commit revalidates terminal cardinality across the captured graph — 2026-12-14
+
+- Extended `DraftNetwork.validation_diagnostics()` to track every valid draft terminal endpoint across the complete connection graph and emit `connection.terminal_multiple_connections` when more than one draft wire claims the same terminal.
+- The check runs during the existing CommitNetworkHandler validation pass, before Core command preparation or mutation, so malformed, restored or externally modified snapshots cannot bypass incremental authoring-time terminal exclusivity.
+- Bus attachments and Junctions remain multi-incidence topology vertices; only equipment terminal endpoints are subject to this cardinality rule.
+- Source commit: f3836ffbec936551b74d3e0c83dda1237e81711e (`core/application/draft/network.py`).
+- Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
