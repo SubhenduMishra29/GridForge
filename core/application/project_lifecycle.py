@@ -458,6 +458,22 @@ class ProjectLifecycleService:
                 "Project activation changed during save; the saved snapshot was not "
                 "applied to the active project's baseline."
             )
+        if self._control_snapshot_provider is not None:
+            try:
+                current_control_snapshot = self._control_snapshot_provider(
+                    context.project_id, starting_generation
+                )
+            except Exception as error:
+                raise RuntimeError(
+                    "Control configuration or signal mapping could not be revalidated after save; "
+                    "the persisted project baseline was not advanced."
+                ) from error
+            if current_control_snapshot != control_snapshot:
+                raise RuntimeError(
+                    "Control configuration or signal mapping changed during save; "
+                    "the persisted project baseline was not advanced."
+                )
+
         if self._protection_snapshot_provider is not None:
             comparison_succeeded = False
             try:
