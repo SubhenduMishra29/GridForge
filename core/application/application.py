@@ -6685,6 +6685,19 @@ class Application:
                 )
             return registry
 
+    def read_protection_dependency_changes(self, baseline):
+        """Compare a caller-held Protection dependency baseline with the active snapshot."""
+        from .protection_dependency import (
+            ProtectionDependencyRegistry,
+            compare_protection_dependency_registries,
+        )
+
+        if not isinstance(baseline, ProtectionDependencyRegistry):
+            raise TypeError("baseline must be a ProtectionDependencyRegistry snapshot.")
+        current = self.read_protection_dependency_registry()
+        changes = compare_protection_dependency_registries(baseline, current)
+        return current, changes
+
     def read_protection_configuration(self) -> tuple[Any, ...]:
         """Return the immutable project-scoped domain configuration for compatibility."""
         service = getattr(self, "protection_configuration_service", None)
