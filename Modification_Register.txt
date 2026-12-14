@@ -18262,3 +18262,33 @@ Verification:
   generation checks, and scoped event publication confirmed.
 - No tests, imports, CI, runtime, or GUI checks run, per implementation-only
   instruction. Acceptance remains pending.
+
+
+
+======================================================================
+GridForge V2 — SLD draft terminal and Bus attachment selection promotion
+Date: 2026-12-14
+Branch: integration/control-workbench-1696-current
+
+Correction:
+- SelectionProjectionCoordinator now identifies Draft-to-Core commit,
+  undo, and redo transitions before taking the terminal-selection projection
+  early return.
+- Draft terminal selections are remapped to the committed Core equipment ID
+  while preserving the terminal role.
+- Draft Bus attachment selections are remapped to the committed Core Bus ID
+  while preserving the canonical attachment-N identity. The resulting
+  two-part identity is projected through the existing Application-backed
+  equipment-terminal read model for the committed Bus.
+- Undo reverses the mapping. The committed equipment type determines whether
+  the restored draft identity is DRAFT_TERMINAL or DRAFT_BUS_ATTACHMENT;
+  the draft identity must also be present in the restored DraftNetwork.
+- Existing domain-scoped selection ownership and Application read-model
+  projection remain authoritative. No Core mutation or duplicate identity
+  registry was introduced.
+
+Verification:
+- Source update committed on the Madhuri implementation branch.
+- Fetch-back verification is pending.
+- No tests, imports, CI, runtime, or GUI checks run, per implementation-only
+  instruction. Acceptance remains pending.
