@@ -17574,3 +17574,14 @@ SLD persistent-route projection refresh — 2026-12-14
 - Valid empty snapshots (Application returns None) and valid empty graph collections remain supported.
 - Source commit: 1cf4ba5419206afc04ac04228bc94b29c02e3492 (ui/canvas/draft_sld_projection.py).
 - No tests, CI, workflows, Qt runtime or GUI checks were run, per the current instruction to defer testing.
+
+
+### SLD canvas projection validates object identity and geometry — 2026-12-14
+
+- DraftSLDProjection.project() now rejects blank or duplicate draft equipment IDs and connection IDs before constructing canvas records.
+- Requires equipment type, terminal roles, presentation/validation metadata, and layer identity to have valid shapes.
+- Validates placed equipment coordinates and rotation as finite numeric values; unplaced draft equipment remains intentionally omitted from canvas nodes.
+- Validates connection endpoint references, rejects self-connections, validates route metadata and every route point as a finite numeric pair, and validates connection metadata/layer identity.
+- Prevents malformed identity or non-finite geometry from entering the immutable canvas projection.
+- Source commit: be8574c6347a3ab120c2ebc4ae7053eece971631 (ui/canvas/draft_sld_projection.py).
+- No tests, CI, workflows, Qt runtime or GUI checks were run, per the current instruction to defer testing.
