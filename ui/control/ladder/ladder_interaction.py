@@ -124,9 +124,11 @@ class LadderInteraction:
             return
         rung = self._canvas.rung_at(y)
         if rung is not None:
+            self._select_connection(None)
             self._select_rung(str(rung.rung_id))
             self._status(f"Selected rung {rung.rung_id}.")
             return
+        self._select_connection(None)
         self._select_rung(None)
         self._select_component(None)
 
@@ -317,7 +319,19 @@ class LadderInteraction:
                 self._select_rung(component.rung_id)
 
     def _select_connection(self, identity: tuple[str, str, str, str] | None) -> None:
+        previous = self._selected_connection
         self._selected_connection = identity
+        if self._selection_manager is not None:
+            if identity is not None:
+                self._selection_manager.select_single(
+                    identity,
+                    domain=SelectionManager.CONNECTION,
+                )
+            elif previous is not None:
+                self._selection_manager.deselect(
+                    previous,
+                    domain=SelectionManager.CONNECTION,
+                )
         if self._on_connection_selected:
             self._on_connection_selected(identity)
 
