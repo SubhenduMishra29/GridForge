@@ -15954,3 +15954,11 @@ Verification boundary:
 - No tests, imports, CI/workflows, application startup, Qt runtime or GUI
   acceptance checks were run, per user instruction.
 ======================================================================
+
+
+Additional inventory safeguards:
+- Rechecks active project ID and activation generation before reading the
+  persisted inventory, withholding mixed-project projections after a project
+  switch.
+- Checks canonical source endpoint family and electrical-side consistency
+  against the measured Bus attachment or terminal role.
