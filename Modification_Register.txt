@@ -17700,3 +17700,11 @@ SLD persistent-route projection refresh — 2026-12-14
 - The operation remains inside the existing transition snapshot/rollback boundary.
 - Source commit: 1919d3345959156b05ca5c575e5addfbf0a98384 (ui/workspace/project_workspace.py).
 - No tests, CI, workflows, Qt runtime or GUI checks run, per the current instruction to defer testing.
+
+
+### Reconcile committed SLD projections after document-object replacement — 2026-12-14
+
+- Corrected SLDUpdateCoordinator.document: when the canonical workspace provider supplies a different SLDDocument object, the coordinator now rebinds its draft projection, synchronizes committed network and protection projections from current Application read models, and refreshes the canvas before returning the replacement document.
+- This covers same-ID replacement, where identity-based workspace tracking alone would otherwise leave the new SLD model with stale or missing committed projections. Existing documents are unaffected when the object identity is unchanged.
+- Source commit: a4fce8d00cf7263de58e0f4fb5d7f3eefb32a311 (ui/events/sld_update_coordinator.py).
+- No tests, CI, workflows, Qt runtime or GUI checks run, per the current instruction to defer testing.
