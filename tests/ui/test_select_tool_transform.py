@@ -101,3 +101,26 @@ def test_group_transform_rejects_incomplete_selection_without_application_mutati
     assert tool.apply_group_transform(rotation_degrees=90.0) is False
     assert commands == []
     assert messages
+
+
+import pytest
+
+
+@pytest.mark.parametrize(
+    "values",
+    [
+        {"rotation_degrees": float("nan")},
+        {"rotation_degrees": float("inf")},
+        {"scale_factor": float("nan")},
+        {"scale_factor": float("inf")},
+        {"delta_x": float("-inf")},
+        {"delta_y": float("nan")},
+    ],
+)
+def test_group_transform_rejects_non_finite_inputs_before_application_execution(monkeypatch, values):
+    tool, commands = _make_tool(monkeypatch, _nodes())
+
+    with pytest.raises(ValueError, match="finite"):
+        tool._commit_group_transform(**values)
+
+    assert commands == []
