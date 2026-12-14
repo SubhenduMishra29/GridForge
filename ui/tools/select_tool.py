@@ -638,9 +638,17 @@ class SelectTool(ToolBase):
         refresh_error = None
         if callable(refresh_presentation):
             try:
-                refresh_presentation()
+                refreshed = refresh_presentation()
+                if refreshed is False:
+                    refresh_error = RuntimeError(
+                        "The SLD controller has no active presentation refresh handler."
+                    )
             except Exception as exc:
                 refresh_error = exc
+        else:
+            refresh_error = RuntimeError(
+                "The SLD controller does not expose presentation refresh."
+            )
         self._clear_draft_wire_reconnect_preview()
         if refresh_error is not None:
             self._report_reconnect_status(
