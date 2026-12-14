@@ -17102,3 +17102,12 @@ Tested code head `b9cfeb7bbc573c5f8173e0751085ad9b671555a3`:
 - Startup/source integrity, application startup, runtime smoke, targeted startup regressions, relevant regression tests, DraftNetwork-to-Core boundary and solver/provider contract passed.
 - Full suite: **86 failed, 2,094 passed, 32 skipped, 1 warning**. Exact failure IDs compared with prior code head `a5cbfdf0468e9d3af4b3f77d4f77b779d8be38f9`: 86/86 identical; zero new failures; both new B-B-B parameter cases passed.
 - Core B-B-B topology is CI-verified. UI wire authoring/preview/snap, route rendering, rollback and live GUI acceptance remain open.
+
+
+### SLD insertion/route/rollback regression evidence reconciled — 2026-12-14
+
+On tested code head `b9cfeb7bbc573c5f8173e0751085ad9b671555a3`, the full CI suite executed the following test modules without failures:
+- `tests/application/test_sld_endpoint_geometry.py`: route split first/middle/last segments, transformed terminal anchors, stale endpoint geometry rejection, resolver fail-closed behavior and partial second-wire rollback.
+- `tests/application/test_electrical_insertion_contract.py`: CT series insertion contract, PT/CVT shunt-only contracts, explicit primary conductor arrangements/roles, breaker/disconnector initial state and standard insertion command family contracts.
+
+Traceability updated: SLD-10, SLD-11, SLD-12 and SLD-19 now reflect CI-verified regression coverage while preserving live GUI insertion, preview, route rendering, diagnostics navigation and undo/redo as open acceptance criteria. These results are test-level evidence only; no interactive GUI acceptance is claimed.
