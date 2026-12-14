@@ -283,6 +283,12 @@ class ControlSurfaceHost(QWidget):
             if isinstance(widget, MapWorkspaceView):
                 widget.set_document(self._sld_document)
 
+    def bind_transient_result_provider(self, provider: Any) -> None:
+        """Bind Study Cases immutable transient presentation data to Reports."""
+        if self._study_reports_view is None:
+            raise RuntimeError("Study Reports view is not configured.")
+        self._study_reports_view.bind_transient_result_provider(provider)
+
     def refresh_study_results(self) -> None:
         """Refresh the Study Results projection from the Application read model."""
         reports = self._study_reports_view
