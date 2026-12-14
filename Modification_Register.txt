@@ -17371,3 +17371,20 @@ Delivery: Madhuri fork branch integration/control-workbench-1696-current; contri
 - Destination preview and commit preflight enforce contiguous Ladder insertion indices from zero through the destination rung's current component count; same-rung movement excludes the source before calculating the maximum insertion index.
 - Out-of-range snapped positions are rejected visibly before Application command dispatch and preserve the pending source selection for retry.
 - Extended the Qt regression to cover a valid cross-rung drop into an empty rung, invalid insertion-position feedback/retry and invalid rung feedback/retry. Test authored but not executed.
+
+
+
+
+GridForge V2 — Control Workbench Undo/Redo and Persistence Integration
+Date: 2026-12-14
+Working branch: Madhuri fork integration/control-workbench-1696-current.
+Destination: Existing Subhendu PR #1696 only.
+- Reconciled the working branch with the latest PR #1696 head using a non-force merge commit; preserved Control files and combined upstream and fork Modification_Register entries. Main was not edited.
+- Routed Control toolbar Undo/Redo through Application undo_project() / redo_project() and availability through can_undo_project() / can_redo_project(); no second history manager or persistence authority was introduced.
+- Extended the Control event coordinator to refresh history affordances from Application events and reproject the Control canvas after Control history events.
+- Cleared deleted component identities from canonical SelectionManager state and added a read-only Inspector projection for selected Control signal connections.
+- Added post-mutation signal mapping validation for component removal, component reconfiguration and action-binding removal; invalid cross-domain changes roll back through the existing transaction journal.
+- Added authored Application regression coverage for rung/component lifecycle inverses, order/enabled state, configuration, same/cross-rung movement, signal connection create/remove identity, dependencies, action bindings, interlocks, dynamic associations, engineering signal mappings, rejected commands, rollback and save/reopen.
+- Added authored Qt regression coverage for project-history toolbar routing, Inspector refresh and canonical selection behavior.
+- Tests authored but not executed. CI and interactive Qt GUI acceptance pending; no tests are claimed as passing.
+- Delivery routing clarification: all work remains intended for existing PR #1696; earlier PR #1700 references are historical only. No new independent delivery PR is created or retargeted.

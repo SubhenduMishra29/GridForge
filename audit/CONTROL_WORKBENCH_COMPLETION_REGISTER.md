@@ -180,3 +180,20 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Destination preview and commit preflight now enforce the Ladder model's insertion-index contract. Valid indices are contiguous insertion positions from zero through the destination rung's current element count; for a same-rung move, the source is first excluded from that count.
 - Out-of-range snapped positions are reported as invalid before dispatch and the pending source remains selected for correction. This avoids showing a seemingly valid empty gap that the Application model would reject.
 - The Qt regression now covers a valid cross-rung move into an empty rung, invalid insertion position feedback/retry, and invalid rung feedback/retry. Test authored but not executed.
+
+
+## 2026-12-14 — Control project-history and persistence integration
+
+- Control commands remain in the canonical Application project-scoped CommandManager history. Control toolbar Undo/Redo now use the existing undo_project() / redo_project() facade and can_undo_project() / can_redo_project() availability; no second history manager exists.
+- The Control update coordinator observes ApplicationEvent once: every Application event refreshes project-history affordances, while Control/project lifecycle/measurement/wiring events refresh the Control projection.
+- Selected component deletion now clears the stale component identity from the canonical SelectionManager. Selected Control signal connections have a read-only Inspector projection.
+- The Control command boundary validates project engineering signal mappings after component removal, component reconfiguration and action-binding removal. If a destination or action identity would be stranded, the existing transaction journal rolls back the mutation.
+- Added authored Application regressions for rung and component inverses, rung ordering/enabled state, component configuration and same/cross-rung movement, signal connection create/remove identity, explicit dependency create/remove, action binding/interlock/dynamic-association create/remove, signal mapping undo/redo, rejected commands, rollback and complete project save/reopen.
+- Added authored Qt regressions for project-history toolbar routing, history availability, Inspector refresh and canonical selection preservation/cleanup.
+- Tests have not been executed. CI and interactive Qt GUI acceptance remain pending; no passing test result is claimed.
+
+## Delivery routing clarification — 2026-12-14
+
+- Working branch: madhuri196mishra-cpu/GridForge:integration/control-workbench-1696-current.
+- Destination: existing Subhendu PR #1696 head branch only. Earlier PR #1700 mentions are historical branch bookkeeping, not a change in the requested destination.
+- No new independent delivery PR is created by this work; no PR is retargeted to #1700 or main.

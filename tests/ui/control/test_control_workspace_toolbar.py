@@ -405,3 +405,84 @@ def test_move_component_previews_and_commits_to_empty_rung_position(qapp, monkey
 
     workspace.dispose()
 
+
+
+def test_control_project_history_toolbar_uses_application_undo_redo(qapp, monkeypatch):
+    application = create_application(Network())
+    workspace = ControlWorkspace(application=application, selection_manager=SelectionManager())
+    state = {"undo": True, "redo": False}
+    calls = []
+    monkeypatch.setattr(application, "can_undo_project", lambda: state["undo"])
+    monkeypatch.setattr(application, "can_redo_project", lambda: state["redo"])
+
+    def undo_project():
+        calls.append("undo")
+        state.update(undo=False, redo=True)
+        return SimpleNamespace(success=True, message="Undid project command.")
+
+    def redo_project():
+        calls.append("redo")
+        state.update(undo=True, redo=False)
+        return SimpleNamespace(success=True, message="Redid project command.")
+
+    monkeypatch.setattr(application, "undo_project", undo_project)
+    monkeypatch.setattr(application, "redo_project", redo_project)
+    workspace._toolbar.set_editing_enabled(True)
+    workspace._toolbar.refresh_history_state()
+    buttons = {button.text(): button for button in workspace.findChildren(QPushButton)}
+    assert buttons["Undo"].isEnabled() is True
+    assert buttons["Redo"].isEnabled() is False
+    buttons["Undo"].click()
+    assert calls == ["undo"]
+    assert buttons["Undo"].isEnabled() is False
+    assert buttons["Redo"].isEnabled() is True
+    buttons["Redo"].click()
+    assert calls == ["undo", "redo"]
+    assert buttons["Undo"].isEnabled() is True
+    assert buttons["Redo"].isEnabled() is False
+    workspace.dispose()
+
+
+def test_control_history_events_refresh_inspector_and_canonical_selection(qapp):
+    from core.application.commands.control_commands import RemoveControlComponent, UpdateControlComponent
+
+    application = create_application(Network())
+    selection_manager = SelectionManager()
+    workspace = ControlWorkspace(application=application, selection_manager=selection_manager)
+    application.event_bus.subscribe(ApplicationEvent, workspace.update_coordinator.refresh)
+
+    created = application.execute(AddControlComponent(
+        component_id="timer-history", component_type="timer", rung_id="rung-history",
+        configuration={"preset": 1.0, "mode": "ton"},
+    ))
+    assert created.success is True
+    workspace._interaction._select_component("timer-history")
+    assert selection_manager.selected_ids == ("timer-history",)
+
+    updated = application.execute(UpdateControlComponent(
+        component_id="timer-history", component_type="timer",
+        configuration={"preset": 3.5, "mode": "ton"},
+    ))
+    assert updated.success is True
+    assert "3.5" in workspace._inspector._configuration_label.text()
+
+    undone = application.undo_project()
+    assert undone is not None and undone.success is True
+    restored = next(item for item in application.read_control().components if item.component_id == "timer-history")
+    assert restored.configuration["preset"] == 1.0
+    assert workspace._interaction.selected_component_id == "timer-history"
+    assert selection_manager.selected_ids == ("timer-history",)
+    projected = workspace.canvas.find_item_by_object_id("timer-history")
+    assert projected is not None and projected.isSelected()
+    assert "1.0" in workspace._inspector._configuration_label.text()
+
+    redone = application.redo_project()
+    assert redone is not None and redone.success is True
+    assert "3.5" in workspace._inspector._configuration_label.text()
+
+    removed = application.execute(RemoveControlComponent(component_id="timer-history"))
+    assert removed.success is True
+    assert workspace._interaction.selected_component_id is None
+    assert selection_manager.selected_ids == ()
+    assert workspace._inspector._selected_id is None
+    workspace.dispose()
