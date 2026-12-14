@@ -866,9 +866,17 @@ class DraftNetwork:
                 )
 
     def add_connection(self, connection: DraftConnection, *, network: Any | None = None) -> None:
+        if not isinstance(connection, DraftConnection):
+            raise TypeError("connection must be a DraftConnection.")
+        if connection.connection_id in self._connections:
+            raise ValueError(
+                f"Draft connection already exists: {connection.connection_id}"
+            )
         self.validate_connection_candidate(connection, network=network)
         # Mutate only after every preflight check succeeds, so a rejected wire
-        # cannot leave partially updated draft state.
+        # cannot leave partially updated draft state. Existing identities are
+        # changed only through replace_connection(), which has explicit
+        # endpoint-replacement semantics.
         self._connections[connection.connection_id] = connection
         self.validation_state = {}
         self._mark_changed()
