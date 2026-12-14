@@ -17367,3 +17367,14 @@ SLD persistent-route projection refresh — 2026-12-14
 - Prevents unexpected Junction lookup failures from escaping draft connection preflight and validation diagnostics.
 - Source commit: cf517cdeafa3209ab245c985ded7b57b5d491f8d (`core/application/draft/network.py`).
 - Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+
+### SLD DraftNetwork snapshot structure preflight — 2026-12-14
+
+- Hardened `DraftNetwork.from_dict()` before it constructs or mutates the restored authoring graph.
+- Requires a mapping snapshot, non-empty project identity, sequence-shaped equipment/connections collections with mapping entries, and mapping-shaped validation state.
+- Rejects malformed top-level snapshot structure with explicit validation errors instead of leaking incidental iteration/conversion exceptions or partially restoring records.
+- Existing project/generation/revision/snapshot fencing remains in place.
+- Source commit: 022878febcda4e51a77bd109212632843423017f (`core/application/draft/network.py`).
+- Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
