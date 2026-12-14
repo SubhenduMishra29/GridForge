@@ -754,10 +754,14 @@ class Application:
         if mapping is not None:
             lifecycle = self._project_lifecycle
             active_context = lifecycle.context if lifecycle is not None else None
-            resolved_project_id = project_id or (
-                active_context.project_id if active_context is not None
-                else self._control_service.configuration.project_id if self._control_service is not None
-                else None
+            resolved_project_id = (
+                project_id
+                if project_id is not None
+                else (
+                    active_context.project_id if active_context is not None
+                    else self._control_service.configuration.project_id if self._control_service is not None
+                    else None
+                )
             )
             if not isinstance(resolved_project_id, str) or not resolved_project_id.strip():
                 raise RuntimeError("Control signal mapping requires an identifiable project owner.")
