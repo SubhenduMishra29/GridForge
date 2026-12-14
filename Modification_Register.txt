@@ -18001,3 +18001,41 @@ Compatibility correction:
 - Kept ControlConfiguration.schema_version in its original positional field
   slot and appended feedback_bindings after it, preserving existing positional
   constructor callers. Static source fetch-back confirmed field order.
+
+
+======================================================================
+GridForge V2 — Application Control feedback postcondition evaluator
+Date: 2026-12-14
+Branch: integration/control-workbench-1696-current
+
+Implemented:
+- Added a side-effect-free ControlFeedbackEvaluator for one exact
+  successfully executed ControlDecision, its persisted ControlFeedbackBinding,
+  and a detached MeasurementFeedbackSnapshot.
+- Correlates Control ID, target equipment identity, configured feedback
+  channel, active project ID and activation generation before evaluating.
+- Evaluates only the explicitly supported MeasurementChannel "value" signal.
+  Boolean postconditions require Boolean observations; numeric postconditions
+  use the configured absolute tolerance; string postconditions require exact
+  string equality.
+- Emits ACKNOWLEDGED only when a valid, available, authenticated snapshot
+  satisfies the configured postcondition. A valid nonmatching observation
+  emits MISMATCH. Stale samples emit STALE; unavailable sources emit
+  UNAVAILABLE; invalid correlation, provenance or sample state emits INVALID.
+- Preserves source producer, channel, timestamp-domain and sample-sequence
+  provenance in each physical feedback outcome.
+- Exported the evaluator and feedback DTO/status from the Application package.
+
+Boundary:
+- The evaluator is not a feedback provider and does not acquire samples or
+  dispatch commands. Callers must supply the exact executed decision and a
+  snapshot obtained from the trusted MeasurementChannelService ingress.
+- No automatic ControlExecutionService wiring or physical acknowledgement
+  availability is claimed. Existing UI "no feedback provider bound" status
+  remains correct until a real Application composition binds this path.
+- Only the canonical "value" signal is supported; unsupported selectors fail
+  closed as INVALID rather than being guessed or silently mapped.
+
+Verification: static source fetch-back only. No tests, CI, imports, runtime
+execution, hardware acceptance or PR #1696 reconciliation performed.
+No issue closed.
