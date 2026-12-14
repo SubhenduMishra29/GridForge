@@ -1337,6 +1337,18 @@ class Application:
                 audit_errors.append(
                     f"Protection configuration snapshot audit capture failed: {type(exc).__name__}: {exc}"
                 )
+            dependency_fingerprints: dict[str, str] = {}
+            dependency_snapshot_status = "unavailable"
+            if project is not None and configuration is not None:
+                try:
+                    dependency_registry = self.read_protection_dependency_registry()
+                    dependency_fingerprints = {
+                        element_id: descriptor.fingerprint
+                        for element_id, descriptor in dependency_registry.descriptors.items()
+                    }
+                    dependency_snapshot_status = ("complete" if dependency_registry.complete else "incomplete")
+                except Exception as exc:
+                    audit_errors.append(f"Protection dependency provenance capture failed: {type(exc).__name__}: {exc}")
             audit_metadata = {
                 "project_id": None if project is None else str(project.project_id),
                 "activation_generation": generation,
@@ -1347,6 +1359,8 @@ class Application:
                 "configuration_revision": getattr(configuration_snapshot, "revision", None),
                 "configuration_content_identity": getattr(configuration_snapshot, "content_identity", None),
                 "configuration_snapshot": configuration_payload,
+                "protection_dependency_fingerprints": dependency_fingerprints,
+                "protection_dependency_snapshot_status": dependency_snapshot_status,
                 "measurement_sample_provenance": tuple(measurement_sample_provenance),
             }
             audit_status = "not_configured"
