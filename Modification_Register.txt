@@ -15711,3 +15711,31 @@ Verification boundary:
 - No tests, imports, CI, Qt runtime, application startup or GUI interaction
   were run. Source implementation is not GUI acceptance.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — retain latest Study Case execution provenance
+Date: 2026-12-14
+Branch: studies/workspace-foundation-2026-12-14
+
+Corrections:
+- Kept the latest terminal StudyResult in a separate projection cache so
+  starting a rerun does not erase the last known execution outcome.
+- Added bounded last-execution details to Study Case Explorer tooltips:
+  terminal status, project identity, activation generation, source revision,
+  draft provenance when present, and result message.
+- Exposed lifecycle "started" as "running" in the compact case list while
+  preserving the Application event status internally.
+- Cleared retained execution details on project close/load and projection
+  disposal to prevent cross-project leakage.
+- Kept execution and cancellation on the existing Application service path.
+
+Files:
+- ui/projection/study_projection.py
+- ui/panels/study_cases_panel.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source committed and fetched back for content verification only.
+- No tests, imports, CI, Qt runtime, application startup or GUI interaction.
+======================================================================
