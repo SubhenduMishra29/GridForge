@@ -138,3 +138,11 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - Selecting a component, rung or blank canvas clears any prior Control connection selection. Blank-click cleanup also removes the typed connection identity from the shared selection authority.
 - Added regression coverage for direct connection hit selection, canonical typed selection, stale Inspector clearing and blank-click deselection.
 - Tests are authored only; execution, CI and live Qt hit-target verification remain pending.
+
+
+## 2026-12-14 — Visible connection selection projection
+
+- Exposed each projected Control connection's canonical four-part identity as its graphics `object_id`, allowing shared selection lookup to resolve the connection graphics wrapper.
+- Updated the Control workspace connection-selection projection to clear prior graphical selection and visibly select the matching connection line; clearing the connection selection removes the highlight.
+- Added a regression for selected-line highlight and highlight clearing.
+- Tests are authored only; execution, CI and live Qt GUI acceptance remain pending.
