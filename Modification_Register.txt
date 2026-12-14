@@ -17347,3 +17347,13 @@ SLD persistent-route projection refresh — 2026-12-14
 - Prevents a reconnect operation from bypassing Core endpoint membership and persistent-terminal occupancy validation when invoked without a Network.
 - Source commit: 473ce006bb573133be2b9283c7d0e9acaf606bff (`core/application/draft/network.py`).
 - Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+
+### SLD Core terminal occupancy lookup fails closed on provider errors — 2026-12-14
+
+- Hardened `DraftNetwork._validate_endpoint()` so Core terminal occupancy verification treats failures while resolving the connectivity provider, resolving its lookup method, or querying endpoint connections as a validation rejection.
+- The complete occupancy lookup is now guarded; unexpected provider/runtime exceptions are converted to a contextual endpoint validation error rather than escaping the draft preflight boundary.
+- Existing occupied terminals remain rejected; missing/non-callable occupancy lookup remains fail-closed.
+- Source commit: 807b41dbf784742a5b6a21b2736a3b10fb118585 (`core/application/draft/network.py`).
+- Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
