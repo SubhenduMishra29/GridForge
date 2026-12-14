@@ -1,4 +1,34 @@
 ======================================================================
+GridForge V2 — Controlled non-operating Protection Study re-evaluation provenance
+Date: 2026-12-14
+Branch: feat/protection-readiness-dependency-snapshot-1720
+
+Corrections:
+- ProtectionStudyResult now carries an immutable per-element dependency
+  fingerprint snapshot, snapshot completeness and an explicit
+  NON_OPERATING_STUDY evaluation scope.
+- ProtectionStudyHandler captures the active dependency registry before
+  evaluating the configured live-snapshot or detached fault-scenario case.
+- Before accepting the Study result, it captures the registry again and
+  rejects the result if element fingerprints, project identity or activation
+  generation changed during evaluation.
+- This gives the Study workbench a provenance-bound, non-operating
+  re-evaluation result that can be compared with current Protection
+  dependencies. It does not authorize trip dispatch or represent physical
+  acknowledgement, and does not replace a fresh live Protection cycle.
+- The existing ProtectionStudyHandler remains the execution path; no parallel
+  evaluator or direct equipment mutation path was introduced.
+
+Files:
+- core/application/protection_study.py
+- Modification_Register.txt
+
+Verification boundary:
+- Changed source fetched back and key provenance/scope anchors confirmed.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI checks
+  were run, per user instruction.
+======================================================================
+======================================================================
 GridForge V2 — Per-element Protection evaluation dependency provenance
 Date: 2026-12-14
 Branch: feat/protection-readiness-dependency-snapshot-1720
