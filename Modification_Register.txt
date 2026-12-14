@@ -18934,3 +18934,40 @@ Verification boundary:
 - No tests, CI/workflows, imports, application startup, Qt runtime or GUI
   interaction were run. GUI acceptance remains pending.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Study Result plotting adapter
+Date: 2026-12-14
+Branch: ui-rebuild/engineering-workbench-foundation
+
+Corrections:
+- Restored Plot as a real Study ToolShelf action.
+- Power Flow results render a voltage-profile chart directly from the
+  Application-published StudyResultReadModel bus values. No values are
+  recalculated or synthesized; the existing bus table remains the identity
+  reference for bus ordering.
+- Current transient time-series plotting reuses the existing
+  TransientResultPresentationReadModel and TransientResultViewWidget, including
+  source sample provenance, event markers, quality records and bounded display
+  semantics. Reports receives the immutable presentation model through a
+  narrow provider bound to Study Cases.
+- Unsupported result types and unavailable/mismatched transient read models
+  report an explicit unavailable state; no fabricated chart is displayed.
+- Archive transient plotting remains deferred until Application exposes an
+  archived TransientResultPresentationReadModel read API. Existing archive
+  provenance and numerical comparison remain available.
+- No solver, Core, result store or second charting authority was introduced.
+
+Files:
+- ui/editors/study/study_tool_runtime.py
+- ui/workspace/engineering_workspace_tabs.py
+- ui/panels/study_cases_panel.py
+- ui/control/control_surface_host.py
+- main.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source edits only; no tests, CI/workflows, imports, startup, Qt runtime or
+  GUI interaction were run. GUI acceptance remains pending.
+======================================================================
