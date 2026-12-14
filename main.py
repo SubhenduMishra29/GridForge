@@ -2107,6 +2107,7 @@ def _build_application_impl(
         error_handler=study_case_error_handler,
     )
     study_tool_runtime.bind_study_case_controller(study_case_controller)
+    study_tool_runtime.bind_study_case_selection_provider(study_cases_panel.selected_case_id)
     study_cases_panel.set_run_handler(study_case_controller.run_study)
     study_cases_panel.set_run_draft_handler(study_case_controller.run_draft_study)
     study_cases_panel.set_cancel_handler(study_case_controller.cancel_study)
