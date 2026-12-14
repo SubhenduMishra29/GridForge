@@ -105,6 +105,9 @@ class DraftSLDProjection:
         self._snapshot = DraftSLDCanvasSnapshot(nodes=(), connections=())
         self._snapshots: dict[str, DraftSLDCanvasSnapshot] = {}
         self._active_document_id: str | None = None
+        # Removed document IDs remain fenced until a new project boundary or
+        # explicit activation proves that the identity is live again.
+        self._retired_document_ids: set[str] = set()
         self._disposed = False
 
     @property
@@ -126,6 +129,10 @@ class DraftSLDProjection:
         """Read and deterministically project one document without activating it."""
         if self._disposed:
             return DraftSLDCanvasSnapshot(nodes=(), connections=())
+        if document_id is not None and isinstance(document_id, str) and document_id.strip():
+            retired_key = document_id.strip()
+            if retired_key in self._retired_document_ids:
+                return DraftSLDCanvasSnapshot(nodes=(), connections=())
         if document_id is None:
             presentation = getattr(self._application, "presentation", None)
             target_id = getattr(presentation, "document_id", None) if presentation is not None else None
@@ -325,6 +332,9 @@ class DraftSLDProjection:
         if not isinstance(document_id, str) or not document_id.strip():
             raise ValueError("A persistent document_id is required.")
         key = document_id.strip()
+        # Explicit activation is the only operation that can revive a retired
+        # identity after the owning project has confirmed it is live.
+        self._retired_document_ids.discard(key)
         # Build the complete projection before changing active identity. If the
         # Application snapshot is malformed or unavailable, the previously
         # active document and canvas remain intact.
@@ -336,6 +346,8 @@ class DraftSLDProjection:
     def retain_documents(self, document_ids: Any) -> None:
         """Release cached projections for documents removed from the project."""
         live = {str(value).strip() for value in document_ids if isinstance(value, str) and value.strip()}
+        removed = set(self._snapshots) - live
+        self._retired_document_ids.update(removed)
         for document_id in tuple(self._snapshots):
             if document_id not in live:
                 self._snapshots.pop(document_id, None)
@@ -347,6 +359,7 @@ class DraftSLDProjection:
         if not isinstance(document_id, str) or not document_id.strip():
             raise ValueError("A persistent document_id is required.")
         key = document_id.strip()
+        self._retired_document_ids.add(key)
         self._snapshots.pop(key, None)
         if self._active_document_id == key:
             self._active_document_id = None
@@ -370,12 +383,16 @@ class DraftSLDProjection:
         if isinstance(event, DraftChanged):
             document_id = event.payload.get("document_id")
             if isinstance(document_id, str) and document_id.strip():
-                self.project(document_id=document_id.strip())
+                key = document_id.strip()
+                if key in self._retired_document_ids:
+                    return
+                self.project(document_id=key)
                 return
         self.project()
 
     def clear(self) -> None:
         self._snapshots.clear()
+        self._retired_document_ids.clear()
         self._active_document_id = None
         self._snapshot = DraftSLDCanvasSnapshot(nodes=(), connections=())
 
