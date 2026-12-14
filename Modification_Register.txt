@@ -17726,3 +17726,11 @@ SLD persistent-route projection refresh — 2026-12-14
 - When the new document becomes active because it is the first registered document, the view registry is synchronized to that document (or deactivated if it has no view). Adding a non-active document leaves the current view untouched.
 - Source commit: 0af6aac44cf3022cfa5cef6bf8c45d654e5d7700 (ui/workspace/project_workspace.py).
 - No tests, CI, workflows, Qt runtime or GUI checks run, per the current instruction to defer testing.
+
+
+### Synchronize newly registered document activation with the active view — 2026-12-14
+
+- Corrected ProjectWorkspaceLifecycle.activate_document(): registering a new document while another document is active does not automatically change DocumentManager's active ID. The lifecycle now explicitly activates the requested document before selecting its view.
+- The existing transition snapshot/rollback boundary is retained, preventing a failed view activation from leaving document and view identities split.
+- Source commit: b2cc6a347ec5976cc3bb94de6ec98de9dbd04021 (ui/workspace/project_workspace.py).
+- No tests, CI, workflows, Qt runtime or GUI checks run, per the current instruction to defer testing.
