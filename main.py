@@ -1992,6 +1992,10 @@ def _build_application_impl(
         if panel is None: raise RuntimeError(f"PanelsPlugin did not create required {panel_id!r} presentation.")
 
     properties_panel.bind_instrumentation_wiring_navigator(instrumentation_wiring_navigator)
+    # Preserve transient tool/status feedback in the persistent engineering diagnostics region.
+    controller.status_message_reported.connect(
+        lambda message: messages_panel.append_message(f"Engineering feedback: {message}")
+    )
 
     def _report_action_failure(action_id: str, error: Exception) -> None:
         """Surface routed UI/Application failures in the persistent Messages panel."""
