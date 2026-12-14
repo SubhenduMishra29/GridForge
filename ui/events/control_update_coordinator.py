@@ -43,6 +43,7 @@ CanvasRefresh = Callable[[], None]
 HistoryRefresh = Callable[[], None]
 StateRefresh = Callable[[], None]
 ProjectReset = Callable[[], None]
+RuntimeReset = Callable[[], None]
 
 _CONTROL_EVENTS = (
     ControlComponentCreated,
@@ -80,6 +81,7 @@ class ControlUpdateCoordinator:
         history_refresh: HistoryRefresh | None = None,
         state_refresh: StateRefresh | None = None,
         project_reset: ProjectReset | None = None,
+        runtime_reset: RuntimeReset | None = None,
     ) -> None:
         if not isinstance(application, Application):
             raise TypeError("application must be an Application")
@@ -93,6 +95,8 @@ class ControlUpdateCoordinator:
             raise TypeError("state_refresh must be callable or None")
         if project_reset is not None and not callable(project_reset):
             raise TypeError("project_reset must be callable or None")
+        if runtime_reset is not None and not callable(runtime_reset):
+            raise TypeError("runtime_reset must be callable or None")
 
         self._application = application
         self._canvas = canvas
@@ -100,6 +104,7 @@ class ControlUpdateCoordinator:
         self._history_refresh = history_refresh or (lambda: None)
         self._state_refresh = state_refresh or (lambda: None)
         self._project_reset = project_reset or (lambda: None)
+        self._runtime_reset = runtime_reset or (lambda: None)
 
     def refresh(self, event: ApplicationEvent) -> None:
         """Refresh project history for every event and Control projection when relevant."""
@@ -119,6 +124,7 @@ class ControlUpdateCoordinator:
             else:
                 self._canvas.clear()
             self._canvas_refresh()
+            self._runtime_reset()
             return
 
         try:
@@ -134,6 +140,8 @@ class ControlUpdateCoordinator:
 
         self._canvas.project(read_model)
         self._canvas_refresh()
+        if isinstance(event, (ProjectLoaded, ProjectClosed, ControlProgramChanged)):
+            self._runtime_reset()
 
     def refresh_current(self) -> None:
         """Project the active Control read model and synchronize history affordances."""
@@ -155,7 +163,8 @@ class ControlUpdateCoordinator:
         self._history_refresh = lambda: None
         self._state_refresh = lambda: None
         self._project_reset = lambda: None
+        self._runtime_reset = lambda: None
         self._canvas = None
 
 
-__all__ = ["ControlUpdateCoordinator", "CanvasRefresh", "HistoryRefresh", "StateRefresh", "ProjectReset"]
+__all__ = ["ControlUpdateCoordinator", "CanvasRefresh", "HistoryRefresh", "StateRefresh", "ProjectReset", "RuntimeReset"]
