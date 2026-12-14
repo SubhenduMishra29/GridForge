@@ -145,6 +145,10 @@ class ViewManager:
 
         return view
 
+    def deactivate(self) -> None:
+        """Clear the active view when its owning document has no remaining view."""
+        self._active_view_id = None
+
     def views(
         self,
     ) -> Iterable[ViewRecord]:
