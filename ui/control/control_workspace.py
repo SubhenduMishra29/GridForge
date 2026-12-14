@@ -206,7 +206,13 @@ class ControlWorkspace(QWidget):
                 else "No project command is available to undo."
             )
         finally:
-            self._toolbar.refresh_history_state()
+            # Undo/redo mutate the canonical Control aggregate through the
+            # Application history boundary. Re-project it immediately so the
+            # Ladder canvas and inspector never retain the pre-history state.
+            try:
+                self._coordinator.refresh_current()
+            finally:
+                self._toolbar.refresh_history_state()
 
     def _redo_project(self) -> None:
         """Redo the latest project-scoped command through Application history."""
@@ -221,7 +227,12 @@ class ControlWorkspace(QWidget):
                 else "No project command is available to redo."
             )
         finally:
-            self._toolbar.refresh_history_state()
+            # Redo re-executes the original immutable command; refresh the
+            # same canonical projection used by normal Control updates.
+            try:
+                self._coordinator.refresh_current()
+            finally:
+                self._toolbar.refresh_history_state()
 
     def _add_rung(self) -> None:
         try:
