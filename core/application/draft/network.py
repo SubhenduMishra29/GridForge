@@ -136,9 +136,42 @@ class DraftEndpointReference:
 
     @classmethod
     def from_value(cls, value: Any) -> "DraftEndpointReference":
-        if isinstance(value, cls): return value
-        if not isinstance(value, Mapping): raise TypeError("Draft endpoint must be a mapping or DraftEndpointReference.")
-        return cls(str(value["kind"]), str(value["object_id"]), value.get("terminal_role"), value.get("attachment_id"), value.get("equipment_type"), str(value.get("scope", "draft")))
+        if isinstance(value, cls):
+            return value
+        if not isinstance(value, Mapping):
+            raise TypeError("Draft endpoint must be a mapping or DraftEndpointReference.")
+        allowed_fields = {
+            "kind", "object_id", "terminal_role", "attachment_id",
+            "equipment_type", "scope",
+        }
+        unsupported = set(value) - allowed_fields
+        if unsupported:
+            raise ValueError(
+                f"Draft endpoint contains unsupported fields: {sorted(unsupported)!r}."
+            )
+        for field_name in ("kind", "object_id"):
+            field_value = value.get(field_name)
+            if not isinstance(field_value, str) or not field_value.strip():
+                raise ValueError(
+                    f"Draft endpoint {field_name} must be a non-empty string."
+                )
+        scope = value.get("scope", "draft")
+        if not isinstance(scope, str) or not scope.strip():
+            raise ValueError("Draft endpoint scope must be a non-empty string.")
+        for field_name in ("terminal_role", "attachment_id", "equipment_type"):
+            field_value = value.get(field_name)
+            if field_value is not None and not isinstance(field_value, str):
+                raise ValueError(
+                    f"Draft endpoint {field_name} must be a string when supplied."
+                )
+        return cls(
+            value["kind"],
+            value["object_id"],
+            value.get("terminal_role"),
+            value.get("attachment_id"),
+            value.get("equipment_type"),
+            scope,
+        )
 
 
 
@@ -301,20 +334,29 @@ class DraftEquipment:
                     "DraftEquipment placement must be a numeric (x, y) pair or None."
                 )
 
-        if "draft_id" not in data or "equipment_type" not in data:
+        required_text_fields = ("draft_id", "equipment_type", "command_type", "id_field")
+        for field_name in required_text_fields:
+            value = data.get(field_name)
+            if not isinstance(value, str) or not value.strip():
+                raise ValueError(
+                    f"DraftEquipment snapshot {field_name} must be a non-empty string."
+                )
+        display_name = data.get("display_name", data["equipment_type"])
+        if not isinstance(display_name, str) or not display_name.strip():
             raise ValueError(
-                "DraftEquipment snapshot requires draft_id and equipment_type."
+                "DraftEquipment snapshot display_name must be a non-empty string."
             )
-        if "command_type" not in data or "id_field" not in data:
-            raise ValueError(
-                "DraftEquipment snapshot requires its canonical command contract."
-            )
+        for field_name in ("terminal_contract", "required_connection_terminals"):
+            if any(not isinstance(value, str) or not value.strip() for value in sequences[field_name]):
+                raise ValueError(
+                    f"DraftEquipment snapshot {field_name} entries must be non-empty strings."
+                )
 
         return cls(
-            str(data["draft_id"]),
-            str(data["equipment_type"]),
-            str(data.get("display_name", data["equipment_type"])),
-            tuple(str(value) for value in sequences["terminal_contract"]),
+            data["draft_id"],
+            data["equipment_type"],
+            display_name,
+            tuple(sequences["terminal_contract"]),
             dict(mappings["engineering_data"]),
             {
                 key: DraftEndpointReference.from_value(value)
@@ -323,18 +365,18 @@ class DraftEquipment:
             None if placement is None else (float(placement[0]), float(placement[1])),
             dict(mappings["presentation"]),
             dict(mappings["validation_state"]),
-            str(data["command_type"]),
-            str(data["id_field"]),
+            data["command_type"],
+            data["id_field"],
             dict(mappings["parameter_mapping"]),
             dict(mappings["endpoint_mapping"]),
-            tuple(str(value) for value in sequences["required_connection_terminals"]),
+            tuple(sequences["required_connection_terminals"]),
             tuple(dict(value) for value in sequences["parameter_contract"]),
             tuple(dict(value) for value in sequences["conditional_requirements"]),
             {
                 str(key): dict(value)
                 for key, value in mappings["command_field_dispositions"].items()
             },
-            str(data.get("layer_id", "default")),
+            data.get("layer_id", "default"),
         )
 
 
