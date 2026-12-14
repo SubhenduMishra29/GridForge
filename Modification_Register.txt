@@ -18233,3 +18233,19 @@ Date: 2026-12-14
 - No new selection registry, Core mutation, or synthetic identity was added.
 - Source-only verification: no tests, imports, Qt runtime, GUI checks or CI.
   Interactive target resolution and Inspector refresh remain open.
+
+
+======================================================================
+
+GridForge V2 — SLD connection diagnostic target identity correction
+Date: 2026-12-14
+
+- RenderDiagnostic now carries a canonical endpoint-owner target identity
+  separately from its connection/presentation identity.
+- Draft connection failures target the source endpoint's object identity;
+  committed connection failures target the source equipment or Bus identity.
+- main.py routes these failures through the existing targeted diagnostic
+  navigation. This avoids selecting a removed wire item or using the
+  draft render key (draft:<id>) instead of the semantic connection ID.
+- No target is fabricated when the endpoint owner is unavailable.
+- Source-only verification; no tests, imports, Qt runtime or GUI checks.
