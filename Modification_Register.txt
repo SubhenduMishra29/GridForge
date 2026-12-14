@@ -18249,3 +18249,18 @@ Date: 2026-12-14
   draft render key (draft:<id>) instead of the semantic connection ID.
 - No target is fabricated when the endpoint owner is unavailable.
 - Source-only verification; no tests, imports, Qt runtime or GUI checks.
+
+
+======================================================================
+GridForge V2 — Simple Wire source endpoint document binding
+Date: 2026-12-14
+
+- Updated `ui/tools/wire_tool.py` to capture the active SLD document ID
+  when the first endpoint is acquired.
+- The second-endpoint preflight now compares against the document that
+  owned the source click. A document switch during the two-click gesture
+  is rejected instead of allowing a cross-document endpoint pair to be
+  submitted under the newly active document.
+- A missing active SLD document is rejected before wire preview state is
+  created. Application/Core remain authoritative for connection validation.
+- Source-only verification; no tests, imports, CI, Qt runtime or GUI checks.
