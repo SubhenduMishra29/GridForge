@@ -17761,3 +17761,11 @@ Date: 2026-12-14
 - Kept the existing Application post-save consistency comparison: if live Control configuration or mapping changes during persistence, the save does not advance the persisted revision baseline or publish ProjectSaved.
 - Control serialization continues through the existing ProjectPersistenceService schema; no parallel format or history persistence was introduced.
 - No tests or CI were run, per implementation-first instruction.
+
+
+GridForge V2 — Validate the captured Control snapshot at the persistence boundary
+Date: 2026-12-14
+- Removed a live-service identity validation from the saver for the detached ControlConfiguration. That check correctly belongs at snapshot capture; applying it to a detached value would reject the very snapshot intended for persistence.
+- The saver now validates captured project identity, activation generation, ControlConfiguration ownership, and captured mapping ownership without substituting or rereading live Control state.
+- The snapshot provider remains the point that validates mapping endpoints and destinations against the active Control graph before detaching the typed values.
+- No tests or CI were run, per implementation-first instruction.
