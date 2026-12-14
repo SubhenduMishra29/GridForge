@@ -30,6 +30,7 @@ class ProjectWorkspaceState:
 class _WorkspaceTransitionSnapshot:
     project: Project | None
     documents: tuple[Document, ...]
+    dirty_document_ids: tuple[str, ...]
     active_document_id: str | None
     views: tuple[ViewRecord, ...]
     active_view_id: str | None
@@ -286,6 +287,7 @@ class ProjectWorkspaceLifecycle:
         return _WorkspaceTransitionSnapshot(
             project=self._project,
             documents=tuple(self._documents.documents()),
+            dirty_document_ids=self._documents.dirty_document_ids,
             active_document_id=self._documents.active_document_id,
             views=tuple(self._views.views()),
             active_view_id=self._views.active_view_id,
@@ -316,6 +318,12 @@ class ProjectWorkspaceLifecycle:
                 f"document registration {document.document_id!r}",
                 lambda document=document: self._documents.register(document),
             )
+        for document_id in snapshot.dirty_document_ids:
+            attempt(
+                f"dirty document restoration {document_id!r}",
+                lambda document_id=document_id: self._documents.mark_dirty(document_id),
+            )
+
         if snapshot.active_document_id is not None:
             attempt(
                 f"active document restoration {snapshot.active_document_id!r}",
