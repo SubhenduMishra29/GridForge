@@ -99,7 +99,7 @@ def test_sld_workbench_splitter_handles_resize_adjacent_regions(
     before = splitter.sizes()
     assert len(before) > handle_index
     assert before[handle_index - 1] > 0
-    assert before[handle_index] > 24
+    assert before[handle_index - 1] > 24
 
     handle = splitter.handle(handle_index)
     assert handle is not None
@@ -107,8 +107,8 @@ def test_sld_workbench_splitter_handles_resize_adjacent_regions(
     # pointer-drag acceptance remains part of the interactive GUI checklist.
     target = list(before)
     delta = min(24, max(1, before[handle_index] // 4))
-    target[handle_index - 1] += delta
-    target[handle_index] -= delta
+    target[handle_index - 1] -= delta
+    target[handle_index] += delta
     splitter.setSizes(target)
     qapp.processEvents()
 
