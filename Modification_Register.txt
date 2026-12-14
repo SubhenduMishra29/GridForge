@@ -17667,3 +17667,12 @@ SLD persistent-route projection refresh — 2026-12-14
 - Coordinator document access now follows the workspace's active SLD document after tab activation and active-document removal; it no longer relies on a potentially stale Application.presentation value once workspace authority is available.
 - When the workspace has no active SLD document, the coordinator detaches its binding and clears the transient draft projection. Rebinding an active document uses the existing live-document validation and atomic projection activation path.
 - Source updates: ui/events/sld_update_coordinator.py and main.py. No tests, CI, workflows, or GUI checks run, per current implementation directive.
+
+
+### Retire closed inactive SLD documents from draft projection cache — 2026-12-14
+
+- Updated SLDUpdateCoordinator.document to reconcile the draft projection's retained document set against the canonical workspace collection whenever active-document state is read.
+- This covers closing or removing an inactive SLD tab: the active document may remain unchanged, so rebinding alone would not retire the removed document identity. Retention now evicts its cached projection and marks the identity retired, preventing delayed draft events from repopulating it.
+- The active workspace document is also checked against the live document collection before projection synchronization.
+- Source commit: 4d4c5d54ba027ca72cfd02715b153c43761d2899 (ui/events/sld_update_coordinator.py).
+- No tests, CI, workflows, Qt runtime or GUI checks run, per the current instruction to defer testing.
