@@ -17288,3 +17288,12 @@ SLD persistent-route projection refresh — 2026-12-14
 - Bus attachments and Junctions remain multi-incidence topology vertices; only equipment terminal endpoints are subject to this cardinality rule.
 - Source commit: f3836ffbec936551b74d3e0c83dda1237e81711e (`core/application/draft/network.py`).
 - Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+### Draft-to-Core commit revalidates electrical endpoint compatibility — 2026-12-14
+
+- Extended `DraftNetwork.validation_diagnostics()` to reapply `EndpointCompatibility.validate_pair()` to each valid non-Junction connection in the captured graph.
+- Emits `connection.endpoint_incompatible` before Core command preparation when a restored, imported or externally supplied snapshot attempts to connect measurement-secondary terminals or terminals from incompatible electrical domains.
+- Core endpoint membership remains independently checked against the active Network; the pair check intentionally omits Network resolution because newly drafted equipment does not exist in Core until the transaction executes.
+- Source commit: ad10ebf9d352ab278b8a4dd61c561a7345dc798b (`core/application/draft/network.py`).
+- Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
