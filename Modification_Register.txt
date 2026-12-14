@@ -17692,3 +17692,11 @@ SLD persistent-route projection refresh — 2026-12-14
 - The previous document's dirty callback is detached; the replacement receives the canonical callback, and dirty state is recalculated from the replacement document's modified state.
 - Source commit: 09aab6bf30e5300ca9a19a7ca2449937ca32bf12 (ui/workspace/document_manager.py).
 - No tests, CI, workflows, Qt runtime or GUI checks run, per the current instruction to defer testing.
+
+
+### Preserve active tab when replacing an SLD document — 2026-12-14
+
+- Corrected ProjectWorkspaceLifecycle.replace_document(): replacing an existing inactive document no longer activates it or changes the current view. Replacing the active document keeps its document/view identity active while the registry exposes the replacement object to the coordinator's active-document provider. Newly registered documents retain the explicit activation behavior.
+- The operation remains inside the existing transition snapshot/rollback boundary.
+- Source commit: 1919d3345959156b05ca5c575e5addfbf0a98384 (ui/workspace/project_workspace.py).
+- No tests, CI, workflows, Qt runtime or GUI checks run, per the current instruction to defer testing.
