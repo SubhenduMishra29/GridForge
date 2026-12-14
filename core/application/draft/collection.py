@@ -192,8 +192,12 @@ class DraftNetworkCollection:
             raise ValueError(f"Unsupported DraftNetworkCollection schema: {data.get('schema')!r}.")
         if data.get("project_id") != project_id:
             raise ValueError("DraftNetworkCollection project_id does not match project metadata.")
-        persisted_generation = data.get("activation_generation")
-        if persisted_generation is not None and (
+        if "activation_generation" not in data:
+            raise ValueError(
+                "DraftNetworkCollection snapshot is missing required activation_generation metadata."
+            )
+        persisted_generation = data["activation_generation"]
+        if (
             isinstance(persisted_generation, bool)
             or not isinstance(persisted_generation, int)
             or persisted_generation < 1
@@ -215,12 +219,12 @@ class DraftNetworkCollection:
             network_data = entry.get("draft_network")
             if not isinstance(network_data, Mapping):
                 raise ValueError(f"DraftNetwork payload missing for document {document_id!r}.")
-            child_generation = network_data.get("activation_generation")
-            if (
-                persisted_generation is not None
-                and child_generation is not None
-                and child_generation != persisted_generation
-            ):
+            if "activation_generation" not in network_data:
+                raise ValueError(
+                    f"DraftNetwork activation_generation is missing for document {document_id!r}."
+                )
+            child_generation = network_data["activation_generation"]
+            if child_generation != persisted_generation:
                 raise ValueError(
                     f"DraftNetwork activation_generation for document {document_id!r} "
                     "does not match its collection metadata."
