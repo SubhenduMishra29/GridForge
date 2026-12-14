@@ -67,6 +67,11 @@ class LadderInteraction:
         return self._selected_rung_id
 
     @property
+    def selected_connection(self) -> tuple[str, str, str, str] | None:
+        """Return the selected canonical Control signal-connection identity."""
+        return self._selected_connection
+
+    @property
     def selected_component_id(self) -> str | None:
         return self._selected_component_id
 
