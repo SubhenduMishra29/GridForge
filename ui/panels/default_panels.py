@@ -2158,7 +2158,10 @@ class PropertiesPanelWidget(QWidget):
                 ("Phase ID", target.attributes.get("phase_id")),
                 ("Conductor", target.attributes.get("conductor")),
                 ("Conductor ID", target.attributes.get("conductor_id")),
-                ("Attached endpoint", target.attributes.get("endpoint_id")),
+                ("Connectivity reference status", target.attributes.get("connectivity_reference_status")),
+                ("Canonical endpoint ID", target.attributes.get("endpoint_id")),
+                ("Inventory endpoint ID", target.attributes.get("inventory_endpoint_id")),
+                ("Connectivity endpoint IDs", target.attributes.get("connectivity_endpoint_ids")),
             )
         elif target.identity_kind == "draft_terminal":
             terminal_details = (
@@ -2193,6 +2196,38 @@ class PropertiesPanelWidget(QWidget):
                 )
         if target.connectivity_refs:
             self._form_layout.addRow(QLabel("Connections", self), QLabel(", ".join(map(str, target.connectivity_refs)), self))
+        if target.identity_kind == "equipment_terminal":
+            connection_references = tuple(target.attributes.get("connection_references", ()))
+            if connection_references:
+                self._form_layout.addRow(QLabel("Terminal Connections", self), QLabel("", self))
+                for reference in connection_references:
+                    if not isinstance(reference, Mapping):
+                        continue
+                    connection_id = str(reference.get("connection_id") or "Unidentified connection")
+                    connection_kind = str(reference.get("connection_kind") or "Connection")
+                    peer_label = str(reference.get("peer_label") or "Unresolved peer endpoint")
+                    integrity = str(reference.get("integrity_status") or "unknown")
+                    detail = QLabel(
+                        f"{connection_kind} · {connection_id} → {peer_label} · {integrity.replace('_', ' ')}",
+                        self,
+                    )
+                    detail.setWordWrap(True)
+                    detail.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+                    if integrity != "valid":
+                        detail.setProperty("role", "validationError")
+                    self._form_layout.addRow(QLabel("Connection", self), detail)
+            connection_diagnostics = tuple(target.attributes.get("connection_diagnostics", ()))
+            if connection_diagnostics:
+                self._form_layout.addRow(
+                    QLabel("Connection Integrity", self),
+                    QLabel(f"{len(connection_diagnostics)} issue(s) require correction.", self),
+                )
+                for diagnostic in connection_diagnostics:
+                    detail = QLabel(str(diagnostic), self)
+                    detail.setWordWrap(True)
+                    detail.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+                    detail.setProperty("role", "validationError")
+                    self._form_layout.addRow(QLabel("Integrity issue", self), detail)
         association_sections = (
             ("Measurement Channels", "measurement_channels"),
             ("Protection Functions", "protection_functions"),
