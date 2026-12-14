@@ -17508,3 +17508,11 @@ SLD persistent-route projection refresh — 2026-12-14
 - Prevents a new Simple Wire insertion from silently replacing an existing wire with the same identity; explicit changes to an existing connection remain the responsibility of replace_connection().
 - Rejects non-DraftConnection inputs at the add boundary.
 - No tests, CI, workflows or GUI checks were run.
+
+
+### SLD draft equipment insertion identity guard — 2026-12-14
+
+- DraftNetwork.add_equipment() now rejects non-DraftEquipment inputs before reading identity fields or mutating the graph.
+- Duplicate draft equipment identities remain rejected before insertion; the existing equipment object is never silently replaced by an add operation.
+- This aligns equipment insertion with the explicit type and duplicate-identity guards on DraftNetwork.add_connection().
+- No tests, CI, workflows or GUI checks were run.
