@@ -17677,3 +17677,13 @@ Date: 2026-12-14
 - This prevents a Control cycle from resolving inputs on one project's Network and dispatching its resulting intents after another project has become active.
 - Kept lifecycle activation and rollback ownership in ProjectLifecycleService; no second runtime or history authority was introduced.
 - No tests or CI were run, per implementation-first instruction.
+
+
+GridForge V2 — Candidate Control mapping ownership during project activation
+Date: 2026-12-14
+- Added an explicit optional project_id to Application.configure_control_signal_mapping() for lifecycle composition/rollback paths; ordinary callers retain active-context inference.
+- Candidate activation now installs the candidate ControlConfiguration before validating and binding its ControlSignalMapping, and explicitly binds mapping ownership to the candidate ProjectContext.project_id.
+- Activation rollback restores the prior ControlConfiguration first and explicitly restores mapping ownership to the captured prior ProjectContext identity (or no project).
+- The setter rejects an explicit mapping owner that differs from the installed ControlConfiguration project_id, preventing mappings from being tagged with the outgoing project's identity during candidate activation.
+- This corrects a lifecycle ordering defect where the lifecycle context remains the outgoing context until all activators succeed; without explicit candidate identity, a valid candidate mapping could be recorded under the previous project and fail subsequent Control execution provenance checks.
+- No tests or CI were run, per implementation-first instruction.
