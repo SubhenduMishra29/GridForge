@@ -20,7 +20,7 @@ from core.application.commands.control_commands import (
     RemoveLadderRung,
     SetLadderRungEnabled,
 )
-from ui.core.qt import QGraphicsView, QVBoxLayout, QWidget, Qt
+from ui.core.qt import QGraphicsView, QPlainTextEdit, QVBoxLayout, QWidget, Qt
 from ui.canvas.control_canvas import ControlCanvas
 from .control_tool_palette import ControlToolDescriptor, ControlToolRegistry
 from .control_inspector import ControlInspector
@@ -82,6 +82,11 @@ class ControlWorkspace(QWidget):
         self._canvas = ControlCanvas()
         self._inspector = ControlInspector(application=application)
         self._status = ControlStatusBar()
+        self._execution_report = QPlainTextEdit(self)
+        self._execution_report.setObjectName("ControlExecutionReport")
+        self._execution_report.setReadOnly(True)
+        self._execution_report.setPlaceholderText("Control execution results and diagnostics will appear here.")
+        self._execution_report.setMaximumHeight(190)
         self._toolbar = ControlToolbar(
             application=application,
             on_add_rung=self._add_rung,
@@ -124,6 +129,7 @@ class ControlWorkspace(QWidget):
         root.setSpacing(0)
         root.addWidget(self._toolbar, 0)
         root.addWidget(self._view, 1)
+        root.addWidget(self._execution_report, 0)
         root.addWidget(self._status, 0)
         # ControlEditor owns the visible ToolShelf; this workspace retains only
         # registry metadata and activation, not a second tool-presentation widget.
@@ -193,6 +199,7 @@ class ControlWorkspace(QWidget):
     def _reset_execution_presentation(self) -> None:
         """Discard the displayed runtime outcome when its project/program scope changes."""
         self._status.set_status("Control: Ready")
+        self._execution_report.clear()
 
     def _interaction_cancel(self) -> None:
         self._interaction.cancel()
@@ -387,7 +394,13 @@ class ControlWorkspace(QWidget):
             result = self._application.execute_control_cycle()
         except (RuntimeError, ValueError) as exc:
             self._status.set_status(f"Control cycle blocked: {exc}")
+            details = [f"Cycle could not complete: {type(exc).__name__}: {exc}"]
+            diagnostics = getattr(exc, "diagnostics", ())
+            for diagnostic in diagnostics or ():
+                details.append(f"  {diagnostic}")
+            self._execution_report.setPlainText("\\n".join(details))
             return
+
         execution = result.execution
         evaluation = result.evaluation
         self._status.set_status(
@@ -398,6 +411,54 @@ class ControlWorkspace(QWidget):
             f"{len(execution.invalid_decisions)} invalid, "
             f"{len(execution.blocked_decisions)} blocked."
         )
+        self._execution_report.setPlainText(self._format_execution_report(result))
+
+    @staticmethod
+    def _format_execution_report(result: Any) -> str:
+        """Render one immutable cycle result without retaining it as project data."""
+        evaluation = result.evaluation
+        execution = result.execution
+        lines = [f"Control execution report — simulation time {evaluation.simulation_time:g}"]
+        categories = (
+            ("Executed", execution.executed_decisions),
+            ("Failed", execution.failed_decisions),
+            ("Invalid", execution.invalid_decisions),
+            ("Blocked", execution.blocked_decisions),
+            ("Acknowledged", execution.acknowledged_decisions),
+            ("Mismatched feedback", execution.mismatched_decisions),
+        )
+        for title, decisions in categories:
+            lines.append(f"\\n{title} ({len(decisions)})")
+            if not decisions:
+                lines.append("  None")
+                continue
+            for decision in decisions:
+                action = getattr(decision.action_type, "value", decision.action_type)
+                lines.append(
+                    f"  {decision.control_id}: {action} "
+                    f"{decision.target_equipment_type} {decision.target_equipment_id}"
+                )
+                lines.append(f"    Reason: {decision.reason}")
+                if decision.triggered_by:
+                    lines.append(f"    Triggered by: {decision.triggered_by}")
+                if decision.diagnostic:
+                    lines.append(f"    Diagnostic: {decision.diagnostic}")
+
+        for title, diagnostics in (
+            ("Evaluation diagnostics", result.evaluation_diagnostics),
+            ("Execution diagnostics", result.execution_diagnostics),
+        ):
+            lines.append(f"\\n{title} ({len(diagnostics)})")
+            lines.extend(f"  {message}" for message in diagnostics)
+            if not diagnostics:
+                lines.append("  None")
+
+        failures = result.execution_failure_diagnostics
+        lines.append(f"\\nAttributed failure diagnostics ({len(failures)})")
+        lines.extend(f"  {control_id}: {message}" for control_id, message in failures)
+        if not failures:
+            lines.append("  None")
+        return "\\n".join(lines)
 
     def bind_instrumentation_navigator(self, navigator: Any | None) -> None:
         """Bind the composition-root-owned SLD cross-canvas navigation service."""
