@@ -17484,3 +17484,11 @@ SLD persistent-route projection refresh — 2026-12-14
 - Prevents nested mutable objects supplied by the persisted snapshot caller from remaining aliased to the live DraftNetwork state.
 - Aligns snapshot restoration with the deep-copy ownership already used by transaction rollback and serialization boundaries.
 - No tests, CI, workflows or GUI checks were run.
+
+
+### SLD incomplete graph snapshot rejection — 2026-12-14
+
+- DraftNetwork.from_dict() now requires persisted project_id metadata and explicit equipment and connections collections for schema-versioned snapshots.
+- Rejects truncated or incomplete schema-v2 snapshots instead of silently interpreting missing graph collections as an empty draft network.
+- Retains the existing project identity match, collection-shape, entry-shape and endpoint validation before graph reconstruction.
+- No tests, CI, workflows or GUI checks were run.
