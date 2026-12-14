@@ -17168,6 +17168,30 @@ SLD persistent-route projection refresh — 2026-12-14
 - Reconnect mode and the selected draft wire remain available for a corrected endpoint attempt; only the misleading preview for the rejected pointer/identity is removed. Successful reconnect behavior and canonical projection refresh remain unchanged.
 - Source commit: `0ffcbcc4f6088b3ad1d4c0007fe0c0efd172ac08` (`ui/tools/select_tool.py`).
 - Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+### Draft wire reconnect refresh-failure status preservation — 2026-12-14
+
+- Corrected the successful reconnect path so a failed SLD presentation refresh is not immediately overwritten by the generic “reconnected” success status.
+- The Application reconnect remains committed, the transient preview is cleared, and the final status now accurately distinguishes a successful projection refresh from a committed reconnect whose canvas refresh failed.
+- Source commit: `a7d3f5e1776f8d5362cb58620bcc532b832d9944` (`ui/tools/select_tool.py`).
+- Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+### Draft wire reconnect requires an available SLD refresh handler — 2026-12-14
+
+- Corrected reconnect completion so a missing SLD controller refresh method, or a refresh method that explicitly reports no active handler, is not treated as a successful canvas refresh.
+- The DraftNetwork reconnect remains committed; the transient preview is cleared; status explicitly reports that the canvas refresh could not be performed. Refresh exceptions remain separately surfaced.
+- Source commit: `ab0a74f42e1734d00ebd7dd54df0a904a00a640e` (`ui/tools/select_tool.py`).
+- Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+### Preserve the selected draft wire while reconnect endpoint choice is pending — 2026-12-14
+
+- Prevented pointer presses from falling through to ordinary SLD selection after reconnect mode is armed with no endpoint selected. This keeps the original draft-wire hit target stable while the user chooses source (S) or target (T), instead of silently clearing it and leaving reconnect mode armed against no target.
+- Pointer input now re-prompts for S/T; Escape remains the cancellation path. Once S/T is selected, pointer press continues to perform endpoint reconnect as before.
+- Source commit: `e0d73fd76e1b248b5f4df8f409869af9ae85e33a` (`ui/tools/select_tool.py`).
+- Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
 GridForge V2 — Integrated Engineering Workbench / Control slice
 Date: 2026-12-14
 Delivery: Madhuri fork branch integration/control-workbench-1696-current; contribution PR #1700 targeting SubhenduMishra29/GridForge PR #1696 head branch ui-rebuild/engineering-workbench-foundation.

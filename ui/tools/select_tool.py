@@ -110,6 +110,14 @@ class SelectTool(ToolBase):
         self._ensure_active()
         if getattr(self, "_reconnect_end", None) is not None:
             return self._commit_draft_wire_reconnect(event)
+        if getattr(self, "_reconnect_armed", False):
+            # Keep the selected draft wire stable while the user chooses which
+            # endpoint to replace. A pointer click here must not fall through
+            # into ordinary selection and discard the reconnect target.
+            self._report_reconnect_status(
+                "Reconnect mode: press S for the source end or T for the target end; Escape cancels."
+            )
+            return True
         self._pressed_hit = self._event_presentation_hit(event)
         self._pressed_mutation_blocked = self._locked_layer_for_hit(self._pressed_hit)
         self._lock_feedback_reported = False
@@ -635,15 +643,29 @@ class SelectTool(ToolBase):
         get_sld_controller = getattr(self.controller, "get_sld_controller", None)
         sld_controller = get_sld_controller() if callable(get_sld_controller) else None
         refresh_presentation = getattr(sld_controller, "refresh_presentation", None)
+        refresh_error = None
         if callable(refresh_presentation):
             try:
-                refresh_presentation()
+                refreshed = refresh_presentation()
+                if refreshed is False:
+                    refresh_error = RuntimeError(
+                        "The SLD controller has no active presentation refresh handler."
+                    )
             except Exception as exc:
-                self._report_reconnect_status(
-                    f"Reconnect committed, but the SLD canvas refresh failed: {exc}"
-                )
+                refresh_error = exc
+        else:
+            refresh_error = RuntimeError(
+                "The SLD controller does not expose presentation refresh."
+            )
         self._clear_draft_wire_reconnect_preview()
-        self._report_reconnect_status(f"Draft Simple Wire {connection_id} reconnected; the opposite endpoint and route were preserved.")
+        if refresh_error is not None:
+            self._report_reconnect_status(
+                f"Reconnect committed, but the SLD canvas refresh failed: {refresh_error}"
+            )
+        else:
+            self._report_reconnect_status(
+                f"Draft Simple Wire {connection_id} reconnected; the opposite endpoint and route were preserved."
+            )
         self._reconnect_armed = False
         self._reconnect_end = None
         self._selected_draft_wire_hit = None
