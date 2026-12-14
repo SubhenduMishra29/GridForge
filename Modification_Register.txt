@@ -18324,3 +18324,46 @@ Date: 2026-12-14
   event handling and the async single-flight release are preserved.
 - Source-only correction; no tests, imports, CI, workflows, Qt runtime or
   GUI checks were run.
+
+======================================================================
+GridForge V2 — Priority reconciliation against authoritative main and #1696
+Date: 2026-12-14
+Authoritative main SHA: 46c5917915b0abf9a179cbfcffca4ee8cb922022
+#1696 head at reconciliation: 3e098822b5106f7454134283af6f70ef7b70868e
+
+Reconciliation record:
+- #1696 is 753 commits ahead and 36 commits behind authoritative main from
+  merge base 76539da18a5ad4098e88ebd2893e50825fe2e279. The 36 upstream
+  commits are Studies-workbench presentation changes touching six files.
+- Prepared PR #1712 to reconcile the six current upstream UI files while
+  preserving SLD diagnostics and the shared Engineering Workbench composition.
+  PR #1712 is Ready for Review and GitHub reports mergeable; it is NOT merged.
+- PR #1709 now compares detached Control snapshots by stable serialized
+  value and passes optional Protection/Control snapshots to the saver by
+  explicit keyword. Corrected source was fetched back; PR remains Draft.
+- PR #1714 is the current-head successor to #1706 for fail-closed Ladder
+  move validation and original-position undo capture. Draft, not merged.
+- PR #1715 is the current-head successor to #1707 for Application-owned
+  Control aggregate validation inside the existing CommandManager transaction.
+  Draft, not merged.
+- PR #1716 selectively extracts Control domain-scoped selection, connection
+  Inspector identity and project-transition presentation reset from #1700.
+  The duplicate ControlToolbar was intentionally excluded; ControlEditor
+  retains ownership of the visible ToolShelf. Draft, not merged.
+- PR #1700 remains a broad divergent staging branch (190 ahead / 198 behind
+  #1696 at comparison) and is not integrated wholesale.
+- PR #1701 remains a provider/session foundation only. Application lifecycle
+  binding, session ownership/invalidation, solver-instance teardown,
+  MeasurementChannel authorization/verifier wiring and authorized result
+  publication remain outstanding. No operational simulation workflow is
+  claimed.
+- Previously merged corrections #1703, #1705 and #1708 remain present in
+  #1696. No destructive reset, force-push or branch replacement was used.
+
+Verification boundary:
+- Source changes were fetched back from their Madhuri branches and compared
+  with the recorded #1696 base. No tests, CI, workflows, imports, application
+  startup, Qt runtime or GUI checks were run, per instruction.
+- Draft/Ready PR state is not equivalent to integration. No PR is recorded
+  as merged unless authoritative GitHub confirms it.
+======================================================================
