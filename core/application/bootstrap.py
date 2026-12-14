@@ -1298,6 +1298,25 @@ def create_application(
         return persistence.load(path)
 
     def save_project(context, active_network, presentation, path, presentation_collection=None, protection_snapshot=None):
+        # Save only a Control aggregate and mapping that belong to the exact
+        # project being serialized. Lifecycle save is already serialized by
+        # Application's execution lock; these checks make persistence fail
+        # closed if a stale runtime binding ever reaches this boundary.
+        control_configuration = control_service.configuration
+        control_signal_mapping = application.control_signal_mapping
+        if control_configuration.project_id != context.project_id:
+            raise RuntimeError(
+                "Control configuration project_id does not match the project being saved."
+            )
+        if control_signal_mapping is not None:
+            if application._control_signal_mapping_project_id != context.project_id:
+                raise RuntimeError(
+                    "Control signal mapping belongs to a different project and cannot be saved."
+                )
+            application._validate_control_signal_mapping(
+                control_signal_mapping,
+                control_configuration,
+            )
         persistence.save(
             context,
             active_network,
@@ -1306,8 +1325,8 @@ def create_application(
             dynamic_models=dynamic_models.all(),
             protection_configuration=protection_snapshot,
             measurement_definitions=measurement_channel_service.serialize_definitions(),
-            control_configuration=control_service.configuration,
-            control_signal_mapping=application.control_signal_mapping,
+            control_configuration=control_configuration,
+            control_signal_mapping=control_signal_mapping,
             draft_network_collection=application.draft_network_collection,
             presentation_collection=presentation_collection,
             study_cases=application.study_cases,
