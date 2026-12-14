@@ -25,7 +25,7 @@ No row is accepted solely because a widget, panel, symbol or screen is visible.
 | SLD-05 | Resize and show/hide Tool Shelf, Explorer, Canvas and Inspector independently | SLDEditor four-region splitter | Deterministic splitter sizing regression CI-verified; interactive GUI unverified | Live pointer-drag, visibility combinations and canvas dominance across window sizes |
 | SLD-06 | Place equipment as an engineering draft | Tool/controller, DraftNetwork, Application command lifecycle | Code present — unverified | Drag/drop and click placement; verify draft identity and Core commit boundary |
 | SLD-07 | Rotate and scale symbols without moving electrical terminals incorrectly | SelectTool atomic group transforms, GraphicsView single-symbol rotation, SetSLDNodeTransformsCommand, terminal-anchor projection | Group rotation/scale and non-finite-input regressions CI-verified | Single-symbol GUI rotation, live terminal snapping, undo/redo and full visual acceptance |
-| SLD-08 | Connect using actual terminal/attachment identities | EndpointReference, topology commands, SLDController | Open | Terminal hit/snap tests for each supported equipment family |
+| SLD-08 | Connect using actual terminal/attachment identities | EndpointReference, topology commands, SLDController, WireTool exact-hit SnapSystem resolution | Fail-closed correction and identity regressions authored; CI pending | Execute terminal/attachment hit matrix, same-equipment rejection, B-B-B and live snapping for supported equipment families |
 | SLD-09 | Construct bus-breaker-bus and bus-bus arrangements | Electrical connection commands and topology validation | Open | GUI workflow plus Core topology assertions |
 | SLD-10 | Insert breaker/transformer/CT into first, middle and last route segments | ElectricalInsertionService, SLDService route split | Regression authored — unverified | Execute segment-boundary tests and inspect route geometry in GUI |
 | SLD-11 | Insert PT/CVT as shunt instrumentation | Insertion contracts and shunt command path | Code present — unverified | Verify primary shunt endpoints, secondary identity and retry/error feedback |
@@ -964,3 +964,11 @@ The corrected deterministic splitter sizing regression passed the CI relevant-re
 - Assertions cover stable node coordinates, immutable source presentation, persisted normalized rotation, and terminal-anchor coordinates derived from the persisted presentation transform.
 - This complements the already CI-verified group transform command tests and the renderer-independent terminal-anchor matrix tests.
 - The new GraphicsView regression is committed but awaiting its current-head CI result. Do not mark single-symbol rotation integration verified until that run completes. Actual key/toolbar GUI input, live snapping, undo/redo and visual acceptance remain open.
+
+
+### SLD-08 WireTool terminal-hit fail-closed correction — 2026-12-14
+
+- Corrected `WireTool._snap`: once the pointer adapter reports an explicit `CanvasHitKind.TERMINAL`, only the canonical equipment-terminal, draft-equipment-terminal and draft-Bus-attachment resolvers are accepted. Terminal-block, terminal-point and unknown terminal kinds now return no snap rather than falling through to nearest-object snapping.
+- This prevents a click on a non-electrical instrumentation terminal from silently acquiring a nearby breaker terminal or Bus attachment by proximity.
+- Added regression cases for terminal-block, terminal-point and unsupported terminal hits; they assert generic nearest snapping is never invoked. Added a positive equipment-terminal case asserting exact equipment/role/terminal identity and tolerance are passed to the exact resolver.
+- Code and tests are committed. CI is pending; no end-to-end Bus-Breaker-Bus or live GUI connection workflow is claimed.
