@@ -97,8 +97,9 @@ def test_cross_rung_move_preserves_component_and_signal_connection_identity():
         target_component="coil-1", target_input="IN",
     )
 
+    move_tx = Transaction()
     result = service.move_element(
-        tx, component_id="contact-1", rung_id="r2", position=0,
+        move_tx, component_id="contact-1", rung_id="r2", position=0,
     )
     snapshot = service.read()
 
@@ -109,6 +110,18 @@ def test_cross_rung_move_preserves_component_and_signal_connection_identity():
     assert tuple(
         (item.source_component, item.source_output, item.target_component, item.target_input)
         for item in snapshot.connections
+    ) == (("contact-1", "OUT", "coil-1", "IN"),)
+
+    move_tx.rollback()
+    restored = service.read()
+    restored_component = next(
+        item for item in restored.components if item.component_id == "contact-1"
+    )
+    assert restored_component.rung_id == "r1"
+    assert restored_component.position == 0
+    assert tuple(
+        (item.source_component, item.source_output, item.target_component, item.target_input)
+        for item in restored.connections
     ) == (("contact-1", "OUT", "coil-1", "IN"),)
 
 
