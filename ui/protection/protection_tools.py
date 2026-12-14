@@ -68,7 +68,7 @@ class ProtectionInteractionController:
             self._selection_manager.select_single(node.object_id, domain="protection.object")
             return None
         if self._active_tool == "inspect":
-            self._selection_manager.select_single(node.object_id)
+            self._selection_manager.select_single(node.object_id, domain="protection.object")
             return None
         if self._active_tool == "fit":
             return "fit"
