@@ -15,8 +15,15 @@ from __future__ import annotations
 from typing import Any
 from uuid import UUID
 
+from ui.panels.transient_result_view import TransientResultViewWidget
+from core.application.read_models import TransientResultPresentationReadModel
+
 from ui.core.qt import (
     QLabel,
+    QChart,
+    QChartView,
+    QLineSeries,
+    QValueAxis,
     QComboBox,
     QListWidget,
     QPushButton,
@@ -102,6 +109,7 @@ class ReportsWorkspaceView(QWidget):
 
         self._application = application
         self._study_result_detail_lines = study_result_detail_lines
+        self._transient_result_provider: Any | None = None
         self._results_by_id: dict[Any, Any] = {}
 
         self._results_list = QListWidget(self)
@@ -160,6 +168,10 @@ class ReportsWorkspaceView(QWidget):
         result_filter_row.addWidget(self._result_freshness_filter)
         results_layout.addLayout(result_filter_row)
         results_layout.addWidget(results_splitter)
+        self._power_flow_chart = QChartView(results_page)
+        self._power_flow_chart.setMinimumHeight(240)
+        results_layout.addWidget(self._power_flow_chart)
+        self._power_flow_chart.setVisible(False)
 
         self._transient_runs_list = QListWidget(self)
         self._transient_runs_list.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
@@ -170,6 +182,9 @@ class ReportsWorkspaceView(QWidget):
             transient_page,
         ))
         transient_layout.addWidget(self._transient_runs_list)
+        self._transient_result_view = TransientResultViewWidget(transient_page)
+        transient_layout.addWidget(self._transient_result_view)
+        self._transient_result_view.setVisible(False)
 
         self._archive_records_by_id: dict[UUID, Any] = {}
         self._archive_case_filter = QComboBox(self)
@@ -468,6 +483,100 @@ class ReportsWorkspaceView(QWidget):
                     )
             self._short_circuit_contributions.resizeColumnsToContents()
 
+
+    def bind_transient_result_provider(self, provider: Any) -> None:
+        """Bind the Study Cases projection's immutable transient result read model."""
+        if not callable(provider):
+            raise TypeError("Transient result provider must be callable.")
+        self._transient_result_provider = provider
+
+    def plot_selected_result(self) -> bool:
+        """Plot supported immutable Study result read models without recalculating data."""
+        item = self._results_list.currentItem()
+        study_id = item.data(Qt.ItemDataRole.UserRole) if item is not None else None
+        result = self._results_by_id.get(study_id)
+        if result is None:
+            self._result_details.clear()
+            self._result_details.addItem("Select a published Study Result before plotting.")
+            self._tabs.setCurrentIndex(0)
+            return False
+
+        study_type = str(getattr(result, "study_type", "")).strip().lower()
+        if study_type == "transient_stability":
+            provider = self._transient_result_provider
+            model = provider() if callable(provider) else None
+            if not isinstance(model, TransientResultPresentationReadModel):
+                self._result_details.clear()
+                self._result_details.addItem(
+                    "Transient plot unavailable: the Study Cases projection has no immutable "
+                    "TransientResultPresentationReadModel for the selected live execution."
+                )
+                self._tabs.setCurrentIndex(0)
+                return False
+            if str(model.study_id) != str(study_id):
+                self._result_details.clear()
+                self._result_details.addItem(
+                    "Transient plot unavailable: the currently projected time-series belongs "
+                    "to a different Study Case. Select that Study Case and refresh its result."
+                )
+                self._tabs.setCurrentIndex(0)
+                return False
+            self._transient_result_view.set_result(model)
+            self._transient_result_view.setVisible(True)
+            self._tabs.setCurrentIndex(1)
+            return True
+
+        if study_type != "power_flow":
+            self._result_details.clear()
+            self._result_details.addItem(
+                f"Plot adapter is not available for {study_type or 'unknown'} results. "
+                "No synthetic series has been generated."
+            )
+            self._tabs.setCurrentIndex(0)
+            return False
+
+        value = getattr(result, "value", None)
+        buses = tuple(getattr(value, "buses", ()) or ())
+        points = []
+        for bus in buses:
+            bus_id = getattr(bus, "bus_id", None)
+            voltage = getattr(bus, "voltage_pu", None)
+            if bus_id is None or not isinstance(voltage, (int, float)):
+                continue
+            points.append((str(bus_id), float(voltage)))
+        if not points:
+            self._result_details.clear()
+            self._result_details.addItem(
+                "Power Flow plot unavailable: this result contains no finite bus-voltage samples."
+            )
+            self._tabs.setCurrentIndex(0)
+            return False
+
+        chart = QChart()
+        series = QLineSeries()
+        series.setName("Bus voltage")
+        for index, (_bus_id, voltage) in enumerate(points):
+            series.append(float(index + 1), voltage)
+        chart.addSeries(series)
+        x_axis = QValueAxis(chart)
+        x_axis.setTitleText("Bus order (see Power Flow table)")
+        x_axis.setRange(1.0, float(max(2, len(points))))
+        y_axis = QValueAxis(chart)
+        y_axis.setTitleText("Voltage (p.u.)")
+        low = min(value for _bus_id, value in points)
+        high = max(value for _bus_id, value in points)
+        padding = max((high - low) * 0.05, abs(high) * 0.005, 1e-6)
+        y_axis.setRange(low - padding, high + padding)
+        chart.addAxis(x_axis, Qt.AlignmentFlag.AlignBottom)
+        chart.addAxis(y_axis, Qt.AlignmentFlag.AlignLeft)
+        series.attachAxis(x_axis)
+        series.attachAxis(y_axis)
+        chart.setTitle("Power Flow — Bus Voltage Profile")
+        chart.legend().hide()
+        self._power_flow_chart.setChart(chart)
+        self._power_flow_chart.setVisible(True)
+        self._tabs.setCurrentIndex(0)
+        return True
 
     def inspect_selected_result(self) -> bool:
         """Focus the selected Application-published result and refresh its detail projection."""
