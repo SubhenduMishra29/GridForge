@@ -848,7 +848,7 @@ These changes do not establish complete SLD acceptance. Terminal-aware placement
 - Local checkout attempt: `git clone --filter=blob:none --no-checkout https://github.com/SubhenduMishra29/GridForge.git /tmp/GridForge` — **not completed**; environment DNS failed with `Could not resolve host: github.com`. Consequently no local pytest, import, compile, Qt runtime or GUI command was executed in this session.
 - Tool Shelf token-search and routing regressions were added to the branch, but are **authored, not executed**.
 - The workflow delta was restored from `main`; no CI workflow was added or modified by this correction.
-- GitHub Actions observed on the preceding PR head included the startup verification and solver/provider contract workflows in progress; those results are not evidence for the subsequent source commits. Query the current head's runs before reporting CI status.
+- Current-head check-runs for `b2b947299fb9d46b79d89da9dd0de5bd927c2e93`: `startup`, `draft-commit-boundary` and `solver-provider-contract` are all **in progress** with no conclusion yet. No current-head CI result is marked passed or failed.
 - Interactive Qt acceptance: **not performed**.
 - Visual comparison against the 57-image reference pack: **not performed in this session**.
 - Save/reopen and project-switch identity acceptance: **not performed**.
