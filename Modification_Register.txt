@@ -17858,3 +17858,21 @@ Correction:
 Verification:
 - Source and register fetch-back only. Tests, CI, workflows and live Qt GUI
   acceptance were not run, as deferred by instruction.
+
+
+======================================================================
+GridForge V2 — SLD Inspector normalized update identity reconciliation
+Date: 2026-12-14
+
+Correction:
+- Removed the obsolete second ElementUpdated identity comparison from
+  SelectionProjectionCoordinator. The earlier event gate already compares
+  canonical string identities; the later raw-type comparison could reject an
+  update that had passed that gate when a selection adapter supplied a
+  UUID-like value.
+- Removed the unreachable duplicate removal-selection branch. Removal events
+  are fully handled and returned from by the preceding removal gate.
+
+Verification:
+- Source and register fetch-back only. Tests, CI, workflows and live Qt GUI
+  acceptance were not run, as deferred by instruction.
