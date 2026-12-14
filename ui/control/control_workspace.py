@@ -176,6 +176,7 @@ class ControlWorkspace(QWidget):
 
     def refresh(self) -> None:
         self._coordinator.refresh_current()
+        self._refresh_project_state()
 
     def _refresh_project_state(self) -> None:
         """Mirror the canonical Application dirty state after every project event."""
@@ -202,6 +203,7 @@ class ControlWorkspace(QWidget):
                 str(getattr(result, "message", None) or "Control command failed.")
             )
         self._toolbar.refresh_history_state()
+        self._refresh_project_state()
 
     def _undo_project(self) -> None:
         """Undo the latest project-scoped command through Application history."""
@@ -223,6 +225,7 @@ class ControlWorkspace(QWidget):
                 self._coordinator.refresh_current()
             finally:
                 self._toolbar.refresh_history_state()
+                self._refresh_project_state()
 
     def _redo_project(self) -> None:
         """Redo the latest project-scoped command through Application history."""
@@ -243,6 +246,7 @@ class ControlWorkspace(QWidget):
                 self._coordinator.refresh_current()
             finally:
                 self._toolbar.refresh_history_state()
+                self._refresh_project_state()
 
     def _add_rung(self) -> None:
         try:
