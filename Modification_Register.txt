@@ -18971,3 +18971,33 @@ Verification boundary:
 - Source edits only; no tests, CI/workflows, imports, startup, Qt runtime or
   GUI interaction were run. GUI acceptance remains pending.
 ======================================================================
+
+
+
+======================================================================
+GridForge V2 — SLD draft terminal and Bus attachment selection promotion
+Date: 2026-12-14
+Branch: fix/sld-draft-terminal-selection-promotion-1696
+
+Correction:
+- SelectionProjectionCoordinator now reconciles terminal-domain selections
+  before its early terminal Inspector projection on Draft-to-Core commit,
+  undo, and redo.
+- Draft terminal selections are remapped to the committed Core equipment ID
+  while preserving terminal role.
+- Draft Bus attachment selections are remapped to the committed Core Bus ID
+  while preserving the canonical attachment-N identity. The resulting
+  two-part identity uses the existing Application-backed Bus terminal
+  inventory projection.
+- Undo restores the draft selection marker based on the committed equipment
+  type (DRAFT_TERMINAL versus DRAFT_BUS_ATTACHMENT) and only when the restored
+  DraftNetwork still contains that draft equipment identity.
+- The canonical SelectionManager and Application read models remain the
+  selection and engineering-data authorities; no Core mutation or duplicate
+  identity registry is introduced.
+
+Verification:
+- Source and Modification_Register fetched back from the contribution branch;
+  the transition mapping and register entry were confirmed.
+- No tests, imports, CI, runtime, or GUI checks run, per implementation-only
+  instruction. Acceptance remains pending.
