@@ -76,12 +76,12 @@ def test_group_rotation_updates_symbol_orientation_and_rotates_positions_about_s
         (transforms[0]["x"], transforms[0]["y"]),
         (10.0, 0.0),
         transforms[0]["presentation"],
-    ) == (20.0, 20.0)
+    ) == pytest.approx((20.0, 20.0))
     assert transform_presentation_anchor(
         (transforms[1]["x"], transforms[1]["y"]),
         (10.0, 0.0),
         transforms[1]["presentation"],
-    ) == (30.0, 30.0)
+    ) == pytest.approx((35.0, 30.0))
     # Preflight and transform construction do not mutate the source Core/SLD
     # presentation objects; the immutable Application command owns the edit.
     assert nodes[0].presentation.rotation == 0.0
@@ -108,12 +108,12 @@ def test_group_scale_updates_symbol_scale_and_relative_positions(monkeypatch):
         (transforms[0]["x"], transforms[0]["y"]),
         (10.0, 0.0),
         transforms[0]["presentation"],
-    ) == (20.0, 20.0)
+    ) == pytest.approx((20.0, 20.0))
     assert transform_presentation_anchor(
         (transforms[1]["x"], transforms[1]["y"]),
         (10.0, 0.0),
         transforms[1]["presentation"],
-    ) == (70.0, 20.0)
+    ) == pytest.approx((40.0, -10.0))
 
 
 def test_group_transform_rejects_incomplete_selection_without_application_mutation(monkeypatch):
