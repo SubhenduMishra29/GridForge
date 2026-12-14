@@ -111,10 +111,19 @@ class ViewManager:
         if self._active_view_id == view_id:
             self._active_view_id = None
 
-            if self._views:
-                self._active_view_id = next(
-                    iter(self._views)
-                )
+            # A replacement active view must belong to the same document.
+            # Selecting the first global registry entry can expose a view
+            # from an inactive document after a tab/view close.
+            replacement = next(
+                (
+                    candidate
+                    for candidate in self._views.values()
+                    if candidate.document_id == view.document_id
+                ),
+                None,
+            )
+            if replacement is not None:
+                self._active_view_id = replacement.view_id
 
         return view
 
