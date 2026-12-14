@@ -18164,3 +18164,26 @@ Addendum — SLD properties projection isolation:
 - Control project-presentation reset now clears only control.component and
   control.connection, preserving the other discipline domains until their
   own project-lifecycle handlers reset them.
+
+
+======================================================================
+GridForge V2 — Project activation ordering for Control measurement bindings
+Date: 2026-12-14
+Branch: integration/control-workbench-1696-current
+
+Correction:
+- Reordered Application project-state activation so the incoming project's
+  MeasurementChannel service is activated before Control configuration and
+  signal mappings are validated and bound.
+- This prevents measurement-domain Control bindings from being resolved
+  against the outgoing project's MeasurementChannel authority during a
+  project switch or reopen.
+- Preserved the existing transactional composition: activation runs in the
+  new dependency order and ProjectLifecycleService compensates in reverse
+  order if a later activator fails.
+- No Core, UI, project schema, solver, or standards behavior was changed.
+
+Verification:
+- Source change committed and fetch-back verification pending.
+- No tests, imports, CI, runtime, or GUI checks run, per implementation-only
+  instruction. Acceptance remains pending.
