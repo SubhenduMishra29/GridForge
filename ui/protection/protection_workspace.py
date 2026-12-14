@@ -1033,6 +1033,19 @@ class ProtectionInspector(QGroupBox):
             )
             relay_rows = tuple(sorted(relay_rows, key=lambda record: int(record.sequence)))
             lines.append("RELAY-WIDE EXECUTION AUDIT · DURABLE APPEND ORDER")
+            cycle_rows = tuple(
+                record for record in audit_records
+                if str(getattr(record, "record_type", "")) in {"CYCLE_STARTED", "CYCLE_COMPLETED"}
+            )
+            for record in sorted(cycle_rows, key=lambda item: int(item.sequence)):
+                payload = record.payload or {}
+                metadata = payload.get("metadata") or {}
+                lines.append(
+                    f"  #{record.sequence} {record.record_type} · {record.status or 'n/a'} "
+                    f"· recorded {record.recorded_at} · cycle {record.cycle_id}"
+                )
+                if metadata:
+                    lines.append("    Cycle metadata: " + str(dict(metadata))[:350])
             if relay_rows:
                 for record in relay_rows[-40:]:
                     identity = (
