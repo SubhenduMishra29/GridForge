@@ -12,6 +12,7 @@ topology, study, or SLD authority.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 from uuid import UUID
 
@@ -541,7 +542,12 @@ class ReportsWorkspaceView(QWidget):
         for bus in buses:
             bus_id = getattr(bus, "bus_id", None)
             voltage = getattr(bus, "voltage_pu", None)
-            if bus_id is None or not isinstance(voltage, (int, float)):
+            if (
+                bus_id is None
+                or isinstance(voltage, bool)
+                or not isinstance(voltage, (int, float))
+                or not math.isfinite(float(voltage))
+            ):
                 continue
             points.append((str(bus_id), float(voltage)))
         if not points:
