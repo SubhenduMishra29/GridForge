@@ -1114,3 +1114,8 @@ The terminal Inspector Reconnect action now selects/focuses the identified draft
 ## SLD-17 — reconnect endpoint preview states — 2026-12-14
 
 The SelectTool reconnect interaction now uses PreviewLayer.show_connection_preview when available. Choosing S or T marks the original endpoint being replaced; pointer movement renders a dashed candidate route with distinct valid-target, no-target, ambiguous-terminal, and invalid-target markers/tooltips. The preview remains presentation-only and is cleared by the existing reconnect lifecycle; no Core topology is changed before the Application reconnect command commits. The older polyline preview adapter remains a compatibility fallback.
+
+
+## SLD-17 — reconnect session invalidation on stale context — 2026-12-14
+
+SelectTool now revalidates the selected DraftNetwork connection identity, project ID, activation generation and active SLD document ID before reconnect pointer movement, endpoint choice and pointer commit. If any component changes or the connection disappears, it clears only its owned transient preview and reconnect state, reports cancellation and requires selecting the current wire again. This prevents a stale endpoint preview or reconnect target from surviving a project/document transition into a later pointer gesture; no Core topology is changed by invalidation.
