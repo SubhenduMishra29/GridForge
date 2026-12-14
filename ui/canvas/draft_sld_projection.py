@@ -147,12 +147,34 @@ class DraftSLDProjection:
         if data is None:
             snapshot = DraftSLDCanvasSnapshot(nodes=(), connections=())
         else:
+            if not isinstance(data, Mapping):
+                raise TypeError(
+                    f"Application DraftNetwork for document {target_id!r} must be a mapping."
+                )
+            equipment_data = data.get("equipment")
+            connections_data = data.get("connections")
+            if not isinstance(equipment_data, (tuple, list)):
+                raise TypeError(
+                    f"DraftNetwork equipment for document {target_id!r} must be a sequence."
+                )
+            if not isinstance(connections_data, (tuple, list)):
+                raise TypeError(
+                    f"DraftNetwork connections for document {target_id!r} must be a sequence."
+                )
+            if any(not isinstance(item, Mapping) for item in equipment_data):
+                raise TypeError(
+                    f"DraftNetwork equipment entries for document {target_id!r} must be mappings."
+                )
+            if any(not isinstance(item, Mapping) for item in connections_data):
+                raise TypeError(
+                    f"DraftNetwork connection entries for document {target_id!r} must be mappings."
+                )
             equipment = tuple(sorted(
-                tuple(data.get("equipment", ())),
+                equipment_data,
                 key=lambda item: str(item.get("draft_id", "")),
             ))
             connections = tuple(sorted(
-                tuple(data.get("connections", ())),
+                connections_data,
                 key=lambda item: str(item.get("connection_id", "")),
             ))
 
