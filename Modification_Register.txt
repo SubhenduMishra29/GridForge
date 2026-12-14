@@ -17992,3 +17992,21 @@ Date: 2026-12-14
 - Source commit: 9891aaecc5dfdb9a483066ef02cf9f890b4192e5.
 - No tests, imports, CI, workflows, Qt runtime or GUI checks were run, as
   directed. This is a source-level correction, not an acceptance claim.
+
+
+
+### SLD snap candidate terminal ownership validation
+Date: 2026-12-14
+
+- SnapSystem now resolves every committed EquipmentItem terminal candidate
+  against the registered item's EquipmentBase. The candidate must match
+  exactly one owned terminal by equipment identity and terminal role; when
+  the presentation terminal_id is supplied, it must match that same terminal.
+- Malformed, stale, duplicate, or cross-equipment terminal candidates are
+  rejected during snap normalization instead of entering the spatial
+  candidate pipeline and failing later during endpoint adaptation.
+- Core endpoint identity remains equipment_id plus terminal_role. The
+  presentation terminal_id is only an additional consistency check.
+- Source commit: 5e7649f4ff962bfd9513a53246f279f7a6caa2bc.
+- No tests, imports, CI, workflows, Qt runtime or GUI checks were run, as
+  directed. This is a source-level correction, not an acceptance claim.
