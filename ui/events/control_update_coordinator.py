@@ -118,7 +118,7 @@ class ControlUpdateCoordinator:
         # the event boundary, before attempting to read the replacement model:
         # projects without an available Control projection must not retain
         # diagnostics from the previous project.
-        if isinstance(event, (ProjectLoaded, ProjectClosed, ControlProgramChanged)):
+        if isinstance(event, (ProjectLoaded, ProjectClosed, ControlProgramChanged, ControlExecutionStarted)):
             self._runtime_reset()
         if not isinstance(event, _CONTROL_EVENTS):
             return
