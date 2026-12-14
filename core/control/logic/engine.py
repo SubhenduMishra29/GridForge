@@ -1266,34 +1266,34 @@ class LogicEngine:
     def reset(
         self,
     ) -> None:
-        """Reset every registered component to its initial logic state."""
+        """Atomically restore initial component state and restart the logic clock.
 
+        Prepare and validate every component's initial state before replacing
+        any live state. A failed component reset therefore leaves the current
+        state, signals, and evaluation-time boundary unchanged.
+        """
+
+        candidate_states: dict[str, dict[str, Any]] = {}
         for record in self.records():
             component = record.component
             component_id = record.component_id
 
             try:
                 state = component.reset()
-                normalized = (
-                    component.validate_state(
-                        state
-                    )
-                )
+                normalized = component.validate_state(state)
             except Exception as exc:
                 raise LogicStateUpdateError(
-                    f"Failed to reset "
-                    f"'{component_id}'."
+                    f"Failed to reset '{component_id}'."
                 ) from exc
 
-            self._states[
-                component_id
-            ] = dict(
-                normalized
-            )
+            candidate_states[component_id] = dict(normalized)
 
-            self._signals[
-                component_id
-            ] = {}
+        self._states = candidate_states
+        self._signals = {component_id: {} for component_id in candidate_states}
+        # Reset is a new simulation epoch. The next evaluation may begin at
+        # time zero (or any other finite time) rather than inheriting the
+        # previous run's monotonic-time constraint.
+        self._last_evaluation_time = None
 
     # ========================================================================
     # EVALUATION
