@@ -17594,3 +17594,12 @@ SLD persistent-route projection refresh — 2026-12-14
 - If a document snapshot is malformed or its read fails, the previously active document identity and canvas projection remain unchanged; successfully built snapshots are still cached and activated together.
 - Source commit: 47b0a90b2ee7c7701f5b26a5ab7f3b145d277530 (ui/canvas/draft_sld_projection.py).
 - No tests, CI, workflows, Qt runtime or GUI checks were run, per the current instruction to defer testing.
+
+
+### Delayed SLD draft events cannot republish an inactive document — 2026-12-14
+
+- DraftSLDProjection.project() now publishes a rebuilt snapshot to the active canvas only when its document ID matches the Application's current presentation document ID.
+- A delayed DraftChanged event for a formerly active document may refresh that document's isolated cache, but the stale projection cannot become visible merely because the projection object still remembers its former active-document ID.
+- Keeps Application presentation state authoritative during document switches and prevents event delivery order from reverting the canvas to an inactive document.
+- Source commit: b393b91f9c21e06de160fa5c28448f38ec399ded (ui/canvas/draft_sld_projection.py).
+- No tests, CI, workflows, Qt runtime or GUI checks were run, per the current instruction to defer testing.
