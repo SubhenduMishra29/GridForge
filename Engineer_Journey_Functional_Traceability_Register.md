@@ -818,3 +818,4 @@ These changes do not establish complete SLD acceptance. Terminal-aware placement
 - Code present — unverified: overlapping terminal-hit resolution now distinguishes terminal_id and draft equipment type as part of the canonical hit identity. Conflicting endpoint identities remain separate candidates and are rejected as ambiguous rather than being collapsed by equipment/role alone.
 - Duplicate visual projections of the same complete endpoint identity still collapse to one hit.
 - SLD-08 remains Open pending the full supported-equipment terminal hit/snap matrix, topology command integration and interactive GUI acceptance. No tests, CI, Qt runtime or GUI verification were run.
+- Follow-up implementation: the ambiguity result factory uses the same complete endpoint identity tuple as hit collection, so distinct terminal IDs/draft equipment families cannot be collapsed after ambiguity is detected. Static fetch-back only; no tests or GUI verification.
