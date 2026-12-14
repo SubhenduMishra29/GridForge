@@ -6621,6 +6621,70 @@ class Application:
 
     def read_protection(self) -> ProtectionReadModel:
         self._require_protection_read_service(); return self._protection_read_service.protection()  # type: ignore[union-attr]
+    def read_protection_dependency_registry(self):
+        """Return a coherent Application-owned dependency-integrity snapshot.
+
+        This is configuration/topology dependency readiness only. It does not
+        inspect live sample quality, impose freshness limits, or assert that a
+        Protection trip is operationally dispatchable.
+        """
+        from .protection_dependency import build_protection_dependency_registry
+
+        with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            if not lifecycle.has_project or lifecycle.state != "ACTIVE":
+                raise RuntimeError(
+                    "Protection dependency reads require an active project."
+                )
+            context = lifecycle.context
+            if context is None:
+                raise RuntimeError(
+                    "Protection dependency reads require an active project context."
+                )
+            service = getattr(self, "protection_configuration_service", None)
+            configuration = (
+                getattr(service, "configuration", None)
+                if service is not None else None
+            )
+            runtime = getattr(self, "protection_runtime", None)
+            if configuration is None or runtime is None:
+                raise RuntimeError(
+                    "Active Protection configuration/runtime is unavailable."
+                )
+            generation = int(lifecycle.activation_generation)
+            if (
+                configuration.project_id != str(context.project_id)
+                or runtime.configuration is not configuration
+                or runtime.network is not lifecycle.network
+                or runtime.project_id != str(context.project_id)
+                or runtime.activation_generation != generation
+            ):
+                raise RuntimeError(
+                    "Protection configuration/runtime does not belong to the active project generation."
+                )
+            channels = runtime.channels
+            registry = build_protection_dependency_registry(
+                lifecycle.network,
+                configuration,
+                channels,
+                activation_generation=generation,
+                runtime=runtime,
+                runtime_channels=channels,
+            )
+            current_context = lifecycle.context
+            if (
+                not lifecycle.has_project
+                or lifecycle.state != "ACTIVE"
+                or current_context is None
+                or str(current_context.project_id) != str(context.project_id)
+                or int(lifecycle.activation_generation) != generation
+                or getattr(self, "protection_runtime", None) is not runtime
+            ):
+                raise RuntimeError(
+                    "Protection project activation changed while dependency evidence was being captured."
+                )
+            return registry
+
     def read_protection_configuration(self) -> tuple[Any, ...]:
         """Return the immutable project-scoped domain configuration for compatibility."""
         service = getattr(self, "protection_configuration_service", None)
