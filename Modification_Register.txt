@@ -17651,3 +17651,11 @@ GridForge V2 — Control configuration schema construction guard
 Date: 2026-12-14
 - Applied the same schema_version 1 fail-closed contract to direct ControlConfiguration construction, not only deserialization. In-memory objects can no longer be created with an unsupported version and subsequently serialized into a project file that the application cannot safely interpret.
 - This complements the from_dict mapping/type/version checks recorded above. No tests or CI were run.
+
+
+GridForge V2 — Control command aggregate-integrity boundary
+Date: 2026-12-14
+- Wrapped all 19 registered Control command handlers with one post-mutation integrity boundary. Each command now validates the complete active ControlConfiguration and revalidates the active engineering signal mapping before the shared CommandManager transaction can commit.
+- Removed the three operation-specific mapping-validation calls from component removal, component reconfiguration and action-binding removal; the centralized boundary now covers those cases plus rung, connection, dependency, interlock, dynamic-association and signal-mapping operations.
+- Validation failure propagates through the existing CommandManager transaction so registered inverses restore the mutation; no secondary history or rollback mechanism was introduced.
+- No tests or CI were run, per implementation-first instruction.
