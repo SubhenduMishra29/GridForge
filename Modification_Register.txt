@@ -17261,3 +17261,12 @@ SLD persistent-route projection refresh — 2026-12-14
 - Both reconnect arming (R) and endpoint commit now use the same fail-closed lookup. Rejected snapshots leave reconnect unarmed or uncommitted; no DraftNetwork mutation is dispatched.
 - Source commit: 9e87dfe0c824edd8c203ec07ca116e6c5b43ce76 (ui/tools/select_tool.py).
 - Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+### Draft wire preflight rejects occupied persistent Core terminals — 2026-12-14
+
+- Extended DraftNetwork Core-terminal validation to query the active Network ConnectivityStore after validating the exact Core terminal identity.
+- A draft Simple Wire can no longer be authored or reconnected onto a Core terminal that already participates in a persistent Simple Wire. This applies to both endpoints and is evaluated during candidate preflight, before DraftNetwork mutation or transaction registration.
+- Bus attachments and Junctions retain their shared-incidence behavior; the occupancy rule is restricted to equipment terminals. If the supplied Core Network cannot expose terminal-incidence lookup, validation fails closed rather than accepting an unverifiable endpoint.
+- Source commit: f766d6c2c7b41d822b23b326d2775579783d97df (core/application/draft/network.py).
+- Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
