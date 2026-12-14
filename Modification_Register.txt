@@ -18235,3 +18235,30 @@ Verification:
   confirmed.
 - No tests, imports, CI, runtime, or GUI checks run, per implementation-only
   instruction. Acceptance remains pending.
+
+
+======================================================================
+GridForge V2 — Application-owned project-scoped Control runtime reset
+Date: 2026-12-14
+Branch: integration/control-workbench-1696-current
+
+Correction:
+- Added ControlEngine.reset() as the Control runtime facade for restoring
+  the canonical LogicEngine's registered component initial states.
+- Added Application.reset_control_runtime() as the sole project-scoped reset
+  boundary. It serializes reset with project transitions and Control cycles
+  using the existing re-entrant Application execution lock.
+- The Application validates active project state, configured Control service,
+  project identity, canonical LadderProgram.engine identity, and activation
+  generation before reset. The existing stale-generation guard is retained.
+- A successful reset publishes ControlStateChanged with project/generation
+  scope, state="reset", and no asserted simulation timestamp.
+- No independent clock, duplicate runtime, UI mutation path, or project
+  persistence schema was introduced.
+
+Verification:
+- ControlEngine, Application, and this register entry fetched back from the
+  implementation branch; reset delegation, lock scope, active-project and
+  generation checks, and scoped event publication confirmed.
+- No tests, imports, CI, runtime, or GUI checks run, per implementation-only
+  instruction. Acceptance remains pending.
