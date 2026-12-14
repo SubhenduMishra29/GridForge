@@ -356,6 +356,13 @@ class DraftSLDProjection:
         if not isinstance(document_id, str) or not document_id.strip():
             raise ValueError("A persistent document_id is required.")
         key = document_id.strip()
+        presentation = getattr(self._application, "presentation", None)
+        active_id = getattr(presentation, "document_id", None) if presentation is not None else None
+        if not isinstance(active_id, str) or not active_id.strip() or active_id.strip() != key:
+            raise ValueError(
+                "Cannot activate a DraftNetwork projection for a document that is not "
+                "the Application's active SLD document."
+            )
         # Explicit activation is the only operation that can revive a retired
         # identity after the owning project has confirmed it is live.
         self._retired_document_ids.discard(key)
