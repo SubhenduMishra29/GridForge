@@ -20,7 +20,17 @@ class ProtectionDiagnosticsPanel(QGroupBox):
         self._summary.setWordWrap(True)
         layout = QVBoxLayout(self)
         layout.addWidget(self._summary)
+        self._selection_manager.selection_changed.connect(self._on_selection_changed)
         self.refresh()
+
+    def _on_selection_changed(self, _selected: Any) -> None:
+        self.refresh()
+
+    def dispose(self) -> None:
+        try:
+            self._selection_manager.selection_changed.disconnect(self._on_selection_changed)
+        except (RuntimeError, TypeError):
+            pass
 
     def refresh(self) -> None:
         try:
@@ -32,7 +42,8 @@ class ProtectionDiagnosticsPanel(QGroupBox):
 
             protection = self._application.read_protection()
             configurations = self._application.read_protection_function_configurations()
-            configured_relay_ids = {str(item.relay_id) for item in configurations}
+            relay_ids = {str(relay.object_id) for relay in protection.relays}
+            configured_relay_ids = {str(item.relay_id) for item in configurations} & relay_ids
             unconfigured = [
                 str(getattr(relay, "name", relay.object_id))
                 for relay in protection.relays
@@ -122,7 +133,8 @@ class ProtectionStatusPanel(QGroupBox):
 
             protection = self._application.read_protection()
             configurations = self._application.read_protection_function_configurations()
-            configured = {str(item.relay_id) for item in configurations}
+            relay_ids = {str(relay.object_id) for relay in protection.relays}
+            configured = {str(item.relay_id) for item in configurations} & relay_ids
             trip_requests = 0
             invalid_decisions = 0
             blocked_decisions = 0
@@ -140,11 +152,16 @@ class ProtectionStatusPanel(QGroupBox):
             selected_text = ", ".join(selected[:3]) if selected else "None"
             if len(selected) > 3:
                 selected_text += f" (+{len(selected) - 3} more)"
+            decision_count = sum(
+                len(tuple(getattr(relay, "element_decisions", ()) or ()))
+                or int(getattr(relay, "decision", None) is not None)
+                for relay in protection.relays
+            )
             self._summary.setText(
                 f"Project: {project.project_id}\n"
                 f"Relays: {len(protection.relays)} · Configured: {len(configured)} · "
                 f"Not configured: {max(0, len(protection.relays) - len(configured))}\n"
-                f"Current projected decisions: {sum(1 for relay in protection.relays for _ in (getattr(relay, 'element_decisions', ()) or ((getattr(relay, 'decision', None),) if getattr(relay, 'decision', None) is not None else ())))}\n"
+                f"Projected decisions: {decision_count}\n"
                 f"Trip requests: {trip_requests} · Invalid: {invalid_decisions} · Blocked: {blocked_decisions}\n"
                 f"Selection: {selected_text}"
             )
