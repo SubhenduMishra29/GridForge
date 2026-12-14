@@ -51,6 +51,13 @@ def connections(application):
                  for x in application.read_control().connections)
 
 
+def dependency_pairs(application):
+    return {
+        (x.source_component, x.target_component)
+        for x in application.read_control().dependencies
+    }
+
+
 def action_mapping():
     return ControlSignalMapping(bindings=(ControlSignalBinding(
         source=ControlSignalSource("core", "breaker", "BRK-001", "closed", bool),
@@ -158,19 +165,32 @@ def test_component_configuration_movement_connections_and_dependencies():
 
     run(application, AddControlComponent(component_id="contact-002", component_type="normally_open_contact", rung_id="rung-001"))
     run(application, AddLogicDependency(source_component="contact-002", target_component="coil-001"))
-    assert len(application.read_control().dependencies) == 1
+    dependency = ("contact-002", "coil-001")
+    assert dependency in dependency_pairs(application)
     assert application.undo_project().success is True
-    assert application.read_control().dependencies == ()
+    assert dependency not in dependency_pairs(application)
     assert application.redo_project().success is True
     run(application, RemoveLogicDependency(source_component="contact-002", target_component="coil-001"))
+    assert dependency not in dependency_pairs(application)
     assert application.undo_project().success is True
-    assert len(application.read_control().dependencies) == 1
+    assert dependency in dependency_pairs(application)
     assert application.redo_project().success is True
+    assert dependency not in dependency_pairs(application)
 
 
 def test_action_interlock_association_and_signal_mapping_history_and_guards():
     application = app()
     add_action_contract(application)
+    assert len(application._control_service.configuration.action_bindings) == 1
+    assert len(application._control_service.configuration.interlocks) == 1
+    assert application.undo_project().success is True
+    assert application._control_service.configuration.action_bindings == ()
+    assert application.undo_project().success is True
+    assert application._control_service.configuration.interlocks == ()
+    assert application.redo_project().success is True
+    assert len(application._control_service.configuration.interlocks) == 1
+    assert application.redo_project().success is True
+    assert len(application._control_service.configuration.action_bindings) == 1
     mapping = action_mapping()
     run(application, SetControlSignalMapping(mapping=mapping.to_dict()))
     assert application.control_signal_mapping == mapping
