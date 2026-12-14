@@ -320,6 +320,23 @@ class LadderInteraction:
         self.cancel()
         return result
 
+    def _resolve_move_destination(self, x: float, y: float, model: Any, source: Any):
+        """Resolve a snapped destination and enforce the rung's insertion bounds."""
+        rung = LadderGeometryPolicy.snap_rung(y, model.rungs)
+        if rung is None:
+            return None, None, "Invalid move target: choose a position on a ladder rung."
+        position = LadderGeometryPolicy.snap_position(x)
+        existing = tuple(rung.component_ids)
+        available = len(existing) - (1 if rung.rung_id == source.rung_id else 0)
+        if position > available:
+            return (
+                rung,
+                position,
+                f"Invalid move position {position} on {rung.rung_id}; "
+                f"valid insertion positions are 0 through {available}.",
+            )
+        return rung, position, None
+
     def _validate_connection(
         self,
         source: ControlPortPresentation,
