@@ -812,3 +812,9 @@ These changes do not establish complete SLD acceptance. Terminal-aware placement
 - Full suite: `python -m pytest -q` — 2,063 passed, 88 failed, 32 skipped, 1 warning. Main baseline: 1,934 passed, 95 failed, 32 skipped. Failed-node set comparison: no PR-only failing tests; seven failures from main are absent on this PR head.
 - The startup workflow remains red solely because the full suite retains those 88 inherited baseline failures. The DraftNetwork-to-Core commit-boundary workflow and solver/provider contract workflow passed.
 - This evidence is headless CI evidence, not interactive GUI acceptance. Manual splitter dragging/restoration, actual project save-close-reopen and the complete engineering journey remain unverified. All 296 acceptance IDs remain Open pending criterion-level mapping and the required evidence per row.
+
+### SLD-08 terminal hit identity disambiguation — 2026-12-14
+
+- Code present — unverified: overlapping terminal-hit resolution now distinguishes terminal_id and draft equipment type as part of the canonical hit identity. Conflicting endpoint identities remain separate candidates and are rejected as ambiguous rather than being collapsed by equipment/role alone.
+- Duplicate visual projections of the same complete endpoint identity still collapse to one hit.
+- SLD-08 remains Open pending the full supported-equipment terminal hit/snap matrix, topology command integration and interactive GUI acceptance. No tests, CI, Qt runtime or GUI verification were run.
