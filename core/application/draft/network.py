@@ -493,19 +493,19 @@ class DraftNetwork:
                 core_reference = endpoint.to_core_reference()
                 EndpointCompatibility.validate_reference(core_reference, network)
                 if endpoint.is_terminal:
-                    connectivity = getattr(network, "connectivity", None)
-                    connections_for_endpoint = getattr(
-                        connectivity, "connections_for_endpoint", None
-                    )
-                    if not callable(connections_for_endpoint):
-                        raise ValueError(
-                            f"{prefix}Core Network cannot verify terminal connection occupancy."
-                        )
                     try:
+                        connectivity = getattr(network, "connectivity", None)
+                        connections_for_endpoint = getattr(
+                            connectivity, "connections_for_endpoint", None
+                        )
+                        if not callable(connections_for_endpoint):
+                            raise ValueError(
+                                "Core Network cannot verify terminal connection occupancy."
+                            )
                         existing_connections = connections_for_endpoint(core_reference)
-                    except (AttributeError, TypeError, ValueError) as exc:
+                    except Exception as exc:
                         raise ValueError(
-                            f"{prefix}Core terminal connection occupancy could not be verified."
+                            f"{prefix}Core terminal connection occupancy could not be verified: {exc}"
                         ) from exc
                     if existing_connections:
                         raise ValueError(
