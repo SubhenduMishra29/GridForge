@@ -760,6 +760,28 @@ class Application:
         self._control_signal_mapping_project_id = project_id
         if next_cycle is not None:
             self._control_cycle = next_cycle
+
+    def _restore_control_signal_mapping_snapshot(
+        self,
+        mapping: ControlSignalMapping | None,
+        project_id: str | None,
+    ) -> None:
+        """Restore trusted project mapping provenance during lifecycle compensation.
+
+        This deliberately does not rebuild ControlCycleService or validate against
+        the current ReadService: the network activation rollback owns restoration
+        of those runtime dependencies immediately after project-state compensation.
+        """
+        if mapping is not None and not isinstance(mapping, ControlSignalMapping):
+            raise TypeError("mapping must be a ControlSignalMapping or None.")
+        if mapping is None:
+            if project_id is not None:
+                raise ValueError("A cleared Control signal mapping cannot retain a project owner.")
+        elif not isinstance(project_id, str) or not project_id.strip():
+            raise ValueError("A restored Control signal mapping requires its captured project owner.")
+        self._control_signal_mapping = mapping
+        self._control_signal_mapping_project_id = project_id
+
     def configure_dynamic_control_runtime(
         self,
         runtime: DynamicControlRuntime | None,
