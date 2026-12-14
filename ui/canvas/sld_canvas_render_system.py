@@ -48,6 +48,8 @@ class RenderDiagnostic:
     connection_id: str | None = None
     code: str | None = None
     realization_stage: str = "node_realization"
+    target_identity: str | None = None
+    target_domain: str = "node"
 
 
 class _TerminalBlockAnnotationItem(QGraphicsTextItem):
@@ -1839,6 +1841,12 @@ class SLDCanvasRenderSystem:
     def _record_draft_connection_failure(self, connection: Any, code: str, message: str) -> None:
         render_id = self._draft_render_id(connection.connection_id)
         self._unsupported_connections[render_id] = message
+        source_identity = getattr(connection.source, "object_id", None)
+        target_identity = (
+            str(source_identity).strip()
+            if isinstance(source_identity, str) and source_identity.strip()
+            else None
+        )
         diagnostic = RenderDiagnostic(
             node_id=render_id,
             equipment_id=None,
@@ -1847,14 +1855,25 @@ class SLDCanvasRenderSystem:
             requested_presentation=None,
             category="draft_connection_realization",
             message=message,
-            connection_id=render_id,
+            connection_id=connection.connection_id,
             code=code,
+            target_identity=target_identity,
         )
         self._record_diagnostic(render_id, diagnostic)
 
     def _record_connection_failure(self, connection: Any, code: str, message: str) -> None:
         """Keep failed connection realization observable through RenderDiagnostic."""
         self._unsupported_connections[connection.connection_id] = message
+        source_endpoint = getattr(connection, "source_endpoint", None)
+        endpoint_identity = (
+            getattr(source_endpoint, "equipment_id", None)
+            or getattr(source_endpoint, "bus_id", None)
+        )
+        target_identity = (
+            str(endpoint_identity).strip()
+            if isinstance(endpoint_identity, str) and endpoint_identity.strip()
+            else None
+        )
         diagnostic = RenderDiagnostic(
             node_id=connection.source_node_id,
             equipment_id=None,
@@ -1865,6 +1884,7 @@ class SLDCanvasRenderSystem:
             message=message,
             connection_id=connection.connection_id,
             code=code,
+            target_identity=target_identity,
         )
         self._record_diagnostic(connection.connection_id, diagnostic)
 
