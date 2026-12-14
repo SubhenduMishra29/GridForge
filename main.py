@@ -495,17 +495,26 @@ def _build_application_impl(
     engineering_context = EngineeringContextStore()
     resources["engineering_context"] = engineering_context
 
+    def _selected_ids_for_discipline(discipline: str) -> tuple[str, ...]:
+        """Read only the active discipline's identities from shared selection state."""
+        domains_by_discipline = {
+            "sld": ("node", "connection"),
+            "control": ("control.component", "control.connection"),
+            "protection": ("protection.object",),
+        }
+        manager = canvas_composition.selection_manager
+        return tuple(
+            str(value)
+            for domain in domains_by_discipline.get(discipline, ())
+            for value in manager.get_selected_ids(domain=domain)
+        )
+
     def _editor_context_factory(workspace_id: str, area: object, editor: object, region_id: str) -> object:
         editor_type = str(getattr(editor, "editor_type", "sld"))
         active_tool = workspace_surface_host.active_tool_id_for(editor_type)
         definition = workspace_surface_host.tool_definition_for(editor_type, active_tool)
-        # The shared SelectionManager is the SLD selection authority only.
-        # Other editor disciplines must not inherit hidden/late SLD selection.
-        selected_ids = (
-            tuple(str(value) for value in canvas_composition.selection_manager.get_selected_ids())
-            if editor_type == "sld"
-            else ()
-        )
+        selection_by_domain = canvas_composition.selection_manager.snapshot_selection()
+        selected_ids = _selected_ids_for_discipline(editor_type)
         engineering = engineering_context.current.with_updates(
             project_id=getattr(getattr(gridforge_application.project_lifecycle, "context", None), "project_id", None),
             document_id=project_workspace_lifecycle.documents.active_document_id,
@@ -535,7 +544,7 @@ def _build_application_impl(
             project_id=engineering.project_id,
             document_id=engineering.document_id,
             engineering=engineering,
-            selection_context={"selected_ids": selected_ids},
+            selection_context={"selected_ids": selected_ids, "by_domain": selection_by_domain},
             active_tool=active_tool,
             tool_mode=mode,
             tool_settings=settings,
@@ -801,6 +810,15 @@ def _build_application_impl(
     # presentation payload. QGraphicsItems are never copied as project truth.
     sld_clipboard: list[dict[str, object]] = []
 
+    def _sld_selected_ids() -> tuple[str, ...]:
+        """Return only SLD node and connection identities from shared selection."""
+        manager = canvas_composition.selection_manager
+        return tuple(
+            str(value)
+            for domain in ("node", "connection")
+            for value in manager.get_selected_ids(domain=domain)
+        )
+
     def _find_sld_node(selected_id: object) -> object | None:
         model = getattr(gridforge_application.presentation, "model", None)
         if model is None:
@@ -838,7 +856,7 @@ def _build_application_impl(
 
     def _selection_supports(operation: str) -> bool:
         """Return whether the complete SLD selection has a safe semantic operation."""
-        selected_ids = tuple(canvas_composition.selection_manager.get_selected_ids())
+        selected_ids = _sld_selected_ids()
         if not selected_ids or operation not in {"copy", "delete"}:
             return False
         try:
@@ -932,7 +950,7 @@ def _build_application_impl(
     def _copy_selection() -> None:
         sld_clipboard.clear()
         selected_ids = tuple(
-            str(value) for value in canvas_composition.selection_manager.get_selected_ids()
+            str(value) for value in _sld_selected_ids()
         )
         selected = set(selected_ids)
         copied_ids: set[str] = set()
@@ -1279,24 +1297,21 @@ def _build_application_impl(
         # The visible editor and action router must share one active discipline.
         workspace_controller.activate(workspace_id)
 
-        # Selection belongs to the active presentation, not to every workspace.
-        # Clear the shared SLD selection after a successful workspace switch so
-        # stale IDs cannot leak into another editor's context or action routing.
-        canvas_composition.selection_manager.clear()
+        # Keep canonical selections across discipline switches. Each editor
+        # receives only its own identity domains through _selected_ids_for_discipline.
         active_tool = workspace_surface_host.active_tool_id_for(surface_id)
         engineering_context.update(
             discipline=surface_id,
             active_tool=active_tool,
-            selected_ids=(),
+            selected_ids=_selected_ids_for_discipline(surface_id),
         )
 
     def _activate_surface(surface_id: str) -> None:
         # Topology and Map are compatibility surfaces outside WorkspaceController.
         # Keep their context transition explicit so SLD-only actions are disabled.
         workspace_surface_host.activate(surface_id)
-        # These surfaces do not own the shared SLD selection. Do not carry
-        # selected SLD IDs into their editor context or action-state evaluation.
-        canvas_composition.selection_manager.clear()
+        # Inventory surfaces do not consume discipline selection, but retain
+        # canonical identities for the next engineering editor activation.
         engineering_context.update(
             discipline=surface_id,
             active_tool=None,
@@ -1842,7 +1857,7 @@ def _build_application_impl(
                     if change.operation in {"new", "open"}
                     else current_context.discipline
                 ),
-                selected_ids=tuple(str(value) for value in canvas_composition.selection_manager.get_selected_ids()),
+                selected_ids=_selected_ids_for_discipline(current_context.discipline),
             )
 
         def update_properties_panel() -> None:
