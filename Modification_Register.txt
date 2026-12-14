@@ -17162,6 +17162,12 @@ SLD persistent-route projection refresh — 2026-12-14
 - Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
 
 
+### Draft wire reconnect rejection preview cleanup — 2026-12-14
+
+- Corrected both invalid-snap and Application/preflight rejection paths in `SelectTool._commit_draft_wire_reconnect` to clear the transient reconnect polyline before reporting rejection.
+- Reconnect mode and the selected draft wire remain available for a corrected endpoint attempt; only the misleading preview for the rejected pointer/identity is removed. Successful reconnect behavior and canonical projection refresh remain unchanged.
+- Source commit: `0ffcbcc4f6088b3ad1d4c0007fe0c0efd172ac08` (`ui/tools/select_tool.py`).
+- Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
 GridForge V2 — Integrated Engineering Workbench / Control slice
 Date: 2026-12-14
 Delivery: Madhuri fork branch integration/control-workbench-1696-current; contribution PR #1700 targeting SubhenduMishra29/GridForge PR #1696 head branch ui-rebuild/engineering-workbench-foundation.

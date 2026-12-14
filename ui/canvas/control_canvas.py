@@ -49,6 +49,11 @@ class _ControlConnectionItem(QGraphicsLineItem):
     def connection_identity(self) -> tuple[str, str, str, str]:
         return self._connection_identity
 
+    @property
+    def object_id(self) -> tuple[str, str, str, str]:
+        """Expose the canonical connection identity to shared selection lookup."""
+        return self._connection_identity
+
 
 _ITEM_TYPES = {
     "normally_open_contact": NOContactItem,

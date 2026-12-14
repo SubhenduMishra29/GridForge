@@ -125,14 +125,6 @@ class SLDController:
         if handler is not None:
             handler()
 
-    def refresh_presentation(self) -> bool:
-        """Refresh the active composite SLD projection after an Application draft edit."""
-        handler = self._presentation_refresh_handler
-        if handler is None:
-            return False
-        handler()
-        return True
-
     def bind_document_activation_handler(self, handler: Any) -> None:
         """Bind document activation to the coordinated workspace transaction.
 
