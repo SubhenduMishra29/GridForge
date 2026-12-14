@@ -1175,3 +1175,10 @@ After `ReconnectDraftConnectionCommand` reports success, SelectTool now reads th
 - Reconciled the insertion target contract with `SLDConnectionItem.insertion_target()`: a DraftNetwork Simple Wire exposes `draft_connection_id` but intentionally has no Core `connection_id`. The existing series-insertion Application command requires a committed Core connection and must not receive a presentation ID as a substitute.
 - `ElectricalInsertionTool` now distinguishes this case at release and reports the exact draft wire identity plus the required next action (commit the DraftNetwork connection first). Other misses now explicitly describe the committed Simple Wire requirement.
 - No DraftNetwork-to-Core promotion or topology mutation was added. Source-only correction; no tests, imports, CI, workflows, Qt runtime or GUI checks were run.
+
+
+### Asynchronous DraftNetwork failed-result presentation — 2026-12-14
+
+- Corrected the Commit Network completion callback to inspect `ApplicationResult.success` after UI-thread finalization. A returned unsuccessful result is now shown with the validation-error role and its diagnostics are surfaced; it is no longer presented as a successful commit merely because the Future completed without raising.
+- The existing `complete_network_commit(result)` call remains before result presentation, preserving Application event/finalization and single-flight lock release for both successful and unsuccessful results.
+- Source-only correction. No tests, imports, CI, workflows, Qt runtime or GUI checks were run.
