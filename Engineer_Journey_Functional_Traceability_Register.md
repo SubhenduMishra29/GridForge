@@ -1145,3 +1145,11 @@ After `ReconnectDraftConnectionCommand` reports success, SelectTool now reads th
 - The composition root routes the diagnostic to that endpoint owner through the existing targeted Messages navigation. This avoids attempting to select a removed wire graphics item or confusing the draft render key ("draft:<id>") with the draft connection's semantic selection identity (raw connection ID).
 - Connection identity remains available for diagnosis; endpoint-owner identity is used only for safe scene navigation. If no stable endpoint owner exists, the failure remains a plain message.
 - Source-only fetch-back verification; tests, imports, Qt runtime and GUI checks were not run. Interactive target selection and Inspector refresh remain unverified.
+
+
+### SLD wire authoring — source-endpoint document binding — 2026-12-14
+
+- WireTool now captures the active SLD document identity when the engineer acquires the first electrical endpoint, rather than waiting until the second endpoint preflight.
+- The existing preflight document-generation guard therefore rejects a document switch between source and target acquisition instead of silently evaluating a source identity from one SLD against the currently active SLD.
+- Starting a wire without an active SLD document is rejected before preview state is created. The Application command remains authoritative for endpoint/topology validation and commit.
+- Fetch-back/source verification only. No tests, imports, CI, Qt runtime or GUI checks were run; cross-document interaction remains unverified.
