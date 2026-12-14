@@ -190,8 +190,8 @@ class ElectricalInsertionTool(ToolBase):
             # Application error. Keep the insertion intent and preview.
             self._set_target(target)
             detail = str(getattr(exc, "message", "") or exc)
-            self._report_feedback(
-                f"Electrical insertion was not committed; preview retained: {detail}"
+            self._report_targeted_feedback(
+                f"Electrical insertion was not committed; preview retained: {detail}", target
             )
             return False
         except RuntimeError as exc:
@@ -205,8 +205,8 @@ class ElectricalInsertionTool(ToolBase):
             )):
                 raise
             self._set_target(target)
-            self._report_feedback(
-                f"Electrical insertion is temporarily blocked; preview retained: {detail}"
+            self._report_targeted_feedback(
+                f"Electrical insertion is temporarily blocked; preview retained: {detail}", target
             )
             return False
         if not getattr(result, "success", False):
@@ -787,6 +787,14 @@ class ElectricalInsertionTool(ToolBase):
         self._clear_target_visual()
         self._target = None
         self._target_item = None
+
+    def _report_targeted_feedback(self, message: str, target: Any) -> None:
+        connection_id = target.get("connection_id") if isinstance(target, Mapping) else None
+        reporter = getattr(self.controller, "show_targeted_diagnostic", None)
+        if connection_id is not None and callable(reporter):
+            reporter(message, str(connection_id), "connection")
+            return
+        self._report_feedback(message)
 
     def _report_feedback(self, message: str) -> None:
         for name in ("show_status_message", "set_status_message", "notify_user"):
