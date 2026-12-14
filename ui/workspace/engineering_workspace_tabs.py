@@ -541,12 +541,13 @@ class ReportsWorkspaceView(QWidget):
             plotted_series = []
             max_index = 0
             finite_values = []
-            for label, records in (
-                ("Source contributions", source_records),
-                ("Branch currents", branch_records),
-            ):
+            record_groups = (
+                ("Source contributions", source_records, 1),
+                ("Branch currents", branch_records, len(source_records) + 1),
+            )
+            for label, records, start_index in record_groups:
                 points = []
-                for index, (_identity, magnitude) in enumerate(records, start=1):
+                for index, (_identity, magnitude) in enumerate(records, start=start_index):
                     if (
                         isinstance(magnitude, bool)
                         or not isinstance(magnitude, (int, float))
@@ -563,7 +564,7 @@ class ReportsWorkspaceView(QWidget):
                     series.append(x_value, y_value)
                 chart.addSeries(series)
                 plotted_series.append(series)
-                max_index = max(max_index, len(records))
+                max_index = max(max_index, start_index + len(records) - 1)
             if not plotted_series:
                 self._result_details.clear()
                 self._result_details.addItem(
