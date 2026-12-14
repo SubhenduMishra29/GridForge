@@ -17134,3 +17134,12 @@ Delivery: Madhuri fork branch integration/control-workbench-1696-current; contri
 - Added Qt regression coverage for toolbar composition, active-project gating, command dispatch, Application-event refresh and cross-view selection invalidation.
 - The Application Control service creates the target rung transactionally when AddControlComponent receives a previously absent rung identity; the event-refresh regression intentionally verifies this behavior.
 - Tests are authored but not executed in this environment. CI and live GUI acceptance remain pending.
+
+
+GridForge V2 — Control Ladder rung ordering increment
+Date: 2026-12-14
+Delivery: PR #1700 into the PR #1696 Engineering Workbench branch.
+- Added Move Down alongside Move Up in the Control toolbar.
+- Workspace resolves current rung order from the Application read model, rejects missing/stale selection and the last-rung boundary, and submits immutable MoveLadderRung through Application.execute().
+- Extended toolbar command-dispatch regression for the Move Down action.
+- Test authored; execution and CI pending.
