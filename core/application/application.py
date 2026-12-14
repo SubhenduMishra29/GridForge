@@ -3504,6 +3504,18 @@ class Application:
 
         service.compose_project_state_activator(activate_configuration_reviews)
 
+        if self._measurement_lifecycle_service is not service and self._measurement_channel_service is not None:
+            measurement_service = self._measurement_channel_service
+
+            def activate_measurement_channels(context: ProjectContext | None, loaded: Any, network: Any, generation: int):
+                definitions = loaded.measurement_definitions if context is not None and loaded is not None else ()
+                return measurement_service.activate(context, network, definitions, generation)
+
+            service.compose_project_state_activator(activate_measurement_channels)
+            measurement_service.bind_sample_published_handler(
+                self._on_measurement_sample_published
+            )
+            self._measurement_lifecycle_service = service
         if self._control_service is not None:
             control_service = self._control_service
 
@@ -3587,18 +3599,6 @@ class Application:
 
             service.compose_project_state_activator(activate_control_configuration)
 
-        if self._measurement_lifecycle_service is not service and self._measurement_channel_service is not None:
-            measurement_service = self._measurement_channel_service
-
-            def activate_measurement_channels(context: ProjectContext | None, loaded: Any, network: Any, generation: int):
-                definitions = loaded.measurement_definitions if context is not None and loaded is not None else ()
-                return measurement_service.activate(context, network, definitions, generation)
-
-            service.compose_project_state_activator(activate_measurement_channels)
-            measurement_service.bind_sample_published_handler(
-                self._on_measurement_sample_published
-            )
-            self._measurement_lifecycle_service = service
         if self._sld_service is not None:
             service.configure_presentation_activator(
                 lambda context, presentation: self._bind_sld_transactionally(self._sld_service, presentation, context)
