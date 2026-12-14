@@ -17307,3 +17307,12 @@ SLD persistent-route projection refresh — 2026-12-14
 - These checks execute in the existing preflight validation pass, before Core equipment or connection commands are prepared or any Core mutation occurs.
 - Source commit: de8acb53dfcd5606dc069bd49c6d9421d9f57d7a (`core/application/draft/handlers.py`).
 - Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
+
+
+
+### Canonical terminal requirement validation accepts immutable mapping records — 2026-12-14
+
+- Corrected the malformed-record guard in `CommitNetworkHandler._validate_connection_terminal_compatibility()` to accept the `Mapping` interface rather than requiring concrete `dict` instances.
+- The canonical creation registry freezes nested contract records as immutable mapping proxies; the previous concrete-type check incorrectly rejected valid trusted terminal requirements at SLD draft commit.
+- Source commit: 53d366ff81cd52b0c964eb886040fcbedcd27320 (`core/application/draft/handlers.py`).
+- Static source/register fetch-back only. No tests, CI, workflows, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
