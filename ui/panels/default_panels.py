@@ -2695,7 +2695,18 @@ class PropertiesPanelWidget(QWidget):
                         self._validation_label.setText(f"Network committed, but UI refresh failed: {exc}")
                         self._validation_label.setProperty("role", "validationError")
                     return
-            if self._validation_label is not None:
+            if not bool(getattr(result, "success", False)):
+                diagnostics = getattr(result, "diagnostics", ())
+                if diagnostics:
+                    self._last_commit_diagnostics = tuple(diagnostics)
+                    self._show_commit_diagnostics(self._last_commit_diagnostics)
+                if self._validation_label is not None:
+                    message = str(getattr(result, "message", "") or "").strip()
+                    self._validation_label.setText(
+                        message or "Network commit failed. Review the diagnostics and correct the draft."
+                    )
+                    self._validation_label.setProperty("role", "validationError")
+            elif self._validation_label is not None:
                 self._validation_label.setText(
                     getattr(result, "message", "Network commit completed.")
                 )
