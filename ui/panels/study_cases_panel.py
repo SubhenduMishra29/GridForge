@@ -225,6 +225,12 @@ class StudyCasesPanelWidget(QWidget):
     def set_run_error_handler(self, handler: Callable[[BaseException], object] | None) -> None:
         self._run_error_handler = handler
 
+    def set_selection_changed_handler(self, handler: Callable[[object | None], object] | None) -> None:
+        """Bind the contextual Study Inspector to the selected immutable row."""
+        self._selection_changed_handler = handler
+        if handler is not None:
+            handler(self.selected_case())
+
     def set_result_selection_handler(self, handler: Callable[[UUID | None], object] | None) -> None:
         self._result_selection_handler = handler
         if handler is not None:
@@ -416,6 +422,8 @@ class StudyCasesPanelWidget(QWidget):
 
     def _on_case_selected(self, _index: int) -> None:
         self._update_draft_run_enabled()
+        if self._selection_changed_handler is not None:
+            self._selection_changed_handler(self.selected_case())
         if self._result_selection_handler is not None:
             self._result_selection_handler(self.selected_case_id())
 
