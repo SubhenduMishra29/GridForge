@@ -1103,6 +1103,34 @@ class ProtectionInspector(QGroupBox):
                         f"· recorded {record.recorded_at}{detail}"
                     )
                     payload = record.payload or {}
+                    if record.record_type == "FIELD_FEEDBACK":
+                        lines.append(
+                            "      Feedback source " + str(payload.get("source_id", "n/a"))
+                            + " · delivery " + str(payload.get("delivery_status", "n/a"))
+                            + " · acknowledgement " + str(payload.get("acknowledgement_status", "n/a"))
+                            + " · quality " + str(payload.get("quality_status", "n/a"))
+                            + " · authenticity " + str(payload.get("authenticity_status", "n/a"))
+                        )
+                    elif record.record_type == "OUTCOME":
+                        result = payload.get("application_result") or {}
+                        postcondition = payload.get("postcondition") or {}
+                        lines.append(
+                            "      Core observation " + str(payload.get("core_state_observation", "n/a"))
+                            + " · physical acknowledgement "
+                            + str(payload.get("physical_acknowledgement", "unknown/unavailable"))
+                        )
+                        if result:
+                            lines.append(
+                                "      Application result "
+                                + str(result.get("success", "n/a")) + " · "
+                                + str(result.get("message", ""))[:240]
+                            )
+                        if postcondition:
+                            lines.append(
+                                "      Postcondition " + str(postcondition.get("status", "n/a"))
+                                + " · expected " + str(postcondition.get("expected_state", "n/a"))
+                                + " · observed " + str(postcondition.get("observed_state", "n/a"))
+                            )
                     diagnostics = tuple(payload.get("diagnostics", ()))
                     if diagnostics:
                         lines.append("      " + "; ".join(str(value) for value in diagnostics if value)[:350])
