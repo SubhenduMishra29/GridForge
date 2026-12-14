@@ -237,13 +237,53 @@ class DraftEquipment:
             if not all(isfinite(value) for value in placement):
                 raise ValueError("Draft equipment placement coordinates must be finite.")
             object.__setattr__(self, "placement", placement)
+        if not isinstance(self.endpoints, Mapping):
+            raise TypeError("DraftEquipment endpoints must be a mapping.")
+        normalized_endpoints: dict[str, DraftEndpointReference] = {}
+        for role, raw_endpoint in self.endpoints.items():
+            if not isinstance(role, str) or not role.strip():
+                raise ValueError("DraftEquipment endpoint-map roles must be non-empty strings.")
+            endpoint = DraftEndpointReference.from_value(raw_endpoint)
+            if (
+                not endpoint.is_terminal
+                or endpoint.object_id != self.draft_id
+                or endpoint.terminal_role != role.strip()
+                or endpoint.equipment_type != self.equipment_type.strip().lower()
+            ):
+                raise ValueError(
+                    f"DraftEquipment endpoint mapping for {role!r} must reference "
+                    "its own matching canonical terminal."
+                )
+            if role.strip() not in self.terminal_contract:
+                raise ValueError(
+                    f"DraftEquipment endpoint mapping role {role!r} is absent from terminal_contract."
+                )
+            normalized_endpoints[role.strip()] = endpoint
+        if not isinstance(self.parameter_mapping, Mapping) or not isinstance(self.endpoint_mapping, Mapping):
+            raise TypeError("DraftEquipment parameter and endpoint mappings must be mappings.")
+        for mapping_name, mapping in (
+            ("parameter_mapping", self.parameter_mapping),
+            ("endpoint_mapping", self.endpoint_mapping),
+        ):
+            if any(
+                not isinstance(key, str) or not key.strip()
+                or not isinstance(value, str) or not value.strip()
+                for key, value in mapping.items()
+            ):
+                raise ValueError(
+                    f"DraftEquipment {mapping_name} keys and values must be non-empty strings."
+                )
         object.__setattr__(self, "engineering_data", _freeze_nested(dict(self.engineering_data)))
-        object.__setattr__(self, "endpoints", MappingProxyType({str(k): DraftEndpointReference.from_value(v) for k, v in self.endpoints.items()}))
+        object.__setattr__(self, "endpoints", MappingProxyType(normalized_endpoints))
         object.__setattr__(self, "presentation", _freeze_nested(dict(self.presentation)))
         object.__setattr__(self, "validation_state", _freeze_nested(dict(self.validation_state)))
         object.__setattr__(self, "parameter_mapping", MappingProxyType(dict(self.parameter_mapping)))
         object.__setattr__(self, "endpoint_mapping", MappingProxyType(dict(self.endpoint_mapping)))
-        required_terminals = tuple(str(role).strip() for role in self.required_connection_terminals)
+        if not isinstance(self.required_connection_terminals, (tuple, list)):
+            raise TypeError("DraftEquipment required_connection_terminals must be a sequence.")
+        if any(not isinstance(role, str) or not role.strip() for role in self.required_connection_terminals):
+            raise ValueError("Required connection terminal names must be non-empty strings.")
+        required_terminals = tuple(role.strip() for role in self.required_connection_terminals)
         if any(not role for role in required_terminals):
             raise ValueError("Required connection terminal names must be non-empty.")
         if len(set(required_terminals)) != len(required_terminals):
