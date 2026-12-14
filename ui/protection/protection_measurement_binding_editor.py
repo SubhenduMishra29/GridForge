@@ -451,6 +451,21 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
 
     def _refresh_existing_bindings(self) -> None:
         """Project persisted bindings against current project read models."""
+        lifecycle = getattr(self._application, "project_lifecycle", None)
+        context = getattr(lifecycle, "context", None)
+        current_scope = (
+            (str(context.project_id), int(lifecycle.activation_generation))
+            if lifecycle is not None
+            and lifecycle.has_project
+            and lifecycle.state == "ACTIVE"
+            and context is not None
+            else None
+        )
+        if self._project_scope is None or current_scope != self._project_scope:
+            self._existing_bindings.addItem(
+                "Binding inventory withheld: project activation changed; refresh the editor."
+            )
+            return
         try:
             bindings = self._application.read_protection_measurement_bindings()
         except (RuntimeError, AttributeError) as exc:
@@ -525,10 +540,24 @@ class ProtectionMeasurementBindingEditor(QGroupBox):
                 issues.append("measured source equipment is missing")
             if str(getattr(endpoint, "object_id", "")) != source_id:
                 issues.append("source endpoint identity differs from source equipment")
+            if source is not None:
+                source_kind = self._normalized_type(getattr(source, "element_type", ""))
+                endpoint_type = getattr(endpoint, "equipment_type", None)
+                if getattr(endpoint, "is_bus", False) and source_kind != "bus":
+                    issues.append("Bus attachment endpoint does not reference Bus equipment")
+                elif getattr(endpoint, "is_terminal", False) and endpoint_type is not None:
+                    if self._normalized_type(endpoint_type.value) != source_kind:
+                        issues.append("terminal equipment family differs from source equipment")
             if getattr(endpoint, "is_terminal", False):
                 role = str(getattr(endpoint, "terminal_role", ""))
+                expected_side = {"FROM": "from", "TO": "to"}.get(role, "equipment")
                 if not role:
                     issues.append("source terminal role is missing")
+                elif str(binding.electrical_side).strip().lower() != expected_side:
+                    issues.append("electrical side does not match the terminal role")
+            elif getattr(endpoint, "is_bus", False):
+                if str(binding.electrical_side).strip().lower() != "bus":
+                    issues.append("electrical side does not match the Bus attachment endpoint")
 
             if issues:
                 state = "INVALID"
