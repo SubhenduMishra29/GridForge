@@ -539,7 +539,10 @@ class SelectTool(ToolBase):
                     "object_tolerance": tolerance,
                 }
             if callable(exact):
-                exact_result = exact(position, **arguments)
+                try:
+                    exact_result = exact(position, **arguments)
+                except (ApplicationError, RuntimeError, TypeError, ValueError):
+                    return None
                 if getattr(exact_result, "snap_type", None) is SnapType.OBJECT:
                     return exact_result
                 return None
@@ -551,11 +554,14 @@ class SelectTool(ToolBase):
         snap = getattr(self.get_snap_system(), "snap", None)
         if not callable(snap):
             return None
-        result = snap(
-            position, allow_grid=False, allow_object=True,
-            intent=SnapIntent.WIRE_TARGET,
-            object_tolerance=getattr(event, "endpoint_snap_tolerance_scene", None),
-        )
+        try:
+            result = snap(
+                position, allow_grid=False, allow_object=True,
+                intent=SnapIntent.WIRE_TARGET,
+                object_tolerance=getattr(event, "endpoint_snap_tolerance_scene", None),
+            )
+        except (ApplicationError, RuntimeError, TypeError, ValueError):
+            return None
         if getattr(result, "snap_type", None) is not SnapType.OBJECT:
             return None
         return result
