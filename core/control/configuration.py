@@ -146,6 +146,11 @@ class ControlConfiguration:
             raise ValueError("project_id must be non-empty.")
         if not isinstance(self.program, LadderProgram):
             raise TypeError("program must be a LadderProgram.")
+        if isinstance(self.schema_version, bool) or self.schema_version != 1:
+            raise ValueError(
+                f"Unsupported Control configuration schema_version {self.schema_version!r}; "
+                "this application supports schema_version 1."
+            )
         self.project_id = project_id
         self.action_bindings = tuple(self.action_bindings)
         self.interlocks = tuple(self.interlocks)
