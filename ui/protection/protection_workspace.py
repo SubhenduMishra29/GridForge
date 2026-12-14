@@ -1273,7 +1273,7 @@ class ProtectionWorkspace(QWidget):
             self._coordination_study.clear_in_progress()
             self._interaction.cancel()
             self._presentation.clear()
-            self._selection_manager.clear()
+            self._selection_manager.clear(domain="protection.object")
         elif isinstance(event, (StudyStarted, StudyCompleted, StudyFailed, StudyCancelled)):
             payload = getattr(event, "payload", {})
             # Study execution is scoped to a project activation. A late event
