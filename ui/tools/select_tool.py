@@ -747,6 +747,7 @@ class SelectTool(ToolBase):
             self._clear_draft_wire_reconnect_preview()
             self._report_reconnect_status("Reconnect rejected: click a valid electrical endpoint.")
             return False
+        command_accepted = False
         try:
             replacement = WireTool._as_draft_endpoint(
                 WireTool._authoring_endpoint(snap_result)
@@ -806,6 +807,7 @@ class SelectTool(ToolBase):
             result = self.execute_command(command)
             if not getattr(result, "success", False):
                 raise RuntimeError(getattr(result, "message", "Application rejected draft Simple Wire reconnect."))
+            command_accepted = True
             # A successful command result is the commit boundary. Read the
             # DraftNetwork back before refreshing UI so a projection failure
             # cannot be confused with a failed electrical mutation.
@@ -830,9 +832,21 @@ class SelectTool(ToolBase):
                     "Reconnect command was accepted, but DraftNetwork read-back does not match the requested endpoints. Do not retry; reconcile the active project state."
                 )
         except (ApplicationError, KeyError, RuntimeError, TypeError, ValueError) as exc:
-            # Keep reconnect mode armed for correction, but remove any preview
-            # associated with the rejected endpoint/validation snapshot.
             self._clear_draft_wire_reconnect_preview()
+            if command_accepted:
+                # Never label a post-commit read-back failure as a rejected
+                # command: the engineer must reconcile state, not repeat it.
+                self._report_reconnect_status(
+                    f"Reconnect command was accepted, but commit confirmation failed: {exc}. Do not retry the reconnect; reconcile the active project state."
+                )
+                self._reconnect_armed = False
+                self._reconnect_end = None
+                self._reconnect_project_id = None
+                self._reconnect_activation_generation = None
+                self._reconnect_document_id = None
+                self._selected_draft_wire_hit = None
+                return True
+            # A rejected command remains armed for correction.
             self._report_reconnect_status(f"Reconnect not committed: {exc}")
             return False
         # DraftNetwork commands do not mutate the persistent SLDDocument; refresh
