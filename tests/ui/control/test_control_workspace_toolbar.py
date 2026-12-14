@@ -3,7 +3,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 from core.application.bootstrap import create_application
-from core.application.commands.control_commands import AddControlComponent
+from core.application.commands.control_commands import AddControlComponent, MoveLadderElement
 from core.application.events import ApplicationEvent
 from core.network.network import Network
 from ui.control.control_toolbar import ControlToolbar
@@ -262,3 +262,70 @@ def test_external_workbench_selection_clears_stale_control_inspector(qapp, monke
     assert workspace._inspector._selected_id is None
 
     workspace.dispose()
+
+def test_component_move_refresh_preserves_canvas_selection_and_inspector(qapp, monkeypatch):
+    application = create_application(Network())
+    workspace = ControlWorkspace(
+        application=application,
+        selection_manager=SelectionManager(),
+    )
+    application.event_bus.subscribe(
+        ApplicationEvent,
+        workspace.update_coordinator.refresh,
+    )
+    first = application.execute(
+        AddControlComponent(
+            component_id="contact-move",
+            component_type="normally_open_contact",
+            rung_id="rung-move",
+            position=0,
+        )
+    )
+    second = application.execute(
+        AddControlComponent(
+            component_id="coil-move",
+            component_type="coil",
+            rung_id="rung-move",
+            position=1,
+        )
+    )
+    assert first.success and second.success
+
+    workspace._interaction._select_component("contact-move")
+    selected = workspace.canvas.find_item_by_object_id("contact-move")
+    assert selected is not None and selected.isSelected()
+
+    inspector_updates = []
+    original_show_read_model = workspace._inspector.show_read_model
+
+    def capture_inspector_read_model(model, component_id):
+        component = next(
+            (item for item in model.components if item.component_id == component_id),
+            None,
+        )
+        inspector_updates.append(
+            (component_id, None if component is None else component.position)
+        )
+        return original_show_read_model(model, component_id)
+
+    monkeypatch.setattr(
+        workspace._inspector,
+        "show_read_model",
+        capture_inspector_read_model,
+    )
+    moved = application.execute(
+        MoveLadderElement(
+            component_id="contact-move",
+            rung_id="rung-move",
+            position=1,
+        )
+    )
+
+    assert moved.success
+    projected = workspace.canvas.find_item_by_object_id("contact-move")
+    assert projected is not None and projected.isSelected()
+    assert workspace._interaction.selected_component_id == "contact-move"
+    assert inspector_updates[-1] == ("contact-move", 1)
+
+    workspace.dispose()
+
