@@ -18,10 +18,10 @@ No row is accepted solely because a widget, panel, symbol or screen is visible.
 
 | ID | Engineer action / requirement | Authoritative path / evidence target | Current status | Acceptance evidence required |
 |---|---|---|---|---|
-| SLD-01 | Open project and enter SLD workspace | Project/document lifecycle; SLD document activation | Open | Open/new/save/reopen GUI journey with stable document identity |
+| SLD-01 | Open project and enter SLD workspace | Project/document lifecycle; SLD document activation | Core/Application lifecycle and SLD save/open regressions CI-verified; GUI session unverified | Open/new/save/reopen GUI journey with stable document identity |
 | SLD-02 | See navigation, project/revision/save state and contextual commands | Application shell and workspace composition | Open | Visual and interaction comparison against reference pack |
 | SLD-03 | Search and select canonical electrical tools | ToolDefinition, ToolShelf, UIActionRouter | Code present — unverified | Search by name/category/ID, empty state, clear, selected state, activation |
-| SLD-04 | Navigate equipment hierarchy and synchronize selection | Explorer, SelectionManager, SelectionProjectionCoordinator | Code present — unverified | Select from explorer and canvas; verify same Core identity |
+| SLD-04 | Navigate equipment hierarchy and synchronize selection | Explorer, SelectionManager, SelectionProjectionCoordinator | Selection projection and canonical identity regressions CI-verified; GUI explorer sync unverified | Select from explorer and canvas; verify same Core identity |
 | SLD-05 | Resize and show/hide Tool Shelf, Explorer, Canvas and Inspector independently | SLDEditor four-region splitter | Deterministic splitter sizing regression CI-verified; interactive GUI unverified | Live pointer-drag, visibility combinations and canvas dominance across window sizes |
 | SLD-06 | Place equipment as an engineering draft | Tool/controller, DraftNetwork, Application command lifecycle | Code present — unverified | Drag/drop and click placement; verify draft identity and Core commit boundary |
 | SLD-07 | Rotate and scale symbols without moving electrical terminals incorrectly | SelectTool atomic group transforms, GraphicsView single-symbol rotation, SetSLDNodeTransformsCommand, terminal-anchor projection | Single/group rotation, scale and terminal-anchor regressions CI-verified | Live keyboard/toolbar interaction, actual terminal snapping, undo/redo and full visual acceptance |
@@ -30,12 +30,12 @@ No row is accepted solely because a widget, panel, symbol or screen is visible.
 | SLD-10 | Insert breaker/transformer/CT into first, middle and last route segments | ElectricalInsertionService, SLDService route split and transformed terminal anchors | Route split, terminal-anchor and insertion contract regressions CI-verified; GUI insertion unverified | Execute first/middle/last insertion in live SLD and verify route identity/geometry |
 | SLD-11 | Insert PT/CVT as shunt instrumentation | Insertion contracts, shunt command path and explicit primary conductor roles | PT/CVT shunt command/service/contract regressions CI-verified; GUI unverified | Verify primary shunt endpoints, secondary identity and retry/error feedback in live SLD |
 | SLD-12 | Preserve source/target connectivity and object identity during failed insertion | CommandManager shared transaction and SLD pre-commit reconciliation | Partial insertion rollback and stale-anchor regressions CI-verified; full history/UI rollback unverified | Verify Core + SLD snapshots, command history and selection after failed live insertion |
-| SLD-13 | Undo/redo placement, connection, insertion and property changes | CommandManager and projection refresh | Open | Run end-to-end undo/redo sequences and verify no stale selection or duplicate identity |
-| SLD-14 | Inspect selected equipment identity, ratings, terminal inventory and connectivity | Application read models → SelectionProjectionCoordinator → PropertiesPanelWidget | Code present — unverified | Selection matrix across buses, transformers, breakers, CT/PT, cables, machines and loads |
+| SLD-13 | Undo/redo placement, connection, insertion and property changes | CommandManager, SLDService inverse journal and projection refresh | SLD command history, group-transform undo/redo and rollback regressions CI-verified; full engineer journey unverified | Run end-to-end undo/redo sequences and verify no stale selection or duplicate identity |
+| SLD-14 | Inspect selected equipment identity, ratings, terminal inventory and connectivity | Application read models → SelectionProjectionCoordinator → PropertiesPanelWidget | Selection projection, parameters, terminal identity and measurement/protection association regressions CI-verified; panel GUI unverified | Selection matrix across buses, transformers, breakers, CT/PT, cables, machines and loads |
 | SLD-15 | Edit permitted engineering parameters through immutable commands | EngineeringParameterEditor → Application.execute | Code present — unverified | Valid/invalid edits, Core validation, command history and read-model refresh |
 | SLD-16 | Inspect measurement/protection associations and validation diagnostics | Measurement/Protection read services and inspector projections | Regression authored — unverified | Execute instrument and relay association projection tests; verify GUI rendering, navigation to affected item and stale-reference behavior |
 | SLD-17 | Route invalid-operation feedback to affected equipment or connection | Application diagnostics and Messages panel | Open | Invalid topology, stale route, missing anchor and persistence gate GUI tests |
-| SLD-18 | Save and reopen without model drift or duplicate presentation records | Project package serializer and SLD persistence lifecycle | Open | Before/after canonical Core and SLD identity snapshots |
+| SLD-18 | Save and reopen without model drift or duplicate presentation records | Project package serializer and SLD persistence lifecycle | SLD package save/reopen, transformed anchors, draft generation and layer membership regressions CI-verified; GUI switching unverified | Before/after canonical Core and SLD identity snapshots |
 | SLD-19 | Inspect connection route, ownership and terminal endpoint geometry | SLD model, route projection and persisted endpoint-anchor geometry | Route split, transformed anchor and stale-geometry regressions CI-verified; rendered GUI route inspection unverified | First/middle/last segment, orthogonal/manual/direct routes and transformed anchors in live SLD |
 | SLD-20 | Visual quality and usability match functional composition of references | Uploaded 57-image reference pack | Open | Side-by-side review at representative window sizes; no third-party branding |
 
@@ -1023,3 +1023,17 @@ The full CI suite executed the following existing regression groups without fail
 - `tests/application/test_electrical_insertion_contract.py`: CT series contract, PT/CVT shunt-only contracts, explicit primary arrangement/roles, switching insertion validation and canonical command family coverage.
 
 These tests are CI-verified, but they do not replace live GUI insertion/preview, route rendering, source/target identity inspection, diagnostics navigation, or undo/redo acceptance. The corresponding engineer-journey rows now distinguish test-level verification from full workflow acceptance.
+
+
+### Lifecycle, selection, Inspector read-model and undo/redo regression reconciliation — 2026-12-14
+
+**Tested code head:** `b9cfeb7bbc573c5f8173e0751085ad9b671555a3`.
+
+The full suite executed these regression modules without failures:
+- `tests/core/application/test_project_lifecycle_r3.py`: SLD save/open restores the document and reopens clean; failed presentation serialization does not mark the project clean.
+- `tests/core/persistence/test_project_persistence_sld.py`: SLD document geometry/connections, Core identity and rebuilt topology, symbol transforms/terminal identity/routes, draft rotation/generation, and layer membership package round trips.
+- `tests/application/test_sld_command_lifecycle.py`: Application history, undo/redo presentation events, atomic group-transform undo/redo, rollback, stale-member rejection and atomic selection/insertion commands.
+- `tests/ui/test_selection_projection.py`: canonical selection identity, terminal/attachment inspection, engineering parameters, measurement/protection associations and projection refresh.
+- `tests/startup/test_startup_lifecycle.py`: composition root startup and shutdown lifecycle.
+
+These results verify service/read-model/command/persistence regression behavior. They do not prove interactive Explorer/Inspector synchronization, live DocumentManager switching, visual panel layout, or end-to-end user undo/redo sequences. Corresponding rows have been updated to preserve this distinction.
