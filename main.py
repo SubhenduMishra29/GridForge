@@ -2072,11 +2072,12 @@ def _build_application_impl(
         # Messages -> SelectionManager -> Inspector navigation path used by
         # rejected wire/insertion gestures. Keep unidentifiable failures
         # visible as ordinary messages rather than inventing a target.
-        connection_id = getattr(diagnostic, "connection_id", None)
+        target_identity = getattr(diagnostic, "target_identity", None)
+        target_domain = getattr(diagnostic, "target_domain", "node")
         equipment_id = getattr(diagnostic, "equipment_id", None)
-        if isinstance(connection_id, str) and connection_id.strip():
+        if isinstance(target_identity, str) and target_identity.strip():
             controller.show_targeted_diagnostic(
-                message, connection_id.strip(), "connection"
+                message, target_identity.strip(), str(target_domain or "node")
             )
         elif isinstance(equipment_id, str) and equipment_id.strip():
             controller.show_targeted_diagnostic(
