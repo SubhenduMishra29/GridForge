@@ -136,9 +136,42 @@ class DraftEndpointReference:
 
     @classmethod
     def from_value(cls, value: Any) -> "DraftEndpointReference":
-        if isinstance(value, cls): return value
-        if not isinstance(value, Mapping): raise TypeError("Draft endpoint must be a mapping or DraftEndpointReference.")
-        return cls(str(value["kind"]), str(value["object_id"]), value.get("terminal_role"), value.get("attachment_id"), value.get("equipment_type"), str(value.get("scope", "draft")))
+        if isinstance(value, cls):
+            return value
+        if not isinstance(value, Mapping):
+            raise TypeError("Draft endpoint must be a mapping or DraftEndpointReference.")
+        allowed_fields = {
+            "kind", "object_id", "terminal_role", "attachment_id",
+            "equipment_type", "scope",
+        }
+        unsupported = set(value) - allowed_fields
+        if unsupported:
+            raise ValueError(
+                f"Draft endpoint contains unsupported fields: {sorted(unsupported)!r}."
+            )
+        for field_name in ("kind", "object_id"):
+            field_value = value.get(field_name)
+            if not isinstance(field_value, str) or not field_value.strip():
+                raise ValueError(
+                    f"Draft endpoint {field_name} must be a non-empty string."
+                )
+        scope = value.get("scope", "draft")
+        if not isinstance(scope, str) or not scope.strip():
+            raise ValueError("Draft endpoint scope must be a non-empty string.")
+        for field_name in ("terminal_role", "attachment_id", "equipment_type"):
+            field_value = value.get(field_name)
+            if field_value is not None and not isinstance(field_value, str):
+                raise ValueError(
+                    f"Draft endpoint {field_name} must be a string when supplied."
+                )
+        return cls(
+            value["kind"],
+            value["object_id"],
+            value.get("terminal_role"),
+            value.get("attachment_id"),
+            value.get("equipment_type"),
+            scope,
+        )
 
 
 
