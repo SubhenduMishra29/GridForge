@@ -139,10 +139,17 @@ class SLDUpdateCoordinator:
                 f"Cannot bind SLD document {document.document_id!r}: "
                 "it is not present in the live project document collection."
             )
-        self._document = document
+        # Prepare and publish the draft projection before changing the
+        # coordinator's document reference. activate_document() builds and
+        # validates the complete snapshot before publishing its active identity;
+        # if it fails, this coordinator remains bound to the previous document.
         if self._draft_projection is not None:
-            self._draft_projection.retain_documents(live_ids)
             self._draft_projection.activate_document(document.document_id)
+            # The requested document is already known-live. Retention is applied
+            # only after activation succeeds so it cannot retire the previous
+            # active projection during a failed document switch.
+            self._draft_projection.retain_documents(live_ids)
+        self._document = document
 
     def detach_document(self) -> None:
         """Drop the cached presentation reference during project close."""
