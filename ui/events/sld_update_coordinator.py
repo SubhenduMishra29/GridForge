@@ -69,6 +69,7 @@ class SLDUpdateCoordinator:
         draft_projection: DraftSLDProjection | None = None,
         project_state_clear: ProjectStateClear | None = None,
         documents_provider: Callable[[], Iterable[SLDDocument]] | None = None,
+        active_document_provider: Callable[[], SLDDocument | None] | None = None,
     ) -> None:
         if not isinstance(application, Application):
             raise TypeError("application must be an Application")
@@ -95,6 +96,9 @@ class SLDUpdateCoordinator:
         if documents_provider is not None and not callable(documents_provider):
             raise TypeError("documents_provider must be callable or None")
         self._documents_provider = documents_provider
+        if active_document_provider is not None and not callable(active_document_provider):
+            raise TypeError("active_document_provider must be callable or None")
+        self._active_document_provider = active_document_provider
         self._background_fingerprints: dict[str, str] = {}
         self._background_diagnostics: dict[str, tuple[dict[str, object], ...]] = {}
         self._background_network_revision: object | None = None
@@ -111,11 +115,21 @@ class SLDUpdateCoordinator:
         """Return the currently bound presentation document."""
         if self._disposed:
             return None
-        # The Application presentation is only an initial fallback. Once an
-        # explicit workspace bind has succeeded, that binding is authoritative;
-        # repeatedly reading Application.presentation here could overwrite it
-        # with a stale or not-yet-committed presentation during document switch.
-        if self._document is None:
+        # The workspace registry is the canonical authority for tab activation
+        # and active-document fallback after close. Application.presentation is
+        # only an initial fallback when no workspace provider was composed.
+        if self._active_document_provider is not None:
+            active = self._active_document_provider()
+            if active is not None and not isinstance(active, SLDDocument):
+                raise TypeError("active_document_provider must return an SLDDocument or None")
+            if active is None:
+                if self._document is not None:
+                    self.detach_document()
+                    if self._draft_projection is not None:
+                        self._draft_projection.clear()
+            elif active is not self._document:
+                self.bind_document(active)
+        elif self._document is None:
             presentation = self._application.presentation
             if isinstance(presentation, SLDDocument):
                 self._document = presentation
@@ -503,6 +517,7 @@ class SLDUpdateCoordinator:
             return
         self._canvas_refresh = lambda: None
         self._documents_provider = None
+        self._active_document_provider = None
         self._background_fingerprints.clear()
         self._background_diagnostics.clear()
         self._background_network_revision = None
