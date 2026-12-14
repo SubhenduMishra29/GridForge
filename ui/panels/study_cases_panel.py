@@ -14,7 +14,7 @@ from core.application.read_models import TransientResultPresentationReadModel
 
 from ui.core.qt import (
     QComboBox, QDoubleValidator, QFormLayout, QLabel, QLineEdit, QListWidget,
-    QPushButton, QTimer, QVBoxLayout, QWidget,
+    QPushButton, QTableWidget, QTableWidgetItem, QTimer, QVBoxLayout, QWidget,
 )
 
 
@@ -136,6 +136,7 @@ class StudyCasesPanelWidget(QWidget):
         layout.addWidget(self._cancel)
         layout.addWidget(self._result_heading)
         layout.addWidget(self._result_list)
+        layout.addWidget(self._comparison_table)
         layout.addWidget(self._transient_result_view)
         layout.addWidget(self._archive_heading)
         layout.addWidget(self._archive_search)
@@ -338,7 +339,52 @@ class StudyCasesPanelWidget(QWidget):
         self._transient_result_view.set_result(result)
         self._transient_result_view.setVisible(True)
 
+
+    def set_archive_comparison_result(self, result: object) -> None:
+        """Render the Application comparison read model without recalculating values."""
+        self._transient_result_view.clear_result()
+        self._result_heading.setText("Archived Study Execution Comparison")
+        self._result_list.clear()
+        left = getattr(result, "left", None)
+        right = getattr(result, "right", None)
+        summary = (
+            f"Compatibility: {'COMPATIBLE' if getattr(result, 'compatible', False) else 'INCOMPATIBLE'}",
+            str(getattr(result, "compatibility_message", "")),
+            f"Same source revision: {getattr(result, 'same_source_revision', 'unknown')}",
+            f"Same activation generation: {getattr(result, 'same_activation_generation', 'unknown')}",
+            f"Numerical comparison: {getattr(result, 'numeric_comparison_status', 'unknown')}",
+        )
+        for line in summary:
+            self._result_list.addItem(line)
+        for label, record in (("LEFT", left), ("RIGHT", right)):
+            if record is None:
+                continue
+            for line in (
+                f"{label} — Study Case: {getattr(record, 'study_id', 'unknown')}",
+                f"{label} — Project: {getattr(record, 'project_id', 'unknown')}",
+                f"{label} — Record / saved: {getattr(record, 'record_id', 'unknown')} / {getattr(record, 'saved_at', 'unknown')}",
+                f"{label} — Type / status: {getattr(record, 'study_type', 'unknown')} / {getattr(record, 'status', 'unknown')}",
+                f"{label} — Activation / source revision: {getattr(record, 'activation_generation', 'unknown')} / {getattr(record, 'source_revision', 'unknown')}",
+            ):
+                self._result_list.addItem(line)
+        deltas = tuple(getattr(result, "numeric_deltas", ()) or ())
+        self._comparison_table.setRowCount(len(deltas))
+        for row_index, delta in enumerate(deltas):
+            values = (
+                getattr(delta, "path", "—"),
+                getattr(delta, "left_value", "—"),
+                getattr(delta, "right_value", "—"),
+                getattr(delta, "delta", "—"),
+                " / ".join(str(value) for value in (getattr(delta, "unit", None), getattr(delta, "base", None)) if value not in (None, "")) or "—",
+            )
+            for column, value in enumerate(values):
+                self._comparison_table.setItem(row_index, column, QTableWidgetItem(str(value)))
+        self._comparison_table.setVisible(bool(deltas))
+        self._comparison_table.resizeColumnsToContents()
+
     def set_result_details(self, title: str, lines: Iterable[str]) -> None:
+        self._comparison_table.setRowCount(0)
+        self._comparison_table.setVisible(False)
         self._transient_result_view.clear_result()
         self._result_heading.setText(str(title))
         self._result_list.clear()
