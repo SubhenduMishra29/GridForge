@@ -17564,3 +17564,13 @@ SLD persistent-route projection refresh — 2026-12-14
 - DraftSLDProjection.project() now clears the active document identity and canvas snapshot and returns an empty projection when called for the active document but the Application has no active SLD presentation.
 - Prevents a previous document's topology from remaining visible during document deactivation or project lifecycle transitions; explicit inactive-document projection remains document-keyed and unchanged.
 - No tests, CI, workflows or GUI checks were run.
+
+
+### SLD canvas projection rejects malformed Application snapshots — 2026-12-14
+
+- Hardened DraftSLDProjection.project() at the Application read-model boundary.
+- Requires each non-empty per-document DraftNetwork result to be a mapping, its equipment and connections collections to be explicit list/tuple sequences, and every collection entry to be a mapping.
+- Malformed snapshots now fail with document-scoped TypeError diagnostics before sorting or constructing canvas nodes/connections; they are no longer allowed to fail later through incidental attribute errors or partial projection work.
+- Valid empty snapshots (Application returns None) and valid empty graph collections remain supported.
+- Source commit: 1cf4ba5419206afc04ac04228bc94b29c02e3492 (ui/canvas/draft_sld_projection.py).
+- No tests, CI, workflows, Qt runtime or GUI checks were run, per the current instruction to defer testing.
