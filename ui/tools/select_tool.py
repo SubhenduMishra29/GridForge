@@ -110,6 +110,14 @@ class SelectTool(ToolBase):
         self._ensure_active()
         if getattr(self, "_reconnect_end", None) is not None:
             return self._commit_draft_wire_reconnect(event)
+        if getattr(self, "_reconnect_armed", False):
+            # Keep the selected draft wire stable while the user chooses which
+            # endpoint to replace. A pointer click here must not fall through
+            # into ordinary selection and discard the reconnect target.
+            self._report_reconnect_status(
+                "Reconnect mode: press S for the source end or T for the target end; Escape cancels."
+            )
+            return True
         self._pressed_hit = self._event_presentation_hit(event)
         self._pressed_mutation_blocked = self._locked_layer_for_hit(self._pressed_hit)
         self._lock_feedback_reported = False
