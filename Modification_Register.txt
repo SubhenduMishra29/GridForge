@@ -18067,3 +18067,24 @@ Date: 2026-12-14
   remain open follow-up work under SLD-17.
 - No tests, imports, CI, workflows, Qt runtime or GUI checks were run, per
   instruction. Verification remains pending.
+
+
+### SLD identity-bearing insertion diagnostics
+Date: 2026-12-14
+
+- Added Controller.show_targeted_diagnostic() and targeted_diagnostic_reported,
+  carrying a user-facing message, canonical target identity and selection domain.
+- ElectricalInsertionTool now associates insertion execution failures and
+  persistence/commit preflight blocks with the existing connection_id.
+- MessagesPanelWidget stores targeted diagnostic rows separately from plain
+  messages so they survive panel refreshes. Selecting a row uses the canonical
+  SelectionManager and the existing SLD diagnostic locator to select and focus
+  the connection presentation.
+- main.py binds the Messages panel to the existing SelectionManager and
+  diagnostic locator; no alternate selection authority or Core/UI coupling
+  was introduced.
+- Remaining SLD-17 scope: WireTool invalid-topology/preflight failures,
+  terminal-level targets, stale-document activation handling and complete
+  failure-path coverage.
+- No tests, imports, CI, workflows, Qt runtime or GUI checks were run, per
+  instruction. Verification remains pending.
