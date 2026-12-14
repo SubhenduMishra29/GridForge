@@ -17151,3 +17151,12 @@ SLD persistent-route projection refresh — 2026-12-14
 - `SLDController.set_connection_route()` persists the route and marks the document dirty but does not itself rebuild the canvas projection. The route-edit controller now refreshes only after command success; rejected edits retain the last accepted projection.
 - Commit: `8bdc58a70f8a5d2958f3b2c449132f07b3371a81`.
 - Static source fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current implementation instruction.
+
+
+### Draft wire endpoint reconnect projection refresh — 2026-12-14
+
+- Corrected the SelectTool reconnect commit path: after the Application accepts `ReconnectDraftConnectionCommand`, it now requests the canonical composite SLD projection refresh through the bound `SLDController` before clearing the reconnect preview.
+- Exposed `SLDController.refresh_presentation()` as the public UI-facing entry point to the refresh handler already bound by `CanvasComposition`. This keeps DraftNetwork mutation in Application and rendering/projection refresh in UI; no Core or scene ownership was added.
+- A projection refresh exception is reported distinctly as “reconnect committed, refresh failed” so the UI does not falsely tell the engineer that the command was rejected after it has already committed.
+- Source commits: `ddb1eb055daec435aa8a86f28f400a50a1f28b66` (`ui/sld/sld_controller.py`), `13b716462578b2964ae85de34a5210254bfba0e5` (`ui/tools/select_tool.py`).
+- Static fetch-back only. No tests, CI, Qt runtime or GUI acceptance were run, per the current instruction to defer testing.
