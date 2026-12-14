@@ -309,7 +309,11 @@ class DraftSLDProjection:
             self._snapshots[key] = snapshot
             active_presentation = getattr(self._application, "presentation", None)
             active_id = getattr(active_presentation, "document_id", None) if active_presentation is not None else None
-            if key == self._active_document_id or key == active_id:
+            # The Application's current presentation is authoritative.
+            # A delayed DraftChanged event for a formerly active document may
+            # refresh that document's cache, but must never republish it over
+            # the canvas after the engineer has switched documents.
+            if key == active_id:
                 self._active_document_id = key
                 self._snapshot = snapshot
         else:
