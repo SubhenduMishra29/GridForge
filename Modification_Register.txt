@@ -16938,3 +16938,14 @@ Date: 2026-12-11
 - Exclude effectively hidden Bus presentations from committed Bus attachment snapping, consistent with equipment-terminal acquisition.
 - When an explicit attachment identity is selected, require exactly one matching visible candidate across registered Bus presentations; duplicate identities fail closed rather than selecting by registration order.
 - Preserve nearest-attachment behavior for Bus-body hits, including the existing equal-distance ambiguity rejection. Code-only correction; no tests, CI, workflows, Qt runtime or GUI verification performed.
+
+
+======================================================================
+
+[2026-12-14] PR #1696 study reconciliation and Tool Shelf metadata search
+
+- Reverted the unsolicited `.github/workflows/targeted-remediation.yml` delta by restoring the exact file content from `main`; no CI/workflow modification remains in this PR diff.
+- Improved canonical ToolShelf search to match all query tokens in any order across ToolDefinition display name, tool ID, category, description, shortcuts and declared capabilities.
+- Kept filtering presentation-only. ToolDefinition remains the canonical metadata source; editor scoping and UIActionRouter dispatch remain authoritative.
+- Added regression source for token-order search, shortcut/capability discovery, editor scoping, active/enabled state refresh and fail-closed missing-route behavior.
+- Verification boundary: source/test fetch-back only. The local checkout command failed because this environment could not resolve github.com; no pytest, imports, compile, Qt runtime or GUI acceptance were executed. Current-head CI must be checked separately.
