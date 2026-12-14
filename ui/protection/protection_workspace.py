@@ -1018,6 +1018,47 @@ class ProtectionInspector(QGroupBox):
             "Enabled", f"  {physical_configuration.enabled}",
             "Blocked", f"  {physical_configuration.blocked}",
         ]
+        # Keep Inspector evidence scoped to the same active project activation
+        # as the selected Relay and its configuration read models.
+        lifecycle = self._application.project_lifecycle
+        active_context = lifecycle.context
+        inspector_scope = (
+            (str(active_context.project_id), int(lifecycle.activation_generation))
+            if lifecycle.has_project and lifecycle.state == "ACTIVE" and active_context is not None
+            else None
+        )
+        persisted_bindings: tuple[Any, ...] = ()
+        audit_records: tuple[Any, ...] = ()
+        audit_cycle_id: str | None = None
+        if inspector_scope is not None:
+            try:
+                persisted_bindings = tuple(self._application.read_protection_measurement_bindings())
+            except (AttributeError, RuntimeError, TypeError):
+                lines.append("Measurement Binding Inventory: unavailable from the Application read model.")
+            try:
+                recent_audit = self._application.read_protection_execution_audit(
+                    project_id=inspector_scope[0], limit=500
+                )
+                if recent_audit:
+                    audit_cycle_id = str(recent_audit[0].cycle_id)
+                    audit_records = tuple(self._application.read_protection_execution_audit_cycle(
+                        project_id=inspector_scope[0], cycle_id=audit_cycle_id
+                    ))
+            except (AttributeError, RuntimeError, TypeError, ValueError):
+                audit_records = ()
+            current_lifecycle = self._application.project_lifecycle
+            current_context = current_lifecycle.context
+            current_scope = (
+                (str(current_context.project_id), int(current_lifecycle.activation_generation))
+                if current_lifecycle.has_project and current_lifecycle.state == "ACTIVE" and current_context is not None
+                else None
+            )
+            if current_scope != inspector_scope:
+                persisted_bindings = ()
+                audit_records = ()
+                audit_cycle_id = None
+                lines.append("Inspection evidence withheld: active project changed during read.")
+
         for configuration in visible_configurations:
             element_id = str(configuration.element_id)
             lines.extend([
@@ -1057,6 +1098,46 @@ class ProtectionInspector(QGroupBox):
                     f"  Operating Time: {decision.operating_time if decision.operating_time is not None else 'n/a'}",
                     f"  Timestamp: {decision.timestamp if decision.timestamp is not None else 'n/a'}",
                 ])
+
+            element_bindings = tuple(
+                item for item in persisted_bindings
+                if str(getattr(item, "protection_element_id", "")) == element_id
+            )
+            lines.append("  Persisted Measurement Sources")
+            if element_bindings:
+                for binding in element_bindings:
+                    lines.append(
+                        f"    {binding.relay_input_id}: {binding.measurement_type} "
+                        f"{binding.result_quantity} | instrument {binding.instrument_id} "
+                        f"ratio {binding.instrument_ratio} | channel {binding.channel_id} "
+                        f"phase {binding.phase_or_sequence} | source {binding.source_equipment_id} "
+                        f"({binding.electrical_side})"
+                    )
+            else:
+                lines.append("    No persisted physical measurement binding is associated with this element.")
+
+            element_audit = tuple(
+                record for record in audit_records
+                if record.record_type == "ELEMENT_CYCLE_OUTCOME"
+                and str(getattr(record, "element_id", "") or getattr(record, "record_key", "")) == element_id
+            )
+            lines.append("  Durable Execution Provenance")
+            if element_audit:
+                latest_record = element_audit[-1]
+                payload = latest_record.payload or {}
+                lines.append(
+                    f"    Cycle: {audit_cycle_id or 'n/a'} | Status: {latest_record.status or 'unknown'} "
+                    f"| Failure: {payload.get('failure_category', 'none')}"
+                )
+                diagnostic_items = tuple(payload.get("diagnostics", ()))
+                if not diagnostic_items:
+                    abort_reason = payload.get("cycle_abort_reason")
+                    if abort_reason and abort_reason != "not_applicable":
+                        diagnostic_items = (str(abort_reason),)
+                if diagnostic_items:
+                    lines.append("    Diagnostics: " + "; ".join(str(item) for item in diagnostic_items if item)[:500])
+            else:
+                lines.append("    No durable per-element execution outcome is recorded in the latest cycle.")
 
         if not relay_configurations:
             lines.extend([
