@@ -251,6 +251,22 @@ class ProjectWorkspaceLifecycle:
         if self._project is None: raise RuntimeError("Cannot replace a document without an active project.")
         if document.project_id not in (None, self._project.project_id): raise ValueError("document belongs to a different project.")
         existing = self._documents.get(document.document_id)
+        if existing is not None:
+            attached_views = self._views.views_for_document(document.document_id)
+            incompatible_views = tuple(
+                view.view_id
+                for view in attached_views
+                if (
+                    not isinstance(document.document_type, str)
+                    or view.view_type.strip().lower()
+                    != document.document_type.strip().lower()
+                )
+            )
+            if incompatible_views:
+                raise ValueError(
+                    "Replacement document type is incompatible with its "
+                    f"registered views: {', '.join(incompatible_views)}"
+                )
         was_active = (
             existing is not None
             and self._documents.active_document_id == document.document_id
