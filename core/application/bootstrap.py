@@ -941,7 +941,13 @@ def create_application(
                     activation_generation=previous_control_generation,
                 )
             control_service.activate(previous_control_configuration)
-            application.configure_control_signal_mapping(previous_control_signal_mapping)
+            application.configure_control_signal_mapping(
+                previous_control_signal_mapping,
+                project_id=(
+                    previous_lifecycle_context.project_id
+                    if previous_lifecycle_context is not None else None
+                ),
+            )
 
         def restore_project_state() -> None:
             nonlocal synchronism_guard, active_acquisition_profiles
@@ -1045,13 +1051,17 @@ def create_application(
                         "Control configuration project_id does not match the active project."
                     )
                 control_configuration.validate()
+                # Install the candidate configuration before its mapping:
+                # mapping validation and project ownership must be evaluated
+                # against the candidate, not the outgoing lifecycle context.
+                control_service.activate(control_configuration)
                 application.control_engine.configure(
                     control_configuration,
                     activation_generation=generation,
                 )
-                control_service.activate(control_configuration)
                 application.configure_control_signal_mapping(
-                    loaded.control_signal_mapping if loaded is not None else None
+                    loaded.control_signal_mapping if loaded is not None else None,
+                    project_id=context.project_id,
                 )
                 # Wiring is activated before receiver registries. Reconcile only
                 # after candidate MeasurementChannels, Protection and Control
