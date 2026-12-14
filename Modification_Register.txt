@@ -18210,3 +18210,28 @@ Verification:
   constructor validation and candidate-generation propagation are confirmed.
 - No tests, imports, CI, runtime, or GUI checks run, per implementation-only
   instruction. Acceptance remains pending.
+
+
+======================================================================
+GridForge V2 — Atomic Control logic reset and simulation epoch restart
+Date: 2026-12-14
+Branch: integration/control-workbench-1696-current
+
+Correction:
+- LogicEngine.reset() now prepares and validates every component's initial
+  state before replacing any live state, preventing partial state replacement
+  when a component reset fails.
+- On successful reset, component signals are cleared together with the
+  restored states.
+- The engine's last evaluation time is reset to None, defining a fresh
+  simulation epoch so a subsequent run may restart at time zero instead of
+  being rejected by the previous run's monotonic-time constraint.
+- Existing component registration, graph topology, enabled flags, and
+  evaluation mode remain unchanged.
+
+Verification:
+- LogicEngine source and this register entry fetched back from the branch;
+  reset staging, atomic state replacement, signal clearing, and time reset
+  confirmed.
+- No tests, imports, CI, runtime, or GUI checks run, per implementation-only
+  instruction. Acceptance remains pending.
