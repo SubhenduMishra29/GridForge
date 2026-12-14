@@ -1392,6 +1392,16 @@ class SelectTool(ToolBase):
             if self._locked_layer_for_hit(hit) is not None:
                 return False
             self._selected_draft_wire_hit = hit
+            views_getter = getattr(scene, "views", None)
+            if callable(views_getter):
+                try:
+                    views = tuple(views_getter())
+                except (RuntimeError, TypeError):
+                    views = ()
+                if views:
+                    center_on = getattr(views[0], "centerOn", None)
+                    if callable(center_on):
+                        center_on(item)
             self._handle_connection_click(connection_id, 0)
             self._clear_pointer_state()
             return True
