@@ -17684,3 +17684,11 @@ SLD persistent-route projection refresh — 2026-12-14
 - Captures and restores the complete workspace transition snapshot if registration or view synchronization fails. Existing-document activation continues through activate_document_id(). A newly active document without a registered view explicitly leaves active_view_id unset rather than exposing a view belonging to another document.
 - Source commit: eb6faa3711a31bbc77b78e3bd83dafa0a313af91 (ui/workspace/project_workspace.py).
 - No tests, CI, workflows, Qt runtime or GUI checks run, per the current instruction to defer testing.
+
+
+### Preserve SLD tab order during document replacement — 2026-12-14
+
+- Corrected DocumentManager.replace(): replacement now swaps the document object at its existing registry key instead of unregistering and reinserting it at the end. This preserves tab/document enumeration order and leaves the active-document identity unchanged for both active and inactive replacements.
+- The previous document's dirty callback is detached; the replacement receives the canonical callback, and dirty state is recalculated from the replacement document's modified state.
+- Source commit: 09aab6bf30e5300ca9a19a7ca2449937ca32bf12 (ui/workspace/document_manager.py).
+- No tests, CI, workflows, Qt runtime or GUI checks run, per the current instruction to defer testing.
