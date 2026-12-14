@@ -1161,3 +1161,10 @@ After `ReconnectDraftConnectionCommand` reports success, SelectTool now reads th
 - Previously, `project(document_id=...)` correctly avoided publishing a non-active document, but `activate_document()` unconditionally assigned the returned snapshot to `_snapshot`, bypassing that ownership guard. A stale or out-of-order activation call could therefore replace the visible canvas with another document's DraftNetwork.
 - Activation now fails closed before changing the active snapshot when the Application has no active SLD document or the requested identity differs. The Application presentation remains authoritative; document-specific cache reads remain separate from canvas activation.
 - Source/fetch-back verification only. No tests, imports, CI, Qt runtime or GUI checks were run; delayed activation behavior remains unverified interactively.
+
+
+### DraftNetwork activation failure preserves retirement state — 2026-12-14
+
+- Hardened `DraftSLDProjection.activate_document()`: when activation temporarily permits a previously retired document so its Application DraftNetwork can be rebuilt, a projection-construction exception now restores that document's retired status before propagating the error.
+- This prevents a failed activation attempt from making a removed document eligible for later delayed `DraftChanged` events. Active canvas identity and snapshot are still assigned only after successful projection construction.
+- Source-only correction. No tests, imports, CI, workflows, Qt runtime or GUI checks were run.
