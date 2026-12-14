@@ -403,6 +403,7 @@ class SelectTool(ToolBase):
             if locked is not None:
                 self._report_locked_mutation(*locked)
                 return True
+            self._clear_draft_wire_reconnect_preview()
             self._reconnect_armed = True
             self._reconnect_end = None
             self._report_reconnect_status("Reconnect mode: press S to replace the source end or T to replace the target end; Escape cancels.")
