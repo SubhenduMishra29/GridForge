@@ -24,7 +24,7 @@ No row is accepted solely because a widget, panel, symbol or screen is visible.
 | SLD-04 | Navigate equipment hierarchy and synchronize selection | Explorer, SelectionManager, SelectionProjectionCoordinator | Code present — unverified | Select from explorer and canvas; verify same Core identity |
 | SLD-05 | Resize and show/hide Tool Shelf, Explorer, Canvas and Inspector independently | SLDEditor four-region splitter | Deterministic splitter sizing regression CI-verified; interactive GUI unverified | Live pointer-drag, visibility combinations and canvas dominance across window sizes |
 | SLD-06 | Place equipment as an engineering draft | Tool/controller, DraftNetwork, Application command lifecycle | Code present — unverified | Drag/drop and click placement; verify draft identity and Core commit boundary |
-| SLD-07 | Rotate and scale symbols without moving electrical terminals incorrectly | Symbol transform and terminal anchor projection | Open | Rotation/scale matrix with endpoint-coordinate assertions and GUI snapping |
+| SLD-07 | Rotate and scale symbols without moving electrical terminals incorrectly | SelectTool atomic group transforms, GraphicsView single-symbol rotation, SetSLDNodeTransformsCommand, terminal-anchor projection | Code present; group rotation/scale regressions authored and pending CI | Execute single/group rotation and scale workflows; verify transformed terminal anchors, undo/redo and GUI snapping |
 | SLD-08 | Connect using actual terminal/attachment identities | EndpointReference, topology commands, SLDController | Open | Terminal hit/snap tests for each supported equipment family |
 | SLD-09 | Construct bus-breaker-bus and bus-bus arrangements | Electrical connection commands and topology validation | Open | GUI workflow plus Core topology assertions |
 | SLD-10 | Insert breaker/transformer/CT into first, middle and last route segments | ElectricalInsertionService, SLDService route split | Regression authored — unverified | Execute segment-boundary tests and inspect route geometry in GUI |
@@ -936,3 +936,11 @@ The initial QtTest pointer-drag correction did not change the two outer splitter
 ### SLD-05 status correction — 2026-12-14
 
 The corrected deterministic splitter sizing regression passed the CI relevant-regression step and the full-suite run on code head `9b250fe7cedca494a3031e8444f024b13c41b4f1`. The two earlier splitter failures no longer appear in the suite. SLD-05 is therefore **implemented with deterministic Qt sizing regression CI-verified**, while live pointer dragging, hide/restore combinations and visual dominance remain unverified until interactive GUI acceptance.
+
+
+### SLD-07 implementation follow-up — 2026-12-14
+
+- Added group-transform regression coverage for rotation about the selection pivot, persisted symbol-angle changes, scale of symbol geometry and relative node positions, source-presentation immutability, and rejection of incomplete selections.
+- Hardened `SelectTool._commit_group_transform` to reject non-finite rotation, scale and translation inputs before command construction, and reject an overflowed/non-finite resulting symbol scale.
+- Added parametrized regression cases for NaN and positive/negative infinity in rotation, scale and translation inputs.
+- Code and regression files are committed on the PR branch. CI is running; do not mark SLD-07 verified until the new test module passes. Terminal-anchor matrix tests already exist separately; full interactive snapping and undo/redo remain open.
