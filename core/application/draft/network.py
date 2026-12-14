@@ -1244,6 +1244,14 @@ class DraftNetwork:
     ) -> "DraftNetwork":
         if not isinstance(data, Mapping):
             raise TypeError("DraftNetwork snapshot must be a mapping.")
+        schema = data.get("schema")
+        if isinstance(schema, bool) or not isinstance(schema, int):
+            raise ValueError("DraftNetwork snapshot schema must be an integer.")
+        if schema != cls.SCHEMA:
+            raise ValueError(
+                f"Unsupported DraftNetwork snapshot schema {schema!r}; "
+                f"expected {cls.SCHEMA}."
+            )
         if not isinstance(project_id, str) or not project_id.strip():
             raise ValueError("DraftNetwork restore requires a non-empty project_id.")
         for collection_name in ("equipment", "connections"):
