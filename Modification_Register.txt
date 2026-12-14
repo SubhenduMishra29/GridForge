@@ -17436,6 +17436,15 @@ SLD persistent-route projection refresh — 2026-12-14
 - Normalizes validated identity fields before freezing the equipment record.
 - No tests, CI, workflows or GUI checks were run.
 
+
+### SLD equipment endpoint-map identity consistency — 2026-12-14
+
+- Validated direct `DraftEquipment` endpoint maps as mappings with non-empty string terminal-role keys.
+- Each mapped endpoint must be a terminal belonging to the same draft equipment, match the map role and canonical equipment type, and exist in the equipment terminal contract.
+- Removed silent key coercion and validated parameter/endpoint mapping keys and values as non-empty strings.
+- Required connection-terminal declarations now reject malformed sequence/value types instead of coercing them.
+- No tests, CI, workflows or GUI checks were run.
+
 ### SLD commit Core identity lookup fails closed — 2026-12-14
 
 - Hardened deterministic Core identity preflight in `core/application/draft/handlers.py`.
