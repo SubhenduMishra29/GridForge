@@ -904,3 +904,17 @@ The 86 failures other than the four focused SLD/reconnect test failures have **n
 ### Splitter regression implementation clarification — 2026-12-14
 
 The initial QtTest pointer-drag correction did not change the two outer splitter sizes in the head `83e3db5c83084f046d1552ba48a9845a69c7294e` run; those two assertions still failed. Replaced that fragile offscreen pointer simulation with deterministic `QSplitter.setSizes()` contract coverage: each splitter handle is required to exist, one adjacent pane is expanded while its neighbor contracts, and all non-adjacent panes must retain their sizes. Added a minimum-size precondition so the contracted pane cannot collapse. This verifies independent splitter sizing at the Qt API/layout level; actual pointer dragging remains an explicit interactive GUI acceptance item and is not claimed tested.
+
+
+### Latest CI evidence and splitter regression correction — 2026-12-14
+
+**Head tested:** `a155e5c3a7af05b0da936fe4d913df2f61c57331` (PR merge ref resolved to `f253ffc26a47138d14bcb990cdf474b9ea7b5992`).
+
+- Solver/provider contract: **passed**.
+- Startup workflow: source integrity/syntax, application startup, runtime engineering smoke, targeted startup regressions, relevant regression tests and DraftNetwork-to-Core commit-boundary: **passed**.
+- Full suite: **failed — 89 failed, 2,074 passed, 32 skipped, 1 warning**.
+- Draft-wire reconnect fixture failures are absent from this run after supplying the active Core Network to the fixtures.
+- Three splitter test cases remain failing: body handles 1 and 2 and center vertical handle 1. They were attempting to resize adjacent panes already clamped at their minimum sizes. Commit `9b250fe7cedca494a3031e8444f024b13c41b4f1` changes the test setup to seed feasible, non-minimum sizes before applying the sizing operation. This correction is pending a fresh CI result.
+- The prior exact base comparison on older head `83e3db5c83084f046d1552ba48a9845a69c7294e` showed 95 failures on base and 88 on that PR head (86 common, 9 base-only, 2 PR-only splitter failures). That historical comparison is not a substitute for re-running the latest head, and it does not resolve the current 89 failures.
+
+**Acceptance disposition:** splitter resizing remains **implemented/unverified**; deterministic Qt sizing test currently failing on the previous head; actual pointer-drag acceptance not performed. Full-suite gate remains **failed**. No local Qt/Application/Core test execution, live GUI acceptance, save/reopen identity acceptance or reference-pack visual comparison was performed. Keep PR #1696 Draft.
