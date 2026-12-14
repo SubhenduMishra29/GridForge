@@ -17840,3 +17840,21 @@ Correction:
 Verification:
 - Source and register fetch-back only. Tests, CI, workflows and live Qt GUI
   acceptance were not run, as deferred by instruction.
+
+
+======================================================================
+GridForge V2 — SLD Inspector unrelated-removal event isolation
+Date: 2026-12-14
+
+Correction:
+- SelectionProjectionCoordinator now terminates processing for an
+  ElementRemoved or SimpleWireConnectionRemoved event after checking whether
+  the removed identity is selected.
+- A selected removed object clears selection and Inspector projection; an
+  unrelated removal no longer re-resolves and republishes the unchanged
+  Inspector target. This preserves selection ownership and avoids unrelated
+  panel churn without suppressing other projection subscribers.
+
+Verification:
+- Source and register fetch-back only. Tests, CI, workflows and live Qt GUI
+  acceptance were not run, as deferred by instruction.
