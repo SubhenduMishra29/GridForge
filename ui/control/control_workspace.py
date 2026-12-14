@@ -112,6 +112,7 @@ class ControlWorkspace(QWidget):
             canvas=self._canvas,
             canvas_refresh=self._presentation_refresh,
             history_refresh=self._toolbar.refresh_history_state,
+            state_refresh=self._refresh_project_state,
         )
         self._inspector.setMinimumWidth(280)
         self._inspector.setMaximumWidth(420)
@@ -121,6 +122,7 @@ class ControlWorkspace(QWidget):
         root.setSpacing(0)
         root.addWidget(self._toolbar, 0)
         root.addWidget(self._view, 1)
+        root.addWidget(self._status, 0)
         # ControlEditor owns the visible ToolShelf; this workspace retains only
         # registry metadata and activation, not a second tool-presentation widget.
 
@@ -174,6 +176,14 @@ class ControlWorkspace(QWidget):
 
     def refresh(self) -> None:
         self._coordinator.refresh_current()
+
+    def _refresh_project_state(self) -> None:
+        """Mirror the canonical Application dirty state after every project event."""
+        try:
+            dirty = bool(self._application.is_dirty)
+        except Exception:
+            dirty = False
+        self._status.set_project_dirty(dirty)
 
     def _interaction_cancel(self) -> None:
         self._interaction.cancel()
