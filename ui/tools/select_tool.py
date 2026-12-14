@@ -408,10 +408,12 @@ class SelectTool(ToolBase):
             self._report_reconnect_status("Reconnect mode: press S to replace the source end or T to replace the target end; Escape cancels.")
             return True
         if getattr(self, "_reconnect_armed", False) and key in (83, "S", "s"):
+            self._clear_draft_wire_reconnect_preview()
             self._reconnect_end = "source"
             self._report_reconnect_status("Reconnect source end: move to a valid electrical endpoint and click to commit.")
             return True
         if getattr(self, "_reconnect_armed", False) and key in (84, "T", "t"):
+            self._clear_draft_wire_reconnect_preview()
             self._reconnect_end = "target"
             self._report_reconnect_status("Reconnect target end: move to a valid electrical endpoint and click to commit.")
             return True
