@@ -19801,3 +19801,28 @@ Verification:
 - No tests, imports, CI/workflows, application startup, Qt runtime or GUI
   acceptance checks were run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Power Flow Branch-Flow Availability Disclosure
+Date: 2026-12-15
+Target: SubhenduMishra29/GridForge PR #1696
+
+- PowerFlowResult currently publishes voltage magnitudes, voltage angles,
+  convergence/iteration data and bus identities; the engineering conversion
+  publishes per-Bus voltage quantities only.
+- Existing LineFlowCalculator and TransformerFlowCalculator outputs are not
+  included in the published Power Flow StudyResult contract.
+- Added an explicit Study result disclosure that line/transformer terminal
+  MW/Mvar, current, loading percentage and thermal-limit status are not
+  available in the current result payload.
+- The UI does not execute flow calculators or infer branch loading.
+- This is a transparency correction, not completion of branch-flow result
+  integration. A canonical Analysis/Application result contract remains
+  required before these quantities can be presented.
+
+Verification:
+- Source update and GitHub fetch-back verification only.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per current instruction.
+======================================================================
