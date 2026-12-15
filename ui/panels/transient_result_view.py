@@ -677,6 +677,8 @@ class TransientResultViewWidget(QWidget):
                 return f"I₁ {complex_value(value[0])}; I₂ {complex_value(value[1])}"
             if quantity == "Electrical power":
                 return f"P {float(value[0]):.7g}; Q {float(value[1]):.7g}"
+            if quantity == "Switch availability":
+                return "Available" if value else "Unavailable"
             return "Closed" if value else "Open"
 
         rows: list[tuple[str, str, object, object, str]] = []
