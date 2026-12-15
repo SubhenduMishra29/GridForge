@@ -20597,3 +20597,11 @@ Correction — Protection contribution reconciliation:
   evaluation cannot reuse or dispatch through the live Protection runtime.
 - This supersedes the earlier register statement that the current root #1696
   already contained all Protection snapshot guards.
+
+
+Madhuri PR reconciliation:
+- Closed duplicate draft PR #1765 after confirming its unique snapshot-lock
+  and scenario-provenance changes are included in this branch; the newer
+  isolated non-operating Study runtime supersedes its older live-cycle path.
+- Added a supersession note to #1765 linking the work to #1767. No unique
+  Protection snapshot or measurement provenance change was discarded.
