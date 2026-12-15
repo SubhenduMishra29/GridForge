@@ -1270,3 +1270,14 @@ After `ReconnectDraftConnectionCommand` reports success, SelectTool now reads th
 | STUDY-PF-RESULT-02 | Distinguish observed numerical range from engineering acceptance | StudyProjection presentation boundary; solver/analysis owns limits and violations | Code present — unverified; no voltage band or pass/fail decision is inferred in UI | Verify voltage-limit assessment is sourced only from a published solver/analysis result when available |
 
 Verification boundary: source/fetch-back only. No tests, imports, CI, application startup, Qt runtime or GUI acceptance checks were run.
+
+
+## Power Flow branch-flow result availability — 2026-12-15
+
+| ID | Engineer action / requirement | Authoritative path / evidence target | Current status | Acceptance evidence required |
+|---|---|---|---|---|
+| STUDY-PF-RESULT-03 | Inspect line terminal P/Q, current, losses and branch loading | Core Analysis line-flow result → immutable StudyResult publication → StudyProjection | Not integrated; current PowerFlowResult publishes bus voltage magnitudes/angles, not line-flow records. UI now discloses unavailable quantities instead of calculating them. | Publish immutable line-flow records from the canonical Analysis/Application path, preserve branch identity and units, then display terminal P/Q/current/losses from the published result. |
+| STUDY-PF-RESULT-04 | Inspect transformer terminal P/Q, current and loading | Core Analysis transformer-flow result → immutable StudyResult publication → StudyProjection | Not integrated; TransformerFlowCalculator exists separately, but its output is not part of the Power Flow StudyResult payload. | Publish transformer terminal quantities with explicit rating/base semantics; display loading only when a valid rating and published loading quantity are present. |
+| STUDY-PF-RESULT-05 | Avoid false thermal/compliance claims | Published solver/analysis violation contract | UI explicitly reports branch thermal status unavailable; no limits or pass/fail are inferred. | Show thermal violations only when supplied by the authoritative analysis result with limit, measured value, unit and element identity. |
+
+Verification boundary: source/fetch-back only. No tests, imports, CI, application startup, Qt runtime or GUI acceptance checks were run.
