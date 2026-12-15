@@ -81,6 +81,23 @@ class StudyToolRuntime:
             raise RuntimeError("StudyCaseController is not bound.")
         return self._study_case_controller.run_study(study_id)
 
+    def export_selected_result(self) -> str:
+        """Export the selected contingency Study Case through its controller."""
+        if self._study_case_controller is None:
+            raise RuntimeError("StudyCaseController is not bound.")
+        if self._study_case_id_provider is None:
+            raise RuntimeError("Study Case selection is not bound.")
+        study_id = self._study_case_id_provider()
+        if study_id is None:
+            raise RuntimeError("Select a Study Case before exporting its result.")
+        export = getattr(self._study_case_controller, "export_contingency_result", None)
+        if not callable(export):
+            raise RuntimeError("StudyCaseController does not expose contingency result export.")
+        payload = export(study_id)
+        if not isinstance(payload, str) or not payload:
+            raise RuntimeError("The selected Contingency Study Result could not be exported.")
+        return payload
+
     def export_selected_comparison(
         self, left_source: str, left_record_id: object,
         right_source: str, right_record_id: object,
