@@ -2118,8 +2118,28 @@ def _build_application_impl(
     study_tool_runtime.bind_study_case_selection_provider(study_cases_panel.selected_case_id)
     workspace_surface_host.bind_study_case_panel(study_cases_panel)
     study_result_export_service = StudyResultExportService()
+
+    def export_selected_study_result(result: object, destination: str) -> object:
+        """Use the typed Application contract for live JSON; retain archive/CSV export."""
+        is_archived = getattr(result, "record_id", None) is not None
+        suffix = str(destination).lower()
+        if not is_archived and suffix.endswith(".json"):
+            study_id = getattr(result, "study_id", None)
+            if study_id is None:
+                raise ValueError("The selected live Study Result has no Study Case identity.")
+            payload = study_case_controller.export_study_result(study_id)
+            if not isinstance(payload, str) or not payload:
+                raise RuntimeError("Application returned an empty typed Study Result export.")
+            # ControlSurfaceHost supplies a same-directory temporary destination
+            # and atomically replaces the requested file only after this returns.
+            with open(destination, "w", encoding="utf-8", newline="\\n") as stream:
+                stream.write(payload)
+                stream.write("\\n")
+            return destination
+        return study_result_export_service.export_to_path(result, destination)
+
     workspace_surface_host.bind_study_result_export_handler(
-        study_result_export_service.export_to_path
+        export_selected_study_result
     )
     study_cases_panel.set_export_handler(study_result_export_service.export_to_path)
     study_cases_panel.set_run_handler(study_case_controller.run_study)
