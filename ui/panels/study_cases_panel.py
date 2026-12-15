@@ -132,6 +132,26 @@ class StudyCasesPanelWidget(QWidget):
         self._comparison_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self._comparison_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self._comparison_table.setVisible(False)
+        self._contingency_filter = QComboBox(self)
+        self._contingency_filter.addItem("All outcomes", "all")
+        self._contingency_filter.addItem("Failed / non-converged", "failed")
+        self._contingency_filter.addItem("Engineering violations", "violations")
+        self._contingency_filter.addItem("No violations", "clear")
+        self._contingency_filter.currentIndexChanged.connect(self._render_contingency_table)
+        self._contingency_search = QLineEdit(self)
+        self._contingency_search.setPlaceholderText("Filter case or outage equipment ID…")
+        self._contingency_search.textChanged.connect(self._render_contingency_table)
+        self._contingency_table = QTableWidget(self)
+        self._contingency_table.setColumnCount(6)
+        self._contingency_table.setHorizontalHeaderLabels((
+            "Contingency Case", "Outage Equipment", "Outcome", "Convergence",
+            "Violations", "Highest Severity",
+        ))
+        self._contingency_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self._contingency_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self._contingency_table.setSortingEnabled(True)
+        self._contingency_table.setVisible(False)
+        self._contingency_result_value = None
         self._transient_result_view = TransientResultViewWidget(self)
         self._archive_heading = QLabel("Archived Executions", self)
         self._archive_search = QLineEdit(self)
@@ -169,6 +189,9 @@ class StudyCasesPanelWidget(QWidget):
         layout.addWidget(self._result_heading)
         layout.addWidget(self._result_list)
         layout.addWidget(self._comparison_table)
+        layout.addWidget(self._contingency_filter)
+        layout.addWidget(self._contingency_search)
+        layout.addWidget(self._contingency_table)
         layout.addWidget(self._transient_result_view)
         layout.addWidget(self._archive_heading)
         layout.addWidget(self._archive_search)
@@ -359,6 +382,10 @@ class StudyCasesPanelWidget(QWidget):
 
     def set_transient_result(self, result: TransientResultPresentationReadModel) -> None:
         """Display complete aligned transient samples and their event timeline."""
+        self._contingency_result_value = None
+        self._contingency_table.setVisible(False)
+        self._contingency_filter.setVisible(False)
+        self._contingency_search.setVisible(False)
         self._comparison_table.setRowCount(0)
         self._comparison_table.setVisible(False)
         self._result_heading.setText(
@@ -376,6 +403,10 @@ class StudyCasesPanelWidget(QWidget):
 
     def set_archive_comparison_result(self, result: object) -> None:
         """Render the Application comparison read model without recalculating values."""
+        self._contingency_result_value = None
+        self._contingency_table.setVisible(False)
+        self._contingency_filter.setVisible(False)
+        self._contingency_search.setVisible(False)
         self._transient_result_view.clear_result()
         self._result_heading.setText("Archived Study Execution Comparison")
         self._result_list.clear()
@@ -416,7 +447,69 @@ class StudyCasesPanelWidget(QWidget):
         self._comparison_table.setVisible(bool(deltas))
         self._comparison_table.resizeColumnsToContents()
 
+    def set_contingency_result(self, value: object) -> None:
+        """Render Application-published contingency cases in a read-only, filterable table."""
+        self._contingency_result_value = value
+        self._transient_result_view.clear_result()
+        self._transient_result_view.setVisible(False)
+        self._comparison_table.setRowCount(0)
+        self._comparison_table.setVisible(False)
+        self._contingency_filter.setCurrentIndex(0)
+        self._contingency_search.clear()
+        self._render_contingency_table()
+
+    def _render_contingency_table(self, *_args: object) -> None:
+        value = self._contingency_result_value
+        cases = tuple(getattr(value, "cases", ()) or ()) if value is not None else ()
+        outcome_filter = str(self._contingency_filter.currentData() or "all")
+        query = self._contingency_search.text().strip().casefold()
+        rows = []
+        for index, case in enumerate(cases):
+            outages = tuple(getattr(case, "outages", ()) or ())
+            violations = tuple(getattr(case, "violations", ()) or ())
+            success = bool(getattr(case, "success", False))
+            converged = bool(getattr(case, "converged", False))
+            if outcome_filter == "failed" and success and converged:
+                continue
+            if outcome_filter == "violations" and not violations:
+                continue
+            if outcome_filter == "clear" and violations:
+                continue
+            case_id = str(getattr(case, "case_id", f"case-{index + 1}"))
+            outage_text = ", ".join(str(item) for item in outages) or "Not reported"
+            if query and query not in case_id.casefold() and query not in outage_text.casefold():
+                continue
+            severities = tuple(
+                str(getattr(item, "severity", "") or "").strip()
+                for item in violations
+                if str(getattr(item, "severity", "") or "").strip()
+            )
+            severity_rank = {"critical": 4, "high": 3, "major": 3, "medium": 2, "moderate": 2, "low": 1, "minor": 1}
+            highest = max(severities, key=lambda item: severity_rank.get(item.casefold(), 0), default="—")
+            outcome = "Passed" if success else "Failed"
+            if not converged:
+                outcome = "Non-converged" if success else "Failed / non-converged"
+            rows.append((
+                case_id, outage_text, outcome,
+                "Converged" if converged else "Not converged",
+                str(len(violations)), highest,
+            ))
+        self._contingency_table.setSortingEnabled(False)
+        self._contingency_table.setRowCount(len(rows))
+        for row_index, values in enumerate(rows):
+            for column, item in enumerate(values):
+                self._contingency_table.setItem(row_index, column, QTableWidgetItem(str(item)))
+        self._contingency_table.setSortingEnabled(True)
+        self._contingency_table.setVisible(value is not None)
+        self._contingency_table.resizeColumnsToContents()
+        self._contingency_filter.setVisible(value is not None)
+        self._contingency_search.setVisible(value is not None)
+
     def set_result_details(self, title: str, lines: Iterable[str]) -> None:
+        self._contingency_result_value = None
+        self._contingency_table.setVisible(False)
+        self._contingency_filter.setVisible(False)
+        self._contingency_search.setVisible(False)
         self._comparison_table.setRowCount(0)
         self._comparison_table.setVisible(False)
         self._transient_result_view.clear_result()
