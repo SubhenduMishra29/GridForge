@@ -209,6 +209,19 @@ class ControlWorkspace(QWidget):
         component_ids = {c.component_id for c in read_model.components}
         if self._interaction.selected_component_id not in component_ids:
             self._interaction._select_component(None)
+        selected_connection = self._interaction.selected_connection
+        if selected_connection is not None:
+            connection_identities = {
+                (
+                    str(item.source_component),
+                    str(item.source_output),
+                    str(item.target_component),
+                    str(item.target_input),
+                )
+                for item in read_model.connections
+            }
+            if selected_connection not in connection_identities:
+                self._interaction._select_connection(None)
 
     def _refresh_history_actions(self) -> None:
         controller = self._controller
