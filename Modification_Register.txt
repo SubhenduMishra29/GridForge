@@ -20942,3 +20942,34 @@ Verification:
 - No tests, imports, application startup, Qt runtime, GUI acceptance or
   CI/workflows were run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Archive verification detects duplicate identities and scan failures
+Date: 2026-12-15
+Branch: studies/results-workbench-completion
+PR: #1767
+
+Correction:
+- Integrity verification now scans the complete selected project/generation
+  scope before classifying successfully decoded archive UUIDs.
+- If one archive execution UUID appears in multiple files (including across
+  activation-generation directories), every copy is reported invalid and
+  none is included in valid_record_ids. This avoids treating the first
+  encountered duplicate as trustworthy.
+- Project-directory and generation-directory enumeration failures are
+  surfaced as invalid_records diagnostics instead of escaping the verifier
+  or appearing as an empty archive.
+- Unexpected, non-positive or non-integer generation directory names are
+  reported as malformed archive structure.
+- The existing verification read-model fields and invalid_records tuple
+  contract remain unchanged. Verification remains read-only; no repair,
+  deletion or automatic quarantine is performed.
+
+Verification:
+- Source and Modification Register fetched back and checked for
+  duplicate-identity aggregation, all-copy invalidation, directory access
+  diagnostics and malformed generation-directory handling.
+- No tests, imports, application startup, Qt runtime, GUI acceptance or
+  CI/workflows were run, per current instruction.
+======================================================================
