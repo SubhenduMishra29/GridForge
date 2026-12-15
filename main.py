@@ -2072,7 +2072,7 @@ def _build_application_impl(
         explorer=detached.get("study_cases"),
         inspector=study_inspector,
     )
-    # Study Cases remains the authoring/execution surface; the dashboard is its contextual inspector.
+    # Study Cases is the Explorer; the Inspector owns New Case authoring, lifecycle commands and contextual diagnostics.
     workspace_surface_host.validate_required_region_widgets(
         "study",
         ("explorer", "sidebar"),
