@@ -204,6 +204,14 @@ class MeasurementSamplePublication:
             raise ValueError("measurement value must be finite.")
 
 
+@dataclass(frozen=True, slots=True)
+class MeasurementFrameNotificationFailure:
+    """A post-commit consumer notification failure; sample data remains committed."""
+
+    channel_id: str
+    message: str
+
+
 class MeasurementChannelService:
     """Own the active project's authoritative MeasurementChannel collection.
 
@@ -767,10 +775,21 @@ class MeasurementChannelService:
 
             if handler is None:
                 return ()
-            return tuple(
-                handler(channel.id, float(first.timestamp), float(trusted_now), acquisition_frame_id)
-                for _, channel in resolved
-            )
+            notifications: list[Any] = []
+            for _, channel in resolved:
+                try:
+                    notifications.append(
+                        handler(channel.id, float(first.timestamp), float(trusted_now), acquisition_frame_id)
+                    )
+                except Exception as exc:
+                    # Sample commit is already complete. Continue notifying the
+                    # remaining channels and return an explicit per-channel
+                    # failure instead of misreporting the frame as rolled back.
+                    notifications.append(MeasurementFrameNotificationFailure(
+                        channel_id=channel.id,
+                        message=str(exc) or exc.__class__.__name__,
+                    ))
+            return tuple(notifications)
 
     def publish_unavailable(
         self,
