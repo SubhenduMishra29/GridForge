@@ -38,6 +38,8 @@ class StudyCasesPanelWidget(QWidget):
         self._result_selection_handler: Callable[[UUID | None], object] | None = None
         self._selection_changed_handler: Callable[[object | None], object] | None = None
         self._case_rows: tuple[object, ...] = ()
+        # Preserve an explicit Inspector/Explorer clear across case-list refreshes.
+        self._case_selection_explicitly_cleared = False
         self._run_future = None
         self._run_timer = QTimer(self)
         self._run_timer.setInterval(100)
@@ -528,7 +530,8 @@ class StudyCasesPanelWidget(QWidget):
                                    if getattr(row, "study_id", None) == previous_id), -1)
             if restored_index >= 0:
                 self._list.setCurrentRow(restored_index)
-            elif self._case_rows:
+            elif self._case_rows and previous_id is None and not self._case_selection_explicitly_cleared:
+                # Default only on first load; do not replace a cleared or removed selection.
                 self._list.setCurrentRow(0)
         finally:
             self._list.blockSignals(previous_signal_state)
@@ -1623,6 +1626,7 @@ class StudyCasesPanelWidget(QWidget):
     def select_case(self, study_id: UUID | None) -> None:
         """Select a canonical Study Case identity, or clear selection when None."""
         if study_id is None:
+            self._case_selection_explicitly_cleared = True
             if self._list.currentRow() >= 0:
                 self._list.setCurrentRow(-1)
             return
@@ -1646,6 +1650,8 @@ class StudyCasesPanelWidget(QWidget):
         return study_id if isinstance(study_id, UUID) else None
 
     def _on_case_selected(self, _index: int) -> None:
+        if self._list.currentRow() >= 0:
+            self._case_selection_explicitly_cleared = False
         self._update_draft_run_enabled()
         if self._selection_changed_handler is not None:
             self._selection_changed_handler(self.selected_case())
