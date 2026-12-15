@@ -210,8 +210,11 @@ class StudyCasesPanelWidget(QWidget):
         self._result_detail_filter.textChanged.connect(self._render_structured_result_details)
         self._structured_result_rows: tuple[tuple[str, str, str], ...] = ()
         self._result_detail_table = QTableWidget(self)
-        self._result_detail_table.setColumnCount(3)
-        self._result_detail_table.setHorizontalHeaderLabels(("Section", "Result / Equipment Path", "Value / Unit"))
+        self._result_detail_table.setColumnCount(8)
+        self._result_detail_table.setHorizontalHeaderLabels((
+            "Section", "Equipment / Bus", "Service / State", "Terminals",
+            "Electrical Quantities", "Current / Loss", "Rating / Loading", "Additional",
+        ))
         self._result_detail_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self._result_detail_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self._result_detail_table.setSortingEnabled(True)
@@ -1236,15 +1239,53 @@ class StudyCasesPanelWidget(QWidget):
     def set_structured_result_details(self, title: str, lines: Iterable[str]) -> None:
         """Render bounded Application result lines as searchable engineering rows."""
         self.set_result_details(title, ())
-        rows: list[tuple[str, str, str]] = []
+        rows: list[tuple[str, ...]] = []
+        equipment_section = "Result"
         for line in lines:
-            text = str(line)
+            text = str(line).strip()
+            if not text:
+                continue
+            folded = text.casefold()
+            if folded.startswith("branch | service state"):
+                equipment_section = "Line / Cable Branch"
+                continue
+            if folded.startswith("transformer | service state"):
+                equipment_section = "Transformer"
+                continue
+            if folded.startswith("bus id | voltage"):
+                equipment_section = "Bus"
+                continue
+            if "|" in text:
+                fields = tuple(part.strip() for part in text.split("|"))
+                if equipment_section == "Bus" and len(fields) >= 4:
+                    rows.append((
+                        "Bus", fields[0], "—", "—",
+                        f"Voltage {fields[1]} pu / {fields[2]} kV",
+                        f"Angle {fields[3]} deg", "—", "—",
+                    ))
+                    continue
+                if equipment_section == "Line / Cable Branch" and len(fields) >= 8:
+                    rows.append((
+                        equipment_section, fields[0], fields[1], fields[2],
+                        f"P/Q from {fields[3]}; P/Q to {fields[4]}",
+                        f"I from/to {fields[5]}; P loss {fields[6]}",
+                        fields[7], "—",
+                    ))
+                    continue
+                if equipment_section == "Transformer" and len(fields) >= 8:
+                    rows.append((
+                        equipment_section, fields[0], fields[1], fields[2],
+                        f"P/Q from {fields[3]}; P/Q to {fields[4]}",
+                        f"I from/to {fields[5]}",
+                        f"S from/to {fields[6]}; {fields[7]}", "—",
+                    ))
+                    continue
             path, separator, value = text.partition(": ")
             if not separator:
                 path, value = "detail", text
             normalized_path = path.strip() or "detail"
             section = normalized_path.split(".", 1)[0].split("[", 1)[0] or "result"
-            rows.append((section, normalized_path, value))
+            rows.append((section, normalized_path, value, "—", "—", "—", "—", "—"))
         self._structured_result_rows = tuple(rows)
         sections = tuple(sorted({row[0] for row in rows}, key=str.casefold))
         self._result_section_filter.blockSignals(True)
