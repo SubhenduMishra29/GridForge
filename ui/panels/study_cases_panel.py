@@ -32,6 +32,9 @@ class StudyCasesPanelWidget(QWidget):
         self._run_error_handler: Callable[[BaseException], object] | None = None
         self._active_study_id: UUID | None = None
         self._create_handler: Callable[..., object] | None = None
+        self._protection_catalog_handler: Callable[[], tuple[tuple[object, ...], tuple[object, ...]]] | None = None
+        self._protection_functions: tuple[object, ...] = ()
+        self._protection_bindings: tuple[object, ...] = ()
         self._result_selection_handler: Callable[[UUID | None], object] | None = None
         self._case_rows: tuple[object, ...] = ()
         self._run_future = None
@@ -46,6 +49,9 @@ class StudyCasesPanelWidget(QWidget):
         self._study_type.addItem("Short-Circuit", "short_circuit")
         self._study_type.addItem("Transient Stability", "transient_stability")
         self._study_type.addItem("Protection", "protection")
+        self._study_type.currentIndexChanged.connect(self._refresh_protection_catalog)
+        self._protection_downstream.currentIndexChanged.connect(self._refresh_binding_choices)
+        self._protection_upstream.currentIndexChanged.connect(self._refresh_binding_choices)
         self._slack_bus = QComboBox(self)
         self._fault_bus = QComboBox(self)
         self._pv_buses = QLineEdit(self)
@@ -80,13 +86,17 @@ class StudyCasesPanelWidget(QWidget):
         self._protection_fault_r.setText("0")
         self._protection_fault_x = QLineEdit(self)
         self._protection_fault_x.setText("0")
-        self._protection_downstream = QLineEdit(self)
+        self._protection_downstream = QComboBox(self)
+        self._protection_downstream.addItem("Select…", None)
         self._protection_downstream.setPlaceholderText("Downstream Protection function ID")
-        self._protection_downstream_binding = QLineEdit(self)
+        self._protection_downstream_binding = QComboBox(self)
+        self._protection_downstream_binding.addItem("Select…", None)
         self._protection_downstream_binding.setPlaceholderText("Downstream measurement binding ID")
-        self._protection_upstream = QLineEdit(self)
+        self._protection_upstream = QComboBox(self)
+        self._protection_upstream.addItem("Select…", None)
         self._protection_upstream.setPlaceholderText("Upstream Protection function ID")
-        self._protection_upstream_binding = QLineEdit(self)
+        self._protection_upstream_binding = QComboBox(self)
+        self._protection_upstream_binding.addItem("Select…", None)
         self._protection_upstream_binding.setPlaceholderText("Upstream measurement binding ID")
         self._protection_breaker_time = QLineEdit(self)
         self._protection_breaker_time.setPlaceholderText("Downstream breaker clearing time (s)")
@@ -272,6 +282,67 @@ class StudyCasesPanelWidget(QWidget):
 
     def set_create_handler(self, handler: Callable[..., object] | None) -> None:
         self._create_handler = handler
+
+    def set_protection_catalog_handler(
+        self,
+        handler: Callable[[], tuple[tuple[object, ...], tuple[object, ...]]] | None,
+    ) -> None:
+        """Connect the Application-backed Protection read-model provider."""
+        self._protection_catalog_handler = handler
+        self._refresh_protection_catalog()
+
+    def _refresh_protection_catalog(self, *_args: object) -> None:
+        if str(self._study_type.currentData()) != "protection":
+            return
+        if self._protection_catalog_handler is None:
+            return
+        try:
+            functions, bindings = self._protection_catalog_handler()
+        except Exception:
+            functions, bindings = (), ()
+        self._protection_functions = tuple(functions)
+        self._protection_bindings = tuple(bindings)
+        for control in (self._protection_downstream, self._protection_upstream):
+            control.clear()
+            control.addItem("Select Protection function…", None)
+            for item in self._protection_functions:
+                element_id = str(getattr(item, "element_id", "")).strip()
+                if not element_id:
+                    continue
+                label = (
+                    f"{getattr(item, 'name', '')} "
+                    f"({getattr(item, 'function_code', '')}) — Relay {getattr(item, 'relay_id', '')} "
+                    f"[{element_id}]"
+                )
+                control.addItem(label, element_id)
+        self._refresh_binding_choices()
+
+    def _refresh_binding_choices(self, *_args: object) -> None:
+        for control, function_control in (
+            (self._protection_downstream_binding, self._protection_downstream),
+            (self._protection_upstream_binding, self._protection_upstream),
+        ):
+            selected_function = function_control.currentData()
+            control.clear()
+            control.addItem("Select measurement binding…", None)
+            for item in self._protection_bindings:
+                if str(getattr(item, "protection_element_id", "")) != str(selected_function or ""):
+                    continue
+                binding_id = str(getattr(item, "binding_id", "")).strip()
+                if not binding_id:
+                    continue
+                endpoint = getattr(item, "source_endpoint_reference", {})
+                endpoint_label = str(dict(endpoint)) if hasattr(endpoint, "items") else str(endpoint)
+                label = (
+                    f"{getattr(item, 'measurement_type', '')} "
+                    f"{getattr(item, 'phase_or_sequence', '')} / {getattr(item, 'electrical_side', '')} — "
+                    f"Instrument {getattr(item, 'instrument_id', '')} "
+                    f"({getattr(item, 'instrument_ratio', '')}) — "
+                    f"Channel {getattr(item, 'channel_id', '')} / RelayInput {getattr(item, 'relay_input_id', '')} — "
+                    f"Source {getattr(item, 'source_equipment_id', '')} {endpoint_label} [{binding_id}]"
+                )
+                control.addItem(label, binding_id)
+
 
     def set_run_handler(self, handler: Callable[[UUID], object] | None) -> None:
         self._run_handler = handler
@@ -518,10 +589,10 @@ class StudyCasesPanelWidget(QWidget):
 
     def _add_protection_coordination_pair(self) -> None:
         values = (
-            self._protection_downstream.text().strip(),
-            self._protection_downstream_binding.text().strip(),
-            self._protection_upstream.text().strip(),
-            self._protection_upstream_binding.text().strip(),
+            str(self._protection_downstream.currentData() or "").strip(),
+            str(self._protection_downstream_binding.currentData() or "").strip(),
+            str(self._protection_upstream.currentData() or "").strip(),
+            str(self._protection_upstream_binding.currentData() or "").strip(),
             self._protection_breaker_time.text().strip(),
             self._protection_cti.text().strip(),
         )
@@ -567,10 +638,10 @@ class StudyCasesPanelWidget(QWidget):
             str(self._protection_fault_type.currentData()),
             self._protection_fault_r.text().strip() or "0",
             self._protection_fault_x.text().strip() or "0",
-            self._protection_downstream.text(),
-            self._protection_downstream_binding.text(),
-            self._protection_upstream.text(),
-            self._protection_upstream_binding.text(),
+            str(self._protection_downstream.currentData() or ""),
+            str(self._protection_downstream_binding.currentData() or ""),
+            str(self._protection_upstream.currentData() or ""),
+            str(self._protection_upstream_binding.currentData() or ""),
             self._protection_breaker_time.text(),
             self._protection_cti.text(),
             tuple(self._protection_scenario_rows),
