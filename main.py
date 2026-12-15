@@ -2061,7 +2061,12 @@ def _build_application_impl(
         "protection",
         ("explorer", "sidebar", "diagnostics", "status"),
     )
-    study_inspector = StudyInspectorWidget(dashboard=motor_dynamics_dashboard, parent=window)
+    study_inspector = StudyInspectorWidget(
+        dashboard=motor_dynamics_dashboard,
+        authoring_widget=study_cases_panel.authoring_widget(),
+        command_widget=study_cases_panel.command_widget(),
+        parent=window,
+    )
     workspace_surface_host.set_region_widgets(
         "study",
         explorer=detached.get("study_cases"),
