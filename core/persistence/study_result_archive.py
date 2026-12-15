@@ -972,7 +972,18 @@ class StudyResultArchive:
                         raise StudyResultArchiveError("Study Result archive activation-generation path mismatch.")
                     valid.append(record.record_id)
                 except StudyResultArchiveError as exc:
-                    invalid.append((path.name, str(exc)))
+                    # The filename carries both the original Study Case UUID
+                    # and the unique archive execution UUID. Preserve the
+                    # latter in diagnostics even when the envelope itself is
+                    # too damaged to decode (for example, a checksum failure).
+                    record_id_text = path.stem.rsplit(".", 1)[-1]
+                    try:
+                        record_id = UUID(record_id_text)
+                    except (ValueError, AttributeError):
+                        identity = "archive record ID unavailable from filename"
+                    else:
+                        identity = f"archive record ID {record_id}"
+                    invalid.append((path.name, f"{identity}: {exc}"))
         return StudyResultArchiveVerification(
             project_id=project_id,
             scanned_count=scanned,
