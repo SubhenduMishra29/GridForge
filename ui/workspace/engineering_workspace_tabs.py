@@ -1213,8 +1213,11 @@ class ReportsWorkspaceView(QWidget):
                 )
             self._archive_details.addItem("The selected archived execution is no longer available.")
             return
+        archive_projection_selected = False
         if callable(self._archive_selection_handler):
-            self._archive_selection_handler(getattr(record, "record_id", selected[0]))
+            archive_projection_selected = bool(
+                self._archive_selection_handler(getattr(record, "record_id", selected[0]))
+            )
         panel = self._study_cases_panel
         if panel is not None:
             study_type = str(getattr(record, "study_type", "")).strip().lower()
@@ -1227,7 +1230,8 @@ class ReportsWorkspaceView(QWidget):
             elif study_type == "transient_stability":
                 model = (
                     self._transient_result_provider()
-                    if callable(self._transient_result_provider) else None
+                    if archive_projection_selected and callable(self._transient_result_provider)
+                    else None
                 )
                 if model is not None:
                     self._transient_result_view.set_result(model)
