@@ -19256,3 +19256,35 @@ Boundary:
 - PR #1701 remains open pending measurement-provenance integration and
   contribution closeout.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Study ToolShelf dispatch reconciliation
+Date: 2026-12-15
+Target: SubhenduMishra29/GridForge PR #1696
+Working branch: feature/study-tools-1696-dispatch-reconciliation
+
+- Removed the Inspect Result, Compare Results, Plot and Filter ToolShelf
+  definitions from StudyToolRuntime because main.py does not bind a Reports
+  view and the Study Cases panel does not implement the required dispatch API.
+- Removed the unreachable bind_reports_view dependency and its unsafe dispatch
+  calls, including Plot's unguarded access to the absent view.
+- Kept Run Study bound to StudyCaseController and retained Export as the
+  composition-root-owned WorkspaceSurfaceHost action.
+- Default active Study tool is now Run Study, which has a concrete controller
+  and selected-case provider binding in main.py.
+- Existing Study Cases result details, archive search/comparison and transient
+  result controls remain the presentation surfaces; no duplicate result
+  authority or mutable result store was introduced.
+
+Remaining:
+- Implement and bind result inspection, plotting and filtering workflows before
+  restoring those ToolShelf actions.
+- Complete Protection and Contingency Study Case authoring only after confirming
+  registered Application handlers and required configuration contracts.
+- Audit archived-result inspection, comparison freshness, save/reopen and
+  project/revision provenance before feature acceptance.
+
+Verification: static source inspection and GitHub fetch-back only. No tests,
+imports, runtime, GUI or CI were run. No feature is declared complete.
+======================================================================
