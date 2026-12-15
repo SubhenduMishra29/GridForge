@@ -301,6 +301,11 @@ class StudyCasesPanelWidget(QWidget):
         self._contingency_detail_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self._contingency_detail_table.setVisible(False)
         self._transient_result_view = TransientResultViewWidget(self)
+        self._archive_inspection_heading = QLabel("Archive Record Integrity & Provenance", self)
+        self._archive_inspection = QPlainTextEdit(self)
+        self._archive_inspection.setReadOnly(True)
+        self._archive_inspection.setPlaceholderText("Select an archived execution to inspect its immutable identity, provenance and integrity diagnostics.")
+        self._archive_inspection.setMaximumHeight(180)
         self._archive_heading = QLabel("Archived Executions", self)
         self._archive_integrity_status = QLabel("Archive integrity has not been checked.", self)
         self._archive_integrity_status.setWordWrap(True)
@@ -405,6 +410,7 @@ class StudyCasesPanelWidget(QWidget):
             self._specialized_results_widget,
         ))
         for widget in (
+            self._archive_inspection_heading, self._archive_inspection,
             self._result_heading, self._result_list, self._result_detail_filter,
             self._result_section_filter, self._result_detail_summary,
             self._result_detail_table, self._contingency_filter,
@@ -729,6 +735,53 @@ class StudyCasesPanelWidget(QWidget):
     def _on_archive_search_changed(self, value: str) -> None:
         if self._archive_search_handler is not None:
             self._archive_search_handler(str(value))
+
+    def set_archive_record_inspection(
+        self, record: object | None, verification: object | None = None, *, error: str | None = None
+    ) -> None:
+        """Render immutable archive identity, provenance and integrity evidence."""
+        if record is None:
+            self._archive_inspection.setPlainText("No archived execution is selected.")
+            return
+        record_id = str(getattr(record, "record_id", "unknown"))
+        lines = [
+            f"Archive record ID: {record_id}",
+            f"Study Case ID: {getattr(record, 'study_id', 'unknown')}",
+            f"Project ID: {getattr(record, 'project_id', 'unknown')}",
+            f"Activation generation: {getattr(record, 'activation_generation', 'unknown')}",
+            f"Source revision: {getattr(record, 'source_revision', 'unknown')}",
+            f"Saved at (UTC): {getattr(record, 'saved_at', 'unknown')}",
+            f"Study type / status: {getattr(record, 'study_type', 'unknown')} / {getattr(record, 'status', 'unknown')}",
+            f"SLD draft document: {getattr(record, 'draft_document_id', None) or 'not recorded'}",
+            f"SLD draft snapshot: {getattr(record, 'draft_snapshot_id', None) or 'not recorded'}",
+            f"SLD draft revision: {getattr(record, 'draft_revision', None) if getattr(record, 'draft_revision', None) is not None else 'not recorded'}",
+        ]
+        if error:
+            lines.append(f"Integrity verification: unavailable — {error}")
+        elif verification is None:
+            lines.append("Integrity verification: not available.")
+        else:
+            valid_ids = tuple(getattr(verification, "valid_record_ids", ()) or ())
+            invalid = tuple(getattr(verification, "invalid_records", ()) or ())
+            matching = tuple(
+                (name, message) for name, message in invalid
+                if record_id in str(name) or record_id in str(message)
+            )
+            if any(str(value) == record_id for value in valid_ids):
+                lines.append("Checksum and archive contract: VERIFIED.")
+            elif matching:
+                lines.append("Checksum and archive contract: FAILED.")
+                lines.extend(f"Validation diagnostic — {name}: {message}" for name, message in matching)
+            else:
+                lines.append("Checksum and archive contract: NOT CONFIRMED by the current verification scope.")
+            if invalid and not matching:
+                lines.append(
+                    f"Other archive-scope diagnostics: {len(invalid)} issue(s); inspect the archive integrity status tooltip."
+                )
+        message = str(getattr(record, "message", "") or "")
+        if message:
+            lines.append(f"Execution message: {message}")
+        self._archive_inspection.setPlainText("\\n".join(lines))
 
     def set_archive_verification(self, report: object | None, *, error: str | None = None) -> None:
         """Show archive lifecycle/integrity without conflating absence and emptiness."""
