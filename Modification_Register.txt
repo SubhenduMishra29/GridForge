@@ -19540,3 +19540,33 @@ Remaining:
 - Static source inspection and fetch-back only; no tests, imports, CI,
   runtime or GUI checks were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Contingency Candidate Type Contract Reconciliation
+Date: 2026-12-15
+Target: SubhenduMishra29/GridForge PR #1696
+Working branch: feature/contingency-candidate-contract-1696
+
+- Corrected StudyCaseController candidate-type validation to use the
+  Application read model's canonical_equipment_type attribute. This is the
+  Core ElectricalObject.TYPE identity exposed by NetworkReadService and is
+  the same lower-cased type contract consumed by ContingencyAnalysis.
+- Removed the incorrect comparison against plural ElementReadModel.element_type
+  collection names (for example "lines"), which did not match the solver's
+  canonical type ("line").
+- Kept in-service filtering, explicit outage-ID validation, candidate counts,
+  and Application-owned study execution unchanged.
+- No Core registry, solver, or second candidate authority was added.
+
+Remaining:
+- The Core contingency solver currently considers every in-service element
+  in NetworkRegistry unless element_types is supplied. Engineering policy for
+  which equipment families are physically valid outage candidates still
+  requires an explicit domain contract; this UI change mirrors, rather than
+  invents, that current solver behavior.
+- Candidate ID exposure for Core registry families intentionally omitted from
+  NetworkReadService (for example protection-owned Relay) remains unresolved.
+- Static source inspection and fetch-back only; no tests, imports, CI,
+  runtime or GUI checks were run.
+======================================================================
