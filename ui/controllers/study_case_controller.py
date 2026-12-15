@@ -214,7 +214,7 @@ class StudyCaseController:
         protection_timestep_text: str = "",
         protection_scenario_id_text: str = "",
         protection_scenario_rows: Iterable[tuple[str, str, str, str, str]] = (),
-        protection_coordination_rows: Iterable[tuple[str, str, str, str, str, str]] = (),
+        protection_coordination_rows: Iterable[tuple[str, str, str, str, str, str, str]] = (),
     ) -> object | None:
         """Validate typed configuration and register it through Application."""
         try:
