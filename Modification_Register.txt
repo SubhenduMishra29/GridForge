@@ -20098,3 +20098,26 @@ Branch: feat/transient-playback-chart-cursor-1696
 Verification boundary: source edits and Git fetch-back only. No tests, imports,
 CI/workflows, application startup, Qt runtime or GUI acceptance checks were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Transient event/discontinuity playback navigation
+Date: 2026-12-15
+Target: PR #1696 foundation
+Branch: feat/transient-event-discontinuity-playback-navigation-1696
+
+- Selecting a recorded event seeks the read-only playback session to the
+  nearest recorded source sample to its marker time.
+- Selecting a recorded discontinuity seeks to the nearest recorded source
+  sample to its exact persisted boundary time.
+- Navigation uses bisect-based nearest-sample selection; ties resolve to the
+  earlier sample. No interpolation or synthetic sample is created.
+- The playback slider, time readout, chart cursor and existing read-only frame
+  consumer are synchronized through the normal Application playback frame.
+- When playback is active, seeking preserves the session's playing state and
+  resets its time anchor through TransientPlaybackSession.seek_sample.
+- Non-dispatched schedule rows do not seek because they are not recorded events.
+
+Verification boundary: source edits and Git fetch-back only. No tests, imports,
+CI/workflows, application startup, Qt runtime or GUI acceptance checks were run.
+======================================================================
