@@ -17,6 +17,7 @@ from typing import Any
 from core.analysis.power_flow_configuration import PowerFlowStudyConfiguration
 from core.analysis.short_circuit_configuration import ShortCircuitStudyConfiguration
 from core.analysis.transient_stability import TransientStabilityStudyConfiguration
+from core.application.protection_study import ProtectionStudyConfiguration
 from core.solver.short_circuit.fault_types import FaultType
 
 
@@ -162,6 +163,16 @@ class StudyCaseController:
             raise ValueError(f"{label} must be finite and greater than zero.")
         return parsed
 
+    @staticmethod
+    def _nonnegative_finite(value: object, label: str) -> float:
+        try:
+            parsed = float(str(value).strip())
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"{label} must be entered as a number.") from exc
+        if not math.isfinite(parsed) or parsed < 0.0:
+            raise ValueError(f"{label} must be finite and non-negative.")
+        return parsed
+
     def create_study_case(
         self,
         study_type: str,
@@ -175,6 +186,8 @@ class StudyCaseController:
         fault_reactance_text: str,
         end_time_text: str,
         dt_text: str,
+        protection_evaluation_time_text: str = "",
+        protection_timestep_text: str = "",
     ) -> object | None:
         """Validate typed configuration and register it through Application."""
         try:
@@ -223,6 +236,36 @@ class StudyCaseController:
                     dt=dt,
                     power_flow_configuration=initial_pf,
                 )
+            elif study_type == "protection":
+                evaluation_time = self._nonnegative_finite(
+                    protection_evaluation_time_text,
+                    "Protection evaluation time",
+                )
+                timestep = (
+                    self._nonnegative_finite(
+                        protection_timestep_text,
+                        "Protection evaluation time step",
+                    )
+                    if str(protection_timestep_text).strip()
+                    else None
+                )
+                build_configuration = getattr(
+                    self._application,
+                    "build_protection_study_configuration",
+                    None,
+                )
+                if not callable(build_configuration):
+                    raise RuntimeError(
+                        "Application Protection Study configuration snapshot service is unavailable."
+                    )
+                configuration = build_configuration(
+                    evaluation_time=evaluation_time,
+                    timestep=timestep,
+                )
+                if not isinstance(configuration, ProtectionStudyConfiguration):
+                    raise TypeError(
+                        "Application returned an invalid ProtectionStudyConfiguration."
+                    )
             else:
                 raise ValueError(f"Unsupported Study Case type: {study_type!r}.")
             create = getattr(self._application, "create_study_case", None)
