@@ -976,9 +976,9 @@ class ProtectionStudyHandler:
                 raise RuntimeError("Measurement channel authority is stale for the Protection Study project snapshot.")
             if cancellation.cancelled:
                 return None
-            execution = application.evaluate_protection_cycle(
+            execution = application.evaluate_protection_study_snapshot(
                 configuration.evaluation_time,
-                action_resolver=lambda _decision: None,
+                evaluation_time_domain=measurement_service.clock_domain,
                 evaluation_metadata={
                     **dict(configuration.metadata),
                     "study_id": str(request.study_id),
