@@ -1546,11 +1546,16 @@ class StudyCasesPanelWidget(QWidget):
             )
             return
         scenarios = tuple(getattr(value, "fault_scenarios", ()) or ())
+        dependency_fingerprints = getattr(value, "dependency_fingerprints", {}) or {}
         lines = [
             f"Execution source: {'ARCHIVE' if historical else 'LIVE'}",
             f"Study: {getattr(selected_result, 'study_id', 'unknown')}",
             f"Project: {getattr(selected_result, 'project_id', 'unknown')}",
             f"Overall status: {getattr(value, 'status', getattr(selected_result, 'status', 'unknown'))}",
+            f"Evaluation scope: {getattr(value, 'evaluation_scope', 'unknown')} (non-operating)",
+            f"Dependency snapshot: {getattr(value, 'dependency_snapshot_status', 'unavailable')}",
+            f"Dependency fingerprints: {len(dependency_fingerprints)}",
+            f"Measurement snapshot evaluated: {bool(getattr(value, 'measurement_snapshot_evaluated', False))}",
             f"Fault scenarios: {len(scenarios)}",
         ]
         if historical:
