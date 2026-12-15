@@ -20245,3 +20245,30 @@ Verification boundary: source update and GitHub fetch-back only. No tests,
 imports, CI/workflows, application startup, Qt runtime or GUI acceptance checks
 were run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Protection Study coordination clearing-time envelope
+Date: 2026-12-15
+Source contribution: Madhuri PR #1761
+Target: PR #1696 foundation
+Branch: reconcile/protection-study-coordination-window-1696
+
+- Added an optional maximum downstream breaker clearing-time input to the
+  Studies workbench coordination-pair authoring. Nominal and optional maximum
+  values are passed as a typed seven-field row; optional maximum is not
+  required to create a pair.
+- Controller validates the maximum as finite and non-negative through the
+  existing numeric boundary; ProtectionCoordinationPairConfiguration enforces
+  maximum >= nominal. Existing project persistence already serializes and
+  restores this typed field, so no duplicate persistence implementation was
+  added.
+- Application Study Case registration now executes under its existing
+  execution lock and rejects Protection Study configuration snapshots that
+  are not typed or do not belong to the active project.
+- No Protection trip dispatch or live setting mutation is introduced.
+
+Verification boundary: source updates and GitHub fetch-back only. No tests,
+imports, CI/workflows, application startup, Qt runtime, save/reopen execution
+or GUI acceptance checks were run, per current instruction.
+======================================================================

@@ -214,7 +214,7 @@ class StudyCaseController:
         protection_timestep_text: str = "",
         protection_scenario_id_text: str = "",
         protection_scenario_rows: Iterable[tuple[str, str, str, str, str]] = (),
-        protection_coordination_rows: Iterable[tuple[str, str, str, str, str, str]] = (),
+        protection_coordination_rows: Iterable[tuple[str, str, str, str, str, str, str]] = (),
     ) -> object | None:
         """Validate typed configuration and register it through Application."""
         try:
@@ -261,9 +261,9 @@ class StudyCaseController:
                     ),)
                 coordination_pairs: tuple[ProtectionCoordinationPairConfiguration, ...] = ()
                 for row in tuple(protection_coordination_rows):
-                    if not isinstance(row, (tuple, list)) or len(row) != 6:
-                        raise TypeError("Each Protection coordination row must contain downstream function/binding, upstream function/binding, clearing time and CTI.")
-                    down_id, down_binding, up_id, up_binding, clearing_text, cti_text = row
+                    if not isinstance(row, (tuple, list)) or len(row) != 7:
+                        raise TypeError("Each Protection coordination row must contain downstream function/binding, upstream function/binding, nominal and optional maximum clearing time, and CTI.")
+                    down_id, down_binding, up_id, up_binding, clearing_text, cti_text, maximum_clearing_text = row
                     coordination_pairs += (ProtectionCoordinationPairConfiguration(
                         downstream_element_id=str(down_id).strip(),
                         upstream_element_id=str(up_id).strip(),
@@ -271,6 +271,10 @@ class StudyCaseController:
                         upstream_binding_id=str(up_binding).strip(),
                         downstream_breaker_clearing_time_s=self._nonnegative_finite(clearing_text, "Downstream breaker clearing time"),
                         required_cti_s=self._nonnegative_finite(cti_text, "Required CTI"),
+                        downstream_breaker_clearing_time_max_s=(
+                            self._nonnegative_finite(maximum_clearing_text, "Maximum downstream breaker clearing time")
+                            if str(maximum_clearing_text).strip() else None
+                        ),
                     ),)
                 if scenario_id:
                     fault_bus = str(fault_bus_id).strip()
