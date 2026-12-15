@@ -1244,3 +1244,16 @@ After `ReconnectDraftConnectionCommand` reports success, SelectTool now reads th
 - Remaining: richer case-table interactions, plotting, and archive inspection.
 - Verification: source edit and fetch-back only. No tests, imports, CI,
   runtime or GUI checks were run.
+
+### Short-Circuit Sequence-Aware Authoring — 2026-12-15
+
+- Study Cases now displays the sequence-network requirements implied by the
+  selected fault: 3PH -> Z1; LL -> Z1/Z2; LG and LLG -> Z1/Z2/Z0.
+- The guidance preserves the canonical Core sequence preparation path and
+  explicitly states that missing zero-sequence data is not inferred.
+- Fault resistance validation rejects negative values. Fault reactance accepts
+  finite signed values, matching the complex fault-impedance model.
+- Remaining: project-backed per-equipment sequence coverage diagnostics and
+  phase-domain conductor-node/fault connection authoring.
+- Verification: static source inspection and fetch-back only; no tests,
+  imports, CI, runtime or GUI checks were run.
