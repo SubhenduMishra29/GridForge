@@ -20710,3 +20710,28 @@ Verification:
 - No tests, imports, application startup, Qt runtime, GUI acceptance or
   CI/workflows were run, per current instruction.
 ======================================================================
+
+======================================================================
+GridForge V2 — Study export selection scoped to active Reports page
+Date: 2026-12-15
+Branch: studies/results-workbench-completion
+PR: #1767
+
+Correction:
+- Results, Transient Runs and Execution Archive maintain independent
+  selections. The shared export handler previously preferred the Transient
+  Runs selection even when the operator invoked export from Study Results or
+  Execution Archive.
+- Added an active-page selection resolver to ReportsWorkspaceView.
+- The composition host now consumes only the active page's execution refs:
+  Transient Runs resolves its live/archive selection; Execution Archive
+  resolves its archived selection; Study Results and other pages fall back
+  to the selected published result.
+- This prevents stale inactive-page selections from exporting the wrong
+  execution or comparison.
+
+Verification:
+- Source and host updates committed to the stacked Studies/Results branch.
+- No tests, imports, application startup, Qt runtime, GUI acceptance or
+  CI/workflows were run, per current instruction.
+======================================================================
