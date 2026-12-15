@@ -20664,3 +20664,27 @@ Verification:
 - No tests, imports, application startup, Qt runtime, GUI acceptance or
   CI/workflows were run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Explicit empty Reports selection persistence
+Date: 2026-12-15
+Branch: studies/results-workbench-completion
+PR: #1767
+
+Correction:
+- Reports refresh previously defaulted to the first live result whenever the
+  current selection was empty or its identity disappeared.
+- This could undo StudyProjection's explicit clear operation and reselect an
+  unrelated result after Explorer/Reports synchronization.
+- Reports now distinguishes first-load default selection from an explicit
+  Study Case selection clear. Explicit empty selection remains empty across
+  refresh; a removed selected result is not silently replaced by another case.
+- The initial Reports load may still select the first available result when no
+  prior selection or explicit clear exists.
+
+Verification:
+- Source update committed to the stacked Studies/Results branch.
+- No tests, imports, application startup, Qt runtime, GUI acceptance or
+  CI/workflows were run, per current instruction.
+======================================================================
