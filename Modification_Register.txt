@@ -19592,3 +19592,27 @@ Verification boundary:
 - No tests, imports, CI/workflows, application startup, Qt runtime or GUI
   acceptance checks were run, per current instruction.
 ======================================================================
+
+======================================================================
+GridForge V2 — Contingency Case to SLD Navigation
+Date: 2026-12-15
+Target: SubhenduMishra29/GridForge PR #1696
+Working branch: ui-rebuild/engineering-workbench-foundation
+
+- Added violation equipment identities to the Contingency Case Results table.
+- Case rows retain the affected violation and outage equipment IDs as
+  non-editable item data; clicking a row requests navigation through a
+  panel-bound callback.
+- Bound the callback in the composition root to activate the canonical SLD
+  workspace, resolve equipment IDs to SLD equipment nodes or Core-backed
+  SLD connections, and select those objects through SelectionManager.
+- The navigation path is presentation-only and does not mutate Core,
+  Application topology, study results or project revision.
+- Added an explicit diagnostic when no selected target is represented in
+  the active SLD document. No synthetic navigation API was introduced.
+
+Verification boundary:
+- Source updates and GitHub fetch-back verification only.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per current instruction.
+======================================================================
