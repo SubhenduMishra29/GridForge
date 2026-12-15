@@ -535,6 +535,84 @@ class StudyCasesPanelWidget(QWidget):
         values = tuple(str(line) for line in lines)
         self._result_list.addItems(values if values else ("No numerical result payload is available.",))
 
+    def set_protection_study_result(self, result: object) -> None:
+        """Render each Protection fault scenario as an independently traceable result group.
+
+        The supplied value is the canonical ProtectionStudyResult carried by
+        the Application StudyResultReadModel; this widget formats it but does
+        not recalculate or reinterpret engineering values.
+        """
+        scenarios = tuple(getattr(result, "fault_scenarios", ()) or ())
+        if not scenarios:
+            self.set_result_details(
+                "Protection Study Result",
+                (
+                    f"Status: {getattr(result, 'status', 'unknown')}",
+                    "No detached fault-scenario results are present; inspect the live measurement-snapshot execution.",
+                    *tuple(str(item) for item in (getattr(result, "diagnostics", ()) or ())),
+                ),
+            )
+            return
+
+        lines = [
+            f"Study: {getattr(result, 'study_id', 'unknown')}",
+            f"Project: {getattr(result, 'project_id', 'unknown')}",
+            f"Overall status: {getattr(result, 'status', 'unknown')}",
+            f"Fault scenarios: {len(scenarios)}",
+            "",
+        ]
+        for index, scenario in enumerate(scenarios, start=1):
+            configuration = getattr(scenario, "configuration", None)
+            short_circuit = getattr(scenario, "short_circuit_result", None)
+            execution = getattr(scenario, "execution", None)
+            scenario_id = str(getattr(scenario, "scenario_id", "unknown"))
+            fault_type = getattr(configuration, "fault_type", "unknown")
+            fault_type = getattr(fault_type, "value", fault_type)
+            impedance = getattr(configuration, "fault_impedance", None)
+            lines.extend((
+                f"SCENARIO {index}: {scenario_id}",
+                f"  Fault: {fault_type} at Bus {getattr(configuration, 'fault_bus_id', 'unknown')}",
+                f"  Fault impedance: {impedance!s}",
+                f"  Calculation: {getattr(getattr(short_circuit, 'status', 'unknown'), 'value', getattr(short_circuit, 'status', 'unknown'))}",
+                f"  Short-circuit successful: {bool(getattr(short_circuit, 'success', False))}",
+                f"  Measurement contributions complete: {bool(getattr(scenario, 'measurement_contributions_complete', False))}",
+                f"  Relay evaluation completed: {bool(getattr(scenario, 'relay_evaluation_completed', False))}",
+            ))
+            decisions = tuple(getattr(execution, "decisions", ()) or ())
+            lines.append(f"  Relay decisions: {len(decisions)}")
+            for decision in decisions:
+                lines.append(
+                    "    "
+                    f"Function {getattr(decision, 'element_id', 'unknown')} "
+                    f"(Relay {getattr(decision, 'relay_id', 'unknown')}): "
+                    f"{getattr(decision, 'operation', getattr(decision, 'status', 'decision recorded'))}; "
+                    f"actionable={bool(getattr(decision, 'actionable', False))}"
+                )
+            execution_diagnostics = tuple(getattr(execution, "diagnostics", ()) or ())
+            for diagnostic in execution_diagnostics:
+                lines.append(f"    Relay diagnostic: {diagnostic}")
+
+            coordination = getattr(scenario, "coordination_report", None)
+            grades = tuple(getattr(coordination, "grades", ()) or ())
+            lines.append(f"  Coordination grades: {len(grades)}")
+            for grade in grades:
+                lines.append(
+                    "    "
+                    f"{getattr(grade, 'downstream_function_id', 'unknown')} → "
+                    f"{getattr(grade, 'upstream_function_id', 'unknown')}: "
+                    f"{getattr(grade, 'status', 'unknown')}; "
+                    f"available CTI={getattr(grade, 'available_cti_s', None)!s} s; "
+                    f"required CTI={getattr(grade, 'required_cti_s', None)!s} s"
+                )
+            for diagnostic in tuple(getattr(scenario, "coordination_diagnostics", ()) or ()):
+                lines.append(f"    Coordination diagnostic: {diagnostic}")
+            for diagnostic in tuple(getattr(scenario, "transient_coordination_diagnostics", ()) or ()):
+                lines.append(f"    Transient coordination diagnostic: {diagnostic}")
+            lines.extend(f"  Scenario diagnostic: {item}" for item in tuple(getattr(scenario, "diagnostics", ()) or ()))
+            lines.append("")
+
+        self.set_result_details("Protection Study — Scenario Results", lines)
+
     def select_case(self, study_id: UUID) -> None:
         index = next((i for i, row in enumerate(self._case_rows)
                       if getattr(row, "study_id", None) == study_id), -1)
