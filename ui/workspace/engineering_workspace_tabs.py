@@ -1471,15 +1471,24 @@ class ReportsWorkspaceView(QWidget):
             (("archive", str(selected[0])), ("archive", str(selected[1])))
         )
 
+    def _clear_comparison_projection(self) -> None:
+        """Remove all prior comparison values before showing a new outcome."""
+        self._comparison_details.clear()
+        self._archive_comparison.setRowCount(0)
+        self._archive_comparison.setVisible(False)
+        self._transient_signal_comparison.setRowCount(0)
+        self._transient_signal_comparison.setVisible(False)
+
     def _compare_execution_refs(
         self, execution_refs: tuple[tuple[str, str], tuple[str, str]]
     ) -> bool:
         compare = getattr(self._application, "compare_study_execution_results", None)
         if not callable(compare):
-            self._comparison_details.clear()
+            self._clear_comparison_projection()
             self._comparison_details.addItem(
                 "Application live/archive Study comparison service is unavailable."
             )
+            self._tabs.setCurrentIndex(4)
             return False
         try:
             result = compare(
@@ -1487,16 +1496,14 @@ class ReportsWorkspaceView(QWidget):
                 execution_refs[1][0], UUID(execution_refs[1][1]),
             )
         except Exception as exc:
-            self._comparison_details.clear()
+            self._clear_comparison_projection()
             self._comparison_details.addItem(
                 f"The selected executions could not be compared: {exc}"
             )
             self._tabs.setCurrentIndex(4)
             return False
 
-        self._comparison_details.clear()
-        self._archive_comparison.setRowCount(0)
-        self._transient_signal_comparison.setRowCount(0)
+        self._clear_comparison_projection()
         for line in (
             f"Compatibility: {'COMPATIBLE' if getattr(result, 'compatible', False) else 'INCOMPATIBLE'}",
             str(getattr(result, "compatibility_message", "")),
