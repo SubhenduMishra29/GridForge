@@ -1268,6 +1268,11 @@ class StudyProjection:
                 solver, prefix="last_execution.solver", max_depth=3, budget=[24]
             ))
         if value is not None and str(getattr(result, "study_type", "")).strip().lower() == "protection":
+            evaluation_status = getattr(value, "status", None)
+            if evaluation_status is not None:
+                lines.append(
+                    f"last_execution.protection.evaluation_status: {evaluation_status}"
+                )
             for name in (
                 "evaluation_scope", "dependency_snapshot_status",
                 "measurement_snapshot_evaluated",
