@@ -6959,8 +6959,8 @@ class Application:
                     "Project, Protection configuration, or source revision changed while capturing the Study configuration."
                 )
             return study_configuration
-    
-        def read_protection(self) -> ProtectionReadModel:
+
+    def read_protection(self) -> ProtectionReadModel:
         self._require_protection_read_service(); return self._protection_read_service.protection()  # type: ignore[union-attr]
     def read_protection_dependency_registry(self):
         """Return a coherent Application-owned dependency-integrity snapshot.
