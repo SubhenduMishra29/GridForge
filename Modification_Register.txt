@@ -19683,3 +19683,29 @@ Verification:
 - Source fetch-back only. No tests, imports, CI, runtime or GUI acceptance
   checks were run. No physical Protection commissioning is claimed.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Non-operating Protection Study evaluation boundary
+Date: 2026-12-15
+Target: SubhenduMishra29/GridForge PR #1696
+Working branch: contribute/1696-protection-dependency-integrity-20261215
+
+- Corrected ProtectionStudyHandler's obsolete live-cycle API call. The handler
+  now supplies the trusted MeasurementChannel clock domain through the new
+  Application.evaluate_protection_study_snapshot() boundary.
+- Added an Application-owned non-operating snapshot evaluation path that reuses
+  canonical Protection input validation, runtime composition, sample capture,
+  topology/provenance fencing and Core decision evaluation.
+- The Study path does not call ProtectionExecutionService, resolve persisted
+  trip targets, issue Application commands, create live-cycle audit claims or
+  publish live Protection cycle events.
+- Added an explicit STUDY_EVALUATED_NO_DISPATCH per-element status. A Study can
+  report an actionable ProtectionDecision without representing it as pending
+  dispatch or a live trip.
+- The existing evaluate_protection_cycle() path and its dispatch safeguards
+  remain unchanged; its internal evaluator defaults to dispatch_enabled=True.
+
+Verification:
+- Source fetch-back only. No tests, imports, CI, runtime or GUI checks were run.
+======================================================================
