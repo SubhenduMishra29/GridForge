@@ -284,8 +284,6 @@ class ControlWorkspace(QWidget):
             ("Failed", getattr(execution, "failed_decisions", ())),
             ("Invalid", getattr(execution, "invalid_decisions", ())),
             ("Blocked", getattr(execution, "blocked_decisions", ())),
-            ("Acknowledged", getattr(execution, "acknowledged_decisions", ())),
-            ("Mismatched feedback", getattr(execution, "mismatched_decisions", ())),
         )
         for title, raw_decisions in categories:
             decisions = tuple(raw_decisions or ())
