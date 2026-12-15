@@ -584,7 +584,7 @@ class ProtectionStudyHandler:
             or not callable(getattr(application, "_evaluate_protection_scenario", None))
         ):
             raise TypeError(
-                "application must expose the live and detached-scenario protection evaluation boundaries."
+                "application must expose non-operating measurement-snapshot and detached-scenario Protection Study boundaries."
             )
         self._application = application
 
