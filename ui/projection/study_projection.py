@@ -704,6 +704,8 @@ class StudyProjection:
         # Retain the latest terminal execution separately while a rerun is active.
         self._last_results: dict[UUID, Any] = {}
         self._selected_study_id: UUID | None = None
+        self._archive_verification_report: Any | None = None
+        self._archive_verification_error: str | None = None
         self._disposed = False
         bind_selection = getattr(panel, "set_result_selection_handler", None)
         if callable(bind_selection):
@@ -938,10 +940,14 @@ class StudyProjection:
         verification_reader = getattr(self._application, "verify_archived_study_results", None)
         if callable(verification_setter) and callable(verification_reader):
             try:
-                verification_setter(verification_reader())
+                self._archive_verification_report = verification_reader()
+                self._archive_verification_error = None
+                verification_setter(self._archive_verification_report)
             except Exception as exc:
                 _LOGGER.exception("Archived Study Result integrity verification failed")
-                verification_setter(None, error=str(exc))
+                self._archive_verification_report = None
+                self._archive_verification_error = str(exc)
+                verification_setter(None, error=self._archive_verification_error)
         self._notify_results_changed()
 
     def search_archived_results(self, query: str) -> None:
@@ -1027,7 +1033,10 @@ class StudyProjection:
 
     def select_archived_result(self, record_id: UUID | None) -> None:
         """Inspect a durable execution without projecting it as live SLD data."""
+        inspection_setter = getattr(self._panel, "set_archive_record_inspection", None)
         if record_id is None:
+            if callable(inspection_setter):
+                inspection_setter(None)
             export_setter = getattr(self._panel, "set_export_result", None)
             if callable(export_setter):
                 export_setter(None)
@@ -1049,6 +1058,11 @@ class StudyProjection:
             self._set_result_details("Archived Study Result", ("The selected archive record could not be loaded.",))
             self._notify_result_changed(None)
             return
+        if callable(inspection_setter):
+            inspection_setter(
+                record, self._archive_verification_report,
+                error=self._archive_verification_error,
+            )
         export_setter = getattr(self._panel, "set_export_result", None)
         if callable(export_setter):
             export_setter(record)
