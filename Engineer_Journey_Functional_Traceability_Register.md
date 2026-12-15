@@ -1260,3 +1260,13 @@ After `ReconnectDraftConnectionCommand` reports success, SelectTool now reads th
 - Published execution/solver/result fields are prioritized; unknown fields remain visible and overflow is indicated.
 - The Inspector remains read-only and does not recompute or infer engineering results.
 - Verification: source edit and fetch-back only. No tests, imports, CI, runtime or GUI checks were run.
+
+
+## Follow-on Studies workbench — Power Flow result presentation
+
+| ID | Engineer action / requirement | Authoritative path / evidence target | Current status | Acceptance evidence required |
+|---|---|---|---|---|
+| STUDY-PF-RESULT-01 | Inspect the solved Bus voltage envelope and identify the minimum/maximum voltage Buses | Application StudyResultReadModel → StudyProjection → Power Flow result formatter | Code present — unverified; minimum/maximum per-unit voltage, Bus identity, spread and unavailable-value count are presented descriptively | Run a representative Power Flow case and reconcile the displayed extrema against the published numerical result; verify missing/non-finite values remain visible as unavailable |
+| STUDY-PF-RESULT-02 | Distinguish observed numerical range from engineering acceptance | StudyProjection presentation boundary; solver/analysis owns limits and violations | Code present — unverified; no voltage band or pass/fail decision is inferred in UI | Verify voltage-limit assessment is sourced only from a published solver/analysis result when available |
+
+Verification boundary: source/fetch-back only. No tests, imports, CI, application startup, Qt runtime or GUI acceptance checks were run.
