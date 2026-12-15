@@ -1214,3 +1214,15 @@ After `ReconnectDraftConnectionCommand` reports success, SelectTool now reads th
   result publication remain unchanged.
 - Acceptance remains open for candidate type filtering, result inspection
   and outage provenance. No tests/CI/import/runtime/GUI checks were run.
+
+
+### Contingency candidate type filtering — 2026-12-15
+
+- Added an optional comma-separated equipment-type filter to Contingency
+  Study Case authoring and forwarded it through the existing Study Case
+  configuration to the registered Application contingency handler.
+- Candidate identities and N-k feasibility are now evaluated against the
+  in-service NetworkReadModel elements after applying the selected type filter.
+- Preserved the prior positional StudyCaseController arguments by adding the
+  new filter as a trailing optional parameter.
+- Static source fetch-back only; no tests, imports, CI, runtime or GUI checks.
