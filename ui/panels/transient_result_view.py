@@ -91,6 +91,10 @@ class TransientResultViewWidget(QWidget):
         self._boundary_comparison.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self._boundary_comparison.setAlternatingRowColors(True)
         self._boundary_comparison.setMinimumHeight(180)
+        self._boundary_equipment_details = QLabel(
+            "Select an equipment identity in the boundary comparison to inspect its recorded evidence.", self
+        )
+        self._boundary_equipment_details.setWordWrap(True)
         self._quality_details = QLabel("Select a recorded sample to inspect algebraic solver quality.", self)
         self._quality_details.setWordWrap(True)
         self._event_details.setWordWrap(True)
@@ -127,6 +131,7 @@ class TransientResultViewWidget(QWidget):
         layout.addWidget(self._discontinuity_list)
         layout.addWidget(self._discontinuity_details)
         layout.addWidget(self._boundary_comparison)
+        layout.addWidget(self._boundary_equipment_details)
         layout.addWidget(self._message)
 
         self._signal_combo.currentIndexChanged.connect(self._render_selected_signal)
@@ -143,6 +148,7 @@ class TransientResultViewWidget(QWidget):
         self._fit_trace.clicked.connect(self._fit_full_trace)
         self._quality_list.currentRowChanged.connect(self._show_selected_quality_details)
         self._discontinuity_list.currentRowChanged.connect(self._show_selected_discontinuity_details)
+        self._boundary_comparison.currentCellChanged.connect(self._show_selected_boundary_identity_details)
         self.setVisible(False)
 
     def set_playback_frame_handler(self, handler) -> None:
@@ -716,6 +722,39 @@ class TransientResultViewWidget(QWidget):
             self._boundary_comparison.setSpan(0, 0, 1, 4)
         self._boundary_comparison.resizeColumnsToContents()
         self._seek_playback_time(item.time_s, source="event discontinuity")
+
+    def _show_selected_boundary_identity_details(
+        self, row: int, _column: int, _previous_row: int, _previous_column: int
+    ) -> None:
+        """Show all persisted boundary quantities for the selected stable identity."""
+        if row < 0 or row >= self._boundary_comparison.rowCount():
+            self._boundary_equipment_details.setText(
+                "Select an equipment identity in the boundary comparison to inspect its recorded evidence."
+            )
+            return
+        identity_item = self._boundary_comparison.item(row, 1)
+        if identity_item is None:
+            self._boundary_equipment_details.setText("No recorded equipment identity is available for this row.")
+            return
+        identity = identity_item.text()
+        evidence = []
+        for index in range(self._boundary_comparison.rowCount()):
+            recorded_identity = self._boundary_comparison.item(index, 1)
+            if recorded_identity is None or recorded_identity.text() != identity:
+                continue
+            cells = [
+                self._boundary_comparison.item(index, column)
+                for column in range(4)
+            ]
+            if any(cell is None for cell in cells):
+                continue
+            evidence.append(
+                f"{cells[0].text()}: pre={cells[2].text()}; post={cells[3].text()}"
+            )
+        self._boundary_equipment_details.setText(
+            f"Recorded identity: {identity} | "
+            + (" | ".join(evidence) if evidence else "No additional boundary quantities were recorded.")
+        )
 
     def _show_selected_quality_details(self, row: int) -> None:
         model = self._model
