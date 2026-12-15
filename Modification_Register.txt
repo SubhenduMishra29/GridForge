@@ -20745,3 +20745,30 @@ Verification boundary:
 - Study Inspector input-validation presentation now displays validation fields
   when the Application Study Case read model publishes them, and otherwise
   explicitly reports that no separate validation report is available.
+
+
+======================================================================
+GridForge V2 — PR #1696 Protection scenario measurement evidence retention
+Date: 2026-12-15
+Source: Selective reconciliation of Madhuri PR #1772 onto the updated #1771 contribution branch
+
+Implementation:
+- Retain immutable, scenario-correlated measurement samples on each published
+  ProtectionFaultScenarioResult, validating sample type, scenario identity and
+  unique binding identity.
+- Enrich immutable relay decisions with validated measurement snapshots
+  presented to each relay input, including source binding, channel/instrument,
+  quantity, value, unit and project/topology provenance.
+- Explicitly scope evidence to validated snapshots presented to relay inputs;
+  it is not proof of causal reads by relay implementation.
+- Extend live and archived Protection result presentation to read immutable
+  dataclass values or detached archive mappings and display sample/evidence
+  provenance without recalculating from current channels.
+- Preserve the non-operating Protection Study boundary: no trip dispatch or
+  breaker-state mutation is introduced by this evidence path.
+
+Verification boundary:
+- Selective source reconciliation from PR #1772 onto PR #1771 branch.
+- GitHub source edits and fetch-back only; no tests, CI, imports, runtime,
+  GUI or archive round-trip checks performed.
+======================================================================
