@@ -475,11 +475,11 @@ class StudyCasesPanelWidget(QWidget):
             self._end_time.text(),
             self._dt.text(),
             self._contingency_elements.text(),
-            self._contingency_element_types.text(),
             str(self._contingency_type.currentData()),
             self._voltage_min.text(),
             self._voltage_max.text(),
             self._thermal_limit.text(),
+            self._contingency_element_types.text(),
         )
         if created is not None:
             self._case_name.clear()
