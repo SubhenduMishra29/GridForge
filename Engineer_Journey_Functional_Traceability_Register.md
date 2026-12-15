@@ -1246,6 +1246,53 @@ After `ReconnectDraftConnectionCommand` reports success, SelectTool now reads th
   runtime or GUI checks were run.
 
 
+### Protection dependency integrity and evaluation provenance — 2026-12-15
+
+- Application exposes immutable Protection dependency snapshots and typed
+  same-activation comparison with affected consumer identities.
+- Live Protection evaluation audit records retain the per-element dependency
+  fingerprint and snapshot completeness captured at evaluation time.
+- Diagnostics distinguish current dependencies, changed/removed dependencies,
+  and unavailable historical provenance without inferring freshness or
+  trip-dispatch readiness.
+- Protection Inspector exposes dependency completeness, dependency consumers,
+  baseline-relative changes and explicit baseline rebasing.
+- Protection Study result provenance is explicitly NON_OPERATING_STUDY and
+  includes before/after-verified dependency fingerprints. Study result
+  projection exposes that evidence; it does not authorize dispatch.
+- Remaining: targeted verification, GUI acceptance and integration review of
+  dependency fingerprint coverage across all Protection input families.
+
+
+### Non-operating Protection Study evaluation boundary — 2026-12-15
+
+- ProtectionStudyHandler now calls the dedicated Application non-operating
+  measurement-snapshot evaluator and supplies the trusted channel clock domain.
+- The evaluator reuses canonical input validation and project/runtime/
+  measurement/topology provenance fences while skipping action resolution,
+  Control dispatch, command execution, live-cycle audit claims and live-cycle
+  event publication.
+- Per-element Study outcomes use STUDY_EVALUATED_NO_DISPATCH, preserving the
+  distinction between an engineering trip decision and an operational trip.
+- Live Protection evaluation retains its original dispatch-enabled default.
+- Remaining: Study Case authoring UI, targeted regression coverage and GUI
+  acceptance.
+
+
+### Isolated non-operating Protection Study runtime — 2026-12-15
+
+- ProtectionStudyHandler now uses the dedicated Application Study evaluation
+  boundary and the trusted MeasurementChannel clock domain.
+- Study evaluation runs on a temporary ProtectionRuntime with an isolated
+  ProtectionSystem decision cache; it does not overwrite the live runtime's
+  latest decisions.
+- Canonical sample validation and provenance fences are retained. Study
+  evaluation skips action resolution, Control dispatch, Application commands,
+  live-cycle audit claims and live Protection cycle events.
+- Per-element Study outcomes explicitly use STUDY_EVALUATED_NO_DISPATCH.
+- Remaining: Study Case authoring UI, targeted regressions and GUI acceptance.
+
+
 ### Contextual Study Inspector Integration — 2026-12-15
 
 - Study workspace Inspector now presents the selected immutable Application StudyCaseRow: identity/type, lifecycle, revision freshness, configuration, source revision and execution/solver diagnostics.
