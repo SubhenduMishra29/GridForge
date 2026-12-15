@@ -176,11 +176,11 @@ class StudyCaseController:
         end_time_text: str,
         dt_text: str,
         contingency_elements_text: str = "",
-        contingency_element_types_text: str = "",
         contingency_type: str = "N-1",
         voltage_min_text: str = "0.95",
         voltage_max_text: str = "1.05",
         thermal_limit_text: str = "100.0",
+        contingency_element_types_text: str = "",
     ) -> object | None:
         """Validate typed configuration and register it through Application."""
         try:
