@@ -56,6 +56,9 @@ class StudyCasesPanelWidget(QWidget):
         for label, value in (("Three-phase (3PH)", "3PH"), ("Single-line-to-ground (LG)", "LG"),
                              ("Line-to-line (LL)", "LL"), ("Double-line-to-ground (LLG)", "LLG")):
             self._fault_type.addItem(label, value)
+        self._sequence_requirements = QLabel(self)
+        self._sequence_requirements.setWordWrap(True)
+        self._fault_type.currentIndexChanged.connect(self._update_short_circuit_sequence_guidance)
         self._fault_r = QLineEdit(self)
         self._fault_r.setPlaceholderText("Fault resistance in ohms (default 0)")
         self._fault_x = QLineEdit(self)
@@ -89,7 +92,7 @@ class StudyCasesPanelWidget(QWidget):
         for control, minimum, maximum, decimals, hint in (
             (self._base_mva, 1e-9, 1e9, 8, "Positive system base in MVA."),
             (self._fault_r, 0.0, 1e9, 8, "Non-negative fault resistance in ohms."),
-            (self._fault_x, 0.0, 1e9, 8, "Non-negative fault reactance in ohms."),
+            (self._fault_x, -1e9, 1e9, 8, "Signed fault reactance in ohms; negative values represent capacitive reactance."),
             (self._end_time, 1e-9, 1e9, 8, "Positive transient simulation end time in seconds."),
             (self._dt, 1e-9, 1e9, 10, "Positive transient integration time step in seconds."),
         ):
@@ -111,6 +114,7 @@ class StudyCasesPanelWidget(QWidget):
         form.addRow("System base MVA", self._base_mva)
         form.addRow("Fault Bus (short-circuit)", self._fault_bus)
         form.addRow("Fault type", self._fault_type)
+        form.addRow("Sequence-network requirements", self._sequence_requirements)
         form.addRow("Fault resistance (Ω)", self._fault_r)
         form.addRow("Fault reactance (Ω)", self._fault_x)
         form.addRow("Transient end time (s)", self._end_time)
@@ -457,6 +461,22 @@ class StudyCasesPanelWidget(QWidget):
             self._run_future is None
             and self._run_draft_handler is not None
             and supported
+        )
+
+    def _update_short_circuit_sequence_guidance(self, *_args: object) -> None:
+        fault_type = str(self._fault_type.currentData() or "").strip().upper()
+        requirements = {
+            "3PH": ("positive (Z1)", "Positive-sequence network data is required."),
+            "LL": ("positive (Z1) and negative (Z2)", "Positive- and negative-sequence network data are required."),
+            "LG": ("positive (Z1), negative (Z2), and zero (Z0)", "All three sequence networks are required; zero-sequence data is never inferred."),
+            "LLG": ("positive (Z1), negative (Z2), and zero (Z0)", "All three sequence networks are required; zero-sequence data is never inferred."),
+        }
+        detail, explanation = requirements.get(fault_type, ("sequence data determined by fault type", "Select a supported fault type."))
+        self._sequence_requirements.setText(f"{detail}. {explanation}")
+        self._sequence_requirements.setToolTip(
+            "Sequence impedances are prepared from canonical in-service Core equipment "
+            "and transformer grounding/winding configuration. This panel does not "
+            "create a parallel sequence-network authority."
         )
 
     def _create_study_case(self) -> None:
