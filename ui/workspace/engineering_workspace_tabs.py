@@ -618,11 +618,16 @@ class ReportsWorkspaceView(QWidget):
             elif freshness == "stale":
                 visible = visible and not bool(getattr(result, "current", False))
             item.setHidden(not visible)
+            # A filtered-out result must not remain part of a live/live
+            # comparison merely because QListWidget retains hidden selection.
+            if not visible and item.isSelected():
+                item.setSelected(False)
         row = self._results_list.currentRow()
         if row >= 0 and self._results_list.item(row).isHidden():
             self._results_list.setCurrentRow(-1)
         elif row < 0:
             self._show_selected_result(-1)
+        self._update_live_compare_enabled()
 
     def _apply_archive_filters(self, *_args: Any) -> None:
         case_id = self._archive_case_filter.currentData()
