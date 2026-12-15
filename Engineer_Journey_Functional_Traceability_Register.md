@@ -1277,3 +1277,17 @@ After `ReconnectDraftConnectionCommand` reports success, SelectTool now reads th
 - Live Protection evaluation retains its original dispatch-enabled default.
 - Remaining: Study Case authoring UI, targeted regression coverage and GUI
   acceptance.
+
+
+### Isolated non-operating Protection Study runtime — 2026-12-15
+
+- ProtectionStudyHandler now uses the dedicated Application Study evaluation
+  boundary and the trusted MeasurementChannel clock domain.
+- Study evaluation runs on a temporary ProtectionRuntime with an isolated
+  ProtectionSystem decision cache; it does not overwrite the live runtime's
+  latest decisions.
+- Canonical sample validation and provenance fences are retained. Study
+  evaluation skips action resolution, Control dispatch, Application commands,
+  live-cycle audit claims and live Protection cycle events.
+- Per-element Study outcomes explicitly use STUDY_EVALUATED_NO_DISPATCH.
+- Remaining: Study Case authoring UI, targeted regressions and GUI acceptance.
