@@ -19616,3 +19616,30 @@ Verification boundary:
 - No tests, imports, CI/workflows, application startup, Qt runtime or GUI
   acceptance checks were run, per current instruction.
 ======================================================================
+
+======================================================================
+GridForge V2 — Application-Owned Contingency Result Export
+Date: 2026-12-15
+Target: SubhenduMishra29/GridForge PR #1696
+Working branch: ui-rebuild/engineering-workbench-foundation
+
+- Added an Application export endpoint for one active-generation Contingency
+  Study Result. It rejects missing, stale-scope, non-contingency and
+  unavailable executions rather than exporting an arbitrary UI snapshot.
+- Export payload is versioned JSON and includes Study/project identity,
+  activation generation, status, freshness, source revision and draft
+  provenance, plus overall convergence, critical cases, every contingency
+  case's outage IDs, outcome, convergence, error and numerical violation
+  category/element/value/limit/severity.
+- Routed the operation through StudyCaseController and StudyToolRuntime.
+- Updated the Study Export tool host to retain the existing two-execution
+  comparison export when exactly two comparison runs are selected; otherwise
+  it requests the selected live Contingency Study Case export.
+- File writing retains the existing same-directory temporary file, fsync
+  and atomic replace workflow. No second result store was introduced.
+
+Verification boundary:
+- Source updates and GitHub fetch-back verification only.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per current instruction.
+======================================================================
