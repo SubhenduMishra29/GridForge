@@ -365,18 +365,6 @@ class ProtectionStudyConfiguration:
                 raise TypeError(f"{name} must be a mapping.")
             object.__setattr__(self, name, _freeze_mapping(value, name))
 
-        fingerprints = dict(self.dependency_fingerprints)
-        if any(
-            not isinstance(key, str) or not key.strip()
-            or not isinstance(value, str) or not value.strip()
-            for key, value in fingerprints.items()
-        ):
-            raise ValueError("dependency_fingerprints must map non-empty element IDs to fingerprints.")
-        object.__setattr__(self, "dependency_fingerprints", MappingProxyType(fingerprints))
-        if self.dependency_snapshot_status not in {"complete", "incomplete", "unavailable"}:
-            raise ValueError("dependency_snapshot_status must be complete, incomplete or unavailable.")
-        if self.evaluation_scope != "NON_OPERATING_STUDY":
-            raise ValueError("Protection Study dependency evidence must remain explicitly non-operating.")
         scenarios = tuple(self.fault_scenarios)
         if any(not isinstance(item, ProtectionFaultScenario) for item in scenarios):
             raise TypeError("fault_scenarios must contain only ProtectionFaultScenario values.")
@@ -491,6 +479,18 @@ class ProtectionStudyResult:
             raise ValueError("evaluation_time must be finite and non-negative.")
         if not isinstance(self.measurement_snapshot_evaluated, bool):
             raise TypeError("measurement_snapshot_evaluated must be a boolean.")
+        fingerprints = dict(self.dependency_fingerprints)
+        if any(
+            not isinstance(key, str) or not key.strip()
+            or not isinstance(value, str) or not value.strip()
+            for key, value in fingerprints.items()
+        ):
+            raise ValueError("dependency_fingerprints must map non-empty element IDs to fingerprints.")
+        object.__setattr__(self, "dependency_fingerprints", MappingProxyType(fingerprints))
+        if self.dependency_snapshot_status not in {"complete", "incomplete", "unavailable"}:
+            raise ValueError("dependency_snapshot_status must be complete, incomplete or unavailable.")
+        if self.evaluation_scope != "NON_OPERATING_STUDY":
+            raise ValueError("Protection Study dependency evidence must remain explicitly non-operating.")
         scenarios = tuple(self.fault_scenarios)
         if any(not isinstance(item, ProtectionFaultScenarioResult) for item in scenarios):
             raise TypeError("fault_scenarios must contain ProtectionFaultScenarioResult values.")
