@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from typing import Any
+
 from ui.tools.tool_definition import ToolDefinition
 
 
@@ -17,8 +18,48 @@ class StudyToolRuntime:
     """Route Study presentation actions without becoming a second study authority."""
 
     TOOL_DEFINITIONS = (
-        ToolDefinition("run_study", "Run Study", "Run the selected Study Case through StudyCaseController.", icon_id=None, editor_types=("study",), capabilities=("study", "execute"), supported_modes=("select",), default_mode="select", category="study"),
-        ToolDefinition("export", "Export", "Export the selected live/archive Study comparison through Application.", icon_id="export", editor_types=("study",), capabilities=("result", "export"), supported_modes=("select",), default_mode="select", category="results"),
+        ToolDefinition(
+            "run_study", "Run Study",
+            "Run the selected Study Case through StudyCaseController.",
+            icon_id=None, editor_types=("study",),
+            capabilities=("study", "execute"), supported_modes=("select",),
+            default_mode="select", category="study",
+        ),
+        ToolDefinition(
+            "inspect_result", "Inspect Result",
+            "Focus the selected Application-published Study result and its provenance.",
+            icon_id=None, editor_types=("study",),
+            capabilities=("result", "inspect"), supported_modes=("select",),
+            default_mode="select", category="results",
+        ),
+        ToolDefinition(
+            "compare_results", "Compare Archived Results",
+            "Compare exactly two archived Study executions through Application.",
+            icon_id=None, editor_types=("study",),
+            capabilities=("result", "compare"), supported_modes=("select",),
+            default_mode="select", category="results",
+        ),
+        ToolDefinition(
+            "plot", "Plot Result",
+            "Plot supported channels from the selected immutable Study result.",
+            icon_id=None, editor_types=("study",),
+            capabilities=("result", "plot"), supported_modes=("select",),
+            default_mode="select", category="results",
+        ),
+        ToolDefinition(
+            "filter", "Filter Results",
+            "Focus presentation-only filters over published Study result read models.",
+            icon_id=None, editor_types=("study",),
+            capabilities=("result", "filter"), supported_modes=("select",),
+            default_mode="select", category="results",
+        ),
+        ToolDefinition(
+            "export", "Export",
+            "Export a selected published result or live/archive execution comparison.",
+            icon_id="export", editor_types=("study",),
+            capabilities=("result", "export"), supported_modes=("select",),
+            default_mode="select", category="results",
+        ),
     )
 
     def __init__(self, *, application: Any, study_case_controller: Any | None = None) -> None:
@@ -27,6 +68,7 @@ class StudyToolRuntime:
         self._application = application
         self._study_case_controller = study_case_controller
         self._study_case_id_provider: Callable[[], object | None] | None = None
+        self._reports_view: Any | None = None
         self._active_tool_id = "run_study"
 
     @property
@@ -38,9 +80,11 @@ class StudyToolRuntime:
         return self.TOOL_DEFINITIONS
 
     def bind_study_case_controller(self, controller: Any) -> None:
-        if (controller is None
-                or not callable(getattr(controller, "run_study", None))
-                or not callable(getattr(controller, "cancel_study", None))):
+        if (
+            controller is None
+            or not callable(getattr(controller, "run_study", None))
+            or not callable(getattr(controller, "cancel_study", None))
+        ):
             raise TypeError("controller must expose run_study() and cancel_study().")
         self._study_case_controller = controller
 
@@ -50,6 +94,17 @@ class StudyToolRuntime:
         if not callable(provider):
             raise TypeError("Study Case selection provider must be callable.")
         self._study_case_id_provider = provider
+
+    def bind_reports_view(self, reports_view: Any) -> None:
+        required = (
+            "inspect_selected_result", "open_archive_comparison",
+            "plot_selected_result", "focus_result_filters",
+        )
+        if reports_view is None or any(
+            not callable(getattr(reports_view, name, None)) for name in required
+        ):
+            raise TypeError("Reports view must expose the canonical Study result actions.")
+        self._reports_view = reports_view
 
     def activate(self, tool_id: str) -> object:
         """Activate and dispatch a concrete Study workflow through its owning boundary."""
@@ -68,13 +123,19 @@ class StudyToolRuntime:
                 raise RuntimeError("Select a Study Case before running a study.")
             return self.run_selected(study_id)
 
-        # Result inspection, archive comparison, plotting and filtering are
-        # presented by the concrete Study Cases/results panels. Until each has
-        # an implemented and composition-root-bound ToolShelf action, keep it
-        # out of this runtime rather than dispatching through an absent view.
-        # Export is dispatched by the composition root to the host's existing
-        # atomic-file export workflow, not through a second runtime path.
-        return normalized
+        if normalized == "export":
+            # The composition-root host owns file dialogs and Application export.
+            return normalized
+        if self._reports_view is None:
+            raise RuntimeError("ReportsWorkspaceView is not bound.")
+
+        actions = {
+            "inspect_result": self._reports_view.inspect_selected_result,
+            "compare_results": self._reports_view.open_archive_comparison,
+            "plot": self._reports_view.plot_selected_result,
+            "filter": self._reports_view.focus_result_filters,
+        }
+        return actions[normalized]()
 
     def run_selected(self, study_id: object) -> object:
         if self._study_case_controller is None:
