@@ -16004,3 +16004,8 @@ Verification:
 - Strengthened the Study Case controller's snapshot-backed coordination validation. It now retains complete detached binding records while checking canonical function ownership, then requires both downstream and upstream coordination bindings to declare measurement_type="current". This follows the Application coordination contract's CT-current sample semantics and rejects voltage/other measurement bindings before Study Case registration.
 - No assumptions added for phase identity, electrical side, result_quantity naming, instrument ratio, or endpoint compatibility; those remain governed by the canonical binding/domain contracts and calculation path.
 - No tests, CI, runtime, or GUI execution performed (per implementation instruction).
+
+2026-12-15 — Protection scenario measurement provenance identity
+- ProtectionScenarioMeasurementSample now mirrors its explicit scenario_id into immutable detached provenance. A conflicting pre-existing provenance scenario_id is rejected. This keeps scenario identity available to downstream read models and exports that retain provenance without the original sample wrapper.
+- The existing Application handler already creates fresh per-scenario measurement samples, passes scenario_id into relay evaluation metadata, and constructs ProtectionFaultScenarioResult with the same scenario ID; result contracts also enforce unique scenario IDs and short-circuit topology/project provenance. This change closes the sample-provenance flattening gap without altering calculation or relay semantics.
+- No tests, CI, runtime, or GUI execution performed (per implementation instruction).
