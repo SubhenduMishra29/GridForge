@@ -16015,3 +16015,5 @@ Verification:
 - The panel consumes the canonical result value from the Application StudyResultReadModel and performs presentation only; it does not calculate, mutate, dispatch, or create a competing result authority. Existing set_result_details(...) remains the common display primitive.
 - Integration note: the host result-selection composition should pass StudyResultReadModel.value to this method for Protection results; the existing result-selection callback is retained and not replaced by this panel change.
 - No tests, CI, runtime, or GUI execution performed (per implementation instruction).
+
+- Follow-up integration: the panel now consumes the object returned by its existing result-selection handler. When the handler returns an Application StudyResultReadModel for a Protection case (or the canonical ProtectionStudyResult value), the panel routes its canonical value into scenario-grouped rendering. Existing handlers returning None or rendering other study types retain their previous behavior.
