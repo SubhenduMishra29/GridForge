@@ -19934,3 +19934,8 @@ Verification:
 - No tests, imports, CI/workflows, application startup, Qt runtime or GUI
   acceptance checks were run, per current instruction.
 ======================================================================
+
+2026-12-15 — Headless SLD history document scope (recovered from Madhuri PR #263)
+- When no ProjectLifecycle presentation document is available, Application history scoping resolves the active document identity from the bound Application-owned SLDService. UI-local SLDState remains non-authoritative.
+- Ported as a focused one-file behavior correction onto the current PR #1696 integration head; original fork PR #263 is retained until this contribution is reviewed and accepted.
+- Static source fetch-back only. No tests, CI, runtime or GUI execution performed.
