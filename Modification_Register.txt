@@ -19724,3 +19724,29 @@ Verification:
 - No tests, imports, CI/workflows, application startup, Qt runtime or GUI
   acceptance checks were run, per current instruction.
 ======================================================================
+
+======================================================================
+GridForge V2 — Contingency Scenario Priority Ranking
+Date: 2026-12-15
+Target: SubhenduMishra29/GridForge PR #1696
+Working branch: ui-rebuild/engineering-workbench-foundation
+
+- Added a scenario ranking table for every evaluated contingency case.
+- Ranking is explicit and deterministic: failed/non-converged scenarios first,
+  followed by violation count, maximum numeric severity, distinct affected
+  equipment count and recurring-violation count.
+- Does not invent a weighted risk score or combine unlike engineering
+  quantities into an undocumented index.
+- Shows scenario identity, outcome, violation burden, affected equipment
+  count, recurring violations, maximum numeric severity and outage equipment.
+- Selecting a scenario opens its existing case diagnostics and navigates the
+  SLD to the outage and violation equipment identities.
+- Recurrence is derived across the complete published result, including
+  archived contingency results; no solver rerun or Core mutation.
+
+Verification:
+- Corrected and inspected the table's column-to-value mapping.
+- Source update and GitHub fetch-back verification only.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per current instruction.
+======================================================================
