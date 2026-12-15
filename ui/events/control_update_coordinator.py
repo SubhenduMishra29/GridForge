@@ -40,6 +40,7 @@ from core.application.control_events import (
 
 
 CanvasRefresh = Callable[[], None]
+RuntimeReset = Callable[[], None]
 
 _CONTROL_EVENTS = (
     ControlComponentCreated,
@@ -73,6 +74,7 @@ class ControlUpdateCoordinator:
         canvas: Any,
         canvas_refresh: CanvasRefresh,
         project_reset: Callable[[], None] | None = None,
+        runtime_reset: RuntimeReset | None = None,
     ) -> None:
         if not isinstance(application, Application):
             raise TypeError("application must be an Application")
@@ -82,11 +84,14 @@ class ControlUpdateCoordinator:
             raise TypeError("canvas_refresh must be callable")
         if project_reset is not None and not callable(project_reset):
             raise TypeError("project_reset must be callable or None")
+        if runtime_reset is not None and not callable(runtime_reset):
+            raise TypeError("runtime_reset must be callable or None")
 
         self._application = application
         self._canvas = canvas
         self._canvas_refresh = canvas_refresh
         self._project_reset = project_reset or (lambda: None)
+        self._runtime_reset = runtime_reset or (lambda: None)
 
     def refresh(self, event: ApplicationEvent) -> None:
         """Refresh the Control projection after a relevant Application fact."""
@@ -94,6 +99,8 @@ class ControlUpdateCoordinator:
             raise TypeError("event must be an ApplicationEvent")
         if isinstance(event, (ProjectLoaded, ProjectClosed)):
             self._project_reset()
+        if isinstance(event, (ProjectLoaded, ProjectClosed, ControlProgramChanged, ControlExecutionStarted)):
+            self._runtime_reset()
         if not isinstance(event, _CONTROL_EVENTS):
             return
 
@@ -136,7 +143,8 @@ class ControlUpdateCoordinator:
         """Release coordinator-owned presentation references."""
         self._canvas_refresh = lambda: None
         self._project_reset = lambda: None
+        self._runtime_reset = lambda: None
         self._canvas = None
 
 
-__all__ = ["ControlUpdateCoordinator", "CanvasRefresh"]
+__all__ = ["ControlUpdateCoordinator", "CanvasRefresh", "RuntimeReset"]
