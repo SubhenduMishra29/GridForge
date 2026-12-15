@@ -1,4 +1,3 @@
-from dataclasses import replace
 # ============================================================
 # File: ui/controllers/study_case_controller.py
 # GridForge V2 — Study Case Interaction Boundary
@@ -8,6 +7,8 @@ from dataclasses import replace
 """UI interaction boundary for creating and running Application-owned Study Cases."""
 
 from __future__ import annotations
+
+from dataclasses import replace
 
 from collections.abc import Callable, Iterable
 import math
