@@ -1425,6 +1425,7 @@ class ReportsWorkspaceView(QWidget):
                     row_index, column, QTableWidgetItem(str(value))
                 )
         self._transient_signal_comparison.resizeColumnsToContents()
+        self._transient_signal_comparison.setVisible(bool(signal_deltas))
 
         for event in tuple(getattr(result, "transient_event_matches", ()) or ()):
             self._comparison_details.addItem(
