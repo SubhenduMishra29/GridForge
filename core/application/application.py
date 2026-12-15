@@ -1537,31 +1537,31 @@ class Application:
         supervision: Mapping[str, Any] | None = None,
         network_state: TopologySnapshot | None = None,
     ) -> ProtectionExecutionResult:
-        """Evaluate a live measurement snapshot for a non-operating Protection Study.
+        """Evaluate a measurement snapshot on a separate non-operating runtime.
 
-        This uses the canonical Application validation and Core Protection runtime,
-        but deliberately skips the ProtectionExecutionService and all trip dispatch.
-        It does not create a live-cycle audit claim or publish a live cycle event.
+        The temporary runtime shares the active project's read-only Network,
+        Protection configuration and exact MeasurementChannel objects, but owns
+        a separate ProtectionSystem decision cache. It never replaces the live
+        Application runtime and never dispatches trip actions.
         """
         with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            if not lifecycle.has_project or lifecycle.state != "ACTIVE" or lifecycle.context is None:
+                raise RuntimeError("Protection Study evaluation requires an active project.")
             trusted_clock_domain = self.measurement_channel_service.clock_domain
-            if (
-                not isinstance(trusted_clock_domain, str)
-                or not trusted_clock_domain.strip()
-            ):
-                raise RuntimeError(
-                    "Protection Study requires a configured trusted MeasurementChannel clock domain."
-                )
-            if (
-                not isinstance(evaluation_time_domain, str)
-                or not evaluation_time_domain.strip()
-                or evaluation_time_domain != evaluation_time_domain.strip()
-            ):
+            if not isinstance(trusted_clock_domain, str) or not trusted_clock_domain.strip():
+                raise RuntimeError("Protection Study requires a configured trusted MeasurementChannel clock domain.")
+            if not isinstance(evaluation_time_domain, str) or not evaluation_time_domain.strip() or evaluation_time_domain != evaluation_time_domain.strip():
                 raise ValueError("evaluation_time_domain must be a canonical non-empty string.")
             if evaluation_time_domain != trusted_clock_domain:
-                raise ValueError(
-                    "Protection Study evaluation_time_domain does not match the trusted MeasurementChannel clock domain."
-                )
+                raise ValueError("Protection Study evaluation_time_domain does not match the trusted MeasurementChannel clock domain.")
+            configuration_service = getattr(self, "protection_configuration_service", None)
+            configuration = getattr(configuration_service, "configuration", None)
+            active_runtime = getattr(self, "protection_runtime", None)
+            if configuration is None or active_runtime is None:
+                raise RuntimeError("Protection Study requires the active Protection configuration and composed runtime.")
+            study_runtime = ProtectionRuntime(lifecycle.network, configuration, activation_generation=int(lifecycle.activation_generation))
+            study_runtime.compose(self.measurement_channel_service.channels)
             return self._evaluate_protection_cycle_unlocked(
                 evaluation_time,
                 evaluation_time_domain=evaluation_time_domain,
@@ -1574,6 +1574,7 @@ class Application:
                 audit_cycle_id=None,
                 audit_error_sink=None,
                 dispatch_enabled=False,
+                runtime_override=study_runtime,
             )
 
     def read_protection_execution_audit(
