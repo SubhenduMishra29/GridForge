@@ -170,7 +170,7 @@ class TransientResultViewWidget(QWidget):
         time_s = frame.simulation_time_s
         trace_min, trace_max = model.time_s[0], model.time_s[-1]
         if not trace_min <= time_s <= trace_max:
-            marker.clear()
+            marker.setVisible(False)
             return
         lower, upper = axis.min(), axis.max()
         span = upper - lower
@@ -188,6 +188,7 @@ class TransientResultViewWidget(QWidget):
         marker.clear()
         marker.append(time_s, y_values[0])
         marker.append(time_s, y_values[-1])
+        marker.setVisible(True)
 
     def _play_transient(self) -> None:
         session = self._playback_session
@@ -727,6 +728,9 @@ class TransientResultViewWidget(QWidget):
 
         playback_marker = QLineSeries()
         playback_marker.setName("Playback cursor")
+        playback_marker.append(trace_min, y_min)
+        playback_marker.append(trace_min, y_max)
+        playback_marker.setVisible(False)
         chart.addSeries(playback_marker)
         playback_marker.attachAxis(x_axis)
         playback_marker.attachAxis(y_axis)
@@ -734,8 +738,10 @@ class TransientResultViewWidget(QWidget):
         self._playback_x_axis = x_axis
         frame = self._playback_session.frame if self._playback_session is not None else None
         if frame is not None and trace_min <= frame.simulation_time_s <= trace_max:
+            playback_marker.clear()
             playback_marker.append(frame.simulation_time_s, y_min)
             playback_marker.append(frame.simulation_time_s, y_max)
+            playback_marker.setVisible(True)
         chart.setTitle(signal.label)
         chart.legend().hide()
         self._chart_view.setChart(chart)
