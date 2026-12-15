@@ -1285,3 +1285,10 @@ Verification boundary: source/fetch-back only. No tests, imports, CI, applicatio
 Engineering result records are frozen dataclasses and retain only immutable scalar values and canonical branch/Bus identities. Calculations consume the same prepared snapshot and solved Power Flow state; the Study presentation layer only formats the published records.
 
 Verification boundary: source/fetch-back only. No tests, imports, CI, application startup, Qt runtime or GUI acceptance checks were run.
+
+
+## Power Flow out-of-service equipment result completeness — 2026-12-15
+
+| ID | Engineer action / requirement | Authoritative path / evidence target | Current status | Acceptance evidence required |
+|---|---|---|---|---|
+| STUDY-PF-RESULT-06 | Preserve switched-out and out-of-service branch/transformer identity in Power Flow results | PreparedPowerFlow → LineFlowCalculator/TransformerFlowCalculator with include_out_of_service → immutable EngineeringPowerFlowResult → StudyResultReadModel → StudyProjection | Source implementation present; all prepared line/cable and transformer rows are retained with explicit zero flow and in_service=False; projection labels service state. Runtime acceptance remains unverified. | Execute a study with at least one in-service and one out-of-service line and transformer; confirm no element is omitted and no out-of-service element carries non-zero terminal flow. |
