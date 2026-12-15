@@ -20628,3 +20628,14 @@ Latest Madhuri fork PR/branch review:
   Their versions omit or weaken current root Power Flow/Short-Circuit/
   Protection result detail and canonical equipment-type validation; no
   replacement was accepted.
+
+
+Inspect/plot selection contract correction:
+- Made the Study ToolShelf Inspect action resolve the active live/archive
+  execution identity from Results, Transient Runs or Execution Archive.
+- Archived transient inspection now uses Application.read_archived_transient_study_result()
+  and verifies historical flag, Study Case UUID and archive record UUID.
+- Live transient inspection uses the selected StudyProjection model; no
+  zero-argument provider call remains after the provider was made identity-aware.
+- Plot Result and Inspect Result now share the same live/archive identity
+  contract rather than accidentally reusing a stale selection from another tab.
