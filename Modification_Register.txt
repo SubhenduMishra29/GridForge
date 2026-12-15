@@ -19123,3 +19123,29 @@ Verification boundary:
 - No tests, imports, CI/workflows, runtime or GUI acceptance run.
 - Keep source PR open until #1696 main-branch closeout.
 ======================================================================
+
+
+
+======================================================================
+GridForge V2 — Control aggregate integrity boundary contribution disposition
+Date: 2026-12-15
+Source contribution: PR #1707
+Target: ui-rebuild/engineering-workbench-foundation
+
+Reconciliation:
+- ControlCommandHandlers on the target already wraps all Control mutation
+  handlers in the aggregate integrity guard.
+- The guard validates the Control configuration and validates the current
+  Control signal mapping after each handler within the shared transaction.
+- The bootstrap composition already injects the Application signal-mapping
+  validator against the active Control configuration.
+- The handler source is identical to the contribution source. The target
+  bootstrap contains the validator wiring while retaining additional newer
+  lifecycle and runtime composition changes; no file replacement was made.
+- No duplicate command handler or validation authority introduced.
+
+Verification boundary:
+- Static source comparison and fetch-back only.
+- No tests, imports, CI/workflows, runtime or GUI acceptance run.
+- Keep staging PR open until #1696 main-branch closeout.
+======================================================================
