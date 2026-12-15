@@ -258,6 +258,9 @@ class ReportsWorkspaceView(QWidget):
         )
         self._export_archive_button.setEnabled(False)
         self._export_archive_button.clicked.connect(self._request_export)
+        self._verify_archive_button = QPushButton("Verify Archive Integrity", self)
+        self._verify_archive_button.clicked.connect(self.verify_archive_integrity)
+        self._archive_verification_details = QListWidget(self)
         self._archive_list.itemSelectionChanged.connect(self._update_archive_compare_enabled)
         self._archive_list.itemSelectionChanged.connect(self._show_selected_archive)
         archive_detail_panel = QWidget(self)
@@ -285,6 +288,9 @@ class ReportsWorkspaceView(QWidget):
         archive_layout.addWidget(self._compare_archives)
         archive_layout.addWidget(self._inspect_archive_button)
         archive_layout.addWidget(self._export_archive_button)
+        archive_layout.addWidget(self._verify_archive_button)
+        archive_layout.addWidget(QLabel("Read-only Archive Integrity Report", archive_page))
+        archive_layout.addWidget(self._archive_verification_details)
 
         self._specialized_results_page = QWidget(self)
         self._specialized_results_layout = QVBoxLayout(self._specialized_results_page)
@@ -1272,6 +1278,49 @@ class ReportsWorkspaceView(QWidget):
             self._tabs.setCurrentIndex(0)
         self._results_list.setFocus()
         return True
+
+    def verify_archive_integrity(self) -> bool:
+        """Run Application-owned read-only integrity verification for the active project archive."""
+        self._archive_verification_details.clear()
+        verify = getattr(self._application, "verify_archived_study_results", None)
+        if not callable(verify):
+            self._archive_verification_details.addItem(
+                "Archive integrity verification is unavailable from the Application."
+            )
+            return False
+        try:
+            report = verify()
+        except Exception as exc:
+            self._archive_verification_details.addItem(
+                f"Archive verification failed: {type(exc).__name__}: {exc}"
+            )
+            return False
+
+        scanned = int(getattr(report, "scanned_count", 0))
+        valid_ids = tuple(getattr(report, "valid_record_ids", ()) or ())
+        invalid_records = tuple(getattr(report, "invalid_records", ()) or ())
+        is_valid = bool(getattr(report, "is_valid", not invalid_records))
+        self._archive_verification_details.addItem(
+            f"Integrity: {'VALID' if is_valid else 'INVALID'}"
+        )
+        self._archive_verification_details.addItem(
+            f"Project: {getattr(report, 'project_id', 'unknown')}"
+        )
+        self._archive_verification_details.addItem(f"Records scanned: {scanned}")
+        self._archive_verification_details.addItem(f"Valid records: {len(valid_ids)}")
+        self._archive_verification_details.addItem(f"Invalid records: {len(invalid_records)}")
+        if scanned == 0:
+            self._archive_verification_details.addItem(
+                "No archived records were found in the active project archive."
+            )
+        for filename, diagnostic in invalid_records:
+            self._archive_verification_details.addItem(
+                f"INVALID — {filename}: {diagnostic}"
+            )
+        self._archive_verification_details.addItem(
+            "Verification is read-only; no archive records were modified or repaired."
+        )
+        return is_valid
 
     def inspect_selected_archive(self) -> bool:
         """Open the detailed read-only projection for one selected archive record."""
