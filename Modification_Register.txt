@@ -19709,3 +19709,28 @@ Working branch: contribute/1696-protection-dependency-integrity-20261215
 Verification:
 - Source fetch-back only. No tests, imports, CI, runtime or GUI checks were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Isolated non-operating Protection Study runtime
+Date: 2026-12-15
+Target: SubhenduMishra29/GridForge PR #1696
+
+- ProtectionStudyHandler now uses the dedicated Application measurement-
+  snapshot Study boundary with the trusted MeasurementChannel clock domain.
+- The Study boundary composes a temporary ProtectionRuntime over the active
+  project Network, immutable Protection configuration and exact active
+  MeasurementChannel objects. Its ProtectionSystem decision cache is isolated
+  from the live Application runtime.
+- The shared internal evaluator reuses canonical input validation, dependency
+  checks, sample capture and project/runtime/topology provenance fences. The
+  Study path skips ProtectionExecutionService, action resolution, commands,
+  live-cycle audit claims and live-cycle event publication.
+- Per-element Study outcomes use STUDY_EVALUATED_NO_DISPATCH so an actionable
+  engineering decision is not represented as a pending or executed trip.
+- The normal live Protection cycle retains its existing dispatch-enabled
+  default and active runtime identity checks.
+
+Verification:
+- Source fetch-back only. No tests, imports, CI, runtime or GUI checks were run.
+======================================================================
