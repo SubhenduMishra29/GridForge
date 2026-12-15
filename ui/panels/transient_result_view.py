@@ -44,6 +44,8 @@ class TransientResultViewWidget(QWidget):
         self._chart_view.setMinimumHeight(260)
         self._playback_session: TransientPlaybackSession | None = None
         self._playback_frame_handler = None
+        self._playback_marker: QLineSeries | None = None
+        self._playback_x_axis: QValueAxis | None = None
         self._playback_timer = QTimer(self)
         self._playback_timer.setInterval(33)
         self._playback_timer.setTimerType(Qt.TimerType.PreciseTimer)
@@ -155,8 +157,37 @@ class TransientResultViewWidget(QWidget):
         self._playback_time.setText(
             f"{frame.simulation_time_s:.6g} s  |  {frame.sample_index + 1}/{model.sample_count}  |  {frame.playback_state}"
         )
+        self._update_playback_cursor(frame)
         if self._playback_frame_handler is not None:
             self._playback_frame_handler(frame)
+
+    def _update_playback_cursor(self, frame: TransientPlaybackFrame) -> None:
+        marker = self._playback_marker
+        axis = self._playback_x_axis
+        model = self._model
+        if marker is None or axis is None or model is None or not model.time_s:
+            return
+        time_s = frame.simulation_time_s
+        trace_min, trace_max = model.time_s[0], model.time_s[-1]
+        if not trace_min <= time_s <= trace_max:
+            marker.clear()
+            return
+        lower, upper = axis.min(), axis.max()
+        span = upper - lower
+        if span > 0 and not lower <= time_s <= upper:
+            # Keep the same viewport width while following the read-only
+            # playback frame, clamped to the published display time window.
+            lower = max(trace_min, min(time_s - span / 2.0, trace_max - span))
+            upper = min(trace_max, lower + span)
+            if upper <= lower:
+                lower, upper = trace_min, trace_max
+            axis.setRange(lower, upper)
+        y_values = [point.y() for point in marker.points()]
+        if len(y_values) < 2:
+            return
+        marker.clear()
+        marker.append(time_s, y_values[0])
+        marker.append(time_s, y_values[-1])
 
     def _play_transient(self) -> None:
         session = self._playback_session
@@ -479,6 +510,8 @@ class TransientResultViewWidget(QWidget):
         self._provenance.clear()
         self._solver_provenance.clear()
         self._message.setText("Select a transient result to inspect its time series.")
+        self._playback_marker = None
+        self._playback_x_axis = None
         self._chart_view.setChart(QChart())
         self.setVisible(False)
 
@@ -690,6 +723,17 @@ class TransientResultViewWidget(QWidget):
                 marker.attachAxis(x_axis)
                 marker.attachAxis(y_axis)
 
+        playback_marker = QLineSeries()
+        playback_marker.setName("Playback cursor")
+        chart.addSeries(playback_marker)
+        playback_marker.attachAxis(x_axis)
+        playback_marker.attachAxis(y_axis)
+        self._playback_marker = playback_marker
+        self._playback_x_axis = x_axis
+        frame = self._playback_session.frame if self._playback_session is not None else None
+        if frame is not None and trace_min <= frame.simulation_time_s <= trace_max:
+            playback_marker.append(frame.simulation_time_s, y_min)
+            playback_marker.append(frame.simulation_time_s, y_max)
         chart.setTitle(signal.label)
         chart.legend().hide()
         self._chart_view.setChart(chart)
