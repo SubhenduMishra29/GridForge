@@ -529,17 +529,30 @@ class ProtectionStudyResult:
 
     @property
     def diagnostics(self) -> tuple[str, ...]:
+        element_diagnostics = tuple(
+            f"element={outcome.element_id!r}: {message}"
+            for outcome in self.execution.element_cycle_outcomes
+            for message in outcome.diagnostics
+        )
         scenario_diagnostics = tuple(
             f"scenario={scenario.scenario_id!r}: {message}"
             for scenario in self.fault_scenarios
             for message in (*scenario.diagnostics, *scenario.execution.diagnostics)
         )
-        return self.execution.diagnostics + scenario_diagnostics
+        return self.execution.diagnostics + element_diagnostics + scenario_diagnostics
 
     @property
     def status(self) -> str:
         if self.measurement_snapshot_evaluated and self.execution.diagnostics:
             return "blocked"
+        if (
+            self.dependency_snapshot_status != "complete"
+            or any(
+                outcome.failure_category != "none"
+                for outcome in self.execution.element_cycle_outcomes
+            )
+        ):
+            return "partial"
         if any(
             not item.success
             or item.status is not ShortCircuitStatus.COMPLETE
