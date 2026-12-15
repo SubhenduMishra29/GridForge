@@ -139,6 +139,20 @@ class StudyCaseController:
         except Exception as exc:
             return self._handle_error(exc)
 
+    def export_contingency_result(self, study_id: UUID | str) -> str:
+        """Request one current contingency result export through Application."""
+        try:
+            identity = study_id if isinstance(study_id, UUID) else UUID(str(study_id))
+            export = getattr(self._application, "export_contingency_study_result", None)
+            if not callable(export):
+                raise RuntimeError("Application contingency result export is unavailable.")
+            payload = export(identity)
+            if not isinstance(payload, str) or not payload:
+                raise RuntimeError("Application returned an empty contingency result export.")
+            return payload
+        except Exception as exc:
+            return self._handle_error(exc)
+
     def available_bus_ids(self) -> tuple[str, ...]:
         """Return canonical Bus identities from the Application read model."""
         read_network = getattr(self._application, "read_network", None)
