@@ -154,6 +154,18 @@ class StudyCasesPanelWidget(QWidget):
         self._contingency_table.setSortingEnabled(True)
         self._contingency_table.setVisible(False)
         self._contingency_result_value = None
+        self._contingency_detail_heading = QLabel("Contingency Case Detail", self)
+        self._contingency_detail_summary = QLabel("Select a contingency case to inspect its diagnostics and engineering violations.", self)
+        self._contingency_detail_summary.setWordWrap(True)
+        self._contingency_detail_table = QTableWidget(self)
+        self._contingency_detail_table.setColumnCount(5)
+        self._contingency_detail_table.setHorizontalHeaderLabels((
+            "Violation Category", "Affected Equipment / Bus", "Measured Value",
+            "Limit", "Severity",
+        ))
+        self._contingency_detail_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self._contingency_detail_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self._contingency_detail_table.setVisible(False)
         self._transient_result_view = TransientResultViewWidget(self)
         self._archive_heading = QLabel("Archived Executions", self)
         self._archive_search = QLineEdit(self)
@@ -194,6 +206,9 @@ class StudyCasesPanelWidget(QWidget):
         layout.addWidget(self._contingency_filter)
         layout.addWidget(self._contingency_search)
         layout.addWidget(self._contingency_table)
+        layout.addWidget(self._contingency_detail_heading)
+        layout.addWidget(self._contingency_detail_summary)
+        layout.addWidget(self._contingency_detail_table)
         layout.addWidget(self._transient_result_view)
         layout.addWidget(self._archive_heading)
         layout.addWidget(self._archive_search)
@@ -458,13 +473,67 @@ class StudyCasesPanelWidget(QWidget):
         self._contingency_navigation_handler = handler
 
     def _on_contingency_case_clicked(self, row: int, _column: int) -> None:
+        item = self._contingency_table.item(row, 0)
+        case_id = str(item.data(33) or "") if item is not None else ""
+        case = next((
+            candidate for candidate in tuple(getattr(self._contingency_result_value, "cases", ()) or ())
+            if str(getattr(candidate, "case_id", "")) == case_id
+        ), None)
+        if case is not None:
+            self._render_contingency_case_detail(case)
         if self._contingency_navigation_handler is None:
             return
-        item = self._contingency_table.item(row, 0)
         targets = item.data(32) if item is not None else ()
         identities = tuple(str(value) for value in (targets or ()) if str(value).strip())
         if identities:
             self._contingency_navigation_handler(identities)
+
+    def _render_contingency_case_detail(self, case: object) -> None:
+        """Show case-level diagnostics and violations from the published result."""
+        case_id = str(getattr(case, "case_id", "Unknown case"))
+        outages = tuple(str(value) for value in (getattr(case, "outages", ()) or ()))
+        success = bool(getattr(case, "success", False))
+        converged = bool(getattr(case, "converged", False))
+        power_flow = getattr(case, "power_flow_result", None)
+        diagnostics = [
+            f"Case: {case_id}",
+            f"Outage configuration: {', '.join(outages) if outages else 'Not reported'}",
+            f"Outcome: {'Successful' if success else 'Failed'}",
+            f"Power-flow convergence: {'Converged' if converged else 'Not converged'}",
+        ]
+        error = str(getattr(case, "error", "") or "").strip()
+        if error:
+            diagnostics.append(f"Failure detail: {error}")
+        for attribute, label in (
+            ("iterations", "Solver iterations"),
+            ("residual_norm", "Residual norm"),
+            ("normalized_residual", "Normalized residual"),
+            ("solver_status", "Solver status"),
+            ("message", "Solver message"),
+        ):
+            detail = getattr(power_flow, attribute, None) if power_flow is not None else None
+            if detail not in (None, ""):
+                diagnostics.append(f"{label}: {detail}")
+        self._contingency_detail_summary.setText("\n".join(diagnostics))
+        violations = tuple(getattr(case, "violations", ()) or ())
+        self._contingency_detail_table.setRowCount(len(violations))
+        for row_index, violation in enumerate(violations):
+            values = (
+                getattr(violation, "category", "—"),
+                getattr(violation, "element_id", "—"),
+                getattr(violation, "value", None),
+                getattr(violation, "limit", None),
+                getattr(violation, "severity", None),
+            )
+            for column, value in enumerate(values):
+                rendered = "—" if value is None else str(value)
+                self._contingency_detail_table.setItem(
+                    row_index, column, QTableWidgetItem(rendered)
+                )
+        self._contingency_detail_table.setVisible(bool(violations))
+        self._contingency_detail_heading.setVisible(True)
+        self._contingency_detail_summary.setVisible(True)
+        self._contingency_detail_table.resizeColumnsToContents()
 
     def set_contingency_result(self, value: object) -> None:
         """Render Application-published contingency cases in a read-only, filterable table."""
@@ -536,6 +605,7 @@ class StudyCasesPanelWidget(QWidget):
                 cell = QTableWidgetItem(str(item))
                 if column == 0:
                     cell.setData(32, values[7])
+                    cell.setData(33, values[0])
                 self._contingency_table.setItem(row_index, column, cell)
         self._contingency_table.setSortingEnabled(True)
         self._contingency_table.setVisible(value is not None)
