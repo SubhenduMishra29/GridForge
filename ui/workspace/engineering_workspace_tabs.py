@@ -1191,9 +1191,9 @@ class ReportsWorkspaceView(QWidget):
         if active_tab == 1:
             execution_refs = self.selected_study_execution_refs()
             if len(execution_refs) != 1:
-                self._archive_details.clear()
-                self._archive_details.addItem(
-                    "Select exactly one live/archive execution in Transient Runs to inspect it."
+                QMessageBox.information(
+                    self, "Inspect Study Execution",
+                    "Select exactly one live/archive execution in Transient Runs to inspect it.",
                 )
                 return False
             source, identity = execution_refs[0]
@@ -1216,6 +1216,7 @@ class ReportsWorkspaceView(QWidget):
                     item = self._archive_list.item(index)
                     if item.data(Qt.ItemDataRole.UserRole) == archive_id:
                         self._tabs.setCurrentIndex(2)
+                        self._archive_list.clearSelection()
                         self._archive_list.setCurrentRow(index)
                         item.setSelected(True)
                         self._show_selected_archive()
@@ -1279,6 +1280,11 @@ class ReportsWorkspaceView(QWidget):
                 self._transient_result_view.set_result(model)
                 self._tabs.setCurrentIndex(1)
                 return True
+            self._archive_details.addItem(
+                "Archived transient presentation is unavailable or does not match this archive record."
+            )
+            self._tabs.setCurrentIndex(2)
+            return False
         self._tabs.setCurrentIndex(3)
         return True
 
