@@ -1185,16 +1185,43 @@ class ReportsWorkspaceView(QWidget):
 
     def inspect_selected_result(self) -> bool:
         """Focus the selected Application-published live or archived result."""
-        if self._tabs.currentIndex() == 2 and len(self._selected_archive_ids()) == 1:
+        active_tab = self._tabs.currentIndex()
+        if active_tab == 2 and len(self._selected_archive_ids()) == 1:
             return self.inspect_selected_archive()
-        result = self.selected_result()
-        study_type = str(getattr(result, "study_type", "")).strip().lower()
-        if study_type in {"contingency", "protection"}:
-            self._tabs.setCurrentIndex(3)
-        elif study_type == "transient_stability":
-            self._tabs.setCurrentIndex(1)
-        else:
-            self._tabs.setCurrentIndex(0)
+        if active_tab == 1:
+            execution_refs = self.selected_study_execution_refs()
+            if len(execution_refs) != 1:
+                self._archive_details.clear()
+                self._archive_details.addItem(
+                    "Select exactly one live/archive execution in Transient Runs to inspect it."
+                )
+                return False
+            source, identity = execution_refs[0]
+            if source == "live":
+                selected = self.result_for_execution(source, identity)
+                if selected is None:
+                    return False
+                for index in range(self._results_list.count()):
+                    if self._results_list.item(index).data(Qt.ItemDataRole.UserRole) == selected.study_id:
+                        self._tabs.setCurrentIndex(0)
+                        self._results_list.setCurrentRow(index)
+                        return self.inspect_selected_result()
+                return False
+            if source == "archive":
+                try:
+                    archive_id = UUID(str(identity))
+                except (TypeError, ValueError):
+                    return False
+                for index in range(self._archive_list.count()):
+                    item = self._archive_list.item(index)
+                    if item.data(Qt.ItemDataRole.UserRole) == archive_id:
+                        self._tabs.setCurrentIndex(2)
+                        self._archive_list.setCurrentRow(index)
+                        item.setSelected(True)
+                        self._show_selected_archive()
+                        return self.inspect_selected_archive()
+                return False
+
         row = self._results_list.currentRow()
         if row < 0:
             row = next(
@@ -1209,8 +1236,15 @@ class ReportsWorkspaceView(QWidget):
             self._results_list.setFocus()
             return False
         self._show_selected_result(row)
-        if study_type == "transient_stability":
+        result = self.selected_result()
+        study_type = str(getattr(result, "study_type", "")).strip().lower()
+        if study_type in {"contingency", "protection"}:
+            self._tabs.setCurrentIndex(3)
+        elif study_type == "transient_stability":
+            self._tabs.setCurrentIndex(0)
             self.plot_selected_result()
+        else:
+            self._tabs.setCurrentIndex(0)
         self._results_list.setFocus()
         return True
 
@@ -1225,11 +1259,23 @@ class ReportsWorkspaceView(QWidget):
             return False
         study_type = str(getattr(record, "study_type", "")).strip().lower()
         if study_type == "transient_stability":
-            model = (
-                self._transient_result_provider()
-                if callable(self._transient_result_provider) else None
-            )
-            if model is not None:
+            reader = getattr(self._application, "read_archived_transient_study_result", None)
+            try:
+                model = reader(
+                    record.record_id,
+                    activation_generation=getattr(record, "activation_generation", None),
+                ) if callable(reader) else None
+            except Exception as exc:
+                model = None
+                self._archive_details.addItem(
+                    f"Archived transient presentation unavailable: {type(exc).__name__}: {exc}"
+                )
+            if (
+                isinstance(model, TransientResultPresentationReadModel)
+                and bool(getattr(model, "historical", False))
+                and str(getattr(model, "study_id", None)) == str(record.study_id)
+                and str(getattr(model, "record_id", None)) == str(record.record_id)
+            ):
                 self._transient_result_view.set_result(model)
                 self._tabs.setCurrentIndex(1)
                 return True
