@@ -19777,3 +19777,27 @@ Target: SubhenduMishra29/GridForge PR #1696
 - No new result store, solver, lifecycle owner, or Core/Application mutation path was introduced.
 - No tests, imports, CI/workflows, application startup, Qt runtime or GUI acceptance checks were run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Power Flow Bus Voltage Envelope Diagnostics
+Date: 2026-12-15
+Target: SubhenduMishra29/GridForge PR #1696
+
+- Extended the existing Application StudyResult-backed Power Flow formatter
+  with a descriptive per-unit Bus voltage envelope: minimum, maximum,
+  corresponding Bus identities, and observed spread.
+- Counts missing, non-numeric, boolean and non-finite voltage values rather
+  than coercing them into engineering quantities.
+- Preserves the existing per-Bus voltage/current result rows and bounded
+  display behavior.
+- Explicitly does not apply voltage limits, infer violations, or assign
+  pass/fail status in the presentation layer; those remain solver/analysis
+  responsibilities.
+- No new result store, solver, Application mutation path or Core model added.
+
+Verification:
+- Source update and GitHub fetch-back verification only.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per current instruction.
+======================================================================
