@@ -206,6 +206,7 @@ class StudyCaseController:
         protection_breaker_clearing_time_text: str = "",
         protection_required_cti_text: str = "",
         protection_scenario_rows: Iterable[tuple[str, str, str, str, str]] = (),
+        protection_coordination_rows: Iterable[tuple[str, str, str, str, str, str]] = (),
         protection_fault_scenarios: Iterable[ProtectionFaultScenario] = (),
         protection_coordination_pairs: Iterable[ProtectionCoordinationPairConfiguration] = (),
     ) -> object | None:
@@ -317,6 +318,19 @@ class StudyCaseController:
                             base_mva=self._positive_finite(base_mva_text, "Protection scenario system base MVA"),
                         ),
                     ),)
+                coordination_rows = tuple(protection_coordination_rows)
+                for row in coordination_rows:
+                    if not isinstance(row, (tuple, list)) or len(row) != 6:
+                        raise TypeError("Each Protection coordination row must contain downstream function/binding, upstream function/binding, clearing time and CTI.")
+                    down_id, down_binding, up_id, up_binding, clearing_text, cti_text = row
+                    coordination_pairs += (ProtectionCoordinationPairConfiguration(
+                        downstream_element_id=str(down_id).strip(),
+                        upstream_element_id=str(up_id).strip(),
+                        downstream_binding_id=str(down_binding).strip(),
+                        upstream_binding_id=str(up_binding).strip(),
+                        downstream_breaker_clearing_time_s=self._nonnegative_finite(clearing_text, "Downstream breaker clearing time"),
+                        required_cti_s=self._nonnegative_finite(cti_text, "Required CTI"),
+                    ),)
                 scenario_id = str(protection_scenario_id_text).strip()
                 pair_values = (
                     protection_downstream_element_id, protection_downstream_binding_id,
@@ -352,6 +366,8 @@ class StudyCaseController:
                 elif any(str(value).strip() for value in pair_values):
                     raise ValueError("A Protection fault scenario ID is required before configuring a coordination pair.")
                 if any(str(value).strip() for value in pair_values):
+                    if coordination_rows:
+                        raise ValueError("Add the current coordination pair to the list or clear its fields before creating the Study Case.")
                     if not all(str(value).strip() for value in pair_values):
                         raise ValueError("Coordination requires both function IDs, both measurement binding IDs, breaker clearing time and required CTI.")
                     coordination_pairs = coordination_pairs + (ProtectionCoordinationPairConfiguration(
