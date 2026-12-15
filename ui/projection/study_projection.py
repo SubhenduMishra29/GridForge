@@ -301,6 +301,67 @@ def _power_flow_result_lines(value: Any) -> tuple[str, ...]:
     return tuple(lines)
 
 
+def _contingency_result_lines(value: Any) -> tuple[str, ...]:
+    """Present bounded N-k case outcomes and engineering violations explicitly."""
+    cases = tuple(getattr(value, "cases", ()) or ())
+    failed = tuple(case for case in cases if not bool(getattr(case, "success", False)))
+    violated = tuple(
+        case for case in cases
+        if bool(getattr(case, "success", False))
+        and bool(getattr(case, "violations", ()) or ())
+    )
+    lines = [
+        "Contingency analysis summary:",
+        f"Overall success: {getattr(value, 'success', 'unknown')}",
+        f"Overall convergence: {getattr(value, 'converged', 'unknown')}",
+        f"Cases evaluated: {len(cases)}",
+        f"Failed cases: {len(failed)}",
+        f"Cases with engineering violations: {len(violated)}",
+    ]
+    critical_cases = tuple(getattr(value, "critical_cases", ()) or ())
+    lines.append(f"Critical case identities: {len(critical_cases)}")
+    lines.extend(f"  Critical case: {case_id}" for case_id in critical_cases[:50])
+    critical_violations = tuple(getattr(value, "critical_violations", ()) or ())
+    lines.append(f"Critical violations: {len(critical_violations)}")
+    for violation in critical_violations[:50]:
+        lines.append(
+            "  "
+            f"{getattr(violation, 'category', 'unknown')} on "
+            f"{getattr(violation, 'element_id', 'unknown')}: "
+            f"value={getattr(violation, 'value', None)}, "
+            f"limit={getattr(violation, 'limit', None)}, "
+            f"severity={getattr(violation, 'severity', None)}"
+        )
+    for index, case in enumerate(cases[:50]):
+        case_id = getattr(case, "case_id", f"case-{index + 1}")
+        outages = tuple(getattr(case, "outages", ()) or ())
+        lines.extend((
+            f"Case {index + 1}: {case_id}",
+            f"  Outage elements: {', '.join(str(item) for item in outages) if outages else 'none reported'}",
+            f"  Success: {getattr(case, 'success', 'unknown')}",
+            f"  Converged: {getattr(case, 'converged', 'unknown')}",
+        ))
+        error = getattr(case, "error", None)
+        if error:
+            lines.append(f"  Failure detail: {error}")
+        violations = tuple(getattr(case, "violations", ()) or ())
+        lines.append(f"  Engineering violations: {len(violations)}")
+        for violation in violations[:20]:
+            lines.append(
+                "    "
+                f"{getattr(violation, 'category', 'unknown')} on "
+                f"{getattr(violation, 'element_id', 'unknown')}: "
+                f"value={getattr(violation, 'value', None)}, "
+                f"limit={getattr(violation, 'limit', None)}, "
+                f"severity={getattr(violation, 'severity', None)}"
+            )
+        if len(violations) > 20:
+            lines.append(f"    {len(violations) - 20} additional violations omitted")
+    if len(cases) > 50:
+        lines.append(f"{len(cases) - 50} additional contingency cases omitted")
+    return tuple(lines)
+
+
 def _result_lines(result: Any) -> tuple[str, ...]:
     """Build a bounded read-only summary for the selected Study Result."""
     lines = [
@@ -474,6 +535,8 @@ def _result_lines(result: Any) -> tuple[str, ...]:
         lines.extend(_power_flow_result_lines(result.value))
     elif str(result.study_type).strip().lower() in {"short_circuit", "short-circuit"}:
         lines.extend(_short_circuit_result_lines(result.value))
+    elif str(result.study_type).strip().lower() == "contingency":
+        lines.extend(_contingency_result_lines(result.value))
     else:
         lines.extend(_flatten_result_value(result.value))
     return tuple(lines)
