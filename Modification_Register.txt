@@ -20059,3 +20059,37 @@ Verification:
 - Source edits and fetch-back inspection only.
 - No tests, imports, CI, runtime, GUI, solver or numerical scenario execution
   performed, per instruction.
+
+======================================================================
+GridForge V2 — Protection Study project-package round-trip support
+Date: 2026-12-15
+Branch: integration/protection-study-1696-r3
+Target: PR #1749
+
+Audit:
+- Existing project save already passes Application.study_cases to
+  ProjectPersistenceService; LoadedProject.study_cases is installed during
+  successful project activation. Study Case definitions are distinct from
+  the separate Study Result Archive.
+- The existing typed Study Case serializer supported Power Flow,
+  Short-Circuit and Transient Stability only. ProtectionStudyConfiguration
+  was rejected as an unsupported typed configuration, so Protection Study
+  definitions could not be saved through that existing path.
+
+Correction:
+- Added an explicit Protection Study configuration kind to Study Case
+  persistence. It preserves the captured Protection project configuration,
+  evaluation settings, metadata/supervision, fault scenarios, coordination
+  pairs, timing envelopes, relay-current traces and dynamic evidence.
+- Reconstructs immutable typed Protection contracts on load; it does not
+  persist prepared solver/runtime objects or result graphs.
+- Load-time validation checks project ownership, fault Bus references,
+  configured Protection function identity, CT binding ownership and current
+  measurement type for coordination pairs.
+- Uses the existing project package schema and Study Case lifecycle; no
+  duplicate catalogue, result archive, or Core Network authority is added.
+
+Verification:
+- Static source edits and GitHub fetch-back inspection only.
+- No tests, imports, CI, runtime, GUI, project save/reopen execution or
+  numerical study execution performed, per instruction.
