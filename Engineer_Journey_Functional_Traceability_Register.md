@@ -1272,12 +1272,16 @@ After `ReconnectDraftConnectionCommand` reports success, SelectTool now reads th
 Verification boundary: source/fetch-back only. No tests, imports, CI, application startup, Qt runtime or GUI acceptance checks were run.
 
 
-## Power Flow branch-flow result availability — 2026-12-15
+
+
+## Power Flow branch and transformer terminal result publication — 2026-12-15
 
 | ID | Engineer action / requirement | Authoritative path / evidence target | Current status | Acceptance evidence required |
 |---|---|---|---|---|
-| STUDY-PF-RESULT-03 | Inspect line terminal P/Q, current, losses and branch loading | Core Analysis line-flow result → immutable StudyResult publication → StudyProjection | Not integrated; current PowerFlowResult publishes bus voltage magnitudes/angles, not line-flow records. UI now discloses unavailable quantities instead of calculating them. | Publish immutable line-flow records from the canonical Analysis/Application path, preserve branch identity and units, then display terminal P/Q/current/losses from the published result. |
-| STUDY-PF-RESULT-04 | Inspect transformer terminal P/Q, current and loading | Core Analysis transformer-flow result → immutable StudyResult publication → StudyProjection | Not integrated; TransformerFlowCalculator exists separately, but its output is not part of the Power Flow StudyResult payload. | Publish transformer terminal quantities with explicit rating/base semantics; display loading only when a valid rating and published loading quantity are present. |
-| STUDY-PF-RESULT-05 | Avoid false thermal/compliance claims | Published solver/analysis violation contract | UI explicitly reports branch thermal status unavailable; no limits or pass/fail are inferred. | Show thermal violations only when supplied by the authoritative analysis result with limit, measured value, unit and element identity. |
+| STUDY-PF-RESULT-03 | Inspect line/cable terminal P/Q, current and losses | PreparedPowerFlow → LineFlowCalculator → immutable EngineeringPowerFlowBranchResult → Application StudyResultReadModel → StudyProjection | Source implementation present; terminal P/Q, currents, active losses and reactive terminal balance are published with explicit MVA/kV bases and displayed. Runtime acceptance remains unverified. | Execute a representative Power Flow case containing a line and cable; reconcile both terminal powers/currents and loss balance against the Analysis records and published StudyResult. |
+| STUDY-PF-RESULT-04 | Inspect transformer terminal P/Q, apparent power, current and losses | PreparedPowerFlow → TransformerFlowCalculator → immutable EngineeringPowerFlowTransformerResult → Application StudyResultReadModel → StudyProjection | Source implementation present; terminal P/Q, MVA, current, tap, phase shift and losses are published with per-side voltage bases. Rating-based loading remains unavailable. Runtime acceptance remains unverified. | Execute a representative transformer case with different voltage bases and reconcile both terminal quantities and current conversions; add rating-based loading only after authoritative rating/thermal semantics are published. |
+| STUDY-PF-RESULT-05 | Avoid false thermal/compliance claims | Prepared engineering result and authoritative rating/thermal violation contract | No thermal pass/fail or loading percentage is inferred. StudyProjection explicitly marks rating-based loading and thermal status unavailable. | Publish an authoritative rating/limit assessment with element identity, measured quantity, unit, limit and violation severity before displaying thermal status. |
+
+Engineering result records are frozen dataclasses and retain only immutable scalar values and canonical branch/Bus identities. Calculations consume the same prepared snapshot and solved Power Flow state; the Study presentation layer only formats the published records.
 
 Verification boundary: source/fetch-back only. No tests, imports, CI, application startup, Qt runtime or GUI acceptance checks were run.
