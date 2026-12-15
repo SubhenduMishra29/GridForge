@@ -694,7 +694,7 @@ class Application:
         return self._control_signal_mapping
 
     def _validate_control_signal_mapping(self, mapping: ControlSignalMapping, configuration: Any) -> None:
-        """Validate binding destinations against the active project Control graph."""
+        """Validate source and destination contracts against the active project Control graph."""
         if self._control_service is None:
             raise RuntimeError("Control service is required to validate signal mapping destinations.")
         if configuration is not self._control_service.configuration:
@@ -706,10 +706,49 @@ class Application:
             destination = binding.destination
             if source.domain not in {"core", "measurement"}:
                 raise ValueError(f"Unsupported signal domain {source.domain!r} for {source.element_type}:{source.object_id}:{source.signal}.")
-            if source.domain == "measurement":
+            if source.domain == "core":
+                if not isinstance(self._read_service, ReadService):
+                    raise RuntimeError("Application ReadService is required for Core-domain Control bindings.")
+                source_model = self._read_service.element(source.element_type, source.object_id)
+                source_attributes = source_model.attributes
+                if source.signal not in source_attributes:
+                    raise ValueError(
+                        f"Signal mapping references unavailable Core source signal "
+                        f"{source.element_type}:{source.object_id}.{source.signal}."
+                    )
+                source_value = source_attributes[source.signal]
+                if source.expected_type is not None:
+                    accepted_source_types = (
+                        source.expected_type
+                        if isinstance(source.expected_type, tuple)
+                        else (source.expected_type,)
+                    )
+                    if not isinstance(source_value, accepted_source_types):
+                        raise TypeError(
+                            f"Core source {source.element_type}:{source.object_id}.{source.signal} "
+                            "does not satisfy its declared expected_type."
+                        )
+            else:
                 if self._measurement_channel_read_service is None:
                     raise ValueError("MeasurementChannelReadService is required for measurement-domain Control bindings.")
-                self._measurement_channel_read_service.channel(source.object_id)
+                measurement = self._measurement_channel_read_service.channel(source.object_id)
+                if source.signal not in {"value", "engineering_value", measurement.signal_type.lower()}:
+                    raise ValueError(
+                        f"Signal mapping references unavailable MeasurementChannel signal "
+                        f"{source.object_id}.{source.signal}."
+                    )
+                if source.expected_type is not None:
+                    accepted_source_types = (
+                        source.expected_type
+                        if isinstance(source.expected_type, tuple)
+                        else (source.expected_type,)
+                    )
+                    source_value_type = bool if measurement.signal_type.upper() == "DIGITAL" else float
+                    if source_value_type not in accepted_source_types:
+                        raise TypeError(
+                            f"MeasurementChannel source {source.object_id!r} "
+                            "does not satisfy its declared expected_type."
+                        )
             component = records.get(destination.component_id)
             if component is None:
                 raise ValueError(f"Signal mapping destination component {destination.component_id!r} does not exist.")
@@ -733,7 +772,12 @@ class Application:
                         f"({input_definition.value_type.__name__}) is incompatible with {names}."
                     )
 
-    def configure_control_signal_mapping(self, mapping: ControlSignalMapping | None) -> None:
+    def configure_control_signal_mapping(
+        self,
+        mapping: ControlSignalMapping | None,
+        *,
+        project_id: str | None = None,
+    ) -> None:
         """Configure or clear project-scoped signal bindings through Application.
 
         UI edits use SetControlSignalMappingCommand so configuration participates
@@ -755,19 +799,31 @@ class Application:
                 read_service=self._read_service,
                 measurement_read_service=self._measurement_channel_read_service,
             )
-        project_id = None
         if mapping is not None:
             lifecycle = self._project_lifecycle
             active_context = lifecycle.context if lifecycle is not None else None
-            project_id = (
-                active_context.project_id if active_context is not None
-                else self._control_service.configuration.project_id if self._control_service is not None
-                else None
+            resolved_project_id = (
+                project_id
+                if project_id is not None
+                else (
+                    active_context.project_id if active_context is not None
+                    else self._control_service.configuration.project_id if self._control_service is not None
+                    else None
+                )
             )
-            if not isinstance(project_id, str) or not project_id.strip():
+            if not isinstance(resolved_project_id, str) or not resolved_project_id.strip():
                 raise RuntimeError("Control signal mapping requires an identifiable project owner.")
+            if (
+                self._control_service is not None
+                and self._control_service.configuration.project_id != resolved_project_id
+            ):
+                raise ValueError(
+                    "Control signal mapping project_id does not match the active Control configuration."
+                )
+        else:
+            resolved_project_id = None
         self._control_signal_mapping = mapping
-        self._control_signal_mapping_project_id = project_id
+        self._control_signal_mapping_project_id = resolved_project_id
         if next_cycle is not None:
             self._control_cycle = next_cycle
 
