@@ -197,18 +197,34 @@ class ControlSurfaceHost(QWidget):
         if destination.suffix.lower() not in {".json", ".csv"}:
             suffix = ".csv" if "CSV" in selected_filter.upper() else ".json"
             destination = destination.with_suffix(suffix)
+        temporary_path: Path | None = None
         try:
-            handler(result, str(destination))
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=destination.parent,
+                prefix=f".{destination.name}.", suffix=destination.suffix,
+                delete=False,
+            ) as temporary_file:
+                temporary_path = Path(temporary_file.name)
+            handler(result, str(temporary_path))
+            os.replace(temporary_path, destination)
+            temporary_path = None
         except Exception as exc:
             QMessageBox.critical(self, "Study Result Export Failed", str(exc))
             return
+        finally:
+            if temporary_path is not None:
+                try:
+                    temporary_path.unlink()
+                except OSError:
+                    pass
         QMessageBox.information(
             self, "Study Result Export",
             f"Study export saved to {destination}",
         )
 
     def export_selected_study_comparison(self) -> None:
-        """Export a selected contingency result or a two-execution comparison."""
+        """Export a selected published result or one/two live/archive executions."""
         runtime = self._study_runtime
         reports = self._study_reports_view
         if runtime is None or reports is None:
@@ -218,6 +234,7 @@ class ControlSurfaceHost(QWidget):
         if callable(activate):
             activate("export")
             self.refresh_tool_shelves()
+
         execution_refs = reports.selected_study_execution_refs()
         if not execution_refs:
             archive_ids = reports.selected_archive_ids()
@@ -251,52 +268,43 @@ class ControlSurfaceHost(QWidget):
                 "Select a published result or one/two live/archive executions before exporting.",
             )
             return
-        export_comparison = len(execution_refs) == 2
-        if export_comparison:
-            title = "Export Study Comparison"
-            default_name = "study-comparison.json"
-        else:
-            title = "Export Contingency Study Result"
-            default_name = "contingency-study-result.json"
+
         filename, _selected_filter = QFileDialog.getSaveFileName(
-            self, title, default_name, "JSON files (*.json)",
+            self, "Export Study Comparison", "study-comparison.json",
+            "JSON files (*.json)",
         )
         if not filename:
             return
         destination = Path(filename)
         if destination.suffix.lower() != ".json":
             destination = destination.with_suffix(".json")
+        temporary_path: Path | None = None
         try:
-            if export_comparison:
-                payload = runtime.export_selected_comparison(
-                    execution_refs[0][0], execution_refs[0][1],
-                    execution_refs[1][0], execution_refs[1][1],
-                )
-            else:
-                payload = runtime.export_selected_result()
+            payload = runtime.export_selected_comparison(
+                execution_refs[0][0], execution_refs[0][1],
+                execution_refs[1][0], execution_refs[1][1],
+            )
             if not isinstance(payload, str) or not payload:
-                raise RuntimeError("Application returned an empty Study export.")
-            temporary_path: Path | None = None
-            try:
-                with tempfile.NamedTemporaryFile(
-                    mode="w", encoding="utf-8", dir=destination.parent,
-                    prefix=f".{destination.name}.", suffix=".tmp", delete=False,
-                ) as temporary_file:
-                    temporary_path = Path(temporary_file.name)
-                    temporary_file.write(payload)
-                    temporary_file.flush()
-                    os.fsync(temporary_file.fileno())
-                os.replace(temporary_path, destination)
-                temporary_path = None
-            finally:
-                if temporary_path is not None:
-                    try:
-                        temporary_path.unlink()
-                    except OSError:
-                        pass
+                raise RuntimeError("Application returned an empty Study comparison export.")
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=destination.parent,
+                prefix=f".{destination.name}.", suffix=".tmp", delete=False,
+            ) as temporary_file:
+                temporary_path = Path(temporary_file.name)
+                temporary_file.write(payload)
+                temporary_file.flush()
+                os.fsync(temporary_file.fileno())
+            os.replace(temporary_path, destination)
+            temporary_path = None
         except Exception as exc:
             QMessageBox.critical(self, "Study Result Export Failed", str(exc))
             return
+        finally:
+            if temporary_path is not None:
+                try:
+                    temporary_path.unlink()
+                except OSError:
+                    pass
         QMessageBox.information(self, "Study Result Export", f"Study export saved to {destination}")
 
     @property
