@@ -362,8 +362,13 @@ class ReportsWorkspaceView(QWidget):
                     else "Committed project"
                 )
                 case_name = case_names.get(result.study_id) or str(result.study_id)
+                lifecycle_status = str(result.status).upper()
+                value_status = getattr(getattr(result, "value", None), "status", None)
+                status_label = lifecycle_status
+                if study_type == "protection" and value_status is not None:
+                    status_label += f" / STUDY {str(value_status).upper()}"
                 self._results_list.addItem(
-                    f"{case_name}  |  {study_type}  |  {str(result.status).upper()}  |  "
+                    f"{case_name}  |  {study_type}  |  {status_label}  |  "
                     f"{freshness}  |  {source_scope}"
                 )
                 self._results_list.item(self._results_list.count() - 1).setData(
@@ -434,10 +439,15 @@ class ReportsWorkspaceView(QWidget):
             except (AttributeError, TypeError, ValueError):
                 continue
             self._archive_records_by_id[record_id] = record
+            archive_lifecycle_status = str(record.status).upper()
+            archive_value_status = getattr(getattr(record, "value", None), "status", None)
+            archive_status_label = archive_lifecycle_status
+            if str(getattr(record, "study_type", "")).strip().lower() == "protection" and archive_value_status is not None:
+                archive_status_label += f" / STUDY {str(archive_value_status).upper()}"
             self._archive_list.addItem(
                 f"{case_names.get(getattr(record, 'study_id', None)) or record.study_id} | "
                 f"{str(record.study_type).replace('_', ' ').title()} | "
-                f"{str(record.status).upper()} | {record.saved_at}"
+                f"{archive_status_label} | {record.saved_at}"
             )
             archive_item = self._archive_list.item(self._archive_list.count() - 1)
             archive_item.setData(Qt.ItemDataRole.UserRole, record_id)
