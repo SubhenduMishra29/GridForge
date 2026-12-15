@@ -15940,3 +15940,32 @@ Verification:
 - No tests, imports, CI, runtime execution or GUI experiments were run.
 ======================================================================
 
+======================================================================
+GridForge V2 — Repeatable Protection fault and coordination authoring
+Date: 2026-12-15
+Branch: feature/protection-study-authoring
+
+Correction:
+- Added a repeatable fault-scenario list to the Studies panel with add/remove
+  actions. Each row captures a unique scenario ID, active-network Bus, fault
+  type, resistance and reactance.
+- Added a repeatable Protection coordination-pair list with add/remove actions.
+  Each row captures downstream/upstream Protection function IDs, their
+  measurement-binding IDs, downstream breaker clearing time and required CTI.
+- Extended StudyCaseController to translate row values into immutable
+  ProtectionFaultScenario and ProtectionCoordinationPairConfiguration objects.
+- Moved Application snapshot construction after typed scenario/pair parsing so
+  the Application-owned factory receives the complete immutable tuples.
+- Preserved active-network Bus validation, scenario identity uniqueness,
+  function identity checks and measurement-binding ownership checks.
+
+Limit:
+- Function and binding identity entry remains text-based; a project-backed
+  picker is still required to eliminate manual ID entry.
+- Scenario provenance and per-scenario result presentation remain outstanding.
+
+Verification:
+- Source fetch-back and textual argument-order/contract checks only.
+- No tests, imports, CI, runtime execution or GUI experiments were run.
+======================================================================
+
