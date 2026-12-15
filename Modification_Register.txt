@@ -19540,3 +19540,30 @@ Remaining:
 - Static source inspection and fetch-back only; no tests, imports, CI,
   runtime or GUI checks were run.
 ======================================================================
+
+======================================================================
+GridForge V2 — Restore Contingency Result Projection Dispatch
+Date: 2026-12-15
+Target: SubhenduMishra29/GridForge PR #1696
+Working branch: ui-rebuild/engineering-workbench-foundation
+
+- Corrected the effective Study result formatter so contingency results
+  are dispatched to the dedicated bounded _contingency_result_lines()
+  formatter.
+- The dedicated formatter already exposes overall success/convergence,
+  evaluated/failed/violated case counts, critical cases, outage identities,
+  per-case failures and engineering violation details.
+- This fixes a later duplicate _result_lines() definition that had
+  overridden the earlier contingency-aware formatter and silently routed
+  contingency payloads through generic flattening.
+- No solver, result store, numerical calculation or Core mutation path added.
+
+Files:
+- ui/projection/study_projection.py
+- Modification_Register.txt
+
+Verification:
+- Source change committed and fetched from the feature branch.
+- No tests, imports, CI, application startup, Qt runtime or GUI checks run,
+  per current instruction.
+======================================================================
