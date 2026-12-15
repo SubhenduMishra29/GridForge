@@ -1528,7 +1528,17 @@ class ReportsWorkspaceView(QWidget):
             ):
                 self._comparison_details.addItem(line)
 
-        numeric_deltas = tuple(getattr(result, "numeric_deltas", ()) or ())
+        comparison_compatible = bool(getattr(result, "compatible", False))
+        numeric_status = str(getattr(result, "numeric_comparison_status", "")).strip().upper()
+        transient_comparison = numeric_status.startswith("TRANSIENT_")
+        numeric_deltas = (
+            tuple(getattr(result, "numeric_deltas", ()) or ())
+            if comparison_compatible and numeric_status == "COMPARABLE" else ()
+        )
+        if not comparison_compatible and getattr(result, "numeric_deltas", ()):
+            self._comparison_details.addItem(
+                "Numerical deltas suppressed: the Application marked this comparison incompatible."
+            )
         self._archive_comparison.setRowCount(len(numeric_deltas))
         for row_index, delta in enumerate(numeric_deltas):
             values = (
@@ -1547,7 +1557,14 @@ class ReportsWorkspaceView(QWidget):
         self._archive_comparison.setVisible(bool(numeric_deltas))
         self._archive_comparison.resizeColumnsToContents()
 
-        signal_deltas = tuple(getattr(result, "transient_signal_deltas", ()) or ())
+        signal_deltas = (
+            tuple(getattr(result, "transient_signal_deltas", ()) or ())
+            if comparison_compatible and numeric_status == "TRANSIENT_COMPARABLE" else ()
+        )
+        if not comparison_compatible and getattr(result, "transient_signal_deltas", ()):
+            self._comparison_details.addItem(
+                "Transient signal deltas suppressed: the Application marked this comparison incompatible."
+            )
         self._transient_signal_comparison.setRowCount(len(signal_deltas))
         for row_index, signal in enumerate(signal_deltas):
             def preview(values: Any) -> str:
@@ -1569,7 +1586,11 @@ class ReportsWorkspaceView(QWidget):
         self._transient_signal_comparison.resizeColumnsToContents()
         self._transient_signal_comparison.setVisible(bool(signal_deltas))
 
-        for event in tuple(getattr(result, "transient_event_matches", ()) or ()):
+        transient_events = (
+            tuple(getattr(result, "transient_event_matches", ()) or ())
+            if comparison_compatible and numeric_status == "TRANSIENT_COMPARABLE" else ()
+        )
+        for event in transient_events:
             self._comparison_details.addItem(
                 "Matched event: "
                 f"{getattr(event, 'left_event_id', '—')} ↔ {getattr(event, 'right_event_id', '—')}; "
@@ -1578,7 +1599,11 @@ class ReportsWorkspaceView(QWidget):
                 f"{getattr(event, 'transition_type', '—')} "
                 f"{getattr(event, 'target_kind', '—')}:{getattr(event, 'target_id', '—')}"
             )
-        for boundary in tuple(getattr(result, "transient_discontinuity_deltas", ()) or ()):
+        transient_boundaries = (
+            tuple(getattr(result, "transient_discontinuity_deltas", ()) or ())
+            if comparison_compatible and numeric_status == "TRANSIENT_COMPARABLE" else ()
+        )
+        for boundary in transient_boundaries:
             for signal in tuple(getattr(boundary, "signals", ()) or ()):
                 self._comparison_details.addItem(
                     f"Event boundary {getattr(boundary, 'time_s', '—')} s — "
