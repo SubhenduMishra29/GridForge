@@ -1,3 +1,4 @@
+from dataclasses import replace
 # ============================================================
 # File: ui/controllers/study_case_controller.py
 # GridForge V2 — Study Case Interaction Boundary
@@ -17,7 +18,11 @@ from typing import Any
 from core.analysis.power_flow_configuration import PowerFlowStudyConfiguration
 from core.analysis.short_circuit_configuration import ShortCircuitStudyConfiguration
 from core.analysis.transient_stability import TransientStabilityStudyConfiguration
-from core.application.protection_study import ProtectionStudyConfiguration
+from core.application.protection_study import (
+    ProtectionCoordinationPairConfiguration,
+    ProtectionFaultScenario,
+    ProtectionStudyConfiguration,
+)
 from core.solver.short_circuit.fault_types import FaultType
 
 
@@ -188,6 +193,8 @@ class StudyCaseController:
         dt_text: str,
         protection_evaluation_time_text: str = "",
         protection_timestep_text: str = "",
+        protection_fault_scenarios: Iterable[ProtectionFaultScenario] = (),
+        protection_coordination_pairs: Iterable[ProtectionCoordinationPairConfiguration] = (),
     ) -> object | None:
         """Validate typed configuration and register it through Application."""
         try:
@@ -266,6 +273,39 @@ class StudyCaseController:
                     raise TypeError(
                         "Application returned an invalid ProtectionStudyConfiguration."
                     )
+                fault_scenarios = tuple(protection_fault_scenarios)
+                coordination_pairs = tuple(protection_coordination_pairs)
+                if any(not isinstance(item, ProtectionFaultScenario) for item in fault_scenarios):
+                    raise TypeError("Protection fault scenarios must use ProtectionFaultScenario contracts.")
+                if any(not isinstance(item, ProtectionCoordinationPairConfiguration) for item in coordination_pairs):
+                    raise TypeError("Protection coordination pairs must use typed coordination contracts.")
+                if len({item.scenario_id for item in fault_scenarios}) != len(fault_scenarios):
+                    raise ValueError("Protection fault scenario IDs must be unique.")
+                if fault_scenarios and any(item.configuration.fault_bus_id not in bus_set for item in fault_scenarios):
+                    raise ValueError("Every Protection fault scenario must reference a Bus in the active network.")
+                protection_data = configuration.protection_configuration
+                configured_functions = {
+                    str(item.get("element_id", "")).strip()
+                    for item in protection_data.get("elements", ())
+                    if isinstance(item, dict)
+                }
+                configured_bindings = {
+                    str(item.get("binding_id", "")).strip(): str(item.get("protection_element_id", "")).strip()
+                    for item in protection_data.get("measurement_bindings", ())
+                    if isinstance(item, dict)
+                }
+                for pair in coordination_pairs:
+                    if pair.downstream_element_id not in configured_functions or pair.upstream_element_id not in configured_functions:
+                        raise ValueError("Protection coordination pairs must reference configured Protection functions.")
+                    if configured_bindings.get(pair.downstream_binding_id) != pair.downstream_element_id:
+                        raise ValueError("Downstream coordination binding must belong to its configured Protection function.")
+                    if configured_bindings.get(pair.upstream_binding_id) != pair.upstream_element_id:
+                        raise ValueError("Upstream coordination binding must belong to its configured Protection function.")
+                configuration = replace(
+                    configuration,
+                    fault_scenarios=fault_scenarios,
+                    coordination_pairs=coordination_pairs,
+                )
             else:
                 raise ValueError(f"Unsupported Study Case type: {study_type!r}.")
             create = getattr(self._application, "create_study_case", None)
