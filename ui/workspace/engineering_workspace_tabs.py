@@ -682,10 +682,7 @@ class ReportsWorkspaceView(QWidget):
                     title, self._study_result_detail_lines(result)
                 )
         if study_type == "transient_stability":
-            model = (
-                self._transient_result_provider()
-                if callable(self._transient_result_provider) else None
-            )
+            model = getattr(self._study_cases_panel, "transient_result_model", None)
             if model is not None:
                 self._transient_result_view.set_result(model)
             else:
