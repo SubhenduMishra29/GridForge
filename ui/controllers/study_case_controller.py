@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
+import json
 import math
 from uuid import UUID
 from threading import RLock
@@ -181,6 +182,7 @@ class StudyCaseController:
         voltage_max_text: str = "1.05",
         thermal_limit_text: str = "100.0",
         contingency_element_types_text: str = "",
+        transient_events_text: str = "[]",
     ) -> object | None:
         """Validate typed configuration and register it through Application."""
         try:
@@ -223,11 +225,92 @@ class StudyCaseController:
                     dt = float(str(dt_text).strip())
                 except (TypeError, ValueError) as exc:
                     raise ValueError("Transient end time and time step must be numbers.") from exc
+                if not math.isfinite(end_time) or end_time <= 0.0:
+                    raise ValueError("Transient end time must be finite and greater than zero.")
+                if not math.isfinite(dt) or dt <= 0.0 or dt > end_time:
+                    raise ValueError("Transient time step must be finite, positive, and no greater than end time.")
+                try:
+                    raw_events = json.loads(str(transient_events_text or "[]"))
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("Transient event scenario must be valid JSON.") from exc
+                if not isinstance(raw_events, list):
+                    raise ValueError("Transient event scenario must be a JSON array.")
+                events = []
+                event_ids = set()
+                supported_events = {
+                    "breaker_open", "breaker_close", "equipment_state",
+                    "fault_apply", "fault_clear",
+                }
+                for index, raw_event in enumerate(raw_events):
+                    if not isinstance(raw_event, dict):
+                        raise ValueError(f"Transient event {index + 1} must be a JSON object.")
+                    event_id = str(raw_event.get("event_id", "")).strip()
+                    kind = str(raw_event.get("type", "")).strip().lower()
+                    if not event_id:
+                        raise ValueError(f"Transient event {index + 1} requires event_id.")
+                    if event_id in event_ids:
+                        raise ValueError(f"Duplicate transient event ID: {event_id}.")
+                    event_ids.add(event_id)
+                    if kind not in supported_events:
+                        raise ValueError(
+                            f"Unsupported transient event type {kind!r}; expected one of "
+                            + ", ".join(sorted(supported_events))
+                            + "."
+                        )
+                    try:
+                        event_time = float(raw_event.get("time"))
+                    except (TypeError, ValueError) as exc:
+                        raise ValueError(f"Transient event {event_id!r} requires a numeric time.") from exc
+                    if not math.isfinite(event_time) or not 0.0 <= event_time <= end_time:
+                        raise ValueError(
+                            f"Transient event {event_id!r} time must be within [0, {end_time}] seconds."
+                        )
+                    priority = raw_event.get("priority", 0)
+                    if isinstance(priority, bool) or not isinstance(priority, int):
+                        raise ValueError(f"Transient event {event_id!r} priority must be an integer.")
+                    normalized = dict(raw_event)
+                    normalized.update({"event_id": event_id, "type": kind, "time": event_time, "priority": priority})
+                    if kind in {"breaker_open", "breaker_close"}:
+                        if not str(normalized.get("breaker_id", "")).strip():
+                            raise ValueError(f"Transient event {event_id!r} requires breaker_id.")
+                        affected = normalized.get("affected_equipment_ids")
+                        if not isinstance(affected, list) or not affected or any(
+                            not isinstance(item, str) or not item.strip() for item in affected
+                        ):
+                            raise ValueError(
+                                f"Transient event {event_id!r} requires non-empty affected_equipment_ids."
+                            )
+                        normalized["affected_equipment_ids"] = tuple(item.strip() for item in affected)
+                    elif kind == "equipment_state":
+                        if not str(normalized.get("equipment_id", "")).strip():
+                            raise ValueError(f"Transient event {event_id!r} requires equipment_id.")
+                        if type(normalized.get("conducting")) is not bool:
+                            raise ValueError(f"Transient event {event_id!r} requires boolean conducting.")
+                    elif kind == "fault_apply":
+                        if not str(normalized.get("bus_id", "")).strip():
+                            raise ValueError(f"Transient event {event_id!r} requires bus_id.")
+                        if normalized["bus_id"] not in bus_set:
+                            raise ValueError(
+                                f"Transient fault event {event_id!r} references an unknown Bus."
+                            )
+                        FaultType.from_value(normalized.get("fault_type"))
+                        impedance = normalized.get("impedance", 0.0)
+                        if isinstance(impedance, bool) or not isinstance(impedance, (int, float)):
+                            raise ValueError(
+                                f"Transient fault event {event_id!r} impedance must be a finite numeric resistance."
+                            )
+                        if not math.isfinite(float(impedance)) or float(impedance) < 0.0:
+                            raise ValueError(
+                                f"Transient fault event {event_id!r} impedance must be finite and non-negative."
+                            )
+                        normalized["impedance"] = complex(float(impedance), 0.0)
+                    events.append(normalized)
                 configuration = TransientStabilityStudyConfiguration(
                     start_time=0.0,
                     end_time=end_time,
                     dt=dt,
                     power_flow_configuration=initial_pf,
+                    metadata={"events": tuple(events)},
                 )
             elif study_type == "contingency":
                 slack_id, pv_ids = self._operating_point(bus_set, slack_bus_id, pv_bus_ids)
