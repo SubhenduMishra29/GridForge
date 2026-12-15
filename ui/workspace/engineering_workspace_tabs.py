@@ -1091,6 +1091,16 @@ class ReportsWorkspaceView(QWidget):
         record = self._archive_records_by_id.get(selected[0])
         if record is None:
             return False
+        study_type = str(getattr(record, "study_type", "")).strip().lower()
+        if study_type == "transient_stability":
+            model = (
+                self._transient_result_provider()
+                if callable(self._transient_result_provider) else None
+            )
+            if model is not None:
+                self._transient_result_view.set_result(model)
+                self._tabs.setCurrentIndex(1)
+                return True
         self._tabs.setCurrentIndex(3)
         return True
 
@@ -1181,11 +1191,18 @@ class ReportsWorkspaceView(QWidget):
             elif study_type == "protection":
                 panel.set_protection_study_result(record, historical=True)
             elif study_type == "transient_stability":
-                lines = self._study_result_detail_lines(record)
-                panel.set_result_details(
-                    "Archived Transient Stability Result",
-                    ("Archived transient time-series presentation is not exposed by the current Application read model.", *lines),
+                model = (
+                    self._transient_result_provider()
+                    if callable(self._transient_result_provider) else None
                 )
+                if model is not None:
+                    self._transient_result_view.set_result(model)
+                else:
+                    lines = self._study_result_detail_lines(record)
+                    panel.set_result_details(
+                        "Archived Transient Stability Result",
+                        ("The Application archived transient presentation read model is unavailable.", *lines),
+                    )
             else:
                 title = f"Archived {study_type.replace('_', ' ').title()} Result"
                 panel.set_structured_result_details(
