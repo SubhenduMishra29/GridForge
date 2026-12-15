@@ -62,8 +62,19 @@ class StudyResultExportService:
 
     @staticmethod
     def _csv_rows(document: dict[str, Any]):
+        yield ("provenance", "execution_source", json.dumps(document.get("execution_source"), ensure_ascii=False))
         for key, value in document["provenance"].items():
             yield ("provenance", key, json.dumps(value, ensure_ascii=False))
+        def flatten_metadata(value: Any, path: str):
+            if isinstance(value, dict):
+                for key, nested in value.items():
+                    yield from flatten_metadata(nested, f"{path}.{key}" if path else str(key))
+            elif isinstance(value, list):
+                for index, nested in enumerate(value):
+                    yield from flatten_metadata(nested, f"{path}[{index}]")
+            else:
+                yield ("metadata", path or "metadata", json.dumps(value, ensure_ascii=False))
+        yield from flatten_metadata(document.get("metadata", {}), "metadata")
         payload = document.get("result")
         if isinstance(payload, dict) and isinstance(payload.get("cases"), list):
             for case in payload["cases"]:
