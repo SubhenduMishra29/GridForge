@@ -268,6 +268,8 @@ class StudyCaseController:
                     if str(protection_timestep_text).strip()
                     else None
                 )
+                fault_scenarios = tuple(protection_fault_scenarios)
+                coordination_pairs = tuple(protection_coordination_pairs)
                 build_configuration = getattr(
                     self._application,
                     "build_protection_study_configuration",
@@ -287,8 +289,6 @@ class StudyCaseController:
                     raise TypeError(
                         "Application returned an invalid ProtectionStudyConfiguration."
                     )
-                fault_scenarios = tuple(protection_fault_scenarios)
-                coordination_pairs = tuple(protection_coordination_pairs)
                 scenario_id = str(protection_scenario_id_text).strip()
                 pair_values = (
                     protection_downstream_element_id, protection_downstream_binding_id,
