@@ -329,6 +329,18 @@ def _power_flow_result_lines(value: Any) -> tuple[str, ...]:
     else:
         lines.append("Observed voltage envelope: unavailable (no finite per-unit values)")
 
+    lines.append(
+        "Branch-flow data: not published by the current PowerFlowResult/"
+        "EngineeringPowerFlowResult contract."
+    )
+    lines.append(
+        "Line and transformer terminal MW/Mvar, current, loading percentage, "
+        "and thermal-limit status are unavailable in this StudyResult."
+    )
+    lines.append(
+        "No branch flows or loading values are calculated or inferred by the "
+        "Study presentation layer."
+    )
     lines.append("Bus ID | Voltage (pu) | Voltage (kV) | Angle (deg)")
     for bus in bus_rows[:100]:
         lines.append(
