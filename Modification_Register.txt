@@ -19934,3 +19934,24 @@ Verification:
 - No tests, imports, CI/workflows, application startup, Qt runtime or GUI
   acceptance checks were run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Studies Workbench Authoring Reconciliation
+Date: 2026-12-15
+Working branch: feat/studies-authoring-reconcile-1696
+Target: PR #1696 foundation
+
+- Reconciled the useful Study authoring behavior from Madhuri's PR #1739
+  against the current #1696 head rather than merging its stale branch.
+- Contingency candidate filtering now uses canonical_equipment_type from
+  the Application NetworkReadModel, matching Core TYPE identity.
+- Transient Stability case authoring accepts a validated JSON event scenario
+  and stores normalized events in the existing immutable configuration
+  metadata contract consumed by Application bootstrap.
+- Short-Circuit authoring now communicates Z1/Z2/Z0 requirements by fault
+  type, rejects negative fault resistance, and permits signed reactance.
+- No solver, event scheduler, candidate registry or Core authority added.
+- Verification: source fetch-back only. No tests, imports, CI, runtime or GUI
+  acceptance performed, per current instruction.
+======================================================================
