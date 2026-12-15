@@ -2006,7 +2006,7 @@ class Application:
                 or current_project.project_id != captured_project.project_id
                 or current_lifecycle.network is not captured_network
                 or current_lifecycle.activation_generation != captured_generation
-                or current_runtime is not captured_runtime
+                or current_runtime is not captured_active_runtime
                 or current_configuration_service is not captured_configuration_service
                 or current_configuration_service.configuration is not captured_configuration
                 or current_runtime is None
@@ -2015,15 +2015,22 @@ class Application:
                 or current_runtime.activation_generation != captured_generation
                 or current_runtime.configuration is not captured_configuration
                 or not current_runtime.configuration_matches_composition
+                or captured_runtime.network is not captured_network
+                or captured_runtime.project_id != captured_project.project_id
+                or captured_runtime.activation_generation != captured_generation
+                or captured_runtime.configuration is not captured_configuration
+                or not captured_runtime.configuration_matches_composition
                 or current_channels is not captured_channel_service
                 or current_channels.project_id != captured_project.project_id
                 or current_channels.activation_generation != captured_generation
                 or current_channels.network is not captured_network
                 or not runtime_uses_active_channel_objects(current_runtime, current_channels.channels)
+                or not runtime_uses_active_channel_objects(captured_runtime, current_channels.channels)
                 or (
                     (captured_dependency_registry.diagnostics or network_state is not None)
                     and (
                         not current_runtime.equipment_state_matches_composition
+                        or not captured_runtime.equipment_state_matches_composition
                         or relay_state_fingerprint(captured_network) != captured_relay_state
                         or instrumentation_state_fingerprint(captured_network) != captured_instrumentation_state
                         or self.revision.instrumentation_revision != captured_revision.instrumentation_revision
