@@ -762,6 +762,9 @@ class ReportsWorkspaceView(QWidget):
             if not isinstance(model, TransientResultPresentationReadModel):
                 self._result_details.clear()
                 self._result_details.addItem(
+                    "Archived transient plot unavailable: Application did not publish a matching "
+                    "historical TransientResultPresentationReadModel."
+                    if historical else
                     "Transient plot unavailable: the Study Cases projection has no immutable "
                     "TransientResultPresentationReadModel for the selected live execution."
                 )
