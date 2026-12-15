@@ -638,6 +638,7 @@ class ReportsWorkspaceView(QWidget):
     def _show_selected_result(self, row: int) -> None:
         self._result_details.clear()
         self._bus_results.setRowCount(0)
+        self._power_flow_chart.setVisible(False)
         if hasattr(self, "_export_result_button"):
             self._export_result_button.setEnabled(
                 callable(self._export_handler)
@@ -954,6 +955,97 @@ class ReportsWorkspaceView(QWidget):
                 series.attachAxis(y_axis)
             chart.setTitle("Short-Circuit — Available Current Contributions")
             chart.legend().setVisible(len(plotted_series) > 1)
+            self._power_flow_chart.setChart(chart)
+            self._power_flow_chart.setVisible(True)
+            self._tabs.setCurrentIndex(0)
+            return True
+
+        if study_type == "contingency":
+            value = getattr(result, "value", None)
+            cases = tuple(getattr(value, "cases", ()) or ())
+            points = tuple(
+                (str(getattr(case, "case_id", index + 1)),
+                 float(len(tuple(getattr(case, "violations", ()) or ()))))
+                for index, case in enumerate(cases)
+            )
+            if not points:
+                self._result_details.clear()
+                self._result_details.addItem(
+                    "Contingency plot unavailable: no evaluated outage cases are published."
+                )
+                self._tabs.setCurrentIndex(0)
+                return False
+            chart = QChart()
+            series = QLineSeries()
+            series.setName("Violations per outage case")
+            for index, (_case_id, count) in enumerate(points, start=1):
+                series.append(float(index), count)
+            chart.addSeries(series)
+            x_axis = QValueAxis(chart)
+            x_axis.setTitleText("Contingency case order (see case detail table)")
+            x_axis.setRange(1.0, float(max(2, len(points))))
+            y_axis = QValueAxis(chart)
+            y_axis.setTitleText("Violation count")
+            y_axis.setLabelFormat("%.0f")
+            y_axis.setRange(0.0, float(max(1, max(count for _case_id, count in points) + 1)))
+            chart.addAxis(x_axis, Qt.AlignmentFlag.AlignBottom)
+            chart.addAxis(y_axis, Qt.AlignmentFlag.AlignLeft)
+            series.attachAxis(x_axis)
+            series.attachAxis(y_axis)
+            chart.setTitle("Contingency — Violations by Outage Case")
+            chart.legend().hide()
+            self._power_flow_chart.setChart(chart)
+            self._power_flow_chart.setVisible(True)
+            self._tabs.setCurrentIndex(0)
+            return True
+
+        if study_type == "protection":
+            value = getattr(result, "value", None)
+            decisions = tuple(getattr(value, "decisions", ()) or ())
+            points = []
+            for decision in decisions:
+                operating_time = getattr(decision, "operating_time", None)
+                if (
+                    isinstance(operating_time, bool)
+                    or not isinstance(operating_time, (int, float))
+                    or not math.isfinite(float(operating_time))
+                    or float(operating_time) < 0.0
+                ):
+                    continue
+                identity = (
+                    f"{getattr(decision, 'element_id', 'unknown')} / "
+                    f"{getattr(decision, 'relay_id', 'unknown')}"
+                )
+                points.append((identity, float(operating_time)))
+            if not points:
+                self._result_details.clear()
+                self._result_details.addItem(
+                    "Protection plot unavailable: no finite relay operating-time evidence is published. "
+                    "No trip or operating-time values have been inferred."
+                )
+                self._tabs.setCurrentIndex(0)
+                return False
+            chart = QChart()
+            series = QLineSeries()
+            series.setName("Relay operating time")
+            for index, (_identity, operating_time) in enumerate(points, start=1):
+                series.append(float(index), operating_time)
+            chart.addSeries(series)
+            x_axis = QValueAxis(chart)
+            x_axis.setTitleText("Relay decision order (see Protection detail table)")
+            x_axis.setRange(1.0, float(max(2, len(points))))
+            y_axis = QValueAxis(chart)
+            y_axis.setTitleText("Operating time (s)")
+            low = min(value for _identity, value in points)
+            high = max(value for _identity, value in points)
+            padding = max((high - low) * 0.05, abs(high) * 0.005, 1e-6)
+            y_axis.setRange(max(0.0, low - padding), high + padding)
+            chart.addAxis(x_axis, Qt.AlignmentFlag.AlignBottom)
+            chart.addAxis(y_axis, Qt.AlignmentFlag.AlignLeft)
+            series.attachAxis(x_axis)
+            series.attachAxis(y_axis)
+            chart.setTitle("Protection — Evaluated Relay Operating Times (Non-operating Study)")
+            chart.legend().hide()
             self._power_flow_chart.setChart(chart)
             self._power_flow_chart.setVisible(True)
             self._tabs.setCurrentIndex(0)
