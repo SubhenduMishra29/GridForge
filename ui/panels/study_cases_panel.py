@@ -1072,11 +1072,66 @@ class StudyCasesPanelWidget(QWidget):
         self.set_result_details(title, ())
         rows: list[tuple[str, ...]] = []
         equipment_section = "Result"
+        short_circuit_section = ""
         for line in lines:
             text = str(line).strip()
             if not text:
                 continue
             folded = text.casefold()
+            short_circuit_headers = (
+                ("source contributions:", "Source Contribution"),
+                ("terminal currents:", "Terminal Current"),
+                ("physical conductor currents:", "Physical Conductor Current"),
+                ("branch current records:", "Branch Current"),
+                ("sequence currents:", "Sequence Current"),
+                ("phase currents:", "Phase Current"),
+            )
+            matched_header = next(
+                ((prefix, section) for prefix, section in short_circuit_headers
+                 if folded.startswith(prefix)),
+                None,
+            )
+            if matched_header is not None:
+                short_circuit_section = matched_header[1]
+                equipment_section = short_circuit_section
+                continue
+            if folded.startswith((
+                "source contributions status:",
+                "terminal currents status:",
+                "physical conductor currents status:",
+            )):
+                continue
+            if short_circuit_section in {
+                "Source Contribution", "Terminal Current",
+                "Physical Conductor Current", "Branch Current",
+            } and ("id=" in folded or short_circuit_section == "Branch Current"):
+                record = {}
+                for part in text.split(","):
+                    key, separator, value = part.strip().partition("=")
+                    if separator:
+                        record[key.strip().casefold()] = value.strip()
+                if record:
+                    identity = (
+                        record.get("id") or record.get("source_id")
+                        or record.get("equipment_id") or record.get("branch_id")
+                        or "Identity unavailable"
+                    )
+                    rows.append((
+                        short_circuit_section, identity,
+                        record.get("bus", "—"), "—",
+                        record.get("|i|", "—"),
+                        record.get("angle", "—"),
+                        record.get("terminal", "—"),
+                        record.get("conductor", "—"),
+                    ))
+                    continue
+            if short_circuit_section in {"Sequence Current", "Phase Current"} and ":" in text:
+                key, _, value = text.partition(":")
+                rows.append((
+                    short_circuit_section, key.strip(), value.strip(),
+                    "—", "—", "—", "—", "—",
+                ))
+                continue
             if folded.startswith("branch | service state"):
                 equipment_section = "Line / Cable Branch"
                 continue
