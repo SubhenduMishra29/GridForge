@@ -19061,3 +19061,37 @@ Verification boundary:
 - No tests, imports, CI/workflows, application startup, Qt runtime or GUI
   acceptance checks were run, per user instruction.
 ======================================================================
+
+
+
+======================================================================
+GridForge V2 — Reconcile Bus attachment selection promotion into PR #1696
+Date: 2026-12-15
+Source contribution: PR #1729
+Target: ui-rebuild/engineering-workbench-foundation
+
+Correction:
+- Preserve the canonical DRAFT_BUS_ATTACHMENT selection marker through
+  Draft-to-Core commit and redo, while remapping the draft Bus identity to
+  its committed Core identity and retaining the attachment-N role.
+- On undo, derive the restored draft selection marker from the committed
+  equipment type and restore it only when the draft identity is present in
+  the authoritative DraftNetwork snapshot.
+- Keep SelectionManager as the transient selection authority and the
+  Application read models as the engineering projection authority.
+- No Core mutation, duplicate identity registry, or parallel selection
+  authority introduced.
+
+Reconciliation:
+- Applied the focused source correction directly to the current #1696 branch
+  after comparing the contribution against the target head.
+- Preserved all intervening target changes; did not merge the stale staging
+  branch, reset history, or force-push.
+- Source update committed as f57ef8c42731c6d224ccc945fc5b7e5b0e9d400e.
+
+Verification boundary:
+- Source and register fetch-back verification pending.
+- No tests, imports, CI/workflows, application startup, Qt runtime, or GUI
+  acceptance were run, per current user instruction.
+- PR #1729 remains open pending full contribution reconciliation and closeout.
+======================================================================
