@@ -49,9 +49,6 @@ class StudyCasesPanelWidget(QWidget):
         self._study_type.addItem("Short-Circuit", "short_circuit")
         self._study_type.addItem("Transient Stability", "transient_stability")
         self._study_type.addItem("Protection", "protection")
-        self._study_type.currentIndexChanged.connect(self._refresh_protection_catalog)
-        self._protection_downstream.currentIndexChanged.connect(self._refresh_binding_choices)
-        self._protection_upstream.currentIndexChanged.connect(self._refresh_binding_choices)
         self._slack_bus = QComboBox(self)
         self._fault_bus = QComboBox(self)
         self._pv_buses = QLineEdit(self)
@@ -102,6 +99,9 @@ class StudyCasesPanelWidget(QWidget):
         self._protection_breaker_time.setPlaceholderText("Downstream breaker clearing time (s)")
         self._protection_cti = QLineEdit(self)
         self._protection_cti.setPlaceholderText("Required CTI (s)")
+        self._study_type.currentIndexChanged.connect(self._refresh_protection_catalog)
+        self._protection_downstream.currentIndexChanged.connect(self._refresh_binding_choices)
+        self._protection_upstream.currentIndexChanged.connect(self._refresh_binding_choices)
         self._protection_scenario_rows: list[tuple[str, str, str, str, str]] = []
         self._protection_scenario_list = QListWidget(self)
         self._protection_scenario_list.setMaximumHeight(100)
@@ -605,9 +605,10 @@ class StudyCasesPanelWidget(QWidget):
         for control in (
             self._protection_downstream, self._protection_downstream_binding,
             self._protection_upstream, self._protection_upstream_binding,
-            self._protection_breaker_time, self._protection_cti,
         ):
-            control.clear()
+            control.setCurrentIndex(0)
+        self._protection_breaker_time.clear()
+        self._protection_cti.clear()
 
     def _remove_protection_coordination_pair(self) -> None:
         index = self._protection_coordination_list.currentRow()
