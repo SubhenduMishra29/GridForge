@@ -254,6 +254,7 @@ class ReportsWorkspaceView(QWidget):
         self._export_archive_button.setEnabled(False)
         self._export_archive_button.clicked.connect(self._request_export)
         self._archive_list.itemSelectionChanged.connect(self._update_archive_compare_enabled)
+        self._archive_list.itemSelectionChanged.connect(self._show_selected_archive)
         archive_detail_panel = QWidget(self)
         archive_detail_layout = QVBoxLayout(archive_detail_panel)
         archive_detail_layout.addWidget(QLabel("Archived Execution Provenance", archive_detail_panel))
