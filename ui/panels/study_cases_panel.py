@@ -59,6 +59,7 @@ class StudyCasesPanelWidget(QWidget):
         self._sequence_requirements = QLabel(self)
         self._sequence_requirements.setWordWrap(True)
         self._fault_type.currentIndexChanged.connect(self._update_short_circuit_sequence_guidance)
+        self._update_short_circuit_sequence_guidance()
         self._fault_r = QLineEdit(self)
         self._fault_r.setPlaceholderText("Fault resistance in ohms (default 0)")
         self._fault_x = QLineEdit(self)
