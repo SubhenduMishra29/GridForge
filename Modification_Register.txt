@@ -21054,3 +21054,36 @@ Implementation ownership clarification:
   corrections already represented in the historical upstream sync. No
   current Madhuri open PRs were returned by the open-PR inventory; no new
   Studies/Results source delta was identified for this cycle.
+
+
+======================================================================
+GridForge V2 — Comparison export provenance and archive integrity
+Date: 2026-12-15
+Branch: studies/results-workbench-completion
+PR: #1767
+
+Correction:
+- Versioned transient comparison export schema advanced to version 2 and
+  now identifies the project at comparison level.
+- Each execution payload now preserves SLD draft document, snapshot and
+  revision provenance in addition to source revision, Study Case identity,
+  activation generation, status, metadata and saved timestamp.
+- Archived execution payloads include a per-record archive integrity state:
+  verified, failed, not_confirmed or unavailable, with validation
+  diagnostics. Live executions are explicitly marked not_applicable.
+- Integrity is derived from the Application-owned archive verifier. Export
+  does not repair or mutate archived records.
+- Reports comparison details now show each side's SLD draft provenance
+  and archive integrity result alongside compatibility, source revision,
+  activation generation and numerical comparison status.
+- Existing numerical and transient deltas remain suppressed unless the
+  Application declares the engineering comparison compatible.
+
+Verification:
+- Read-service export payload and Reports comparison projection fetched
+  back and checked for schema version, project identity, SLD provenance,
+  per-record integrity outcomes, diagnostic preservation and compatibility
+  gating.
+- No tests, imports, application startup, Qt runtime, GUI acceptance or
+  CI/workflows were run, per current instruction.
+======================================================================
