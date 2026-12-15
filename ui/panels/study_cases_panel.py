@@ -38,6 +38,8 @@ class StudyCasesPanelWidget(QWidget):
         self._result_selection_handler: Callable[[UUID | None], object] | None = None
         self._selection_changed_handler: Callable[[object | None], object] | None = None
         self._case_rows: tuple[object, ...] = ()
+        # Preserve an explicit Inspector/Explorer clear across case-list refreshes.
+        self._case_selection_explicitly_cleared = False
         self._run_future = None
         self._run_timer = QTimer(self)
         self._run_timer.setInterval(100)
@@ -300,6 +302,8 @@ class StudyCasesPanelWidget(QWidget):
         self._contingency_detail_table.setVisible(False)
         self._transient_result_view = TransientResultViewWidget(self)
         self._archive_heading = QLabel("Archived Executions", self)
+        self._archive_integrity_status = QLabel("Archive integrity has not been checked.", self)
+        self._archive_integrity_status.setWordWrap(True)
         self._archive_search = QLineEdit(self)
         self._archive_search.setPlaceholderText("Search archived Study Case, type, status or record ID…")
         self._archive_status_filter = QComboBox(self)
@@ -429,6 +433,7 @@ class StudyCasesPanelWidget(QWidget):
         layout = QVBoxLayout(self)
         layout.addWidget(QLabel("Study Cases", self))
         layout.addWidget(self._list)
+        layout.addWidget(self._archive_integrity_status)
         layout.addStretch(1)
         self._archive_list.currentRowChanged.connect(self._on_archive_selected)
         self._archive_list.itemSelectionChanged.connect(self._update_archive_comparison_enabled)
@@ -528,7 +533,8 @@ class StudyCasesPanelWidget(QWidget):
                                    if getattr(row, "study_id", None) == previous_id), -1)
             if restored_index >= 0:
                 self._list.setCurrentRow(restored_index)
-            elif self._case_rows:
+            elif self._case_rows and previous_id is None and not self._case_selection_explicitly_cleared:
+                # Default only on first load; do not replace a cleared or removed selection.
                 self._list.setCurrentRow(0)
         finally:
             self._list.blockSignals(previous_signal_state)
@@ -724,6 +730,35 @@ class StudyCasesPanelWidget(QWidget):
         if self._archive_search_handler is not None:
             self._archive_search_handler(str(value))
 
+    def set_archive_verification(self, report: object | None, *, error: str | None = None) -> None:
+        """Show archive lifecycle/integrity without conflating absence and emptiness."""
+        if error:
+            self._archive_integrity_status.setText(f"Archive verification unavailable: {error}")
+            self._archive_integrity_status.setToolTip(str(error))
+            return
+        if report is None:
+            self._archive_integrity_status.setText("Archive integrity has not been checked.")
+            self._archive_integrity_status.setToolTip("")
+            return
+        status = str(getattr(report, "status", "unknown"))
+        scanned = int(getattr(report, "scanned_count", 0) or 0)
+        valid_ids = tuple(getattr(report, "valid_record_ids", ()) or ())
+        invalid = tuple(getattr(report, "invalid_records", ()) or ())
+        if status == "missing":
+            label = "Archive: not created for this project."
+        elif status == "empty":
+            label = "Archive: present; no execution records yet."
+        elif status == "partial":
+            label = f"Archive: partially readable — {len(valid_ids)} valid, {len(invalid)} invalid of {scanned} scanned."
+        elif status == "verified":
+            label = f"Archive: verified — all {scanned} archived execution record(s) passed integrity checks."
+        else:
+            label = f"Archive: integrity state unavailable ({status})."
+        self._archive_integrity_status.setText(label)
+        self._archive_integrity_status.setToolTip("\\n".join(
+            f"{name}: {message}" for name, message in invalid
+        ))
+
     def set_archived_results(self, records: Iterable[object]) -> None:
         """Store durable execution history and render the current local status filter."""
         self._archive_rows = tuple(records)
@@ -758,12 +793,12 @@ class StudyCasesPanelWidget(QWidget):
                 item = self._archive_list.item(self._archive_list.count() - 1)
                 item.setData(32, getattr(row, "record_id", None))
                 tooltip = [
-                    f"Archive record: {getattr(row, 'record_id', 'unknown')}",
+                    f"Archive record ID (unique archived execution): {getattr(row, 'record_id', 'unknown')}",
                     f"Saved at (UTC): {getattr(row, 'saved_at', 'unknown')}",
-                    f"Study Case: {getattr(row, 'study_id', 'unknown')}",
-                    f"Project: {getattr(row, 'project_id', 'unknown')}",
-                    f"Activation generation: {getattr(row, 'activation_generation', 'unknown')}",
-                    f"Source revision: {getattr(row, 'source_revision', 'unknown')}",
+                    f"Original Study Case ID: {getattr(row, 'study_id', 'unknown')}",
+                    f"Original Project ID: {getattr(row, 'project_id', 'unknown')}",
+                    f"Original activation generation: {getattr(row, 'activation_generation', 'unknown')}",
+                    f"Original source revision: {getattr(row, 'source_revision', 'unknown')}",
                     f"Study type/status: {getattr(row, 'study_type', 'unknown')} / {getattr(row, 'status', 'unknown')}",
                 ]
                 message = str(getattr(row, "message", "") or "").strip()
@@ -1623,6 +1658,7 @@ class StudyCasesPanelWidget(QWidget):
     def select_case(self, study_id: UUID | None) -> None:
         """Select a canonical Study Case identity, or clear selection when None."""
         if study_id is None:
+            self._case_selection_explicitly_cleared = True
             if self._list.currentRow() >= 0:
                 self._list.setCurrentRow(-1)
             return
@@ -1646,6 +1682,8 @@ class StudyCasesPanelWidget(QWidget):
         return study_id if isinstance(study_id, UUID) else None
 
     def _on_case_selected(self, _index: int) -> None:
+        if self._list.currentRow() >= 0:
+            self._case_selection_explicitly_cleared = False
         self._update_draft_run_enabled()
         if self._selection_changed_handler is not None:
             self._selection_changed_handler(self.selected_case())
