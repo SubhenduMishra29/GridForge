@@ -77,7 +77,7 @@ class StudyCasesPanelWidget(QWidget):
         self._remove_protection_scenario = QPushButton("Remove Selected Scenario", self)
         self._add_protection_scenario.clicked.connect(self._add_protection_fault_scenario)
         self._remove_protection_scenario.clicked.connect(self._remove_protection_fault_scenario)
-        self._protection_coordination_rows: list[tuple[str, str, str, str, str, str]] = []
+        self._protection_coordination_rows: list[tuple[str, str, str, str, str, str, str]] = []
         self._protection_coordination_list = QListWidget(self)
         self._protection_coordination_list.setMaximumHeight(100)
         self._add_protection_pair = QPushButton("Add Coordination Pair", self)
