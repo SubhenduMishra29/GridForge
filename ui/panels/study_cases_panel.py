@@ -223,6 +223,13 @@ class StudyCasesPanelWidget(QWidget):
         self._archive_heading = QLabel("Archived Executions", self)
         self._archive_search = QLineEdit(self)
         self._archive_search.setPlaceholderText("Search archived Study Case, type, status or record ID…")
+        self._archive_status_filter = QComboBox(self)
+        self._archive_status_filter.addItem("All statuses", "all")
+        self._archive_status_filter.addItem("Complete / evaluated", "complete")
+        self._archive_status_filter.addItem("Partial", "partial")
+        self._archive_status_filter.addItem("Blocked", "blocked")
+        self._archive_status_filter.addItem("Failed / cancelled", "failed")
+        self._archive_status_filter.currentIndexChanged.connect(self._render_archived_results)
         self._archive_search_handler: Callable[[str], object] | None = None
         self._archive_list = QListWidget(self)
         self._archive_list.setSelectionMode(QListWidget.SelectionMode.MultiSelection)
@@ -277,6 +284,7 @@ class StudyCasesPanelWidget(QWidget):
         layout.addWidget(self._transient_result_view)
         layout.addWidget(self._archive_heading)
         layout.addWidget(self._archive_search)
+        layout.addWidget(self._archive_status_filter)
         layout.addWidget(self._archive_list)
         layout.addWidget(self._compare_archive)
         self._archive_list.currentRowChanged.connect(self._on_archive_selected)
@@ -405,13 +413,29 @@ class StudyCasesPanelWidget(QWidget):
             self._archive_search_handler(str(value))
 
     def set_archived_results(self, records: Iterable[object]) -> None:
-        """Render durable execution history independently from active Study Cases."""
-        previous_id = self.selected_archived_record_id()
+        """Store durable execution history and render the current local status filter."""
         self._archive_rows = tuple(records)
+        self._render_archived_results()
+
+    def _render_archived_results(self, *_args: object) -> None:
+        """Filter the already-read archive rows without changing archive/query authority."""
+        previous_id = self.selected_archived_record_id()
+        status_filter = str(self._archive_status_filter.currentData() or "all").strip().lower()
+        accepted = {
+            "complete": {"complete", "completed", "success", "succeeded", "evaluated"},
+            "partial": {"partial"},
+            "blocked": {"blocked"},
+            "failed": {"failed", "error", "cancelled", "canceled", "non_converged", "non-converged"},
+        }
+        visible_rows = tuple(
+            row for row in self._archive_rows
+            if status_filter == "all"
+            or str(getattr(row, "status", "unknown")).strip().lower() in accepted.get(status_filter, set())
+        )
         blocked = self._archive_list.blockSignals(True)
         try:
             self._archive_list.clear()
-            for row in self._archive_rows:
+            for row in visible_rows:
                 label = (
                     f"{getattr(row, 'study_type', 'study')} "
                     f"[{getattr(row, 'status', 'unknown')}] — "
@@ -435,13 +459,17 @@ class StudyCasesPanelWidget(QWidget):
                     tooltip.append(f"Message: {message}")
                 item.setToolTip("\n".join(tooltip))
             restored = next((
-                index for index, row in enumerate(self._archive_rows)
+                index for index, row in enumerate(visible_rows)
                 if getattr(row, "record_id", None) == previous_id
             ), -1)
             if restored >= 0:
                 self._archive_list.setCurrentRow(restored)
         finally:
             self._archive_list.blockSignals(blocked)
+        if previous_id is not None and restored < 0:
+            self.set_export_result(None)
+            if self._archive_selection_handler is not None:
+                self._archive_selection_handler(None)
         self._update_archive_comparison_enabled()
 
     def set_archive_selection_handler(
