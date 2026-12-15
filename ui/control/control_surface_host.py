@@ -173,6 +173,27 @@ class ControlSurfaceHost(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self._host)
 
+    def bind_study_case_panel(self, panel: Any) -> None:
+        """Bind Study Case selection and detailed results into the canonical Reports canvas."""
+        reports = self._study_reports_view
+        if reports is None:
+            raise RuntimeError("ReportsWorkspaceView is not configured.")
+        bind = getattr(reports, "bind_study_cases_panel", None)
+        if not callable(bind):
+            raise RuntimeError("ReportsWorkspaceView does not expose Study Cases integration.")
+        bind(panel)
+        selected_id = getattr(panel, "selected_case_id", None)
+        self.select_study_result(selected_id() if callable(selected_id) else None)
+
+    def select_study_result(self, study_id: object | None) -> None:
+        """Select the live result corresponding to the current Explorer identity."""
+        reports = self._study_reports_view
+        if reports is None:
+            return
+        select = getattr(reports, "select_result_by_study_id", None)
+        if callable(select):
+            select(study_id)
+
     def bind_study_result_export_handler(self, handler: Any) -> None:
         """Bind Application read-model export serialization from the composition root."""
         if not callable(handler):
