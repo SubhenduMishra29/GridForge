@@ -42,6 +42,14 @@ class StudyCaseController:
         self._active_scopes: dict[UUID, tuple[str, int]] = {}
         self._scope_lock = RLock()
 
+    def read_protection_authoring_catalog(self) -> tuple[tuple[Any, ...], tuple[Any, ...]]:
+        """Return detached function and measurement-binding choices from Application."""
+        read_functions = getattr(self._application, "read_protection_function_configurations", None)
+        read_bindings = getattr(self._application, "read_protection_measurement_bindings", None)
+        if not callable(read_functions) or not callable(read_bindings):
+            raise RuntimeError("Application Protection authoring read models are unavailable.")
+        return tuple(read_functions()), tuple(read_bindings())
+
     def run_study(self, study_id: UUID) -> object | None:
         """Run the selected structured Study Case through Application only."""
         if not isinstance(study_id, UUID):
