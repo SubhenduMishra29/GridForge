@@ -627,6 +627,8 @@ class TransientResultViewWidget(QWidget):
         signal = next((item for item in model.signals if item.signal_id == signal_id), None)
         chart = QChart()
         if signal is None or model.sample_count == 0 or not signal.values:
+            self._playback_marker = None
+            self._playback_x_axis = None
             self._signal_details.setText(
                 "Signal data unavailable in this published result. No values or channels are inferred."
             )
