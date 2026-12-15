@@ -15969,3 +15969,33 @@ Verification:
 - No tests, imports, CI, runtime execution or GUI experiments were run.
 ======================================================================
 
+======================================================================
+GridForge V2 — Application-backed Protection authoring selectors
+Date: 2026-12-15
+Branch: feature/protection-study-authoring
+
+Correction:
+- Added a StudyCaseController read boundary that returns Application-owned
+  Protection function and measurement-binding read models.
+- Replaced free-text function and binding identity fields with selectors.
+- Function choices display function name/code, relay identity and canonical
+  Protection element ID.
+- Binding choices are filtered to the selected Protection function and display
+  measurement type, phase/sequence, electrical side, instrument identity and
+  ratio, MeasurementChannel, RelayInput, source equipment and endpoint.
+- The Studies panel discovers the catalog provider from its bound
+  StudyCaseController create handler, preserving the existing composition
+  hookup while keeping UI reads behind the controller/Application boundary.
+- Coordination pair creation stores selected canonical IDs from combo item data,
+  not display labels.
+
+Limit:
+- A binding selector is currently constrained by selected function; dedicated
+  instrument/channel detail drill-down and stale-catalog refresh feedback remain
+  future presentation refinements.
+
+Verification:
+- Source fetch-back and textual wiring/identity checks only.
+- No tests, imports, CI, runtime execution or GUI experiments were run.
+======================================================================
+
