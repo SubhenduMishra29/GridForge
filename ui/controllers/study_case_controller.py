@@ -194,8 +194,6 @@ class StudyCaseController:
         dt_text: str,
         protection_evaluation_time_text: str = "",
         protection_timestep_text: str = "",
-        protection_fault_scenarios: Iterable[ProtectionFaultScenario] = (),
-        protection_coordination_pairs: Iterable[ProtectionCoordinationPairConfiguration] = (),
         protection_scenario_id_text: str = "",
         protection_fault_bus_id: str = "",
         protection_fault_type: str = "3PH",
@@ -207,6 +205,8 @@ class StudyCaseController:
         protection_upstream_binding_id: str = "",
         protection_breaker_clearing_time_text: str = "",
         protection_required_cti_text: str = "",
+        protection_fault_scenarios: Iterable[ProtectionFaultScenario] = (),
+        protection_coordination_pairs: Iterable[ProtectionCoordinationPairConfiguration] = (),
     ) -> object | None:
         """Validate typed configuration and register it through Application."""
         try:
