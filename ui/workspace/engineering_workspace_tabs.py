@@ -1617,6 +1617,20 @@ class ReportsWorkspaceView(QWidget):
             return False
 
         self._clear_comparison_projection()
+        archive_integrity_report = None
+        archive_integrity_error = None
+        compared_records = (
+            getattr(result, "left", None), getattr(result, "right", None)
+        )
+        if any(getattr(record, "record_id", None) is not None for record in compared_records):
+            verify_archive = getattr(self._application, "verify_archived_study_results", None)
+            if callable(verify_archive):
+                try:
+                    archive_integrity_report = verify_archive()
+                except Exception as exc:
+                    archive_integrity_error = f"{type(exc).__name__}: {exc}"
+            else:
+                archive_integrity_error = "Application archive verification is unavailable."
         for line in (
             f"Compatibility: {'COMPATIBLE' if getattr(result, 'compatible', False) else 'INCOMPATIBLE'}",
             str(getattr(result, "compatibility_message", "")),
@@ -1638,8 +1652,29 @@ class ReportsWorkspaceView(QWidget):
                 f"{label} — Record / saved: {getattr(record, 'record_id', 'live')} / {getattr(record, 'saved_at', '—')}",
                 f"{label} — Type / status: {getattr(record, 'study_type', 'unknown')} / {getattr(record, 'status', 'unknown')}",
                 f"{label} — Activation / source revision: {getattr(record, 'activation_generation', 'unknown')} / {getattr(record, 'source_revision', 'unknown')}",
+                f"{label} — SLD draft document/snapshot/revision: {getattr(record, 'draft_document_id', None) or 'not recorded'} / {getattr(record, 'draft_snapshot_id', None) or 'not recorded'} / {getattr(record, 'draft_revision', None) if getattr(record, 'draft_revision', None) is not None else 'not recorded'}",
             ):
                 self._comparison_details.addItem(line)
+            if getattr(record, "record_id", None) is not None:
+                record_id = str(record.record_id)
+                if archive_integrity_error:
+                    integrity = f"UNAVAILABLE — {archive_integrity_error}"
+                elif archive_integrity_report is None:
+                    integrity = "NOT VERIFIED"
+                else:
+                    valid_ids = tuple(getattr(archive_integrity_report, "valid_record_ids", ()) or ())
+                    invalid = tuple(getattr(archive_integrity_report, "invalid_records", ()) or ())
+                    matching = tuple(
+                        (name, message) for name, message in invalid
+                        if record_id in str(name) or record_id in str(message)
+                    )
+                    if any(str(value) == record_id for value in valid_ids):
+                        integrity = "VERIFIED"
+                    elif matching:
+                        integrity = "FAILED — " + "; ".join(str(message) for _, message in matching)
+                    else:
+                        integrity = "NOT CONFIRMED in current verification scope"
+                self._comparison_details.addItem(f"{label} — Archive integrity: {integrity}")
 
         comparison_compatible = bool(getattr(result, "compatible", False))
         numeric_status = str(getattr(result, "numeric_comparison_status", "")).strip().upper()
