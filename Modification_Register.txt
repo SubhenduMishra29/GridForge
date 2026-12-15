@@ -19333,3 +19333,41 @@ Verification boundary:
 - Application-level acquisition batching and Protection callback behavior
   still require later acceptance.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — AcquisitionRuntimeService atomic frame integration
+Date: 2026-12-15
+Target: ui-rebuild/engineering-workbench-foundation
+Source contribution: PR #1701 selective reconciliation
+
+Implementation:
+- Reworked run_all() to acquire and validate every configured profile before
+  publishing any sample in its signed acquisition frame.
+- Converts analog, RTD and thermocouple values using the existing typed
+  preparation services, preserving channel scale/polarity semantics.
+- Groups prepared publications by signed acquisition_frame_id and submits
+  each group to MeasurementChannelService.publish_samples().
+- Requires signed frame identity; rejects readings without acquisition frame
+  identity rather than silently publishing them as independent samples.
+- Includes authenticated unavailable transitions in the same atomic frame,
+  retaining the existing channel numeric storage value without inventing a
+  replacement measurement.
+- Marks all profiles in a failed frame commit as failed and records bounded
+  Application acquisition diagnostics.
+- Removed duplicate MeasurementSamplePublication declaration discovered
+  during fetch-back review.
+
+Files:
+- core/application/services/acquisition_adapter.py
+- core/application/services/measurement_channel_service.py
+- Modification_Register.txt
+
+Verification boundary:
+- Changes committed to the #1696 feature branch and fetch-back pending.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per current user instruction.
+- run_profile() remains the single-profile immediate ingress; run_all() is
+  the atomic multi-profile frame ingress. Protection callback failure
+  semantics still require review during later acceptance.
+======================================================================
