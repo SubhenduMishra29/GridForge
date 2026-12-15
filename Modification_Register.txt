@@ -20688,3 +20688,25 @@ Verification:
 - No tests, imports, application startup, Qt runtime, GUI acceptance or
   CI/workflows were run, per current instruction.
 ======================================================================
+
+======================================================================
+GridForge V2 — Filtered live Results excluded from comparison selection
+Date: 2026-12-15
+Branch: studies/results-workbench-completion
+PR: #1767
+
+Correction:
+- Applying Study Case, Study Type or freshness filters hid non-matching live
+  results but could leave their QListWidget selection active.
+- Hidden selected rows could therefore continue to count toward the live/live
+  comparison action, producing a comparison against results outside the
+  operator's current filtered view.
+- Filter application now deselects every hidden result and recalculates the
+  live comparison action state after visibility changes. Visible selections
+  remain available for comparison.
+
+Verification:
+- Source update committed to the stacked Studies/Results branch.
+- No tests, imports, application startup, Qt runtime, GUI acceptance or
+  CI/workflows were run, per current instruction.
+======================================================================
