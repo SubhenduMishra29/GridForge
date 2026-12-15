@@ -19513,3 +19513,30 @@ Target: ui-rebuild/engineering-workbench-foundation
 Verification: source fetch-back only. No tests, imports, CI, runtime or GUI
 checks were run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Contingency Results Inspector
+Date: 2026-12-15
+Target: SubhenduMishra29/GridForge PR #1696
+Source contribution: PR #1734 selective reconciliation
+
+- Added a dedicated bounded formatter for the canonical ContingencyResult
+  published by Application StudyService and returned through StudyResultReadModel.
+- The Study Results panel now summarizes overall success/convergence,
+  evaluated/failed/violated case counts, critical case identities and
+  critical violations.
+- Each displayed case includes outage element identities, success,
+  convergence, failure detail and category/element/value/limit/severity
+  for engineering violations. Case and violation output is bounded.
+- Preserved the existing StudyProjection selection path, result provenance,
+  freshness handling, archive behavior and SLD overlay eligibility rules.
+- No second result store, solver execution path or mutable engineering
+  authority was introduced.
+
+Remaining:
+- Dedicated plots, sortable/filterable case tables, result export and
+  richer archive inspection remain open.
+- Static source inspection and fetch-back only; no tests, imports, CI,
+  runtime or GUI checks were run.
+======================================================================
