@@ -19826,3 +19826,37 @@ Verification:
 - No tests, imports, CI/workflows, application startup, Qt runtime or GUI
   acceptance checks were run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Power Flow Immutable Branch and Transformer Result Publication
+Date: 2026-12-15
+Target: SubhenduMishra29/GridForge PR #1696
+
+- Extended the Analysis engineering conversion to consume the exact
+  PreparedPowerFlow snapshot associated with the successful numerical result.
+- Line/cable terminal P/Q, terminal currents, active losses and reactive
+  terminal balance are calculated by the existing LineFlowCalculator from
+  the detached solved voltage vector. Values are published as immutable
+  EngineeringPowerFlowBranchResult records with explicit system MVA and
+  terminal voltage/current bases.
+- Transformer terminal P/Q, apparent power, currents, losses, tap and phase
+  shift are calculated by the existing TransformerFlowCalculator from the
+  same detached solved operating point and published as immutable
+  EngineeringPowerFlowTransformerResult records.
+- MW/Mvar/MVA and kA conversions use the prepared system base and the
+  corresponding terminal voltage base. No live Core model electrical
+  parameters are read by the calculators.
+- Application StudyService continues to publish the single canonical
+  EngineeringPowerFlowResult through its existing StudyResult path; no
+  alternate result store or UI-side calculation was introduced.
+- StudyProjection now presents published branch and transformer terminal
+  quantities. Rating-based loading and thermal-limit status remain
+  unavailable because the prepared transformer/branch result contract does
+  not yet publish a complete rating/thermal assessment.
+
+Verification:
+- Source edits and GitHub fetch-back verification only.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per current instruction.
+======================================================================
