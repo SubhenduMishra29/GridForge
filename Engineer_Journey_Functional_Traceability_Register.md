@@ -1199,3 +1199,7 @@ After `ReconnectDraftConnectionCommand` reports success, SelectTool now reads th
 - Acceptance remains open for candidate type filtering, N-k feasibility,
   result inspection and outage provenance.
 - Static source edits only; no tests, CI, imports, runtime or GUI experiments.
+
+- Follow-up: reject N-k authoring when the selected (or default eligible)
+  in-service outage candidate count is below k; execution no longer needs to
+  discover this basic authoring error after submission.
