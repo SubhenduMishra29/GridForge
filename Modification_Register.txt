@@ -20010,3 +20010,33 @@ Implementation:
 - No solver execution or recalculation is introduced; details are filtered from the selected live or archived contingency result payload.
 
 Verification boundary: fetched source back and checked table columns, aggregate selection path, equipment/category matching and case provenance anchors. No tests, imports, CI/workflows, startup or GUI acceptance run per current instruction.
+
+======================================================================
+GridForge V2 — Protection Study authoring and durable project definition
+Date: 2026-12-15
+Branch: integration/protection-study-1696-r4
+Target: Engineering Workbench PR #1696
+
+- Protection Study authoring uses the Application-owned configuration snapshot,
+  typed fault-scenario and coordination-pair contracts, and the existing
+  StudyService registration/execution boundary.
+- Studies panel supports repeatable fault scenarios and coordination pairs.
+  Protection function and CT binding choices come from existing Application
+  read models; pair references are validated against the captured project
+  configuration.
+- StudyProjection routes Protection StudyResultReadModel values to a dedicated
+  scenario-grouped result presentation. Protection decisions remain
+  non-operating study output; no breaker trip or live setting mutation occurs.
+- ProjectPersistenceService now serializes/deserializes Protection Study
+  definitions, including nested fault scenarios, coordination timing
+  envelopes, relay-current traces, dynamic evidence and coordination pairs.
+  Load validates project identity, Bus references, function ownership and CT
+  binding ownership/type. Existing project save and activation lifecycle
+  already carries Study Case definitions; this closes the Protection typed
+  configuration gap in that established path.
+- No solver/runtime objects or Study result graphs are serialized.
+
+Verification:
+- Source edits and GitHub fetch-back inspection only.
+- No tests, imports, CI, runtime, GUI, save/reopen execution, solver execution
+  or numerical scenario execution performed, per instruction.
