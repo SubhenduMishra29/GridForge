@@ -20497,3 +20497,16 @@ Archived transient plotting reconciliation:
 - Contingency and Protection plots consume only values published in the
   selected live/archive result; no solver recalculation or inferred trip
   evidence is introduced.
+
+
+Final selection and plotting integration:
+- Plot Result now resolves the execution from the active Reports tab, so a
+  selected archive/live transient run is not shadowed by a stale current row
+  in another tab. Historical transient presentation is validated against
+  both Study Case UUID and archive record UUID.
+- Reports refresh re-renders the selected published result after every
+  Application read-model refresh and clears Explorer/Inspector selection
+  when no live result remains selected.
+- StudyCasesPanel.select_case now accepts None as an explicit clear
+  operation, allowing Reports filters and empty states to clear the
+  StudyProjection selection and numerical overlay coherently.
