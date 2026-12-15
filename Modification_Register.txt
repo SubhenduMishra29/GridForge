@@ -20973,3 +20973,33 @@ Verification:
 - No tests, imports, application startup, Qt runtime, GUI acceptance or
   CI/workflows were run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Archive lifecycle and integrity status projection
+Date: 2026-12-15
+Branch: studies/results-workbench-completion
+PR: #1767
+
+Correction:
+- StudyResultArchiveVerification now carries an archive_present flag and
+  a stable status classification: missing, empty, partial or verified.
+  The new field has a default to preserve existing four-argument callers.
+- Verification distinguishes a missing project archive directory from an
+  existing archive with no execution records, including generation-scoped
+  verification.
+- Study Cases Explorer now displays the archive lifecycle state, valid and
+  invalid record counts, and detailed invalid-record diagnostics in its
+  tooltip. Verification failures are shown as unavailable rather than
+  being represented as an empty archive.
+- StudyProjection refreshes the status through the Application's existing
+  verify_archived_study_results read boundary. The projection does not
+  inspect persistence paths or bypass the Application layer.
+- Existing archive search and result selection behavior is unchanged.
+
+Verification:
+- Source, projection, panel and Modification Register fetched back and
+  checked for all four lifecycle states and verification error handling.
+- No tests, imports, application startup, Qt runtime, GUI acceptance or
+  CI/workflows were run, per current instruction.
+======================================================================
