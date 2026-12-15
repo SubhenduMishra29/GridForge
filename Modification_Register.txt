@@ -20077,3 +20077,24 @@ Branch: feat/transient-event-focused-time-window-1696
 Verification boundary: source edits and Git fetch-back only. No tests, imports,
 CI/workflows, application startup, Qt runtime or GUI acceptance checks were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Transient Results playback time cursor
+Date: 2026-12-15
+Target: PR #1696 foundation
+Branch: feat/transient-playback-chart-cursor-1696
+
+- Added a vertical playback cursor to the selected transient signal chart,
+  synchronized to the exact immutable Application TransientPlaybackFrame.
+- During playback, the chart follows the cursor using the existing viewport
+  width, bounded by the published display time window.
+- The cursor uses the frame's recorded simulation time; it does not interpolate,
+  alter signal samples, modify source indices or mutate the trajectory.
+- Cursor presentation is cleared when the result view is cleared and rebuilt
+  from the current playback frame when the signal chart is rendered.
+- Playback remains read-only; existing Application frame callbacks are retained.
+
+Verification boundary: source edits and Git fetch-back only. No tests, imports,
+CI/workflows, application startup, Qt runtime or GUI acceptance checks were run.
+======================================================================
