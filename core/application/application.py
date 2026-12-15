@@ -978,44 +978,52 @@ class Application:
         display_name: str = "",
     ) -> StudyCaseDefinition:
         """Register a validated Study Case without executing its solver."""
-        lifecycle = self.project_lifecycle
-        context = lifecycle.context
-        if context is None or not lifecycle.has_project or lifecycle.state != "ACTIVE":
-            raise RuntimeError("Cannot create a Study Case without a valid active project.")
-        request = StudyRequest(
-            study_id=uuid4(),
-            project_id=context.project_id,
-            activation_generation=lifecycle.activation_generation,
-            source_revision=self.revision,
-            study_type=study_type,
-            configuration=configuration,
-        )
-        registered_types = self._study_service.registered_study_types
-        if request.study_type not in registered_types:
-            raise ValueError(
-                f"No study handler is registered for {request.study_type!r}; "
-                f"available study types: {', '.join(registered_types)}."
+        with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            context = lifecycle.context
+            if context is None or not lifecycle.has_project or lifecycle.state != "ACTIVE":
+                raise RuntimeError("Cannot create a Study Case without a valid active project.")
+            if study_type == "protection":
+                typed_configuration = configuration.get("configuration") if isinstance(configuration, Mapping) else None
+                if not isinstance(typed_configuration, ProtectionStudyConfiguration):
+                    raise TypeError("Protection Study Cases require a typed ProtectionStudyConfiguration.")
+                snapshot = typed_configuration.protection_configuration
+                if not isinstance(snapshot, Mapping) or str(snapshot.get("project_id", "")).strip() != str(context.project_id):
+                    raise RuntimeError("Protection Study configuration snapshot does not belong to the active project.")
+            request = StudyRequest(
+                study_id=uuid4(),
+                project_id=context.project_id,
+                activation_generation=lifecycle.activation_generation,
+                source_revision=self.revision,
+                study_type=study_type,
+                configuration=configuration,
             )
-        case = StudyCaseDefinition(
-            study_id=request.study_id,
-            project_id=request.project_id,
-            activation_generation=request.activation_generation,
-            source_revision=request.source_revision,
-            study_type=request.study_type,
-            configuration=request.configuration,
-            display_name=display_name,
-        )
-        self._study_cases[case.study_id] = case
-        self._event_bus.publish(StudyCaseCreated(metadata={
-            "study_id": str(case.study_id),
-            "study_type": case.study_type,
-            "display_name": case.display_name,
-            "project_id": case.project_id,
-            "activation_generation": case.activation_generation,
-        }))
-        return case
-
-    def study_case(self, study_id: UUID) -> StudyCaseDefinition:
+            registered_types = self._study_service.registered_study_types
+            if request.study_type not in registered_types:
+                raise ValueError(
+                    f"No study handler is registered for {request.study_type!r}; "
+                    f"available study types: {', '.join(registered_types)}."
+                )
+            case = StudyCaseDefinition(
+                study_id=request.study_id,
+                project_id=request.project_id,
+                activation_generation=request.activation_generation,
+                source_revision=request.source_revision,
+                study_type=request.study_type,
+                configuration=request.configuration,
+                display_name=display_name,
+            )
+            self._study_cases[case.study_id] = case
+            self._event_bus.publish(StudyCaseCreated(metadata={
+                "study_id": str(case.study_id),
+                "study_type": case.study_type,
+                "display_name": case.display_name,
+                "project_id": case.project_id,
+                "activation_generation": case.activation_generation,
+            }))
+            return case
+    
+        def study_case(self, study_id: UUID) -> StudyCaseDefinition:
         """Resolve one structured Study Case without exposing Core state to UI."""
         if not isinstance(study_id, UUID):
             try:
