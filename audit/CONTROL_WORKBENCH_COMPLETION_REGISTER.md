@@ -119,3 +119,19 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - The correction is presentation-only and remains inside the Control workspace; canonical selection ownership remains with the shared `SelectionManager`, and no Core or SLD state is mutated.
 - Source commit: `e372f4e2524981f0e845af092c7dd98b9551a2ff`.
 - Tests, CI, workflows, imports and GUI/runtime checks were not run, per the current code-only instruction. Verification remains pending.
+
+### Control cycle execution surface — 2026-12-15
+
+- **Source present:** the Control toolbar exposes the existing Application
+  `execute_control_cycle()` boundary; the workspace renders immutable cycle
+  outcomes and diagnostics in a read-only report.
+- **Safety boundary:** Application command execution is not represented as
+  physical acknowledgement. The report explicitly says physical feedback was
+  not evaluated. No UI-owned execution engine or Core mutation was added.
+- **Lifecycle:** stale cycle output is cleared on project load/close, Control
+  program changes and cycle-start events.
+- **Still open:** simulation-time authoring for measurement-clock-bound cycles,
+  authenticated feedback binding/evaluation integration, targeted regressions,
+  Qt runtime and interactive Control-workbench acceptance.
+- **Verification:** source/fetch-back only; no tests, imports, CI, runtime or GUI
+  checks were run. This item is not marked functionally or visually accepted.
