@@ -20735,3 +20735,24 @@ Verification:
 - No tests, imports, application startup, Qt runtime, GUI acceptance or
   CI/workflows were run, per current instruction.
 ======================================================================
+
+======================================================================
+GridForge V2 — Clear stale Study comparison projection on failure
+Date: 2026-12-15
+Branch: studies/results-workbench-completion
+PR: #1767
+
+Correction:
+- A failed Application comparison, or a missing comparison service, cleared
+  the comparison message list but left numeric and transient comparison tables
+  populated from the previous successful comparison.
+- Added one projection-clear operation that clears and hides both comparison
+  tables before presenting a failure or a new comparison result.
+- Both failure paths now navigate to the Comparison page, so the operator sees
+  the current failure state rather than stale numerical output.
+
+Verification:
+- Source update committed to the stacked Studies/Results branch.
+- No tests, imports, application startup, Qt runtime, GUI acceptance or
+  CI/workflows were run, per current instruction.
+======================================================================
