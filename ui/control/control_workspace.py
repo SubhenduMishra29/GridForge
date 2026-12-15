@@ -233,7 +233,7 @@ class ControlWorkspace(QWidget):
                 except TypeError:
                     items = (diagnostics,)
             lines.extend(f"  {item}" for item in items)
-            self._execution_report.setPlainText("\\n".join(lines))
+            self._execution_report.setPlainText("\n".join(lines))
             return
 
         execution = result.execution
@@ -267,7 +267,7 @@ class ControlWorkspace(QWidget):
         )
         for title, raw_decisions in categories:
             decisions = tuple(raw_decisions or ())
-            lines.append(f"\\n{title} ({len(decisions)})")
+            lines.append(f"\n{title} ({len(decisions)})")
             if not decisions:
                 lines.append("  None")
                 continue
@@ -288,17 +288,17 @@ class ControlWorkspace(QWidget):
             ("Execution diagnostics", getattr(result, "execution_diagnostics", ())),
         ):
             diagnostics = tuple(raw_diagnostics or ())
-            lines.append(f"\\n{title} ({len(diagnostics)})")
+            lines.append(f"\n{title} ({len(diagnostics)})")
             lines.extend(f"  {message}" for message in diagnostics)
             if not diagnostics:
                 lines.append("  None")
 
         failures = tuple(getattr(result, "execution_failure_diagnostics", ()) or ())
-        lines.append(f"\\nAttributed failure diagnostics ({len(failures)})")
+        lines.append(f"\nAttributed failure diagnostics ({len(failures)})")
         lines.extend(f"  {control_id}: {message}" for control_id, message in failures)
         if not failures:
             lines.append("  None")
-        return "\\n".join(lines)
+        return "\n".join(lines)
 
     def _reconcile_selection(self, read_model: Any) -> None:
         rung_ids = {r.rung_id for r in read_model.rungs}
