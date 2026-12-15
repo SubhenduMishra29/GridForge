@@ -26,6 +26,7 @@ from .services.measurement_channel_service import (
     SolverMeasurementBinding,
     SolverMeasurementResultAttestation,
     AuthorizedSolverMeasurementResult,
+    MeasurementSamplePublication,
 )
 from .simulation_session import (
     SimulationSessionError,
@@ -168,6 +169,7 @@ __all__ = [
     "SolverMeasurementBinding",
     "SolverMeasurementResultAttestation",
     "AuthorizedSolverMeasurementResult",
+    "MeasurementSamplePublication",
     "PowerFlowExchangeCompositionError",
     "build_initial_electrical_exchange_frame",
     "TERMINAL_CURRENT_INJECTION_CHANNEL",
