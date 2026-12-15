@@ -1125,6 +1125,22 @@ class StudyCasesPanelWidget(QWidget):
                         record.get("conductor", "—"),
                     ))
                     continue
+                if short_circuit_section == "Branch Current" and ":" in text:
+                    identity, _, detail = text.partition(":")
+                    attributes = {}
+                    for part in detail.split(","):
+                        key, separator, value = part.strip().partition("=")
+                        if separator:
+                            attributes[key.strip().casefold()] = value.strip()
+                    rows.append((
+                        "Branch Current", identity.strip(),
+                        attributes.get("from_bus_id", "—"),
+                        attributes.get("to_bus_id", "—"),
+                        attributes.get("|i|", "—"),
+                        attributes.get("angle", "—"),
+                        "—", "—",
+                    ))
+                    continue
             if short_circuit_section in {"Sequence Current", "Phase Current"} and ":" in text:
                 key, _, value = text.partition(":")
                 rows.append((
