@@ -20470,3 +20470,16 @@ Verification and release boundary:
   Run/Cancel, solver result inspection, contingency/protection detail,
   transient plotting, archive comparison, JSON/CSV export and save/reopen
   acceptance.
+
+
+Archived transient presentation completion:
+- Added Application read wrappers for the existing StudyReadService
+  transient_result() and archived_transient_result() contracts.
+- StudyProjection's existing live and historical transient selection paths now
+  resolve TransientResultPresentationReadModel through Application, preserving
+  exact source indices, event markers, solver-quality evidence, and archive
+  record/saved-at provenance.
+- Reports archive selection now makes archived transient results available in
+  the central Transient Runs presentation; no solver is rerun and no archived
+  values are reconstructed in UI code.
+- This supersedes the earlier deferred archived-transient presentation note.
