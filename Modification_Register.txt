@@ -20148,3 +20148,27 @@ Branch: feat/transient-event-boundary-evidence-navigator-1696
 Verification boundary: source edits and Git fetch-back only. No tests, imports,
 CI/workflows, application startup, Qt runtime or GUI acceptance checks were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Transient event-boundary side-by-side electrical comparison
+Date: 2026-12-15
+Target: PR #1696 foundation
+Branch: feat/transient-boundary-side-by-side-1696
+
+- Added a read-only comparison table for each selected persisted event
+  discontinuity, with separate pre-event and post-event columns.
+- Presents terminal-voltage phasors, branch-current end values, P/Q electrical
+  powers, switch states and switch-availability states using the exact stable
+  identities published by the Application read model.
+- Rows are joined by recorded identity, never by mapping iteration position.
+  Missing channels are labelled Not recorded; failed post-event evaluation is
+  explicitly shown as unavailable rather than represented as a valid state.
+- Retains the existing event IDs, topology revisions, dynamic-state details
+  and exact-boundary playback navigation. No solver rerun, interpolation,
+  state reconstruction or mutation is introduced.
+
+Verification boundary: source updates and GitHub fetch-back only. No tests,
+imports, CI/workflows, application startup, Qt runtime or GUI acceptance checks
+were run, per current instruction.
+======================================================================
