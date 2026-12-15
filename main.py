@@ -2117,6 +2117,7 @@ def _build_application_impl(
     study_tool_runtime.bind_study_case_controller(study_case_controller)
     study_tool_runtime.bind_study_case_selection_provider(study_cases_panel.selected_case_id)
     workspace_surface_host.bind_transient_result_provider(lambda: study_cases_panel.transient_result_model)
+    workspace_surface_host.bind_study_case_panel(study_cases_panel)
     study_result_export_service = StudyResultExportService()
     workspace_surface_host.bind_study_result_export_handler(
         study_result_export_service.export_to_path
@@ -2127,7 +2128,13 @@ def _build_application_impl(
     study_cases_panel.set_cancel_handler(study_case_controller.cancel_study)
     study_cases_panel.set_run_error_handler(study_case_controller.handle_async_error)
     study_cases_panel.set_create_handler(study_case_controller.create_study_case)
-    study_cases_panel.set_selection_changed_handler(study_inspector.set_study_case)
+    def _study_case_selection_changed(row: object | None) -> None:
+        study_inspector.set_study_case(row)
+        workspace_surface_host.select_study_result(
+            getattr(row, "study_id", None) if row is not None else None
+        )
+
+    study_cases_panel.set_selection_changed_handler(_study_case_selection_changed)
     resources["study_case_controller"] = study_case_controller
 
     canvas_composer.bind_selection_projection(composition=canvas_composition, properties_panel=properties_panel); selection_projection = canvas_composition.selection_projection
