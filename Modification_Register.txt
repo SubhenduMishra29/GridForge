@@ -20544,3 +20544,37 @@ Comparison and presentation polish:
 - Study Inspector defaults to selected Case Details until the engineer
   explicitly chooses the New Case tab; subsequent selection refreshes do not
   override the engineer's tab choice.
+
+
+Protection Study execution isolation — critical reconciliation:
+- Reconciled Madhuri branch
+  contribute/1696-protection-dependency-integrity-20261215.
+- Added Application.evaluate_protection_study_snapshot(), which creates a
+  separate ProtectionRuntime using the active project's read-only Network,
+  exact active Protection configuration and exact MeasurementChannel objects.
+- Extended the internal Application Protection cycle with an explicit
+  dispatch_enabled flag and runtime_override. Normal live Protection cycles
+  retain dispatch_enabled=True; Study evaluation uses a private runtime and
+  dispatch_enabled=False. The live runtime identity/configuration/channel
+  bindings are revalidated throughout evaluation.
+- Removed the invalid Study call to evaluate_protection_cycle(action_resolver=...)
+  (the live API does not accept that argument) and routed measurement-snapshot
+  Studies through the dedicated non-operating Application boundary.
+- Added ProtectionElementCycleStatus.STUDY_EVALUATED_NO_DISPATCH. Study
+  outcomes retain decisions and diagnostics without command resolution,
+  dispatch, or mutation of the active runtime's decision cache.
+- ProtectionStudyResult now includes per-element diagnostics and reports
+  partial when dependency provenance is incomplete or any element cycle
+  outcome has a failure category. Dependency completeness is rechecked
+  after evaluation; invalid dependency_fingerprints inputs fail explicitly.
+- Study Inspector and Detailed Results now show Protection evaluation status,
+  non-operating scope, dependency snapshot completeness and fingerprint count.
+  Reports labels distinguish completed execution lifecycle from partial
+  Protection evaluation quality.
+- Did not transplant Madhuri's older ProtectionWorkspace or StudyProjection
+  replacements wholesale; current root implementations retain newer
+  workspace and Power Flow/Short-Circuit/Contingency result detail behavior.
+
+Verification:
+- Source fetch-back and branch comparison only. No tests, imports, application
+  startup, runtime execution or GUI acceptance were run, per current instruction.
