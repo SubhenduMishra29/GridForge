@@ -19996,3 +19996,17 @@ Implementation:
 - Resets section selection and summary when switching to contingency, transient, archive-comparison or plain result modes, avoiding stale UI state.
 
 Verification boundary: source fetch-back and anchor checks only; no tests, imports, CI, startup or GUI acceptance run per current instruction.
+
+
+GridForge V2 — Results Workbench equipment-level contingency drilldown
+Date: 2026-12-15
+Branch: feat/results-equipment-violation-drilldown-1696
+
+Implementation:
+- Selecting a recurring contingency violation row now opens all matching published violation occurrences for the affected equipment and violation class.
+- The occurrence table identifies the contingency case, outage configuration, violation category, equipment identity, measured value, limit and severity.
+- Case-specific detail rows now also include the case ID and outage configuration.
+- Existing provenance is retained in the detail summary; selecting an equipment row continues to invoke the existing SLD navigation callback when available.
+- No solver execution or recalculation is introduced; details are filtered from the selected live or archived contingency result payload.
+
+Verification boundary: fetched source back and checked table columns, aggregate selection path, equipment/category matching and case provenance anchors. No tests, imports, CI/workflows, startup or GUI acceptance run per current instruction.
