@@ -486,6 +486,8 @@ class TransientResultViewWidget(QWidget):
         model = self._model
         if model is None or row < 0 or row >= len(model.events):
             self._event_details.setText("Select an event to inspect its transition evidence.")
+            if model is not None:
+                self._render_selected_signal()
             return
         event = model.events[row]
         details = [
