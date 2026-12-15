@@ -207,6 +207,7 @@ class StudyCaseController:
         protection_required_cti_text: str = "",
         protection_fault_scenarios: Iterable[ProtectionFaultScenario] = (),
         protection_coordination_pairs: Iterable[ProtectionCoordinationPairConfiguration] = (),
+        protection_scenario_rows: Iterable[tuple[str, str, str, str, str]] = (),
     ) -> object | None:
         """Validate typed configuration and register it through Application."""
         try:
@@ -289,6 +290,33 @@ class StudyCaseController:
                     raise TypeError(
                         "Application returned an invalid ProtectionStudyConfiguration."
                     )
+                scenario_rows = tuple(protection_scenario_rows)
+                if scenario_rows and protection_scenario_id_text.strip():
+                    raise ValueError("Add the current fault scenario to the scenario list before creating the Study Case.")
+                for row in scenario_rows:
+                    if not isinstance(row, (tuple, list)) or len(row) != 5:
+                        raise TypeError("Each Protection fault scenario row must contain ID, Bus, fault type, resistance and reactance.")
+                    row_id, row_bus, row_type, row_r_text, row_x_text = row
+                    row_id = str(row_id).strip()
+                    row_bus = str(row_bus).strip()
+                    if not row_id or row_bus not in bus_set:
+                        raise ValueError("Each Protection scenario requires a unique ID and a valid active-network Bus.")
+                    try:
+                        row_r = float(str(row_r_text).strip())
+                        row_x = float(str(row_x_text).strip())
+                    except (TypeError, ValueError) as exc:
+                        raise ValueError(f"Protection scenario {row_id!r} resistance/reactance must be numeric.") from exc
+                    if not math.isfinite(row_r) or not math.isfinite(row_x) or row_r < 0.0:
+                        raise ValueError(f"Protection scenario {row_id!r} impedance must be finite with non-negative resistance.")
+                    fault_scenarios += (ProtectionFaultScenario(
+                        scenario_id=row_id,
+                        configuration=ShortCircuitStudyConfiguration(
+                            fault_type=FaultType.from_value(row_type),
+                            fault_bus_id=row_bus,
+                            fault_impedance=complex(row_r, row_x),
+                            base_mva=self._positive_finite(base_mva_text, "Protection scenario system base MVA"),
+                        ),
+                    ),)
                 scenario_id = str(protection_scenario_id_text).strip()
                 pair_values = (
                     protection_downstream_element_id, protection_downstream_binding_id,
