@@ -1214,3 +1214,22 @@ After `ReconnectDraftConnectionCommand` reports success, SelectTool now reads th
   result publication remain unchanged.
 - Acceptance remains open for candidate type filtering, result inspection
   and outage provenance. No tests/CI/import/runtime/GUI checks were run.
+
+
+### Contingency Results Inspector — 2026-12-15
+
+- Added an explicit Contingency result presentation branch to the existing
+  StudyProjection formatter. It consumes the Application-published immutable
+  result value from StudyResultReadModel.
+- Exposes overall success/convergence, case counts, failed cases, violated
+  cases, critical case identities, critical violations, outage IDs, per-case
+  convergence and failure details, and violation category/element/value/
+  limit/severity.
+- Output is bounded to 50 cases, 50 critical violations, and 20 violations
+  per case. Project identity, source revision, freshness and archived history
+  continue through the existing Application read model and StudyProjection.
+- No result authority, solver, or persistence path was added.
+- Remaining: candidate-type filtering/eligibility reconciliation, dedicated
+  plots, interactive case filtering/sorting, and richer archive inspection.
+- Verification: source edit and fetch-back only. No tests, imports, CI,
+  runtime or GUI checks were run.
