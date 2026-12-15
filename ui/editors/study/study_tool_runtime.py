@@ -34,7 +34,7 @@ class StudyToolRuntime:
         ),
         ToolDefinition(
             "compare_results", "Compare Results",
-            "Compare exactly two selected live/archive executions through the Application comparison read model.",
+            "Compare two selected executions from Results, Transient Runs or Execution Archive through Application.",
             icon_id=None, editor_types=("study",),
             capabilities=("result", "compare"), supported_modes=("select",),
             default_mode="select", category="results",
