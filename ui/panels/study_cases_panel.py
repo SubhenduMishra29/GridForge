@@ -665,8 +665,8 @@ class StudyCasesPanelWidget(QWidget):
                 case_id,
             )
             ranked.append((rank_key, (
-                case_id, ", ".join(outages) or "Not reported", outcome,
-                len(violations), len(violation_ids), recurring_count,
+                case_id, outcome, len(violations), len(violation_ids),
+                recurring_count,
                 "—" if max_severity is None else f"{max_severity:g}",
                 ", ".join(outages) or "Not reported",
                 tuple(dict.fromkeys((*outages, *violation_ids))),
