@@ -228,6 +228,7 @@ class ControlFeedbackEvaluator:
             "control_id": decision.control_id,
             "target_id": target_id,
             "action": action,
+            "simulation_time": decision.simulation_time,
             "project_id": snapshot.project_id,
             "activation_generation": snapshot.activation_generation,
             "producer_id": snapshot.producer_id,
