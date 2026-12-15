@@ -205,9 +205,9 @@ class StudyCaseController:
         protection_upstream_binding_id: str = "",
         protection_breaker_clearing_time_text: str = "",
         protection_required_cti_text: str = "",
+        protection_scenario_rows: Iterable[tuple[str, str, str, str, str]] = (),
         protection_fault_scenarios: Iterable[ProtectionFaultScenario] = (),
         protection_coordination_pairs: Iterable[ProtectionCoordinationPairConfiguration] = (),
-        protection_scenario_rows: Iterable[tuple[str, str, str, str, str]] = (),
     ) -> object | None:
         """Validate typed configuration and register it through Application."""
         try:
