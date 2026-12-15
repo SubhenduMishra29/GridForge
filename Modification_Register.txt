@@ -20204,8 +20204,10 @@ Target: Engineering Workbench PR #1696
   typed fault-scenario and coordination-pair contracts, and the existing
   StudyService registration/execution boundary.
 - Studies panel supports repeatable fault scenarios and coordination pairs.
-  Protection function and CT binding choices come from existing Application
-  read models; pair references are validated against the captured project
+  Optional maximum downstream breaker clearing time is preserved in the typed
+  coordination contract and authoring row. Protection function and CT binding
+  choices come from existing Application read models; pair references are
+  validated against the captured project
   configuration.
 - StudyProjection routes Protection StudyResultReadModel values to a dedicated
   scenario-grouped result presentation. Protection decisions remain
