@@ -19540,3 +19540,37 @@ Remaining:
 - Static source inspection and fetch-back only; no tests, imports, CI,
   runtime or GUI checks were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Transient Stability Scenario Authoring
+Date: 2026-12-15
+Target: SubhenduMishra29/GridForge PR #1696
+Working branch: feature/transient-study-scenario-authoring-1696
+
+- Added a JSON event-scenario editor to the existing Study Cases panel for
+  Transient Stability cases.
+- Controller parses and validates the scenario as typed, detached metadata
+  on TransientStabilityStudyConfiguration, which is the existing Application
+  configuration contract consumed by bootstrap.configure_transient_events().
+- Supports breaker_open, breaker_close, equipment_state, fault_apply and
+  fault_clear event intents, including event identity, finite in-range time,
+  integer priority and event-specific required fields.
+- Validates unique event IDs, known fault Bus identity, explicit boolean
+  equipment-state intent, switch affected-equipment identities, and
+  non-negative finite resistive fault impedance.
+- Existing Application event scheduler remains authoritative for switch and
+  equipment target validation, event ordering, fault lifecycle and execution.
+- Added transient end-time/time-step validation; dt must be positive and no
+  greater than end time.
+- No solver, event manager, persistence, or result authority was duplicated.
+
+Remaining:
+- The JSON editor is a structured authoring surface, not a visual timeline.
+- Breaker/equipment target validation remains at the existing Application
+  execution boundary; add read-model-backed preflight where available.
+- Thermal environment and advanced event evidence are not yet configurable
+  from this panel.
+- Static source inspection and fetch-back only; no tests, imports, CI,
+  runtime or GUI checks were run.
+======================================================================
