@@ -19882,3 +19882,30 @@ Verification:
 - No tests, imports, CI/workflows, application startup, Qt runtime or GUI
   acceptance checks were run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Power Flow Explicit MVA Rating and Loading Publication
+Date: 2026-12-15
+Target: SubhenduMishra29/GridForge PR #1696
+
+- PreparedBranch now retains an explicit positive branch MVA rating; Cable
+  uses its declared rated_apparent_power_mva only when positive, while Line
+  uses its declared Branch rate_mva. PreparedTransformer retains the declared
+  transformer nameplate rated_mva. No rating is synthesized from conductor
+  cross-section or phase/neutral conductor inventory.
+- Immutable branch and transformer engineering result records now carry the
+  rating, maximum terminal apparent power and loading percentage when the
+  equipment is in service and a declared MVA rating is available.
+- Loading is based on the larger terminal apparent-power magnitude, so the
+  reported utilization is conservative across both ends of the branch.
+- StudyProjection displays the published loading and its MVA rating provenance.
+  Missing ratings and out-of-service elements remain explicitly unavailable.
+- Thermal temperature, emergency/short-time ratings, and thermal pass/fail
+  status are not inferred from a nameplate MVA rating.
+
+Verification:
+- Source updates and GitHub fetch-back verification only.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per current instruction.
+======================================================================
