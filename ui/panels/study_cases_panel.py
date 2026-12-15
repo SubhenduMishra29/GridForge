@@ -149,6 +149,18 @@ class StudyCasesPanelWidget(QWidget):
 
         self._result_heading = QLabel("Study Results", self)
         self._result_list = QListWidget(self)
+        self._result_detail_filter = QLineEdit(self)
+        self._result_detail_filter.setPlaceholderText("Filter result path, equipment ID or quantity…")
+        self._result_detail_filter.textChanged.connect(self._render_structured_result_details)
+        self._structured_result_rows: tuple[tuple[str, str, str], ...] = ()
+        self._result_detail_table = QTableWidget(self)
+        self._result_detail_table.setColumnCount(3)
+        self._result_detail_table.setHorizontalHeaderLabels(("Section", "Result / Equipment Path", "Value / Unit"))
+        self._result_detail_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self._result_detail_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self._result_detail_table.setSortingEnabled(True)
+        self._result_detail_table.setVisible(False)
+        self._result_detail_filter.setVisible(False)
         self._comparison_table = QTableWidget(self)
         self._comparison_table.setColumnCount(5)
         self._comparison_table.setHorizontalHeaderLabels(("Electrical Quantity", "Left", "Right", "Delta (R-L)", "Unit / Base"))
@@ -267,6 +279,8 @@ class StudyCasesPanelWidget(QWidget):
         layout.addWidget(self._cancel)
         layout.addWidget(self._result_heading)
         layout.addWidget(self._result_list)
+        layout.addWidget(self._result_detail_filter)
+        layout.addWidget(self._result_detail_table)
         layout.addWidget(self._export_button)
         layout.addWidget(self._comparison_table)
         layout.addWidget(self._contingency_filter)
@@ -966,6 +980,39 @@ class StudyCasesPanelWidget(QWidget):
         self._render_contingency_aggregate()
         self._render_contingency_scenario_ranking()
 
+    def set_structured_result_details(self, title: str, lines: Iterable[str]) -> None:
+        """Render bounded Application result lines as searchable engineering rows."""
+        self.set_result_details(title, ())
+        rows: list[tuple[str, str, str]] = []
+        for line in lines:
+            text = str(line)
+            path, separator, value = text.partition(": ")
+            if not separator:
+                path, value = "detail", text
+            normalized_path = path.strip() or "detail"
+            section = normalized_path.split(".", 1)[0].split("[", 1)[0] or "result"
+            rows.append((section, normalized_path, value))
+        self._structured_result_rows = tuple(rows)
+        self._result_list.setVisible(False)
+        self._result_detail_filter.setText("")
+        self._result_detail_filter.setVisible(True)
+        self._render_structured_result_details()
+
+    def _render_structured_result_details(self, *_args: object) -> None:
+        query = self._result_detail_filter.text().strip().casefold()
+        rows = tuple(
+            row for row in self._structured_result_rows
+            if not query or any(query in value.casefold() for value in row)
+        )
+        self._result_detail_table.setSortingEnabled(False)
+        self._result_detail_table.setRowCount(len(rows))
+        for row_index, values in enumerate(rows):
+            for column, value in enumerate(values):
+                self._result_detail_table.setItem(row_index, column, QTableWidgetItem(value))
+        self._result_detail_table.setSortingEnabled(True)
+        self._result_detail_table.setVisible(bool(self._structured_result_rows))
+        self._result_detail_table.resizeColumnsToContents()
+
     def set_result_details(self, title: str, lines: Iterable[str]) -> None:
         self._contingency_result_value = None
         self._contingency_aggregate_table.setRowCount(0)
@@ -988,6 +1035,11 @@ class StudyCasesPanelWidget(QWidget):
         self._transient_result_view.clear_result()
         self._result_heading.setText(str(title))
         self._result_list.clear()
+        self._structured_result_rows = ()
+        self._result_detail_filter.setVisible(False)
+        self._result_detail_table.setRowCount(0)
+        self._result_detail_table.setVisible(False)
+        self._result_list.setVisible(True)
         values = tuple(str(line) for line in lines)
         self._result_list.addItems(values if values else ("No numerical result payload is available.",))
 
