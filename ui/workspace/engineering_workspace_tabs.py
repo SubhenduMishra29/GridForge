@@ -1217,6 +1217,8 @@ class ReportsWorkspaceView(QWidget):
             self._results_list.setFocus()
             return False
         self._show_selected_result(row)
+        if study_type == "transient_stability":
+            self.plot_selected_result()
         self._results_list.setFocus()
         return True
 
