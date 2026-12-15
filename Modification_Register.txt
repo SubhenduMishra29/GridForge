@@ -19969,3 +19969,18 @@ Corrections:
 - Protection Inspector UI projection reconciliation follows as a separate change.
 
 Verification boundary: source fetch-back only; no tests, imports, CI, startup or GUI checks run per current instruction.
+
+
+GridForge V2 — Results Workbench structured result inspector
+Date: 2026-12-15
+Branch: feat/results-structured-inspector-1696
+
+Implementation:
+- Added a searchable structured Results table with Section, Result / Equipment Path, and Value / Unit columns.
+- Live and archived non-transient study results are projected into the structured inspector from the existing Application-published result lines; no solver rerun or new result authority is introduced.
+- Existing bounded result formatting is retained, including array metadata/preview limits and study-specific Power Flow, Short-Circuit and Protection detail formatting.
+- Provenance and metadata remain inspectable alongside numerical values; archive records remain historical and separate from live SLD overlays.
+- Contingency case tables, transient presentation, and archive comparison views clear the structured inspector state when selected, preventing stale mixed-mode details.
+- Added local search across result paths, equipment identities and values.
+
+Verification boundary: fetched changed files back from GitHub and checked integration anchors. No tests, imports, CI, application startup or GUI acceptance were run per current instruction.
