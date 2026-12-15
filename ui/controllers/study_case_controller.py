@@ -272,25 +272,6 @@ class StudyCaseController:
                 )
                 fault_scenarios = tuple(protection_fault_scenarios)
                 coordination_pairs = tuple(protection_coordination_pairs)
-                build_configuration = getattr(
-                    self._application,
-                    "build_protection_study_configuration",
-                    None,
-                )
-                if not callable(build_configuration):
-                    raise RuntimeError(
-                        "Application Protection Study configuration snapshot service is unavailable."
-                    )
-                configuration = build_configuration(
-                    evaluation_time=evaluation_time,
-                    timestep=timestep,
-                    fault_scenarios=tuple(fault_scenarios),
-                    coordination_pairs=tuple(coordination_pairs),
-                )
-                if not isinstance(configuration, ProtectionStudyConfiguration):
-                    raise TypeError(
-                        "Application returned an invalid ProtectionStudyConfiguration."
-                    )
                 scenario_rows = tuple(protection_scenario_rows)
                 if scenario_rows and protection_scenario_id_text.strip():
                     raise ValueError("Add the current fault scenario to the scenario list before creating the Study Case.")
@@ -390,6 +371,25 @@ class StudyCaseController:
                     raise ValueError("Protection fault scenario IDs must be unique.")
                 if fault_scenarios and any(item.configuration.fault_bus_id not in bus_set for item in fault_scenarios):
                     raise ValueError("Every Protection fault scenario must reference a Bus in the active network.")
+                build_configuration = getattr(
+                    self._application,
+                    "build_protection_study_configuration",
+                    None,
+                )
+                if not callable(build_configuration):
+                    raise RuntimeError(
+                        "Application Protection Study configuration snapshot service is unavailable."
+                    )
+                configuration = build_configuration(
+                    evaluation_time=evaluation_time,
+                    timestep=timestep,
+                    fault_scenarios=tuple(fault_scenarios),
+                    coordination_pairs=tuple(coordination_pairs),
+                )
+                if not isinstance(configuration, ProtectionStudyConfiguration):
+                    raise TypeError(
+                        "Application returned an invalid ProtectionStudyConfiguration."
+                    )
                 protection_data = configuration.protection_configuration
                 configured_functions = {
                     str(item.get("element_id", "")).strip()
