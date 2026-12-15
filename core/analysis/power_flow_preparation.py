@@ -382,8 +382,6 @@ class PowerFlowPreparation:
     def _prepare_branches(self, voltage_bases: Mapping[str, float]) -> tuple[PreparedBranch, ...]:
         prepared: list[PreparedBranch] = []
         for branch in getattr(self.network, "lines", ()):
-            if not getattr(branch, "in_service", True):
-                continue
             if self._branch_outside_active_topology(branch):
                 continue
             if not isinstance(branch, Line):
@@ -392,11 +390,9 @@ class PowerFlowPreparation:
             kv = self._common_branch_voltage(from_bus, to_bus, voltage_bases, branch)
             z_pu = self._per_unit.to_pu_impedance(branch.series_impedance, kv)
             b_pu = self._per_unit.to_pu_admittance(complex(0.0, branch.shunt_susceptance_siemens), kv).imag
-            prepared.append(PreparedBranch(str(branch.id), str(from_bus.id), str(to_bus.id), z_pu.real, z_pu.imag, b_pu, True, getattr(branch, 'conductor_system', None), getattr(branch, 'rate_mva', None)))
+            prepared.append(PreparedBranch(str(branch.id), str(from_bus.id), str(to_bus.id), z_pu.real, z_pu.imag, b_pu, bool(getattr(branch, "in_service", True)), getattr(branch, 'conductor_system', None), getattr(branch, 'rate_mva', None)))
 
         for cable in getattr(self.network, "cables", ()):
-            if not getattr(cable, "in_service", True):
-                continue
             if self._branch_outside_active_topology(cable):
                 continue
             if not isinstance(cable, Cable):
@@ -405,14 +401,12 @@ class PowerFlowPreparation:
             kv = self._common_branch_voltage(from_bus, to_bus, voltage_bases, cable)
             z_pu = self._per_unit.to_pu_impedance(complex(cable.resistance_ohm, cable.reactance_ohm), kv)
             b_pu = self._per_unit.to_pu_admittance(complex(0.0, cable.shunt_susceptance_siemens), kv).imag
-            prepared.append(PreparedBranch(str(cable.id), str(from_bus.id), str(to_bus.id), z_pu.real, z_pu.imag, b_pu, True, getattr(cable, 'conductor_system', None), (float(cable.rated_apparent_power_mva) if float(cable.rated_apparent_power_mva) > 0.0 else None)))
+            prepared.append(PreparedBranch(str(cable.id), str(from_bus.id), str(to_bus.id), z_pu.real, z_pu.imag, b_pu, bool(getattr(cable, "in_service", True)), getattr(cable, 'conductor_system', None), (float(cable.rated_apparent_power_mva) if float(cable.rated_apparent_power_mva) > 0.0 else None)))
         return tuple(prepared)
 
     def _prepare_transformers(self, voltage_bases: Mapping[str, float]) -> tuple[PreparedTransformer, ...]:
         prepared: list[PreparedTransformer] = []
         for transformer in getattr(self.network, "transformers", ()):
-            if not getattr(transformer, "in_service", True):
-                continue
             if self._branch_outside_active_topology(transformer):
                 continue
             if not isinstance(transformer, Transformer):
@@ -467,7 +461,7 @@ class PowerFlowPreparation:
                     b_pu,
                     transformer.tap,
                     transformer.shift,
-                    True,
+                    bool(getattr(transformer, "in_service", True)),
                     TransformerModelApplicabilityManifest.from_transformer(
                         transformer,
                         from_bus_id=str(from_bus.id),
