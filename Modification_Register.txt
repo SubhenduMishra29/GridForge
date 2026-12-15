@@ -20292,3 +20292,54 @@ Branch: reconcile/solver-provenance-service-exports-1696
 Verification boundary: source update and GitHub fetch-back only. No tests,
 imports, CI/workflows, application startup, runtime or GUI checks were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Studies and Results Workbench contextual composition
+Date: 2026-12-15
+Branch: studies/results-workbench-completion
+Base: ui-rebuild/engineering-workbench-foundation
+Scope: follow-on implementation for Issue #1711.
+
+Implementation:
+- Split the Study Cases Explorer from authoring and lifecycle commands.
+  The Explorer now presents case name, study type, lifecycle state and
+  revision freshness while preserving UUID-based selection and refresh.
+- Moved the existing typed Study Case creation form into the Study Inspector
+  as a dedicated New Case tab. The form shows only fields for the selected
+  study type; immutable existing StudyCaseDefinition records remain read-only.
+- Moved the existing Run, Run Draft and Cancel controls into the Inspector
+  command area while retaining the StudyCaseController/Application handlers.
+  Run actions are disabled when no valid case is selected or an execution is
+  already active; Run Draft remains limited to Power Flow and Short-Circuit.
+- Retained the old StudyCasesPanel result widgets as hidden compatibility
+  surfaces so existing projection callbacks and transient read-model access
+  remain available. ReportsWorkspaceView remains the canonical Results,
+  Transient Runs and Execution Archive canvas.
+- Added selected published-result and selected live/archive execution export
+  actions to Reports. JSON/CSV serialization remains in the existing
+  Application StudyResultExportService.
+- Registered concrete Study ToolShelf routes for Run Study, Inspect Result,
+  Compare Archived Results, Plot Result, Filter Results and Export. No
+  Navigate tool is advertised because no Study viewport navigation contract
+  is currently connected.
+- Preserved StudyCaseController lifecycle bindings, StudyProjection identity
+  and selection refresh. No Core or solver algorithms were changed.
+
+Madhuri reconciliation:
+- Reviewed Madhuri branch
+  feature/1711-study-authoring-next-20261215.
+- Its StudyCasesPanel and StudyProjection method surfaces are subsets of the
+  current authoritative #1696 branch; no unique Study authoring or projection
+  method was identified for selective transplant.
+- The Madhuri branch remains divergent (67 ahead / 6 behind its fork main)
+  and was not merged wholesale. Its current changes are superseded by the
+  newer root #1696 Study/Results foundation plus this focused follow-on.
+
+Verification:
+- Source edits and GitHub fetch-back only.
+- No tests, imports, application startup, Qt runtime, GUI acceptance or CI
+  were run, per current instruction.
+- Interactive Study Case authoring, run/cancel, result selection, export,
+  archive comparison, plotting and project save/reopen acceptance remain
+  pending.
