@@ -20302,6 +20302,9 @@ Branch: contribute/control-cycle-workbench-1696-20261215
 - Exposed the existing Application.execute_control_cycle() boundary through
   the Control toolbar's Execute Cycle action. No direct Core mutation or
   alternate Control runtime was introduced.
+- Added an explicit finite, non-negative simulation-time input and pass it to
+  Application.execute_control_cycle(), satisfying the existing explicit-time
+  requirement for signal-mapped Control cycles.
 - Added a read-only Control execution report for executed, failed, invalid
   and blocked decisions, plus evaluation/execution diagnostics and attributed
   failure details.
