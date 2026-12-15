@@ -19857,3 +19857,28 @@ Verification:
 - No tests, imports, CI/workflows, application startup, Qt runtime or GUI
   acceptance checks were run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Power Flow Out-of-Service Branch Result Completeness
+Date: 2026-12-15
+Target: SubhenduMishra29/GridForge PR #1696
+
+- Corrected the Analysis result conversion to request explicit out-of-service
+  records from both LineFlowCalculator and TransformerFlowCalculator.
+- Every prepared line/cable and transformer now retains a result row, including
+  switched-out/out-of-service equipment. Such rows carry zero terminal flow
+  and in_service=False from the canonical calculator result.
+- StudyProjection now labels each line/cable and transformer result row as
+  IN SERVICE or OUT OF SERVICE rather than silently omitting non-operating
+  equipment.
+- Confirmed the Application bootstrap run_power_flow path prepares one
+  detached snapshot, creates PowerFlowAnalysis.from_prepared(prepared), solves,
+  and publishes analysis.to_engineering_result() as the StudyResult value.
+  No alternate Application result path was introduced.
+
+Verification:
+- Source inspection and GitHub fetch-back only.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per current instruction.
+======================================================================
