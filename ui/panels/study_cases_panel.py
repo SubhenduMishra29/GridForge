@@ -1307,6 +1307,59 @@ class StudyCasesPanelWidget(QWidget):
         values = tuple(str(line) for line in lines)
         self._result_list.addItems(values if values else ("No numerical result payload is available.",))
 
+    def set_protection_study_result(self, selected_result: object) -> None:
+        """Render the canonical Application Protection Study result without recalculation."""
+        value = getattr(selected_result, "value", None)
+        if value is None:
+            self.set_result_details(
+                "Protection Study Result",
+                (f"Status: {getattr(selected_result, 'status', 'unknown')}",
+                 str(getattr(selected_result, "message", "") or "No published Protection result is available.")),
+            )
+            return
+        scenarios = tuple(getattr(value, "fault_scenarios", ()) or ())
+        lines = [
+            f"Study: {getattr(selected_result, 'study_id', 'unknown')}",
+            f"Project: {getattr(selected_result, 'project_id', 'unknown')}",
+            f"Overall status: {getattr(value, 'status', getattr(selected_result, 'status', 'unknown'))}",
+            f"Fault scenarios: {len(scenarios)}",
+        ]
+        for index, scenario in enumerate(scenarios, start=1):
+            configuration = getattr(scenario, "configuration", None)
+            short_circuit = getattr(scenario, "short_circuit_result", None)
+            execution = getattr(scenario, "execution", None)
+            fault_type = getattr(configuration, "fault_type", "unknown")
+            fault_type = getattr(fault_type, "value", fault_type)
+            lines.extend((
+                "",
+                f"SCENARIO {index}: {getattr(scenario, 'scenario_id', 'unknown')}",
+                f"Fault: {fault_type} at Bus {getattr(configuration, 'fault_bus_id', 'unknown')}",
+                f"Impedance: {getattr(configuration, 'fault_impedance', None)!s} Ω",
+                f"Short-circuit status: {getattr(getattr(short_circuit, 'status', 'unknown'), 'value', getattr(short_circuit, 'status', 'unknown'))}",
+                f"Measurement complete: {bool(getattr(scenario, 'measurement_contributions_complete', False))}",
+                f"Relay evaluation complete: {bool(getattr(scenario, 'relay_evaluation_completed', False))}",
+            ))
+            decisions = tuple(getattr(execution, "decisions", ()) or ())
+            lines.append(f"Relay decisions: {len(decisions)}")
+            for decision in decisions:
+                lines.append(
+                    f"  {getattr(decision, 'element_id', 'unknown')} / Relay "
+                    f"{getattr(decision, 'relay_id', 'unknown')}: "
+                    f"{getattr(decision, 'operation', getattr(decision, 'status', 'recorded'))}; "
+                    f"actionable={bool(getattr(decision, 'actionable', False))}"
+                )
+            coordination = getattr(scenario, "coordination_report", None)
+            for grade in tuple(getattr(coordination, "grades", ()) or ()):
+                lines.append(
+                    f"  Coordination {getattr(grade, 'downstream_function_id', 'unknown')} → "
+                    f"{getattr(grade, 'upstream_function_id', 'unknown')}: "
+                    f"{getattr(grade, 'status', 'unknown')}; available CTI="
+                    f"{getattr(grade, 'available_cti_s', None)!s} s; required CTI="
+                    f"{getattr(grade, 'required_cti_s', None)!s} s"
+                )
+            lines.extend(f"  Diagnostic: {item}" for item in tuple(getattr(scenario, "diagnostics", ()) or ()))
+        self.set_result_details("Protection Study — Scenario Results", lines)
+
     def select_case(self, study_id: UUID) -> None:
         index = next((i for i, row in enumerate(self._case_rows)
                       if getattr(row, "study_id", None) == study_id), -1)
