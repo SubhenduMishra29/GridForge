@@ -643,6 +643,10 @@ class ReportsWorkspaceView(QWidget):
         if result is None:
             self._transient_result_view.clear_result()
             self._result_details.addItem("The selected Study Result is no longer available.")
+            if self._study_cases_panel is not None:
+                self._study_cases_panel.set_result_details(
+                    "Study Results", ("The selected published result is no longer available.",)
+                )
             return
         try:
             lines = self._study_result_detail_lines(result)
@@ -1300,6 +1304,7 @@ class ReportsWorkspaceView(QWidget):
             self._archive_details.addItem("The selected archived execution is no longer available.")
             return
         archive_projection_selected = False
+        self._transient_result_view.clear_result()
         if callable(self._archive_selection_handler):
             archive_projection_selected = bool(
                 self._archive_selection_handler(getattr(record, "record_id", selected[0]))
