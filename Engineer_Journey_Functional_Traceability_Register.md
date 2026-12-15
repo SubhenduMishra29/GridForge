@@ -1262,3 +1262,18 @@ After `ReconnectDraftConnectionCommand` reports success, SelectTool now reads th
   projection exposes that evidence; it does not authorize dispatch.
 - Remaining: targeted verification, GUI acceptance and integration review of
   dependency fingerprint coverage across all Protection input families.
+
+
+### Non-operating Protection Study evaluation boundary — 2026-12-15
+
+- ProtectionStudyHandler now calls the dedicated Application non-operating
+  measurement-snapshot evaluator and supplies the trusted channel clock domain.
+- The evaluator reuses canonical input validation and project/runtime/
+  measurement/topology provenance fences while skipping action resolution,
+  Control dispatch, command execution, live-cycle audit claims and live-cycle
+  event publication.
+- Per-element Study outcomes use STUDY_EVALUATED_NO_DISPATCH, preserving the
+  distinction between an engineering trip decision and an operational trip.
+- Live Protection evaluation retains its original dispatch-enabled default.
+- Remaining: Study Case authoring UI, targeted regression coverage and GUI
+  acceptance.
