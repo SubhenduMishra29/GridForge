@@ -1252,3 +1252,11 @@ After `ReconnectDraftConnectionCommand` reports success, SelectTool now reads th
 - Study Cases Explorer selection drives the Inspector; the Motor Dynamics dashboard remains visible only for Transient Stability.
 - No duplicate Study Case lifecycle or mutable UI-owned configuration was introduced.
 - Verification: source edit and fetch-back only. No tests, imports, CI, runtime or GUI checks were run.
+
+
+### Structured Study Inspector Read-Model Presentation — 2026-12-15
+
+- Selected StudyCaseRow details are displayed as bounded key/value sections: Study Configuration, Source Revision / Provenance, and Execution & Solver Diagnostics.
+- Published execution/solver/result fields are prioritized; unknown fields remain visible and overflow is indicated.
+- The Inspector remains read-only and does not recompute or infer engineering results.
+- Verification: source edit and fetch-back only. No tests, imports, CI, runtime or GUI checks were run.
