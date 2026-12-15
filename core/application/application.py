@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import replace
+import json
 from threading import RLock
 from types import MappingProxyType
 from typing import Any, Mapping
@@ -4218,6 +4219,83 @@ class Application:
         return self._study_read_service.export_study_comparison(
             left_record_id, right_record_id, project_id=context.project_id,
         )
+
+    def export_contingency_study_result(self, study_id: UUID) -> str:
+        """Export one active-generation contingency result with execution provenance."""
+        context = self.project_lifecycle.context
+        if context is None or not self.project_lifecycle.has_project or self.project_lifecycle.state != "ACTIVE":
+            raise RuntimeError("An active project is required to export Study Results.")
+        if not isinstance(study_id, UUID):
+            raise TypeError("Study Case identity must be a UUID.")
+        result = self._study_read_service.result(
+            study_id, project_id=context.project_id,
+            activation_generation=self.project_lifecycle.activation_generation,
+            current_revision=self.revision,
+        )
+        if result is None:
+            raise KeyError(f"Contingency Study Result '{study_id}' is unavailable in the active project generation.")
+        if str(result.study_type).strip().lower() != "contingency":
+            raise ValueError("Single-result export currently supports Contingency studies only.")
+        value = result.value
+        cases = tuple(getattr(value, "cases", ()) or ())
+        payload = {
+            "schema": "gridforge.contingency-study-result",
+            "schema_version": 1,
+            "execution": {
+                "study_id": str(result.study_id),
+                "project_id": result.project_id,
+                "activation_generation": result.activation_generation,
+                "study_type": result.study_type,
+                "status": result.status,
+                "current": bool(result.current),
+                "source_revision": str(result.source_revision),
+                "message": result.message,
+                "draft_document_id": result.draft_document_id,
+                "draft_snapshot_id": result.draft_snapshot_id,
+                "draft_revision": result.draft_revision,
+            },
+            "summary": {
+                "success": bool(getattr(value, "success", False)),
+                "converged": bool(getattr(value, "converged", False)),
+                "case_count": len(cases),
+                "failed_case_count": sum(not bool(getattr(case, "success", False)) for case in cases),
+                "critical_cases": list(getattr(value, "critical_cases", ()) or ()),
+            },
+            "cases": [
+                {
+                    "case_id": str(getattr(case, "case_id", "")),
+                    "outages": [str(item) for item in (getattr(case, "outages", ()) or ())],
+                    "success": bool(getattr(case, "success", False)),
+                    "converged": bool(getattr(case, "converged", False)),
+                    "error": getattr(case, "error", None),
+                    "violations": [
+                        {
+                            "category": str(getattr(item, "category", "")),
+                            "element_id": str(getattr(item, "element_id", "")),
+                            "value": getattr(item, "value", None),
+                            "limit": getattr(item, "limit", None),
+                            "severity": getattr(item, "severity", None),
+                        }
+                        for item in (getattr(case, "violations", ()) or ())
+                    ],
+                }
+                for case in cases
+            ],
+            "critical_violations": [
+                {
+                    "category": str(getattr(item, "category", "")),
+                    "element_id": str(getattr(item, "element_id", "")),
+                    "value": getattr(item, "value", None),
+                    "limit": getattr(item, "limit", None),
+                    "severity": getattr(item, "severity", None),
+                }
+                for item in (getattr(value, "critical_violations", ()) or ())
+            ],
+        }
+        try:
+            return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Contingency Study Result is not canonical JSON: {exc}") from exc
 
     def export_study_comparison(
         self, left_source: str, left_id: UUID, right_source: str, right_id: UUID,
