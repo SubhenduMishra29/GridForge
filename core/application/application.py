@@ -1525,6 +1525,57 @@ class Application:
             ))
             return result
 
+    def evaluate_protection_study_snapshot(
+        self,
+        evaluation_time: float,
+        *,
+        evaluation_time_domain: str,
+        evaluation_metadata: Mapping[str, Any] | None = None,
+        evaluation_timestep: float | None = None,
+        event_id: str | None = None,
+        event_type: str | None = None,
+        supervision: Mapping[str, Any] | None = None,
+        network_state: TopologySnapshot | None = None,
+    ) -> ProtectionExecutionResult:
+        """Evaluate a live measurement snapshot for a non-operating Protection Study.
+
+        This uses the canonical Application validation and Core Protection runtime,
+        but deliberately skips the ProtectionExecutionService and all trip dispatch.
+        It does not create a live-cycle audit claim or publish a live cycle event.
+        """
+        with self._execution_lock:
+            trusted_clock_domain = self.measurement_channel_service.clock_domain
+            if (
+                not isinstance(trusted_clock_domain, str)
+                or not trusted_clock_domain.strip()
+            ):
+                raise RuntimeError(
+                    "Protection Study requires a configured trusted MeasurementChannel clock domain."
+                )
+            if (
+                not isinstance(evaluation_time_domain, str)
+                or not evaluation_time_domain.strip()
+                or evaluation_time_domain != evaluation_time_domain.strip()
+            ):
+                raise ValueError("evaluation_time_domain must be a canonical non-empty string.")
+            if evaluation_time_domain != trusted_clock_domain:
+                raise ValueError(
+                    "Protection Study evaluation_time_domain does not match the trusted MeasurementChannel clock domain."
+                )
+            return self._evaluate_protection_cycle_unlocked(
+                evaluation_time,
+                evaluation_time_domain=evaluation_time_domain,
+                evaluation_metadata=evaluation_metadata,
+                evaluation_timestep=evaluation_timestep,
+                event_id=event_id,
+                event_type=event_type,
+                supervision=supervision,
+                network_state=network_state,
+                audit_cycle_id=None,
+                audit_error_sink=None,
+                dispatch_enabled=False,
+            )
+
     def read_protection_execution_audit(
         self,
         *,
@@ -1739,6 +1790,7 @@ class Application:
         network_state: TopologySnapshot | None = None,
         audit_cycle_id: str | None = None,
         audit_error_sink: list[str] | None = None,
+        dispatch_enabled: bool = True,
     ) -> ProtectionExecutionResult:
         """Evaluate the active project's protection system at an explicit time.
 
@@ -2795,15 +2847,25 @@ class Application:
                     f"command {command.command_id}: {type(exc).__name__}: {exc}"
                 )
 
-        execution = ProtectionExecutionService(
-            self.control_execution.dispatcher,
-            action_resolver=validate_persisted_protection_action,
-            pre_dispatch_guard=ensure_current_protection_dispatch_provenance,
-            decision_guard=ensure_current_protection_decision_dependency,
-            state_observer=observe_protection_command_state,
-            dispatch_observer=persist_protection_dispatch_intent,
-        )
-        execution_result = execution.execute(decisions)
+        if dispatch_enabled:
+            execution = ProtectionExecutionService(
+                self.control_execution.dispatcher,
+                action_resolver=validate_persisted_protection_action,
+                pre_dispatch_guard=ensure_current_protection_dispatch_provenance,
+                decision_guard=ensure_current_protection_decision_dependency,
+                state_observer=observe_protection_command_state,
+                dispatch_observer=persist_protection_dispatch_intent,
+            )
+            execution_result = execution.execute(decisions)
+        else:
+            # A Study reports the engineering decision but never resolves or
+            # dispatches an operational action. Recheck all captured provenance
+            # before accepting the detached, non-operating result.
+            ensure_current_protection_dispatch_provenance()
+            execution_result = ProtectionExecutionResult(
+                decisions=decisions,
+                diagnostics=tuple(diagnostics),
+            )
         decisions_by_element = {str(decision.element_id): decision for decision in decisions}
         action_outcomes_by_element = {
             str(outcome.protection_decision.element_id): outcome
@@ -2817,7 +2879,18 @@ class Application:
             decision = decisions_by_element.get(element_id)
             action_outcome = action_outcomes_by_element.get(element_id)
             element_diagnostics: tuple[str, ...] = ()
-            if decision is None:
+            if not dispatch_enabled:
+                status = ProtectionElementCycleStatus.STUDY_EVALUATED_NO_DISPATCH
+                descriptor = captured_dependency_registry.descriptors.get(element_id)
+                if descriptor is not None and not descriptor.complete:
+                    element_diagnostics = tuple(descriptor.diagnostics) or (
+                        "Protection dependency descriptor is incomplete.",
+                    )
+                if decision is None and not element_diagnostics:
+                    element_diagnostics = (
+                        "No ProtectionDecision was produced for this configured element.",
+                    )
+            elif decision is None:
                 status = ProtectionElementCycleStatus.EVALUATED_NO_OPERATION
             elif not decision.actionable:
                 status = ProtectionElementCycleStatus.EVALUATED_NO_OPERATION
@@ -2855,7 +2928,11 @@ class Application:
                 evaluation_time=float(evaluation_time),
                 timestamp_domain=str(evaluation_time_domain),
                 failure_category=(
-                    "application_command" if status is ProtectionElementCycleStatus.APPLICATION_COMMAND_FAILED
+                    "cycle_integrity" if (
+                        not dispatch_enabled
+                        and bool(element_diagnostics)
+                    )
+                    else "application_command" if status is ProtectionElementCycleStatus.APPLICATION_COMMAND_FAILED
                     else "dispatch" if status in {ProtectionElementCycleStatus.DISPATCH_BLOCKED, ProtectionElementCycleStatus.DISPATCH_FAILED}
                     else "none"
                 ),
