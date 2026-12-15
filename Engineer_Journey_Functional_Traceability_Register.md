@@ -1244,3 +1244,4 @@ After `ReconnectDraftConnectionCommand` reports success, SelectTool now reads th
 - Remaining: richer case-table interactions, plotting, and archive inspection.
 - Verification: source edit and fetch-back only. No tests, imports, CI,
   runtime or GUI checks were run.
+\n\n### Contextual Study Inspector Integration — 2026-12-15\n\n- Study workspace Inspector now presents the selected immutable Application StudyCaseRow: identity/type, lifecycle, revision freshness, configuration, source revision and execution/solver diagnostics.\n- Study Cases Explorer selection drives the Inspector; the Motor Dynamics dashboard remains visible only for Transient Stability.\n- No duplicate Study Case lifecycle or mutable UI-owned configuration was introduced.\n- Verification: source edit and fetch-back only. No tests, imports, CI, runtime or GUI checks were run.\n
