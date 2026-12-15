@@ -19540,3 +19540,32 @@ Remaining:
 - Static source inspection and fetch-back only; no tests, imports, CI,
   runtime or GUI checks were run.
 ======================================================================
+
+======================================================================
+GridForge V2 — Short-Circuit Sequence-Aware Study Authoring
+Date: 2026-12-15
+Target: SubhenduMishra29/GridForge PR #1696
+Working branch: feature/short-circuit-sequence-authoring-1696
+
+- Added fault-type-specific sequence-network guidance to Study Cases:
+  3PH requires Z1; LL requires Z1/Z2; LG and LLG require Z1/Z2/Z0.
+- Guidance explains that sequence impedances are prepared from canonical
+  in-service Core equipment and transformer grounding/winding configuration.
+  The UI does not create a parallel sequence-network authority.
+- Corrected fault impedance entry semantics: resistance must be non-negative;
+  reactance is signed, allowing capacitive negative reactance as well as
+  inductive positive reactance.
+- Controller rejects negative resistance while retaining finite signed
+  reactance in the existing complex fault-impedance contract.
+- No changes to sequence solver, transformer zero-sequence model, phase-domain
+  solver, or numerical preparation.
+
+Remaining:
+- Read-model-backed sequence-data coverage diagnostics per active equipment.
+- Phase-domain fault endpoint authoring requires a canonical conductor-node
+  selection/read-model contract; no node identities are fabricated here.
+- Explicit phase-domain source/fault composition and richer diagnostics remain
+  future work under existing typed Core contracts.
+- Static source inspection and fetch-back only; no tests, imports, CI,
+  runtime or GUI checks were run.
+======================================================================
