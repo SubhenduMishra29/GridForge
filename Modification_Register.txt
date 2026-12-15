@@ -19671,3 +19671,30 @@ Verification:
 - No tests, imports, CI/workflows, application startup, Qt runtime or GUI
   acceptance checks were run, per current instruction.
 ======================================================================
+
+======================================================================
+GridForge V2 — Archived Contingency Result Inspector Integration
+Date: 2026-12-15
+Target: SubhenduMishra29/GridForge PR #1696
+Working branch: ui-rebuild/engineering-workbench-foundation
+
+- Routed archived Contingency Study Result records into the same read-only
+  case table and case detail inspector used for live results.
+- The inspector explicitly labels LIVE versus ARCHIVE and displays Study
+  Case ID, project, activation generation, source revision and execution
+  status. Archived runs additionally display archive record identity and
+  saved-at UTC timestamp.
+- Case-level outage, convergence, solver diagnostics and engineering
+  violation details are reused from the archived result payload; no
+  re-execution or recalculation occurs.
+- Archived contingency selection returns before the live SLD overlay path
+  and notifies the overlay projection with None, preserving historical
+  result isolation.
+- Live contingency results now pass their Application read model as
+  provenance to the same inspector.
+
+Verification:
+- Source updates and GitHub fetch-back verification only.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per current instruction.
+======================================================================
