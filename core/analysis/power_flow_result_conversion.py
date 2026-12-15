@@ -62,6 +62,11 @@ class EngineeringPowerFlowBranchResult:
     q_balance_mvar: float
     current_from_ka: float
     current_to_ka: float
+    s_from_mva: float | None = None
+    s_to_mva: float | None = None
+    rating_mva: float | None = None
+    loading_mva: float | None = None
+    loading_percent: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,6 +102,7 @@ class EngineeringPowerFlowTransformerResult:
     s_to_mva: float
     current_from_ka: float
     current_to_ka: float
+    rating_mva: float | None = None
     loading_mva: float | None = None
     loading_percent: float | None = None
 
@@ -234,6 +240,11 @@ class PowerFlowResultConverter:
                         q_balance_mvar=float(flow.q_balance) * result_base_mva,
                         current_from_ka=float(flow.current_from_magnitude) * from_current_base,
                         current_to_ka=float(flow.current_to_magnitude) * to_current_base,
+                        s_from_mva=math.hypot(float(flow.p_from), float(flow.q_from)) * result_base_mva,
+                        s_to_mva=math.hypot(float(flow.p_to), float(flow.q_to)) * result_base_mva,
+                        rating_mva=branch.rating_mva,
+                        loading_mva=(max(math.hypot(float(flow.p_from), float(flow.q_from)), math.hypot(float(flow.p_to), float(flow.q_to))) * result_base_mva if flow.in_service and branch.rating_mva is not None else None),
+                        loading_percent=(100.0 * max(math.hypot(float(flow.p_from), float(flow.q_from)), math.hypot(float(flow.p_to), float(flow.q_to))) * result_base_mva / branch.rating_mva if flow.in_service and branch.rating_mva is not None else None),
                     )
                 )
 
@@ -279,11 +290,9 @@ class PowerFlowResultConverter:
                         s_to_mva=float(flow.s_to_pu) * result_base_mva,
                         current_from_ka=float(flow.i_from_pu) * from_current_base,
                         current_to_ka=float(flow.i_to_pu) * to_current_base,
-                        # Rating-based loading remains unavailable until the
-                        # rating and continuous/short-time thermal contract is
-                        # included in the same prepared snapshot.
-                        loading_mva=None,
-                        loading_percent=None,
+                        rating_mva=transformer.rating_mva,
+                        loading_mva=(max(float(flow.s_from_pu), float(flow.s_to_pu)) * result_base_mva if flow.in_service and transformer.rating_mva is not None else None),
+                        loading_percent=(100.0 * max(float(flow.s_from_pu), float(flow.s_to_pu)) * result_base_mva / transformer.rating_mva if flow.in_service and transformer.rating_mva is not None else None),
                     )
                 )
 
