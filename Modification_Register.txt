@@ -20040,3 +20040,19 @@ Date: 2026-12-15
   archive provenance. No solver execution or numerical calculation is added.
 - Static source review and Git fetch-back only. No tests, CI, imports, runtime
   or GUI acceptance performed.
+
+======================================================================
+
+GridForge V2 — Transient Results signal identity and coverage
+Date: 2026-12-15
+- Add a selected-signal detail strip to the transient Results inspector.
+- Expose published quantity/unit, machine, Bus, equipment and component
+  identity, exact original source-index range, displayed/source sample count,
+  display policy, time window and observed value range.
+- Distinguish a missing signal payload from a recorded signal. Unrecorded
+  identity fields remain explicitly unavailable; no channels, samples,
+  interpolation or values are synthesized.
+- Reuse the immutable Application presentation read model and its provenance.
+  No solver execution or trajectory mutation is introduced.
+- Static source review and Git fetch-back only; no tests, CI, imports, runtime
+  or GUI acceptance performed.

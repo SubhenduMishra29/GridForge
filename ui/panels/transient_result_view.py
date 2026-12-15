@@ -83,11 +83,17 @@ class TransientResultViewWidget(QWidget):
         signal_row = QHBoxLayout()
         signal_row.addWidget(QLabel("Signal", self))
         signal_row.addWidget(self._signal_combo, 1)
+        self._signal_details = QLabel(
+            "Select a signal to inspect its engineering identity and sample coverage.",
+            self,
+        )
+        self._signal_details.setWordWrap(True)
 
         layout = QVBoxLayout(self)
         layout.addWidget(self._provenance)
         layout.addWidget(self._solver_provenance)
         layout.addLayout(signal_row)
+        layout.addWidget(self._signal_details)
         layout.addWidget(self._chart_view)
         layout.addLayout(self._playback_controls)
         layout.addWidget(QLabel("Event timeline (solver dispatch order)", self))
@@ -456,6 +462,9 @@ class TransientResultViewWidget(QWidget):
     def clear(self) -> None:
         self._model = None
         self._signal_combo.clear()
+        self._signal_details.setText(
+            "Select a signal to inspect its engineering identity and sample coverage."
+        )
         self._event_list.clear()
         self._event_details.clear()
         self._quality_list.clear()
@@ -571,10 +580,35 @@ class TransientResultViewWidget(QWidget):
         signal_id = self._signal_combo.currentData()
         signal = next((item for item in model.signals if item.signal_id == signal_id), None)
         chart = QChart()
-        if signal is None or model.sample_count == 0:
+        if signal is None or model.sample_count == 0 or not signal.values:
+            self._signal_details.setText(
+                "Signal data unavailable in this published result. No values or channels are inferred."
+            )
             chart.setTitle("No source samples are available for this signal.")
             self._chart_view.setChart(chart)
             return
+
+        def identity(value: str | None) -> str:
+            return value if value else "not recorded"
+
+        source_first = signal.source_indices[0]
+        source_last = signal.source_indices[-1]
+        displayed_count = len(signal.values)
+        source_count = model.source_sample_count
+        coverage = (
+            f"{displayed_count}/{source_count} source samples "
+            f"({displayed_count / source_count * 100:.2f}% displayed)"
+            if source_count else f"{displayed_count} displayed samples; source count unavailable"
+        )
+        self._signal_details.setText(
+            f"Availability: recorded | Quantity: {signal.quantity} | Unit: {signal.unit} | "
+            f"Machine: {identity(signal.machine_id)} | Bus: {identity(signal.bus_id)} | "
+            f"Equipment: {identity(signal.equipment_id)} | Component: {identity(signal.component)}\n"
+            f"Sample coverage: {coverage} | Display policy: {model.display_policy} | "
+            f"Original source indices: {source_first}–{source_last} | "
+            f"Time window: {model.time_s[0]:.9g}–{model.time_s[-1]:.9g} s | "
+            f"Value range: {min(signal.values):.9g} to {max(signal.values):.9g} {signal.unit}"
+        )
 
         line = QLineSeries()
         line.setName(signal.label)
