@@ -21023,11 +21023,16 @@ Correction:
   A matching invalid-record diagnostic is shown as FAILED with the
   corresponding validation reason. Unconfirmed scope/verification errors
   are never represented as success.
-- StudyProjection retains the latest Application-published verification
-  report and supplies it to the panel on record selection. The UI does not
-  read archive files or calculate checksums.
-- Deselecting the archive record clears the inspector. Existing numerical
-  result and transient-result presentation paths remain separate.
+- ReportsWorkspaceView retains the latest Application-published
+  verification report and renders record-specific checksum/schema status
+  beside the selected execution's provenance. It does not read archive
+  files or calculate checksums.
+- The archive integrity action distinguishes missing, empty, partial and
+  fully verified archives; a refresh invalidates the previous verification
+  report until verification is run again.
+- Selecting zero/multiple records clears record-specific inspection content.
+  Existing numerical result and transient-result presentation paths remain
+  separate.
 
 Verification:
 - Changed source files fetched back and inspected for the inspector,
@@ -21036,3 +21041,16 @@ Verification:
 - No tests, imports, application startup, Qt runtime, GUI acceptance or
   CI/workflows were run, per current instruction.
 ======================================================================
+
+
+Implementation ownership clarification:
+- The canonical Execution Archive tab in ReportsWorkspaceView is the
+  authoritative record-selection and integrity-inspection surface. A
+  temporary duplicate inspector was removed from StudyCasesPanel; the
+  StudyProjection remains the result-value projection boundary.
+- Madhuri repository review: latest observed commit on 2026-12-14 adds the
+  backlog reconciliation register only. The latest substantive code commits
+  observed were 2026-12-10 and are older SLD/instrumentation projection
+  corrections already represented in the historical upstream sync. No
+  current Madhuri open PRs were returned by the open-PR inventory; no new
+  Studies/Results source delta was identified for this cycle.
