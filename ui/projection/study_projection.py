@@ -165,6 +165,17 @@ def _protection_result_lines(value: Any) -> tuple[str, ...]:
     engineering_status = getattr(value, "status", None)
     if engineering_status is not None:
         lines.append(f"Protection evaluation status: {engineering_status}")
+    evaluation_scope = getattr(value, "evaluation_scope", None)
+    if evaluation_scope is not None:
+        lines.append(f"Protection evaluation scope: {evaluation_scope} (non-operating; no trip dispatch)")
+    dependency_status = getattr(value, "dependency_snapshot_status", None)
+    if dependency_status is not None:
+        lines.append(f"Protection dependency snapshot status: {dependency_status}")
+    dependency_fingerprints = getattr(value, "dependency_fingerprints", {}) or {}
+    if dependency_fingerprints:
+        lines.append(f"Protection dependency fingerprints: {len(dependency_fingerprints)}")
+        for element_id, fingerprint in sorted(dependency_fingerprints.items()):
+            lines.append(f"  {element_id}: {fingerprint}")
     execution = getattr(value, "execution", None)
     decisions = tuple(getattr(execution, "decisions", ()) or ())
     lines.append(f"Measurement-snapshot decisions: {len(decisions)}")
@@ -1150,6 +1161,14 @@ class StudyProjection:
                 self._set_result_details(
                     "Transient Stability Result",
                     ("The dedicated transient presentation view is unavailable; raw samples were not sent through the bounded text formatter.",),
+                )
+        elif str(getattr(result, "study_type", "")).strip().lower() == "protection":
+            protection_setter = getattr(self._panel, "set_protection_study_result", None)
+            if callable(protection_setter):
+                protection_setter(result)
+            else:
+                self._set_structured_result_details(
+                    "Protection Study Result", _result_lines(result)
                 )
         else:
             title = f"{result.study_type.replace('_', ' ').title()} Result"
