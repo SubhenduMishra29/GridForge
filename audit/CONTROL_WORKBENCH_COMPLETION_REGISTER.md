@@ -123,14 +123,15 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 ### Control cycle execution surface — 2026-12-15
 
 - **Source present:** the Control toolbar exposes the existing Application
-  `execute_control_cycle()` boundary; the workspace renders immutable cycle
-  outcomes and diagnostics in a read-only report.
+  `execute_control_cycle()` boundary; the workspace supplies a finite,
+  non-negative simulation-time input and renders immutable cycle outcomes
+  and diagnostics in a read-only report.
 - **Safety boundary:** Application command execution is not represented as
   physical acknowledgement. The report explicitly says physical feedback was
   not evaluated. No UI-owned execution engine or Core mutation was added.
 - **Lifecycle:** stale cycle output is cleared on project load/close, Control
   program changes and cycle-start events.
-- **Still open:** simulation-time authoring for measurement-clock-bound cycles,
+- **Still open:** application-owned clock advancement and scheduling,
   authenticated feedback binding/evaluation integration, targeted regressions,
   Qt runtime and interactive Control-workbench acceptance.
 - **Verification:** source/fetch-back only; no tests, imports, CI, runtime or GUI
