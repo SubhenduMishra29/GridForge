@@ -20483,3 +20483,17 @@ Archived transient presentation completion:
   the central Transient Runs presentation; no solver is rerun and no archived
   values are reconstructed in UI code.
 - This supersedes the earlier deferred archived-transient presentation note.
+
+
+Archived transient plotting reconciliation:
+- Rechecked Application archive read contracts and found the existing
+  read_archived_transient_study_result() service returns a bounded,
+  provenance-bound TransientResultPresentationReadModel with historical
+  record identity.
+- Removed the previous deferral: Reports Plot Result now loads that
+  Application-owned archived presentation for exactly one selected archive
+  record and verifies study ID, historical flag and archive record ID before
+  displaying it. Live transient plotting continues through StudyProjection.
+- Contingency and Protection plots consume only values published in the
+  selected live/archive result; no solver recalculation or inferred trip
+  evidence is introduced.
