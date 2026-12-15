@@ -641,6 +641,7 @@ class ReportsWorkspaceView(QWidget):
         study_id = item.data(Qt.ItemDataRole.UserRole)
         result = self._results_by_id.get(study_id)
         if result is None:
+            self._transient_result_view.clear_result()
             self._result_details.addItem("The selected Study Result is no longer available.")
             return
         try:
@@ -1290,6 +1291,7 @@ class ReportsWorkspaceView(QWidget):
         if record is None:
             if callable(self._archive_selection_handler):
                 self._archive_selection_handler(None)
+            self._transient_result_view.clear_result()
             if self._tabs.currentIndex() == 2 and self._study_cases_panel is not None:
                 self._study_cases_panel.set_result_details(
                     "Archived Study Result",
