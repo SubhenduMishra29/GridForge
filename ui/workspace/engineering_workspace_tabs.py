@@ -258,6 +258,8 @@ class ReportsWorkspaceView(QWidget):
         )
         self._export_archive_button.setEnabled(False)
         self._export_archive_button.clicked.connect(self._request_export)
+        self._refresh_archive_button = QPushButton("Refresh Archive", self)
+        self._refresh_archive_button.clicked.connect(self.refresh)
         self._verify_archive_button = QPushButton("Verify Archive Integrity", self)
         self._verify_archive_button.clicked.connect(self.verify_archive_integrity)
         self._archive_verification_details = QListWidget(self)
@@ -288,6 +290,7 @@ class ReportsWorkspaceView(QWidget):
         archive_layout.addWidget(self._compare_archives)
         archive_layout.addWidget(self._inspect_archive_button)
         archive_layout.addWidget(self._export_archive_button)
+        archive_layout.addWidget(self._refresh_archive_button)
         archive_layout.addWidget(self._verify_archive_button)
         archive_layout.addWidget(QLabel("Read-only Archive Integrity Report", archive_page))
         archive_layout.addWidget(self._archive_verification_details)
@@ -343,6 +346,10 @@ class ReportsWorkspaceView(QWidget):
         }
         selected_execution_refs = set(self.selected_study_execution_refs())
         selected_archive_ids = set(self._selected_archive_ids())
+        self._archive_verification_details.clear()
+        self._archive_verification_details.addItem(
+            "Archive contents refreshed; run integrity verification again for a current report."
+        )
 
         results = tuple(self._application.read_study_results())
         case_names = {
@@ -438,10 +445,12 @@ class ReportsWorkspaceView(QWidget):
                 item.setSelected(True)
 
         self._archive_records_by_id = {}
+        archive_load_error: Exception | None = None
         try:
             archive_records = tuple(self._application.read_archived_study_results())
-        except Exception:
+        except Exception as exc:
             archive_records = ()
+            archive_load_error = exc
         self._set_filter_options(
             self._archive_case_filter, "All Study Cases",
             tuple((
@@ -489,6 +498,13 @@ class ReportsWorkspaceView(QWidget):
                 item.setSelected(True)
         self._apply_archive_filters()
         self._show_selected_archive()
+        if archive_load_error is not None:
+            self._archive_details.addItem(
+                f"Archive load failed: {type(archive_load_error).__name__}: {archive_load_error}"
+            )
+            self._archive_verification_details.addItem(
+                "Integrity status unavailable because archived records could not be loaded."
+            )
         self._update_archive_compare_enabled()
         self._update_transient_export_enabled()
 
