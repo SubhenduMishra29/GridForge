@@ -20804,3 +20804,30 @@ Verification:
 - No tests, imports, application startup, Qt runtime, GUI acceptance or
   CI/workflows were run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Surface archive integrity verification in Reports
+Date: 2026-12-15
+Branch: studies/results-workbench-completion
+PR: #1767
+
+Correction:
+- Application already exposed verify_archived_study_results(), backed by
+  the read-only StudyResultArchive.verify() report, but the Reports
+  Execution Archive page had no operator action to invoke it.
+- Added a Verify Archive Integrity action and a dedicated report panel.
+- The panel presents project identity, scanned/valid/invalid counts, each
+  invalid record's filename and diagnostic, and the read-only/no-repair
+  boundary. Verification errors are shown in the panel without changing
+  archive records.
+- The action delegates to Application; the UI does not inspect archive
+  files or duplicate persistence validation.
+
+Verification:
+- Source and Modification Register fetched back and checked for the action,
+  Application delegation, report fields, invalid-record diagnostics and
+  read-only statement.
+- No tests, imports, application startup, Qt runtime, GUI acceptance or
+  CI/workflows were run, per current instruction.
+======================================================================
