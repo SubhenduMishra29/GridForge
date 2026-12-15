@@ -20756,3 +20756,26 @@ Verification:
 - No tests, imports, application startup, Qt runtime, GUI acceptance or
   CI/workflows were run, per current instruction.
 ======================================================================
+
+======================================================================
+GridForge V2 — Gate comparison deltas on Application compatibility
+Date: 2026-12-15
+Branch: studies/results-workbench-completion
+PR: #1767
+
+Correction:
+- Comparison projection now checks the Application compatibility flag and
+  explicit comparison status before rendering values.
+- Numerical deltas are shown only for compatible COMPARABLE results.
+- Transient signal, event-match and discontinuity deltas are shown only for
+  compatible TRANSIENT_COMPARABLE results.
+- If an incompatible read model unexpectedly carries deltas, the UI suppresses
+  them and records an explicit diagnostic in the Comparison details.
+- This is a defensive UI boundary; Application remains the authority for
+  compatibility decisions and comparison calculations.
+
+Verification:
+- Source update committed to the stacked Studies/Results branch.
+- No tests, imports, application startup, Qt runtime, GUI acceptance or
+  CI/workflows were run, per current instruction.
+======================================================================
