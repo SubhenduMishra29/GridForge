@@ -1797,9 +1797,11 @@ class Application:
         """Evaluate the active project's protection system at an explicit time.
 
         Required configured inputs fail closed before any protection element
-        executes. Live action dispatch is authorized only by the active project's
-        persisted element/function-to-target mapping; this method never accepts a
-        caller-supplied resolver or infers a physical target from a protection decision.
+        executes. With dispatch_enabled=True, live action dispatch is authorized
+        only by the active project persisted element/function-to-target mapping.
+        With dispatch_enabled=False, decisions are returned without action
+        resolution or dispatch; the Study wrapper supplies an isolated runtime.
+        This method never accepts a caller-supplied action resolver.
         """
         lifecycle = self.project_lifecycle
         project = lifecycle.context
