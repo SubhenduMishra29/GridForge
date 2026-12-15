@@ -19432,3 +19432,35 @@ Remaining:
 Verification: static source inspection and GitHub fetch-back only. No tests,
 imports, runtime, GUI or CI were run. No feature is declared complete.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Protection per-cycle immutable MeasurementChannel snapshots
+Date: 2026-12-15
+Target: SubhenduMishra29/GridForge PR #1696
+Source contribution: PR #1728 selective reconciliation
+
+Corrections:
+- Capture each Protection MeasurementChannel sample once per evaluation
+  cycle and reuse the immutable raw sample/provenance record across all
+  consuming Protection elements.
+- Preserve consumer-specific engineering normalization while retaining the
+  shared raw value, timestamp/domain, quality, availability, usability,
+  freshness validity, sample sequence, producer identity and acquisition
+  frame identity.
+- Detect mutation during initial capture, including producer and acquisition
+  frame identity changes, and fail the affected input closed.
+- Compare final channel state against the captured raw engineering value,
+  not a consumer-normalized representation.
+- Retain final freshness, producer and acquisition-frame consistency fences
+  before accepting a cached Protection decision.
+
+Files:
+- core/application/application.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source-only selective reconciliation and fetch-back pending.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per current user instruction.
+======================================================================
