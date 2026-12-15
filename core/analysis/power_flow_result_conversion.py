@@ -199,7 +199,10 @@ class PowerFlowResultConverter:
                 float(vm) * complex(math.cos(float(angle)), math.sin(float(angle)))
                 for vm, angle in zip(result.voltage_magnitudes, result.voltage_angles)
             )
-            line_flows = LineFlowCalculator.from_prepared(prepared).calculate_all(voltage_vector)
+            line_flows = LineFlowCalculator.from_prepared(prepared).calculate_all(
+                voltage_vector,
+                include_out_of_service=True,
+            )
             for branch in prepared.branches:
                 flow = line_flows[branch.branch_id]
                 from_kv = bases[branch.from_bus_id]
@@ -237,6 +240,7 @@ class PowerFlowResultConverter:
             transformer_flows = TransformerFlowCalculator.from_prepared(prepared).calculate(
                 result.voltage_magnitudes,
                 result.voltage_angles,
+                include_out_of_service=True,
             )
             for transformer in prepared.transformers:
                 flow = transformer_flows[transformer.branch_id]
