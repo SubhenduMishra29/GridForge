@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 import logging
+import math
 from dataclasses import dataclass, fields, is_dataclass
 from typing import Any, Callable
 from uuid import UUID
@@ -262,7 +263,7 @@ def _protection_result_lines(value: Any) -> tuple[str, ...]:
 
 
 def _power_flow_result_lines(value: Any) -> tuple[str, ...]:
-    """Present canonical Power Flow solver and per-Bus engineering quantities."""
+    """Present canonical Power Flow solver, Bus quantities and voltage envelope."""
     numerical = getattr(value, "numerical_result", value)
     lines = [
         "Power Flow engineering summary:",
@@ -287,7 +288,47 @@ def _power_flow_result_lines(value: Any) -> tuple[str, ...]:
         lines.extend(_flatten_result_value(value, prefix="power_flow", budget=[48]))
         return tuple(lines)
 
+    voltage_values: list[tuple[float, str]] = []
+    unavailable_voltage_count = 0
+    for index, bus in enumerate(bus_rows):
+        raw_voltage = getattr(bus, "voltage_pu", None)
+        bus_id = str(getattr(bus, "bus_id", f"row-{index + 1}"))
+        if isinstance(raw_voltage, bool) or not isinstance(raw_voltage, (int, float)):
+            unavailable_voltage_count += 1
+            continue
+        voltage = float(raw_voltage)
+        if not math.isfinite(voltage):
+            unavailable_voltage_count += 1
+            continue
+        voltage_values.append((voltage, bus_id))
+
     lines.append(f"Per-Bus voltage results: {len(bus_rows)}")
+    lines.append(
+        f"Bus voltage values available: {len(voltage_values)}; "
+        f"missing or non-finite: {unavailable_voltage_count}"
+    )
+    if voltage_values:
+        minimum = min(voltage_values, key=lambda item: (item[0], item[1]))
+        maximum = max(voltage_values, key=lambda item: (item[0], item[1]))
+        lines.append(
+            f"Observed voltage envelope: {minimum[0]:.6g}–{maximum[0]:.6g} pu"
+        )
+        lines.append(
+            f"Minimum voltage: {minimum[0]:.6g} pu at Bus {minimum[1]}"
+        )
+        lines.append(
+            f"Maximum voltage: {maximum[0]:.6g} pu at Bus {maximum[1]}"
+        )
+        lines.append(
+            f"Observed voltage spread: {maximum[0] - minimum[0]:.6g} pu"
+        )
+        lines.append(
+            "Voltage envelope is descriptive only; no acceptance band or "
+            "violation status is inferred by the presentation layer."
+        )
+    else:
+        lines.append("Observed voltage envelope: unavailable (no finite per-unit values)")
+
     lines.append("Bus ID | Voltage (pu) | Voltage (kV) | Angle (deg)")
     for bus in bus_rows[:100]:
         lines.append(
