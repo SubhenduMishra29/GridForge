@@ -21120,3 +21120,32 @@ Scope:
 - No tests, imports, application startup, Qt runtime, GUI acceptance or
   CI/workflows were run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Typed live JSON export wired into Reports
+Date: 2026-12-15
+Branch: studies/results-workbench-completion
+PR: #1767
+
+Implementation:
+- Connected the canonical Reports save workflow to
+  StudyCaseController.export_study_result() for selected live executions
+  when JSON is selected. The controller delegates to the Application's
+  active-project, activation-generation and current-revision fenced export.
+- Retained StudyResultExportService for archived JSON exports and live or
+  archived Engineering CSV exports. Archive record identity is never passed
+  to the live Study Case export API.
+- Kept the existing save-dialog and same-directory temporary-file/atomic
+  replacement boundary in ControlSurfaceHost. A failed typed serialization
+  leaves the existing destination untouched.
+- The typed JSON envelope retains the result's typed value and explicitly
+  published metadata, including any units or calculation assumptions present
+  in those source fields. No missing units or assumptions are inferred or
+  synthesized.
+
+Verification boundary:
+- Updated composition root and this register; source fetch-back required.
+- No tests, imports, application startup, Qt runtime, GUI acceptance or
+  CI/workflows were run, per current instruction.
+======================================================================
