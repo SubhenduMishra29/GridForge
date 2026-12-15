@@ -15,14 +15,22 @@ class StudyResultExportService:
 
     @classmethod
     def _value(cls, value: Any) -> Any:
-        if value is None or isinstance(value, (str, int, float, bool)):
+        if value is None or isinstance(value, (str, int, bool)):
             return value
+        if isinstance(value, float):
+            # JSON has no NaN/Infinity literals. Preserve solver diagnostics
+            # explicitly instead of failing the entire export with allow_nan=False.
+            import math
+            return value if math.isfinite(value) else {"non_finite": repr(value)}
         if isinstance(value, UUID):
             return str(value)
         if isinstance(value, Enum):
             return value.value
         if isinstance(value, complex):
-            return {"real": value.real, "imaginary": value.imag}
+            return {
+                "real": cls._value(float(value.real)),
+                "imaginary": cls._value(float(value.imag)),
+            }
         if isinstance(value, Mapping):
             return {str(key): cls._value(item) for key, item in value.items()}
         if is_dataclass(value) and not isinstance(value, type):
