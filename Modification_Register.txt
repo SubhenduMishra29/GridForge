@@ -19643,3 +19643,43 @@ Verification boundary:
 - No tests, imports, CI/workflows, application startup, Qt runtime or GUI
   acceptance checks were run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Protection dependency integrity and evaluation provenance
+Date: 2026-12-15
+Target: SubhenduMishra29/GridForge PR #1696
+Working branch: contribute/1696-protection-dependency-integrity-20261215
+
+- Exposed a coherent Application-owned Protection dependency registry and
+  same-activation typed comparison. Differences report ADDED, REMOVED and
+  CHANGED dependencies with affected Protection consumers.
+- Captured per-element dependency fingerprints at the live Protection
+  evaluation boundary and persisted them in append-only ELEMENT_CYCLE_OUTCOME
+  records. Capture is best-effort and cannot suppress live Protection evaluation
+  or dispatch.
+- Diagnostics now compare durable evaluation fingerprints with current
+  dependency descriptors. Missing historical provenance is UNAVAILABLE;
+  removed or changed dependencies are explicitly STALE.
+- Protection Inspector now shows current dependency completeness, dependency
+  identities, reverse consumers, baseline-relative changes and an explicit
+  session baseline rebase action.
+- Protection Study results carry immutable dependency fingerprints, snapshot
+  completeness and NON_OPERATING_STUDY scope. The handler captures before and
+  after evaluation and rejects results if dependency state changes.
+- Study result projection exposes this non-operating scope and dependency
+  provenance. No trip dispatch, automatic re-evaluation, sample freshness,
+  physical acknowledgement or trip-readiness claim is introduced.
+
+Files:
+- core/application/application.py
+- core/application/protection_dependency.py
+- core/application/protection_execution_audit.py
+- core/application/protection_study.py
+- ui/protection/protection_workspace.py
+- ui/projection/study_projection.py
+
+Verification:
+- Source fetch-back only. No tests, imports, CI, runtime or GUI acceptance
+  checks were run. No physical Protection commissioning is claimed.
+======================================================================
