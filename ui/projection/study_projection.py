@@ -329,18 +329,49 @@ def _power_flow_result_lines(value: Any) -> tuple[str, ...]:
     else:
         lines.append("Observed voltage envelope: unavailable (no finite per-unit values)")
 
-    lines.append(
-        "Branch-flow data: not published by the current PowerFlowResult/"
-        "EngineeringPowerFlowResult contract."
-    )
-    lines.append(
-        "Line and transformer terminal MW/Mvar, current, loading percentage, "
-        "and thermal-limit status are unavailable in this StudyResult."
-    )
-    lines.append(
-        "No branch flows or loading values are calculated or inferred by the "
-        "Study presentation layer."
-    )
+    base_mva = getattr(value, "base_mva", None)
+    branches = tuple(getattr(value, "branches", ()) or ())
+    transformers = tuple(getattr(value, "transformers", ()) or ())
+    if branches or transformers:
+        lines.append(f"Published engineering flow base: {base_mva} MVA")
+        lines.append(f"Line/cable branch-flow records: {len(branches)}")
+        lines.append("Branch | From → To | Pfrom/Qfrom (MW/Mvar) | Pto/Qto (MW/Mvar) | Ifrom/Ito (kA) | Ploss (MW)")
+        for branch in branches[:100]:
+            lines.append(
+                f"{getattr(branch, 'branch_id', 'unknown')} | "
+                f"{getattr(branch, 'from_bus_id', 'unknown')} → {getattr(branch, 'to_bus_id', 'unknown')} | "
+                f"{getattr(branch, 'p_from_mw', 'n/a')}/{getattr(branch, 'q_from_mvar', 'n/a')} | "
+                f"{getattr(branch, 'p_to_mw', 'n/a')}/{getattr(branch, 'q_to_mvar', 'n/a')} | "
+                f"{getattr(branch, 'current_from_ka', 'n/a')}/{getattr(branch, 'current_to_ka', 'n/a')} | "
+                f"{getattr(branch, 'p_loss_mw', 'n/a')}"
+            )
+        if len(branches) > 100:
+            lines.append(f"{len(branches) - 100} additional branch-flow rows omitted")
+        lines.append(f"Transformer-flow records: {len(transformers)}")
+        lines.append("Transformer | From → To | Pfrom/Qfrom (MW/Mvar) | Pto/Qto (MW/Mvar) | Ifrom/Ito (kA) | Sfrom/Sto (MVA) | Loading")
+        for transformer in transformers[:100]:
+            loading = getattr(transformer, "loading_percent", None)
+            loading_text = f"{loading}%" if loading is not None else "unavailable (no published rating-based loading)"
+            lines.append(
+                f"{getattr(transformer, 'transformer_id', 'unknown')} | "
+                f"{getattr(transformer, 'from_bus_id', 'unknown')} → {getattr(transformer, 'to_bus_id', 'unknown')} | "
+                f"{getattr(transformer, 'p_from_mw', 'n/a')}/{getattr(transformer, 'q_from_mvar', 'n/a')} | "
+                f"{getattr(transformer, 'p_to_mw', 'n/a')}/{getattr(transformer, 'q_to_mvar', 'n/a')} | "
+                f"{getattr(transformer, 'current_from_ka', 'n/a')}/{getattr(transformer, 'current_to_ka', 'n/a')} | "
+                f"{getattr(transformer, 's_from_mva', 'n/a')}/{getattr(transformer, 's_to_mva', 'n/a')} | "
+                f"{loading_text}"
+            )
+        if len(transformers) > 100:
+            lines.append(f"{len(transformers) - 100} additional transformer-flow rows omitted")
+        lines.append(
+            "Thermal loading/limit status is not assessed: no authoritative "
+            "rating and thermal-limit result is published in this StudyResult."
+        )
+    else:
+        lines.append(
+            "Branch-flow records are unavailable in this StudyResult payload; "
+            "the presentation layer does not calculate or infer electrical flows."
+        )
     lines.append("Bus ID | Voltage (pu) | Voltage (kV) | Angle (deg)")
     for bus in bus_rows[:100]:
         lines.append(
