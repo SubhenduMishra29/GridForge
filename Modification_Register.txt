@@ -19491,3 +19491,25 @@ Remaining:
 - Static source inspection and fetch-back only; no tests, CI, imports, runtime
   or GUI experiments were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Contingency candidate equipment-type filtering
+Date: 2026-12-15
+Target: ui-rebuild/engineering-workbench-foundation
+
+- Added optional comma-separated element-type filtering to the Contingency
+  Study Case authoring panel.
+- StudyCaseController validates selected types against the active immutable
+  NetworkReadModel and restricts explicit/default outage candidates to
+  in-service elements matching the filter.
+- N-k candidate-count feasibility is checked after applying the filter and
+  before Application Study Case registration.
+- New filter argument is trailing and optional to preserve existing positional
+  StudyCaseController call compatibility.
+- Application's registered ContingencyAnalysis remains the execution authority;
+  the selected element_types are passed in its existing request configuration.
+
+Verification: source fetch-back only. No tests, imports, CI, runtime or GUI
+checks were run, per current instruction.
+======================================================================
