@@ -99,6 +99,13 @@ class StudyCasesPanelWidget(QWidget):
         self._remove_protection_scenario = QPushButton("Remove Selected Scenario", self)
         self._add_protection_scenario.clicked.connect(self._add_protection_fault_scenario)
         self._remove_protection_scenario.clicked.connect(self._remove_protection_fault_scenario)
+        self._protection_coordination_rows: list[tuple[str, str, str, str, str, str]] = []
+        self._protection_coordination_list = QListWidget(self)
+        self._protection_coordination_list.setMaximumHeight(100)
+        self._add_protection_pair = QPushButton("Add Coordination Pair", self)
+        self._remove_protection_pair = QPushButton("Remove Selected Pair", self)
+        self._add_protection_pair.clicked.connect(self._add_protection_coordination_pair)
+        self._remove_protection_pair.clicked.connect(self._remove_protection_coordination_pair)
 
         # Keep numeric study inputs editable as text while rejecting non-numeric
         # keystrokes early. Application/StudyService validation remains authoritative.
@@ -147,6 +154,8 @@ class StudyCasesPanelWidget(QWidget):
         form.addRow("Upstream measurement binding ID", self._protection_upstream_binding)
         form.addRow("Downstream breaker clearing time (s)", self._protection_breaker_time)
         form.addRow("Required CTI (s)", self._protection_cti)
+        form.addRow("Configured coordination pairs", self._protection_coordination_list)
+        form.addRow(self._add_protection_pair, self._remove_protection_pair)
         self._create = QPushButton("Create Study Case", self)
         self._create.clicked.connect(self._create_study_case)
 
@@ -507,6 +516,35 @@ class StudyCasesPanelWidget(QWidget):
         self._protection_scenario_rows.pop(index)
         self._protection_scenario_list.takeItem(index)
 
+    def _add_protection_coordination_pair(self) -> None:
+        values = (
+            self._protection_downstream.text().strip(),
+            self._protection_downstream_binding.text().strip(),
+            self._protection_upstream.text().strip(),
+            self._protection_upstream_binding.text().strip(),
+            self._protection_breaker_time.text().strip(),
+            self._protection_cti.text().strip(),
+        )
+        if not all(values):
+            return
+        self._protection_coordination_rows.append(values)
+        self._protection_coordination_list.addItem(
+            f"{values[0]} [{values[1]}] → {values[2]} [{values[3]}] | clearing={values[4]} s | CTI={values[5]} s"
+        )
+        for control in (
+            self._protection_downstream, self._protection_downstream_binding,
+            self._protection_upstream, self._protection_upstream_binding,
+            self._protection_breaker_time, self._protection_cti,
+        ):
+            control.clear()
+
+    def _remove_protection_coordination_pair(self) -> None:
+        index = self._protection_coordination_list.currentRow()
+        if index < 0 or index >= len(self._protection_coordination_rows):
+            return
+        self._protection_coordination_rows.pop(index)
+        self._protection_coordination_list.takeItem(index)
+
     def _create_study_case(self) -> None:
         if self._create_handler is None:
             return
@@ -536,12 +574,15 @@ class StudyCasesPanelWidget(QWidget):
             self._protection_breaker_time.text(),
             self._protection_cti.text(),
             tuple(self._protection_scenario_rows),
+            tuple(self._protection_coordination_rows),
         )
         if created is not None:
             self._case_name.clear()
             self._pv_buses.clear()
             self._protection_scenario_rows.clear()
             self._protection_scenario_list.clear()
+            self._protection_coordination_rows.clear()
+            self._protection_coordination_list.clear()
 
     def _start_run(
         self,
