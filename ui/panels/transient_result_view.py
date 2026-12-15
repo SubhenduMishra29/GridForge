@@ -45,6 +45,7 @@ class TransientResultViewWidget(QWidget):
         self._chart_view.setMinimumHeight(260)
         self._playback_session: TransientPlaybackSession | None = None
         self._playback_frame_handler = None
+        self._suppress_playback_navigation = False
         self._playback_marker: QLineSeries | None = None
         self._playback_x_axis: QValueAxis | None = None
         self._playback_timer = QTimer(self)
@@ -293,6 +294,7 @@ class TransientResultViewWidget(QWidget):
         if not isinstance(model, TransientResultPresentationReadModel):
             raise TypeError("TransientResultViewWidget requires TransientResultPresentationReadModel.")
         self._clear_playback()
+        self._suppress_playback_navigation = True
         self._model = model
         if (
             model.status == "completed"
@@ -479,6 +481,7 @@ class TransientResultViewWidget(QWidget):
             self._discontinuity_list.setCurrentRow(0)
         else:
             self._discontinuity_details.setText("No event discontinuity sides were recorded.")
+        self._suppress_playback_navigation = False
 
         if model.historical:
             self._message.setText(
@@ -521,7 +524,7 @@ class TransientResultViewWidget(QWidget):
         """Seek to the nearest recorded playback sample without interpolation."""
         session = self._playback_session
         model = self._model
-        if session is None or model is None or not model.time_s:
+        if self._suppress_playback_navigation or session is None or model is None or not model.time_s:
             return
         times = model.time_s
         position = bisect_left(times, float(time_s))
