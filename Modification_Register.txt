@@ -20639,3 +20639,28 @@ Inspect/plot selection contract correction:
   zero-argument provider call remains after the provider was made identity-aware.
 - Plot Result and Inspect Result now share the same live/archive identity
   contract rather than accidentally reusing a stale selection from another tab.
+
+
+======================================================================
+GridForge V2 — Reports live-result selection persistence correction
+Date: 2026-12-15
+Branch: studies/results-workbench-completion
+PR: #1767
+
+Correction:
+- Reports Study Results supports selecting exactly two live executions for
+  Application-owned comparison. Its refresh path previously retained only
+  QListWidget.currentItem(), silently dropping the other selected result.
+- Refresh now snapshots every selected live Study Result UUID and restores
+  the full selection after rebuilding the result list. Current-row detail
+  presentation remains unchanged.
+- Corrected Protection lifecycle/result status presentation to compare the
+  normalized Study type ("protection") rather than its title-cased label.
+
+Verification:
+- Updated source was fetched back from the branch and checked for both
+  selection capture and restoration paths and the normalized Protection
+  type comparison.
+- No tests, imports, application startup, Qt runtime, GUI acceptance or
+  CI/workflows were run, per current instruction.
+======================================================================
