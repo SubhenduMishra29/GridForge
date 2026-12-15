@@ -256,11 +256,13 @@ class ControlSurfaceHost(QWidget):
             activate("export")
             self.refresh_tool_shelves()
 
-        execution_refs = reports.selected_study_execution_refs()
-        if not execution_refs:
-            archive_ids = reports.selected_archive_ids()
-            if archive_ids:
-                execution_refs = tuple(("archive", str(identity)) for identity in archive_ids)
+        selection_for_active_view = getattr(
+            reports, "export_execution_refs_for_active_view", None
+        )
+        execution_refs = (
+            tuple(selection_for_active_view())
+            if callable(selection_for_active_view) else ()
+        )
         if len(execution_refs) > 2:
             QMessageBox.information(
                 self, "Study Result Export",
