@@ -20358,3 +20358,24 @@ Follow-up — Study Inspector diagnostic separation:
   Study-Case-specific export when nothing is selected.
 - Source/fetch-back only. No tests, imports, startup, Qt runtime, GUI
   acceptance or CI were run.
+
+
+Madhuri contribution reconciliation — additional cross-fork comparison:
+- Compared the latest Studies authoring, Study ToolShelf, transient scenario
+  authoring and Protection reconciliation branches directly against the root
+  #1696 foundation.
+- The Study authoring and transient scenario branches are older subsets of
+  the root controller/panel; the root implementation already contains the
+  stricter event identity, timing, priority, equipment, breaker, Bus and fault
+  impedance validation. No wholesale transplant was made.
+- The Study ToolShelf branch predates the current Reports bindings and action
+  routes; the active Inspect, Compare, Plot, Filter and Export actions are
+  now registered on this follow-on branch.
+- The Protection reconciliation branch's active-project/source-revision
+  configuration guards are already present on root #1696. Its panel and
+  controller changes were not transplanted.
+- Selectively adopted the Protection scenario provenance safeguard:
+  scenario_id is now retained in detached measurement provenance and a
+  conflicting recorded scenario_id is rejected.
+- Branch comparisons were source-level only; divergent histories remain
+  unmerged.
