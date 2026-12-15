@@ -1182,3 +1182,18 @@ After `ReconnectDraftConnectionCommand` reports success, SelectTool now reads th
 - Corrected the Commit Network completion callback to inspect `ApplicationResult.success` after UI-thread finalization. A returned unsuccessful result is now shown with the validation-error role and its diagnostics are surfaced; it is no longer presented as a successful commit merely because the Future completed without raising.
 - The existing `complete_network_commit(result)` call remains before result presentation, preserving Application event/finalization and single-flight lock release for both successful and unsuccessful results.
 - Source-only correction. No tests, imports, CI, workflows, Qt runtime or GUI checks were run.
+
+
+### Study ToolShelf dispatch reconciliation — 2026-12-15
+
+- Removed four unbound Study ToolShelf result actions: Inspect Result, Compare
+  Results, Plot and Filter. The composition root created StudyToolRuntime but
+  never bound the Reports view contract required by those actions; Plot also
+  dereferenced that missing view without a guard.
+- Retained Run Study through the selected Study Case provider and
+  StudyCaseController. Export remains dispatched by WorkspaceSurfaceHost.
+- Existing result/archive/transient presentation controls remain in the Study
+  Cases/results panels; no second result authority was added.
+- Acceptance remains open for plotting, filtering, archived-result inspection,
+  full study-type authoring and save/reopen provenance.
+- Static source fetch-back only; no tests, imports, CI, runtime or GUI checks.
