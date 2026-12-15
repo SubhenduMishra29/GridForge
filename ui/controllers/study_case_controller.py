@@ -18,6 +18,11 @@ from typing import Any
 from core.analysis.power_flow_configuration import PowerFlowStudyConfiguration
 from core.analysis.short_circuit_configuration import ShortCircuitStudyConfiguration
 from core.analysis.transient_stability import TransientStabilityStudyConfiguration
+from core.application.protection_study import (
+    ProtectionCoordinationPairConfiguration,
+    ProtectionFaultScenario,
+    ProtectionStudyConfiguration,
+)
 from core.solver.short_circuit.fault_types import FaultType
 
 
@@ -35,6 +40,14 @@ class StudyCaseController:
         self._error_handler = error_handler
         self._active_scopes: dict[UUID, tuple[str, int]] = {}
         self._scope_lock = RLock()
+
+    def read_protection_authoring_catalog(self) -> tuple[tuple[Any, ...], tuple[Any, ...]]:
+        """Return detached Protection function and measurement-binding choices from Application."""
+        read_functions = getattr(self._application, "read_protection_function_configurations", None)
+        read_bindings = getattr(self._application, "read_protection_measurement_bindings", None)
+        if not callable(read_functions) or not callable(read_bindings):
+            raise RuntimeError("Application Protection authoring read models are unavailable.")
+        return tuple(read_functions()), tuple(read_bindings())
 
     def run_study(self, study_id: UUID) -> object | None:
         """Run the selected structured Study Case through Application only."""
@@ -197,6 +210,11 @@ class StudyCaseController:
         thermal_limit_text: str = "100.0",
         contingency_element_types_text: str = "",
         transient_events_text: str = "[]",
+        protection_evaluation_time_text: str = "0.0",
+        protection_timestep_text: str = "",
+        protection_scenario_id_text: str = "",
+        protection_scenario_rows: Iterable[tuple[str, str, str, str, str]] = (),
+        protection_coordination_rows: Iterable[tuple[str, str, str, str, str, str]] = (),
     ) -> object | None:
         """Validate typed configuration and register it through Application."""
         try:
@@ -205,6 +223,84 @@ class StudyCaseController:
             if not bus_ids:
                 raise ValueError("The active network has no Bus objects.")
             bus_set = set(bus_ids)
+            if study_type == "protection":
+                evaluation_time = self._nonnegative_finite(
+                    protection_evaluation_time_text, "Protection evaluation time"
+                )
+                timestep = (
+                    self._nonnegative_finite(protection_timestep_text, "Protection evaluation time step")
+                    if str(protection_timestep_text).strip() else None
+                )
+                scenario_id = str(protection_scenario_id_text).strip()
+                scenarios: tuple[ProtectionFaultScenario, ...] = ()
+                scenario_rows = tuple(protection_scenario_rows)
+                if scenario_rows and scenario_id:
+                    raise ValueError("Add the current fault scenario to the scenario list before creating the Study Case.")
+                for row in scenario_rows:
+                    if not isinstance(row, (tuple, list)) or len(row) != 5:
+                        raise TypeError("Each Protection fault scenario row must contain ID, Bus, fault type, resistance and reactance.")
+                    row_id, row_bus, row_type, row_r_text, row_x_text = row
+                    row_id = str(row_id).strip()
+                    row_bus = str(row_bus).strip()
+                    if not row_id or row_bus not in bus_set:
+                        raise ValueError("Each Protection scenario requires a unique ID and a valid active-network Bus.")
+                    try:
+                        row_r, row_x = float(str(row_r_text).strip()), float(str(row_x_text).strip())
+                    except (TypeError, ValueError) as exc:
+                        raise ValueError(f"Protection scenario {row_id!r} impedance must be numeric.") from exc
+                    if not math.isfinite(row_r) or not math.isfinite(row_x) or row_r < 0.0:
+                        raise ValueError(f"Protection scenario {row_id!r} impedance must be finite with non-negative resistance.")
+                    scenarios += (ProtectionFaultScenario(
+                        scenario_id=row_id,
+                        configuration=ShortCircuitStudyConfiguration(
+                            fault_type=FaultType.from_value(row_type),
+                            fault_bus_id=row_bus,
+                            fault_impedance=complex(row_r, row_x),
+                            base_mva=self._positive_finite(base_mva_text, "Protection scenario system base MVA"),
+                        ),
+                    ),)
+                coordination_pairs: tuple[ProtectionCoordinationPairConfiguration, ...] = ()
+                for row in tuple(protection_coordination_rows):
+                    if not isinstance(row, (tuple, list)) or len(row) != 7:
+                        raise TypeError("Each Protection coordination row must contain downstream function/binding, upstream function/binding, nominal and optional maximum clearing time, and CTI.")
+                    down_id, down_binding, up_id, up_binding, clearing_text, cti_text, maximum_clearing_text = row
+                    coordination_pairs += (ProtectionCoordinationPairConfiguration(
+                        downstream_element_id=str(down_id).strip(),
+                        upstream_element_id=str(up_id).strip(),
+                        downstream_binding_id=str(down_binding).strip(),
+                        upstream_binding_id=str(up_binding).strip(),
+                        downstream_breaker_clearing_time_s=self._nonnegative_finite(clearing_text, "Downstream breaker clearing time"),
+                        required_cti_s=self._nonnegative_finite(cti_text, "Required CTI"),
+                        downstream_breaker_clearing_time_max_s=(
+                            self._nonnegative_finite(maximum_clearing_text, "Maximum downstream breaker clearing time")
+                            if str(maximum_clearing_text).strip() else None
+                        ),
+                    ),)
+                if scenario_id:
+                    fault_bus = str(fault_bus_id).strip()
+                    if fault_bus not in bus_set:
+                        raise ValueError("Select a valid Bus for the Protection fault scenario.")
+                    try:
+                        resistance = float(str(fault_resistance_text).strip())
+                        reactance = float(str(fault_reactance_text).strip())
+                    except (TypeError, ValueError) as exc:
+                        raise ValueError("Protection fault resistance and reactance must be numeric.") from exc
+                    if not math.isfinite(resistance) or not math.isfinite(reactance) or resistance < 0.0:
+                        raise ValueError("Protection fault impedance must be finite with non-negative resistance.")
+                    short_circuit = ShortCircuitStudyConfiguration(
+                        fault_type=FaultType.from_value(fault_type),
+                        fault_bus_id=fault_bus,
+                        fault_impedance=complex(resistance, reactance),
+                        base_mva=self._positive_finite(base_mva_text, "Protection scenario system base MVA"),
+                    )
+                    scenarios = (ProtectionFaultScenario(scenario_id=scenario_id, configuration=short_circuit),)
+                return self.create_protection_study_case(
+                    display_name=display_name,
+                    evaluation_time=evaluation_time,
+                    timestep=timestep,
+                    fault_scenarios=scenarios,
+                    coordination_pairs=coordination_pairs,
+                )
             if study_type == "power_flow":
                 slack_id, pv_ids = self._operating_point(bus_set, slack_bus_id, pv_bus_ids)
                 configuration = PowerFlowStudyConfiguration.from_mapping(
@@ -410,6 +506,87 @@ class StudyCaseController:
             )
         except Exception as exc:
             return self._handle_error(exc)
+
+    @staticmethod
+    def _nonnegative_finite(value: object, label: str) -> float:
+        try:
+            parsed = float(str(value).strip())
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"{label} must be entered as a number.") from exc
+        if not math.isfinite(parsed) or parsed < 0.0:
+            raise ValueError(f"{label} must be finite and non-negative.")
+        return parsed
+
+    def create_protection_study_case(
+        self,
+        *,
+        display_name: str = "",
+        evaluation_time: object = 0.0,
+        timestep: object | None = None,
+        fault_scenarios: Iterable[ProtectionFaultScenario] = (),
+        coordination_pairs: Iterable[ProtectionCoordinationPairConfiguration] = (),
+    ) -> object:
+        """Register a non-operating Protection Study Case through Application authority."""
+        evaluation = self._nonnegative_finite(evaluation_time, "Protection evaluation time")
+        step = None if timestep is None or not str(timestep).strip() else self._nonnegative_finite(
+            timestep, "Protection evaluation time step"
+        )
+        scenarios = tuple(fault_scenarios)
+        pairs = tuple(coordination_pairs)
+        if any(not isinstance(item, ProtectionFaultScenario) for item in scenarios):
+            raise TypeError("Protection fault scenarios must use ProtectionFaultScenario contracts.")
+        if any(not isinstance(item, ProtectionCoordinationPairConfiguration) for item in pairs):
+            raise TypeError("Protection coordination pairs must use typed coordination contracts.")
+        if len({item.scenario_id for item in scenarios}) != len(scenarios):
+            raise ValueError("Protection fault scenario IDs must be unique.")
+        if pairs and not scenarios:
+            raise ValueError("Protection coordination pairs require at least one explicit fault scenario.")
+        bus_ids = set(self.available_bus_ids())
+        if scenarios and any(item.configuration.fault_bus_id not in bus_ids for item in scenarios):
+            raise ValueError("Every Protection fault scenario must reference a Bus in the active network.")
+        build = getattr(self._application, "build_protection_study_configuration", None)
+        create = getattr(self._application, "create_study_case", None)
+        if not callable(build) or not callable(create):
+            raise RuntimeError("Application Protection Study authoring services are unavailable.")
+        configuration = build(
+            evaluation_time=evaluation,
+            timestep=step,
+            fault_scenarios=scenarios,
+            coordination_pairs=pairs,
+        )
+        if not isinstance(configuration, ProtectionStudyConfiguration):
+            raise TypeError("Application returned an invalid ProtectionStudyConfiguration.")
+        protection_data = configuration.protection_configuration
+        configured_functions = {
+            str(item.get("element_id", "")).strip()
+            for item in protection_data.get("elements", ())
+            if isinstance(item, dict)
+        }
+        configured_bindings = {
+            str(item.get("binding_id", "")).strip(): item
+            for item in protection_data.get("measurement_bindings", ())
+            if isinstance(item, dict)
+        }
+        for pair in pairs:
+            if pair.downstream_element_id not in configured_functions or pair.upstream_element_id not in configured_functions:
+                raise ValueError("Protection coordination pairs must reference configured Protection functions.")
+            downstream_binding = configured_bindings.get(pair.downstream_binding_id)
+            upstream_binding = configured_bindings.get(pair.upstream_binding_id)
+            if not isinstance(downstream_binding, dict) or str(downstream_binding.get("protection_element_id", "")).strip() != pair.downstream_element_id:
+                raise ValueError("Downstream coordination binding must belong to its configured Protection function.")
+            if not isinstance(upstream_binding, dict) or str(upstream_binding.get("protection_element_id", "")).strip() != pair.upstream_element_id:
+                raise ValueError("Upstream coordination binding must belong to its configured Protection function.")
+            for label, binding in (("Downstream", downstream_binding), ("Upstream", upstream_binding)):
+                if str(binding.get("measurement_type", "")).strip().lower() != "current":
+                    raise ValueError(
+                        f"{label} coordination binding must be a current measurement; "
+                        "Protection coordination grading consumes CT current samples."
+                    )
+        return create(
+            study_type="protection",
+            configuration={"configuration": configuration},
+            display_name=str(display_name).strip(),
+        )
 
     @staticmethod
     def _operating_point(bus_set: set[str], slack_bus_id: str, pv_bus_ids: Iterable[str]) -> tuple[str, set[str]]:
