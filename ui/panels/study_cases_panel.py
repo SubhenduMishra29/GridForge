@@ -142,11 +142,13 @@ class StudyCasesPanelWidget(QWidget):
         self._contingency_search.setPlaceholderText("Filter case or outage equipment ID…")
         self._contingency_search.textChanged.connect(self._render_contingency_table)
         self._contingency_table = QTableWidget(self)
-        self._contingency_table.setColumnCount(6)
+        self._contingency_table.setColumnCount(7)
         self._contingency_table.setHorizontalHeaderLabels((
             "Contingency Case", "Outage Equipment", "Outcome", "Convergence",
-            "Violations", "Highest Severity",
+            "Violations", "Highest Severity", "Violation Equipment",
         ))
+        self._contingency_navigation_handler: Callable[[tuple[str, ...]], object] | None = None
+        self._contingency_table.cellClicked.connect(self._on_contingency_case_clicked)
         self._contingency_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self._contingency_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self._contingency_table.setSortingEnabled(True)
@@ -447,6 +449,23 @@ class StudyCasesPanelWidget(QWidget):
         self._comparison_table.setVisible(bool(deltas))
         self._comparison_table.resizeColumnsToContents()
 
+    def set_contingency_navigation_handler(
+        self, handler: Callable[[tuple[str, ...]], object] | None
+    ) -> None:
+        """Bind row-click navigation to the canonical SLD selection owner."""
+        if handler is not None and not callable(handler):
+            raise TypeError("contingency navigation handler must be callable or None.")
+        self._contingency_navigation_handler = handler
+
+    def _on_contingency_case_clicked(self, row: int, _column: int) -> None:
+        if self._contingency_navigation_handler is None:
+            return
+        item = self._contingency_table.item(row, 0)
+        targets = item.data(32) if item is not None else ()
+        identities = tuple(str(value) for value in (targets or ()) if str(value).strip())
+        if identities:
+            self._contingency_navigation_handler(identities)
+
     def set_contingency_result(self, value: object) -> None:
         """Render Application-published contingency cases in a read-only, filterable table."""
         self._contingency_result_value = value
@@ -476,29 +495,48 @@ class StudyCasesPanelWidget(QWidget):
             if outcome_filter == "clear" and violations:
                 continue
             case_id = str(getattr(case, "case_id", f"case-{index + 1}"))
-            outage_text = ", ".join(str(item) for item in outages) or "Not reported"
-            if query and query not in case_id.casefold() and query not in outage_text.casefold():
-                continue
-            severities = tuple(
-                str(getattr(item, "severity", "") or "").strip()
+            outage_ids = tuple(str(item) for item in outages if str(item).strip())
+            outage_text = ", ".join(outage_ids) or "Not reported"
+            violation_ids = tuple(dict.fromkeys(
+                str(getattr(item, "element_id", "")).strip()
                 for item in violations
-                if str(getattr(item, "severity", "") or "").strip()
+                if str(getattr(item, "element_id", "")).strip()
+            ))
+            violation_text = ", ".join(violation_ids) or "—"
+            if query and not any(
+                query in text.casefold()
+                for text in (case_id, outage_text, violation_text)
+            ):
+                continue
+            severity_values = tuple(
+                getattr(item, "severity", None) for item in violations
+                if getattr(item, "severity", None) is not None
             )
-            severity_rank = {"critical": 4, "high": 3, "major": 3, "medium": 2, "moderate": 2, "low": 1, "minor": 1}
-            highest = max(severities, key=lambda item: severity_rank.get(item.casefold(), 0), default="—")
+            numeric_severities = tuple(
+                float(item) for item in severity_values
+                if isinstance(item, (int, float)) and not isinstance(item, bool)
+            )
+            if numeric_severities:
+                highest = f"{max(numeric_severities):g}"
+            else:
+                highest = max((str(item) for item in severity_values), default="—")
             outcome = "Passed" if success else "Failed"
             if not converged:
                 outcome = "Non-converged" if success else "Failed / non-converged"
             rows.append((
                 case_id, outage_text, outcome,
                 "Converged" if converged else "Not converged",
-                str(len(violations)), highest,
+                str(len(violations)), highest, violation_text,
+                tuple(dict.fromkeys((*violation_ids, *outage_ids))),
             ))
         self._contingency_table.setSortingEnabled(False)
         self._contingency_table.setRowCount(len(rows))
         for row_index, values in enumerate(rows):
-            for column, item in enumerate(values):
-                self._contingency_table.setItem(row_index, column, QTableWidgetItem(str(item)))
+            for column, item in enumerate(values[:7]):
+                cell = QTableWidgetItem(str(item))
+                if column == 0:
+                    cell.setData(32, values[7])
+                self._contingency_table.setItem(row_index, column, cell)
         self._contingency_table.setSortingEnabled(True)
         self._contingency_table.setVisible(value is not None)
         self._contingency_table.resizeColumnsToContents()
