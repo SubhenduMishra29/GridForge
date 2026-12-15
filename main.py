@@ -14,6 +14,7 @@ from uuid import uuid4
 from core.application.bootstrap import create_application, recover_application
 from core.application.recovery import ApplicationRecoveryComposition
 from core.application import Application
+from core.application.study_result_export import StudyResultExportService
 from core.application.errors import ExecutionError
 from core.application.events import ProjectLoaded
 from core.application.services.sld_service import SLDService
@@ -2111,6 +2112,8 @@ def _build_application_impl(
     study_tool_runtime.bind_study_case_controller(study_case_controller)
     study_tool_runtime.bind_study_case_selection_provider(study_cases_panel.selected_case_id)
     workspace_surface_host.bind_transient_result_provider(lambda: study_cases_panel.transient_result_model)
+    study_result_export_service = StudyResultExportService()
+    study_cases_panel.set_export_handler(study_result_export_service.export_to_path)
     study_cases_panel.set_run_handler(study_case_controller.run_study)
     study_cases_panel.set_run_draft_handler(study_case_controller.run_draft_study)
     study_cases_panel.set_cancel_handler(study_case_controller.cancel_study)
