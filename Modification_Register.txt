@@ -20613,3 +20613,18 @@ Study ToolShelf comparison route:
   now follows the active Results / Transient Runs / Execution Archive selection
   and routes exactly two selected live/archive execution identities through
   Application.compare_study_execution_results().
+
+
+Latest Madhuri fork PR/branch review:
+- Reviewed fork PR #264 (optional transient telemetry channels). Its absent-channel
+  guard is already covered in root read_service.py; the root implementation
+  additionally retains canonical_equipment_type filtering and explicit
+  None/empty-source checks. The fork variant drops that equipment-type
+  exclusion and was not transplanted.
+- Reviewed fork PRs #265, #266 and #267. They contain test-fixture changes
+  only; no test files were changed or run under the current instruction to
+  defer tests.
+- Rechecked contingency result-inspector and candidate-contract branches.
+  Their versions omit or weaken current root Power Flow/Short-Circuit/
+  Protection result detail and canonical equipment-type validation; no
+  replacement was accepted.
