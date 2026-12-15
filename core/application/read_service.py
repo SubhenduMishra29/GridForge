@@ -1859,9 +1859,17 @@ class StudyReadService:
             if before is not None and (saved_at is None or saved_at > before):
                 continue
             if needle:
+                # Archive search spans immutable execution provenance as well as
+                # descriptive fields, so records remain discoverable after the
+                # active project revision or activation generation advances.
                 haystack = " ".join((
-                    str(row.study_id), row.study_type, row.status, row.message,
-                    str(row.metadata), str(row.record_id),
+                    str(row.record_id), str(row.study_id), row.project_id,
+                    str(row.activation_generation), str(row.source_revision),
+                    row.study_type, row.status, row.message,
+                    str(row.draft_document_id or ""),
+                    str(row.draft_snapshot_id or ""),
+                    str(row.draft_revision if row.draft_revision is not None else ""),
+                    str(row.metadata),
                 )).casefold()
                 if needle not in haystack:
                     continue
