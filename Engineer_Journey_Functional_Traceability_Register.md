@@ -1197,3 +1197,20 @@ After `ReconnectDraftConnectionCommand` reports success, SelectTool now reads th
 - Acceptance remains open for plotting, filtering, archived-result inspection,
   full study-type authoring and save/reopen provenance.
 - Static source fetch-back only; no tests, imports, CI, runtime or GUI checks.
+
+
+### Contingency Study Case authoring — 2026-12-15
+
+- Added Contingency Study Case authoring with N-1/N-2/N-3, optional outage
+  equipment IDs, voltage bounds and thermal loading threshold.
+- Controller creates the existing PowerFlowStudyConfiguration required by
+  the Application-registered contingency handler and stores remaining
+  parameters in the Study Case configuration mapping.
+- Explicit outage IDs are validated against the active Application
+  NetworkReadModel, including canonical in-service state. N-k candidate
+  feasibility is rejected before case registration when fewer than k
+  candidates are available.
+- Application execution, cancellation token, project scope and immutable
+  result publication remain unchanged.
+- Acceptance remains open for candidate type filtering, result inspection
+  and outage provenance. No tests/CI/import/runtime/GUI checks were run.
