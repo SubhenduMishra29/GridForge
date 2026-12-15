@@ -44,6 +44,30 @@ class StudyInspectorWidget(QWidget):
             dashboard.hide()
         layout.addStretch(1)
 
+    @staticmethod
+    def _format_detail_lines(lines: tuple[str, ...], *, prefix: str, limit: int = 18) -> str:
+        """Render flattened read-model values as bounded, readable key/value fields."""
+        rendered = []
+        for line in lines[:limit]:
+            key, separator, value = line.partition(":")
+            if not separator:
+                rendered.append(line)
+                continue
+            normalized = key.removeprefix(prefix).strip(". ")
+            label = normalized.replace(".", " / ").replace("_", " ").strip().title()
+            rendered.append(f"{label or 'Detail'}: {value.strip()}")
+        if len(lines) > limit:
+            rendered.append(f"… {len(lines) - limit} additional fields omitted")
+        return "\n".join(rendered) if rendered else "Not published by the Study Case read model."
+
+    @staticmethod
+    def _execution_section(lines: tuple[str, ...]) -> tuple[str, ...]:
+        """Prioritize published execution and solver fields without interpreting values."""
+        preferred = ("last_execution.", "solver.", "result.", "execution.", "diagnostic")
+        ordered = tuple(line for prefix in preferred for line in lines if line.lower().startswith(prefix))
+        remaining = tuple(line for line in lines if line not in ordered)
+        return ordered + remaining
+
     def set_study_case(self, row: object | None) -> None:
         """Refresh from an Application read-model row; never mutate the selected case."""
         if row is None:
@@ -70,21 +94,15 @@ class StudyInspectorWidget(QWidget):
         details = tuple(str(value) for value in (getattr(row, "details", ()) or ()))
         configuration = tuple(value for value in details if value.startswith("configuration"))
         provenance = tuple(value for value in details if value.startswith("case_source_revision"))
-        execution = tuple(
-            value for value in details
-            if not value.startswith("configuration") and not value.startswith("case_source_revision")
-        )
-        self._configuration.setText(
-            "Configuration:\n" + ("\n".join(configuration) if configuration else "Not supplied by the Study Case read model.")
-        )
-        self._provenance.setText(
-            "Source revision:\n" + ("\n".join(provenance) if provenance else "Unavailable")
-        )
+        execution = tuple(value for value in details if not value.startswith("configuration") and not value.startswith("case_source_revision"))
+        self._configuration.setText("Study Configuration\n" + self._format_detail_lines(configuration, prefix="configuration", limit=24))
+        self._provenance.setText("Source Revision / Provenance\n" + self._format_detail_lines(provenance, prefix="case_source_revision", limit=12))
         message = str(getattr(row, "message", "") or "").strip()
-        diagnostics = ([f"Lifecycle detail: {message}"] if message else []) + list(execution)
-        self._diagnostics.setText(
-            "Execution / solver diagnostics:\n" + ("\n".join(diagnostics) if diagnostics else "No execution diagnostics are published.")
-        )
+        diagnostics = ((f"Lifecycle detail: {message}",) if message else ()) + self._execution_section(execution)
+        diagnostic_text = "\n".join(diagnostics[:24]) if diagnostics else "No execution diagnostics are published."
+        if len(diagnostics) > 24:
+            diagnostic_text += f"\n… {len(diagnostics) - 24} additional diagnostics omitted"
+        self._diagnostics.setText("Execution & Solver Diagnostics\n" + diagnostic_text)
         if self._dashboard is not None:
             self._dashboard.setVisible(study_type == "transient_stability")
 
