@@ -19955,3 +19955,17 @@ Target: PR #1696 foundation
 - Verification: source fetch-back only. No tests, imports, CI, runtime or GUI
   acceptance performed, per current instruction.
 ======================================================================
+
+
+GridForge V2 — Protection dependency-integrity reconciliation into #1696
+Date: 2026-12-15
+Branch: feat/protection-dependency-integrity-1696
+
+Corrections:
+- Added Application-owned, activation-fenced Protection dependency registry and baseline comparison APIs.
+- Added typed ADDED/REMOVED/CHANGED dependency comparison with reverse consumer impact.
+- Captured per-element dependency fingerprints in durable Protection cycle audit payloads.
+- Bound Protection Study results to immutable dependency fingerprints and explicit NON_OPERATING_STUDY scope; reject results if dependencies change during evaluation.
+- Protection Inspector UI projection reconciliation follows as a separate change.
+
+Verification boundary: source fetch-back only; no tests, imports, CI, startup or GUI checks run per current instruction.

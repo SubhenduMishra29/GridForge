@@ -279,6 +279,69 @@ class ProtectionDependencyRegistry:
         return self.consumers.get((kind, identity), ())
 
 
+@dataclass(frozen=True, slots=True)
+class ProtectionDependencyChange:
+    """One typed dependency difference and its old/new Protection consumers."""
+
+    kind: str
+    identity: str
+    change_type: str
+    previous_fingerprint: str | None
+    current_fingerprint: str | None
+    affected_element_ids: tuple[str, ...]
+
+
+def compare_protection_dependency_registries(
+    baseline: ProtectionDependencyRegistry,
+    current: ProtectionDependencyRegistry,
+) -> tuple[ProtectionDependencyChange, ...]:
+    """Compare coherent snapshots from the same project activation."""
+    if not isinstance(baseline, ProtectionDependencyRegistry) or not isinstance(
+        current, ProtectionDependencyRegistry
+    ):
+        raise TypeError("baseline and current must be ProtectionDependencyRegistry snapshots.")
+    if (
+        baseline.project_id != current.project_id
+        or baseline.activation_generation != current.activation_generation
+    ):
+        raise ValueError("Dependency snapshots belong to different project activations.")
+
+    def fingerprints(registry: ProtectionDependencyRegistry) -> dict[tuple[str, str], str]:
+        values: dict[tuple[str, str], str] = {}
+        for descriptor in registry.descriptors.values():
+            for dependency in descriptor.dependencies:
+                key = (dependency.kind, dependency.identity)
+                previous = values.get(key)
+                if previous is not None and previous != dependency.fingerprint:
+                    raise ValueError(
+                        f"Conflicting fingerprints for shared dependency {dependency.kind}:{dependency.identity}."
+                    )
+                values[key] = dependency.fingerprint
+        return values
+
+    before = fingerprints(baseline)
+    after = fingerprints(current)
+    changes: list[ProtectionDependencyChange] = []
+    for kind, identity in sorted(set(before) | set(after)):
+        old = before.get((kind, identity))
+        new = after.get((kind, identity))
+        if old == new:
+            continue
+        change_type = "ADDED" if old is None else "REMOVED" if new is None else "CHANGED"
+        affected = tuple(sorted(
+            set(baseline.consumers_for(kind, identity))
+            | set(current.consumers_for(kind, identity))
+        ))
+        changes.append(ProtectionDependencyChange(
+            kind=kind,
+            identity=identity,
+            change_type=change_type,
+            previous_fingerprint=old,
+            current_fingerprint=new,
+            affected_element_ids=affected,
+        ))
+    return tuple(changes)
+
 def build_protection_dependency_registry(
     network: Network,
     configuration: ProtectionProjectConfiguration,
@@ -1023,5 +1086,7 @@ __all__ = [
     "ProtectionDependency",
     "ProtectionElementDependencyDescriptor",
     "ProtectionDependencyRegistry",
+    "ProtectionDependencyChange",
+    "compare_protection_dependency_registries",
     "build_protection_dependency_registry",
 ]

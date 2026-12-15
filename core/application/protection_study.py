@@ -458,6 +458,9 @@ class ProtectionStudyResult:
     execution: ProtectionExecutionResult
     fault_scenarios: tuple[ProtectionFaultScenarioResult, ...] = ()
     measurement_snapshot_evaluated: bool = True
+    dependency_fingerprints: Mapping[str, str] = field(default_factory=dict)
+    dependency_snapshot_status: str = "unavailable"
+    evaluation_scope: str = "NON_OPERATING_STUDY"
 
     def __post_init__(self) -> None:
         if not isinstance(self.study_id, UUID):
@@ -476,6 +479,18 @@ class ProtectionStudyResult:
             raise ValueError("evaluation_time must be finite and non-negative.")
         if not isinstance(self.measurement_snapshot_evaluated, bool):
             raise TypeError("measurement_snapshot_evaluated must be a boolean.")
+        fingerprints = dict(self.dependency_fingerprints)
+        if any(
+            not isinstance(key, str) or not key.strip()
+            or not isinstance(value, str) or not value.strip()
+            for key, value in fingerprints.items()
+        ):
+            raise ValueError("dependency_fingerprints must map non-empty element IDs to fingerprints.")
+        object.__setattr__(self, "dependency_fingerprints", MappingProxyType(fingerprints))
+        if self.dependency_snapshot_status not in {"complete", "incomplete", "unavailable"}:
+            raise ValueError("dependency_snapshot_status must be complete, incomplete or unavailable.")
+        if self.evaluation_scope != "NON_OPERATING_STUDY":
+            raise ValueError("Protection Study dependency evidence must remain explicitly non-operating.")
         scenarios = tuple(self.fault_scenarios)
         if any(not isinstance(item, ProtectionFaultScenarioResult) for item in scenarios):
             raise TypeError("fault_scenarios must contain ProtectionFaultScenarioResult values.")
@@ -595,6 +610,13 @@ class ProtectionStudyHandler:
         active_fingerprint = canonical_configuration_value(active_configuration.to_dict())
         if active_fingerprint != configuration.configuration_fingerprint:
             raise RuntimeError("Protection configuration changed after the Protection Study Case was defined; recreate the Study Case.")
+
+        dependency_registry = application.read_protection_dependency_registry()
+        dependency_fingerprints = {
+            element_id: descriptor.fingerprint
+            for element_id, descriptor in dependency_registry.descriptors.items()
+        }
+        dependency_snapshot_status = "complete" if dependency_registry.complete else "incomplete"
 
         fault_scenario_results: list[ProtectionFaultScenarioResult] = []
         detached_network = execution_context.project_snapshot.network
@@ -984,6 +1006,21 @@ class ProtectionStudyHandler:
         ):
             raise RuntimeError("Project or protection-study source revision changed during evaluation.")
 
+        current_dependency_registry = application.read_protection_dependency_registry()
+        current_dependency_fingerprints = {
+            element_id: descriptor.fingerprint
+            for element_id, descriptor in current_dependency_registry.descriptors.items()
+        }
+        if (
+            current_dependency_fingerprints != dependency_fingerprints
+            or current_dependency_registry.project_id != dependency_registry.project_id
+            or current_dependency_registry.activation_generation != dependency_registry.activation_generation
+        ):
+            raise RuntimeError(
+                "Protection dependencies changed during Study evaluation; result cannot be "
+                "accepted as current dependency evidence."
+            )
+
         return ProtectionStudyResult(
             study_id=request.study_id,
             project_id=request.project_id,
@@ -996,6 +1033,9 @@ class ProtectionStudyHandler:
             execution=execution,
             fault_scenarios=tuple(fault_scenario_results),
             measurement_snapshot_evaluated=measurement_snapshot_evaluated,
+            dependency_fingerprints=dependency_fingerprints,
+            dependency_snapshot_status=dependency_snapshot_status,
+            evaluation_scope="NON_OPERATING_STUDY",
         )
 
 
