@@ -535,6 +535,8 @@ class StudyCaseController:
             raise TypeError("Protection coordination pairs must use typed coordination contracts.")
         if len({item.scenario_id for item in scenarios}) != len(scenarios):
             raise ValueError("Protection fault scenario IDs must be unique.")
+        if pairs and not scenarios:
+            raise ValueError("Protection coordination pairs require at least one explicit fault scenario.")
         bus_ids = set(self.available_bus_ids())
         if scenarios and any(item.configuration.fault_bus_id not in bus_ids for item in scenarios):
             raise ValueError("Every Protection fault scenario must reference a Bus in the active network.")
