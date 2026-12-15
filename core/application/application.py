@@ -4268,6 +4268,42 @@ class Application:
             activation_generation=activation_generation,
         )
 
+    def compare_study_execution_results(
+        self, left_source: str, left_id: UUID,
+        right_source: str, right_id: UUID,
+    ) -> Any:
+        """Compare two live/archive executions through the canonical StudyReadService."""
+        context = self.project_lifecycle.context
+        if context is None or not self.project_lifecycle.has_project or self.project_lifecycle.state != "ACTIVE":
+            raise RuntimeError("An active project is required to compare Study Results.")
+        def resolve(source: str, identity: UUID) -> Any:
+            if not isinstance(source, str) or source not in {"live", "archive"}:
+                raise ValueError("Study comparison source must be 'live' or 'archive'.")
+            if not isinstance(identity, UUID):
+                raise TypeError("Study execution identities must be UUID values.")
+            if source == "live":
+                result = self._study_read_service.result(
+                    identity,
+                    project_id=context.project_id,
+                    activation_generation=self.project_lifecycle.activation_generation,
+                    current_revision=self.revision,
+                )
+                if result is None:
+                    raise KeyError(f"Live Study Result '{identity}' is unavailable in the active project generation.")
+                return result
+            return self._study_read_service.archived_result(
+                identity, project_id=context.project_id,
+            )
+
+        left = resolve(left_source, left_id)
+        right = resolve(right_source, right_id)
+        return self._study_read_service.compare_study_results(
+            left, right,
+            project_id=context.project_id,
+            activation_generation=self.project_lifecycle.activation_generation,
+            current_revision=self.revision,
+        )
+
     def compare_archived_study_results(self, left_record_id: UUID, right_record_id: UUID) -> Any:
         """Compare two archived executions without silently mixing project/study types."""
         context = self.project_lifecycle.context
