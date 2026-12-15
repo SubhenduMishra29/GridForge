@@ -146,12 +146,20 @@ class StudyInspectorWidget(QWidget):
         self._freshness.setText(
             "Revision freshness: CURRENT" if current else "Revision freshness: STALE"
         )
-        self._input_validation.setText(
-            "Input validation: typed Study Case definition is registered; "
-            "a separate validation report is not published."
-        )
-
         details = tuple(str(value) for value in (getattr(row, "details", ()) or ()))
+        validation_lines = tuple(
+            value for value in details
+            if value.lower().startswith((
+                "validation", "input_validation", "configuration.validation",
+            ))
+        )
+        self._input_validation.setText(
+            "Input Validation\n" + self._format_detail_lines(
+                validation_lines, prefix="validation", limit=12
+            )
+            if validation_lines else
+            "Input validation: no separate validation report is published by the Study Case read model."
+        )
         numerical = next(
             (value for value in details
              if value.startswith("last_execution.numerical_result_available:")),
