@@ -537,6 +537,7 @@ class StudyCasesPanelWidget(QWidget):
         self._transient_result_view.set_playback_frame_handler(handler)
 
     def set_transient_result(self, result: TransientResultPresentationReadModel) -> None:
+        self._clear_structured_result_details()
         """Display complete aligned transient samples and their event timeline."""
         self._contingency_result_value = None
         self._contingency_table.setVisible(False)
@@ -562,6 +563,7 @@ class StudyCasesPanelWidget(QWidget):
 
 
     def set_archive_comparison_result(self, result: object) -> None:
+        self._clear_structured_result_details()
         """Render the Application comparison read model without recalculating values."""
         self._contingency_result_value = None
         self._contingency_table.setVisible(False)
@@ -876,6 +878,7 @@ class StudyCasesPanelWidget(QWidget):
         self._render_contingency_aggregate()
 
     def set_contingency_result(self, value: object, *, provenance: object | None = None, historical: bool = False) -> None:
+        self._clear_structured_result_details()
         """Render live or archived Application-published contingency cases."""
         self._contingency_result_value = value
         provenance_lines = []
@@ -979,6 +982,14 @@ class StudyCasesPanelWidget(QWidget):
         self._contingency_search.setVisible(value is not None)
         self._render_contingency_aggregate()
         self._render_contingency_scenario_ranking()
+
+    def _clear_structured_result_details(self) -> None:
+        self._structured_result_rows = ()
+        self._result_detail_filter.clear()
+        self._result_detail_filter.setVisible(False)
+        self._result_detail_table.setRowCount(0)
+        self._result_detail_table.setVisible(False)
+        self._result_list.setVisible(True)
 
     def set_structured_result_details(self, title: str, lines: Iterable[str]) -> None:
         """Render bounded Application result lines as searchable engineering rows."""
