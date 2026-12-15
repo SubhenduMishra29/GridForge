@@ -20032,3 +20032,30 @@ Verification:
 - Source edits and GitHub fetch-back inspection only.
 - No tests, imports, CI, runtime, GUI, solver execution or numerical study
   execution performed, per instruction.
+
+======================================================================
+GridForge V2 — Repeatable Protection Study scenario and coordination authoring
+Date: 2026-12-15
+Branch: integration/protection-study-1696-r3
+Target: PR #1749
+
+- Extended the Studies panel with repeatable fault-scenario rows and
+  repeatable coordination-pair rows.
+- Function and CT-binding selectors are populated from the existing
+  Application-owned Protection function and measurement-binding read models.
+  Binding choices are filtered to the selected Protection function and
+  current-measurement type; no free-text identity entry is used.
+- The controller converts rows to immutable ProtectionFaultScenario and
+  ProtectionCoordinationPairConfiguration contracts, validates unique
+  scenario identities and active-network Bus references, and rejects
+  coordination pairs without explicit fault scenarios.
+- Application-captured Protection configuration is used to verify that both
+  coordination functions and CT bindings belong to the selected project
+  configuration and that each binding belongs to its declared function.
+- No relay operation is dispatched, no breaker state is changed, and no live
+  Protection settings are mutated.
+
+Verification:
+- Source edits and fetch-back inspection only.
+- No tests, imports, CI, runtime, GUI, solver or numerical scenario execution
+  performed, per instruction.
