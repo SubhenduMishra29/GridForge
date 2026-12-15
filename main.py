@@ -2132,9 +2132,9 @@ def _build_application_impl(
                 raise RuntimeError("Application returned an empty typed Study Result export.")
             # ControlSurfaceHost supplies a same-directory temporary destination
             # and atomically replaces the requested file only after this returns.
-            with open(destination, "w", encoding="utf-8", newline="\\n") as stream:
+            with open(destination, "w", encoding="utf-8") as stream:
                 stream.write(payload)
-                stream.write("\\n")
+                stream.write(chr(10))
             return destination
         return study_result_export_service.export_to_path(result, destination)
 
