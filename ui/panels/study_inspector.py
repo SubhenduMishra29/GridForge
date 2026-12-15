@@ -142,7 +142,7 @@ class StudyInspectorWidget(QWidget):
         )
         solver_lines = tuple(
             value for value in details
-            if value.startswith("last_execution.solver.")
+            if value.startswith(("last_execution.solver.", "last_execution.diagnostic:"))
         )
         self._solver_convergence.setText(
             "Solver convergence / diagnostics\n"
@@ -159,6 +159,9 @@ class StudyInspectorWidget(QWidget):
             value for value in details
             if not value.startswith("configuration")
             and not value.startswith("case_source_revision")
+            and not value.startswith("last_execution.solver.")
+            and not value.startswith("last_execution.diagnostic:")
+            and not value.startswith("last_execution.numerical_result_available:")
         )
         self._configuration.setText(
             "Study Configuration\n" + self._format_detail_lines(
