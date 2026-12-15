@@ -20117,6 +20117,8 @@ Branch: feat/transient-event-discontinuity-playback-navigation-1696
 - When playback is active, seeking preserves the session's playing state and
   resets its time anchor through TransientPlaybackSession.seek_sample.
 - Non-dispatched schedule rows do not seek because they are not recorded events.
+- Initial row selection while loading a result populates the existing details
+  panes without unexpectedly moving the playback cursor.
 
 Verification boundary: source edits and Git fetch-back only. No tests, imports,
 CI/workflows, application startup, Qt runtime or GUI acceptance checks were run.
