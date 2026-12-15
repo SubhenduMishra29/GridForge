@@ -1615,10 +1615,15 @@ class StudyCasesPanelWidget(QWidget):
             lines,
         )
 
-    def select_case(self, study_id: UUID) -> None:
+    def select_case(self, study_id: UUID | None) -> None:
+        """Select a canonical Study Case identity, or clear selection when None."""
+        if study_id is None:
+            if self._list.currentRow() >= 0:
+                self._list.setCurrentRow(-1)
+            return
         index = next((i for i, row in enumerate(self._case_rows)
                       if getattr(row, "study_id", None) == study_id), -1)
-        if index >= 0:
+        if index >= 0 and self._list.currentRow() != index:
             self._list.setCurrentRow(index)
 
     def selected_case(self) -> object | None:
