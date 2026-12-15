@@ -20688,3 +20688,27 @@ Verification:
 - No tests, imports, application startup, Qt runtime, GUI acceptance or
   CI/workflows were run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Studies / Protection / Control method-level reconciliation
+Date: 2026-12-15
+Target: SubhenduMishra29/GridForge PR #1696
+Branch: feature/workbench-control-study-reconciliation-1696-20261215
+
+- Stacked the Studies & Results Workbench source from #1767 as the baseline.
+- Reconciled project-scoped Control feedback from #1769 without replacing the
+  Studies/Protection Application implementation: feedback evaluation,
+  activation-scoped cycle provenance, measurement feedback snapshots,
+  persisted feedback bindings, source/destination type validation and
+  project-bootstrap channel validation are retained.
+- Reconciled transactional Control runtime reset from #1770 through the
+  Application execution lock and ControlStateChanged reset event; ControlEngine
+  exposes the reset facade and LogicEngine prepares state before replacement.
+- Preserved Protection Study isolation: Study evaluation uses a separate
+  runtime with dispatch disabled and does not route trip actions to the live
+  dispatcher.
+- All changes are source-level contributions; no tests, imports, CI, runtime or
+  GUI checks were run, per instruction.
+- Functional acceptance and final upstream integration remain pending.
+======================================================================
