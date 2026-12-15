@@ -20390,3 +20390,18 @@ Results export hardening:
 - Export commands require an explicit selected result or one/two selected
   executions and report invalid selection rather than exporting an unrelated
   Study Case.
+
+
+Results surface reconciliation correction:
+- Re-homed the StudyCasesPanel's detailed structured-result and
+  Contingency/Protection result widgets into the central ReportsWorkspaceView
+  as a dedicated Detailed Results tab. Only duplicate archive/transient/export
+  compatibility widgets remain hidden in StudyCasesPanel.
+- Live Reports selection now selects the corresponding UUID Study Case in
+  Explorer; Explorer selection synchronizes the canonical Reports result list.
+- Reports archive selection now routes the selected archive record through
+  StudyProjection's existing archived-result selection path, preserving
+  historical provenance and specialized Contingency/Protection rendering.
+- Archived transient execution currently displays published summary/provenance
+  only; archived time-series playback remains deferred until an
+  Application-owned archived transient presentation read model is available.
