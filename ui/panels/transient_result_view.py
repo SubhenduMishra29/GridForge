@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from bisect import bisect_left
 from collections.abc import Mapping
 
 from core.application.read_models import TransientResultPresentationReadModel
@@ -516,6 +517,35 @@ class TransientResultViewWidget(QWidget):
         self._chart_view.setChart(QChart())
         self.setVisible(False)
 
+    def _seek_playback_time(self, time_s: float, *, source: str) -> None:
+        """Seek to the nearest recorded playback sample without interpolation."""
+        session = self._playback_session
+        model = self._model
+        if session is None or model is None or not model.time_s:
+            return
+        times = model.time_s
+        position = bisect_left(times, float(time_s))
+        candidates = []
+        if position < len(times):
+            candidates.append(position)
+        if position > 0:
+            candidates.append(position - 1)
+        if not candidates:
+            return
+        sample_index = min(
+            candidates,
+            key=lambda index: (abs(times[index] - float(time_s)), index),
+        )
+        try:
+            frame = session.seek_sample(sample_index)
+        except (RuntimeError, ValueError, IndexError):
+            return
+        self._publish_playback_frame(frame)
+        self._playback_time.setText(
+            f"{frame.simulation_time_s:.6g} s  |  sample {frame.sample_index + 1}/"
+            f"{model.sample_count}  |  seeked from {source} at {float(time_s):.6g} s"
+        )
+
     def _show_selected_event_details(self, row: int) -> None:
         model = self._model
         if model is None or row < 0 or row >= len(model.events):
@@ -548,6 +578,7 @@ class TransientResultViewWidget(QWidget):
             )
         self._event_details.setText(" | ".join(details))
         self._render_selected_signal()
+        self._seek_playback_time(event.marker_time, source=f"event {event.event_id}")
 
     def _fit_full_trace(self) -> None:
         """Clear event focus and restore the complete displayed time range."""
@@ -580,6 +611,7 @@ class TransientResultViewWidget(QWidget):
             details.append("Post-event electrical solution: unavailable; no successful post-state is claimed.")
             details.append(f"Observed detached topology revision after dispatch: {item.post_topology_revision}")
         self._discontinuity_details.setText(" | ".join(details))
+        self._seek_playback_time(item.time_s, source="event discontinuity")
 
     def _show_selected_quality_details(self, row: int) -> None:
         model = self._model
