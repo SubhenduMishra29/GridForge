@@ -4203,6 +4203,40 @@ class Application:
             current_revision=self.revision,
         )
 
+    def read_transient_study_result(
+        self, study_id: UUID, *, max_display_samples: int = 2000,
+    ) -> Any:
+        """Return the Application-owned live transient presentation read model."""
+        context = self.project_lifecycle.context
+        if context is None or not self.project_lifecycle.has_project or self.project_lifecycle.state != "ACTIVE":
+            return None
+        if not isinstance(study_id, UUID):
+            raise TypeError("Transient Study Case identity must be a UUID.")
+        return self._study_read_service.transient_result(
+            study_id,
+            project_id=context.project_id,
+            activation_generation=self.project_lifecycle.activation_generation,
+            current_revision=self.revision,
+            max_display_samples=max_display_samples,
+        )
+
+    def read_archived_transient_study_result(
+        self, record_id: UUID, *, activation_generation: int | None = None,
+        max_display_samples: int = 2000,
+    ) -> Any:
+        """Return an Application-owned historical transient presentation with archive provenance."""
+        context = self.project_lifecycle.context
+        if context is None or not self.project_lifecycle.has_project or self.project_lifecycle.state != "ACTIVE":
+            raise RuntimeError("An active project is required to read archived transient Study Results.")
+        if not isinstance(record_id, UUID):
+            raise TypeError("Archived transient Study Result identity must be a UUID.")
+        return self._study_read_service.archived_transient_result(
+            record_id,
+            project_id=context.project_id,
+            activation_generation=activation_generation,
+            max_display_samples=max_display_samples,
+        )
+
     def read_archived_study_results(
         self, *, study_type: str | None = None, status: str | None = None,
         saved_after: str | None = None, saved_before: str | None = None,
