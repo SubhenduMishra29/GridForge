@@ -92,6 +92,13 @@ class StudyCasesPanelWidget(QWidget):
         self._protection_breaker_time.setPlaceholderText("Downstream breaker clearing time (s)")
         self._protection_cti = QLineEdit(self)
         self._protection_cti.setPlaceholderText("Required CTI (s)")
+        self._protection_scenario_rows: list[tuple[str, str, str, str, str]] = []
+        self._protection_scenario_list = QListWidget(self)
+        self._protection_scenario_list.setMaximumHeight(100)
+        self._add_protection_scenario = QPushButton("Add Fault Scenario", self)
+        self._remove_protection_scenario = QPushButton("Remove Selected Scenario", self)
+        self._add_protection_scenario.clicked.connect(self._add_protection_fault_scenario)
+        self._remove_protection_scenario.clicked.connect(self._remove_protection_fault_scenario)
 
         # Keep numeric study inputs editable as text while rejecting non-numeric
         # keystrokes early. Application/StudyService validation remains authoritative.
@@ -131,6 +138,9 @@ class StudyCasesPanelWidget(QWidget):
         form.addRow("Protection fault type", self._protection_fault_type)
         form.addRow("Protection fault resistance (Ω)", self._protection_fault_r)
         form.addRow("Protection fault reactance (Ω)", self._protection_fault_x)
+        form.addRow("Configured fault scenarios", self._protection_scenario_list)
+        form.addRow(self._add_protection_scenario, self._remove_protection_scenario)
+
         form.addRow("Downstream function ID", self._protection_downstream)
         form.addRow("Downstream measurement binding ID", self._protection_downstream_binding)
         form.addRow("Upstream function ID", self._protection_upstream)
@@ -470,6 +480,33 @@ class StudyCasesPanelWidget(QWidget):
             and supported
         )
 
+    def _add_protection_fault_scenario(self) -> None:
+        scenario_id = self._protection_scenario_id.text().strip()
+        bus_id = self._protection_fault_bus.currentText().strip()
+        if not scenario_id or not bus_id:
+            return
+        row = (
+            scenario_id,
+            bus_id,
+            str(self._protection_fault_type.currentData()),
+            self._protection_fault_r.text().strip() or "0",
+            self._protection_fault_x.text().strip() or "0",
+        )
+        if any(existing[0] == scenario_id for existing in self._protection_scenario_rows):
+            return
+        self._protection_scenario_rows.append(row)
+        self._protection_scenario_list.addItem(
+            f"{scenario_id} | {bus_id} | {row[2]} | R={row[3]} Ω | X={row[4]} Ω"
+        )
+        self._protection_scenario_id.clear()
+
+    def _remove_protection_fault_scenario(self) -> None:
+        index = self._protection_scenario_list.currentRow()
+        if index < 0 or index >= len(self._protection_scenario_rows):
+            return
+        self._protection_scenario_rows.pop(index)
+        self._protection_scenario_list.takeItem(index)
+
     def _create_study_case(self) -> None:
         if self._create_handler is None:
             return
@@ -498,10 +535,13 @@ class StudyCasesPanelWidget(QWidget):
             self._protection_upstream_binding.text(),
             self._protection_breaker_time.text(),
             self._protection_cti.text(),
+            tuple(self._protection_scenario_rows),
         )
         if created is not None:
             self._case_name.clear()
             self._pv_buses.clear()
+            self._protection_scenario_rows.clear()
+            self._protection_scenario_list.clear()
 
     def _start_run(
         self,
