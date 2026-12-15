@@ -45,6 +45,7 @@ class StudyCasesPanelWidget(QWidget):
         self._study_type.addItem("Power Flow", "power_flow")
         self._study_type.addItem("Short-Circuit", "short_circuit")
         self._study_type.addItem("Transient Stability", "transient_stability")
+        self._study_type.addItem("Protection", "protection")
         self._slack_bus = QComboBox(self)
         self._fault_bus = QComboBox(self)
         self._pv_buses = QLineEdit(self)
@@ -63,6 +64,34 @@ class StudyCasesPanelWidget(QWidget):
         self._end_time.setText("10.0")
         self._dt = QLineEdit(self)
         self._dt.setText("0.01")
+
+        self._protection_time = QLineEdit(self)
+        self._protection_time.setText("0.0")
+        self._protection_dt = QLineEdit(self)
+        self._protection_dt.setPlaceholderText("Optional evaluation step (s)")
+        self._protection_scenario_id = QLineEdit(self)
+        self._protection_scenario_id.setPlaceholderText("Optional scenario ID")
+        self._protection_fault_bus = QComboBox(self)
+        self._protection_fault_type = QComboBox(self)
+        for label, value in (("Three-phase (3PH)", "3PH"), ("Single-line-to-ground (LG)", "LG"),
+                             ("Line-to-line (LL)", "LL"), ("Double-line-to-ground (LLG)", "LLG")):
+            self._protection_fault_type.addItem(label, value)
+        self._protection_fault_r = QLineEdit(self)
+        self._protection_fault_r.setText("0")
+        self._protection_fault_x = QLineEdit(self)
+        self._protection_fault_x.setText("0")
+        self._protection_downstream = QLineEdit(self)
+        self._protection_downstream.setPlaceholderText("Downstream Protection function ID")
+        self._protection_downstream_binding = QLineEdit(self)
+        self._protection_downstream_binding.setPlaceholderText("Downstream measurement binding ID")
+        self._protection_upstream = QLineEdit(self)
+        self._protection_upstream.setPlaceholderText("Upstream Protection function ID")
+        self._protection_upstream_binding = QLineEdit(self)
+        self._protection_upstream_binding.setPlaceholderText("Upstream measurement binding ID")
+        self._protection_breaker_time = QLineEdit(self)
+        self._protection_breaker_time.setPlaceholderText("Downstream breaker clearing time (s)")
+        self._protection_cti = QLineEdit(self)
+        self._protection_cti.setPlaceholderText("Required CTI (s)")
 
         # Keep numeric study inputs editable as text while rejecting non-numeric
         # keystrokes early. Application/StudyService validation remains authoritative.
@@ -95,6 +124,19 @@ class StudyCasesPanelWidget(QWidget):
         form.addRow("Fault reactance (Ω)", self._fault_x)
         form.addRow("Transient end time (s)", self._end_time)
         form.addRow("Transient step (s)", self._dt)
+        form.addRow("Protection evaluation time (s)", self._protection_time)
+        form.addRow("Protection evaluation step (s)", self._protection_dt)
+        form.addRow("Protection scenario ID", self._protection_scenario_id)
+        form.addRow("Protection fault Bus", self._protection_fault_bus)
+        form.addRow("Protection fault type", self._protection_fault_type)
+        form.addRow("Protection fault resistance (Ω)", self._protection_fault_r)
+        form.addRow("Protection fault reactance (Ω)", self._protection_fault_x)
+        form.addRow("Downstream function ID", self._protection_downstream)
+        form.addRow("Downstream measurement binding ID", self._protection_downstream_binding)
+        form.addRow("Upstream function ID", self._protection_upstream)
+        form.addRow("Upstream measurement binding ID", self._protection_upstream_binding)
+        form.addRow("Downstream breaker clearing time (s)", self._protection_breaker_time)
+        form.addRow("Required CTI (s)", self._protection_cti)
         self._create = QPushButton("Create Study Case", self)
         self._create.clicked.connect(self._create_study_case)
 
@@ -156,7 +198,7 @@ class StudyCasesPanelWidget(QWidget):
     def set_available_buses(self, bus_ids: Iterable[str]) -> None:
         """Refresh Bus choices from the Application network read model."""
         normalized = tuple(sorted({str(bus_id).strip() for bus_id in bus_ids if str(bus_id).strip()}))
-        for combo in (self._slack_bus, self._fault_bus):
+        for combo in (self._slack_bus, self._fault_bus, self._protection_fault_bus):
             previous = combo.currentText()
             existing = tuple(combo.itemText(index) for index in range(1, combo.count()))
             if existing == normalized:
@@ -443,6 +485,19 @@ class StudyCasesPanelWidget(QWidget):
             self._fault_x.text().strip() or "0",
             self._end_time.text(),
             self._dt.text(),
+            self._protection_time.text(),
+            self._protection_dt.text(),
+            self._protection_scenario_id.text(),
+            self._protection_fault_bus.currentText(),
+            str(self._protection_fault_type.currentData()),
+            self._protection_fault_r.text().strip() or "0",
+            self._protection_fault_x.text().strip() or "0",
+            self._protection_downstream.text(),
+            self._protection_downstream_binding.text(),
+            self._protection_upstream.text(),
+            self._protection_upstream_binding.text(),
+            self._protection_breaker_time.text(),
+            self._protection_cti.text(),
         )
         if created is not None:
             self._case_name.clear()
