@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 from collections.abc import Mapping
 from dataclasses import fields, is_dataclass
 from enum import Enum
 from pathlib import Path
+import tempfile
 from typing import Any
+from io import StringIO
 from uuid import UUID
 
 
@@ -112,21 +115,41 @@ class StudyResultExportService:
                 yield ("result", path or "value", json.dumps(value, ensure_ascii=False))
         yield from flatten(payload, "result")
 
+    @staticmethod
+    def _write_atomic(destination: Path, payload: bytes) -> None:
+        """Replace an export only after its complete payload is durably written."""
+        descriptor, temporary_name = tempfile.mkstemp(
+            dir=destination.parent,
+            prefix=f".{destination.name}.",
+            suffix=".tmp",
+        )
+        temporary_path = Path(temporary_name)
+        try:
+            with os.fdopen(descriptor, "wb") as stream:
+                stream.write(payload)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary_path, destination)
+        except BaseException:
+            temporary_path.unlink(missing_ok=True)
+            raise
+
     def export_to_path(self, result: object, path: str) -> Path:
-        """Write JSON or engineering CSV; the selected read model is never mutated."""
+        """Atomically write JSON or engineering CSV without mutating the read model."""
         destination = Path(path).expanduser()
         if destination.suffix.lower() not in {".json", ".csv"}:
             raise ValueError("Choose a .json or .csv export destination.")
         document = self.build_document(result)
         destination.parent.mkdir(parents=True, exist_ok=True)
         if destination.suffix.lower() == ".json":
-            destination.write_text(
-                json.dumps(document, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
-                encoding="utf-8",
-            )
+            payload = (
+                json.dumps(document, indent=2, ensure_ascii=False, allow_nan=False) + "\n"
+            ).encode("utf-8")
         else:
-            with destination.open("w", encoding="utf-8-sig", newline="") as stream:
-                writer = csv.writer(stream)
-                writer.writerow(("record_type", "identity", "details_json"))
-                writer.writerows(self._csv_rows(document))
+            buffer = StringIO(newline="")
+            writer = csv.writer(buffer)
+            writer.writerow(("record_type", "identity", "details_json"))
+            writer.writerows(self._csv_rows(document))
+            payload = ("\ufeff" + buffer.getvalue()).encode("utf-8")
+        self._write_atomic(destination, payload)
         return destination
