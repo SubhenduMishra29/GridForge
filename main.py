@@ -2267,12 +2267,58 @@ def _build_application_impl(
         if sld_canvas_projection.set_study_result(result):
             synchronize_canvas()
 
+    def _navigate_contingency_to_sld(element_ids: tuple[str, ...]) -> None:
+        """Select the clicked contingency's affected equipment in the canonical SLD."""
+        _activate_workspace(SLD_WORKSPACE_ID, "sld")
+        manager = canvas_composition.selection_manager
+        manager.clear(domain="node")
+        manager.clear(domain="connection")
+        document_model = getattr(gridforge_application.presentation, "model", None)
+        targets: list[tuple[str, str]] = []
+        for element_id in element_ids:
+            node = None
+            if document_model is not None:
+                node_getter = getattr(document_model, "get_node_by_equipment_id_optional", None)
+                if callable(node_getter):
+                    node = node_getter(str(element_id))
+                if node is None:
+                    node_getter = getattr(document_model, "get_node_optional", None)
+                    if callable(node_getter):
+                        node = node_getter(str(element_id))
+            if node is not None:
+                targets.append((str(getattr(node, "equipment_id", None) or element_id), "node"))
+                continue
+            if document_model is not None:
+                connection = next((
+                    item for item in getattr(document_model, "connections", ())
+                    if str(getattr(item, "properties", {}).get("core_connection_id", "")) == str(element_id)
+                ), None)
+                if connection is not None:
+                    targets.append((str(getattr(connection, "connection_id", "")), "connection"))
+        targets = [(identity, domain) for identity, domain in targets if identity]
+        if not targets:
+            messages_panel.append_message(
+                "Contingency navigation: none of the selected violation/outage equipment "
+                "has a symbol or Core connection in the active SLD document."
+            )
+            return
+        first_id, first_domain = targets[0]
+        manager.select_single(first_id, domain=first_domain)
+        for identity, domain in targets[1:]:
+            if domain == first_domain:
+                manager.add_to_selection(identity, domain=domain)
+            else:
+                manager.select_single(identity, domain=domain)
+        synchronize_canvas()
+        canvas_composition.view.setFocus()
+
     element_list_projection = ElementListProjection(application=gridforge_application, panel=element_list_panel); event_messages_projection = ApplicationEventMessagesProjection(panel=messages_panel); project_hierarchy_projection = ProjectHierarchyProjection(adapter=project_workspace_adapter, panel=project_panel, application=gridforge_application); validation_projection = ValidationProjection(application=gridforge_application, panel=messages_panel); study_projection = StudyProjection(
         application=gridforge_application,
         panel=study_cases_panel,
         result_changed=_update_study_result_overlay,
         results_changed=workspace_surface_host.refresh_study_results,
     )
+    study_cases_panel.set_contingency_navigation_handler(_navigate_contingency_to_sld)
     projection_coordinator = UIProjectionCoordinator(projections=(sld_update_coordinator, control_update_coordinator, selection_projection, element_list_projection, event_messages_projection, project_hierarchy_projection, validation_projection, study_projection)); resources["ui_projection_coordinator"] = projection_coordinator
     ui_update_boundary = UIUpdateBoundary(event_bus=gridforge_application.event_bus, projection_coordinator=projection_coordinator, queued=True); resources["ui_update_boundary"] = ui_update_boundary; ui_update_boundary.subscribe()
     bind_event_delivery_metrics = getattr(
