@@ -2116,7 +2116,6 @@ def _build_application_impl(
     )
     study_tool_runtime.bind_study_case_controller(study_case_controller)
     study_tool_runtime.bind_study_case_selection_provider(study_cases_panel.selected_case_id)
-    workspace_surface_host.bind_transient_result_provider(lambda: study_cases_panel.transient_result_model)
     workspace_surface_host.bind_study_case_panel(study_cases_panel)
     study_result_export_service = StudyResultExportService()
     workspace_surface_host.bind_study_result_export_handler(
@@ -2336,6 +2335,13 @@ def _build_application_impl(
         result_changed=_update_study_result_overlay,
         results_changed=workspace_surface_host.refresh_study_results,
     )
+
+    def _transient_result_for_study(study_id: object) -> object | None:
+        """Project the selected live transient result before Reports reads its immutable series."""
+        study_projection.select_result(study_id)
+        return study_cases_panel.transient_result_model
+
+    workspace_surface_host.bind_transient_result_provider(_transient_result_for_study)
     study_cases_panel.set_contingency_navigation_handler(_navigate_contingency_to_sld)
     projection_coordinator = UIProjectionCoordinator(projections=(sld_update_coordinator, control_update_coordinator, selection_projection, element_list_projection, event_messages_projection, project_hierarchy_projection, validation_projection, study_projection)); resources["ui_projection_coordinator"] = projection_coordinator
     ui_update_boundary = UIUpdateBoundary(event_bus=gridforge_application.event_bus, projection_coordinator=projection_coordinator, queued=True); resources["ui_update_boundary"] = ui_update_boundary; ui_update_boundary.subscribe()
