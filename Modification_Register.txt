@@ -20011,6 +20011,19 @@ Implementation:
 
 Verification boundary: fetched source back and checked table columns, aggregate selection path, equipment/category matching and case provenance anchors. No tests, imports, CI/workflows, startup or GUI acceptance run per current instruction.
 
+
+GridForge V2 — Results Workbench electrical quantity columns
+Date: 2026-12-15
+Branch: feat/results-electrical-quantity-columns-1696
+
+Implementation:
+- Expanded the structured Results table to dedicated engineering columns for section, equipment/bus, service state, terminals, electrical quantities, current/loss, rating/loading and additional values.
+- Power Flow bus rows now separate per-unit voltage, kV voltage and voltage angle.
+- Line/cable branch rows expose service state, terminal buses, from/to P/Q, current, active-power loss and loading/rating in separate fields.
+- Transformer rows expose service state, terminal buses, from/to P/Q, current, apparent-power flow and loading/rating.
+- Values are parsed from the existing bounded Application projection text; the UI does not calculate electrical quantities or infer acceptance limits.
+
+Verification boundary: source fetch-back and integration-anchor checks only; no tests, imports, CI/workflows, application startup or GUI acceptance run per current instruction.
 ======================================================================
 GridForge V2 — Protection Study authoring and durable project definition
 Date: 2026-12-15
