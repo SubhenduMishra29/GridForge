@@ -1244,3 +1244,21 @@ After `ReconnectDraftConnectionCommand` reports success, SelectTool now reads th
 - Remaining: richer case-table interactions, plotting, and archive inspection.
 - Verification: source edit and fetch-back only. No tests, imports, CI,
   runtime or GUI checks were run.
+
+
+### Contingency Candidate Type Contract Reconciliation — 2026-12-15
+
+- Corrected StudyCaseController's element-type validation and filtering to
+  consume ElementReadModel.attributes["canonical_equipment_type"], published
+  by NetworkReadService from the Core model TYPE contract.
+- This matches ContingencyAnalysis._get_candidates(), which compares the
+  Core element's canonical element_type value. Plural presentation collection
+  names such as "lines" are no longer passed as solver element types.
+- In-service state, selected outage identity validation, N-k minimum count,
+  and Application StudyService execution remain unchanged.
+- No Core/solver changes or duplicate candidate registry introduced.
+- Remaining: formal equipment-family eligibility rules and candidates in
+  registry families not exposed by NetworkReadService require a domain-owned
+  contract; current solver's all-in-service default is mirrored.
+- Verification: static source inspection and fetch-back only. No tests,
+  imports, CI, runtime or GUI checks were run.
