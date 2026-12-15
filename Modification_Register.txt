@@ -20518,3 +20518,17 @@ Protection authoring composition fix:
   Protection Study authoring dropdowns now receive Application-owned
   Protection function and measurement-binding choices instead of remaining
   unpopulated due to a missing UI binding.
+
+
+Live/archive comparison completion:
+- Added Application.compare_study_execution_results() to resolve live and
+  archived execution identities and delegate comparison to StudyReadService.
+- Reports now supports two selected live Study Results, two selected transient
+  runs, or two selected archived executions. The comparison page renders
+  Application compatibility, revision/generation provenance, base-compatible
+  numeric deltas, transient signal delta previews, matched events and
+  pre/post-event discontinuity deltas.
+- The UI displays only published comparison read-model values; it does not
+  calculate engineering deltas, interpolate time series or infer units/bases.
+- Compare Results is now a concrete Study ToolShelf action; the active action
+  is no longer limited to archive/archive comparisons.
