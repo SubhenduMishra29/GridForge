@@ -1182,3 +1182,20 @@ After `ReconnectDraftConnectionCommand` reports success, SelectTool now reads th
 - Corrected the Commit Network completion callback to inspect `ApplicationResult.success` after UI-thread finalization. A returned unsuccessful result is now shown with the validation-error role and its diagnostics are surfaced; it is no longer presented as a successful commit merely because the Future completed without raising.
 - The existing `complete_network_commit(result)` call remains before result presentation, preserving Application event/finalization and single-flight lock release for both successful and unsuccessful results.
 - Source-only correction. No tests, imports, CI, workflows, Qt runtime or GUI checks were run.
+
+
+### Contingency Study Case authoring — 2026-12-15
+
+- Added Contingency Study Case authoring with N-1/N-2/N-3, optional outage
+  equipment IDs, voltage bounds and thermal loading threshold.
+- Controller creates the existing PowerFlowStudyConfiguration required by
+  the Application-registered contingency handler and stores remaining
+  parameters in the Study Case configuration mapping.
+- Explicit outage IDs are validated against the active Application network
+  read model, including in-service state. Empty selection preserves the
+  existing analysis contract of all eligible in-service candidates.
+- Application execution, cancellation token, project scope and immutable
+  result publication remain unchanged.
+- Acceptance remains open for candidate type filtering, N-k feasibility,
+  result inspection and outage provenance.
+- Static source edits only; no tests, CI, imports, runtime or GUI experiments.
