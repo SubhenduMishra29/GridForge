@@ -6624,6 +6624,8 @@ class Application:
         *,
         evaluation_time: float,
         timestep: float | None = None,
+        fault_scenarios: tuple[Any, ...] = (),
+        coordination_pairs: tuple[Any, ...] = (),
     ) -> ProtectionStudyConfiguration:
         """Capture the active project's Protection configuration for a non-operating Study Case."""
         lifecycle = self.project_lifecycle
@@ -6645,6 +6647,8 @@ class Application:
             project_configuration,
             evaluation_time=evaluation_time,
             timestep=timestep,
+            fault_scenarios=fault_scenarios,
+            coordination_pairs=coordination_pairs,
         )
         current_lifecycle = self.project_lifecycle
         if (
