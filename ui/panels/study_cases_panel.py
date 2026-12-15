@@ -151,6 +151,11 @@ class StudyCasesPanelWidget(QWidget):
         self._result_list = QListWidget(self)
         self._result_detail_filter = QLineEdit(self)
         self._result_detail_filter.setPlaceholderText("Filter result path, equipment ID or quantity…")
+        self._result_section_filter = QComboBox(self)
+        self._result_section_filter.addItem("All sections", "all")
+        self._result_section_filter.currentIndexChanged.connect(self._render_structured_result_details)
+        self._result_detail_summary = QLabel("No structured result selected.", self)
+        self._result_detail_summary.setWordWrap(True)
         self._result_detail_filter.textChanged.connect(self._render_structured_result_details)
         self._structured_result_rows: tuple[tuple[str, str, str], ...] = ()
         self._result_detail_table = QTableWidget(self)
@@ -161,6 +166,9 @@ class StudyCasesPanelWidget(QWidget):
         self._result_detail_table.setSortingEnabled(True)
         self._result_detail_table.setVisible(False)
         self._result_detail_filter.setVisible(False)
+        self._result_section_filter.setCurrentIndex(0)
+        self._result_section_filter.setVisible(False)
+        self._result_detail_summary.setVisible(False)
         self._comparison_table = QTableWidget(self)
         self._comparison_table.setColumnCount(5)
         self._comparison_table.setHorizontalHeaderLabels(("Electrical Quantity", "Left", "Right", "Delta (R-L)", "Unit / Base"))
@@ -280,6 +288,8 @@ class StudyCasesPanelWidget(QWidget):
         layout.addWidget(self._result_heading)
         layout.addWidget(self._result_list)
         layout.addWidget(self._result_detail_filter)
+        layout.addWidget(self._result_section_filter)
+        layout.addWidget(self._result_detail_summary)
         layout.addWidget(self._result_detail_table)
         layout.addWidget(self._export_button)
         layout.addWidget(self._comparison_table)
@@ -1004,16 +1014,26 @@ class StudyCasesPanelWidget(QWidget):
             section = normalized_path.split(".", 1)[0].split("[", 1)[0] or "result"
             rows.append((section, normalized_path, value))
         self._structured_result_rows = tuple(rows)
+        sections = tuple(sorted({row[0] for row in rows}, key=str.casefold))
+        self._result_section_filter.blockSignals(True)
+        self._result_section_filter.clear()
+        self._result_section_filter.addItem("All sections", "all")
+        for section in sections:
+            self._result_section_filter.addItem(section.replace("_", " ").title(), section)
+        self._result_section_filter.blockSignals(False)
         self._result_list.setVisible(False)
         self._result_detail_filter.setText("")
         self._result_detail_filter.setVisible(True)
+        self._result_section_filter.setVisible(True)
         self._render_structured_result_details()
 
     def _render_structured_result_details(self, *_args: object) -> None:
         query = self._result_detail_filter.text().strip().casefold()
+        section_filter = str(self._result_section_filter.currentData() or "all")
         rows = tuple(
             row for row in self._structured_result_rows
-            if not query or any(query in value.casefold() for value in row)
+            if (section_filter == "all" or row[0] == section_filter)
+            and (not query or any(query in value.casefold() for value in row))
         )
         self._result_detail_table.setSortingEnabled(False)
         self._result_detail_table.setRowCount(len(rows))
@@ -1022,6 +1042,11 @@ class StudyCasesPanelWidget(QWidget):
                 self._result_detail_table.setItem(row_index, column, QTableWidgetItem(value))
         self._result_detail_table.setSortingEnabled(True)
         self._result_detail_table.setVisible(bool(self._structured_result_rows))
+        self._result_detail_summary.setText(
+            f"Showing {len(rows)} of {len(self._structured_result_rows)} result fields. "
+            "Filtering is presentation-only; published solver values are unchanged."
+        )
+        self._result_detail_summary.setVisible(bool(self._structured_result_rows))
         self._result_detail_table.resizeColumnsToContents()
 
     def set_result_details(self, title: str, lines: Iterable[str]) -> None:
