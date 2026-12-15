@@ -19173,3 +19173,41 @@ Verification boundary:
 - No tests, imports, CI/workflows, runtime or GUI acceptance run.
 - Keep staging PR open until #1696 main-branch closeout.
 ======================================================================
+
+
+
+======================================================================
+GridForge V2 — Control workspace selection and editing actions
+Date: 2026-12-15
+Source contribution: PR #1700 (selective reconciliation)
+Target: ui-rebuild/engineering-workbench-foundation
+
+Implementation:
+- Added ordinary Ladder-canvas hit selection for canonical Control signal
+  connections, with connection identity retained in the Control-owned
+  selection domain and projected to the Inspector.
+- Added explicit selected-connection identity to LadderInteraction.
+- Added toolbar actions for Remove Component, Remove Connection and Move Down.
+  Each action validates the current read model/selection before dispatching
+  the existing immutable Application command through Application.execute().
+- Added stale-connection cleanup during Control read-model reconciliation.
+- Clearing a connection selection now clears the connection Inspector target;
+  component and connection selection use discipline-scoped SelectionManager
+  domains rather than the legacy default domain.
+- Preserved the existing Control service, shared project history and
+  Application command boundary. No duplicate Control mutation authority.
+
+Files:
+- ui/control/ladder/ladder_interaction.py
+- ui/control/control_toolbar.py
+- ui/control/control_workspace.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source updates fetched back from the #1696 branch.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance were run, per current user instruction.
+- PR #1700 is only partially reconciled; its broader divergent changes are
+  not merged. Remaining changes require per-file dependency and ownership
+  review before integration.
+======================================================================
