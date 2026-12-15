@@ -19984,3 +19984,15 @@ Implementation:
 - Added local search across result paths, equipment identities and values.
 
 Verification boundary: fetched changed files back from GitHub and checked integration anchors. No tests, imports, CI, application startup or GUI acceptance were run per current instruction.
+
+
+GridForge V2 — Results Workbench section-level drilldown
+Date: 2026-12-15
+Branch: feat/results-section-drilldown-1696
+
+Implementation:
+- Added section-level filtering for structured result rows, alongside free-text filtering across result paths, equipment IDs and values.
+- Added a visible filtered/total field count and clarified that filtering does not modify published solver values.
+- Resets section selection and summary when switching to contingency, transient, archive-comparison or plain result modes, avoiding stale UI state.
+
+Verification boundary: source fetch-back and anchor checks only; no tests, imports, CI, startup or GUI acceptance run per current instruction.
