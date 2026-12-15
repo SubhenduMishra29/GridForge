@@ -479,6 +479,8 @@ class ProtectionStudyResult:
             raise ValueError("evaluation_time must be finite and non-negative.")
         if not isinstance(self.measurement_snapshot_evaluated, bool):
             raise TypeError("measurement_snapshot_evaluated must be a boolean.")
+        if not isinstance(self.dependency_fingerprints, Mapping):
+            raise TypeError("dependency_fingerprints must be a mapping.")
         fingerprints = dict(self.dependency_fingerprints)
         if any(
             not isinstance(key, str) or not key.strip()
@@ -527,17 +529,30 @@ class ProtectionStudyResult:
 
     @property
     def diagnostics(self) -> tuple[str, ...]:
+        element_diagnostics = tuple(
+            f"element={outcome.element_id!r}: {message}"
+            for outcome in self.execution.element_cycle_outcomes
+            for message in outcome.diagnostics
+        )
         scenario_diagnostics = tuple(
             f"scenario={scenario.scenario_id!r}: {message}"
             for scenario in self.fault_scenarios
             for message in (*scenario.diagnostics, *scenario.execution.diagnostics)
         )
-        return self.execution.diagnostics + scenario_diagnostics
+        return self.execution.diagnostics + element_diagnostics + scenario_diagnostics
 
     @property
     def status(self) -> str:
         if self.measurement_snapshot_evaluated and self.execution.diagnostics:
             return "blocked"
+        if (
+            self.dependency_snapshot_status != "complete"
+            or any(
+                outcome.failure_category != "none"
+                for outcome in self.execution.element_cycle_outcomes
+            )
+        ):
+            return "partial"
         if any(
             not item.success
             or item.status is not ShortCircuitStatus.COMPLETE
@@ -565,11 +580,11 @@ class ProtectionStudyHandler:
     def __init__(self, application: Any) -> None:
         if (
             application is None
-            or not callable(getattr(application, "evaluate_protection_cycle", None))
+            or not callable(getattr(application, "evaluate_protection_study_snapshot", None))
             or not callable(getattr(application, "_evaluate_protection_scenario", None))
         ):
             raise TypeError(
-                "application must expose the live and detached-scenario protection evaluation boundaries."
+                "application must expose non-operating measurement-snapshot and detached-scenario Protection Study boundaries."
             )
         self._application = application
 
@@ -975,9 +990,9 @@ class ProtectionStudyHandler:
                 raise RuntimeError("Measurement channel authority is stale for the Protection Study project snapshot.")
             if cancellation.cancelled:
                 return None
-            execution = application.evaluate_protection_cycle(
+            execution = application.evaluate_protection_study_snapshot(
                 configuration.evaluation_time,
-                action_resolver=lambda _decision: None,
+                evaluation_time_domain=measurement_service.clock_domain,
                 evaluation_metadata={
                     **dict(configuration.metadata),
                     "study_id": str(request.study_id),
@@ -1013,6 +1028,7 @@ class ProtectionStudyHandler:
         }
         if (
             current_dependency_fingerprints != dependency_fingerprints
+            or current_dependency_registry.complete != dependency_registry.complete
             or current_dependency_registry.project_id != dependency_registry.project_id
             or current_dependency_registry.activation_generation != dependency_registry.activation_generation
         ):
