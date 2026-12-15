@@ -103,6 +103,7 @@ class PowerFlowAnalysis:
             self.prepared.input.bus_ids,
             self.prepared.bus_voltage_bases,
             expected_snapshot_id=self.prepared.input.snapshot_id,
+            prepared=self.prepared,
         )
 
     @property
