@@ -230,6 +230,7 @@ class ReportsWorkspaceView(QWidget):
         self._transient_result_view.setVisible(False)
 
         self._archive_records_by_id: dict[UUID, Any] = {}
+        self._archive_verification_report: Any | None = None
         self._archive_case_filter = QComboBox(self)
         self._archive_type_filter = QComboBox(self)
         self._archive_case_filter.addItem("All Study Cases", None)
@@ -346,6 +347,7 @@ class ReportsWorkspaceView(QWidget):
         }
         selected_execution_refs = set(self.selected_study_execution_refs())
         selected_archive_ids = set(self._selected_archive_ids())
+        self._archive_verification_report = None
         self._archive_verification_details.clear()
         self._archive_verification_details.addItem(
             "Archive contents refreshed; run integrity verification again for a current report."
@@ -1300,6 +1302,7 @@ class ReportsWorkspaceView(QWidget):
         self._archive_verification_details.clear()
         verify = getattr(self._application, "verify_archived_study_results", None)
         if not callable(verify):
+            self._archive_verification_report = None
             self._archive_verification_details.addItem(
                 "Archive integrity verification is unavailable from the Application."
             )
@@ -1307,17 +1310,19 @@ class ReportsWorkspaceView(QWidget):
         try:
             report = verify()
         except Exception as exc:
+            self._archive_verification_report = None
             self._archive_verification_details.addItem(
                 f"Archive verification failed: {type(exc).__name__}: {exc}"
             )
             return False
 
+        self._archive_verification_report = report
         scanned = int(getattr(report, "scanned_count", 0))
         valid_ids = tuple(getattr(report, "valid_record_ids", ()) or ())
         invalid_records = tuple(getattr(report, "invalid_records", ()) or ())
-        is_valid = bool(getattr(report, "is_valid", not invalid_records))
+        status = str(getattr(report, "status", "unknown"))
         self._archive_verification_details.addItem(
-            f"Integrity: {'VALID' if is_valid else 'INVALID'}"
+            f"Archive state: {status.upper()}"
         )
         self._archive_verification_details.addItem(
             f"Project: {getattr(report, 'project_id', 'unknown')}"
@@ -1325,9 +1330,21 @@ class ReportsWorkspaceView(QWidget):
         self._archive_verification_details.addItem(f"Records scanned: {scanned}")
         self._archive_verification_details.addItem(f"Valid records: {len(valid_ids)}")
         self._archive_verification_details.addItem(f"Invalid records: {len(invalid_records)}")
-        if scanned == 0:
+        if status == "missing":
             self._archive_verification_details.addItem(
-                "No archived records were found in the active project archive."
+                "No archive directory exists for the active project."
+            )
+        elif status == "empty":
+            self._archive_verification_details.addItem(
+                "The archive directory exists but contains no execution records."
+            )
+        elif status == "partial":
+            self._archive_verification_details.addItem(
+                "Some archive records passed validation; others require inspection."
+            )
+        elif status == "verified":
+            self._archive_verification_details.addItem(
+                "Every scanned archive record passed checksum and schema validation."
             )
         for filename, diagnostic in invalid_records:
             self._archive_verification_details.addItem(
@@ -1336,7 +1353,8 @@ class ReportsWorkspaceView(QWidget):
         self._archive_verification_details.addItem(
             "Verification is read-only; no archive records were modified or repaired."
         )
-        return is_valid
+        self._show_selected_archive()
+        return status in {"empty", "verified"}
 
     def inspect_selected_archive(self) -> bool:
         """Open the detailed read-only projection for one selected archive record."""
@@ -1499,9 +1517,39 @@ class ReportsWorkspaceView(QWidget):
             f"Study type/status: {getattr(record, 'study_type', 'unknown')} / {getattr(record, 'status', 'unknown')}",
             f"Activation generation: {getattr(record, 'activation_generation', 'unknown')}",
             f"Source revision: {getattr(record, 'source_revision', 'unknown')}",
+            f"SLD draft document: {getattr(record, 'draft_document_id', None) or 'not recorded'}",
+            f"SLD draft snapshot: {getattr(record, 'draft_snapshot_id', None) or 'not recorded'}",
+            f"SLD draft revision: {getattr(record, 'draft_revision', None) if getattr(record, 'draft_revision', None) is not None else 'not recorded'}",
             f"Message: {getattr(record, 'message', '') or '—'}",
         ):
             self._archive_details.addItem(line)
+        report = self._archive_verification_report
+        record_id = str(getattr(record, "record_id", selected[0]))
+        if report is None:
+            self._archive_details.addItem(
+                "Checksum/archive contract: NOT VERIFIED — run Verify Archive Integrity after the latest refresh."
+            )
+        else:
+            valid_ids = tuple(getattr(report, "valid_record_ids", ()) or ())
+            invalid_records = tuple(getattr(report, "invalid_records", ()) or ())
+            matching = tuple(
+                (filename, diagnostic) for filename, diagnostic in invalid_records
+                if record_id in str(filename) or record_id in str(diagnostic)
+            )
+            if any(str(value) == record_id for value in valid_ids):
+                self._archive_details.addItem(
+                    "Checksum/archive contract: VERIFIED — SHA-256 and canonical archive validation passed."
+                )
+            elif matching:
+                self._archive_details.addItem("Checksum/archive contract: FAILED.")
+                for filename, diagnostic in matching:
+                    self._archive_details.addItem(
+                        f"Validation diagnostic — {filename}: {diagnostic}"
+                    )
+            else:
+                self._archive_details.addItem(
+                    "Checksum/archive contract: NOT CONFIRMED for this record in the current verification scope."
+                )
 
     def compare_selected_executions(self) -> bool:
         """Compare exactly two selected live/archive executions through Application."""
