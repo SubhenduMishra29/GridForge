@@ -20405,3 +20405,68 @@ Results surface reconciliation correction:
 - Archived transient execution currently displays published summary/provenance
   only; archived time-series playback remains deferred until an
   Application-owned archived transient presentation read model is available.
+
+
+======================================================================
+GridForge V2 — Studies and Results Workbench completion follow-up
+Date: 2026-12-15
+Branch: studies/results-workbench-completion
+PR: #1767 (draft; base ui-rebuild/engineering-workbench-foundation)
+
+Additional implementation:
+- Completed the Reports Detailed Results integration using the existing
+  StudyCasesPanel specialized-results widget and StudyProjection selection
+  contracts; avoided a second, duplicate Contingency/Protection result table.
+- Added Contingency result plotting from published case violation counts.
+- Added Protection plotting only from explicitly published finite relay
+  operating-time evidence. The chart is labelled non-operating; it does not
+  infer breaker trips or dispatch commands.
+- Selecting a live Transient result in Reports now asks StudyProjection to
+  select that exact Study Case before reading the immutable transient
+  presentation model. This removes the previous dependency on whichever
+  Study Case happened to be selected in Explorer.
+- Reports now displays Study Case names in result/archive/transient lists,
+  preserves multi-selection of live/archive executions across refresh, and
+  refreshes archived provenance/details immediately when archive selection
+  changes.
+- StudyResultExportService now writes JSON/CSV through a same-directory
+  temporary file and atomic replacement, preserving the previous destination
+  if serialization or writing fails.
+- Application Protection Study configuration capture now runs under the
+  Application execution lock, preserving a coherent project/configuration/
+  revision snapshot. This selectively reconciles Madhuri's
+  integration/protection-study-1696-r4 race-protection contribution.
+
+Madhuri contribution reconciliation:
+- Inspected active Study/Protection/Contingency/Transient branches including
+  protection-study-1696-r2/r3/r4, protection-study-1696-reconcile,
+  contribute/protection-study-1696-reconciled-20261215,
+  contribute/1696-study-authoring-reconciled-20261215-r2,
+  feature/contingency-study-authoring-1696-current,
+  feature/transient-study-scenario-authoring-1696,
+  feature/study-tools-1696-dispatch-reconciliation and
+  contribute/1696-upstream-study-workspace-reconciliation.
+- Ported the coherent Protection configuration capture lock only.
+- Did not transplant older controller/panel variants that omit current
+  Protection authoring, maximum breaker-clearing-time bounds, or newer
+  Study Inspector composition.
+- Did not replace current transient event validation with the older fork
+  implementation; current root validation additionally rejects boolean
+  event times, duplicate affected equipment identities and malformed fault
+  values.
+- Did not replace current Contingency candidate validation with the older
+  fork version; root validation uses canonical equipment type and
+  in-service candidate identity rather than generic element_type.
+- Did not adopt the older Study Tool runtime reduction, which removes
+  implemented inspect/compare/plot/filter actions.
+- Fork branches remain divergent and are not merged wholesale.
+
+Verification and release boundary:
+- GitHub source fetch-back and commit/branch comparison only.
+- No test suite, CI/workflow, imports, application startup, or Qt GUI
+  acceptance was run, per the current implementation instruction.
+- PR #1767 remains draft and based directly on #1696. Merge/closeout is
+  blocked on local application startup, interactive Study Case authoring,
+  Run/Cancel, solver result inspection, contingency/protection detail,
+  transient plotting, archive comparison, JSON/CSV export and save/reopen
+  acceptance.
