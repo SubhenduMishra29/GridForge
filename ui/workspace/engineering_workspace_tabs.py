@@ -210,10 +210,14 @@ class ReportsWorkspaceView(QWidget):
         )
         self._export_transient_button.setEnabled(False)
         self._export_transient_button.clicked.connect(self._request_export)
+        self._compare_transient_button = QPushButton("Compare Selected Runs", transient_page)
+        self._compare_transient_button.setEnabled(False)
+        self._compare_transient_button.clicked.connect(self.compare_selected_executions)
         self._transient_runs_list.itemSelectionChanged.connect(
             self._update_transient_export_enabled
         )
         transient_layout.addWidget(self._export_transient_button)
+        transient_layout.addWidget(self._compare_transient_button)
         self._transient_result_view.setVisible(False)
 
         self._archive_records_by_id: dict[UUID, Any] = {}
@@ -251,7 +255,6 @@ class ReportsWorkspaceView(QWidget):
         archive_detail_layout = QVBoxLayout(archive_detail_panel)
         archive_detail_layout.addWidget(QLabel("Archived Execution Provenance", archive_detail_panel))
         archive_detail_layout.addWidget(self._archive_details)
-        archive_detail_layout.addWidget(self._archive_comparison)
         archive_splitter = QSplitter(Qt.Orientation.Horizontal, self)
         archive_splitter.addWidget(self._archive_list)
         archive_splitter.addWidget(archive_detail_panel)
@@ -283,11 +286,30 @@ class ReportsWorkspaceView(QWidget):
         self._specialized_results_layout.addWidget(self._specialized_results_placeholder)
         self._specialized_results_widget: QWidget | None = None
 
+        self._comparison_page = QWidget(self)
+        comparison_layout = QVBoxLayout(self._comparison_page)
+        self._comparison_details = QListWidget(self._comparison_page)
+        comparison_layout.addWidget(QLabel(
+            "Application-owned compatibility and execution comparison.",
+            self._comparison_page,
+        ))
+        comparison_layout.addWidget(self._comparison_details)
+        self._transient_signal_comparison = QTableWidget(0, 6, self._comparison_page)
+        self._transient_signal_comparison.setHorizontalHeaderLabels((
+            "Signal", "Unit", "Source Samples",
+            "Left Values (first 20)", "Right Values (first 20)", "Delta (first 20)",
+        ))
+        self._transient_signal_comparison.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self._transient_signal_comparison.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        comparison_layout.addWidget(self._transient_signal_comparison)
+        comparison_layout.addWidget(self._archive_comparison)
+
         self._tabs = QTabWidget(self)
         self._tabs.addTab(results_page, "Study Results")
         self._tabs.addTab(transient_page, "Transient Runs")
         self._tabs.addTab(archive_page, "Execution Archive")
         self._tabs.addTab(self._specialized_results_page, "Detailed Results")
+        self._tabs.addTab(self._comparison_page, "Comparison")
         layout = QVBoxLayout(self)
         layout.addWidget(self._tabs)
         self.refresh()
@@ -514,6 +536,7 @@ class ReportsWorkspaceView(QWidget):
         self._export_transient_button.setEnabled(
             callable(self._export_handler) and selected_count in {1, 2}
         )
+        self._compare_transient_button.setEnabled(selected_count == 2)
 
     @staticmethod
     def _set_filter_options(combo: QComboBox, label: str, values: tuple[tuple[str, Any], ...]) -> None:
@@ -1287,22 +1310,58 @@ class ReportsWorkspaceView(QWidget):
         ):
             self._archive_details.addItem(line)
 
+    def compare_selected_executions(self) -> bool:
+        """Compare exactly two selected live/archive executions through Application."""
+        if self._tabs.currentIndex() == 2:
+            archive_ids = self._selected_archive_ids()
+            execution_refs = tuple(("archive", str(identity)) for identity in archive_ids)
+        else:
+            execution_refs = self.selected_study_execution_refs()
+            if not execution_refs:
+                archive_ids = self._selected_archive_ids()
+                execution_refs = tuple(("archive", str(identity)) for identity in archive_ids)
+        if len(execution_refs) != 2:
+            self._comparison_details.clear()
+            self._comparison_details.addItem(
+                "Select exactly two live/archive executions in Transient Runs or Execution Archive."
+            )
+            return False
+        return self._compare_execution_refs(execution_refs)
+
     def _compare_selected_archives(self) -> None:
         selected = self._selected_archive_ids()
         if len(selected) != 2:
             return
-        compare = getattr(self._application, "compare_archived_study_results", None)
+        self._compare_execution_refs(
+            (("archive", str(selected[0])), ("archive", str(selected[1])))
+        )
+
+    def _compare_execution_refs(
+        self, execution_refs: tuple[tuple[str, str], tuple[str, str]]
+    ) -> bool:
+        compare = getattr(self._application, "compare_study_execution_results", None)
         if not callable(compare):
-            self._archive_details.clear()
-            self._archive_details.addItem("Application archive comparison service is unavailable.")
-            return
+            self._comparison_details.clear()
+            self._comparison_details.addItem(
+                "Application live/archive Study comparison service is unavailable."
+            )
+            return False
         try:
-            result = compare(selected[0], selected[1])
-        except Exception:
-            self._archive_details.clear()
-            self._archive_details.addItem("The selected archived executions could not be compared.")
-            return
-        self._archive_details.clear()
+            result = compare(
+                execution_refs[0][0], UUID(execution_refs[0][1]),
+                execution_refs[1][0], UUID(execution_refs[1][1]),
+            )
+        except Exception as exc:
+            self._comparison_details.clear()
+            self._comparison_details.addItem(
+                f"The selected executions could not be compared: {exc}"
+            )
+            self._tabs.setCurrentIndex(4)
+            return False
+
+        self._comparison_details.clear()
+        self._archive_comparison.setRowCount(0)
+        self._transient_signal_comparison.setRowCount(0)
         for line in (
             f"Compatibility: {'COMPATIBLE' if getattr(result, 'compatible', False) else 'INCOMPATIBLE'}",
             str(getattr(result, "compatibility_message", "")),
@@ -1310,32 +1369,82 @@ class ReportsWorkspaceView(QWidget):
             f"Same activation generation: {getattr(result, 'same_activation_generation', 'unknown')}",
             f"Numerical comparison: {getattr(result, 'numeric_comparison_status', 'unknown')}",
         ):
-            self._archive_details.addItem(line)
+            self._comparison_details.addItem(line)
+        for diagnostic in tuple(getattr(result, "transient_compatibility_diagnostics", ()) or ()):
+            self._comparison_details.addItem(f"Transient compatibility: {diagnostic}")
         for label, record in (("LEFT", getattr(result, "left", None)), ("RIGHT", getattr(result, "right", None))):
             if record is None:
                 continue
+            source = "ARCHIVE" if getattr(record, "record_id", None) is not None else "LIVE"
             for line in (
+                f"{label} — Source: {source}",
                 f"{label} — Study Case: {getattr(record, 'study_id', 'unknown')}",
                 f"{label} — Project: {getattr(record, 'project_id', 'unknown')}",
-                f"{label} — Record / saved: {getattr(record, 'record_id', 'unknown')} / {getattr(record, 'saved_at', 'unknown')}",
+                f"{label} — Record / saved: {getattr(record, 'record_id', 'live')} / {getattr(record, 'saved_at', '—')}",
                 f"{label} — Type / status: {getattr(record, 'study_type', 'unknown')} / {getattr(record, 'status', 'unknown')}",
                 f"{label} — Activation / source revision: {getattr(record, 'activation_generation', 'unknown')} / {getattr(record, 'source_revision', 'unknown')}",
             ):
-                self._archive_details.addItem(line)
-        deltas = tuple(getattr(result, "numeric_deltas", ()) or ())
-        self._archive_comparison.setRowCount(len(deltas))
-        for row_index, delta in enumerate(deltas):
+                self._comparison_details.addItem(line)
+
+        numeric_deltas = tuple(getattr(result, "numeric_deltas", ()) or ())
+        self._archive_comparison.setRowCount(len(numeric_deltas))
+        for row_index, delta in enumerate(numeric_deltas):
             values = (
                 getattr(delta, "path", "—"),
                 getattr(delta, "left_value", "—"),
                 getattr(delta, "right_value", "—"),
                 getattr(delta, "delta", "—"),
-                " / ".join(str(value) for value in (getattr(delta, "unit", None), getattr(delta, "base", None)) if value not in (None, "")) or "—",
+                " / ".join(
+                    str(value) for value in (
+                        getattr(delta, "unit", None), getattr(delta, "base", None)
+                    ) if value not in (None, "")
+                ) or "—",
             )
             for column, value in enumerate(values):
                 self._archive_comparison.setItem(row_index, column, QTableWidgetItem(str(value)))
-        self._archive_comparison.setVisible(bool(deltas))
+        self._archive_comparison.setVisible(bool(numeric_deltas))
         self._archive_comparison.resizeColumnsToContents()
+
+        signal_deltas = tuple(getattr(result, "transient_signal_deltas", ()) or ())
+        self._transient_signal_comparison.setRowCount(len(signal_deltas))
+        for row_index, signal in enumerate(signal_deltas):
+            def preview(values: Any) -> str:
+                source = tuple(values or ())
+                shown = ", ".join(str(value) for value in source[:20])
+                return shown + (f" … ({len(source)} total)" if len(source) > 20 else "")
+            values = (
+                getattr(signal, "signal_id", "—"),
+                getattr(signal, "unit", "—"),
+                len(getattr(signal, "deltas", ()) or ()),
+                preview(getattr(signal, "left_values", ())),
+                preview(getattr(signal, "right_values", ())),
+                preview(getattr(signal, "deltas", ())),
+            )
+            for column, value in enumerate(values):
+                self._transient_signal_comparison.setItem(
+                    row_index, column, QTableWidgetItem(str(value))
+                )
+        self._transient_signal_comparison.resizeColumnsToContents()
+
+        for event in tuple(getattr(result, "transient_event_matches", ()) or ()):
+            self._comparison_details.addItem(
+                "Matched event: "
+                f"{getattr(event, 'left_event_id', '—')} ↔ {getattr(event, 'right_event_id', '—')}; "
+                f"time={getattr(event, 'event_time_s', '—')} s; "
+                f"dispatch delta={getattr(event, 'dispatch_delta_s', '—')} s; "
+                f"{getattr(event, 'transition_type', '—')} "
+                f"{getattr(event, 'target_kind', '—')}:{getattr(event, 'target_id', '—')}"
+            )
+        for boundary in tuple(getattr(result, "transient_discontinuity_deltas", ()) or ()):
+            for signal in tuple(getattr(boundary, "signals", ()) or ()):
+                self._comparison_details.addItem(
+                    f"Event boundary {getattr(boundary, 'time_s', '—')} s — "
+                    f"{getattr(signal, 'signal_id', '—')}: "
+                    f"pre Δ={getattr(signal, 'pre_delta', '—')} {getattr(signal, 'unit', '')}; "
+                    f"post Δ={getattr(signal, 'post_delta', '—')} {getattr(signal, 'unit', '')}"
+                )
+        self._tabs.setCurrentIndex(4)
+        return True
 
     def selected_study_execution_refs(self) -> tuple[tuple[str, str], ...]:
         """Return selected live/archive execution identities in visible row order."""
