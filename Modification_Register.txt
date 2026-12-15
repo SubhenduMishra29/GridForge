@@ -21149,3 +21149,10 @@ Verification boundary:
 - No tests, imports, application startup, Qt runtime, GUI acceptance or
   CI/workflows were run, per current instruction.
 ======================================================================
+
+
+Correction — typed JSON stream newline handling:
+- Simplified the composition-root writer to use the platform text stream's
+  default newline translation and an explicit line-feed character. This
+  avoids passing an escaped backslash sequence as the file newline mode.
+- Source correction only; no imports, tests, startup or runtime checks run.
