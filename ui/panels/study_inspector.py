@@ -32,6 +32,9 @@ class StudyInspectorWidget(QWidget):
         self._identity.setWordWrap(True)
         self._status = QLabel("Lifecycle: —", self)
         self._freshness = QLabel("Revision freshness: —", self)
+        self._input_validation = QLabel("Input validation: —", self)
+        self._solver_convergence = QLabel("Solver convergence: —", self)
+        self._numerical_result = QLabel("Numerical result availability: —", self)
         self._configuration = QLabel("Configuration: —", self)
         self._configuration.setWordWrap(True)
         self._provenance = QLabel("Source revision: —", self)
@@ -42,7 +45,8 @@ class StudyInspectorWidget(QWidget):
         details_page = QWidget(self)
         details_layout = QVBoxLayout(details_page)
         for widget in (
-            self._identity, self._status, self._freshness, self._configuration,
+            self._identity, self._status, self._freshness, self._input_validation,
+            self._solver_convergence, self._numerical_result, self._configuration,
             self._provenance, self._diagnostics,
         ):
             details_layout.addWidget(widget)
@@ -102,6 +106,9 @@ class StudyInspectorWidget(QWidget):
             self._identity.setText("No Study Case selected.")
             self._status.setText("Lifecycle: —")
             self._freshness.setText("Revision freshness: —")
+            self._input_validation.setText("Input validation: —")
+            self._solver_convergence.setText("Solver convergence: —")
+            self._numerical_result.setText("Numerical result availability: —")
             self._configuration.setText("Configuration: —")
             self._provenance.setText("Source revision: —")
             self._diagnostics.setText("Execution / solver diagnostics: No selected case.")
@@ -118,8 +125,30 @@ class StudyInspectorWidget(QWidget):
         self._freshness.setText(
             "Revision freshness: CURRENT" if current else "Revision freshness: STALE"
         )
+        self._input_validation.setText(
+            "Input validation: typed Study Case definition is registered; "
+            "a separate validation report is not published."
+        )
 
         details = tuple(str(value) for value in (getattr(row, "details", ()) or ()))
+        numerical = next(
+            (value for value in details
+             if value.startswith("last_execution.numerical_result_available:")),
+            None,
+        )
+        self._numerical_result.setText(
+            "Numerical result availability: "
+            + (numerical.partition(":")[2].strip() if numerical else "not reported by the result read model")
+        )
+        solver_lines = tuple(
+            value for value in details
+            if value.startswith("last_execution.solver.")
+        )
+        self._solver_convergence.setText(
+            "Solver convergence / diagnostics\n"
+            + self._format_detail_lines(solver_lines, prefix="last_execution.solver", limit=12)
+            if solver_lines else "Solver convergence: not reported by the selected result."
+        )
         configuration = tuple(
             value for value in details if value.startswith("configuration")
         )
