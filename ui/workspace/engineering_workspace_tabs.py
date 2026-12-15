@@ -126,6 +126,10 @@ class ReportsWorkspaceView(QWidget):
         self._result_type_filter.currentIndexChanged.connect(self._apply_result_filters)
         self._result_freshness_filter.currentIndexChanged.connect(self._apply_result_filters)
         self._results_list.currentRowChanged.connect(self._show_selected_result)
+        self._export_handler: Any | None = None
+        self._export_result_button = QPushButton("Export Selected Result", self)
+        self._export_result_button.clicked.connect(self._request_export)
+        self._export_result_button.setEnabled(False)
         self._result_details = QListWidget(self)
         self._bus_results = QTableWidget(self)
         self._bus_results.setColumnCount(4)
@@ -179,6 +183,7 @@ class ReportsWorkspaceView(QWidget):
         result_filter_row.addWidget(self._result_type_filter)
         result_filter_row.addWidget(QLabel("Result State", results_page))
         result_filter_row.addWidget(self._result_freshness_filter)
+        result_filter_row.addWidget(self._export_result_button)
         results_layout.addLayout(result_filter_row)
         results_layout.addWidget(results_splitter)
         self._power_flow_chart = QChartView(results_page)
@@ -197,6 +202,15 @@ class ReportsWorkspaceView(QWidget):
         transient_layout.addWidget(self._transient_runs_list)
         self._transient_result_view = TransientResultViewWidget(transient_page)
         transient_layout.addWidget(self._transient_result_view)
+        self._export_transient_button = QPushButton(
+            "Export Selected Run / Comparison", transient_page
+        )
+        self._export_transient_button.setEnabled(False)
+        self._export_transient_button.clicked.connect(self._request_export)
+        self._transient_runs_list.itemSelectionChanged.connect(
+            self._update_transient_export_enabled
+        )
+        transient_layout.addWidget(self._export_transient_button)
         self._transient_result_view.setVisible(False)
 
         self._archive_records_by_id: dict[UUID, Any] = {}
@@ -370,7 +384,50 @@ class ReportsWorkspaceView(QWidget):
         self._apply_archive_filters()
         self._show_selected_archive()
         self._update_archive_compare_enabled()
+        self._update_transient_export_enabled()
 
+
+    def set_export_handler(self, handler: Any | None) -> None:
+        """Bind the host's export workflow; Reports never serializes results itself."""
+        if handler is not None and not callable(handler):
+            raise TypeError("Study export handler must be callable or None.")
+        self._export_handler = handler
+        self._export_result_button.setEnabled(
+            handler is not None and self.selected_result() is not None
+        )
+        self._update_transient_export_enabled()
+
+    def _request_export(self) -> None:
+        if callable(self._export_handler):
+            self._export_handler()
+
+    def selected_result(self) -> Any | None:
+        """Return the selected immutable live StudyResultReadModel."""
+        item = self._results_list.currentItem()
+        if item is None:
+            return None
+        return self._results_by_id.get(item.data(Qt.ItemDataRole.UserRole))
+
+    def result_for_execution(self, source: str, record_id: str) -> Any | None:
+        """Resolve a selected live/archive execution without copying its identity."""
+        normalized_source = str(source).strip().lower()
+        try:
+            identity = UUID(str(record_id))
+        except (TypeError, ValueError):
+            return None
+        if normalized_source == "live":
+            return self._results_by_id.get(identity)
+        if normalized_source == "archive":
+            return self._archive_records_by_id.get(identity)
+        return None
+
+    def _update_transient_export_enabled(self) -> None:
+        if not hasattr(self, "_export_transient_button"):
+            return
+        selected_count = len(self.selected_study_execution_refs())
+        self._export_transient_button.setEnabled(
+            callable(self._export_handler) and selected_count in {1, 2}
+        )
 
     @staticmethod
     def _set_filter_options(combo: QComboBox, label: str, values: tuple[tuple[str, Any], ...]) -> None:
@@ -433,6 +490,12 @@ class ReportsWorkspaceView(QWidget):
     def _show_selected_result(self, row: int) -> None:
         self._result_details.clear()
         self._bus_results.setRowCount(0)
+        if hasattr(self, "_export_result_button"):
+            self._export_result_button.setEnabled(
+                callable(self._export_handler)
+                and 0 <= row < self._results_list.count()
+                and self.selected_result() is not None
+            )
         self._short_circuit_contributions.setRowCount(0)
         self._short_circuit_inspector.setRowCount(0)
         if row < 0 or row >= self._results_list.count():
