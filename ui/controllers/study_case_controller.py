@@ -303,7 +303,7 @@ class StudyCaseController:
                             raise ValueError(
                                 f"Transient fault event {event_id!r} impedance must be finite and non-negative."
                             )
-                        normalized["impedance"] = complex(float(impedance), 0.0)
+                        normalized["impedance"] = float(impedance)
                     events.append(normalized)
                 configuration = TransientStabilityStudyConfiguration(
                     start_time=0.0,
