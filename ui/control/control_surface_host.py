@@ -75,17 +75,27 @@ class ControlSurfaceHost(QWidget):
         self._sld_document: Any | None = None
 
         if study_runtime is not None:
-            export_action_id = "tool.study.export"
-            if action_router is not None and not action_router.has(export_action_id):
-                action_router.register(export_action_id, self.export_selected_study_comparison)
-            if action_router is None:
-                previous_study_activator = activators.get("study")
-                def activate_study_tool(tool_id: str) -> object:
-                    if tool_id == "export":
-                        return self.export_selected_study_comparison()
-                    if callable(previous_study_activator):
-                        return previous_study_activator(tool_id)
-                    return None
+            previous_study_activator = activators.get("study")
+
+            def activate_study_tool(tool_id: str) -> object:
+                if tool_id == "export":
+                    return self.export_selected_study_comparison()
+                activate = getattr(study_runtime, "activate", None)
+                if callable(activate):
+                    return activate(tool_id)
+                if callable(previous_study_activator):
+                    return previous_study_activator(tool_id)
+                return None
+
+            if action_router is not None:
+                for definition in tuple(getattr(study_runtime, "definitions", ())):
+                    action_id = f"tool.study.{definition.tool_id}"
+                    if not action_router.has(action_id):
+                        action_router.register(
+                            action_id,
+                            lambda tool_id=definition.tool_id: activate_study_tool(tool_id),
+                        )
+            else:
                 activators["study"] = activate_study_tool
 
         def make_tool_shelf(editor_type: str, parent: QWidget) -> ToolShelf:
@@ -209,6 +219,16 @@ class ControlSurfaceHost(QWidget):
             activate("export")
             self.refresh_tool_shelves()
         execution_refs = reports.selected_study_execution_refs()
+        if not execution_refs:
+            archive_ids = reports.selected_archive_ids()
+            if archive_ids:
+                execution_refs = tuple(("archive", str(identity)) for identity in archive_ids)
+        if len(execution_refs) > 2:
+            QMessageBox.information(
+                self, "Study Result Export",
+                "Select exactly one execution to export or exactly two executions to compare.",
+            )
+            return
         if len(execution_refs) == 1:
             selected_result = reports.result_for_execution(
                 execution_refs[0][0], execution_refs[0][1]
