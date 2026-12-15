@@ -19095,3 +19095,31 @@ Verification boundary:
   acceptance were run, per current user instruction.
 - PR #1729 remains open pending full contribution reconciliation and closeout.
 ======================================================================
+
+
+
+======================================================================
+GridForge V2 — Discipline-scoped shared selection contribution disposition
+Date: 2026-12-15
+Source contribution: PR #1704
+Target: ui-rebuild/engineering-workbench-foundation
+
+Reconciliation:
+- The discipline-aware SelectionManager implementation from #1704 is already
+  present in the current #1696 source: full-domain selection snapshots,
+  selection_state_changed, domain-scoped clear, compatible flattened
+  selection_changed notifications, and SLD-only graphics projection.
+- No duplicate patch was applied. The target also contains a follow-up
+  correction in toggle_selection: it captures snapshot_selection() so the
+  domain-aware _emit_if_changed contract receives the required mapping.
+  The contribution branch still passes the flattened tuple at this point;
+  do not replace the target implementation with that older variant.
+- No Core/Application engineering state or second selection authority added.
+
+Verification boundary:
+- Compared the contribution and target source; the target retains the
+  discipline-scoped implementation and the newer toggle snapshot correction.
+- Register disposition recorded on the #1696 branch.
+- No tests, imports, CI/workflows, runtime or GUI acceptance run.
+- Keep source PR open until #1696 main-branch closeout.
+======================================================================
