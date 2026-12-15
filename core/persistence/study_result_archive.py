@@ -118,10 +118,22 @@ class StudyResultArchiveVerification:
     scanned_count: int
     valid_record_ids: tuple[UUID, ...]
     invalid_records: tuple[tuple[str, str], ...]
+    archive_present: bool = True
 
     @property
     def is_valid(self) -> bool:
         return not self.invalid_records
+
+    @property
+    def status(self) -> str:
+        """Stable lifecycle classification for the Reports integrity indicator."""
+        if not self.archive_present:
+            return "missing"
+        if self.scanned_count == 0 and not self.invalid_records:
+            return "empty"
+        if self.invalid_records:
+            return "partial"
+        return "verified"
 
 
 def _qualified_name(value: Any) -> str:
@@ -964,7 +976,7 @@ class StudyResultArchive:
                         if entry.is_dir(follow_symlinks=False)
                     )
             except FileNotFoundError:
-                return StudyResultArchiveVerification(project_id, 0, (), ())
+                return StudyResultArchiveVerification(project_id, 0, (), (), archive_present=False)
             except OSError as exc:
                 invalid.append((
                     f"[project directory] {project_dir}",
