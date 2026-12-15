@@ -20532,3 +20532,15 @@ Live/archive comparison completion:
   calculate engineering deltas, interpolate time series or infer units/bases.
 - Compare Results is now a concrete Study ToolShelf action; the active action
   is no longer limited to archive/archive comparisons.
+
+
+Comparison and presentation polish:
+- Results list supports selecting exactly two live result records for comparison;
+  Transient Runs and Execution Archive retain their own two-record comparison
+  selections. All comparison routes consume Application comparison read models.
+- Added explicit clearing of stale transient and specialized result content when
+  the selected result/archive identity is unavailable or changes to a different
+  study family.
+- Study Inspector defaults to selected Case Details until the engineer
+  explicitly chooses the New Case tab; subsequent selection refreshes do not
+  override the engineer's tab choice.
