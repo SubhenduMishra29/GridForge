@@ -20024,6 +20024,22 @@ Implementation:
 - Values are parsed from the existing bounded Application projection text; the UI does not calculate electrical quantities or infer acceptance limits.
 
 Verification boundary: source fetch-back and integration-anchor checks only; no tests, imports, CI/workflows, application startup or GUI acceptance run per current instruction.
+
+======================================================================
+
+GridForge V2 — Short-Circuit Results structured drilldown
+Date: 2026-12-15
+- Extend the Results Inspector to classify published Short-Circuit source
+  contributions, terminal currents, physical conductor currents, branch
+  currents, sequence currents and phase currents into searchable engineering
+  rows.
+- Retain source/equipment/branch identity and any explicitly published bus,
+  magnitude, angle, terminal and conductor fields. Missing fields remain
+  unavailable; no sequence values, phasors or conductor currents are inferred.
+- Reuse the existing bounded Short-Circuit Application projection and live/
+  archive provenance. No solver execution or numerical calculation is added.
+- Static source review and Git fetch-back only. No tests, CI, imports, runtime
+  or GUI acceptance performed.
 ======================================================================
 GridForge V2 — Protection Study authoring and durable project definition
 Date: 2026-12-15
