@@ -188,17 +188,6 @@ class MeasurementSamplePublication:
     quality: MeasurementQuality
     available: bool = True
 
-
-@dataclass(frozen=True, slots=True)
-class MeasurementSamplePublication:
-    """One authenticated channel update belonging to a committed acquisition frame."""
-
-    channel_id: str
-    value: float | complex
-    attestation: MeasurementSampleAttestation
-    quality: MeasurementQuality
-    available: bool = True
-
     def __post_init__(self) -> None:
         if not isinstance(self.channel_id, str) or not self.channel_id.strip() or self.channel_id != self.channel_id.strip():
             raise ValueError("channel_id must be a canonical non-empty string.")
