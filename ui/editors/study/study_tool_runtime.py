@@ -33,8 +33,8 @@ class StudyToolRuntime:
             default_mode="select", category="results",
         ),
         ToolDefinition(
-            "compare_results", "Compare Archived Results",
-            "Compare exactly two archived Study executions through Application.",
+            "compare_results", "Compare Results",
+            "Compare exactly two selected live/archive executions through the Application comparison read model.",
             icon_id=None, editor_types=("study",),
             capabilities=("result", "compare"), supported_modes=("select",),
             default_mode="select", category="results",
@@ -97,7 +97,7 @@ class StudyToolRuntime:
 
     def bind_reports_view(self, reports_view: Any) -> None:
         required = (
-            "inspect_selected_result", "open_archive_comparison",
+            "inspect_selected_result", "compare_selected_executions",
             "plot_selected_result", "focus_result_filters",
         )
         if reports_view is None or any(
@@ -131,7 +131,7 @@ class StudyToolRuntime:
 
         actions = {
             "inspect_result": self._reports_view.inspect_selected_result,
-            "compare_results": self._reports_view.open_archive_comparison,
+            "compare_results": self._reports_view.compare_selected_executions,
             "plot": self._reports_view.plot_selected_result,
             "filter": self._reports_view.focus_result_filters,
         }
