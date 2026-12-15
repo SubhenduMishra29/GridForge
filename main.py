@@ -2305,10 +2305,7 @@ def _build_application_impl(
         first_id, first_domain = targets[0]
         manager.select_single(first_id, domain=first_domain)
         for identity, domain in targets[1:]:
-            if domain == first_domain:
-                manager.add_to_selection(identity, domain=domain)
-            else:
-                manager.select_single(identity, domain=domain)
+            manager.add_to_selection(identity, domain=domain)
         synchronize_canvas()
         canvas_composition.view.setFocus()
 
