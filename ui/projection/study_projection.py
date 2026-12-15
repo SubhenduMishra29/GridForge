@@ -539,6 +539,8 @@ def _result_lines(result: Any) -> tuple[str, ...]:
         lines.extend(_power_flow_result_lines(result.value))
     elif str(result.study_type).strip().lower() in {"short_circuit", "short-circuit"}:
         lines.extend(_short_circuit_result_lines(result.value))
+    elif str(result.study_type).strip().lower() == "contingency":
+        lines.extend(_contingency_result_lines(result.value))
     else:
         lines.extend(_flatten_result_value(result.value))
     return tuple(lines)
