@@ -15999,3 +15999,8 @@ Verification:
 - No tests, imports, CI, runtime execution or GUI experiments were run.
 ======================================================================
 
+
+2026-12-15 — Protection coordination CT binding validation
+- Strengthened the Study Case controller's snapshot-backed coordination validation. It now retains complete detached binding records while checking canonical function ownership, then requires both downstream and upstream coordination bindings to declare measurement_type="current". This follows the Application coordination contract's CT-current sample semantics and rejects voltage/other measurement bindings before Study Case registration.
+- No assumptions added for phase identity, electrical side, result_quantity naming, instrument ratio, or endpoint compatibility; those remain governed by the canonical binding/domain contracts and calculation path.
+- No tests, CI, runtime, or GUI execution performed (per implementation instruction).
