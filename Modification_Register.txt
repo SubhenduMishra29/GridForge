@@ -19909,3 +19909,28 @@ Verification:
 - No tests, imports, CI/workflows, application startup, Qt runtime or GUI
   acceptance checks were run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Preserve Out-of-Service Equipment in Prepared Power Flow Inventory
+Date: 2026-12-15
+Target: SubhenduMishra29/GridForge PR #1696
+
+- Corrected the preparation boundary: out-of-service Lines, Cables and
+  Transformers are retained in PreparedPowerFlow with in_service=False,
+  instead of being filtered out before the result conversion.
+- YBusBuilder already excludes prepared elements whose in_service flag is
+  false, so these records remain available to the engineering result
+  calculators without contributing to the solved network admittance matrix.
+- The existing LineFlowCalculator and TransformerFlowCalculator
+  include_out_of_service paths now receive the complete prepared inventory and
+  can publish zero-flow rows with explicit service state.
+- This correction supersedes the earlier incomplete out-of-service result
+  completeness statement: retaining records in the converter was insufficient
+  while preparation discarded them.
+
+Verification:
+- Source update and GitHub fetch-back verification only.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per current instruction.
+======================================================================
