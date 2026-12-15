@@ -20343,3 +20343,18 @@ Verification:
 - Interactive Study Case authoring, run/cancel, result selection, export,
   archive comparison, plotting and project save/reopen acceptance remain
   pending.
+
+
+Follow-up — Study Inspector diagnostic separation:
+- StudyProjection now publishes numerical-result availability from the immutable
+  result payload and solver/convergence fields only when those fields are
+  explicitly supplied by the result contract.
+- Study Inspector presents input-validation publication boundary, solver
+  convergence evidence, numerical-result availability and revision freshness
+  as separate fields. Missing solver/validation evidence is explicitly shown
+  as not reported; convergence is not inferred from terminal execution status.
+- Result export now requires an explicit selected result or one/two selected
+  live/archive executions; it no longer falls through to an unrelated
+  Study-Case-specific export when nothing is selected.
+- Source/fetch-back only. No tests, imports, startup, Qt runtime, GUI
+  acceptance or CI were run.
