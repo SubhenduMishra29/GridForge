@@ -1267,6 +1267,18 @@ class StudyProjection:
             lines.extend(_flatten_result_value(
                 solver, prefix="last_execution.solver", max_depth=3, budget=[24]
             ))
+        if value is not None and str(getattr(result, "study_type", "")).strip().lower() == "protection":
+            for name in (
+                "evaluation_scope", "dependency_snapshot_status",
+                "measurement_snapshot_evaluated",
+            ):
+                item = getattr(value, name, None)
+                if item is not None:
+                    lines.append(f"last_execution.protection.{name}: {item}")
+            fingerprints = getattr(value, "dependency_fingerprints", {}) or {}
+            lines.append(
+                f"last_execution.protection.dependency_fingerprint_count: {len(fingerprints)}"
+            )
         diagnostics = tuple(getattr(value, "diagnostics", ()) or ()) if value is not None else ()
         for diagnostic in diagnostics[:12]:
             lines.append(f"last_execution.diagnostic: {diagnostic}")
