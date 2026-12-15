@@ -1,0 +1,132 @@
+from __future__ import annotations
+
+import csv
+import json
+from collections.abc import Mapping
+from dataclasses import fields, is_dataclass
+from enum import Enum
+from pathlib import Path
+from typing import Any
+from uuid import UUID
+
+
+class StudyResultExportService:
+    """Export published live or archived Application read models without rerunning studies."""
+
+    @classmethod
+    def _value(cls, value: Any) -> Any:
+        if value is None or isinstance(value, (str, int, bool)):
+            return value
+        if isinstance(value, float):
+            # JSON has no NaN/Infinity literals. Preserve solver diagnostics
+            # explicitly instead of failing the entire export with allow_nan=False.
+            import math
+            return value if math.isfinite(value) else {"non_finite": repr(value)}
+        if isinstance(value, UUID):
+            return str(value)
+        if isinstance(value, Enum):
+            return value.value
+        if isinstance(value, complex):
+            return {
+                "real": cls._value(float(value.real)),
+                "imaginary": cls._value(float(value.imag)),
+            }
+        if isinstance(value, Mapping):
+            return {str(key): cls._value(item) for key, item in value.items()}
+        if is_dataclass(value) and not isinstance(value, type):
+            return {item.name: cls._value(getattr(value, item.name)) for item in fields(value)}
+        if isinstance(value, (tuple, list, set, frozenset)):
+            return [cls._value(item) for item in value]
+        tolist = getattr(value, "tolist", None)
+        if callable(tolist):
+            return cls._value(tolist())
+        item = getattr(value, "item", None)
+        if callable(item):
+            try:
+                return cls._value(item())
+            except (TypeError, ValueError):
+                pass
+        return repr(value)
+
+    @classmethod
+    def build_document(cls, result: object) -> dict[str, Any]:
+        archived = getattr(result, "record_id", None) is not None
+        names = (
+            "record_id", "saved_at", "study_id", "project_id",
+            "activation_generation", "source_revision", "study_type", "status",
+            "message", "draft_document_id", "draft_snapshot_id", "draft_revision",
+        )
+        provenance = {name: cls._value(getattr(result, name)) for name in names if hasattr(result, name)}
+        if not archived and hasattr(result, "current"):
+            provenance["freshness"] = "CURRENT" if bool(getattr(result, "current")) else "STALE"
+        return {
+            "schema": "gridforge.study-result-export",
+            "schema_version": 1,
+            "execution_source": "ARCHIVE" if archived else "LIVE",
+            "provenance": provenance,
+            "metadata": cls._value(getattr(result, "metadata", {})),
+            "result": cls._value(getattr(result, "value", None)),
+        }
+
+    @staticmethod
+    def _csv_rows(document: dict[str, Any]):
+        yield ("provenance", "execution_source", json.dumps(document.get("execution_source"), ensure_ascii=False))
+        for key, value in document["provenance"].items():
+            yield ("provenance", key, json.dumps(value, ensure_ascii=False))
+        def flatten_metadata(value: Any, path: str):
+            if isinstance(value, dict):
+                for key, nested in value.items():
+                    yield from flatten_metadata(nested, f"{path}.{key}" if path else str(key))
+            elif isinstance(value, list):
+                for index, nested in enumerate(value):
+                    yield from flatten_metadata(nested, f"{path}[{index}]")
+            else:
+                yield ("metadata", path or "metadata", json.dumps(value, ensure_ascii=False))
+        yield from flatten_metadata(document.get("metadata", {}), "metadata")
+        payload = document.get("result")
+        if isinstance(payload, dict) and isinstance(payload.get("cases"), list):
+            for case in payload["cases"]:
+                if not isinstance(case, dict):
+                    continue
+                case_id = str(case.get("case_id", "unknown"))
+                violations = case.get("violations") or []
+                if not violations:
+                    yield ("contingency_case", case_id, json.dumps({
+                        key: case.get(key) for key in ("outages", "success", "converged", "error")
+                    }, ensure_ascii=False))
+                for violation in violations:
+                    keys = ("category", "element_id", "value", "limit", "severity")
+                    detail = {key: violation.get(key) for key in keys} if isinstance(violation, dict) else {}
+                    detail["outages"] = case.get("outages")
+                    yield ("contingency_violation", case_id, json.dumps(detail, ensure_ascii=False))
+            return
+
+        def flatten(value: Any, path: str):
+            if isinstance(value, dict):
+                for key, nested in value.items():
+                    yield from flatten(nested, f"{path}.{key}" if path else str(key))
+            elif isinstance(value, list):
+                for index, nested in enumerate(value):
+                    yield from flatten(nested, f"{path}[{index}]")
+            else:
+                yield ("result", path or "value", json.dumps(value, ensure_ascii=False))
+        yield from flatten(payload, "result")
+
+    def export_to_path(self, result: object, path: str) -> Path:
+        """Write JSON or engineering CSV; the selected read model is never mutated."""
+        destination = Path(path).expanduser()
+        if destination.suffix.lower() not in {".json", ".csv"}:
+            raise ValueError("Choose a .json or .csv export destination.")
+        document = self.build_document(result)
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        if destination.suffix.lower() == ".json":
+            destination.write_text(
+                json.dumps(document, indent=2, ensure_ascii=False, allow_nan=False) + "\n",
+                encoding="utf-8",
+            )
+        else:
+            with destination.open("w", encoding="utf-8-sig", newline="") as stream:
+                writer = csv.writer(stream)
+                writer.writerow(("record_type", "identity", "details_json"))
+                writer.writerows(self._csv_rows(document))
+        return destination
