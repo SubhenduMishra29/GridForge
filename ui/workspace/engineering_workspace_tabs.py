@@ -303,8 +303,15 @@ class ReportsWorkspaceView(QWidget):
         current = self._results_list.currentItem()
         if current is not None:
             selected_id = current.data(Qt.ItemDataRole.UserRole)
+        selected_execution_refs = set(self.selected_study_execution_refs())
+        selected_archive_ids = set(self._selected_archive_ids())
 
         results = tuple(self._application.read_study_results())
+        case_names = {
+            getattr(case, "study_id", None): str(getattr(case, "display_name", "")).strip()
+            for case in tuple(getattr(self._application, "study_cases", ()) or ())
+            if getattr(case, "study_id", None) is not None
+        }
         self._results_by_id = {
             result.study_id: result
             for result in results
@@ -312,7 +319,10 @@ class ReportsWorkspaceView(QWidget):
         }
         self._set_filter_options(
             self._result_case_filter, "All Study Cases",
-            tuple((str(getattr(result, "study_id", "unknown")), getattr(result, "study_id", None)) for result in results),
+            tuple((
+                case_names.get(getattr(result, "study_id", None)) or str(getattr(result, "study_id", "unknown")),
+                getattr(result, "study_id", None),
+            ) for result in results),
         )
         self._set_filter_options(
             self._result_type_filter, "All Study Types",
@@ -329,8 +339,9 @@ class ReportsWorkspaceView(QWidget):
                     if getattr(result, "draft_snapshot_id", None) is not None
                     else "Committed project"
                 )
+                case_name = case_names.get(result.study_id) or str(result.study_id)
                 self._results_list.addItem(
-                    f"{study_type}  |  {str(result.status).upper()}  |  "
+                    f"{case_name}  |  {study_type}  |  {str(result.status).upper()}  |  "
                     f"{freshness}  |  {source_scope}"
                 )
                 self._results_list.item(self._results_list.count() - 1).setData(
@@ -355,25 +366,26 @@ class ReportsWorkspaceView(QWidget):
         )
         for result in live:
             self._transient_runs_list.addItem(
-                f"LIVE — generation {result.activation_generation} — "
-                f"{result.status} — {result.study_id}"
+                f"LIVE — {case_names.get(result.study_id) or result.study_id} — "
+                f"generation {result.activation_generation} — {result.status}"
             )
             item = self._transient_runs_list.item(self._transient_runs_list.count() - 1)
             item.setData(Qt.ItemDataRole.UserRole, ("live", str(result.study_id)))
+            if ("live", str(result.study_id)) in selected_execution_refs:
+                item.setSelected(True)
         archived = tuple(
             self._application.read_archived_study_results(study_type="transient_stability")
         )
         for record in archived:
             self._transient_runs_list.addItem(
-                f"ARCHIVE — {record.saved_at} — {record.status} — {record.record_id}"
+                f"ARCHIVE — {case_names.get(getattr(record, 'study_id', None)) or record.study_id} — "
+                f"{record.saved_at} — {record.status}"
             )
             item = self._transient_runs_list.item(self._transient_runs_list.count() - 1)
             item.setData(Qt.ItemDataRole.UserRole, ("archive", str(record.record_id)))
+            if ("archive", str(record.record_id)) in selected_execution_refs:
+                item.setSelected(True)
 
-        previous_archive_id = None
-        current_archive = self._archive_list.currentItem()
-        if current_archive is not None:
-            previous_archive_id = current_archive.data(Qt.ItemDataRole.UserRole)
         self._archive_records_by_id = {}
         try:
             archive_records = tuple(self._application.read_archived_study_results())
@@ -381,7 +393,10 @@ class ReportsWorkspaceView(QWidget):
             archive_records = ()
         self._set_filter_options(
             self._archive_case_filter, "All Study Cases",
-            tuple((str(getattr(record, "study_id", "unknown")), getattr(record, "study_id", None)) for record in archive_records),
+            tuple((
+                case_names.get(getattr(record, "study_id", None)) or str(getattr(record, "study_id", "unknown")),
+                getattr(record, "study_id", None),
+            ) for record in archive_records),
         )
         self._set_filter_options(
             self._archive_type_filter, "All Study Types",
@@ -395,8 +410,9 @@ class ReportsWorkspaceView(QWidget):
                 continue
             self._archive_records_by_id[record_id] = record
             self._archive_list.addItem(
+                f"{case_names.get(getattr(record, 'study_id', None)) or record.study_id} | "
                 f"{str(record.study_type).replace('_', ' ').title()} | "
-                f"{str(record.status).upper()} | {record.saved_at} | {record.record_id}"
+                f"{str(record.status).upper()} | {record.saved_at}"
             )
             archive_item = self._archive_list.item(self._archive_list.count() - 1)
             archive_item.setData(Qt.ItemDataRole.UserRole, record_id)
@@ -407,10 +423,14 @@ class ReportsWorkspaceView(QWidget):
             )
         restored_archive = next(
             (index for index in range(self._archive_list.count())
-             if self._archive_list.item(index).data(Qt.ItemDataRole.UserRole) == previous_archive_id),
+             if self._archive_list.item(index).data(Qt.ItemDataRole.UserRole) in selected_archive_ids),
             0 if self._archive_list.count() else -1,
         )
         self._archive_list.setCurrentRow(restored_archive)
+        for index in range(self._archive_list.count()):
+            item = self._archive_list.item(index)
+            if item.data(Qt.ItemDataRole.UserRole) in selected_archive_ids:
+                item.setSelected(True)
         self._apply_archive_filters()
         self._show_selected_archive()
         self._update_archive_compare_enabled()
