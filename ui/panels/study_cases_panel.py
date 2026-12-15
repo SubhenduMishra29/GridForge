@@ -66,6 +66,8 @@ class StudyCasesPanelWidget(QWidget):
         self._dt.setText("0.01")
         self._contingency_elements = QLineEdit(self)
         self._contingency_elements.setPlaceholderText("Optional outage IDs; blank uses all eligible in-service equipment")
+        self._contingency_element_types = QLineEdit(self)
+        self._contingency_element_types.setPlaceholderText("Optional element types, comma-separated; blank uses all")
         self._contingency_type = QComboBox(self)
         self._contingency_type.addItem("N-1", "N-1")
         self._contingency_type.addItem("N-2", "N-2")
@@ -115,6 +117,7 @@ class StudyCasesPanelWidget(QWidget):
         form.addRow("Transient step (s)", self._dt)
         form.addRow("Contingency order", self._contingency_type)
         form.addRow("Outage element IDs", self._contingency_elements)
+        form.addRow("Eligible equipment types", self._contingency_element_types)
         form.addRow("Contingency voltage minimum (p.u.)", self._voltage_min)
         form.addRow("Contingency voltage maximum (p.u.)", self._voltage_max)
         form.addRow("Contingency thermal limit (%)", self._thermal_limit)
@@ -472,6 +475,7 @@ class StudyCasesPanelWidget(QWidget):
             self._end_time.text(),
             self._dt.text(),
             self._contingency_elements.text(),
+            self._contingency_element_types.text(),
             str(self._contingency_type.currentData()),
             self._voltage_min.text(),
             self._voltage_max.text(),
