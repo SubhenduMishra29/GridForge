@@ -352,6 +352,9 @@ class ReportsWorkspaceView(QWidget):
         finally:
             self._results_list.blockSignals(blocked)
         self._apply_result_filters()
+        selected_result_row = self._results_list.currentRow()
+        if selected_result_row >= 0:
+            self._show_selected_result(selected_result_row)
 
         self._transient_runs_list.clear()
         live = tuple(
@@ -584,6 +587,12 @@ class ReportsWorkspaceView(QWidget):
         self._short_circuit_inspector.setRowCount(0)
         if row < 0 or row >= self._results_list.count():
             self._result_details.addItem("No published Study Result is available.")
+            if callable(self._case_selection_handler):
+                self._case_selection_handler(None)
+            if self._study_cases_panel is not None:
+                self._study_cases_panel.set_result_details(
+                    "Study Results", ("No published Study Result is selected.",)
+                )
             return
         item = self._results_list.item(row)
         study_id = item.data(Qt.ItemDataRole.UserRole)
