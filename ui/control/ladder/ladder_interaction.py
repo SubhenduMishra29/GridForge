@@ -70,6 +70,11 @@ class LadderInteraction:
     def selected_component_id(self) -> str | None:
         return self._selected_component_id
 
+    @property
+    def selected_connection(self) -> tuple[str, str, str, str] | None:
+        """Return the selected canonical Control signal-connection identity."""
+        return self._selected_connection
+
     def activate(self, descriptor: ControlToolDescriptor) -> None:
         self.cancel()
         self._active = descriptor
@@ -102,13 +107,26 @@ class LadderInteraction:
     def select_at(self, x: float, y: float) -> None:
         component = self._canvas.component_at(x, y)
         if component is not None:
+            self._select_connection(None)
             self._select_component(str(component.object_id))
+            return
+        connection = self._canvas.connection_at(x, y)
+        if connection is not None and self._canvas.connection_identity_exists(connection):
+            self._select_component(None)
+            self._select_rung(None)
+            self._select_connection(connection)
+            self._status(
+                f"Selected connection: {connection[0]}.{connection[1]} -> "
+                f"{connection[2]}.{connection[3]}"
+            )
             return
         rung = self._canvas.rung_at(y)
         if rung is not None:
+            self._select_connection(None)
             self._select_rung(str(rung.rung_id))
             self._status(f"Selected rung {rung.rung_id}.")
             return
+        self._select_connection(None)
         self._select_rung(None)
         self._select_component(None)
 
@@ -283,13 +301,19 @@ class LadderInteraction:
             self._on_rung_selected(rung_id)
 
     def _select_component(self, component_id: str | None) -> None:
+        previous = self._selected_component_id
         self._selected_component_id = component_id
-        if component_id is not None and self._selection_manager is not None:
-            self._selection_manager.select_single(component_id)
-        if component_id is not None:
-            self._selected_connection = None
-            if self._on_connection_selected:
-                self._on_connection_selected(None)
+        if self._selection_manager is not None:
+            if component_id is not None:
+                self._selection_manager.select_single(
+                    component_id, domain="control.component"
+                )
+            elif previous is not None:
+                self._selection_manager.deselect(
+                    previous, domain="control.component"
+                )
+        if component_id is not None and self._selected_connection is not None:
+            self._select_connection(None)
         if self._on_component_selected:
             self._on_component_selected(component_id)
         if component_id is not None:
@@ -299,7 +323,17 @@ class LadderInteraction:
                 self._select_rung(component.rung_id)
 
     def _select_connection(self, identity: tuple[str, str, str, str] | None) -> None:
+        previous = self._selected_connection
         self._selected_connection = identity
+        if self._selection_manager is not None:
+            if identity is not None:
+                self._selection_manager.select_single(
+                    identity, domain="control.connection"
+                )
+            elif previous is not None:
+                self._selection_manager.deselect(
+                    previous, domain="control.connection"
+                )
         if self._on_connection_selected:
             self._on_connection_selected(identity)
 
