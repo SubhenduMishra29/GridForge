@@ -19643,3 +19643,31 @@ Verification boundary:
 - No tests, imports, CI/workflows, application startup, Qt runtime or GUI
   acceptance checks were run, per current instruction.
 ======================================================================
+
+======================================================================
+GridForge V2 — Contingency Case Detail Inspector
+Date: 2026-12-15
+Target: SubhenduMishra29/GridForge PR #1696
+Working branch: ui-rebuild/engineering-workbench-foundation
+
+- Added a read-only case detail inspector below the Contingency Results table.
+- Selecting a case resolves its stable case ID against the currently displayed
+  Application-published result, so sorting/filtering does not bind the detail
+  panel to a stale row index.
+- Displays outage configuration, case outcome, convergence, failure detail,
+  and available solver diagnostics (iterations, residuals, solver status and
+  solver message) without recalculating or mutating the result.
+- Displays each engineering violation with category, affected equipment/bus,
+  measured value, configured limit and severity. Covers the violation types
+  already produced by Core contingency analysis, including low/high voltage,
+  line thermal and transformer thermal violations.
+- Preserves the existing row-click SLD navigation behavior for outage and
+  violation equipment identities.
+- Hides and clears the inspector when the result view switches to transient,
+  archive comparison or generic study details.
+
+Verification:
+- Source updates and GitHub fetch-back verification only.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per current instruction.
+======================================================================
