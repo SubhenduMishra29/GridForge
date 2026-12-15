@@ -20605,3 +20605,11 @@ Madhuri PR reconciliation:
   isolated non-operating Study runtime supersedes its older live-cycle path.
 - Added a supersession note to #1765 linking the work to #1767. No unique
   Protection snapshot or measurement provenance change was discarded.
+
+
+Study ToolShelf comparison route:
+- Corrected Compare Results dispatch to ReportsWorkspaceView.compare_selected_executions
+  rather than the archive-only comparison entry point. The ToolShelf action
+  now follows the active Results / Transient Runs / Execution Archive selection
+  and routes exactly two selected live/archive execution identities through
+  Application.compare_study_execution_results().
