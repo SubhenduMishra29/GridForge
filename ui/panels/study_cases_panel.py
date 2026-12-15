@@ -154,6 +154,7 @@ class StudyCasesPanelWidget(QWidget):
         self._contingency_table.setSortingEnabled(True)
         self._contingency_table.setVisible(False)
         self._contingency_result_value = None
+        self._contingency_provenance_lines: tuple[str, ...] = ()
         self._contingency_detail_heading = QLabel("Contingency Case Detail", self)
         self._contingency_detail_summary = QLabel("Select a contingency case to inspect its diagnostics and engineering violations.", self)
         self._contingency_detail_summary.setWordWrap(True)
@@ -503,7 +504,7 @@ class StudyCasesPanelWidget(QWidget):
         success = bool(getattr(case, "success", False))
         converged = bool(getattr(case, "converged", False))
         power_flow = getattr(case, "power_flow_result", None)
-        diagnostics = [
+        diagnostics = [*self._contingency_provenance_lines,
             f"Case: {case_id}",
             f"Outage configuration: {', '.join(outages) if outages else 'Not reported'}",
             f"Outcome: {'Successful' if success else 'Failed'}",
@@ -543,9 +544,27 @@ class StudyCasesPanelWidget(QWidget):
         self._contingency_detail_summary.setVisible(True)
         self._contingency_detail_table.resizeColumnsToContents()
 
-    def set_contingency_result(self, value: object) -> None:
-        """Render Application-published contingency cases in a read-only, filterable table."""
+    def set_contingency_result(self, value: object, *, provenance: object | None = None, historical: bool = False) -> None:
+        """Render live or archived Application-published contingency cases."""
         self._contingency_result_value = value
+        provenance_lines = []
+        if provenance is not None:
+            provenance_lines.extend((
+                f"Execution source: {'ARCHIVE' if historical else 'LIVE'}",
+                f"Study Case: {getattr(provenance, 'study_id', 'unknown')}",
+                f"Project: {getattr(provenance, 'project_id', 'unknown')}",
+                f"Activation generation: {getattr(provenance, 'activation_generation', 'unknown')}",
+                f"Source revision: {getattr(provenance, 'source_revision', 'unknown')}",
+                f"Execution status: {getattr(provenance, 'status', 'unknown')}",
+            ))
+            if historical:
+                provenance_lines.append(f"Archive record: {getattr(provenance, 'record_id', 'unknown')}")
+                provenance_lines.append(f"Saved at (UTC): {getattr(provenance, 'saved_at', 'unknown')}")
+            message = str(getattr(provenance, 'message', '') or '').strip()
+            if message:
+                provenance_lines.append(f"Execution message: {message}")
+        self._contingency_provenance_lines = tuple(provenance_lines)
+        self._result_heading.setText('Archived Contingency Result' if historical else 'Contingency Result')
         self._transient_result_view.clear_result()
         self._transient_result_view.setVisible(False)
         self._comparison_table.setRowCount(0)
