@@ -246,6 +246,11 @@ class ControlSurfaceHost(QWidget):
             if selected_result is not None:
                 self._export_published_study_result(selected_result)
                 return
+            QMessageBox.information(
+                self, "Study Result Export",
+                "Select a published result or one/two live/archive executions before exporting.",
+            )
+            return
         export_comparison = len(execution_refs) == 2
         if export_comparison:
             title = "Export Study Comparison"
