@@ -19295,3 +19295,41 @@ Verification boundary:
 - PR #1701 remains open; atomic measurement-frame publication is not yet
   integrated.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Atomic authenticated MeasurementChannel frame publication
+Date: 2026-12-15
+Source contribution: PR #1701 (selective reconciliation)
+Target: ui-rebuild/engineering-workbench-foundation
+
+Implementation:
+- Added immutable MeasurementSamplePublication records with finite numeric
+  values and strict attestation/quality/availability validation.
+- Added publish_samples() to validate common project activation, timestamp,
+  clock domain and acquisition-frame identity before applying any channel
+  mutation.
+- Captures each affected channel's mutable sample state and restores all
+  captured values if any sample validation or mutation fails.
+- Suppresses per-channel callbacks during mutation; after the complete frame
+  commits, invokes the existing target per-channel callback contract so every
+  callback observes the complete frame.
+- Corrected the single-sample callback invocation to pass its declared
+  acquisition-frame identity argument.
+- Validates the trusted clock before frame mutation and reuses that timestamp
+  for post-commit notifications.
+- Preserved the target's existing trusted physical-source verifier,
+  Application execution lock and Protection callback ownership.
+
+Files:
+- core/application/services/measurement_channel_service.py
+- core/application/__init__.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source writes completed on the #1696 feature branch; fetch-back pending.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per current user instruction.
+- Application-level acquisition batching and Protection callback behavior
+  still require later acceptance.
+======================================================================
