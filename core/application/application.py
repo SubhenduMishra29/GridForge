@@ -1542,6 +1542,58 @@ class Application:
             ))
             return result
 
+    def evaluate_protection_study_snapshot(
+        self,
+        evaluation_time: float,
+        *,
+        evaluation_time_domain: str,
+        evaluation_metadata: Mapping[str, Any] | None = None,
+        evaluation_timestep: float | None = None,
+        event_id: str | None = None,
+        event_type: str | None = None,
+        supervision: Mapping[str, Any] | None = None,
+        network_state: TopologySnapshot | None = None,
+    ) -> ProtectionExecutionResult:
+        """Evaluate a measurement snapshot on a separate non-operating runtime.
+
+        The temporary runtime shares the active project's read-only Network,
+        Protection configuration and exact MeasurementChannel objects, but owns
+        a separate ProtectionSystem decision cache. It never replaces the live
+        Application runtime and never dispatches trip actions.
+        """
+        with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            if not lifecycle.has_project or lifecycle.state != "ACTIVE" or lifecycle.context is None:
+                raise RuntimeError("Protection Study evaluation requires an active project.")
+            trusted_clock_domain = self.measurement_channel_service.clock_domain
+            if not isinstance(trusted_clock_domain, str) or not trusted_clock_domain.strip():
+                raise RuntimeError("Protection Study requires a configured trusted MeasurementChannel clock domain.")
+            if not isinstance(evaluation_time_domain, str) or not evaluation_time_domain.strip() or evaluation_time_domain != evaluation_time_domain.strip():
+                raise ValueError("evaluation_time_domain must be a canonical non-empty string.")
+            if evaluation_time_domain != trusted_clock_domain:
+                raise ValueError("Protection Study evaluation_time_domain does not match the trusted MeasurementChannel clock domain.")
+            configuration_service = getattr(self, "protection_configuration_service", None)
+            configuration = getattr(configuration_service, "configuration", None)
+            active_runtime = getattr(self, "protection_runtime", None)
+            if configuration is None or active_runtime is None:
+                raise RuntimeError("Protection Study requires the active Protection configuration and composed runtime.")
+            study_runtime = ProtectionRuntime(lifecycle.network, configuration, activation_generation=int(lifecycle.activation_generation))
+            study_runtime.compose(self.measurement_channel_service.channels)
+            return self._evaluate_protection_cycle_unlocked(
+                evaluation_time,
+                evaluation_time_domain=evaluation_time_domain,
+                evaluation_metadata=evaluation_metadata,
+                evaluation_timestep=evaluation_timestep,
+                event_id=event_id,
+                event_type=event_type,
+                supervision=supervision,
+                network_state=network_state,
+                audit_cycle_id=None,
+                audit_error_sink=None,
+                dispatch_enabled=False,
+                runtime_override=study_runtime,
+            )
+
     def read_protection_execution_audit(
         self,
         *,
@@ -1756,13 +1808,17 @@ class Application:
         network_state: TopologySnapshot | None = None,
         audit_cycle_id: str | None = None,
         audit_error_sink: list[str] | None = None,
+        dispatch_enabled: bool = True,
+        runtime_override: ProtectionRuntime | None = None,
     ) -> ProtectionExecutionResult:
         """Evaluate the active project's protection system at an explicit time.
 
         Required configured inputs fail closed before any protection element
-        executes. Live action dispatch is authorized only by the active project's
-        persisted element/function-to-target mapping; this method never accepts a
-        caller-supplied resolver or infers a physical target from a protection decision.
+        executes. With dispatch_enabled=True, live action dispatch is authorized
+        only by the active project persisted element/function-to-target mapping.
+        With dispatch_enabled=False, decisions are returned without action
+        resolution or dispatch; the Study wrapper supplies an isolated runtime.
+        This method never accepts a caller-supplied action resolver.
         """
         lifecycle = self.project_lifecycle
         project = lifecycle.context
@@ -1787,7 +1843,8 @@ class Application:
             raise ValueError(
                 "Protection evaluation_time_domain does not match the trusted MeasurementChannel clock domain."
             )
-        runtime = getattr(self, "protection_runtime", None)
+        active_runtime = getattr(self, "protection_runtime", None)
+        runtime = active_runtime if runtime_override is None else runtime_override
         configuration = getattr(self, "protection_configuration_service", None)
         active_configuration = getattr(configuration, "configuration", None)
 
@@ -1841,25 +1898,26 @@ class Application:
             return cycle_abort_result("Active project Protection configuration service is unavailable.")
         if active_configuration is None:
             return cycle_abort_result("Active project Protection configuration is unavailable.")
-        if runtime is None:
+        if active_runtime is None:
             return cycle_abort_result("Active project Protection runtime is unavailable.")
-        if runtime.network is not lifecycle.network:
-            return cycle_abort_result("Protection runtime network is stale for the active project.")
-        if runtime.project_id != project.project_id:
-            return cycle_abort_result("Protection runtime project identity is stale for the active project.")
-        if runtime.activation_generation != lifecycle.activation_generation:
-            return cycle_abort_result("Protection runtime activation generation is stale for the active project.")
-        if runtime.configuration is not active_configuration:
-            return cycle_abort_result(
-                "Protection runtime configuration is not the exact active Application configuration."
+        if runtime is None:
+            return cycle_abort_result("Protection evaluation runtime is unavailable.")
+
+        def runtime_matches_active_project(candidate: Any) -> bool:
+            return (
+                candidate.network is lifecycle.network
+                and candidate.project_id == project.project_id
+                and candidate.activation_generation == lifecycle.activation_generation
+                and candidate.configuration is active_configuration
+                and candidate.configuration.project_id == project.project_id
+                and candidate.configuration_matches_composition
+                and candidate.equipment_state_matches_composition
             )
-        if not runtime.configuration_matches_composition or not runtime.equipment_state_matches_composition:
-            return cycle_abort_result(
-                f"project={project.project_id!r}: protection configuration or CT/CVT/PT/Relay equipment "
-                "state changed after runtime composition; runtime is stale and evaluation was refused."
-            )
-        if runtime.configuration.project_id != project.project_id:
-            return cycle_abort_result("Protection runtime configuration project identity is stale.")
+
+        if not runtime_matches_active_project(active_runtime):
+            return cycle_abort_result("Live Protection runtime is stale for the active project configuration or equipment state.")
+        if not runtime_matches_active_project(runtime):
+            return cycle_abort_result("Protection evaluation runtime is stale for the active project configuration or equipment state.")
         if service.project_id != project.project_id:
             return cycle_abort_result("Measurement channel registry belongs to a different project.")
         if service.activation_generation != lifecycle.activation_generation:
@@ -1876,17 +1934,18 @@ class Application:
                 and all(runtime_channels[channel_id] is channel for channel_id, channel in active_channels.items())
             )
 
+        if not runtime_uses_active_channel_objects(active_runtime, channels):
+            return cycle_abort_result("Live Protection runtime channel objects are stale for the active measurement-channel registry.")
         if not runtime_uses_active_channel_objects(runtime, channels):
-            return cycle_abort_result(
-                "Protection runtime channel objects are stale for the active measurement-channel registry."
-            )
+            return cycle_abort_result("Protection evaluation runtime channel objects are stale for the active measurement-channel registry.")
 
-        # Capture authoritative identities for the complete evaluation-to-dispatch
-        # interval. The action resolver is application-supplied and may re-enter
-        # project activation; caller metadata is deliberately not provenance.
+        # Capture the live Application runtime separately from the evaluation
+        # runtime. A Study uses a private ProtectionSystem cache and must never
+        # replace or mutate the active runtime latest decision state.
         captured_project = project
         captured_network = lifecycle.network
         captured_generation = lifecycle.activation_generation
+        captured_active_runtime = active_runtime
         captured_runtime = runtime
         captured_configuration_service = configuration
         captured_configuration = active_configuration
@@ -1966,7 +2025,7 @@ class Application:
                 or current_project.project_id != captured_project.project_id
                 or current_lifecycle.network is not captured_network
                 or current_lifecycle.activation_generation != captured_generation
-                or current_runtime is not captured_runtime
+                or current_runtime is not captured_active_runtime
                 or current_configuration_service is not captured_configuration_service
                 or current_configuration_service.configuration is not captured_configuration
                 or current_runtime is None
@@ -1975,15 +2034,22 @@ class Application:
                 or current_runtime.activation_generation != captured_generation
                 or current_runtime.configuration is not captured_configuration
                 or not current_runtime.configuration_matches_composition
+                or captured_runtime.network is not captured_network
+                or captured_runtime.project_id != captured_project.project_id
+                or captured_runtime.activation_generation != captured_generation
+                or captured_runtime.configuration is not captured_configuration
+                or not captured_runtime.configuration_matches_composition
                 or current_channels is not captured_channel_service
                 or current_channels.project_id != captured_project.project_id
                 or current_channels.activation_generation != captured_generation
                 or current_channels.network is not captured_network
                 or not runtime_uses_active_channel_objects(current_runtime, current_channels.channels)
+                or not runtime_uses_active_channel_objects(captured_runtime, current_channels.channels)
                 or (
                     (captured_dependency_registry.diagnostics or network_state is not None)
                     and (
                         not current_runtime.equipment_state_matches_composition
+                        or not captured_runtime.equipment_state_matches_composition
                         or relay_state_fingerprint(captured_network) != captured_relay_state
                         or instrumentation_state_fingerprint(captured_network) != captured_instrumentation_state
                         or self.revision.instrumentation_revision != captured_revision.instrumentation_revision
@@ -2812,15 +2878,25 @@ class Application:
                     f"command {command.command_id}: {type(exc).__name__}: {exc}"
                 )
 
-        execution = ProtectionExecutionService(
-            self.control_execution.dispatcher,
-            action_resolver=validate_persisted_protection_action,
-            pre_dispatch_guard=ensure_current_protection_dispatch_provenance,
-            decision_guard=ensure_current_protection_decision_dependency,
-            state_observer=observe_protection_command_state,
-            dispatch_observer=persist_protection_dispatch_intent,
-        )
-        execution_result = execution.execute(decisions)
+        if dispatch_enabled:
+            execution = ProtectionExecutionService(
+                self.control_execution.dispatcher,
+                action_resolver=validate_persisted_protection_action,
+                pre_dispatch_guard=ensure_current_protection_dispatch_provenance,
+                decision_guard=ensure_current_protection_decision_dependency,
+                state_observer=observe_protection_command_state,
+                dispatch_observer=persist_protection_dispatch_intent,
+            )
+            execution_result = execution.execute(decisions)
+        else:
+            # A Study reports the engineering decision but never resolves or
+            # dispatches an operational action. Recheck all captured provenance
+            # before accepting the detached, non-operating result.
+            ensure_current_protection_dispatch_provenance()
+            execution_result = ProtectionExecutionResult(
+                decisions=decisions,
+                diagnostics=tuple(diagnostics),
+            )
         decisions_by_element = {str(decision.element_id): decision for decision in decisions}
         action_outcomes_by_element = {
             str(outcome.protection_decision.element_id): outcome
@@ -2834,7 +2910,18 @@ class Application:
             decision = decisions_by_element.get(element_id)
             action_outcome = action_outcomes_by_element.get(element_id)
             element_diagnostics: tuple[str, ...] = ()
-            if decision is None:
+            if not dispatch_enabled:
+                status = ProtectionElementCycleStatus.STUDY_EVALUATED_NO_DISPATCH
+                descriptor = captured_dependency_registry.descriptors.get(element_id)
+                if descriptor is not None and not descriptor.complete:
+                    element_diagnostics = tuple(descriptor.diagnostics) or (
+                        "Protection dependency descriptor is incomplete.",
+                    )
+                if decision is None and not element_diagnostics:
+                    element_diagnostics = (
+                        "No ProtectionDecision was produced for this configured element.",
+                    )
+            elif decision is None:
                 status = ProtectionElementCycleStatus.EVALUATED_NO_OPERATION
             elif not decision.actionable:
                 status = ProtectionElementCycleStatus.EVALUATED_NO_OPERATION
@@ -2872,7 +2959,11 @@ class Application:
                 evaluation_time=float(evaluation_time),
                 timestamp_domain=str(evaluation_time_domain),
                 failure_category=(
-                    "application_command" if status is ProtectionElementCycleStatus.APPLICATION_COMMAND_FAILED
+                    "cycle_integrity" if (
+                        not dispatch_enabled
+                        and bool(element_diagnostics)
+                    )
+                    else "application_command" if status is ProtectionElementCycleStatus.APPLICATION_COMMAND_FAILED
                     else "dispatch" if status in {ProtectionElementCycleStatus.DISPATCH_BLOCKED, ProtectionElementCycleStatus.DISPATCH_FAILED}
                     else "none"
                 ),
