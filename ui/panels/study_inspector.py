@@ -57,12 +57,16 @@ class StudyInspectorWidget(QWidget):
         details_layout.addStretch(1)
 
         self._tabs = QTabWidget(self)
+        self._programmatic_tab_change = False
+        self._user_changed_tab = False
+        self._new_case_tab_index: int | None = None
         if authoring_widget is not None:
             authoring_scroll = QScrollArea(self._tabs)
             authoring_scroll.setWidgetResizable(True)
             authoring_scroll.setWidget(authoring_widget)
-            self._tabs.addTab(authoring_scroll, "New Case")
-        self._tabs.addTab(details_page, "Case Details")
+            self._new_case_tab_index = self._tabs.addTab(authoring_scroll, "New Case")
+        self._case_details_tab_index = self._tabs.addTab(details_page, "Case Details")
+        self._tabs.currentChanged.connect(self._on_tab_changed)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
@@ -70,6 +74,19 @@ class StudyInspectorWidget(QWidget):
             command_widget.setParent(self)
             layout.addWidget(command_widget)
         layout.addWidget(self._tabs, 1)
+
+    def _on_tab_changed(self, _index: int) -> None:
+        if not self._programmatic_tab_change:
+            self._user_changed_tab = True
+
+    def _select_context_tab(self, index: int | None) -> None:
+        if index is None or index < 0 or self._tabs.currentIndex() == index:
+            return
+        self._programmatic_tab_change = True
+        try:
+            self._tabs.setCurrentIndex(index)
+        finally:
+            self._programmatic_tab_change = False
 
     @staticmethod
     def _format_detail_lines(
@@ -103,6 +120,8 @@ class StudyInspectorWidget(QWidget):
     def set_study_case(self, row: object | None) -> None:
         """Refresh from an Application read-model row; never mutate the selected case."""
         if row is None:
+            if not self._user_changed_tab:
+                self._select_context_tab(self._new_case_tab_index)
             self._identity.setText("No Study Case selected.")
             self._status.setText("Lifecycle: —")
             self._freshness.setText("Revision freshness: —")
@@ -116,6 +135,8 @@ class StudyInspectorWidget(QWidget):
                 self._dashboard.hide()
             return
 
+        if not self._user_changed_tab:
+            self._select_context_tab(self._case_details_tab_index)
         name = str(getattr(row, "display_name", "Study Case"))
         study_type = str(getattr(row, "study_type", "unknown"))
         status = str(getattr(row, "status", "unknown"))
