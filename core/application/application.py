@@ -1792,6 +1792,7 @@ class Application:
         audit_cycle_id: str | None = None,
         audit_error_sink: list[str] | None = None,
         dispatch_enabled: bool = True,
+        runtime_override: ProtectionRuntime | None = None,
     ) -> ProtectionExecutionResult:
         """Evaluate the active project's protection system at an explicit time.
 
@@ -1823,7 +1824,8 @@ class Application:
             raise ValueError(
                 "Protection evaluation_time_domain does not match the trusted MeasurementChannel clock domain."
             )
-        runtime = getattr(self, "protection_runtime", None)
+        active_runtime = getattr(self, "protection_runtime", None)
+        runtime = active_runtime if runtime_override is None else runtime_override
         configuration = getattr(self, "protection_configuration_service", None)
         active_configuration = getattr(configuration, "configuration", None)
 
@@ -1877,25 +1879,26 @@ class Application:
             return cycle_abort_result("Active project Protection configuration service is unavailable.")
         if active_configuration is None:
             return cycle_abort_result("Active project Protection configuration is unavailable.")
-        if runtime is None:
+        if active_runtime is None:
             return cycle_abort_result("Active project Protection runtime is unavailable.")
-        if runtime.network is not lifecycle.network:
-            return cycle_abort_result("Protection runtime network is stale for the active project.")
-        if runtime.project_id != project.project_id:
-            return cycle_abort_result("Protection runtime project identity is stale for the active project.")
-        if runtime.activation_generation != lifecycle.activation_generation:
-            return cycle_abort_result("Protection runtime activation generation is stale for the active project.")
-        if runtime.configuration is not active_configuration:
-            return cycle_abort_result(
-                "Protection runtime configuration is not the exact active Application configuration."
+        if runtime is None:
+            return cycle_abort_result("Protection evaluation runtime is unavailable.")
+
+        def runtime_matches_active_project(candidate: Any) -> bool:
+            return (
+                candidate.network is lifecycle.network
+                and candidate.project_id == project.project_id
+                and candidate.activation_generation == lifecycle.activation_generation
+                and candidate.configuration is active_configuration
+                and candidate.configuration.project_id == project.project_id
+                and candidate.configuration_matches_composition
+                and candidate.equipment_state_matches_composition
             )
-        if not runtime.configuration_matches_composition or not runtime.equipment_state_matches_composition:
-            return cycle_abort_result(
-                f"project={project.project_id!r}: protection configuration or CT/CVT/PT/Relay equipment "
-                "state changed after runtime composition; runtime is stale and evaluation was refused."
-            )
-        if runtime.configuration.project_id != project.project_id:
-            return cycle_abort_result("Protection runtime configuration project identity is stale.")
+
+        if not runtime_matches_active_project(active_runtime):
+            return cycle_abort_result("Live Protection runtime is stale for the active project configuration or equipment state.")
+        if not runtime_matches_active_project(runtime):
+            return cycle_abort_result("Protection evaluation runtime is stale for the active project configuration or equipment state.")
         if service.project_id != project.project_id:
             return cycle_abort_result("Measurement channel registry belongs to a different project.")
         if service.activation_generation != lifecycle.activation_generation:
@@ -1912,17 +1915,18 @@ class Application:
                 and all(runtime_channels[channel_id] is channel for channel_id, channel in active_channels.items())
             )
 
+        if not runtime_uses_active_channel_objects(active_runtime, channels):
+            return cycle_abort_result("Live Protection runtime channel objects are stale for the active measurement-channel registry.")
         if not runtime_uses_active_channel_objects(runtime, channels):
-            return cycle_abort_result(
-                "Protection runtime channel objects are stale for the active measurement-channel registry."
-            )
+            return cycle_abort_result("Protection evaluation runtime channel objects are stale for the active measurement-channel registry.")
 
-        # Capture authoritative identities for the complete evaluation-to-dispatch
-        # interval. The action resolver is application-supplied and may re-enter
-        # project activation; caller metadata is deliberately not provenance.
+        # Capture the live Application runtime separately from the evaluation
+        # runtime. A Study uses a private ProtectionSystem cache and must never
+        # replace or mutate the active runtime latest decision state.
         captured_project = project
         captured_network = lifecycle.network
         captured_generation = lifecycle.activation_generation
+        captured_active_runtime = active_runtime
         captured_runtime = runtime
         captured_configuration_service = configuration
         captured_configuration = active_configuration
