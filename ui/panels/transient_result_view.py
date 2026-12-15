@@ -17,6 +17,8 @@ from ui.core.qt import (
     QListWidget,
     QPushButton,
     QSlider,
+    QTableWidget,
+    QTableWidgetItem,
     QTimer,
     QValueAxis,
     QVBoxLayout,
@@ -81,6 +83,14 @@ class TransientResultViewWidget(QWidget):
         self._discontinuity_list = QListWidget(self)
         self._discontinuity_details = QLabel("Select an event boundary to inspect its pre/post electrical states.", self)
         self._discontinuity_details.setWordWrap(True)
+        self._boundary_comparison = QTableWidget(0, 4, self)
+        self._boundary_comparison.setHorizontalHeaderLabels(
+            ("Electrical quantity", "Recorded identity", "Pre-event", "Post-event")
+        )
+        self._boundary_comparison.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self._boundary_comparison.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self._boundary_comparison.setAlternatingRowColors(True)
+        self._boundary_comparison.setMinimumHeight(180)
         self._quality_details = QLabel("Select a recorded sample to inspect algebraic solver quality.", self)
         self._quality_details.setWordWrap(True)
         self._event_details.setWordWrap(True)
@@ -116,6 +126,7 @@ class TransientResultViewWidget(QWidget):
         layout.addWidget(QLabel("Event discontinuities (pre/post sides)", self))
         layout.addWidget(self._discontinuity_list)
         layout.addWidget(self._discontinuity_details)
+        layout.addWidget(self._boundary_comparison)
         layout.addWidget(self._message)
 
         self._signal_combo.currentIndexChanged.connect(self._render_selected_signal)
@@ -637,6 +648,7 @@ class TransientResultViewWidget(QWidget):
         model = self._model
         if model is None or row < 0 or row >= len(model.discontinuities):
             self._discontinuity_details.setText("Select an event boundary to inspect its pre/post electrical states.")
+            self._boundary_comparison.setRowCount(0)
             return
         item = model.discontinuities[row]
         details = [
@@ -644,21 +656,63 @@ class TransientResultViewWidget(QWidget):
             f"Events: {item.event_ids}",
             f"Post-state status: {item.post_status}",
             f"Pre-event dynamic state: {item.pre_state!r}",
-            f"Pre-event terminal voltages: {dict(item.pre_terminal_voltages)!r}",
-            f"Pre-event electrical powers: {dict(item.pre_electrical_powers)!r}",
             f"Pre-event topology revision: {item.pre_topology_revision}",
         ]
         if item.post_status == "succeeded":
             details.extend((
                 f"Post-event dynamic state: {item.post_state!r}",
-                f"Post-event terminal voltages: {dict(item.post_terminal_voltages or {})!r}",
-                f"Post-event electrical powers: {dict(item.post_electrical_powers or {})!r}",
                 f"Post-event topology revision: {item.post_topology_revision}",
             ))
         else:
             details.append("Post-event electrical solution: unavailable; no successful post-state is claimed.")
             details.append(f"Observed detached topology revision after dispatch: {item.post_topology_revision}")
         self._discontinuity_details.setText(" | ".join(details))
+
+        def format_value(value: object, quantity: str) -> str:
+            def complex_value(component: complex) -> str:
+                return f"{component.real:.7g} {component.imag:+.7g}j"
+            if quantity == "Terminal voltage":
+                return complex_value(value)
+            if quantity == "Branch current":
+                return f"I₁ {complex_value(value[0])}; I₂ {complex_value(value[1])}"
+            if quantity == "Electrical power":
+                return f"P {float(value[0]):.7g}; Q {float(value[1]):.7g}"
+            return "Closed" if value else "Open"
+
+        rows: list[tuple[str, str, object, object, str]] = []
+        channel_groups = (
+            ("Terminal voltage", item.pre_terminal_voltages, item.post_terminal_voltages),
+            ("Branch current", item.pre_branch_currents, item.post_branch_currents),
+            ("Electrical power", item.pre_electrical_powers, item.post_electrical_powers),
+            ("Switch state", item.pre_switch_states, item.post_switch_states),
+            ("Switch availability", item.pre_switch_availability_states, item.post_switch_availability_states),
+        )
+        for quantity, pre_values, post_values in channel_groups:
+            pre = dict(pre_values or {})
+            post = dict(post_values or {}) if item.post_status == "succeeded" else {}
+            for identity in sorted(set(pre) | set(post), key=str):
+                before = format_value(pre[identity], quantity) if identity in pre else "Not recorded"
+                if item.post_status != "succeeded":
+                    after = "Unavailable — post-event solve not successful"
+                elif post_values is None or identity not in post:
+                    after = "Not recorded"
+                else:
+                    after = format_value(post[identity], quantity)
+                rows.append((quantity, str(identity), before, after, ""))
+
+        self._boundary_comparison.setRowCount(len(rows))
+        for row_index, (quantity, identity, before, after, _unused) in enumerate(rows):
+            for column, value in enumerate((quantity, identity, before, after)):
+                self._boundary_comparison.setItem(
+                    row_index, column, QTableWidgetItem(str(value))
+                )
+        if not rows:
+            self._boundary_comparison.setRowCount(1)
+            self._boundary_comparison.setItem(
+                0, 0, QTableWidgetItem("No terminal, branch, power or switch records were published.")
+            )
+            self._boundary_comparison.setSpan(0, 0, 1, 4)
+        self._boundary_comparison.resizeColumnsToContents()
         self._seek_playback_time(item.time_s, source="event discontinuity")
 
     def _show_selected_quality_details(self, row: int) -> None:
