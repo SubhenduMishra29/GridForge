@@ -722,20 +722,43 @@ class ReportsWorkspaceView(QWidget):
         self._transient_result_provider = provider
 
     def plot_selected_result(self) -> bool:
-        """Plot supported immutable Study result read models without recalculating data."""
+        """Plot selected live or archived Study evidence without recalculating data."""
         item = self._results_list.currentItem()
         study_id = item.data(Qt.ItemDataRole.UserRole) if item is not None else None
         result = self._results_by_id.get(study_id)
+        historical = False
+        if result is None:
+            selected_archive_ids = self._selected_archive_ids()
+            if len(selected_archive_ids) == 1:
+                result = self._archive_records_by_id.get(selected_archive_ids[0])
+                historical = result is not None
         if result is None:
             self._result_details.clear()
-            self._result_details.addItem("Select a published Study Result before plotting.")
+            self._result_details.addItem(
+                "Select one published Study Result or one archived execution before plotting."
+            )
             self._tabs.setCurrentIndex(0)
             return False
 
+        study_id = getattr(result, "study_id", study_id)
         study_type = str(getattr(result, "study_type", "")).strip().lower()
         if study_type == "transient_stability":
-            provider = self._transient_result_provider
-            model = provider(study_id) if callable(provider) else None
+            if historical:
+                reader = getattr(self._application, "read_archived_transient_study_result", None)
+                try:
+                    model = reader(
+                        result.record_id,
+                        activation_generation=getattr(result, "activation_generation", None),
+                    ) if callable(reader) else None
+                except Exception as exc:
+                    model = None
+                    self._result_details.clear()
+                    self._result_details.addItem(
+                        f"Archived transient presentation could not be loaded: {exc}"
+                    )
+            else:
+                provider = self._transient_result_provider
+                model = provider(study_id) if callable(provider) else None
             if not isinstance(model, TransientResultPresentationReadModel):
                 self._result_details.clear()
                 self._result_details.addItem(
@@ -744,11 +767,19 @@ class ReportsWorkspaceView(QWidget):
                 )
                 self._tabs.setCurrentIndex(0)
                 return False
-            if str(model.study_id) != str(study_id):
+            if (
+                str(model.study_id) != str(study_id)
+                or bool(getattr(model, "historical", False)) != historical
+                or (
+                    historical
+                    and str(getattr(model, "record_id", None))
+                    != str(getattr(result, "record_id", None))
+                )
+            ):
                 self._result_details.clear()
                 self._result_details.addItem(
-                    "Transient plot unavailable: the currently projected time-series belongs "
-                    "to a different Study Case. Select that Study Case and refresh its result."
+                    "Transient plot unavailable: the Application presentation does not match "
+                    "the selected live/archive execution identity."
                 )
                 self._tabs.setCurrentIndex(0)
                 return False
