@@ -234,6 +234,11 @@ class ReportsWorkspaceView(QWidget):
         self._compare_archives = QPushButton("Compare Selected Executions", self)
         self._compare_archives.setEnabled(False)
         self._compare_archives.clicked.connect(self._compare_selected_archives)
+        self._export_archive_button = QPushButton(
+            "Export Selected Archive / Comparison", self
+        )
+        self._export_archive_button.setEnabled(False)
+        self._export_archive_button.clicked.connect(self._request_export)
         self._archive_list.itemSelectionChanged.connect(self._update_archive_compare_enabled)
         archive_detail_panel = QWidget(self)
         archive_detail_layout = QVBoxLayout(archive_detail_panel)
@@ -259,6 +264,7 @@ class ReportsWorkspaceView(QWidget):
         archive_layout.addLayout(archive_filter_row)
         archive_layout.addWidget(archive_splitter)
         archive_layout.addWidget(self._compare_archives)
+        archive_layout.addWidget(self._export_archive_button)
 
         self._tabs = QTabWidget(self)
         self._tabs.addTab(results_page, "Study Results")
@@ -913,8 +919,15 @@ class ReportsWorkspaceView(QWidget):
                     selected.append(value)
         return tuple(selected)
 
+    def selected_archive_ids(self) -> tuple[UUID, ...]:
+        """Return the selected archived execution identities in visible list order."""
+        return self._selected_archive_ids()
+
     def _update_archive_compare_enabled(self) -> None:
         count = len(self._selected_archive_ids())
+        self._export_archive_button.setEnabled(
+            callable(self._export_handler) and count in {1, 2}
+        )
         self._compare_archives.setEnabled(count == 2)
         self._compare_archives.setToolTip(
             "Compare exactly two archived Study executions."
