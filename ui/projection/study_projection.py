@@ -1035,6 +1035,10 @@ class StudyProjection:
             title = f"{result.study_type.replace('_', ' ').title()} Result"
             lines = _result_lines(result)
             self._set_result_details(title, lines)
+            if str(getattr(result, "study_type", "")).strip().lower() == "contingency":
+                contingency_setter = getattr(self._panel, "set_contingency_result", None)
+                if callable(contingency_setter):
+                    contingency_setter(result.value)
         # Numerical overlays are valid only for a completed, current result whose
         # solver explicitly reports success when that contract is available.
         # Keep historical result details inspectable, but never project failed,
