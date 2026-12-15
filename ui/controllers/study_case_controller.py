@@ -405,17 +405,33 @@ class StudyCaseController:
                     if isinstance(item, dict)
                 }
                 configured_bindings = {
-                    str(item.get("binding_id", "")).strip(): str(item.get("protection_element_id", "")).strip()
+                    str(item.get("binding_id", "")).strip(): item
                     for item in protection_data.get("measurement_bindings", ())
                     if isinstance(item, dict)
                 }
                 for pair in coordination_pairs:
                     if pair.downstream_element_id not in configured_functions or pair.upstream_element_id not in configured_functions:
                         raise ValueError("Protection coordination pairs must reference configured Protection functions.")
-                    if configured_bindings.get(pair.downstream_binding_id) != pair.downstream_element_id:
+                    downstream_binding = configured_bindings.get(pair.downstream_binding_id)
+                    upstream_binding = configured_bindings.get(pair.upstream_binding_id)
+                    if not isinstance(downstream_binding, dict) or str(
+                        downstream_binding.get("protection_element_id", "")
+                    ).strip() != pair.downstream_element_id:
                         raise ValueError("Downstream coordination binding must belong to its configured Protection function.")
-                    if configured_bindings.get(pair.upstream_binding_id) != pair.upstream_element_id:
+                    if not isinstance(upstream_binding, dict) or str(
+                        upstream_binding.get("protection_element_id", "")
+                    ).strip() != pair.upstream_element_id:
                         raise ValueError("Upstream coordination binding must belong to its configured Protection function.")
+                    for label, binding in (
+                        ("Downstream", downstream_binding),
+                        ("Upstream", upstream_binding),
+                    ):
+                        measurement_type = str(binding.get("measurement_type", "")).strip().lower()
+                        if measurement_type != "current":
+                            raise ValueError(
+                                f"{label} coordination binding must be a current measurement; "
+                                "Protection coordination grading consumes CT current samples."
+                            )
                 configuration = replace(
                     configuration,
                     fault_scenarios=fault_scenarios,
