@@ -951,31 +951,64 @@ class StudyResultArchive:
             or activation_generation < 1
         ):
             raise ValueError("activation_generation must be a positive integer.")
-        if not project_dir.exists():
-            return StudyResultArchiveVerification(project_id, 0, (), ())
-        directories = (
-            (project_dir / str(activation_generation),)
-            if activation_generation is not None
-            else tuple(item for item in project_dir.iterdir() if item.is_dir())
-        )
-        valid: list[UUID] = []
+
         invalid: list[tuple[str, str]] = []
         scanned = 0
+        if activation_generation is not None:
+            directories = (project_dir / str(activation_generation),)
+        else:
+            try:
+                with os.scandir(project_dir) as entries:
+                    directories = tuple(
+                        Path(entry.path) for entry in entries
+                        if entry.is_dir(follow_symlinks=False)
+                    )
+            except FileNotFoundError:
+                return StudyResultArchiveVerification(project_id, 0, (), ())
+            except OSError as exc:
+                invalid.append((
+                    f"[project directory] {project_dir}",
+                    f"Unable to enumerate archive project directory: {exc}",
+                ))
+                return StudyResultArchiveVerification(project_id, 0, (), tuple(invalid))
+
+        # Keep every successfully decoded path until the complete scope has
+        # been scanned. A duplicate UUID invalidates all copies, not just the
+        # later file encountered during directory iteration.
+        record_paths_by_id: dict[UUID, list[Path]] = {}
         for directory in directories:
-            if not directory.exists():
+            try:
+                with os.scandir(directory) as entries:
+                    paths = sorted(
+                        (
+                            Path(entry.path) for entry in entries
+                            if entry.name.endswith(".json")
+                            and entry.is_file(follow_symlinks=False)
+                        ),
+                        key=lambda item: item.name,
+                    )
+            except FileNotFoundError:
                 continue
-            for path in sorted(directory.glob("*.json")):
+            except OSError as exc:
+                invalid.append((
+                    f"[generation directory] {directory}",
+                    f"Unable to enumerate archive generation directory: {exc}",
+                ))
+                continue
+
+            for path in paths:
                 scanned += 1
                 try:
                     record = self._read(path, expected_project_id=project_id)
-                    if activation_generation is not None and record.result.activation_generation != activation_generation:
-                        raise StudyResultArchiveError("Study Result archive activation-generation path mismatch.")
-                    valid.append(record.record_id)
+                    if record.result.activation_generation != int(directory.name):
+                        raise StudyResultArchiveError(
+                            "Study Result archive directory does not match activation provenance."
+                        )
+                    record_paths_by_id.setdefault(record.record_id, []).append(path)
                 except StudyResultArchiveError as exc:
                     # The filename carries both the original Study Case UUID
-                    # and the unique archive execution UUID. Preserve the
-                    # latter in diagnostics even when the envelope itself is
-                    # too damaged to decode (for example, a checksum failure).
+                    # and unique archive execution UUID. Preserve that identity
+                    # even when the envelope cannot be decoded.
                     record_id_text = path.stem.rsplit(".", 1)[-1]
                     try:
                         record_id = UUID(record_id_text)
@@ -984,12 +1017,26 @@ class StudyResultArchive:
                     else:
                         identity = f"archive record ID {record_id}"
                     invalid.append((path.name, f"{identity}: {exc}"))
+
+        valid: list[UUID] = []
+        for record_id, paths in record_paths_by_id.items():
+            if len(paths) == 1:
+                valid.append(record_id)
+                continue
+            for path in paths:
+                invalid.append((
+                    path.name,
+                    f"archive record ID {record_id}: duplicate execution identity "
+                    f"appears in {len(paths)} archive files; every copy is invalid",
+                ))
+
         return StudyResultArchiveVerification(
             project_id=project_id,
             scanned_count=scanned,
-            valid_record_ids=tuple(valid),
+            valid_record_ids=tuple(sorted(valid, key=str)),
             invalid_records=tuple(invalid),
         )
+
 
 
 __all__ = [
