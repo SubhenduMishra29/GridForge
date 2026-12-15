@@ -282,6 +282,10 @@ class StudyCasesPanelWidget(QWidget):
 
     def set_create_handler(self, handler: Callable[..., object] | None) -> None:
         self._create_handler = handler
+        owner = getattr(handler, "__self__", None) if handler is not None else None
+        catalog_provider = getattr(owner, "read_protection_authoring_catalog", None)
+        if callable(catalog_provider):
+            self.set_protection_catalog_handler(catalog_provider)
 
     def set_protection_catalog_handler(
         self,
