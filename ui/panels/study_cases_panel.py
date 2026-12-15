@@ -447,7 +447,7 @@ class StudyCasesPanelWidget(QWidget):
         """Return detailed result projections for the canonical Reports canvas."""
         return self._specialized_results_widget
 
-    def select_archived_record(self, record_id: UUID | None) -> None:
+    def select_archived_record(self, record_id: UUID | None) -> bool:
         """Synchronize Reports archive selection with StudyProjection's read-only panel path."""
         target = None if record_id is None else str(record_id)
         selected_index = next(
@@ -466,6 +466,7 @@ class StudyCasesPanelWidget(QWidget):
         finally:
             self._archive_list.blockSignals(blocked)
         self._on_archive_selected(selected_index)
+        return selected_index >= 0
 
     def _update_authoring_fields(self, *_args: object) -> None:
         """Show only the typed fields belonging to the selected Study Case kind."""
