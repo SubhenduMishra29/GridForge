@@ -20220,6 +20220,10 @@ Target: Engineering Workbench PR #1696
   already carries Study Case definitions; this closes the Protection typed
   configuration gap in that established path.
 - No solver/runtime objects or Study result graphs are serialized.
+- ProtectionScenarioMeasurementSample validates any recorded provenance
+  scenario_id against its typed scenario_id and always carries the canonical
+  scenario identity in detached provenance, preserving correlation in
+  projections and exports.
 
 Verification:
 - Source edits and GitHub fetch-back inspection only.
