@@ -1582,6 +1582,20 @@ class ReportsWorkspaceView(QWidget):
         self._tabs.setCurrentIndex(4)
         return True
 
+    def export_execution_refs_for_active_view(self) -> tuple[tuple[str, str], ...]:
+        """Return export identities from the active Reports page only.
+
+        Results, Transient Runs and Execution Archive keep independent
+        selections. Never let a stale selection on an inactive page override
+        the execution the operator is currently exporting.
+        """
+        active_page = self._tabs.currentIndex()
+        if active_page == 1:
+            return self.selected_study_execution_refs()
+        if active_page == 2:
+            return tuple(("archive", str(identity)) for identity in self._selected_archive_ids())
+        return ()
+
     def selected_study_execution_refs(self) -> tuple[tuple[str, str], ...]:
         """Return selected live/archive execution identities in visible row order."""
         selected = []
