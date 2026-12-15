@@ -469,7 +469,7 @@ class StudyCasesPanelWidget(QWidget):
                 display_name = str(getattr(row, "display_name", study_type))
                 message = str(getattr(row, "message", "") or "")
                 suffix = f" — {message}" if message else ""
-                labels.append(f"{display_name} — {study_type.replace("_", " ").title()} [{status_label.upper()}]{freshness}{suffix}")
+                labels.append(f"{display_name} — {study_type.replace('_', ' ').title()} [{status_label.upper()}]{freshness}{suffix}")
             self._list.addItems(tuple(labels))
             for index, row in enumerate(self._case_rows):
                 details = tuple(getattr(row, "details", ()) or ())
