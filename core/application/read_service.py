@@ -2395,6 +2395,11 @@ class StudyReadService:
                 "value": encode(record.value),
             }
 
+        comparison_status = str(comparison.numeric_comparison_status).strip().upper()
+        numeric_comparable = comparison.compatible and comparison_status == "COMPARABLE"
+        transient_comparable = (
+            comparison.compatible and comparison_status == "TRANSIENT_COMPARABLE"
+        )
         payload = {
             "format": "GridForgeTransientComparison",
             "schema_version": 1,
@@ -2407,10 +2412,18 @@ class StudyReadService:
                 "same_activation_generation": comparison.same_activation_generation,
                 "numeric_comparison_status": comparison.numeric_comparison_status,
                 "transient_compatibility_diagnostics": encode(comparison.transient_compatibility_diagnostics),
-                "transient_signal_deltas": encode(comparison.transient_signal_deltas),
-                "transient_event_matches": encode(comparison.transient_event_matches),
-                "transient_discontinuity_deltas": encode(comparison.transient_discontinuity_deltas),
-                "numeric_deltas": encode(comparison.numeric_deltas),
+                "transient_signal_deltas": encode(
+                    comparison.transient_signal_deltas if transient_comparable else ()
+                ),
+                "transient_event_matches": encode(
+                    comparison.transient_event_matches if transient_comparable else ()
+                ),
+                "transient_discontinuity_deltas": encode(
+                    comparison.transient_discontinuity_deltas if transient_comparable else ()
+                ),
+                "numeric_deltas": encode(
+                    comparison.numeric_deltas if numeric_comparable else ()
+                ),
             },
         }
         try:
