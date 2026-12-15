@@ -206,6 +206,10 @@ class StudyCaseController:
                     raise ValueError("Fault resistance and reactance must be numbers.") from exc
                 if not math.isfinite(resistance) or not math.isfinite(reactance):
                     raise ValueError("Fault resistance and reactance must be finite.")
+                if resistance < 0.0:
+                    raise ValueError("Fault resistance cannot be negative.")
+                # Reactance is signed: negative values represent capacitive
+                # fault impedance and are valid inputs to the complex Zf contract.
                 configuration = ShortCircuitStudyConfiguration(
                     fault_type=FaultType.from_value(fault_type),
                     fault_bus_id=fault_bus,
