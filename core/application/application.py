@@ -5833,6 +5833,37 @@ class Application:
             }))
             return result
 
+    def reset_control_runtime(self) -> None:
+        """Reset the active project's Control logic within the Application boundary.
+
+        Project transitions and Control cycles share the execution lock, so a
+        reset cannot interleave with evaluation, action dispatch, or activation.
+        """
+        with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            active_context = lifecycle.context
+            if active_context is None or not lifecycle.has_project or lifecycle.state != "ACTIVE":
+                raise RuntimeError("Control reset requires an active project.")
+            if self._control_service is None:
+                raise RuntimeError("Application Control service is not configured.")
+            configuration = self.control_service.configuration
+            if configuration.project_id != active_context.project_id:
+                raise RuntimeError("Control configuration project_id does not match the active project.")
+            engine = self.control_engine
+            if engine.configuration is not configuration:
+                raise RuntimeError("ControlEngine configuration is not the active Application Control configuration.")
+            if engine.logic_engine is not self.control_service.program.engine:
+                raise RuntimeError("ControlEngine LogicEngine is not the active LadderProgram.engine.")
+            if engine.activation_generation != lifecycle.activation_generation:
+                raise RuntimeError("ControlEngine activation generation is stale for the active project.")
+            scope = self._project_scope_metadata()
+            engine.reset()
+            self._event_bus.publish(ControlStateChanged(metadata={
+                **scope,
+                "state": "reset",
+                "simulation_time": None,
+            }))
+
     def prepare_creation_command(self, intent: CreationCommitIntent) -> Command:
         """Translate intent using the trusted Application creation contract."""
         if not isinstance(intent, CreationCommitIntent):
