@@ -20056,3 +20056,24 @@ Date: 2026-12-15
   No solver execution or trajectory mutation is introduced.
 - Static source review and Git fetch-back only; no tests, CI, imports, runtime
   or GUI acceptance performed.
+
+
+======================================================================
+GridForge V2 — Transient Results event-focused time-window navigation
+Date: 2026-12-15
+Target: PR #1696 foundation
+Branch: feat/transient-event-focused-time-window-1696
+
+- Selecting a dispatched transient event now focuses the chart time axis on
+  a bounded window around its recorded marker time.
+- The focus is presentation-only: it uses the existing displayed time range
+  and samples, preserves original source indices, and leaves the complete
+  event timeline and simultaneous event markers intact.
+- Added a Fit full trace action to restore the complete displayed trajectory.
+- Events outside the displayed time interval and undispatched schedule rows
+  do not create a fabricated focus window.
+- No interpolation, resampling, solver rerun, event mutation or Core mutation.
+
+Verification boundary: source edits and Git fetch-back only. No tests, imports,
+CI/workflows, application startup, Qt runtime or GUI acceptance checks were run.
+======================================================================
