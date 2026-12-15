@@ -15881,3 +15881,32 @@ Verification:
 - No tests, imports, CI, runtime execution or GUI experiments were run.
 - No issue closed.
 ======================================================================
+
+======================================================================
+GridForge V2 — Detached Protection fault-scenario authoring contracts
+Date: 2026-12-15
+Branch: feature/protection-study-authoring
+
+Correction:
+- Extended the Application Protection Study snapshot factory to accept typed
+  ProtectionFaultScenario and ProtectionCoordinationPairConfiguration tuples.
+- Extended StudyCaseController with optional typed fault-scenario and
+  coordination-pair inputs.
+- Validates unique scenario identities, active-network fault Bus identities,
+  configured Protection function identities, and downstream/upstream
+  measurement-binding ownership before registering a Study Case.
+- Rebuilds the frozen ProtectionStudyConfiguration with the detached scenario
+  and coordination tuples; no live Protection configuration is mutated.
+- Retains the existing StudyService and ProtectionStudyHandler execution path.
+
+Remaining:
+- Studies panel authoring controls for multiple fault scenarios and pair inputs.
+- Fault impedance/base selection and scenario-specific provenance display.
+- Result projection, save/reopen and archive lifecycle integration.
+
+Verification:
+- Source fetch-back and textual anchor checks only.
+- No tests, imports, CI, runtime execution or GUI experiments were run.
+- No issue closed.
+======================================================================
+
