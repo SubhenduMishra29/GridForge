@@ -737,6 +737,14 @@ class MeasurementChannelService:
                 raise PermissionError("Publication quality/availability does not match its signed attestation.")
 
         with self._execution_lock:
+            if self._clock is None:
+                raise PermissionError("Trusted measurement clock is not configured.")
+            try:
+                trusted_now = self._clock()
+            except Exception as exc:
+                raise PermissionError("Trusted measurement clock is unavailable.") from exc
+            if isinstance(trusted_now, bool) or not isinstance(trusted_now, (int, float)) or not math.isfinite(trusted_now):
+                raise PermissionError("Trusted measurement clock returned an invalid timestamp.")
             resolved: list[tuple[MeasurementSamplePublication, MeasurementChannel]] = []
             states: dict[str, tuple[Any, ...]] = {}
             for item in publications:
@@ -770,9 +778,6 @@ class MeasurementChannelService:
 
             if handler is None:
                 return ()
-            trusted_now = self._clock() if self._clock is not None else None
-            if isinstance(trusted_now, bool) or not isinstance(trusted_now, (int, float)) or not math.isfinite(trusted_now):
-                raise PermissionError("Trusted measurement clock returned an invalid timestamp after frame commit.")
             return tuple(
                 handler(channel.id, float(first.timestamp), float(trusted_now), acquisition_frame_id)
                 for _, channel in resolved
