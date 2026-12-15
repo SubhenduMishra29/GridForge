@@ -20578,3 +20578,22 @@ Protection Study execution isolation — critical reconciliation:
 Verification:
 - Source fetch-back and branch comparison only. No tests, imports, application
   startup, runtime execution or GUI acceptance were run, per current instruction.
+
+
+Correction — Protection contribution reconciliation:
+- A direct comparison with the current root #1696 base showed that its
+  ProtectionStudyService still called the live evaluate_protection_cycle()
+  boundary with a caller-supplied action_resolver, while the current
+  Application boundary no longer accepts that resolver. The base therefore
+  did not contain a coherent non-operating Protection Study execution path.
+- Retained the focused Madhuri Protection contribution in this follow-on:
+  execution-lock-protected build_protection_study_configuration() capture;
+  isolated evaluate_protection_study_snapshot() runtime with
+  dispatch_enabled=False; explicit STUDY_EVALUATED_NO_DISPATCH element status;
+  per-element diagnostics and dependency-fingerprint/snapshot integrity.
+- Retained scenario_id provenance consistency in immutable measurement samples.
+- These are safety and lifecycle corrections for Protection Studies, not a
+  wholesale merge of the divergent Protection branch. They ensure Study
+  evaluation cannot reuse or dispatch through the live Protection runtime.
+- This supersedes the earlier register statement that the current root #1696
+  already contained all Protection snapshot guards.
