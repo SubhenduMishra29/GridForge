@@ -14,7 +14,7 @@ from core.application.read_models import TransientResultPresentationReadModel
 
 from ui.core.qt import (
     QComboBox, QDoubleValidator, QFormLayout, QLabel, QLineEdit, QListWidget,
-    QPushButton, QTableWidget, QTableWidgetItem, QTimer, QVBoxLayout, QWidget,
+    QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem, QTimer, QVBoxLayout, QWidget,
 )
 
 
@@ -64,6 +64,19 @@ class StudyCasesPanelWidget(QWidget):
         self._end_time.setText("10.0")
         self._dt = QLineEdit(self)
         self._dt.setText("0.01")
+        self._transient_events = QPlainTextEdit(self)
+        self._transient_events.setPlaceholderText(
+            '[{"event_id":"evt-1","type":"fault_apply","time":1.0,'
+            '"fault_type":"3PH","bus_id":"BUS-1"}, '
+            '{"event_id":"evt-2","type":"fault_clear","time":1.1}]'
+        )
+        self._transient_events.setPlainText("[]")
+        self._transient_events.setMinimumHeight(92)
+        self._transient_events.setToolTip(
+            "Optional JSON array of transient events. Supported types: "
+            "breaker_open, breaker_close, equipment_state, fault_apply, fault_clear. "
+            "Events are ordered by time, priority and event ID."
+        )
         self._contingency_elements = QLineEdit(self)
         self._contingency_elements.setPlaceholderText("Optional outage IDs; blank uses all eligible in-service equipment")
         self._contingency_element_types = QLineEdit(self)
@@ -115,6 +128,7 @@ class StudyCasesPanelWidget(QWidget):
         form.addRow("Fault reactance (Ω)", self._fault_x)
         form.addRow("Transient end time (s)", self._end_time)
         form.addRow("Transient step (s)", self._dt)
+        form.addRow("Transient event scenario (JSON)", self._transient_events)
         form.addRow("Contingency order", self._contingency_type)
         form.addRow("Outage element IDs", self._contingency_elements)
         form.addRow("Eligible equipment types", self._contingency_element_types)
@@ -480,6 +494,7 @@ class StudyCasesPanelWidget(QWidget):
             self._voltage_max.text(),
             self._thermal_limit.text(),
             self._contingency_element_types.text(),
+            self._transient_events.toPlainText(),
         )
         if created is not None:
             self._case_name.clear()
