@@ -13,7 +13,7 @@ from ui.panels.transient_result_view import TransientResultViewWidget
 from core.application.read_models import TransientResultPresentationReadModel
 
 from ui.core.qt import (
-    QComboBox, QDoubleValidator, QFormLayout, QLabel, QLineEdit, QListWidget,
+    QComboBox, QDoubleValidator, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
     QFileDialog, QMessageBox, QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem, QTimer, QVBoxLayout, QWidget,
 )
 
@@ -86,6 +86,7 @@ class StudyCasesPanelWidget(QWidget):
         self._add_protection_pair.clicked.connect(self._add_protection_coordination_pair)
         self._remove_protection_pair.clicked.connect(self._remove_protection_coordination_pair)
         self._study_type.currentIndexChanged.connect(self._refresh_protection_catalog)
+        self._study_type.currentIndexChanged.connect(self._update_authoring_fields)
         self._protection_downstream.currentIndexChanged.connect(self._refresh_binding_choices)
         self._protection_upstream.currentIndexChanged.connect(self._refresh_binding_choices)
         self._slack_bus = QComboBox(self)
@@ -335,44 +336,109 @@ class StudyCasesPanelWidget(QWidget):
         self._cancel.clicked.connect(self._cancel_active_study)
         self._list.currentRowChanged.connect(self._on_case_selected)
 
+        self._authoring_widget = QWidget(self)
+        authoring_layout = QVBoxLayout(self._authoring_widget)
+        authoring_layout.setContentsMargins(4, 4, 4, 4)
+        authoring_layout.addWidget(QLabel("Create a New Study Case", self._authoring_widget))
+        authoring_layout.addLayout(form)
+        self._authoring_feedback = QLabel(
+            "Create a new immutable Study Case. Existing cases are inspected read-only.",
+            self._authoring_widget,
+        )
+        self._authoring_feedback.setWordWrap(True)
+        authoring_layout.addWidget(self._authoring_feedback)
+        authoring_layout.addWidget(self._create)
+        self._authoring_form = form
+        self._authoring_common_fields = (self._case_name, self._study_type)
+        self._authoring_fields_by_type = {
+            "power_flow": (self._slack_bus, self._pv_buses, self._base_mva),
+            "short_circuit": (
+                self._fault_bus, self._fault_type, self._sequence_requirements,
+                self._fault_r, self._fault_x, self._base_mva,
+            ),
+            "transient_stability": (
+                self._slack_bus, self._pv_buses, self._base_mva,
+                self._end_time, self._dt, self._transient_events,
+            ),
+            "contingency": (
+                self._contingency_type, self._contingency_elements,
+                self._contingency_element_types, self._voltage_min,
+                self._voltage_max, self._thermal_limit,
+            ),
+            "protection": (
+                self._protection_evaluation_time, self._protection_evaluation_step,
+                self._protection_scenario_id, self._fault_bus, self._fault_type,
+                self._fault_r, self._fault_x, self._base_mva,
+                self._protection_scenario_list, self._add_protection_scenario,
+                self._remove_protection_scenario, self._protection_downstream,
+                self._protection_downstream_binding, self._protection_upstream,
+                self._protection_upstream_binding, self._protection_breaker_time,
+                self._protection_breaker_time_max, self._protection_cti,
+                self._protection_coordination_list, self._add_protection_pair,
+                self._remove_protection_pair,
+            ),
+        }
+        self._authoring_field_widgets = tuple(dict.fromkeys(
+            widget for widgets in self._authoring_fields_by_type.values() for widget in widgets
+        ))
+        self._update_authoring_fields()
+
+        self._command_widget = QWidget(self)
+        command_layout = QHBoxLayout(self._command_widget)
+        command_layout.setContentsMargins(0, 0, 0, 0)
+        command_layout.addWidget(self._run)
+        command_layout.addWidget(self._run_draft)
+        command_layout.addWidget(self._cancel)
+
+        # Keep legacy result widgets alive for existing projection callbacks and
+        # transient read-model access. ReportsWorkspaceView is the canonical Canvas.
+        self._legacy_results_widget = QWidget(self)
+        legacy_layout = QVBoxLayout(self._legacy_results_widget)
+        for widget in (
+            self._result_heading, self._result_list, self._result_detail_filter,
+            self._result_section_filter, self._result_detail_summary,
+            self._result_detail_table, self._export_button, self._comparison_table,
+            self._contingency_filter, self._contingency_search, self._contingency_table,
+            self._contingency_aggregate_heading, self._contingency_aggregate_summary,
+            self._contingency_aggregate_table, self._contingency_scenario_heading,
+            self._contingency_scenario_summary, self._contingency_scenario_table,
+            self._contingency_detail_heading, self._contingency_detail_summary,
+            self._contingency_detail_table, self._transient_result_view,
+            self._archive_heading, self._archive_search, self._archive_status_filter,
+            self._archive_list, self._compare_archive,
+        ):
+            legacy_layout.addWidget(widget)
+        self._legacy_results_widget.hide()
+
+        # Explorer stays concise and identity-driven.
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel("Create Study Case", self))
-        layout.addLayout(form)
-        layout.addWidget(self._create)
+        layout.addWidget(QLabel("Study Cases", self))
         layout.addWidget(self._list)
-        layout.addWidget(self._run)
-        layout.addWidget(self._run_draft)
-        layout.addWidget(self._cancel)
-        layout.addWidget(self._result_heading)
-        layout.addWidget(self._result_list)
-        layout.addWidget(self._result_detail_filter)
-        layout.addWidget(self._result_section_filter)
-        layout.addWidget(self._result_detail_summary)
-        layout.addWidget(self._result_detail_table)
-        layout.addWidget(self._export_button)
-        layout.addWidget(self._comparison_table)
-        layout.addWidget(self._contingency_filter)
-        layout.addWidget(self._contingency_search)
-        layout.addWidget(self._contingency_table)
-        layout.addWidget(self._contingency_aggregate_heading)
-        layout.addWidget(self._contingency_aggregate_summary)
-        layout.addWidget(self._contingency_aggregate_table)
-        layout.addWidget(self._contingency_scenario_heading)
-        layout.addWidget(self._contingency_scenario_summary)
-        layout.addWidget(self._contingency_scenario_table)
-        layout.addWidget(self._contingency_detail_heading)
-        layout.addWidget(self._contingency_detail_summary)
-        layout.addWidget(self._contingency_detail_table)
-        layout.addWidget(self._transient_result_view)
-        layout.addWidget(self._archive_heading)
-        layout.addWidget(self._archive_search)
-        layout.addWidget(self._archive_status_filter)
-        layout.addWidget(self._archive_list)
-        layout.addWidget(self._compare_archive)
+        layout.addStretch(1)
         self._archive_list.currentRowChanged.connect(self._on_archive_selected)
         self._archive_list.itemSelectionChanged.connect(self._update_archive_comparison_enabled)
         self._archive_search.textChanged.connect(self._on_archive_search_changed)
         self.set_result_details("Select a completed study to inspect its results.", ())
+
+    def authoring_widget(self) -> QWidget:
+        """Return the contextual new-case authoring surface for Study Inspector."""
+        return self._authoring_widget
+
+    def command_widget(self) -> QWidget:
+        """Return the existing controller-bound Run/Run Draft/Cancel commands."""
+        return self._command_widget
+
+    def _update_authoring_fields(self, *_args: object) -> None:
+        """Show only the typed fields belonging to the selected Study Case kind."""
+        study_type = str(self._study_type.currentData() or "")
+        visible_fields = set(self._authoring_common_fields)
+        visible_fields.update(self._authoring_fields_by_type.get(study_type, ()))
+        for widget in (*self._authoring_common_fields, *self._authoring_field_widgets):
+            visible = widget in visible_fields
+            widget.setVisible(visible)
+            label = self._authoring_form.labelForField(widget)
+            if label is not None:
+                label.setVisible(visible)
 
     def set_available_buses(self, bus_ids: Iterable[str]) -> None:
         """Refresh Bus choices from the Application network read model."""
@@ -403,7 +469,7 @@ class StudyCasesPanelWidget(QWidget):
                 display_name = str(getattr(row, "display_name", study_type))
                 message = str(getattr(row, "message", "") or "")
                 suffix = f" — {message}" if message else ""
-                labels.append(f"{display_name} [{status_label}]{freshness}{suffix}")
+                labels.append(f"{display_name} — {study_type.replace("_", " ").title()} [{status_label.upper()}]{freshness}{suffix}")
             self._list.addItems(tuple(labels))
             for index, row in enumerate(self._case_rows):
                 details = tuple(getattr(row, "details", ()) or ())
@@ -557,6 +623,7 @@ class StudyCasesPanelWidget(QWidget):
 
     def set_run_handler(self, handler: Callable[[UUID], object] | None) -> None:
         self._run_handler = handler
+        self._update_draft_run_enabled()
 
     def set_run_draft_handler(self, handler: Callable[[UUID], object] | None) -> None:
         self._run_draft_handler = handler
@@ -564,6 +631,7 @@ class StudyCasesPanelWidget(QWidget):
 
     def set_cancel_handler(self, handler: Callable[[UUID], bool] | None) -> None:
         self._cancel_handler = handler
+        self._update_draft_run_enabled()
 
     def set_run_error_handler(self, handler: Callable[[BaseException], object] | None) -> None:
         self._run_error_handler = handler
@@ -1525,11 +1593,20 @@ class StudyCasesPanelWidget(QWidget):
 
     def _update_draft_run_enabled(self) -> None:
         row = self.selected_case()
-        supported = getattr(row, "study_type", None) in {"power_flow", "short_circuit"}
+        status = str(getattr(row, "status", "") or "").strip().lower()
+        selection_runnable = row is not None and status not in {"started", "running"}
+        idle = self._run_future is None
+        self._run.setEnabled(
+            idle and selection_runnable and self._run_handler is not None
+        )
+        supported_draft = getattr(row, "study_type", None) in {"power_flow", "short_circuit"}
         self._run_draft.setEnabled(
-            self._run_future is None
-            and self._run_draft_handler is not None
-            and supported
+            idle and selection_runnable and self._run_draft_handler is not None and supported_draft
+        )
+        self._cancel.setEnabled(
+            self._run_future is not None
+            and self._active_study_id is not None
+            and self._cancel_handler is not None
         )
 
     def _update_short_circuit_sequence_guidance(self, *_args: object) -> None:
@@ -1577,8 +1654,13 @@ class StudyCasesPanelWidget(QWidget):
             tuple(self._protection_scenario_rows),
             tuple(self._protection_coordination_rows),
         )
-        if created is not None:
-            self._case_name.clear()
+        if created is None:
+            self._authoring_feedback.setText(
+                "Study Case creation was not accepted. Your entries have been retained; review the validation message in application diagnostics."
+            )
+            return
+        self._authoring_feedback.setText("Study Case created successfully.")
+        self._case_name.clear()
             self._pv_buses.clear()
             self._protection_scenario_id.clear()
             self._protection_scenario_rows.clear()
@@ -1596,6 +1678,7 @@ class StudyCasesPanelWidget(QWidget):
             return
         submitted = handler(study_id)
         if not callable(getattr(submitted, "done", None)):
+            self._update_draft_run_enabled()
             return
         self._run_future = submitted
         self._active_study_id = study_id
