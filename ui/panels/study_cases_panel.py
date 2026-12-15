@@ -403,6 +403,10 @@ class StudyCasesPanelWidget(QWidget):
         self._contingency_table.setVisible(False)
         self._contingency_filter.setVisible(False)
         self._contingency_search.setVisible(False)
+        self._contingency_detail_heading.setVisible(False)
+        self._contingency_detail_summary.setVisible(False)
+        self._contingency_detail_table.setRowCount(0)
+        self._contingency_detail_table.setVisible(False)
         self._comparison_table.setRowCount(0)
         self._comparison_table.setVisible(False)
         self._result_heading.setText(
@@ -424,6 +428,10 @@ class StudyCasesPanelWidget(QWidget):
         self._contingency_table.setVisible(False)
         self._contingency_filter.setVisible(False)
         self._contingency_search.setVisible(False)
+        self._contingency_detail_heading.setVisible(False)
+        self._contingency_detail_summary.setVisible(False)
+        self._contingency_detail_table.setRowCount(0)
+        self._contingency_detail_table.setVisible(False)
         self._transient_result_view.clear_result()
         self._result_heading.setText("Archived Study Execution Comparison")
         self._result_list.clear()
@@ -544,6 +552,13 @@ class StudyCasesPanelWidget(QWidget):
         self._comparison_table.setVisible(False)
         self._contingency_filter.setCurrentIndex(0)
         self._contingency_search.clear()
+        self._contingency_detail_heading.setVisible(True)
+        self._contingency_detail_summary.setVisible(True)
+        self._contingency_detail_summary.setText(
+            "Select a contingency case to inspect its diagnostics and engineering violations."
+        )
+        self._contingency_detail_table.setRowCount(0)
+        self._contingency_detail_table.setVisible(False)
         self._render_contingency_table()
 
     def _render_contingency_table(self, *_args: object) -> None:
