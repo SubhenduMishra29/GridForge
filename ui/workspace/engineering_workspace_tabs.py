@@ -723,21 +723,41 @@ class ReportsWorkspaceView(QWidget):
 
     def plot_selected_result(self) -> bool:
         """Plot selected live or archived Study evidence without recalculating data."""
-        item = self._results_list.currentItem()
-        study_id = item.data(Qt.ItemDataRole.UserRole) if item is not None else None
-        result = self._results_by_id.get(study_id)
+        selected_tab = self._tabs.currentIndex()
+        result = None
         historical = False
-        if result is None:
+        study_id = None
+
+        if selected_tab == 1:
+            execution_refs = self.selected_study_execution_refs()
+            if len(execution_refs) == 1:
+                source, identity = execution_refs[0]
+                try:
+                    execution_id = UUID(str(identity))
+                except (TypeError, ValueError):
+                    execution_id = None
+                if execution_id is not None and source == "live":
+                    result = self._results_by_id.get(execution_id)
+                    study_id = execution_id
+                elif execution_id is not None and source == "archive":
+                    result = self._archive_records_by_id.get(execution_id)
+                    historical = result is not None
+        elif selected_tab == 2:
             selected_archive_ids = self._selected_archive_ids()
             if len(selected_archive_ids) == 1:
                 result = self._archive_records_by_id.get(selected_archive_ids[0])
                 historical = result is not None
+        else:
+            item = self._results_list.currentItem()
+            study_id = item.data(Qt.ItemDataRole.UserRole) if item is not None else None
+            result = self._results_by_id.get(study_id)
+
         if result is None:
             self._result_details.clear()
             self._result_details.addItem(
-                "Select one published Study Result or one archived execution before plotting."
+                "Select exactly one live or archived execution in the active Results tab before plotting."
             )
-            self._tabs.setCurrentIndex(0)
+            self._tabs.setCurrentIndex(selected_tab if selected_tab in {0, 1, 2} else 0)
             return False
 
         study_id = getattr(result, "study_id", study_id)
