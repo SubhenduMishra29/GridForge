@@ -1369,6 +1369,21 @@ class Application:
                 audit_errors.append(
                     f"Protection configuration snapshot audit capture failed: {type(exc).__name__}: {exc}"
                 )
+            dependency_fingerprints: dict[str, str] = {}
+            dependency_snapshot_status = "unavailable"
+            if project is not None and configuration is not None:
+                try:
+                    dependency_registry = self.read_protection_dependency_registry()
+                    dependency_fingerprints = {
+                        element_id: descriptor.fingerprint
+                        for element_id, descriptor in dependency_registry.descriptors.items()
+                    }
+                    dependency_snapshot_status = "complete" if dependency_registry.complete else "incomplete"
+                except Exception as exc:
+                    audit_errors.append(
+                        "Protection dependency provenance capture failed: "
+                        f"{type(exc).__name__}: {exc}"
+                    )
             audit_metadata = {
                 "project_id": None if project is None else str(project.project_id),
                 "activation_generation": generation,
@@ -1379,6 +1394,8 @@ class Application:
                 "configuration_revision": getattr(configuration_snapshot, "revision", None),
                 "configuration_content_identity": getattr(configuration_snapshot, "content_identity", None),
                 "configuration_snapshot": configuration_payload,
+                "protection_dependency_fingerprints": dependency_fingerprints,
+                "protection_dependency_snapshot_status": dependency_snapshot_status,
                 "measurement_sample_provenance": tuple(measurement_sample_provenance),
             }
             audit_status = "not_configured"
@@ -6883,6 +6900,75 @@ class Application:
 
     def read_protection(self) -> ProtectionReadModel:
         self._require_protection_read_service(); return self._protection_read_service.protection()  # type: ignore[union-attr]
+
+    def read_protection_dependency_registry(self):
+        """Return a coherent Application-owned Protection dependency snapshot.
+
+        This describes configuration/topology dependencies only. It does not
+        inspect live sample quality, impose freshness limits, or assert that a
+        Protection trip is operationally dispatchable.
+        """
+        from .protection_dependency import build_protection_dependency_registry
+
+        with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            if not lifecycle.has_project or lifecycle.state != "ACTIVE":
+                raise RuntimeError("Protection dependency reads require an active project.")
+            context = lifecycle.context
+            if context is None:
+                raise RuntimeError("Protection dependency reads require an active project context.")
+            service = getattr(self, "protection_configuration_service", None)
+            configuration = getattr(service, "configuration", None) if service is not None else None
+            runtime = getattr(self, "protection_runtime", None)
+            if configuration is None or runtime is None:
+                raise RuntimeError("Active Protection configuration/runtime is unavailable.")
+            generation = int(lifecycle.activation_generation)
+            if (
+                configuration.project_id != str(context.project_id)
+                or runtime.configuration is not configuration
+                or runtime.network is not lifecycle.network
+                or runtime.project_id != str(context.project_id)
+                or runtime.activation_generation != generation
+            ):
+                raise RuntimeError(
+                    "Protection configuration/runtime does not belong to the active project generation."
+                )
+            channels = runtime.channels
+            registry = build_protection_dependency_registry(
+                lifecycle.network,
+                configuration,
+                channels,
+                activation_generation=generation,
+                runtime=runtime,
+                runtime_channels=channels,
+            )
+            current_context = lifecycle.context
+            if (
+                not lifecycle.has_project
+                or lifecycle.state != "ACTIVE"
+                or current_context is None
+                or str(current_context.project_id) != str(context.project_id)
+                or int(lifecycle.activation_generation) != generation
+                or getattr(self, "protection_runtime", None) is not runtime
+            ):
+                raise RuntimeError(
+                    "Protection project activation changed while dependency evidence was being captured."
+                )
+            return registry
+
+    def read_protection_dependency_changes(self, baseline):
+        """Compare a caller-held dependency baseline with the active snapshot."""
+        from .protection_dependency import (
+            ProtectionDependencyRegistry,
+            compare_protection_dependency_registries,
+        )
+
+        if not isinstance(baseline, ProtectionDependencyRegistry):
+            raise TypeError("baseline must be a ProtectionDependencyRegistry snapshot.")
+        current = self.read_protection_dependency_registry()
+        changes = compare_protection_dependency_registries(baseline, current)
+        return current, changes
+
     def read_protection_configuration(self) -> tuple[Any, ...]:
         """Return the immutable project-scoped domain configuration for compatibility."""
         service = getattr(self, "protection_configuration_service", None)
