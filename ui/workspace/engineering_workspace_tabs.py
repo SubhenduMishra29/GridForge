@@ -1186,8 +1186,14 @@ class ReportsWorkspaceView(QWidget):
     def inspect_selected_result(self) -> bool:
         """Focus the selected Application-published live or archived result."""
         active_tab = self._tabs.currentIndex()
-        if active_tab == 2 and len(self._selected_archive_ids()) == 1:
-            return self.inspect_selected_archive()
+        if active_tab == 2:
+            if len(self._selected_archive_ids()) == 1:
+                return self.inspect_selected_archive()
+            QMessageBox.information(
+                self, "Inspect Archived Result",
+                "Select exactly one archived execution to inspect it.",
+            )
+            return False
         if active_tab == 1:
             execution_refs = self.selected_study_execution_refs()
             if len(execution_refs) != 1:
