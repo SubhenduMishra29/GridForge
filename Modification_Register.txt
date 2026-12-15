@@ -20858,3 +20858,27 @@ Verification:
 - No tests, imports, application startup, Qt runtime, GUI acceptance or
   CI/workflows were run, per current instruction.
 ======================================================================
+
+======================================================================
+GridForge V2 — Preserve explicit Study Case selection clears
+Date: 2026-12-15
+Branch: studies/results-workbench-completion
+PR: #1767
+
+Correction:
+- StudyCasesPanelWidget.select_case(None) is the explicit clear operation
+  used by StudyProjection/Inspector synchronization.
+- The subsequent set_cases() refresh previously selected row zero whenever
+  the current identity was absent, undoing that clear and potentially
+  selecting an unrelated Study Case.
+- The panel now tracks explicit clears across refreshes. Initial population
+  still defaults to the first case, while a cleared selection or a previously
+  selected case that has disappeared remains empty. A subsequent explicit or
+  user selection resets the clear state.
+
+Verification:
+- Source and Modification Register fetched back and checked for the explicit
+  clear state, guarded initial default, and selection-reset path.
+- No tests, imports, application startup, Qt runtime, GUI acceptance or
+  CI/workflows were run, per current instruction.
+======================================================================
