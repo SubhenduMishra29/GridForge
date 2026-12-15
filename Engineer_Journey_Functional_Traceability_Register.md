@@ -1244,3 +1244,22 @@ After `ReconnectDraftConnectionCommand` reports success, SelectTool now reads th
 - Remaining: richer case-table interactions, plotting, and archive inspection.
 - Verification: source edit and fetch-back only. No tests, imports, CI,
   runtime or GUI checks were run.
+
+
+### Transient Stability Scenario Authoring — 2026-12-15
+
+- Added an optional JSON event scenario editor to Study Cases.
+- StudyCaseController validates event type, unique identity, finite event
+  time within the simulation interval, integer priority and required fields
+  for breaker switching, equipment state changes, fault application and
+  fault clearing.
+- The normalized event mappings are captured in immutable
+  TransientStabilityStudyConfiguration.metadata["events"], matching the
+  existing Application bootstrap event-consumption contract.
+- Initial Power Flow configuration remains explicit and Application-owned.
+  No direct Core mutation or alternate event scheduler was added.
+- Remaining: visual timeline, read-model-backed preflight for breaker and
+  equipment target identities, thermal environment authoring and richer
+  event evidence.
+- Verification: static source inspection and fetch-back only. No tests,
+  imports, CI, runtime or GUI checks were run.
