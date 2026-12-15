@@ -978,6 +978,20 @@ class StudyResultArchive:
         record_paths_by_id: dict[UUID, list[Path]] = {}
         for directory in directories:
             try:
+                directory_generation = int(directory.name)
+            except ValueError:
+                invalid.append((
+                    f"[generation directory] {directory}",
+                    "Archive generation directory name is not a positive integer.",
+                ))
+                continue
+            if directory_generation < 1:
+                invalid.append((
+                    f"[generation directory] {directory}",
+                    "Archive generation directory name is not a positive integer.",
+                ))
+                continue
+            try:
                 with os.scandir(directory) as entries:
                     paths = sorted(
                         (
@@ -1000,7 +1014,7 @@ class StudyResultArchive:
                 scanned += 1
                 try:
                     record = self._read(path, expected_project_id=project_id)
-                    if record.result.activation_generation != int(directory.name):
+                    if record.result.activation_generation != directory_generation:
                         raise StudyResultArchiveError(
                             "Study Result archive directory does not match activation provenance."
                         )
