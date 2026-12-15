@@ -230,6 +230,7 @@ class ReportsWorkspaceView(QWidget):
         self._transient_result_view.setVisible(False)
 
         self._archive_records_by_id: dict[UUID, Any] = {}
+        self._archive_verification_report: Any | None = None
         self._archive_case_filter = QComboBox(self)
         self._archive_type_filter = QComboBox(self)
         self._archive_case_filter.addItem("All Study Cases", None)
@@ -258,6 +259,11 @@ class ReportsWorkspaceView(QWidget):
         )
         self._export_archive_button.setEnabled(False)
         self._export_archive_button.clicked.connect(self._request_export)
+        self._refresh_archive_button = QPushButton("Refresh Archive", self)
+        self._refresh_archive_button.clicked.connect(self.refresh)
+        self._verify_archive_button = QPushButton("Verify Archive Integrity", self)
+        self._verify_archive_button.clicked.connect(self.verify_archive_integrity)
+        self._archive_verification_details = QListWidget(self)
         self._archive_list.itemSelectionChanged.connect(self._update_archive_compare_enabled)
         self._archive_list.itemSelectionChanged.connect(self._show_selected_archive)
         archive_detail_panel = QWidget(self)
@@ -285,6 +291,10 @@ class ReportsWorkspaceView(QWidget):
         archive_layout.addWidget(self._compare_archives)
         archive_layout.addWidget(self._inspect_archive_button)
         archive_layout.addWidget(self._export_archive_button)
+        archive_layout.addWidget(self._refresh_archive_button)
+        archive_layout.addWidget(self._verify_archive_button)
+        archive_layout.addWidget(QLabel("Read-only Archive Integrity Report", archive_page))
+        archive_layout.addWidget(self._archive_verification_details)
 
         self._specialized_results_page = QWidget(self)
         self._specialized_results_layout = QVBoxLayout(self._specialized_results_page)
@@ -337,6 +347,11 @@ class ReportsWorkspaceView(QWidget):
         }
         selected_execution_refs = set(self.selected_study_execution_refs())
         selected_archive_ids = set(self._selected_archive_ids())
+        self._archive_verification_report = None
+        self._archive_verification_details.clear()
+        self._archive_verification_details.addItem(
+            "Archive contents refreshed; run integrity verification again for a current report."
+        )
 
         results = tuple(self._application.read_study_results())
         case_names = {
@@ -432,10 +447,12 @@ class ReportsWorkspaceView(QWidget):
                 item.setSelected(True)
 
         self._archive_records_by_id = {}
+        archive_load_error: Exception | None = None
         try:
             archive_records = tuple(self._application.read_archived_study_results())
-        except Exception:
+        except Exception as exc:
             archive_records = ()
+            archive_load_error = exc
         self._set_filter_options(
             self._archive_case_filter, "All Study Cases",
             tuple((
@@ -483,6 +500,13 @@ class ReportsWorkspaceView(QWidget):
                 item.setSelected(True)
         self._apply_archive_filters()
         self._show_selected_archive()
+        if archive_load_error is not None:
+            self._archive_details.addItem(
+                f"Archive load failed: {type(archive_load_error).__name__}: {archive_load_error}"
+            )
+            self._archive_verification_details.addItem(
+                "Integrity status unavailable because archived records could not be loaded."
+            )
         self._update_archive_compare_enabled()
         self._update_transient_export_enabled()
 
@@ -618,11 +642,16 @@ class ReportsWorkspaceView(QWidget):
             elif freshness == "stale":
                 visible = visible and not bool(getattr(result, "current", False))
             item.setHidden(not visible)
+            # A filtered-out result must not remain part of a live/live
+            # comparison merely because QListWidget retains hidden selection.
+            if not visible and item.isSelected():
+                item.setSelected(False)
         row = self._results_list.currentRow()
         if row >= 0 and self._results_list.item(row).isHidden():
             self._results_list.setCurrentRow(-1)
         elif row < 0:
             self._show_selected_result(-1)
+        self._update_live_compare_enabled()
 
     def _apply_archive_filters(self, *_args: Any) -> None:
         case_id = self._archive_case_filter.currentData()
@@ -1268,6 +1297,65 @@ class ReportsWorkspaceView(QWidget):
         self._results_list.setFocus()
         return True
 
+    def verify_archive_integrity(self) -> bool:
+        """Run Application-owned read-only integrity verification for the active project archive."""
+        self._archive_verification_details.clear()
+        verify = getattr(self._application, "verify_archived_study_results", None)
+        if not callable(verify):
+            self._archive_verification_report = None
+            self._archive_verification_details.addItem(
+                "Archive integrity verification is unavailable from the Application."
+            )
+            return False
+        try:
+            report = verify()
+        except Exception as exc:
+            self._archive_verification_report = None
+            self._archive_verification_details.addItem(
+                f"Archive verification failed: {type(exc).__name__}: {exc}"
+            )
+            return False
+
+        self._archive_verification_report = report
+        scanned = int(getattr(report, "scanned_count", 0))
+        valid_ids = tuple(getattr(report, "valid_record_ids", ()) or ())
+        invalid_records = tuple(getattr(report, "invalid_records", ()) or ())
+        status = str(getattr(report, "status", "unknown"))
+        self._archive_verification_details.addItem(
+            f"Archive state: {status.upper()}"
+        )
+        self._archive_verification_details.addItem(
+            f"Project: {getattr(report, 'project_id', 'unknown')}"
+        )
+        self._archive_verification_details.addItem(f"Records scanned: {scanned}")
+        self._archive_verification_details.addItem(f"Valid records: {len(valid_ids)}")
+        self._archive_verification_details.addItem(f"Invalid records: {len(invalid_records)}")
+        if status == "missing":
+            self._archive_verification_details.addItem(
+                "No archive directory exists for the active project."
+            )
+        elif status == "empty":
+            self._archive_verification_details.addItem(
+                "The archive directory exists but contains no execution records."
+            )
+        elif status == "partial":
+            self._archive_verification_details.addItem(
+                "Some archive records passed validation; others require inspection."
+            )
+        elif status == "verified":
+            self._archive_verification_details.addItem(
+                "Every scanned archive record passed checksum and schema validation."
+            )
+        for filename, diagnostic in invalid_records:
+            self._archive_verification_details.addItem(
+                f"INVALID — {filename}: {diagnostic}"
+            )
+        self._archive_verification_details.addItem(
+            "Verification is read-only; no archive records were modified or repaired."
+        )
+        self._show_selected_archive()
+        return status in {"empty", "verified"}
+
     def inspect_selected_archive(self) -> bool:
         """Open the detailed read-only projection for one selected archive record."""
         selected = self._selected_archive_ids()
@@ -1429,9 +1517,39 @@ class ReportsWorkspaceView(QWidget):
             f"Study type/status: {getattr(record, 'study_type', 'unknown')} / {getattr(record, 'status', 'unknown')}",
             f"Activation generation: {getattr(record, 'activation_generation', 'unknown')}",
             f"Source revision: {getattr(record, 'source_revision', 'unknown')}",
+            f"SLD draft document: {getattr(record, 'draft_document_id', None) or 'not recorded'}",
+            f"SLD draft snapshot: {getattr(record, 'draft_snapshot_id', None) or 'not recorded'}",
+            f"SLD draft revision: {getattr(record, 'draft_revision', None) if getattr(record, 'draft_revision', None) is not None else 'not recorded'}",
             f"Message: {getattr(record, 'message', '') or '—'}",
         ):
             self._archive_details.addItem(line)
+        report = self._archive_verification_report
+        record_id = str(getattr(record, "record_id", selected[0]))
+        if report is None:
+            self._archive_details.addItem(
+                "Checksum/archive contract: NOT VERIFIED — run Verify Archive Integrity after the latest refresh."
+            )
+        else:
+            valid_ids = tuple(getattr(report, "valid_record_ids", ()) or ())
+            invalid_records = tuple(getattr(report, "invalid_records", ()) or ())
+            matching = tuple(
+                (filename, diagnostic) for filename, diagnostic in invalid_records
+                if record_id in str(filename) or record_id in str(diagnostic)
+            )
+            if any(str(value) == record_id for value in valid_ids):
+                self._archive_details.addItem(
+                    "Checksum/archive contract: VERIFIED — SHA-256 and canonical archive validation passed."
+                )
+            elif matching:
+                self._archive_details.addItem("Checksum/archive contract: FAILED.")
+                for filename, diagnostic in matching:
+                    self._archive_details.addItem(
+                        f"Validation diagnostic — {filename}: {diagnostic}"
+                    )
+            else:
+                self._archive_details.addItem(
+                    "Checksum/archive contract: NOT CONFIRMED for this record in the current verification scope."
+                )
 
     def compare_selected_executions(self) -> bool:
         """Compare exactly two selected live/archive executions through Application."""
@@ -1466,15 +1584,24 @@ class ReportsWorkspaceView(QWidget):
             (("archive", str(selected[0])), ("archive", str(selected[1])))
         )
 
+    def _clear_comparison_projection(self) -> None:
+        """Remove all prior comparison values before showing a new outcome."""
+        self._comparison_details.clear()
+        self._archive_comparison.setRowCount(0)
+        self._archive_comparison.setVisible(False)
+        self._transient_signal_comparison.setRowCount(0)
+        self._transient_signal_comparison.setVisible(False)
+
     def _compare_execution_refs(
         self, execution_refs: tuple[tuple[str, str], tuple[str, str]]
     ) -> bool:
         compare = getattr(self._application, "compare_study_execution_results", None)
         if not callable(compare):
-            self._comparison_details.clear()
+            self._clear_comparison_projection()
             self._comparison_details.addItem(
                 "Application live/archive Study comparison service is unavailable."
             )
+            self._tabs.setCurrentIndex(4)
             return False
         try:
             result = compare(
@@ -1482,16 +1609,28 @@ class ReportsWorkspaceView(QWidget):
                 execution_refs[1][0], UUID(execution_refs[1][1]),
             )
         except Exception as exc:
-            self._comparison_details.clear()
+            self._clear_comparison_projection()
             self._comparison_details.addItem(
                 f"The selected executions could not be compared: {exc}"
             )
             self._tabs.setCurrentIndex(4)
             return False
 
-        self._comparison_details.clear()
-        self._archive_comparison.setRowCount(0)
-        self._transient_signal_comparison.setRowCount(0)
+        self._clear_comparison_projection()
+        archive_integrity_report = None
+        archive_integrity_error = None
+        compared_records = (
+            getattr(result, "left", None), getattr(result, "right", None)
+        )
+        if any(getattr(record, "record_id", None) is not None for record in compared_records):
+            verify_archive = getattr(self._application, "verify_archived_study_results", None)
+            if callable(verify_archive):
+                try:
+                    archive_integrity_report = verify_archive()
+                except Exception as exc:
+                    archive_integrity_error = f"{type(exc).__name__}: {exc}"
+            else:
+                archive_integrity_error = "Application archive verification is unavailable."
         for line in (
             f"Compatibility: {'COMPATIBLE' if getattr(result, 'compatible', False) else 'INCOMPATIBLE'}",
             str(getattr(result, "compatibility_message", "")),
@@ -1513,10 +1652,41 @@ class ReportsWorkspaceView(QWidget):
                 f"{label} — Record / saved: {getattr(record, 'record_id', 'live')} / {getattr(record, 'saved_at', '—')}",
                 f"{label} — Type / status: {getattr(record, 'study_type', 'unknown')} / {getattr(record, 'status', 'unknown')}",
                 f"{label} — Activation / source revision: {getattr(record, 'activation_generation', 'unknown')} / {getattr(record, 'source_revision', 'unknown')}",
+                f"{label} — SLD draft document/snapshot/revision: {getattr(record, 'draft_document_id', None) or 'not recorded'} / {getattr(record, 'draft_snapshot_id', None) or 'not recorded'} / {getattr(record, 'draft_revision', None) if getattr(record, 'draft_revision', None) is not None else 'not recorded'}",
             ):
                 self._comparison_details.addItem(line)
+            if getattr(record, "record_id", None) is not None:
+                record_id = str(record.record_id)
+                if archive_integrity_error:
+                    integrity = f"UNAVAILABLE — {archive_integrity_error}"
+                elif archive_integrity_report is None:
+                    integrity = "NOT VERIFIED"
+                else:
+                    valid_ids = tuple(getattr(archive_integrity_report, "valid_record_ids", ()) or ())
+                    invalid = tuple(getattr(archive_integrity_report, "invalid_records", ()) or ())
+                    matching = tuple(
+                        (name, message) for name, message in invalid
+                        if record_id in str(name) or record_id in str(message)
+                    )
+                    if any(str(value) == record_id for value in valid_ids):
+                        integrity = "VERIFIED"
+                    elif matching:
+                        integrity = "FAILED — " + "; ".join(str(message) for _, message in matching)
+                    else:
+                        integrity = "NOT CONFIRMED in current verification scope"
+                self._comparison_details.addItem(f"{label} — Archive integrity: {integrity}")
 
-        numeric_deltas = tuple(getattr(result, "numeric_deltas", ()) or ())
+        comparison_compatible = bool(getattr(result, "compatible", False))
+        numeric_status = str(getattr(result, "numeric_comparison_status", "")).strip().upper()
+        transient_comparison = numeric_status.startswith("TRANSIENT_")
+        numeric_deltas = (
+            tuple(getattr(result, "numeric_deltas", ()) or ())
+            if comparison_compatible and numeric_status == "COMPARABLE" else ()
+        )
+        if not comparison_compatible and getattr(result, "numeric_deltas", ()):
+            self._comparison_details.addItem(
+                "Numerical deltas suppressed: the Application marked this comparison incompatible."
+            )
         self._archive_comparison.setRowCount(len(numeric_deltas))
         for row_index, delta in enumerate(numeric_deltas):
             values = (
@@ -1535,7 +1705,14 @@ class ReportsWorkspaceView(QWidget):
         self._archive_comparison.setVisible(bool(numeric_deltas))
         self._archive_comparison.resizeColumnsToContents()
 
-        signal_deltas = tuple(getattr(result, "transient_signal_deltas", ()) or ())
+        signal_deltas = (
+            tuple(getattr(result, "transient_signal_deltas", ()) or ())
+            if comparison_compatible and numeric_status == "TRANSIENT_COMPARABLE" else ()
+        )
+        if not comparison_compatible and getattr(result, "transient_signal_deltas", ()):
+            self._comparison_details.addItem(
+                "Transient signal deltas suppressed: the Application marked this comparison incompatible."
+            )
         self._transient_signal_comparison.setRowCount(len(signal_deltas))
         for row_index, signal in enumerate(signal_deltas):
             def preview(values: Any) -> str:
@@ -1557,7 +1734,11 @@ class ReportsWorkspaceView(QWidget):
         self._transient_signal_comparison.resizeColumnsToContents()
         self._transient_signal_comparison.setVisible(bool(signal_deltas))
 
-        for event in tuple(getattr(result, "transient_event_matches", ()) or ()):
+        transient_events = (
+            tuple(getattr(result, "transient_event_matches", ()) or ())
+            if comparison_compatible and numeric_status == "TRANSIENT_COMPARABLE" else ()
+        )
+        for event in transient_events:
             self._comparison_details.addItem(
                 "Matched event: "
                 f"{getattr(event, 'left_event_id', '—')} ↔ {getattr(event, 'right_event_id', '—')}; "
@@ -1566,7 +1747,11 @@ class ReportsWorkspaceView(QWidget):
                 f"{getattr(event, 'transition_type', '—')} "
                 f"{getattr(event, 'target_kind', '—')}:{getattr(event, 'target_id', '—')}"
             )
-        for boundary in tuple(getattr(result, "transient_discontinuity_deltas", ()) or ()):
+        transient_boundaries = (
+            tuple(getattr(result, "transient_discontinuity_deltas", ()) or ())
+            if comparison_compatible and numeric_status == "TRANSIENT_COMPARABLE" else ()
+        )
+        for boundary in transient_boundaries:
             for signal in tuple(getattr(boundary, "signals", ()) or ()):
                 self._comparison_details.addItem(
                     f"Event boundary {getattr(boundary, 'time_s', '—')} s — "
@@ -1576,6 +1761,20 @@ class ReportsWorkspaceView(QWidget):
                 )
         self._tabs.setCurrentIndex(4)
         return True
+
+    def export_execution_refs_for_active_view(self) -> tuple[tuple[str, str], ...]:
+        """Return export identities from the active Reports page only.
+
+        Results, Transient Runs and Execution Archive keep independent
+        selections. Never let a stale selection on an inactive page override
+        the execution the operator is currently exporting.
+        """
+        active_page = self._tabs.currentIndex()
+        if active_page == 1:
+            return self.selected_study_execution_refs()
+        if active_page == 2:
+            return tuple(("archive", str(identity)) for identity in self._selected_archive_ids())
+        return ()
 
     def selected_study_execution_refs(self) -> tuple[tuple[str, str], ...]:
         """Return selected live/archive execution identities in visible row order."""
