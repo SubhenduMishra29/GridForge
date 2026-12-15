@@ -112,6 +112,9 @@ class ReportsWorkspaceView(QWidget):
         self._study_result_detail_lines = study_result_detail_lines
         self._transient_result_provider: Any | None = None
         self._results_by_id: dict[Any, Any] = {}
+        # Distinguish first-load default selection from an explicit clear sent
+        # by StudyProjection/Explorer; refresh must not silently reselect row 0.
+        self._result_selection_explicitly_cleared = False
 
         self._results_list = QListWidget(self)
         self._result_case_filter = QComboBox(self)
@@ -386,7 +389,8 @@ class ReportsWorkspaceView(QWidget):
                     index for index in range(self._results_list.count())
                     if self._results_list.item(index).data(Qt.ItemDataRole.UserRole) == selected_id
                 ),
-                0 if self._results_list.count() else -1,
+                -1 if selected_id is not None or self._result_selection_explicitly_cleared
+                else (0 if self._results_list.count() else -1),
             )
             self._results_list.setCurrentRow(restored)
             for index in range(self._results_list.count()):
@@ -511,6 +515,7 @@ class ReportsWorkspaceView(QWidget):
 
     def select_result_by_study_id(self, study_id: object | None) -> None:
         """Synchronize Explorer selection to the canonical live Results list."""
+        self._result_selection_explicitly_cleared = study_id is None
         target = None if study_id is None else str(study_id)
         selected_row = next(
             (
