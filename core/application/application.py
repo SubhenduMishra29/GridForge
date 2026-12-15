@@ -1991,6 +1991,7 @@ class Application:
         diagnostics: list[str] = []
         validated_sample_values: dict[tuple[str, str], tuple[Any, Any, float]] = {}
         validated_measurement_snapshots: dict[tuple[str, str], Mapping[str, Any]] = {}
+        captured_channel_samples: dict[str, Mapping[str, Any]] = {}
         diagnostics.extend(
             f"project={project.project_id!r}: {message}"
             for message in validate_protection_input_contracts(runtime.configuration, channels)
@@ -2014,19 +2015,61 @@ class Application:
                     diagnostics.append(f"{prefix}: channel identity does not match its registry key.")
                     continue
                 # Physical instrument/source identity and service-state are
-                # checked per element by the dependency registry. Keep sample
-                # quality/freshness validation separate from equipment state.
-                # Read the sample sequence around the complete validation
-                # window. When a producer supplies a sequence, any change means
-                # the fields cannot be treated as one coherent measurement.
-                sample_sequence_before = getattr(channel, "sample_sequence", None)
-                sample_domain_before = getattr(channel, "timestamp_domain", None)
-                if sample_domain_before != evaluation_time_domain:
+                # checked per element by the dependency registry. Capture the
+                # shared channel once and reuse its immutable raw sample and
+                # provenance for every consuming Protection element.
+                sample_snapshot = captured_channel_samples.get(channel_id)
+                if sample_snapshot is None:
+                    sequence_before = getattr(channel, "sample_sequence", None)
+                    domain_before = getattr(channel, "timestamp_domain", None)
+                    timestamp = getattr(channel, "timestamp", None)
+                    raw_value = channel.engineering_value
+                    quality = getattr(channel, "quality", None)
+                    available = bool(getattr(channel, "available", False))
+                    usable = bool(getattr(channel, "is_usable", False))
+                    stale_after = getattr(channel, "stale_after", None)
+                    validity = channel.validity(current_time=evaluation_time)
+                    producer_id = getattr(channel, "producer_id", None)
+                    acquisition_frame_id = getattr(channel, "acquisition_frame_id", None)
+                    sequence_after = getattr(channel, "sample_sequence", None)
+                    stable = (
+                        channel.engineering_value == raw_value
+                        and getattr(channel, "timestamp", None) == timestamp
+                        and getattr(channel, "quality", None) is quality
+                        and bool(getattr(channel, "available", False)) is available
+                        and bool(getattr(channel, "is_usable", False)) is usable
+                        and sequence_before == sequence_after
+                        and domain_before == getattr(channel, "timestamp_domain", None)
+                        and producer_id == getattr(channel, "producer_id", None)
+                        and acquisition_frame_id == getattr(channel, "acquisition_frame_id", None)
+                    )
+                    sample_snapshot = MappingProxyType({
+                        "raw_value": raw_value,
+                        "timestamp": timestamp,
+                        "timestamp_domain": domain_before,
+                        "quality": quality,
+                        "available": available,
+                        "usable": usable,
+                        "stale_after": stale_after,
+                        "validity": validity,
+                        "sample_sequence": sequence_after,
+                        "producer_id": producer_id,
+                        "acquisition_frame_id": acquisition_frame_id,
+                        "stable": stable,
+                    })
+                    captured_channel_samples[channel_id] = sample_snapshot
+                if not sample_snapshot["stable"]:
+                    diagnostics.append(
+                        f"{prefix}: measurement changed during capture; a coherent per-cycle sample snapshot could not be established."
+                    )
+                    continue
+                sample_domain = sample_snapshot["timestamp_domain"]
+                if sample_domain != evaluation_time_domain:
                     diagnostics.append(
                         f"{prefix}: sample timestamp domain is absent or differs from the live Protection evaluation clock domain."
                     )
                     continue
-                timestamp = getattr(channel, "timestamp", None)
+                timestamp = sample_snapshot["timestamp"]
                 if timestamp is None:
                     diagnostics.append(f"{prefix}: sample timestamp is missing; freshness cannot be established.")
                     continue
@@ -2034,11 +2077,11 @@ class Application:
                     if isinstance(timestamp, bool):
                         raise TypeError("boolean timestamp is not valid")
                     timestamp = float(timestamp)
-                    raw_value = channel.engineering_value
+                    raw_value = sample_snapshot["raw_value"]
                     requirement = input_contract_for(runtime.configuration, element, input_name)
                     value = (
                         normalize_protection_input_unit(
-                            raw_value, getattr(channel, "unit", ""), 
+                            raw_value, getattr(channel, "unit", ""),
                             "voltage" if getattr(channel, "signal_type", None) is MeasurementSignalType.VOLTAGE else
                             "current" if getattr(channel, "signal_type", None) is MeasurementSignalType.CURRENT else
                             str(getattr(channel, "signal_type", "")).lower(),
@@ -2058,8 +2101,6 @@ class Application:
                             )
                             continue
                     elif element.function_code == "67":
-                        # ANSI 67 also consumes angle inputs; no unsupported representation
-                        # or caller-provided metadata may bypass the directional fail-closed gate.
                         diagnostics.append(
                             f"{prefix}, function='67': no supported canonical input representation "
                             "is available for this configured directional input."
@@ -2077,15 +2118,15 @@ class Application:
                 if not isfinite(timestamp) or timestamp > evaluation_time:
                     diagnostics.append(f"{prefix}: sample timestamp is non-finite or later than evaluation time.")
                     continue
-                quality = getattr(channel, "quality", None)
+                quality = sample_snapshot["quality"]
                 if quality is not MeasurementQuality.GOOD:
                     diagnostics.append(
                         f"{prefix}: quality {getattr(quality, 'value', quality)!r} is not permitted; "
                         "only GOOD quality is accepted by the protection evaluation policy."
                     )
                     continue
-                available = bool(getattr(channel, "available", False))
-                usable = bool(getattr(channel, "is_usable", False))
+                available = sample_snapshot["available"]
+                usable = sample_snapshot["usable"]
                 if not available:
                     diagnostics.append(f"{prefix}: measurement channel is unavailable.")
                     continue
@@ -2095,31 +2136,13 @@ class Application:
                 if not finite_value:
                     diagnostics.append(f"{prefix}: engineering sample is non-finite.")
                     continue
-                stale_after = getattr(channel, "stale_after", None)
-                if stale_after is None:
+                if sample_snapshot["stale_after"] is None:
                     diagnostics.append(f"{prefix}: stale_after freshness limit is not configured.")
                     continue
-                validity = channel.validity(current_time=evaluation_time)
+                validity = sample_snapshot["validity"]
                 if validity is not MeasurementValidity.VALID:
                     diagnostics.append(f"{prefix}: measurement validity is {getattr(validity, 'value', validity)!r}.")
                     continue
-                sample_sequence_after = getattr(channel, "sample_sequence", None)
-                sample_fields_stable = (
-                    getattr(channel, "engineering_value", None) == raw_value
-                    and getattr(channel, "timestamp", None) == timestamp
-                    and getattr(channel, "quality", None) is quality
-                    and bool(getattr(channel, "available", False)) == available
-                    and bool(getattr(channel, "is_usable", False)) == usable
-                    and sample_sequence_before == sample_sequence_after
-                    and sample_domain_before == getattr(channel, "timestamp_domain", None)
-                )
-                if not sample_fields_stable:
-                    diagnostics.append(
-                        f"{prefix}: measurement changed during validation; a coherent sample snapshot could not be established."
-                    )
-                    continue
-                # Runtime composition records the exact objects it bound into
-                # RelayInput instances. Compare by identity, not merely channel ID.
                 if runtime.channels.get(channel_id) is not channel:
                     diagnostics.append(f"{prefix}: protection runtime retains a stale channel object.")
                     continue
@@ -2127,14 +2150,17 @@ class Application:
                 validated_measurement_snapshots[(element.element_id, input_name)] = MappingProxyType({
                     "channel_id": channel_id,
                     "channel_identity": id(channel),
+                    "raw_value": raw_value,
                     "value": value,
                     "timestamp": timestamp,
-                    "timestamp_domain": sample_domain_before,
+                    "timestamp_domain": sample_domain,
                     "quality": quality,
                     "available": available,
                     "usable": usable,
                     "validity": validity,
-                    "sample_sequence": sample_sequence_after,
+                    "sample_sequence": sample_snapshot["sample_sequence"],
+                    "producer_id": sample_snapshot["producer_id"],
+                    "acquisition_frame_id": sample_snapshot["acquisition_frame_id"],
                 })
 
         if (
@@ -2373,7 +2399,7 @@ class Application:
                     current_timestamp = float(sample_channel.timestamp)
                     current_validity = sample_channel.validity(current_time=evaluation_time)
                     sample_unchanged = (
-                        sample_channel.engineering_value == sample_snapshot.get("value")
+                        sample_channel.engineering_value == sample_snapshot.get("raw_value")
                         and current_timestamp == sample_snapshot.get("timestamp")
                         and sample_channel.quality is sample_snapshot.get("quality")
                         and bool(sample_channel.available) is sample_snapshot.get("available")
@@ -2382,6 +2408,10 @@ class Application:
                         == sample_snapshot.get("sample_sequence")
                         and getattr(sample_channel, "timestamp_domain", None)
                         == sample_snapshot.get("timestamp_domain")
+                        and getattr(sample_channel, "producer_id", None)
+                        == sample_snapshot.get("producer_id")
+                        and getattr(sample_channel, "acquisition_frame_id", None)
+                        == sample_snapshot.get("acquisition_frame_id")
                         and current_validity is sample_snapshot.get("validity")
                     )
                 except (AttributeError, TypeError, ValueError, OverflowError):
