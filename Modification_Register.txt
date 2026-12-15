@@ -20712,3 +20712,32 @@ Branch: feature/workbench-control-study-reconciliation-1696-20261215
   GUI checks were run, per instruction.
 - Functional acceptance and final upstream integration remain pending.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Studies Inspector / Authoring Separation Reconciliation
+Date: 2026-12-15
+Base: SubhenduMishra29/GridForge PR #1696 head b8cfb181
+Sources reconciled:
+- PR #1767 latest head c17086d0 (Studies & Results Workbench)
+- PR #1771 head 8253ad4e (Madhuri Control / Study lifecycle contribution)
+
+Changes:
+- Reconciled the latest #1767 Study Cases Explorer implementation into the
+  Madhuri #1771 contribution branch.
+- Kept the Study Cases list as the identity-driven Explorer; New Case authoring
+  and Run / Run Draft / Cancel commands remain in the Study Inspector.
+- Kept detailed Power Flow, Short-Circuit, Contingency and Protection result
+  projections exposed for the central Reports canvas.
+- Preserved explicit selection clearing across Study projection refreshes so
+  a refresh cannot silently select a different Study Case.
+- Added the #1767 archive-integrity status/read-model presentation path while
+  retaining the more explicit archive execution identity labels from #1771.
+- Reconciled the latest #1767 StudyProjection archive-verification behavior.
+- Study definitions, execution, result data and archive authority remain
+  Application-owned; UI widgets remain presentation and interaction surfaces.
+
+Verification boundary:
+- GitHub source fetch and fetch-back only.
+- No tests, CI, imports, runtime, Qt startup or GUI acceptance run.
+- No PR merged and no issue closed.
