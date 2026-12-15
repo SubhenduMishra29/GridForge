@@ -390,20 +390,35 @@ class StudyCasesPanelWidget(QWidget):
         command_layout.addWidget(self._run_draft)
         command_layout.addWidget(self._cancel)
 
-        # Keep legacy result widgets alive for existing projection callbacks and
-        # transient read-model access. ReportsWorkspaceView is the canonical Canvas.
-        self._legacy_results_widget = QWidget(self)
-        legacy_layout = QVBoxLayout(self._legacy_results_widget)
+        # Detailed and specialized result projections are re-homed into the
+        # central Reports canvas. StudyProjection continues to populate these
+        # same widgets; this avoids losing Contingency, Protection and detailed
+        # Power Flow / Short-Circuit presentation when Explorer is compacted.
+        self._specialized_results_widget = QWidget(self)
+        specialized_layout = QVBoxLayout(self._specialized_results_widget)
+        specialized_layout.addWidget(QLabel(
+            "Detailed and specialized Study result fields — read-only Application projections.",
+            self._specialized_results_widget,
+        ))
         for widget in (
             self._result_heading, self._result_list, self._result_detail_filter,
             self._result_section_filter, self._result_detail_summary,
-            self._result_detail_table, self._export_button, self._comparison_table,
-            self._contingency_filter, self._contingency_search, self._contingency_table,
+            self._result_detail_table, self._contingency_filter,
+            self._contingency_search, self._contingency_table,
             self._contingency_aggregate_heading, self._contingency_aggregate_summary,
             self._contingency_aggregate_table, self._contingency_scenario_heading,
             self._contingency_scenario_summary, self._contingency_scenario_table,
             self._contingency_detail_heading, self._contingency_detail_summary,
-            self._contingency_detail_table, self._transient_result_view,
+            self._contingency_detail_table,
+        ):
+            specialized_layout.addWidget(widget)
+
+        # Keep only genuinely duplicate compatibility surfaces hidden. The
+        # canonical Reports canvas owns archive, transient and export controls.
+        self._legacy_results_widget = QWidget(self)
+        legacy_layout = QVBoxLayout(self._legacy_results_widget)
+        for widget in (
+            self._export_button, self._comparison_table, self._transient_result_view,
             self._archive_heading, self._archive_search, self._archive_status_filter,
             self._archive_list, self._compare_archive,
         ):
@@ -427,6 +442,30 @@ class StudyCasesPanelWidget(QWidget):
     def command_widget(self) -> QWidget:
         """Return the existing controller-bound Run/Run Draft/Cancel commands."""
         return self._command_widget
+
+    def specialized_results_widget(self) -> QWidget:
+        """Return detailed result projections for the canonical Reports canvas."""
+        return self._specialized_results_widget
+
+    def select_archived_record(self, record_id: UUID | None) -> None:
+        """Synchronize Reports archive selection with StudyProjection's read-only panel path."""
+        target = None if record_id is None else str(record_id)
+        selected_index = next(
+            (
+                index for index in range(self._archive_list.count())
+                if str(self._archive_list.item(index).data(32)) == target
+            ),
+            -1,
+        )
+        blocked = self._archive_list.blockSignals(True)
+        try:
+            self._archive_list.clearSelection()
+            self._archive_list.setCurrentRow(selected_index)
+            if selected_index >= 0:
+                self._archive_list.item(selected_index).setSelected(True)
+        finally:
+            self._archive_list.blockSignals(blocked)
+        self._on_archive_selected(selected_index)
 
     def _update_authoring_fields(self, *_args: object) -> None:
         """Show only the typed fields belonging to the selected Study Case kind."""
@@ -1495,23 +1534,30 @@ class StudyCasesPanelWidget(QWidget):
         values = tuple(str(line) for line in lines)
         self._result_list.addItems(values if values else ("No numerical result payload is available.",))
 
-    def set_protection_study_result(self, selected_result: object) -> None:
-        """Render the canonical Application Protection Study result without recalculation."""
+    def set_protection_study_result(self, selected_result: object, *, historical: bool = False) -> None:
+        """Render the canonical live or archived Application Protection result without recalculation."""
         value = getattr(selected_result, "value", None)
         if value is None:
             self.set_result_details(
-                "Protection Study Result",
+                "Archived Protection Study Result" if historical else "Protection Study Result",
                 (f"Status: {getattr(selected_result, 'status', 'unknown')}",
                  str(getattr(selected_result, "message", "") or "No published Protection result is available.")),
             )
             return
         scenarios = tuple(getattr(value, "fault_scenarios", ()) or ())
         lines = [
+            f"Execution source: {'ARCHIVE' if historical else 'LIVE'}",
             f"Study: {getattr(selected_result, 'study_id', 'unknown')}",
             f"Project: {getattr(selected_result, 'project_id', 'unknown')}",
             f"Overall status: {getattr(value, 'status', getattr(selected_result, 'status', 'unknown'))}",
             f"Fault scenarios: {len(scenarios)}",
         ]
+        if historical:
+            lines.extend((
+                f"Archive record: {getattr(selected_result, 'record_id', 'unknown')}",
+                f"Saved at (UTC): {getattr(selected_result, 'saved_at', 'unknown')}",
+                f"Source revision: {getattr(selected_result, 'source_revision', 'unknown')}",
+            ))
         for index, scenario in enumerate(scenarios, start=1):
             configuration = getattr(scenario, "configuration", None)
             short_circuit = getattr(scenario, "short_circuit_result", None)
@@ -1562,7 +1608,11 @@ class StudyCasesPanelWidget(QWidget):
                     f"{getattr(grade, 'required_cti_s', None)!s} s"
                 )
             lines.extend(f"  Diagnostic: {item}" for item in tuple(getattr(scenario, "diagnostics", ()) or ()))
-        self.set_result_details("Protection Study — Scenario Results", lines)
+        self.set_result_details(
+            "Archived Protection Study — Scenario Results" if historical
+            else "Protection Study — Scenario Results",
+            lines,
+        )
 
     def select_case(self, study_id: UUID) -> None:
         index = next((i for i, row in enumerate(self._case_rows)
