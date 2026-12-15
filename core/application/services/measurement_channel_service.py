@@ -189,6 +189,32 @@ class MeasurementSamplePublication:
     available: bool = True
 
 
+@dataclass(frozen=True, slots=True)
+class MeasurementSamplePublication:
+    """One authenticated channel update belonging to a committed acquisition frame."""
+
+    channel_id: str
+    value: float | complex
+    attestation: MeasurementSampleAttestation
+    quality: MeasurementQuality
+    available: bool = True
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.channel_id, str) or not self.channel_id.strip() or self.channel_id != self.channel_id.strip():
+            raise ValueError("channel_id must be a canonical non-empty string.")
+        if not isinstance(self.attestation, MeasurementSampleAttestation):
+            raise TypeError("attestation must be MeasurementSampleAttestation.")
+        if not isinstance(self.quality, MeasurementQuality):
+            raise TypeError("quality must be MeasurementQuality.")
+        if not isinstance(self.available, bool):
+            raise TypeError("available must be bool.")
+        if isinstance(self.value, bool) or not isinstance(self.value, (int, float, complex)):
+            raise TypeError("measurement value must be numeric.")
+        numeric = complex(self.value)
+        if not (math.isfinite(numeric.real) and math.isfinite(numeric.imag)):
+            raise ValueError("measurement value must be finite.")
+
+
 class MeasurementChannelService:
     """Own the active project's authoritative MeasurementChannel collection.
 
@@ -660,8 +686,97 @@ class MeasurementChannelService:
                     channel.id,
                     float(attestation.timestamp),
                     float(trusted_now),
+                    attestation.acquisition_frame_id or "",
                 )
             return None
+
+    def publish_samples(
+        self,
+        publications: Sequence[MeasurementSamplePublication],
+        *,
+        acquisition_frame_id: str,
+    ) -> tuple[Any, ...]:
+        """Atomically commit one authenticated multi-channel acquisition frame.
+
+        All sample mutations are validated and applied under the shared
+        Application execution lock before any Protection callback is invoked.
+        If validation or mutation fails, every affected channel sample is
+        restored. The existing per-channel callback contract is preserved and
+        each callback observes the fully committed frame.
+        """
+        if not isinstance(publications, Sequence) or isinstance(publications, (str, bytes)):
+            raise TypeError("publications must be a sequence of MeasurementSamplePublication values.")
+        if not publications:
+            raise ValueError("A measurement publication frame cannot be empty.")
+        if not isinstance(acquisition_frame_id, str) or not acquisition_frame_id.strip() or acquisition_frame_id != acquisition_frame_id.strip():
+            raise ValueError("acquisition_frame_id must be a canonical non-empty string.")
+        if any(not isinstance(item, MeasurementSamplePublication) for item in publications):
+            raise TypeError("Every publication must be a MeasurementSamplePublication.")
+        channel_ids = [item.channel_id for item in publications]
+        if len(set(channel_ids)) != len(channel_ids):
+            raise ValueError("A measurement publication frame cannot update one channel more than once.")
+
+        first = publications[0].attestation
+        frame_identity = (
+            first.project_id, first.activation_generation, first.timestamp,
+            first.timestamp_domain, first.acquisition_frame_id,
+        )
+        if first.acquisition_frame_id != acquisition_frame_id:
+            raise ValueError("Measurement attestation frame identity does not match acquisition_frame_id.")
+        for item in publications:
+            attestation = item.attestation
+            if (
+                attestation.project_id, attestation.activation_generation,
+                attestation.timestamp, attestation.timestamp_domain,
+                attestation.acquisition_frame_id,
+            ) != frame_identity:
+                raise ValueError("All samples in a frame must share project, activation, timestamp, clock domain and frame ID.")
+            if attestation.channel_id != item.channel_id:
+                raise PermissionError("Publication channel identity does not match its signed attestation.")
+            if attestation.quality is not item.quality or attestation.available is not item.available:
+                raise PermissionError("Publication quality/availability does not match its signed attestation.")
+
+        with self._execution_lock:
+            resolved: list[tuple[MeasurementSamplePublication, MeasurementChannel]] = []
+            states: dict[str, tuple[Any, ...]] = {}
+            for item in publications:
+                channel = self.require(item.channel_id)
+                resolved.append((item, channel))
+                states[channel.id] = (
+                    channel.raw_value, channel.timestamp, channel.timestamp_domain,
+                    channel.quality, channel.available, channel.sample_sequence,
+                    channel.acquisition_frame_id,
+                )
+            handler = self._sample_published_handler
+            try:
+                self._sample_published_handler = None
+                for item, channel in resolved:
+                    self.publish_sample(
+                        channel.id, item.value, attestation=item.attestation,
+                        quality=item.quality, available=item.available,
+                    )
+            except BaseException:
+                for channel_id, state in states.items():
+                    channel = self._channels.get(channel_id)
+                    if channel is not None:
+                        (
+                            channel.raw_value, channel.timestamp, channel.timestamp_domain,
+                            channel.quality, channel.available, channel.sample_sequence,
+                            channel.acquisition_frame_id,
+                        ) = state
+                raise
+            finally:
+                self._sample_published_handler = handler
+
+            if handler is None:
+                return ()
+            trusted_now = self._clock() if self._clock is not None else None
+            if isinstance(trusted_now, bool) or not isinstance(trusted_now, (int, float)) or not math.isfinite(trusted_now):
+                raise PermissionError("Trusted measurement clock returned an invalid timestamp after frame commit.")
+            return tuple(
+                handler(channel.id, float(first.timestamp), float(trusted_now), acquisition_frame_id)
+                for _, channel in resolved
+            )
 
     def publish_unavailable(
         self,
