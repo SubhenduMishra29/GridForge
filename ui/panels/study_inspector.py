@@ -3,17 +3,29 @@
 # GridForge V2 — Contextual Study Inspector
 # ============================================================
 
-"""Read-only contextual presentation for the selected Application Study Case."""
+"""Contextual Study Case authoring, lifecycle commands and read-only diagnostics."""
 
 from __future__ import annotations
 
-from ui.core.qt import QLabel, QVBoxLayout, QWidget
+from ui.core.qt import QLabel, QScrollArea, QTabWidget, QVBoxLayout, QWidget
 
 
 class StudyInspectorWidget(QWidget):
-    """Present selected immutable Study Case data without owning lifecycle state."""
+    """Host the new-case editor and read-only selected-case diagnostics.
 
-    def __init__(self, *, dashboard: QWidget | None = None, parent: QWidget | None = None) -> None:
+    Study definitions and execution state remain Application-owned. The
+    embedded widgets are supplied by StudyCasesPanelWidget so their existing
+    controller bindings and identity-preserving selection remain canonical.
+    """
+
+    def __init__(
+        self,
+        *,
+        dashboard: QWidget | None = None,
+        authoring_widget: QWidget | None = None,
+        command_widget: QWidget | None = None,
+        parent: QWidget | None = None,
+    ) -> None:
         super().__init__(parent)
         self.setObjectName("GridForgeStudyInspector")
         self._identity = QLabel("Select a Study Case in Explorer.", self)
@@ -25,27 +37,40 @@ class StudyInspectorWidget(QWidget):
         self._provenance = QLabel("Source revision: —", self)
         self._diagnostics = QLabel("Execution / solver diagnostics: —", self)
         self._diagnostics.setWordWrap(True)
+        self._dashboard = dashboard
+
+        details_page = QWidget(self)
+        details_layout = QVBoxLayout(details_page)
+        for widget in (
+            self._identity, self._status, self._freshness, self._configuration,
+            self._provenance, self._diagnostics,
+        ):
+            details_layout.addWidget(widget)
+        if dashboard is not None:
+            dashboard.setParent(details_page)
+            details_layout.addWidget(dashboard)
+            dashboard.hide()
+        details_layout.addStretch(1)
+
+        self._tabs = QTabWidget(self)
+        if authoring_widget is not None:
+            authoring_scroll = QScrollArea(self._tabs)
+            authoring_scroll.setWidgetResizable(True)
+            authoring_scroll.setWidget(authoring_widget)
+            self._tabs.addTab(authoring_scroll, "New Case")
+        self._tabs.addTab(details_page, "Case Details")
 
         layout = QVBoxLayout(self)
-        for widget in (
-            self._identity,
-            self._status,
-            self._freshness,
-            self._configuration,
-            self._provenance,
-            self._diagnostics,
-        ):
-            layout.addWidget(widget)
-
-        self._dashboard = dashboard
-        if dashboard is not None:
-            dashboard.setParent(self)
-            layout.addWidget(dashboard)
-            dashboard.hide()
-        layout.addStretch(1)
+        layout.setContentsMargins(4, 4, 4, 4)
+        if command_widget is not None:
+            command_widget.setParent(self)
+            layout.addWidget(command_widget)
+        layout.addWidget(self._tabs, 1)
 
     @staticmethod
-    def _format_detail_lines(lines: tuple[str, ...], *, prefix: str, limit: int = 18) -> str:
+    def _format_detail_lines(
+        lines: tuple[str, ...], *, prefix: str, limit: int = 18
+    ) -> str:
         """Render flattened read-model values as bounded, readable key/value fields."""
         rendered = []
         for line in lines[:limit]:
@@ -64,7 +89,10 @@ class StudyInspectorWidget(QWidget):
     def _execution_section(lines: tuple[str, ...]) -> tuple[str, ...]:
         """Prioritize published execution and solver fields without interpreting values."""
         preferred = ("last_execution.", "solver.", "result.", "execution.", "diagnostic")
-        ordered = tuple(line for prefix in preferred for line in lines if line.lower().startswith(prefix))
+        ordered = tuple(
+            line for prefix in preferred for line in lines
+            if line.lower().startswith(prefix)
+        )
         remaining = tuple(line for line in lines if line not in ordered)
         return ordered + remaining
 
@@ -92,14 +120,35 @@ class StudyInspectorWidget(QWidget):
         )
 
         details = tuple(str(value) for value in (getattr(row, "details", ()) or ()))
-        configuration = tuple(value for value in details if value.startswith("configuration"))
-        provenance = tuple(value for value in details if value.startswith("case_source_revision"))
-        execution = tuple(value for value in details if not value.startswith("configuration") and not value.startswith("case_source_revision"))
-        self._configuration.setText("Study Configuration\n" + self._format_detail_lines(configuration, prefix="configuration", limit=24))
-        self._provenance.setText("Source Revision / Provenance\n" + self._format_detail_lines(provenance, prefix="case_source_revision", limit=12))
+        configuration = tuple(
+            value for value in details if value.startswith("configuration")
+        )
+        provenance = tuple(
+            value for value in details if value.startswith("case_source_revision")
+        )
+        execution = tuple(
+            value for value in details
+            if not value.startswith("configuration")
+            and not value.startswith("case_source_revision")
+        )
+        self._configuration.setText(
+            "Study Configuration\n" + self._format_detail_lines(
+                configuration, prefix="configuration", limit=24
+            )
+        )
+        self._provenance.setText(
+            "Source Revision / Provenance\n" + self._format_detail_lines(
+                provenance, prefix="case_source_revision", limit=12
+            )
+        )
         message = str(getattr(row, "message", "") or "").strip()
-        diagnostics = ((f"Lifecycle detail: {message}",) if message else ()) + self._execution_section(execution)
-        diagnostic_text = "\n".join(diagnostics[:24]) if diagnostics else "No execution diagnostics are published."
+        diagnostics = (
+            (f"Lifecycle detail: {message}",) if message else ()
+        ) + self._execution_section(execution)
+        diagnostic_text = (
+            "\n".join(diagnostics[:24])
+            if diagnostics else "No execution diagnostics are published."
+        )
         if len(diagnostics) > 24:
             diagnostic_text += f"\n… {len(diagnostics) - 24} additional diagnostics omitted"
         self._diagnostics.setText("Execution & Solver Diagnostics\n" + diagnostic_text)
