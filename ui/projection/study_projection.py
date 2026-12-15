@@ -1226,11 +1226,16 @@ class StudyProjection:
     def _last_execution_detail_lines(self, result: Any | None) -> tuple[str, ...]:
         """Return bounded provenance for the latest terminal execution of a case."""
         if result is None:
-            return ("last_execution: no completed execution recorded",)
+            return (
+                "last_execution.status: no completed execution recorded",
+                "last_execution.numerical_result_available: not available",
+            )
+        value = getattr(result, "value", None)
         lines = [
             f"last_execution.status: {getattr(result, 'status', 'unknown')}",
             f"last_execution.project_id: {getattr(result, 'project_id', 'unknown')}",
             f"last_execution.activation_generation: {getattr(result, 'activation_generation', 'unknown')}",
+            f"last_execution.numerical_result_available: {'yes' if value is not None else 'no'}",
         ]
         lines.extend(_flatten_result_value(
             getattr(result, "source_revision", None),
@@ -1239,9 +1244,32 @@ class StudyProjection:
             budget=[16],
         ))
         for name in ("draft_document_id", "draft_snapshot_id", "draft_revision"):
-            value = getattr(result, name, None)
-            if value is not None:
-                lines.append(f"last_execution.{name}: {value}")
+            item = getattr(result, name, None)
+            if item is not None:
+                lines.append(f"last_execution.{name}: {item}")
+
+        # Publish solver/convergence evidence only when the immutable result
+        # contract actually supplies it; never infer convergence from status.
+        for owner, prefix in ((result, "last_execution.solver"), (value, "last_execution.solver")):
+            if owner is None:
+                continue
+            for name in (
+                "converged", "solver_converged", "solver_status", "iterations",
+                "residual_norm", "normalized_residual", "solver_message",
+            ):
+                item = getattr(owner, name, None)
+                if item is not None:
+                    lines.extend(_flatten_result_value(
+                        item, prefix=f"{prefix}.{name}", max_depth=2, budget=[8]
+                    ))
+        solver = getattr(value, "solver", None) if value is not None else None
+        if solver is not None:
+            lines.extend(_flatten_result_value(
+                solver, prefix="last_execution.solver", max_depth=3, budget=[24]
+            ))
+        diagnostics = tuple(getattr(value, "diagnostics", ()) or ()) if value is not None else ()
+        for diagnostic in diagnostics[:12]:
+            lines.append(f"last_execution.diagnostic: {diagnostic}")
         message = str(getattr(result, "message", "") or "").strip()
         if message:
             lines.append(f"last_execution.message: {message}")
