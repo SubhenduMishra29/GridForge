@@ -149,11 +149,16 @@ class SelectionProjectionCoordinator:
             draft_ids_by_core_id = {
                 core_id: draft_id for draft_id, core_id in core_ids_by_draft_id.items()
             }
+            element_types_by_core_id = {
+                str(item.get("core_id")): str(item.get("element_type", "")).strip().lower()
+                for item in created_elements
+                if isinstance(item, Mapping) and item.get("core_id")
+            }
             replacement = None
             if (
                 isinstance(terminal_identity, tuple)
                 and len(terminal_identity) == 3
-                and terminal_identity[1] == "DRAFT_TERMINAL"
+                and terminal_identity[1] in {"DRAFT_TERMINAL", "DRAFT_BUS_ATTACHMENT"}
                 and transition_operation in {"commit", "redo"}
             ):
                 core_id = core_ids_by_draft_id.get(str(terminal_identity[0]))
@@ -164,7 +169,8 @@ class SelectionProjectionCoordinator:
                 and len(terminal_identity) == 2
                 and transition_operation == "undo"
             ):
-                draft_id = draft_ids_by_core_id.get(str(terminal_identity[0]))
+                core_id = str(terminal_identity[0])
+                draft_id = draft_ids_by_core_id.get(core_id)
                 if draft_id is not None and self.application is not None:
                     draft_snapshot = self.application.read_draft_network()
                     existing_draft_ids = {
@@ -173,9 +179,12 @@ class SelectionProjectionCoordinator:
                         if isinstance(item, Mapping) and item.get("draft_id")
                     }
                     if draft_id in existing_draft_ids:
-                        replacement = (
-                            draft_id, "DRAFT_TERMINAL", terminal_identity[1]
+                        marker = (
+                            "DRAFT_BUS_ATTACHMENT"
+                            if element_types_by_core_id.get(core_id) == "bus"
+                            else "DRAFT_TERMINAL"
                         )
+                        replacement = (draft_id, marker, terminal_identity[1])
             if replacement is not None:
                 self.selection_manager.select_single(
                     replacement,
