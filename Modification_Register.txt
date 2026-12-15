@@ -19211,3 +19211,48 @@ Verification boundary:
   not merged. Remaining changes require per-file dependency and ownership
   review before integration.
 ======================================================================
+
+
+
+======================================================================
+GridForge V2 — Project-scoped solver session composition
+Date: 2026-12-15
+Source contribution: PR #1701 (selective reconciliation)
+Target: ui-rebuild/engineering-workbench-foundation
+
+Implementation:
+- Added Application-owned SimulationSessionService with explicit start,
+  step-to-barrier, stop, reset, invalidation and immutable session snapshot.
+- Bound MultiPluginSolverOrchestrator solver instances to the active
+  Application project identity and activation generation. Solver creation
+  now fails closed when the project-scope authority is absent, invalid or
+  inactive; attestation consumers can query the exact live provider/instance
+  authorization contract.
+- Application.attach_project_lifecycle composes the simulation session with
+  the authoritative ProjectRevision and lifecycle activation scope.
+- Successful project transitions invalidate the outgoing session, close
+  outgoing solver instances, and re-arm the session only after solver teardown.
+- Application shutdown closes all plugin solver instances before releasing
+  the remaining execution resources.
+- Exported SimulationSessionService and its immutable state/snapshot contracts
+  from core.application.
+- Existing multi-plugin solver synchronization, exchange-frame publication,
+  rollback and solver checkpoint implementations were retained.
+
+Files:
+- core/application/simulation_session.py
+- core/application/solver_provider.py
+- core/application/application.py
+- core/application/__init__.py
+- Modification_Register.txt
+
+Boundary:
+- This is the solver-session/project-scope portion of PR #1701 only.
+  Solver-result attestation and atomic MeasurementChannel frame publication
+  are not yet reconciled; no claim of completed solver-to-measurement
+  provenance integration is made.
+- Static source fetch-back only. No tests, imports, CI/workflows, runtime or
+  GUI acceptance run, per current user instruction.
+- PR #1701 remains open pending measurement-provenance integration and
+  contribution closeout.
+======================================================================
