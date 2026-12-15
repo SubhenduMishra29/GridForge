@@ -325,7 +325,6 @@ class LadderInteraction:
 
     def _validate_connection(
         self,
-        source: ControlPortPresentation,        self,
         source: ControlPortPresentation,
         target: ControlPortPresentation,
     ) -> tuple[bool, str]:
