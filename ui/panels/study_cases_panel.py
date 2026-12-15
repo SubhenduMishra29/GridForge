@@ -169,6 +169,21 @@ class StudyCasesPanelWidget(QWidget):
         self._contingency_aggregate_table.cellClicked.connect(self._on_contingency_aggregate_clicked)
         self._contingency_aggregate_table.setSortingEnabled(True)
         self._contingency_aggregate_table.setVisible(False)
+        self._contingency_scenario_heading = QLabel("Contingency Scenario Ranking", self)
+        self._contingency_scenario_summary = QLabel("Outage scenarios prioritized by convergence failure, violation burden and recurring affected equipment.", self)
+        self._contingency_scenario_summary.setWordWrap(True)
+        self._contingency_scenario_table = QTableWidget(self)
+        self._contingency_scenario_table.setColumnCount(8)
+        self._contingency_scenario_table.setHorizontalHeaderLabels((
+            "Priority", "Outage Scenario", "Outcome", "Violations",
+            "Affected Equipment", "Recurring Violations",
+            "Maximum Severity", "Outage Equipment",
+        ))
+        self._contingency_scenario_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self._contingency_scenario_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self._contingency_scenario_table.cellClicked.connect(self._on_contingency_scenario_clicked)
+        self._contingency_scenario_table.setSortingEnabled(True)
+        self._contingency_scenario_table.setVisible(False)
         self._contingency_detail_heading = QLabel("Contingency Case Detail", self)
         self._contingency_detail_summary = QLabel("Select a contingency case to inspect its diagnostics and engineering violations.", self)
         self._contingency_detail_summary.setWordWrap(True)
@@ -224,6 +239,9 @@ class StudyCasesPanelWidget(QWidget):
         layout.addWidget(self._contingency_aggregate_heading)
         layout.addWidget(self._contingency_aggregate_summary)
         layout.addWidget(self._contingency_aggregate_table)
+        layout.addWidget(self._contingency_scenario_heading)
+        layout.addWidget(self._contingency_scenario_summary)
+        layout.addWidget(self._contingency_scenario_table)
         layout.addWidget(self._contingency_detail_heading)
         layout.addWidget(self._contingency_detail_summary)
         layout.addWidget(self._contingency_detail_table)
@@ -594,6 +612,109 @@ class StudyCasesPanelWidget(QWidget):
         )
         self._contingency_aggregate_table.resizeColumnsToContents()
 
+    def _render_contingency_scenario_ranking(self) -> None:
+        """Prioritize evaluated outage cases without inventing a composite risk score."""
+        value = self._contingency_result_value
+        cases = tuple(getattr(value, "cases", ()) or ()) if value is not None else ()
+        recurrence: dict[str, set[str]] = {}
+        for case in cases:
+            case_id = str(getattr(case, "case_id", "Unknown case"))
+            for violation in tuple(getattr(case, "violations", ()) or ()):
+                equipment_id = str(getattr(violation, "element_id", "") or "").strip()
+                if equipment_id:
+                    recurrence.setdefault(equipment_id, set()).add(case_id)
+
+        ranked = []
+        for index, case in enumerate(cases):
+            case_id = str(getattr(case, "case_id", f"case-{index + 1}"))
+            outages = tuple(dict.fromkeys(
+                str(item).strip() for item in (getattr(case, "outages", ()) or ())
+                if str(item).strip()
+            ))
+            violations = tuple(getattr(case, "violations", ()) or ())
+            violation_ids = tuple(dict.fromkeys(
+                str(getattr(item, "element_id", "")).strip()
+                for item in violations if str(getattr(item, "element_id", "")).strip()
+            ))
+            success = bool(getattr(case, "success", False))
+            converged = bool(getattr(case, "converged", False))
+            failed = not success or not converged
+            recurring_count = sum(
+                1 for item in violations
+                if len(recurrence.get(str(getattr(item, "element_id", "")).strip(), ())) > 1
+            )
+            numeric_severity = tuple(
+                float(severity) for severity in (
+                    getattr(item, "severity", None) for item in violations
+                )
+                if isinstance(severity, (int, float)) and not isinstance(severity, bool)
+            )
+            max_severity = max(numeric_severity) if numeric_severity else None
+            outcome = (
+                "Failed / non-converged" if failed and not converged
+                else "Failed" if failed else "Passed"
+            )
+            # Failure is the first priority; remaining criteria are independent,
+            # explicit engineering indicators rather than a weighted score.
+            rank_key = (
+                0 if failed else 1,
+                -len(violations),
+                -(max_severity if max_severity is not None else float("-inf")),
+                -len(violation_ids),
+                -recurring_count,
+                case_id,
+            )
+            ranked.append((rank_key, (
+                case_id, ", ".join(outages) or "Not reported", outcome,
+                len(violations), len(violation_ids), recurring_count,
+                "—" if max_severity is None else f"{max_severity:g}",
+                ", ".join(outages) or "Not reported",
+                tuple(dict.fromkeys((*outages, *violation_ids))),
+            )))
+        ranked.sort(key=lambda item: item[0])
+        self._contingency_scenario_table.setSortingEnabled(False)
+        self._contingency_scenario_table.setRowCount(len(ranked))
+        for row_index, (_key, values) in enumerate(ranked):
+            rendered_values = (row_index + 1, *values[:7])
+            for column, rendered in enumerate(rendered_values):
+                cell = QTableWidgetItem(str(rendered))
+                if column == 1:
+                    cell.setData(32, values[8])
+                    cell.setData(33, values[0])
+                self._contingency_scenario_table.setItem(row_index, column, cell)
+        self._contingency_scenario_table.setSortingEnabled(True)
+        has_result = value is not None
+        self._contingency_scenario_heading.setVisible(has_result)
+        self._contingency_scenario_summary.setVisible(has_result)
+        self._contingency_scenario_table.setVisible(has_result and bool(ranked))
+        failed_count = sum(
+            1 for case in cases
+            if not bool(getattr(case, "success", False))
+            or not bool(getattr(case, "converged", False))
+        )
+        self._contingency_scenario_summary.setText(
+            f"{len(cases)} scenarios ranked; {failed_count} failed or non-converged. "
+            "Priority order: execution failure, violation count, maximum numeric severity, "
+            "distinct affected equipment, then recurring-violation count. No weighted score is inferred."
+        )
+        self._contingency_scenario_table.resizeColumnsToContents()
+
+    def _on_contingency_scenario_clicked(self, row: int, _column: int) -> None:
+        item = self._contingency_scenario_table.item(row, 1)
+        case_id = str(item.data(33) or "") if item is not None else ""
+        case = next((
+            candidate for candidate in tuple(getattr(self._contingency_result_value, "cases", ()) or ())
+            if str(getattr(candidate, "case_id", "")) == case_id
+        ), None)
+        if case is not None:
+            self._render_contingency_case_detail(case)
+        if self._contingency_navigation_handler is None:
+            return
+        targets = item.data(32) if item is not None else ()
+        identities = tuple(str(value) for value in (targets or ()) if str(value).strip())
+        if identities:
+            self._contingency_navigation_handler(identities)
+
     def _on_contingency_aggregate_clicked(self, row: int, _column: int) -> None:
         if self._contingency_navigation_handler is None:
             return
@@ -754,6 +875,7 @@ class StudyCasesPanelWidget(QWidget):
         self._contingency_filter.setVisible(value is not None)
         self._contingency_search.setVisible(value is not None)
         self._render_contingency_aggregate()
+        self._render_contingency_scenario_ranking()
 
     def set_result_details(self, title: str, lines: Iterable[str]) -> None:
         self._contingency_result_value = None
@@ -761,6 +883,10 @@ class StudyCasesPanelWidget(QWidget):
         self._contingency_aggregate_table.setVisible(False)
         self._contingency_aggregate_heading.setVisible(False)
         self._contingency_aggregate_summary.setVisible(False)
+        self._contingency_scenario_table.setRowCount(0)
+        self._contingency_scenario_table.setVisible(False)
+        self._contingency_scenario_heading.setVisible(False)
+        self._contingency_scenario_summary.setVisible(False)
         self._contingency_table.setVisible(False)
         self._contingency_filter.setVisible(False)
         self._contingency_search.setVisible(False)
