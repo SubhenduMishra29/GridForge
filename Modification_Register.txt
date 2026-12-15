@@ -19036,3 +19036,28 @@ Verification:
 - Source committed to ui-rebuild/engineering-workbench-foundation.
 - No tests, imports, runtime, GUI acceptance or CI were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Short-Circuit Result Inspector
+Date: 2026-12-15
+Branch: ui-rebuild/engineering-workbench-foundation
+
+Implementation:
+- Added a read-only Short-Circuit inspector to the published Study Results view.
+- Projects equipment aggregate currents, terminal currents, conductor currents
+  and internal transformer delta-loop diagnostics from the immutable published
+  result snapshot.
+- Exposes terminal phase/sequence components, terminal reference direction,
+  conductor identity/topology revision/base values and available provenance.
+- Delta-loop rows explicitly retain primary-ampere and per-unit values and
+  identify their internal-only measurement scope and CT ineligibility.
+- No current conversion, direction inference, solver execution or duplicate
+  result authority was introduced.
+
+Verification boundary:
+- Source and register committed to the PR #1696 feature branch.
+- Fetch-back verification pending.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per user instruction.
+======================================================================
