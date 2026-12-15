@@ -673,9 +673,6 @@ class ProjectPersistenceService:
     @classmethod
     def _serialize_protection_study_configuration(cls, configuration: Any) -> dict[str, Any]:
         from core.application.protection_study import ProtectionStudyConfiguration
-        from core.protection.relay_dynamic_characteristics import RelayDynamicEvidence
-        from core.protection.transient_coordination import RelayCurrentSample
-
         if not isinstance(configuration, ProtectionStudyConfiguration):
             raise TypeError("configuration must be ProtectionStudyConfiguration.")
         scenarios = []
