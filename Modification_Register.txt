@@ -19149,3 +19149,27 @@ Verification boundary:
 - No tests, imports, CI/workflows, runtime or GUI acceptance run.
 - Keep staging PR open until #1696 main-branch closeout.
 ======================================================================
+
+
+
+======================================================================
+GridForge V2 — Control Ladder move-boundary contribution disposition
+Date: 2026-12-15
+Source contribution: PR #1706
+Target: ui-rebuild/engineering-workbench-foundation
+
+Reconciliation:
+- The ControlService.move_element correction is already present verbatim on
+  the target branch.
+- It normalizes component/rung identities, rejects components not placed in
+  a Ladder rung, resolves the destination rung before mutation, preserves
+  the source position for transaction rollback, and returns destination
+  rung metadata.
+- Target and contribution blob SHA are identical for the changed source file.
+- No duplicate patch or source replacement was required.
+
+Verification boundary:
+- Exact source comparison and fetch-back only.
+- No tests, imports, CI/workflows, runtime or GUI acceptance run.
+- Keep staging PR open until #1696 main-branch closeout.
+======================================================================
