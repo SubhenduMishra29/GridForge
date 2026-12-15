@@ -2118,6 +2118,9 @@ def _build_application_impl(
     study_tool_runtime.bind_study_case_selection_provider(study_cases_panel.selected_case_id)
     workspace_surface_host.bind_transient_result_provider(lambda: study_cases_panel.transient_result_model)
     study_result_export_service = StudyResultExportService()
+    workspace_surface_host.bind_study_result_export_handler(
+        study_result_export_service.export_to_path
+    )
     study_cases_panel.set_export_handler(study_result_export_service.export_to_path)
     study_cases_panel.set_run_handler(study_case_controller.run_study)
     study_cases_panel.set_run_draft_handler(study_case_controller.run_draft_study)
