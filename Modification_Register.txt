@@ -19698,3 +19698,29 @@ Verification:
 - No tests, imports, CI/workflows, application startup, Qt runtime or GUI
   acceptance checks were run, per current instruction.
 ======================================================================
+
+======================================================================
+GridForge V2 — Recurring Contingency Violation Analysis View
+Date: 2026-12-15
+Target: SubhenduMishra29/GridForge PR #1696
+Working branch: ui-rebuild/engineering-workbench-foundation
+
+- Added a cross-case recurring violation analysis table to the Studies
+  Contingency Results view.
+- Aggregates published violations by category and affected equipment/bus,
+  reporting occurrence count, number of distinct cases affected, maximum
+  numeric severity and corresponding measured value/limit, plus the
+  contributing critical outage case identities.
+- Preserves separate low-voltage, high-voltage, line thermal and transformer
+  thermal categories; unknown future violation categories remain visible.
+- Ranks recurring equipment locations by occurrence count and case coverage.
+- Selecting an affected equipment row uses the existing SLD navigation
+  callback to focus that equipment in the active SLD document.
+- Aggregation is read-only and derived solely from the selected live or
+  archived Application-published result; no solver rerun or Core mutation.
+
+Verification:
+- Source update and GitHub fetch-back verification only.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per current instruction.
+======================================================================
