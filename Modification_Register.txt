@@ -19371,3 +19371,32 @@ Verification boundary:
   the atomic multi-profile frame ingress. Protection callback failure
   semantics still require review during later acceptance.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Post-commit acquisition notification isolation
+Date: 2026-12-15
+Target: ui-rebuild/engineering-workbench-foundation
+
+Implementation:
+- Added MeasurementFrameNotificationFailure to distinguish downstream
+  Protection notification failure from a failed/rolled-back sample commit.
+- publish_samples() now attempts every channel notification after the atomic
+  sample frame is committed, collecting individual failures without stopping
+  later channel notifications or implying sample rollback.
+- AcquisitionRuntimeService.run_all() retains published=True for committed
+  frames and emits PROTECTION_NOTIFICATION_FAILED diagnostics for affected
+  channels, rather than incorrectly marking committed samples as failed.
+- Exported the notification result contract through core.application.
+
+Files:
+- core/application/services/measurement_channel_service.py
+- core/application/services/acquisition_adapter.py
+- core/application/__init__.py
+- Modification_Register.txt
+
+Verification boundary:
+- Source-only change; fetch-back pending.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per current user instruction.
+======================================================================
