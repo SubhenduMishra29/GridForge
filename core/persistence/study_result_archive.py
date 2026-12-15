@@ -966,6 +966,8 @@ class StudyResultArchive:
 
         invalid: list[tuple[str, str]] = []
         scanned = 0
+        if not project_dir.exists():
+            return StudyResultArchiveVerification(project_id, 0, (), (), archive_present=False)
         if activation_generation is not None:
             directories = (project_dir / str(activation_generation),)
         else:
