@@ -69,6 +69,7 @@ class TransientResultViewWidget(QWidget):
         self._playback_controls.addWidget(self._cursor, 1)
         self._playback_controls.addWidget(self._playback_time)
         self._event_list = QListWidget(self)
+        self._fit_trace = QPushButton("Fit full trace", self)
         self._event_details = QLabel("Select an event to inspect its complete transition evidence.", self)
         self._quality_list = QListWidget(self)
         self._discontinuity_list = QListWidget(self)
@@ -96,7 +97,10 @@ class TransientResultViewWidget(QWidget):
         layout.addWidget(self._signal_details)
         layout.addWidget(self._chart_view)
         layout.addLayout(self._playback_controls)
-        layout.addWidget(QLabel("Event timeline (solver dispatch order)", self))
+        event_header = QHBoxLayout()
+        event_header.addWidget(QLabel("Event timeline (solver dispatch order)", self), 1)
+        event_header.addWidget(self._fit_trace)
+        layout.addLayout(event_header)
         layout.addWidget(self._event_list)
         layout.addWidget(self._event_details)
         layout.addWidget(QLabel("Algebraic solver quality (recorded samples)", self))
@@ -117,6 +121,7 @@ class TransientResultViewWidget(QWidget):
         self._cursor.valueChanged.connect(self._seek_playback)
         self._set_playback_enabled(False)
         self._event_list.currentRowChanged.connect(self._show_selected_event_details)
+        self._fit_trace.clicked.connect(self._fit_full_trace)
         self._quality_list.currentRowChanged.connect(self._show_selected_quality_details)
         self._discontinuity_list.currentRowChanged.connect(self._show_selected_discontinuity_details)
         self.setVisible(False)
@@ -506,6 +511,12 @@ class TransientResultViewWidget(QWidget):
                 f"{event.post_event_re_evaluation_failure_message or ''}"
             )
         self._event_details.setText(" | ".join(details))
+        self._render_selected_signal()
+
+    def _fit_full_trace(self) -> None:
+        """Clear event focus and restore the complete displayed time range."""
+        self._event_list.setCurrentRow(-1)
+        self._render_selected_signal()
 
     def _show_selected_discontinuity_details(self, row: int) -> None:
         model = self._model
@@ -619,8 +630,27 @@ class TransientResultViewWidget(QWidget):
             line.append(model.time_s[position], signal.values[position])
         chart.addSeries(line)
 
-        x_min = model.time_s[0]
-        x_max = model.time_s[-1]
+        trace_min = model.time_s[0]
+        trace_max = model.time_s[-1]
+        x_min = trace_min
+        x_max = trace_max
+        selected_event_row = self._event_list.currentRow()
+        if 0 <= selected_event_row < len(model.events) and trace_max > trace_min:
+            selected_event = model.events[selected_event_row]
+            focus_time = selected_event.marker_time
+            if trace_min <= focus_time <= trace_max:
+                # Focus is a view-only axis range. It uses the existing displayed
+                # time vector and never changes samples, source indices or events.
+                full_span = trace_max - trace_min
+                focus_span = min(full_span, max(full_span * 0.10, 1e-9))
+                half_span = focus_span / 2.0
+                x_min = max(trace_min, focus_time - half_span)
+                x_max = min(trace_max, focus_time + half_span)
+                if x_max - x_min < focus_span:
+                    if x_min == trace_min:
+                        x_max = min(trace_max, x_min + focus_span)
+                    elif x_max == trace_max:
+                        x_min = max(trace_min, x_max - focus_span)
         if x_min == x_max:
             x_min -= 0.5
             x_max += 0.5
@@ -661,10 +691,25 @@ class TransientResultViewWidget(QWidget):
         chart.setTitle(signal.label)
         chart.legend().hide()
         self._chart_view.setChart(chart)
+        focused = (
+            0 <= selected_event_row < len(model.events)
+            and trace_min <= model.events[selected_event_row].marker_time <= trace_max
+        )
         self._message.setText(
-            f"Displaying {len(signal.values)} of {model.source_sample_count} source samples "
-            f"using original indices {signal.source_indices[0]}–{signal.source_indices[-1]}."
-            if signal.source_indices else "No source samples are available for this signal."
+            (
+                f"Event focus: {model.events[selected_event_row].event_id} at "
+                f"{model.events[selected_event_row].marker_time:.9g} s. "
+                f"Showing {x_min:.9g}–{x_max:.9g} s; select Fit full trace to restore the full view. "
+            )
+            if focused else ""
+        )
+        self._message.setText(
+            self._message.text()
+            + (
+                f"Displaying {len(signal.values)} of {model.source_sample_count} source samples "
+                f"using original indices {signal.source_indices[0]}–{signal.source_indices[-1]}."
+                if signal.source_indices else "No source samples are available for this signal."
+            )
         )
 
 
