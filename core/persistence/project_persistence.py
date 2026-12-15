@@ -848,6 +848,8 @@ class ProjectPersistenceService:
 
     @classmethod
     def _serialize_study_case(cls, case: StudyCaseDefinition) -> dict[str, Any]:
+        from core.application.protection_study import ProtectionStudyConfiguration
+
         configuration = case.configuration.get("configuration")
         if isinstance(configuration, PowerFlowStudyConfiguration):
             typed = {
@@ -863,6 +865,11 @@ class ProjectPersistenceService:
                 "element_ids": list(configuration.element_ids),
                 "metadata": cls._json_safe_study_value(configuration.metadata),
                 "base_mva": configuration.base_mva,
+            }
+        elif isinstance(configuration, ProtectionStudyConfiguration):
+            typed = {
+                "kind": "protection",
+                **cls._serialize_protection_study_configuration(configuration),
             }
         elif isinstance(configuration, TransientStabilityStudyConfiguration):
             typed = {
@@ -943,6 +950,10 @@ class ProjectPersistenceService:
                     metadata=payload.get("metadata", {}),
                     base_mva=payload.get("base_mva"),
                 )
+            elif kind == "protection":
+                typed = cls._deserialize_protection_study_configuration(payload)
+                if study_type != "protection":
+                    raise ProjectPersistenceError("Protection Study configuration kind does not match its Study Case type.")
             elif kind == "transient_stability":
                 initial_power_flow = payload.get("power_flow_configuration")
                 if initial_power_flow is not None and not isinstance(initial_power_flow, Mapping):
@@ -1006,6 +1017,48 @@ class ProjectPersistenceService:
             referenced.update(power_flow_configuration.voltage_bases_kv)
         if isinstance(typed, ShortCircuitStudyConfiguration):
             referenced.add(typed.fault_bus_id)
+        from core.application.protection_study import ProtectionStudyConfiguration
+        if isinstance(typed, ProtectionStudyConfiguration):
+            protection_data = typed.protection_configuration
+            if str(protection_data.get("project_id", "")).strip() != project_id:
+                raise ProjectPersistenceError(
+                    "Protection Study configuration snapshot belongs to a different project."
+                )
+            for scenario in typed.fault_scenarios:
+                referenced.add(scenario.configuration.fault_bus_id)
+            configured_functions = {
+                str(item.get("element_id", "")).strip()
+                for item in protection_data.get("elements", ())
+                if isinstance(item, Mapping)
+            }
+            configured_bindings = {
+                str(item.get("binding_id", "")).strip(): item
+                for item in protection_data.get("measurement_bindings", ())
+                if isinstance(item, Mapping)
+            }
+            for pair in typed.coordination_pairs:
+                if pair.downstream_element_id not in configured_functions or pair.upstream_element_id not in configured_functions:
+                    raise ProjectPersistenceError(
+                        "Persisted Protection coordination pair references an unknown function."
+                    )
+                downstream = configured_bindings.get(pair.downstream_binding_id)
+                upstream = configured_bindings.get(pair.upstream_binding_id)
+                if (
+                    not isinstance(downstream, Mapping)
+                    or str(downstream.get("protection_element_id", "")).strip() != pair.downstream_element_id
+                    or str(downstream.get("measurement_type", "")).strip().lower() != "current"
+                ):
+                    raise ProjectPersistenceError(
+                        "Persisted downstream Protection CT binding does not match its configured function."
+                    )
+                if (
+                    not isinstance(upstream, Mapping)
+                    or str(upstream.get("protection_element_id", "")).strip() != pair.upstream_element_id
+                    or str(upstream.get("measurement_type", "")).strip().lower() != "current"
+                ):
+                    raise ProjectPersistenceError(
+                        "Persisted upstream Protection CT binding does not match its configured function."
+                    )
         unknown = sorted(item for item in referenced if item not in bus_ids)
         if unknown:
             raise ProjectPersistenceError(
