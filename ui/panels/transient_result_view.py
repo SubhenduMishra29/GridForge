@@ -75,6 +75,8 @@ class TransientResultViewWidget(QWidget):
         self._event_list = QListWidget(self)
         self._fit_trace = QPushButton("Fit full trace", self)
         self._event_details = QLabel("Select an event to inspect its complete transition evidence.", self)
+        self._event_boundary_button = QPushButton("Show matching boundary", self)
+        self._event_boundary_button.setEnabled(False)
         self._quality_list = QListWidget(self)
         self._discontinuity_list = QListWidget(self)
         self._discontinuity_details = QLabel("Select an event boundary to inspect its pre/post electrical states.", self)
@@ -107,6 +109,7 @@ class TransientResultViewWidget(QWidget):
         layout.addLayout(event_header)
         layout.addWidget(self._event_list)
         layout.addWidget(self._event_details)
+        layout.addWidget(self._event_boundary_button)
         layout.addWidget(QLabel("Algebraic solver quality (recorded samples)", self))
         layout.addWidget(self._quality_list)
         layout.addWidget(self._quality_details)
@@ -125,6 +128,7 @@ class TransientResultViewWidget(QWidget):
         self._cursor.valueChanged.connect(self._seek_playback)
         self._set_playback_enabled(False)
         self._event_list.currentRowChanged.connect(self._show_selected_event_details)
+        self._event_boundary_button.clicked.connect(self._open_matching_event_boundary)
         self._fit_trace.clicked.connect(self._fit_full_trace)
         self._quality_list.currentRowChanged.connect(self._show_selected_quality_details)
         self._discontinuity_list.currentRowChanged.connect(self._show_selected_discontinuity_details)
@@ -414,6 +418,8 @@ class TransientResultViewWidget(QWidget):
         )
 
         self._event_list.clear()
+        self._event_boundary_button.setEnabled(False)
+        self._event_boundary_button.setText("Show matching boundary")
         for index, event in enumerate(model.events, start=1):
             dispatch_label = (
                 f"dispatched {event.dispatch_time:.9g} s"
@@ -549,10 +555,32 @@ class TransientResultViewWidget(QWidget):
             f"{model.sample_count}  |  seeked from {source} at {float(time_s):.6g} s"
         )
 
+    def _open_matching_event_boundary(self) -> None:
+        """Navigate from the selected event to its persisted discontinuity evidence."""
+        model = self._model
+        event_row = self._event_list.currentRow()
+        if model is None or not 0 <= event_row < len(model.events):
+            return
+        event = model.events[event_row]
+        matches = [
+            index for index, boundary in enumerate(model.discontinuities)
+            if event.event_id in boundary.event_ids
+        ]
+        if not matches:
+            return
+        current = self._discontinuity_list.currentRow()
+        try:
+            next_position = (matches.index(current) + 1) % len(matches)
+        except ValueError:
+            next_position = 0
+        self._discontinuity_list.setCurrentRow(matches[next_position])
+
     def _show_selected_event_details(self, row: int) -> None:
         model = self._model
         if model is None or row < 0 or row >= len(model.events):
             self._event_details.setText("Select an event to inspect its transition evidence.")
+            self._event_boundary_button.setEnabled(False)
+            self._event_boundary_button.setText("Show matching boundary")
             if model is not None:
                 self._render_selected_signal()
             return
@@ -579,6 +607,23 @@ class TransientResultViewWidget(QWidget):
                 f"{event.post_event_re_evaluation_failure_type}: "
                 f"{event.post_event_re_evaluation_failure_message or ''}"
             )
+        matching_boundaries = [
+            boundary for boundary in model.discontinuities
+            if event.event_id in boundary.event_ids
+        ]
+        if matching_boundaries:
+            details.append(
+                f"Recorded boundary evidence: {len(matching_boundaries)} matching boundary record(s); "
+                f"statuses: {', '.join(dict.fromkeys(item.post_status for item in matching_boundaries))}"
+            )
+            self._event_boundary_button.setEnabled(True)
+            self._event_boundary_button.setText(
+                f"Show matching boundary ({len(matching_boundaries)})"
+            )
+        else:
+            details.append("Recorded boundary evidence: unavailable for this event.")
+            self._event_boundary_button.setEnabled(False)
+            self._event_boundary_button.setText("No matching boundary recorded")
         self._event_details.setText(" | ".join(details))
         self._render_selected_signal()
         self._seek_playback_time(event.marker_time, source=f"event {event.event_id}")
