@@ -19567,3 +19567,28 @@ Verification:
 - No tests, imports, CI, application startup, Qt runtime or GUI checks run,
   per current instruction.
 ======================================================================
+
+======================================================================
+GridForge V2 — Interactive Contingency Case Results Table
+Date: 2026-12-15
+Target: SubhenduMishra29/GridForge PR #1696
+Working branch: ui-rebuild/engineering-workbench-foundation
+
+- Added a read-only contingency case table to the existing Study Results panel.
+- Each row presents canonical case identity, outage equipment identities,
+  outcome, convergence, violation count and highest reported severity.
+- Added outcome filters for failed/non-converged cases, cases with violations
+  and cases without violations, plus case/outage identity text filtering.
+- Enabled column sorting and bounded the view to the cases already published
+  by the Application ContingencyResult; no UI-side engineering recalculation,
+  duplicate result store or solver path was introduced.
+- StudyProjection activates the table only for the selected live contingency
+  StudyResult. Existing result summary, source revision/freshness and overlay
+  eligibility remain owned by the existing projection path.
+- Archived results remain in their separate historical inspection flow.
+
+Verification boundary:
+- Source updates and fetch-back verification only.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI
+  acceptance checks were run, per current instruction.
+======================================================================
