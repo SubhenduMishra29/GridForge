@@ -20779,3 +20779,28 @@ Verification:
 - No tests, imports, application startup, Qt runtime, GUI acceptance or
   CI/workflows were run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Gate exported comparison deltas on compatibility
+Date: 2026-12-15
+Branch: studies/results-workbench-completion
+PR: #1767
+
+Correction:
+- StudyReadService.export_study_comparison() previously serialized numeric,
+  transient signal, event-match and discontinuity deltas without applying
+  the compatibility/status rules enforced by the Reports Comparison view.
+- The export payload now includes numeric deltas only for compatible
+  COMPARABLE results, and transient signal/event/discontinuity deltas only
+  for compatible TRANSIENT_COMPARABLE results.
+- Source execution records and compatibility diagnostics remain present;
+  only analytically invalid delta projections are suppressed. Application
+  remains the single authority for comparison compatibility and values.
+
+Verification:
+- Source and Modification Register fetched back after update and checked for
+  the status gates and all four guarded delta collections.
+- No tests, imports, application startup, Qt runtime, GUI acceptance or
+  CI/workflows were run, per current instruction.
+======================================================================
