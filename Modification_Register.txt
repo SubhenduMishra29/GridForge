@@ -20914,3 +20914,31 @@ Verification:
 - No tests, imports, application startup, Qt runtime, GUI acceptance or
   CI/workflows were run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Archive integrity diagnostics retain record identity
+Date: 2026-12-15
+Branch: studies/results-workbench-completion
+PR: #1767
+
+Correction:
+- StudyResultArchive._read() already validates the archive checksum, the
+  filename against the archived Study Case and execution UUIDs, and the
+  activation-generation directory against the archived source provenance.
+- Integrity verification previously reported a corrupt record's filename
+  and validation error, but did not explicitly expose its archive execution
+  UUID when the envelope could no longer be decoded.
+- Verification now recovers the UUID from the established
+  <study_id>.<record_id>.json filename and includes it in the per-record
+  diagnostic. If the filename itself is malformed, the diagnostic states
+  that the archive UUID cannot be recovered from that filename.
+- The existing invalid_records tuple contract, archive schema, checksum
+  envelope and read-only verification behavior remain unchanged.
+
+Verification:
+- Source and Modification Register fetched back after update and checked
+  for UUID recovery and both valid/malformed filename diagnostic paths.
+- No tests, imports, application startup, Qt runtime, GUI acceptance or
+  CI/workflows were run, per current instruction.
+======================================================================
