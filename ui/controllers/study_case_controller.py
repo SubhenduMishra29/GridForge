@@ -246,10 +246,26 @@ class StudyCaseController:
                     raise TypeError("Application must expose read_network() to validate contingency candidates.")
                 network_snapshot = read_network()
                 network_elements = tuple(getattr(network_snapshot, "elements", ()))
+                # The solver filters Core registry elements by their canonical
+                # ElectricalObject.element_type (TYPE), not the plural read-model
+                # collection name (for example "line", not "lines"). The
+                # Application read model publishes that exact identity as
+                # canonical_equipment_type.
+                def canonical_candidate_type(item: object) -> str:
+                    attributes = getattr(item, "attributes", {})
+                    if not isinstance(attributes, dict):
+                        attributes = dict(attributes or {})
+                    value = str(attributes.get("canonical_equipment_type", "")).strip().lower()
+                    if not value:
+                        raise ValueError(
+                            "Contingency candidate validation requires the canonical_equipment_type "
+                            "published by Application read_network()."
+                        )
+                    return value
+
                 available_types = {
-                    str(getattr(item, "element_type", "")).strip().lower()
+                    canonical_candidate_type(item)
                     for item in network_elements
-                    if str(getattr(item, "element_type", "")).strip()
                 }
                 element_types = tuple(
                     item.strip().lower()
@@ -266,7 +282,7 @@ class StudyCaseController:
                     if bool(getattr(item, "attributes", {}).get("in_service", True))
                     and (
                         not element_types
-                        or str(getattr(item, "element_type", "")).strip().lower() in element_types
+                        or canonical_candidate_type(item) in element_types
                     )
                 )
                 available_ids = {
