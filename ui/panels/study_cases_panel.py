@@ -761,12 +761,12 @@ class StudyCasesPanelWidget(QWidget):
                 item = self._archive_list.item(self._archive_list.count() - 1)
                 item.setData(32, getattr(row, "record_id", None))
                 tooltip = [
-                    f"Archive record: {getattr(row, 'record_id', 'unknown')}",
+                    f"Archive record ID (unique archived execution): {getattr(row, 'record_id', 'unknown')}",
                     f"Saved at (UTC): {getattr(row, 'saved_at', 'unknown')}",
-                    f"Study Case: {getattr(row, 'study_id', 'unknown')}",
-                    f"Project: {getattr(row, 'project_id', 'unknown')}",
-                    f"Activation generation: {getattr(row, 'activation_generation', 'unknown')}",
-                    f"Source revision: {getattr(row, 'source_revision', 'unknown')}",
+                    f"Original Study Case ID: {getattr(row, 'study_id', 'unknown')}",
+                    f"Original Project ID: {getattr(row, 'project_id', 'unknown')}",
+                    f"Original activation generation: {getattr(row, 'activation_generation', 'unknown')}",
+                    f"Original source revision: {getattr(row, 'source_revision', 'unknown')}",
                     f"Study type/status: {getattr(row, 'study_type', 'unknown')} / {getattr(row, 'status', 'unknown')}",
                 ]
                 message = str(getattr(row, "message", "") or "").strip()
