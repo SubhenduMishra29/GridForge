@@ -240,23 +240,28 @@ class StudyCaseController:
                 elements = tuple(item.strip() for item in str(contingency_elements_text).split(",") if item.strip())
                 if len(elements) != len(set(elements)):
                     raise ValueError("Duplicate contingency element IDs are not permitted.")
-                if elements:
-                    read_network = getattr(self._application, "read_network", None)
-                    if not callable(read_network):
-                        raise TypeError("Application must expose read_network() to validate contingency element identities.")
-                    network_snapshot = read_network()
-                    available_ids = {
-                        str(getattr(item, "object_id", "")).strip()
-                        for item in getattr(network_snapshot, "elements", ())
-                        if str(getattr(item, "object_id", "")).strip()
-                        and bool(getattr(item, "attributes", {}).get("in_service", True))
-                    }
-                    unknown = tuple(item for item in elements if item not in available_ids)
-                    if unknown:
-                        raise ValueError(
-                            "Contingency outage element IDs must identify in-service equipment in the active project: "
-                            + ", ".join(unknown)
-                        )
+                read_network = getattr(self._application, "read_network", None)
+                if not callable(read_network):
+                    raise TypeError("Application must expose read_network() to validate contingency candidates.")
+                network_snapshot = read_network()
+                available_ids = {
+                    str(getattr(item, "object_id", "")).strip()
+                    for item in getattr(network_snapshot, "elements", ())
+                    if str(getattr(item, "object_id", "")).strip()
+                    and bool(getattr(item, "attributes", {}).get("in_service", True))
+                }
+                unknown = tuple(item for item in elements if item not in available_ids)
+                if unknown:
+                    raise ValueError(
+                        "Contingency outage element IDs must identify in-service equipment in the active project: "
+                        + ", ".join(unknown)
+                    )
+                candidate_count = len(elements) if elements else len(available_ids)
+                if candidate_count < int(contingency_type[2:]):
+                    raise ValueError(
+                        f"{contingency_type} requires at least {contingency_type[2:]} eligible in-service outage candidates; "
+                        f"only {candidate_count} are available."
+                    )
                 try:
                     voltage_min = float(str(voltage_min_text).strip())
                     voltage_max = float(str(voltage_max_text).strip())
