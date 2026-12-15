@@ -332,7 +332,7 @@ def _power_flow_result_lines(value: Any) -> tuple[str, ...]:
     base_mva = getattr(value, "base_mva", None)
     branches = tuple(getattr(value, "branches", ()) or ())
     transformers = tuple(getattr(value, "transformers", ()) or ())
-    if branches or transformers:
+    if base_mva is not None:
         lines.append(f"Published engineering flow base: {base_mva} MVA")
         lines.append(f"Line/cable branch-flow records: {len(branches)}")
         lines.append("Branch | Service state | From → To | Pfrom/Qfrom (MW/Mvar) | Pto/Qto (MW/Mvar) | Ifrom/Ito magnitude (kA) | Ploss (MW)")
