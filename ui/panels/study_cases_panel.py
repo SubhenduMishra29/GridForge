@@ -364,7 +364,15 @@ class StudyCasesPanelWidget(QWidget):
     def set_result_selection_handler(self, handler: Callable[[UUID | None], object] | None) -> None:
         self._result_selection_handler = handler
         if handler is not None:
-            handler(self.selected_case_id())
+            self._apply_selected_result(handler(self.selected_case_id()))
+
+    def _apply_selected_result(self, selected_result: object) -> None:
+        """Render an Application StudyResultReadModel when returned by the host."""
+        if selected_result is None:
+            return
+        value = getattr(selected_result, "value", selected_result)
+        if getattr(selected_result, "study_type", None) == "protection" or hasattr(value, "fault_scenarios"):
+            self.set_protection_study_result(value)
 
     def set_archive_search_handler(
         self, handler: Callable[[str], object] | None
@@ -631,7 +639,7 @@ class StudyCasesPanelWidget(QWidget):
     def _on_case_selected(self, _index: int) -> None:
         self._update_draft_run_enabled()
         if self._result_selection_handler is not None:
-            self._result_selection_handler(self.selected_case_id())
+            self._apply_selected_result(self._result_selection_handler(self.selected_case_id()))
 
     def _update_draft_run_enabled(self) -> None:
         row = self.selected_case()
