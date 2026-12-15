@@ -335,7 +335,7 @@ def _power_flow_result_lines(value: Any) -> tuple[str, ...]:
     if branches or transformers:
         lines.append(f"Published engineering flow base: {base_mva} MVA")
         lines.append(f"Line/cable branch-flow records: {len(branches)}")
-        lines.append("Branch | From → To | Pfrom/Qfrom (MW/Mvar) | Pto/Qto (MW/Mvar) | Ifrom/Ito (kA) | Ploss (MW)")
+        lines.append("Branch | From → To | Pfrom/Qfrom (MW/Mvar) | Pto/Qto (MW/Mvar) | Ifrom/Ito magnitude (kA) | Ploss (MW)")
         for branch in branches[:100]:
             lines.append(
                 f"{getattr(branch, 'branch_id', 'unknown')} | "
@@ -348,7 +348,7 @@ def _power_flow_result_lines(value: Any) -> tuple[str, ...]:
         if len(branches) > 100:
             lines.append(f"{len(branches) - 100} additional branch-flow rows omitted")
         lines.append(f"Transformer-flow records: {len(transformers)}")
-        lines.append("Transformer | From → To | Pfrom/Qfrom (MW/Mvar) | Pto/Qto (MW/Mvar) | Ifrom/Ito (kA) | Sfrom/Sto (MVA) | Loading")
+        lines.append("Transformer | From → To | Pfrom/Qfrom (MW/Mvar) | Pto/Qto (MW/Mvar) | Ifrom/Ito magnitude (kA) | Sfrom/Sto (MVA) | Loading")
         for transformer in transformers[:100]:
             loading = getattr(transformer, "loading_percent", None)
             loading_text = f"{loading}%" if loading is not None else "unavailable (no published rating-based loading)"
