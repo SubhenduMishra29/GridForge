@@ -22,6 +22,9 @@ class ControlToolbar(QWidget):
         on_toggle_rung: Callable[[], None],
         on_move_rung_up: Callable[[], None],
         on_cancel_tool: Callable[[], None],
+        on_remove_component: Callable[[], None] | None = None,
+        on_remove_connection: Callable[[], None] | None = None,
+        on_move_rung_down: Callable[[], None] | None = None,
         on_undo_project: Callable[[], None] | None = None,
         on_redo_project: Callable[[], None] | None = None,
         on_execute_cycle: Callable[[], None] | None = None,
@@ -47,6 +50,21 @@ class ControlToolbar(QWidget):
             )),
             ("Tool", (("Cancel", on_cancel_tool, "Cancel only transient Control tool state."),)),
         ]
+        if on_move_rung_down is not None:
+            groups[0] = (groups[0][0], groups[0][1] + (
+                ("Move Down", on_move_rung_down, "Move the selected rung downward."),
+            ))
+        equipment_actions = []
+        if on_remove_component is not None:
+            equipment_actions.append(
+                ("Remove Component", on_remove_component, "Remove the selected Ladder component.")
+            )
+        if on_remove_connection is not None:
+            equipment_actions.append(
+                ("Remove Connection", on_remove_connection, "Disconnect the selected Control signal connection.")
+            )
+        if equipment_actions:
+            groups.insert(1, ("Selection", tuple(equipment_actions)))
         if on_execute_cycle is not None:
             groups.append(("Study", (("Execute Cycle", on_execute_cycle, "Execute one Control cycle using the configured simulation clock."),)))
 
