@@ -628,6 +628,7 @@ class ReportsWorkspaceView(QWidget):
         self._short_circuit_contributions.setRowCount(0)
         self._short_circuit_inspector.setRowCount(0)
         if row < 0 or row >= self._results_list.count():
+            self._transient_result_view.clear_result()
             self._result_details.addItem("No published Study Result is available.")
             if callable(self._case_selection_handler):
                 self._case_selection_handler(None)
@@ -665,6 +666,17 @@ class ReportsWorkspaceView(QWidget):
                 panel.set_structured_result_details(
                     title, self._study_result_detail_lines(result)
                 )
+        if study_type == "transient_stability":
+            model = (
+                self._transient_result_provider()
+                if callable(self._transient_result_provider) else None
+            )
+            if model is not None:
+                self._transient_result_view.set_result(model)
+            else:
+                self._transient_result_view.clear_result()
+        else:
+            self._transient_result_view.clear_result()
         if study_type == "power_flow":
             buses = tuple(getattr(value, "buses", ()) or ())
             self._bus_results.setRowCount(len(buses))
@@ -1264,6 +1276,7 @@ class ReportsWorkspaceView(QWidget):
         if len(selected) != 1:
             if callable(self._archive_selection_handler):
                 self._archive_selection_handler(None)
+            self._transient_result_view.clear_result()
             if self._tabs.currentIndex() == 2 and self._study_cases_panel is not None:
                 self._study_cases_panel.set_result_details(
                     "Archived Study Results",
@@ -1293,10 +1306,12 @@ class ReportsWorkspaceView(QWidget):
         if panel is not None:
             study_type = str(getattr(record, "study_type", "")).strip().lower()
             if study_type == "contingency":
+                self._transient_result_view.clear_result()
                 panel.set_contingency_result(
                     getattr(record, "value", None), provenance=record, historical=True
                 )
             elif study_type == "protection":
+                self._transient_result_view.clear_result()
                 panel.set_protection_study_result(record, historical=True)
             elif study_type == "transient_stability":
                 model = (
@@ -1307,12 +1322,14 @@ class ReportsWorkspaceView(QWidget):
                 if model is not None:
                     self._transient_result_view.set_result(model)
                 else:
+                    self._transient_result_view.clear_result()
                     lines = self._study_result_detail_lines(record)
                     panel.set_result_details(
                         "Archived Transient Stability Result",
                         ("The Application archived transient presentation read model is unavailable.", *lines),
                     )
             else:
+                self._transient_result_view.clear_result()
                 title = f"Archived {study_type.replace('_', ' ').title()} Result"
                 panel.set_structured_result_details(
                     title, self._study_result_detail_lines(record)
