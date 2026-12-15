@@ -20882,3 +20882,35 @@ Verification:
 - No tests, imports, application startup, Qt runtime, GUI acceptance or
   CI/workflows were run, per current instruction.
 ======================================================================
+
+======================================================================
+GridForge V2 — Archive execution provenance discovery and deselection
+Date: 2026-12-15
+Branch: studies/results-workbench-completion
+PR: #1767
+
+Corrections:
+- Archived Study Result search now includes the immutable archive record ID,
+  original Study Case ID, project ID, activation generation, source
+  ProjectRevision, and SLD draft document/snapshot/revision provenance.
+  This keeps historical executions discoverable by their original source
+  identity after the active project has advanced.
+- Archive list tooltips now distinguish the unique archived execution record
+  ID from the original Study Case ID and explicitly label project,
+  activation-generation and source-revision fields as original provenance.
+- Clearing archive selection now clears the export binding and replaces the
+  previous archive result projection with an explicit empty-selection state.
+  It no longer leaves a stale historical result visible after deselection.
+
+Provenance boundary:
+- The archive record UUID identifies one immutable archived execution.
+- The Study Case UUID identifies the reusable Study Case definition.
+- Project ID, activation generation and source ProjectRevision are read from
+  the archived StudyResult payload, never recomputed from current project state.
+- Existing archive schema and checksum envelope are unchanged.
+
+Verification:
+- Source and Modification Register fetched back and checked for all changes.
+- No tests, imports, application startup, Qt runtime, GUI acceptance or
+  CI/workflows were run, per current instruction.
+======================================================================
