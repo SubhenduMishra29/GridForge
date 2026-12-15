@@ -196,6 +196,17 @@ class StudyCaseController:
         protection_timestep_text: str = "",
         protection_fault_scenarios: Iterable[ProtectionFaultScenario] = (),
         protection_coordination_pairs: Iterable[ProtectionCoordinationPairConfiguration] = (),
+        protection_scenario_id_text: str = "",
+        protection_fault_bus_id: str = "",
+        protection_fault_type: str = "3PH",
+        protection_fault_resistance_text: str = "0",
+        protection_fault_reactance_text: str = "0",
+        protection_downstream_element_id: str = "",
+        protection_downstream_binding_id: str = "",
+        protection_upstream_element_id: str = "",
+        protection_upstream_binding_id: str = "",
+        protection_breaker_clearing_time_text: str = "",
+        protection_required_cti_text: str = "",
     ) -> object | None:
         """Validate typed configuration and register it through Application."""
         try:
@@ -269,6 +280,8 @@ class StudyCaseController:
                 configuration = build_configuration(
                     evaluation_time=evaluation_time,
                     timestep=timestep,
+                    fault_scenarios=tuple(fault_scenarios),
+                    coordination_pairs=tuple(coordination_pairs),
                 )
                 if not isinstance(configuration, ProtectionStudyConfiguration):
                     raise TypeError(
@@ -276,6 +289,55 @@ class StudyCaseController:
                     )
                 fault_scenarios = tuple(protection_fault_scenarios)
                 coordination_pairs = tuple(protection_coordination_pairs)
+                scenario_id = str(protection_scenario_id_text).strip()
+                pair_values = (
+                    protection_downstream_element_id, protection_downstream_binding_id,
+                    protection_upstream_element_id, protection_upstream_binding_id,
+                    protection_breaker_clearing_time_text, protection_required_cti_text,
+                )
+                if scenario_id:
+                    scenario_bus = str(protection_fault_bus_id).strip()
+                    if scenario_bus not in bus_set:
+                        raise ValueError("Select a valid Bus for the Protection fault scenario.")
+                    try:
+                        fault_r = float(str(protection_fault_resistance_text).strip())
+                        fault_x = float(str(protection_fault_reactance_text).strip())
+                    except (TypeError, ValueError) as exc:
+                        raise ValueError("Protection fault resistance and reactance must be numeric.") from exc
+                    if not math.isfinite(fault_r) or not math.isfinite(fault_x):
+                        raise ValueError("Protection fault resistance and reactance must be finite.")
+                    if fault_r < 0.0:
+                        raise ValueError("Protection fault resistance must be non-negative.")
+                    scenario_base_mva = self._positive_finite(base_mva_text, "Protection scenario system base MVA")
+                    scenario_configuration = ShortCircuitStudyConfiguration(
+                        fault_type=FaultType.from_value(protection_fault_type),
+                        fault_bus_id=scenario_bus,
+                        fault_impedance=complex(fault_r, fault_x),
+                        base_mva=scenario_base_mva,
+                    )
+                    if fault_scenarios:
+                        raise ValueError("Supply scenario rows through the typed scenario collection or the panel's single-scenario editor, not both.")
+                    fault_scenarios = (ProtectionFaultScenario(
+                        scenario_id=scenario_id,
+                        configuration=scenario_configuration,
+                    ),)
+                elif any(str(value).strip() for value in pair_values):
+                    raise ValueError("A Protection fault scenario ID is required before configuring a coordination pair.")
+                if any(str(value).strip() for value in pair_values):
+                    if not all(str(value).strip() for value in pair_values):
+                        raise ValueError("Coordination requires both function IDs, both measurement binding IDs, breaker clearing time and required CTI.")
+                    coordination_pairs = coordination_pairs + (ProtectionCoordinationPairConfiguration(
+                        downstream_element_id=str(protection_downstream_element_id).strip(),
+                        upstream_element_id=str(protection_upstream_element_id).strip(),
+                        downstream_binding_id=str(protection_downstream_binding_id).strip(),
+                        upstream_binding_id=str(protection_upstream_binding_id).strip(),
+                        downstream_breaker_clearing_time_s=self._nonnegative_finite(
+                            protection_breaker_clearing_time_text, "Downstream breaker clearing time"
+                        ),
+                        required_cti_s=self._nonnegative_finite(
+                            protection_required_cti_text, "Required CTI"
+                        ),
+                    ),)
                 if any(not isinstance(item, ProtectionFaultScenario) for item in fault_scenarios):
                     raise TypeError("Protection fault scenarios must use ProtectionFaultScenario contracts.")
                 if any(not isinstance(item, ProtectionCoordinationPairConfiguration) for item in coordination_pairs):
