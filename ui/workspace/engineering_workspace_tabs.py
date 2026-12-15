@@ -127,6 +127,9 @@ class ReportsWorkspaceView(QWidget):
         self._result_freshness_filter.currentIndexChanged.connect(self._apply_result_filters)
         self._results_list.currentRowChanged.connect(self._show_selected_result)
         self._export_handler: Any | None = None
+        self._study_cases_panel: Any | None = None
+        self._case_selection_handler: Any | None = None
+        self._archive_selection_handler: Any | None = None
         self._export_result_button = QPushButton("Export Selected Result", self)
         self._export_result_button.clicked.connect(self._request_export)
         self._export_result_button.setEnabled(False)
@@ -277,10 +280,20 @@ class ReportsWorkspaceView(QWidget):
         archive_layout.addWidget(self._compare_archives)
         archive_layout.addWidget(self._export_archive_button)
 
+        self._specialized_results_page = QWidget(self)
+        self._specialized_results_layout = QVBoxLayout(self._specialized_results_page)
+        self._specialized_results_placeholder = QLabel(
+            "Detailed Power Flow, Short-Circuit, Contingency and Protection result projections.",
+            self._specialized_results_page,
+        )
+        self._specialized_results_layout.addWidget(self._specialized_results_placeholder)
+        self._specialized_results_widget: QWidget | None = None
+
         self._tabs = QTabWidget(self)
         self._tabs.addTab(results_page, "Study Results")
         self._tabs.addTab(transient_page, "Transient Runs")
         self._tabs.addTab(archive_page, "Execution Archive")
+        self._tabs.addTab(self._specialized_results_page, "Detailed Results")
         layout = QVBoxLayout(self)
         layout.addWidget(self._tabs)
         self.refresh()
@@ -403,6 +416,45 @@ class ReportsWorkspaceView(QWidget):
         self._update_archive_compare_enabled()
         self._update_transient_export_enabled()
 
+
+    def bind_study_cases_panel(self, panel: Any) -> None:
+        """Bind the existing StudyProjection presentation widgets and case selection."""
+        required = (
+            "specialized_results_widget", "select_case", "select_archived_record",
+            "set_contingency_result", "set_protection_study_result",
+            "set_structured_result_details", "set_result_details",
+        )
+        if panel is None or any(
+            not callable(getattr(panel, name, None)) for name in required
+        ):
+            raise TypeError("Study Cases panel does not expose the required result projections.")
+        widget = panel.specialized_results_widget()
+        if not isinstance(widget, QWidget):
+            raise TypeError("Study Cases specialized result surface must be a QWidget.")
+        self._study_cases_panel = panel
+        self._case_selection_handler = panel.select_case
+        self._archive_selection_handler = panel.select_archived_record
+        if self._specialized_results_widget is not None:
+            self._specialized_results_layout.removeWidget(self._specialized_results_widget)
+        else:
+            self._specialized_results_layout.removeWidget(self._specialized_results_placeholder)
+            self._specialized_results_placeholder.hide()
+        widget.setParent(self._specialized_results_page)
+        self._specialized_results_layout.addWidget(widget)
+        self._specialized_results_widget = widget
+
+    def select_result_by_study_id(self, study_id: object | None) -> None:
+        """Synchronize Explorer selection to the canonical live Results list."""
+        target = None if study_id is None else str(study_id)
+        selected_row = next(
+            (
+                index for index in range(self._results_list.count())
+                if str(self._results_list.item(index).data(Qt.ItemDataRole.UserRole)) == target
+            ),
+            -1,
+        )
+        if self._results_list.currentRow() != selected_row:
+            self._results_list.setCurrentRow(selected_row)
 
     def set_export_handler(self, handler: Any | None) -> None:
         """Bind the host's export workflow; Reports never serializes results itself."""
@@ -667,6 +719,19 @@ class ReportsWorkspaceView(QWidget):
 
         study_type = str(result.study_type).strip().lower()
         value = getattr(result, "value", None)
+        if callable(self._case_selection_handler):
+            self._case_selection_handler(study_id)
+        panel = self._study_cases_panel
+        if panel is not None:
+            if study_type == "contingency":
+                panel.set_contingency_result(value, provenance=result, historical=False)
+            elif study_type == "protection":
+                panel.set_protection_study_result(result, historical=False)
+            elif study_type not in {"transient_stability"}:
+                title = f"{study_type.replace('_', ' ').title()} Result"
+                panel.set_structured_result_details(
+                    title, self._study_result_detail_lines(result)
+                )
         if study_type == "contingency":
             self._render_contingency_result(value)
         elif study_type == "protection":
@@ -1109,8 +1174,15 @@ class ReportsWorkspaceView(QWidget):
         return True
 
     def inspect_selected_result(self) -> bool:
-        """Focus the selected Application-published result and refresh its detail projection."""
-        self._tabs.setCurrentIndex(0)
+        """Focus the selected Application-published result and its specialized presentation."""
+        result = self.selected_result()
+        study_type = str(getattr(result, "study_type", "")).strip().lower()
+        if study_type in {"contingency", "protection"}:
+            self._tabs.setCurrentIndex(3)
+        elif study_type == "transient_stability":
+            self._tabs.setCurrentIndex(1)
+        else:
+            self._tabs.setCurrentIndex(0)
         row = self._results_list.currentRow()
         if row < 0:
             row = next(
@@ -1180,14 +1252,40 @@ class ReportsWorkspaceView(QWidget):
         self._archive_details.clear()
         selected = self._selected_archive_ids()
         if len(selected) != 1:
+            if callable(self._archive_selection_handler):
+                self._archive_selection_handler(None)
             self._archive_details.addItem(
                 "Select one archived execution to inspect its provenance; select two to compare."
             )
             return
         record = self._archive_records_by_id.get(selected[0])
         if record is None:
+            if callable(self._archive_selection_handler):
+                self._archive_selection_handler(None)
             self._archive_details.addItem("The selected archived execution is no longer available.")
             return
+        if callable(self._archive_selection_handler):
+            self._archive_selection_handler(getattr(record, "record_id", selected[0]))
+        panel = self._study_cases_panel
+        if panel is not None:
+            study_type = str(getattr(record, "study_type", "")).strip().lower()
+            if study_type == "contingency":
+                panel.set_contingency_result(
+                    getattr(record, "value", None), provenance=record, historical=True
+                )
+            elif study_type == "protection":
+                panel.set_protection_study_result(record, historical=True)
+            elif study_type == "transient_stability":
+                lines = self._study_result_detail_lines(record)
+                panel.set_result_details(
+                    "Archived Transient Stability Result",
+                    ("Archived transient time-series presentation is not exposed by the current Application read model.", *lines),
+                )
+            else:
+                title = f"Archived {study_type.replace('_', ' ').title()} Result"
+                panel.set_structured_result_details(
+                    title, self._study_result_detail_lines(record)
+                )
         for line in (
             f"Archive record: {getattr(record, 'record_id', 'unknown')}",
             f"Saved at (UTC): {getattr(record, 'saved_at', 'unknown')}",
