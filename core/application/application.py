@@ -1023,7 +1023,7 @@ class Application:
             }))
             return case
     
-        def study_case(self, study_id: UUID) -> StudyCaseDefinition:
+    def study_case(self, study_id: UUID) -> StudyCaseDefinition:
         """Resolve one structured Study Case without exposing Core state to UI."""
         if not isinstance(study_id, UUID):
             try:
