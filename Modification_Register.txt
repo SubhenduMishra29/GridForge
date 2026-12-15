@@ -20292,3 +20292,19 @@ Branch: reconcile/solver-provenance-service-exports-1696
 Verification boundary: source update and GitHub fetch-back only. No tests,
 imports, CI/workflows, application startup, runtime or GUI checks were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Project-scoped Control runtime reset
+Date: 2026-12-15
+Target: SubhenduMishra29/GridForge PR #1696
+Branch: contribute/control-runtime-reset-1696-20261215
+
+- Made LogicEngine reset transactional: prepare all candidate component states before replacing live states/signals.
+- Reset now clears the prior evaluation-time boundary so a new simulation epoch may restart at time zero.
+- Exposed reset through ControlEngine without exposing Core/LogicEngine mutation to UI callers.
+- Added Application.reset_control_runtime under the shared execution lock with active-project, configuration identity, LogicEngine identity and activation-generation guards.
+- Publishes a project-scoped ControlStateChanged reset event after successful reset.
+
+Verification boundary: source update and GitHub fetch-back only. No tests, imports, CI, runtime or GUI checks were run.
+======================================================================
