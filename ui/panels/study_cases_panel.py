@@ -1669,6 +1669,17 @@ class StudyCasesPanelWidget(QWidget):
                     f"operating time={_result_field(decision, 'operating_time', None)!s} s"
                 )
                 metadata = _result_field(decision, "metadata", {})
+                if isinstance(metadata, Mapping) or hasattr(metadata, "items"):
+                    for metadata_key, metadata_value in metadata.items():
+                        key = str(metadata_key).strip().lower()
+                        if key in {
+                            "scenario_id", "binding_id", "channel_id", "instrument_id",
+                            "relay_input_id", "measurement_type", "phase_or_sequence",
+                            "quantity_key", "unit", "reference_basis_id", "source_value",
+                            "engineering_value", "value", "provenance",
+                            "validated_measurement_snapshots_by_element",
+                        }:
+                            lines.append(f"    {metadata_key}: {metadata_value!s}")
                 evidence = _result_field(metadata, "scenario_input_evidence", {})
                 if isinstance(evidence, Mapping) and evidence:
                     lines.append(
