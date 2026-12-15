@@ -108,6 +108,7 @@ from .study import StudyCaseDefinition, StudyExecutionContext, StudyRequest, Stu
 from .protection_study import ProtectionStudyHandler
 from .validation import ValidationResult
 from .solver_provider import MultiPluginSolverOrchestrator, SolverProviderRegistry
+from .simulation_session import SimulationSessionService
 
 
 class Application:
@@ -205,6 +206,7 @@ class Application:
         self._multi_plugin_solver_orchestrator = MultiPluginSolverOrchestrator(
             self._solver_provider_registry
         )
+        self._simulation_session_service: SimulationSessionService | None = None
         # Extension factories are durable across project-runtime replacement.
         # Each factory must bind handlers to the candidate CommandManager rather
         # than retaining handlers that capture the previous project's runtime.
@@ -249,6 +251,13 @@ class Application:
     def multi_plugin_solver_orchestrator(self) -> MultiPluginSolverOrchestrator:
         """Return the Application-owned multi-plugin solver coordinator."""
         return self._multi_plugin_solver_orchestrator
+
+    @property
+    def simulation_session_service(self) -> SimulationSessionService:
+        """Return the Application-owned project/revision-scoped solver session."""
+        if self._simulation_session_service is None:
+            raise RuntimeError("Application simulation session is not configured.")
+        return self._simulation_session_service
 
     @property
     def terminal_roles_by_type(self) -> Mapping[str, tuple[str, ...]]:
@@ -3442,6 +3451,28 @@ class Application:
         if not isinstance(service, ProjectLifecycleService): raise TypeError("service must be a ProjectLifecycleService.")
         if self._project_lifecycle is not None and self._project_lifecycle is not service: raise RuntimeError("Application project lifecycle is already configured.")
         self._project_lifecycle = service
+        self._multi_plugin_solver_orchestrator.bind_project_scope_provider(
+            lambda: (
+                service.context.project_id,
+                service.activation_generation,
+            )
+            if service.context is not None and service.has_project and service.state == "ACTIVE"
+            else (_ for _ in ()).throw(
+                RuntimeError("Solver instances require an active Application project.")
+            )
+        )
+        self._simulation_session_service = SimulationSessionService(
+            self._multi_plugin_solver_orchestrator,
+            lambda: (
+                service.context.project_id,
+                service.activation_generation,
+                self.revision,
+            )
+            if service.context is not None and service.has_project and service.state == "ACTIVE"
+            else (_ for _ in ()).throw(
+                RuntimeError("Simulation sessions require an active Application project.")
+            ),
+        )
 
         def activate_configuration_reviews(context: ProjectContext | None, loaded: Any, network: Any, generation: int):
             previous = self._configuration_reviews
@@ -3649,8 +3680,19 @@ class Application:
                 pass
             raise
 
-        # Lifecycle activation has committed. The outgoing project's history
-        # must never be replayed against the newly authoritative network.
+        # Lifecycle activation has committed. Solver instances belong to the
+        # outgoing project activation and must be closed before another project
+        # can register providers or advance a session under the new identity.
+        session = self._simulation_session_service
+        if session is not None:
+            session.invalidate("Project activation changed; outgoing solver instances were closed.")
+            try:
+                self._multi_plugin_solver_orchestrator.close()
+                session.prepare_for_new_project()
+            except Exception as exc:
+                transition_error = exc
+
+        # The outgoing project's history must never be replayed against the newly authoritative network.
         # A history-clear failure must not skip revision/validation cleanup:
         # the lifecycle transition has already committed and cannot be rolled
         # back by this coordinator.
@@ -4205,10 +4247,13 @@ class Application:
         try:
             self.shutdown_studies(wait=wait)
         finally:
-            self._commit_executor.shutdown(
-                wait=wait,
-                cancel_futures=not wait,
-            )
+            try:
+                self._multi_plugin_solver_orchestrator.close()
+            finally:
+                self._commit_executor.shutdown(
+                    wait=wait,
+                    cancel_futures=not wait,
+                )
 
     def cancel_study(self, study_id, *, project_id: str, activation_generation: int) -> bool:
         return self._study_service.cancel(study_id, project_id=project_id, activation_generation=activation_generation)
