@@ -76,6 +76,7 @@ from .read_models import (ConfigurationReviewReadModel, ElementReadModel, Measur
 from .read_service import MeasurementChannelReadService, ProtectionReadService, ReadService, StudyReadService
 from .results import ApplicationResult
 from core.persistence.network_serializer import deserialize_network, serialize_network
+from core.persistence.study_result_archive import _encode_value, StudyResultArchiveError
 from .revision import ProjectRevision
 from .revision_service import RevisionService
 from .sld_command_handlers import SLDCommandHandlers
@@ -4414,6 +4415,61 @@ class Application:
         return self._study_read_service.export_study_comparison(
             left_record_id, right_record_id, project_id=context.project_id,
         )
+
+    def export_study_result(self, study_id: UUID) -> str:
+        """Export one active-generation Study Result with lossless typed values and provenance.
+
+        The persistence archive's explicit encoder is the serialization authority:
+        registered solver result types are retained with their type tags, while
+        unsupported runtime values fail closed instead of producing partial exports.
+        """
+        context = self.project_lifecycle.context
+        if context is None or not self.project_lifecycle.has_project or self.project_lifecycle.state != "ACTIVE":
+            raise RuntimeError("An active project is required to export Study Results.")
+        if not isinstance(study_id, UUID):
+            raise TypeError("Study Case identity must be a UUID.")
+        result = self._study_read_service.result(
+            study_id, project_id=context.project_id,
+            activation_generation=self.project_lifecycle.activation_generation,
+            current_revision=self.revision,
+        )
+        if result is None:
+            raise KeyError(f"Study Result '{study_id}' is unavailable in the active project generation.")
+        value = result.value
+        value_type = f"{type(value).__module__}.{type(value).__qualname__}"
+        try:
+            encoded_value = _encode_value(value)
+            encoded_metadata = _encode_value(result.metadata)
+            payload = {
+                "schema": "gridforge.study-result",
+                "schema_version": 1,
+                "execution": {
+                    "study_id": str(result.study_id),
+                    "project_id": result.project_id,
+                    "activation_generation": result.activation_generation,
+                    "study_type": result.study_type,
+                    "status": result.status,
+                    "current": bool(result.current),
+                    "source_revision": _encode_value(result.source_revision),
+                    "message": result.message,
+                    "draft_document_id": result.draft_document_id,
+                    "draft_snapshot_id": result.draft_snapshot_id,
+                    "draft_revision": result.draft_revision,
+                },
+                "result": {
+                    "value_type": value_type,
+                    "value": encoded_value,
+                    "metadata": encoded_metadata,
+                },
+            }
+            return json.dumps(
+                payload, sort_keys=True, separators=(",", ":"),
+                ensure_ascii=False, allow_nan=False,
+            )
+        except (StudyResultArchiveError, TypeError, ValueError) as exc:
+            raise ValueError(
+                f"Study Result '{study_id}' cannot be exported losslessly: {exc}"
+            ) from exc
 
     def export_contingency_study_result(self, study_id: UUID) -> str:
         """Export one active-generation contingency result with execution provenance."""
