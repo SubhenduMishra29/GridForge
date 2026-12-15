@@ -20379,3 +20379,14 @@ Madhuri contribution reconciliation — additional cross-fork comparison:
   conflicting recorded scenario_id is rejected.
 - Branch comparisons were source-level only; divergent histories remain
   unmerged.
+
+
+Results export hardening:
+- Published live and archived result exports now use the existing
+  StudyResultExportService via a composition-root binding.
+- Single-result JSON/CSV and two-execution JSON comparison writes use a
+  temporary sibling file followed by atomic replacement; no solver execution
+  or UI-side serialization is introduced.
+- Export commands require an explicit selected result or one/two selected
+  executions and report invalid selection rather than exporting an unrelated
+  Study Case.
