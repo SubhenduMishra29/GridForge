@@ -325,6 +325,13 @@ class ReportsWorkspaceView(QWidget):
         current = self._results_list.currentItem()
         if current is not None:
             selected_id = current.data(Qt.ItemDataRole.UserRole)
+        # Results supports multi-selection for live/live comparison. Preserve
+        # every selected execution across read-model refresh, not only currentItem().
+        selected_result_ids = {
+            item.data(Qt.ItemDataRole.UserRole)
+            for item in self._results_list.selectedItems()
+            if item.data(Qt.ItemDataRole.UserRole) is not None
+        }
         selected_execution_refs = set(self.selected_study_execution_refs())
         selected_archive_ids = set(self._selected_archive_ids())
 
@@ -365,7 +372,7 @@ class ReportsWorkspaceView(QWidget):
                 lifecycle_status = str(result.status).upper()
                 value_status = getattr(getattr(result, "value", None), "status", None)
                 status_label = lifecycle_status
-                if study_type == "protection" and value_status is not None:
+                if study_type.strip().lower() == "protection" and value_status is not None:
                     status_label += f" / STUDY {str(value_status).upper()}"
                 self._results_list.addItem(
                     f"{case_name}  |  {study_type}  |  {status_label}  |  "
@@ -382,6 +389,10 @@ class ReportsWorkspaceView(QWidget):
                 0 if self._results_list.count() else -1,
             )
             self._results_list.setCurrentRow(restored)
+            for index in range(self._results_list.count()):
+                item = self._results_list.item(index)
+                if item.data(Qt.ItemDataRole.UserRole) in selected_result_ids:
+                    item.setSelected(True)
         finally:
             self._results_list.blockSignals(blocked)
         self._apply_result_filters()
