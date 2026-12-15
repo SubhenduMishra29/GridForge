@@ -32,6 +32,9 @@ class StudyCasesPanelWidget(QWidget):
         self._run_error_handler: Callable[[BaseException], object] | None = None
         self._active_study_id: UUID | None = None
         self._create_handler: Callable[..., object] | None = None
+        self._protection_catalog_handler: Callable[[], tuple[tuple[object, ...], tuple[object, ...]]] | None = None
+        self._protection_functions: tuple[object, ...] = ()
+        self._protection_bindings: tuple[object, ...] = ()
         self._result_selection_handler: Callable[[UUID | None], object] | None = None
         self._selection_changed_handler: Callable[[object | None], object] | None = None
         self._case_rows: tuple[object, ...] = ()
@@ -47,6 +50,43 @@ class StudyCasesPanelWidget(QWidget):
         self._study_type.addItem("Short-Circuit", "short_circuit")
         self._study_type.addItem("Transient Stability", "transient_stability")
         self._study_type.addItem("Contingency (N-k)", "contingency")
+        self._study_type.addItem("Protection Study", "protection")
+        self._protection_evaluation_time = QLineEdit("0.0", self)
+        self._protection_evaluation_step = QLineEdit(self)
+        self._protection_evaluation_step.setPlaceholderText("Optional evaluation step (s)")
+        self._protection_scenario_id = QLineEdit(self)
+        self._protection_scenario_id.setPlaceholderText("Optional fault scenario ID; blank uses configured live snapshot")
+        self._protection_downstream = QComboBox(self)
+        self._protection_downstream.addItem("Select downstream function…", None)
+        self._protection_downstream_binding = QComboBox(self)
+        self._protection_downstream_binding.addItem("Select downstream CT binding…", None)
+        self._protection_upstream = QComboBox(self)
+        self._protection_upstream.addItem("Select upstream function…", None)
+        self._protection_upstream_binding = QComboBox(self)
+        self._protection_upstream_binding.addItem("Select upstream CT binding…", None)
+        self._protection_breaker_time = QLineEdit(self)
+        self._protection_breaker_time.setPlaceholderText("Nominal downstream breaker clearing time (s)")
+        self._protection_breaker_time_max = QLineEdit(self)
+        self._protection_breaker_time_max.setPlaceholderText("Optional maximum downstream breaker clearing time (s)")
+        self._protection_cti = QLineEdit(self)
+        self._protection_cti.setPlaceholderText("Required CTI (s)")
+        self._protection_scenario_rows: list[tuple[str, str, str, str, str]] = []
+        self._protection_scenario_list = QListWidget(self)
+        self._protection_scenario_list.setMaximumHeight(100)
+        self._add_protection_scenario = QPushButton("Add Fault Scenario", self)
+        self._remove_protection_scenario = QPushButton("Remove Selected Scenario", self)
+        self._add_protection_scenario.clicked.connect(self._add_protection_fault_scenario)
+        self._remove_protection_scenario.clicked.connect(self._remove_protection_fault_scenario)
+        self._protection_coordination_rows: list[tuple[str, str, str, str, str, str]] = []
+        self._protection_coordination_list = QListWidget(self)
+        self._protection_coordination_list.setMaximumHeight(100)
+        self._add_protection_pair = QPushButton("Add Coordination Pair", self)
+        self._remove_protection_pair = QPushButton("Remove Selected Pair", self)
+        self._add_protection_pair.clicked.connect(self._add_protection_coordination_pair)
+        self._remove_protection_pair.clicked.connect(self._remove_protection_coordination_pair)
+        self._study_type.currentIndexChanged.connect(self._refresh_protection_catalog)
+        self._protection_downstream.currentIndexChanged.connect(self._refresh_binding_choices)
+        self._protection_upstream.currentIndexChanged.connect(self._refresh_binding_choices)
         self._slack_bus = QComboBox(self)
         self._fault_bus = QComboBox(self)
         self._pv_buses = QLineEdit(self)
@@ -138,6 +178,20 @@ class StudyCasesPanelWidget(QWidget):
         form.addRow("Transient end time (s)", self._end_time)
         form.addRow("Transient step (s)", self._dt)
         form.addRow("Transient event scenario (JSON)", self._transient_events)
+        form.addRow("Protection evaluation time (s)", self._protection_evaluation_time)
+        form.addRow("Protection evaluation step (s)", self._protection_evaluation_step)
+        form.addRow("Protection fault scenario ID", self._protection_scenario_id)
+        form.addRow("Configured fault scenarios", self._protection_scenario_list)
+        form.addRow(self._add_protection_scenario, self._remove_protection_scenario)
+        form.addRow("Downstream Protection function", self._protection_downstream)
+        form.addRow("Downstream CT measurement binding", self._protection_downstream_binding)
+        form.addRow("Upstream Protection function", self._protection_upstream)
+        form.addRow("Upstream CT measurement binding", self._protection_upstream_binding)
+        form.addRow("Nominal downstream breaker clearing time (s)", self._protection_breaker_time)
+        form.addRow("Maximum downstream breaker clearing time (s)", self._protection_breaker_time_max)
+        form.addRow("Required CTI (s)", self._protection_cti)
+        form.addRow("Configured coordination pairs", self._protection_coordination_list)
+        form.addRow(self._add_protection_pair, self._remove_protection_pair)
         form.addRow("Contingency order", self._contingency_type)
         form.addRow("Outage element IDs", self._contingency_elements)
         form.addRow("Eligible equipment types", self._contingency_element_types)
@@ -377,6 +431,128 @@ class StudyCasesPanelWidget(QWidget):
 
     def set_create_handler(self, handler: Callable[..., object] | None) -> None:
         self._create_handler = handler
+        owner = getattr(handler, "__self__", None) if handler is not None else None
+        catalog_provider = getattr(owner, "read_protection_authoring_catalog", None)
+        if callable(catalog_provider):
+            self.set_protection_catalog_handler(catalog_provider)
+
+    def set_protection_catalog_handler(
+        self,
+        handler: Callable[[], tuple[tuple[object, ...], tuple[object, ...]]] | None,
+    ) -> None:
+        """Connect Application-owned Protection function and measurement read models."""
+        self._protection_catalog_handler = handler
+        self._refresh_protection_catalog()
+
+    def _refresh_protection_catalog(self, *_args: object) -> None:
+        if str(self._study_type.currentData()) != "protection" or self._protection_catalog_handler is None:
+            return
+        try:
+            functions, bindings = self._protection_catalog_handler()
+        except Exception:
+            functions, bindings = (), ()
+        self._protection_functions = tuple(functions)
+        self._protection_bindings = tuple(bindings)
+        for control in (self._protection_downstream, self._protection_upstream):
+            selected = control.currentData()
+            control.clear()
+            control.addItem("Select Protection function…", None)
+            for item in self._protection_functions:
+                element_id = str(getattr(item, "element_id", "")).strip()
+                if not element_id:
+                    continue
+                label = (
+                    f"{getattr(item, 'name', '')} ({getattr(item, 'function_code', '')}) — "
+                    f"Relay {getattr(item, 'relay_id', '')} [{element_id}]"
+                )
+                control.addItem(label, element_id)
+            index = control.findData(selected)
+            control.setCurrentIndex(index if index >= 0 else 0)
+        self._refresh_binding_choices()
+
+    def _refresh_binding_choices(self, *_args: object) -> None:
+        for control, function_control in (
+            (self._protection_downstream_binding, self._protection_downstream),
+            (self._protection_upstream_binding, self._protection_upstream),
+        ):
+            selected = control.currentData()
+            function_id = str(function_control.currentData() or "")
+            control.clear()
+            control.addItem("Select CT measurement binding…", None)
+            for item in self._protection_bindings:
+                if str(getattr(item, "protection_element_id", "")) != function_id:
+                    continue
+                if str(getattr(item, "measurement_type", "")).strip().lower() != "current":
+                    continue
+                binding_id = str(getattr(item, "binding_id", "")).strip()
+                if not binding_id:
+                    continue
+                label = (
+                    f"{getattr(item, 'phase_or_sequence', '')} / {getattr(item, 'electrical_side', '')} — "
+                    f"Instrument {getattr(item, 'instrument_id', '')} — "
+                    f"Channel {getattr(item, 'channel_id', '')} / RelayInput "
+                    f"{getattr(item, 'relay_input_id', '')} [{binding_id}]"
+                )
+                control.addItem(label, binding_id)
+            index = control.findData(selected)
+            control.setCurrentIndex(index if index >= 0 else 0)
+
+    def _add_protection_fault_scenario(self) -> None:
+        scenario_id = self._protection_scenario_id.text().strip()
+        bus_id = self._fault_bus.currentText().strip()
+        if not scenario_id or not bus_id or bus_id == "Select Bus":
+            return
+        row = (
+            scenario_id, bus_id, str(self._fault_type.currentData()),
+            self._fault_r.text().strip() or "0", self._fault_x.text().strip() or "0",
+        )
+        if any(existing[0] == scenario_id for existing in self._protection_scenario_rows):
+            return
+        self._protection_scenario_rows.append(row)
+        self._protection_scenario_list.addItem(
+            f"{scenario_id} | {bus_id} | {row[2]} | R={row[3]} Ω | X={row[4]} Ω"
+        )
+        self._protection_scenario_id.clear()
+
+    def _remove_protection_fault_scenario(self) -> None:
+        index = self._protection_scenario_list.currentRow()
+        if 0 <= index < len(self._protection_scenario_rows):
+            self._protection_scenario_rows.pop(index)
+            self._protection_scenario_list.takeItem(index)
+
+    def _add_protection_coordination_pair(self) -> None:
+        values = (
+            str(self._protection_downstream.currentData() or "").strip(),
+            str(self._protection_downstream_binding.currentData() or "").strip(),
+            str(self._protection_upstream.currentData() or "").strip(),
+            str(self._protection_upstream_binding.currentData() or "").strip(),
+            self._protection_breaker_time.text().strip(),
+            self._protection_cti.text().strip(),
+            self._protection_breaker_time_max.text().strip(),
+        )
+        if not all(values[:6]):
+            return
+        self._protection_coordination_rows.append(values)
+        self._protection_coordination_list.addItem(
+            f"{values[0]} [{values[1]}] → {values[2]} [{values[3]}] | "
+            f"clearing={values[4]} s"
+            + (f"–{values[6]} s" if values[6] else "")
+            + f" | CTI={values[5]} s"
+        )
+        for control in (
+            self._protection_downstream, self._protection_downstream_binding,
+            self._protection_upstream, self._protection_upstream_binding,
+        ):
+            control.setCurrentIndex(0)
+        self._protection_breaker_time.clear()
+        self._protection_breaker_time_max.clear()
+        self._protection_cti.clear()
+
+    def _remove_protection_coordination_pair(self) -> None:
+        index = self._protection_coordination_list.currentRow()
+        if 0 <= index < len(self._protection_coordination_rows):
+            self._protection_coordination_rows.pop(index)
+            self._protection_coordination_list.takeItem(index)
 
     def set_run_handler(self, handler: Callable[[UUID], object] | None) -> None:
         self._run_handler = handler
@@ -1250,6 +1426,75 @@ class StudyCasesPanelWidget(QWidget):
         values = tuple(str(line) for line in lines)
         self._result_list.addItems(values if values else ("No numerical result payload is available.",))
 
+    def set_protection_study_result(self, selected_result: object) -> None:
+        """Render the canonical Application Protection Study result without recalculation."""
+        value = getattr(selected_result, "value", None)
+        if value is None:
+            self.set_result_details(
+                "Protection Study Result",
+                (f"Status: {getattr(selected_result, 'status', 'unknown')}",
+                 str(getattr(selected_result, "message", "") or "No published Protection result is available.")),
+            )
+            return
+        scenarios = tuple(getattr(value, "fault_scenarios", ()) or ())
+        lines = [
+            f"Study: {getattr(selected_result, 'study_id', 'unknown')}",
+            f"Project: {getattr(selected_result, 'project_id', 'unknown')}",
+            f"Overall status: {getattr(value, 'status', getattr(selected_result, 'status', 'unknown'))}",
+            f"Fault scenarios: {len(scenarios)}",
+        ]
+        for index, scenario in enumerate(scenarios, start=1):
+            configuration = getattr(scenario, "configuration", None)
+            short_circuit = getattr(scenario, "short_circuit_result", None)
+            execution = getattr(scenario, "execution", None)
+            fault_type = getattr(configuration, "fault_type", "unknown")
+            fault_type = getattr(fault_type, "value", fault_type)
+            lines.extend((
+                "",
+                f"SCENARIO {index}: {getattr(scenario, 'scenario_id', 'unknown')}",
+                f"Fault: {fault_type} at Bus {getattr(configuration, 'fault_bus_id', 'unknown')}",
+                f"Impedance: {getattr(configuration, 'fault_impedance', None)!s} Ω",
+                f"Short-circuit status: {getattr(getattr(short_circuit, 'status', 'unknown'), 'value', getattr(short_circuit, 'status', 'unknown'))}",
+                f"Measurement complete: {bool(getattr(scenario, 'measurement_contributions_complete', False))}",
+                f"Relay evaluation complete: {bool(getattr(scenario, 'relay_evaluation_completed', False))}",
+            ))
+            decisions = tuple(getattr(execution, "decisions", ()) or ())
+            lines.append(f"Relay decisions: {len(decisions)}")
+            for decision in decisions:
+                lines.append(
+                    f"  {getattr(decision, 'element_id', 'unknown')} / Relay "
+                    f"{getattr(decision, 'relay_id', 'unknown')}: "
+                    f"pickup={bool(getattr(decision, 'pickup', False))}; "
+                    f"operate={bool(getattr(decision, 'operate', False))}; "
+                    f"trip request={bool(getattr(decision, 'trip_request', False))}; "
+                    f"blocked={bool(getattr(decision, 'blocked', False))}; "
+                    f"valid={bool(getattr(decision, 'valid', False))}; "
+                    f"operating time={getattr(decision, 'operating_time', None)!s} s"
+                )
+                metadata = getattr(decision, "metadata", {})
+                if isinstance(metadata, dict) or hasattr(metadata, "items"):
+                    for metadata_key, metadata_value in metadata.items():
+                        key = str(metadata_key).strip().lower()
+                        if key in {
+                            "scenario_id", "binding_id", "channel_id", "instrument_id",
+                            "relay_input_id", "measurement_type", "phase_or_sequence",
+                            "quantity_key", "unit", "reference_basis_id", "source_value",
+                            "engineering_value", "value", "provenance",
+                            "validated_measurement_snapshots_by_element",
+                        }:
+                            lines.append(f"    {metadata_key}: {metadata_value!s}")
+            coordination = getattr(scenario, "coordination_report", None)
+            for grade in tuple(getattr(coordination, "grades", ()) or ()):
+                lines.append(
+                    f"  Coordination {getattr(grade, 'downstream_function_id', 'unknown')} → "
+                    f"{getattr(grade, 'upstream_function_id', 'unknown')}: "
+                    f"{getattr(grade, 'status', 'unknown')}; available CTI="
+                    f"{getattr(grade, 'available_cti_s', None)!s} s; required CTI="
+                    f"{getattr(grade, 'required_cti_s', None)!s} s"
+                )
+            lines.extend(f"  Diagnostic: {item}" for item in tuple(getattr(scenario, "diagnostics", ()) or ()))
+        self.set_result_details("Protection Study — Scenario Results", lines)
+
     def select_case(self, study_id: UUID) -> None:
         index = next((i for i, row in enumerate(self._case_rows)
                       if getattr(row, "study_id", None) == study_id), -1)
@@ -1325,10 +1570,20 @@ class StudyCasesPanelWidget(QWidget):
             self._thermal_limit.text(),
             self._contingency_element_types.text(),
             self._transient_events.toPlainText(),
+            self._protection_evaluation_time.text(),
+            self._protection_evaluation_step.text(),
+            self._protection_scenario_id.text(),
+            tuple(self._protection_scenario_rows),
+            tuple(self._protection_coordination_rows),
         )
         if created is not None:
             self._case_name.clear()
             self._pv_buses.clear()
+            self._protection_scenario_id.clear()
+            self._protection_scenario_rows.clear()
+            self._protection_scenario_list.clear()
+            self._protection_coordination_rows.clear()
+            self._protection_coordination_list.clear()
 
     def _start_run(
         self,
