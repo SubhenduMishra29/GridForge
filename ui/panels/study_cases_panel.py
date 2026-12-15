@@ -1457,9 +1457,25 @@ class StudyCasesPanelWidget(QWidget):
                 lines.append(
                     f"  {getattr(decision, 'element_id', 'unknown')} / Relay "
                     f"{getattr(decision, 'relay_id', 'unknown')}: "
-                    f"{getattr(decision, 'operation', getattr(decision, 'status', 'recorded'))}; "
-                    f"actionable={bool(getattr(decision, 'actionable', False))}"
+                    f"pickup={bool(getattr(decision, 'pickup', False))}; "
+                    f"operate={bool(getattr(decision, 'operate', False))}; "
+                    f"trip request={bool(getattr(decision, 'trip_request', False))}; "
+                    f"blocked={bool(getattr(decision, 'blocked', False))}; "
+                    f"valid={bool(getattr(decision, 'valid', False))}; "
+                    f"operating time={getattr(decision, 'operating_time', None)!s} s"
                 )
+                metadata = getattr(decision, "metadata", {})
+                if isinstance(metadata, dict) or hasattr(metadata, "items"):
+                    for metadata_key, metadata_value in metadata.items():
+                        key = str(metadata_key).strip().lower()
+                        if key in {
+                            "scenario_id", "binding_id", "channel_id", "instrument_id",
+                            "relay_input_id", "measurement_type", "phase_or_sequence",
+                            "quantity_key", "unit", "reference_basis_id", "source_value",
+                            "engineering_value", "value", "provenance",
+                            "validated_measurement_snapshots_by_element",
+                        }:
+                            lines.append(f"    {metadata_key}: {metadata_value!s}")
             coordination = getattr(scenario, "coordination_report", None)
             for grade in tuple(getattr(coordination, "grades", ()) or ()):
                 lines.append(
