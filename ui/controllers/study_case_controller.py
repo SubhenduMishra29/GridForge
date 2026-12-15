@@ -176,6 +176,7 @@ class StudyCaseController:
         end_time_text: str,
         dt_text: str,
         contingency_elements_text: str = "",
+        contingency_element_types_text: str = "",
         contingency_type: str = "N-1",
         voltage_min_text: str = "0.95",
         voltage_max_text: str = "1.05",
@@ -244,11 +245,34 @@ class StudyCaseController:
                 if not callable(read_network):
                     raise TypeError("Application must expose read_network() to validate contingency candidates.")
                 network_snapshot = read_network()
+                network_elements = tuple(getattr(network_snapshot, "elements", ()))
+                available_types = {
+                    str(getattr(item, "element_type", "")).strip().lower()
+                    for item in network_elements
+                    if str(getattr(item, "element_type", "")).strip()
+                }
+                element_types = tuple(
+                    item.strip().lower()
+                    for item in str(contingency_element_types_text).split(",")
+                    if item.strip()
+                )
+                if len(element_types) != len(set(element_types)):
+                    raise ValueError("Duplicate contingency element types are not permitted.")
+                unknown_types = tuple(item for item in element_types if item not in available_types)
+                if unknown_types:
+                    raise ValueError("Unsupported contingency element type(s): " + ", ".join(unknown_types))
+                eligible_elements = tuple(
+                    item for item in network_elements
+                    if bool(getattr(item, "attributes", {}).get("in_service", True))
+                    and (
+                        not element_types
+                        or str(getattr(item, "element_type", "")).strip().lower() in element_types
+                    )
+                )
                 available_ids = {
                     str(getattr(item, "object_id", "")).strip()
-                    for item in getattr(network_snapshot, "elements", ())
+                    for item in eligible_elements
                     if str(getattr(item, "object_id", "")).strip()
-                    and bool(getattr(item, "attributes", {}).get("in_service", True))
                 }
                 unknown = tuple(item for item in elements if item not in available_ids)
                 if unknown:
@@ -282,6 +306,7 @@ class StudyCaseController:
             if study_type == "contingency":
                 study_configuration.update({
                     "elements": elements or None,
+                    "element_types": element_types or None,
                     "contingency_type": normalized_order,
                     "voltage_min": voltage_min,
                     "voltage_max": voltage_max,
