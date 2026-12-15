@@ -20132,6 +20132,31 @@ CI/workflows, application startup, Qt runtime or GUI acceptance checks were run.
 
 
 ======================================================================
+GridForge V2 — Transient event-to-boundary evidence navigator
+Date: 2026-12-15
+Target: PR #1696 foundation
+Branch: feat/transient-event-boundary-evidence-navigator-1696
+
+- Event details now report whether matching persisted discontinuity records
+  exist, including the number of matching boundaries and their recorded
+  post-state statuses.
+- Added a contextual Show matching boundary control. It resolves the selected
+  event ID against each discontinuity's persisted event_ids, then selects the
+  corresponding record in the discontinuity list.
+- Repeated activation cycles through multiple matching boundaries in recorded
+  list order; it does not synthesize or reorder evidence.
+- The selected boundary continues to expose its exact pre/post state,
+  terminal voltages, electrical powers, topology revisions and post-state
+  availability through the existing detail projection.
+- Events with no matching boundary explicitly report unavailable evidence and
+  disable the navigation control. No association is inferred from timestamps.
+
+Verification boundary: source edits and Git fetch-back only. No tests, imports,
+CI/workflows, application startup, Qt runtime or GUI acceptance checks were run.
+======================================================================
+
+
+======================================================================
 GridForge V2 — Transient Results playback time cursor
 Date: 2026-12-15
 Target: PR #1696 foundation
