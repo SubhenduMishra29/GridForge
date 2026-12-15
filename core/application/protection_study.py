@@ -567,7 +567,7 @@ class ProtectionStudyHandler:
     def __init__(self, application: Any) -> None:
         if (
             application is None
-            or not callable(getattr(application, "evaluate_protection_cycle", None))
+            or not callable(getattr(application, "evaluate_protection_study_snapshot", None))
             or not callable(getattr(application, "_evaluate_protection_scenario", None))
         ):
             raise TypeError(
