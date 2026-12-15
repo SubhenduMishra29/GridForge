@@ -882,7 +882,7 @@ class ReportsWorkspaceView(QWidget):
         study_type = str(getattr(result, "study_type", "")).strip().lower()
         if study_type == "transient_stability":
             provider = self._transient_result_provider
-            model = provider() if callable(provider) else None
+            model = provider(study_id) if callable(provider) else None
             if not isinstance(model, TransientResultPresentationReadModel):
                 self._result_details.clear()
                 self._result_details.addItem(
