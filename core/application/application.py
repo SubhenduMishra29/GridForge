@@ -5831,7 +5831,55 @@ class Application:
                 "simulation_time": result.simulation_time,
                 "state": "completed" if not result.execution.failed_decisions else "completed_with_failures",
             }))
-            return result
+            return replace(
+                result,
+                project_id=active_context.project_id,
+                activation_generation=lifecycle.activation_generation,
+            )
+
+    def evaluate_control_feedback(self, cycle_result: ControlCycleResult, control_id: str):
+        """Evaluate one executed Control decision against its configured authenticated readback."""
+        from core.application.control_feedback import ControlFeedbackEvaluator
+
+        normalized_id = str(control_id).strip()
+        if not normalized_id:
+            raise ValueError("control_id must be a non-empty string.")
+        with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            context = lifecycle.context
+            if context is None or not lifecycle.has_project or lifecycle.state != "ACTIVE":
+                raise RuntimeError("Control feedback requires an active project.")
+            if (
+                cycle_result.project_id != context.project_id
+                or cycle_result.activation_generation != lifecycle.activation_generation
+            ):
+                raise RuntimeError("Control cycle result belongs to a stale or different project activation.")
+            configuration = self.control_service.configuration
+            if configuration.project_id != context.project_id:
+                raise RuntimeError("Control configuration does not belong to the active project.")
+            binding = next(
+                (item for item in configuration.feedback_bindings if item.control_id == normalized_id),
+                None,
+            )
+            if binding is None:
+                raise KeyError(f"No feedback binding is configured for Control action {normalized_id!r}.")
+            decision = next(
+                (item for item in cycle_result.evaluation.decisions if item.control_id == normalized_id),
+                None,
+            )
+            if decision is None or decision not in cycle_result.execution.executed_decisions:
+                raise RuntimeError("Physical feedback can only be evaluated for an exactly executed Control decision.")
+            snapshot = self.measurement_channel_service.read_feedback_snapshot(
+                binding.measurement_channel_id
+            )
+            return ControlFeedbackEvaluator.evaluate(
+                decision,
+                binding,
+                snapshot,
+                executed_decisions=cycle_result.execution.executed_decisions,
+                project_id=context.project_id,
+                activation_generation=lifecycle.activation_generation,
+            )
 
     def prepare_creation_command(self, intent: CreationCommitIntent) -> Command:
         """Translate intent using the trusted Application creation contract."""
