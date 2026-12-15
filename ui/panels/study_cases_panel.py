@@ -67,7 +67,14 @@ class StudyCasesPanelWidget(QWidget):
         self._contingency_elements = QLineEdit(self)
         self._contingency_elements.setPlaceholderText("Optional outage IDs; blank uses all eligible in-service equipment")
         self._contingency_element_types = QLineEdit(self)
-        self._contingency_element_types.setPlaceholderText("Optional element types, comma-separated; blank uses all")
+        self._contingency_element_types.setPlaceholderText(
+            "Optional canonical equipment types, e.g. line, transformer, breaker"
+        )
+        self._contingency_element_types.setToolTip(
+            "Filter candidates using canonical Core equipment TYPE values "
+            "(lowercase singular names, comma-separated). Leave blank to use "
+            "all in-service candidates exposed by the active project."
+        )
         self._contingency_type = QComboBox(self)
         self._contingency_type.addItem("N-1", "N-1")
         self._contingency_type.addItem("N-2", "N-2")
