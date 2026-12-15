@@ -1244,3 +1244,21 @@ After `ReconnectDraftConnectionCommand` reports success, SelectTool now reads th
 - Remaining: richer case-table interactions, plotting, and archive inspection.
 - Verification: source edit and fetch-back only. No tests, imports, CI,
   runtime or GUI checks were run.
+
+
+### Protection dependency integrity and evaluation provenance — 2026-12-15
+
+- Application exposes immutable Protection dependency snapshots and typed
+  same-activation comparison with affected consumer identities.
+- Live Protection evaluation audit records retain the per-element dependency
+  fingerprint and snapshot completeness captured at evaluation time.
+- Diagnostics distinguish current dependencies, changed/removed dependencies,
+  and unavailable historical provenance without inferring freshness or
+  trip-dispatch readiness.
+- Protection Inspector exposes dependency completeness, dependency consumers,
+  baseline-relative changes and explicit baseline rebasing.
+- Protection Study result provenance is explicitly NON_OPERATING_STUDY and
+  includes before/after-verified dependency fingerprints. Study result
+  projection exposes that evidence; it does not authorize dispatch.
+- Remaining: targeted verification, GUI acceptance and integration review of
+  dependency fingerprint coverage across all Protection input families.
