@@ -1020,6 +1020,14 @@ class StudyProjection:
     def select_archived_result(self, record_id: UUID | None) -> None:
         """Inspect a durable execution without projecting it as live SLD data."""
         if record_id is None:
+            export_setter = getattr(self._panel, "set_export_result", None)
+            if callable(export_setter):
+                export_setter(None)
+            self._set_result_details(
+                "Archived Study Result",
+                ("No archived execution is selected.",),
+            )
+            self._notify_result_changed(None)
             return
         reader = getattr(self._application, "read_archived_study_result", None)
         if not callable(reader):
