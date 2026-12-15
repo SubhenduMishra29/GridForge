@@ -19,7 +19,11 @@ from typing import Any, Protocol, runtime_checkable
 from core.measurement.measurement_channel import (
     MeasurementQuality, MeasurementValidity,
 )
-from .measurement_channel_service import MeasurementSampleAttestation, MeasurementSamplePublication
+from .measurement_channel_service import (
+    MeasurementSampleAttestation,
+    MeasurementSamplePublication,
+    MeasurementFrameNotificationFailure,
+)
 
 def acquisition_payload_digest(raw_values: Mapping[str, float]) -> str:
     """SHA-256 digest of canonical named raw quantities signed by the edge envelope."""
@@ -421,14 +425,28 @@ class AcquisitionRuntimeService:
 
         for frame_id, entries in pending.items():
             try:
-                self._channels.publish_samples(
+                notifications = self._channels.publish_samples(
                     tuple(publication for _, publication in entries),
                     acquisition_frame_id=frame_id,
                 )
+                failures = {
+                    item.channel_id: item
+                    for item in notifications
+                    if isinstance(item, MeasurementFrameNotificationFailure)
+                }
                 for profile, _ in entries:
+                    failure = failures.get(profile.channel_id)
                     results[profile.profile_id] = AcquisitionCycleResult(
                         profile.profile_id, profile.channel_id, True,
+                        "PROTECTION_NOTIFICATION_FAILED" if failure else None,
+                        failure.message if failure else None,
                     )
+                    if failure is not None:
+                        self._health.record_diagnostic(
+                            profile_id=profile.profile_id, channel_id=profile.channel_id,
+                            code="PROTECTION_NOTIFICATION_FAILED", message=failure.message,
+                            severity="ERROR",
+                        )
             except Exception as exc:
                 code = "ACQUISITION_FRAME_COMMIT_FAILED"
                 message = str(exc) or exc.__class__.__name__
