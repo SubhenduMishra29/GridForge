@@ -3683,9 +3683,10 @@ class Application:
         # Lifecycle activation has committed. Solver instances belong to the
         # outgoing project activation and must be closed before another project
         # can register providers or advance a session under the new identity.
+        transition_error: Exception | None = None
         session = self._simulation_session_service
         if session is not None:
-            session.invalidate("Project activation changed; outgoing solver instances were closed.")
+            session.invalidate("Project activation changed; invalidating the outgoing solver session.")
             try:
                 self._multi_plugin_solver_orchestrator.close()
                 session.prepare_for_new_project()
@@ -3696,7 +3697,6 @@ class Application:
         # A history-clear failure must not skip revision/validation cleanup:
         # the lifecycle transition has already committed and cannot be rolled
         # back by this coordinator.
-        transition_error: Exception | None = None
         try:
             self._command_manager.clear_history()
         except Exception as exc:
