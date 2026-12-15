@@ -1304,11 +1304,13 @@ Verification correction — STUDY-PF-RESULT-06: the prepared inventory now inclu
 ### Control engineer journey — execute cycle and inspect outcomes (2026-12-15)
 
 - Control toolbar action routes through Application.execute_control_cycle().
+- A finite, non-negative simulation-time input is passed to the Application
+  cycle boundary, including for signal-mapped execution.
 - The workspace presents executed, failed, invalid and blocked decisions with
   evaluation/execution diagnostics in a read-only result surface.
 - The report does not equate command dispatch with physical readback
   acknowledgement; feedback is explicitly reported as not evaluated.
 - Project load/close, Control program changes and cycle-start events clear
   stale execution output.
-- Source present; targeted tests, Qt runtime, GUI workflow and measurement-clock
-  simulation-time authoring remain open. No tests or CI were run.
+- Source present; application-owned clock advancement, targeted tests, Qt
+  runtime and GUI workflow remain open. No tests or CI were run.
