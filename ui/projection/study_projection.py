@@ -335,8 +335,15 @@ def _power_flow_result_lines(value: Any) -> tuple[str, ...]:
     if base_mva is not None:
         lines.append(f"Published engineering flow base: {base_mva} MVA")
         lines.append(f"Line/cable branch-flow records: {len(branches)}")
-        lines.append("Branch | Service state | From → To | Pfrom/Qfrom (MW/Mvar) | Pto/Qto (MW/Mvar) | Ifrom/Ito magnitude (kA) | Ploss (MW)")
+        lines.append("Branch | Service state | From → To | Pfrom/Qfrom (MW/Mvar) | Pto/Qto (MW/Mvar) | Ifrom/Ito magnitude (kA) | Ploss (MW) | Loading")
         for branch in branches[:100]:
+            branch_loading = getattr(branch, "loading_percent", None)
+            branch_rating = getattr(branch, "rating_mva", None)
+            branch_loading_text = (
+                f"{branch_loading:.2f}% of {branch_rating:.6g} MVA"
+                if branch_loading is not None and branch_rating is not None
+                else "unavailable (no explicit MVA rating or out of service)"
+            )
             lines.append(
                 f"{getattr(branch, 'branch_id', 'unknown')} | "
                 f"{'IN SERVICE' if getattr(branch, 'in_service', False) else 'OUT OF SERVICE'} | "
@@ -344,7 +351,7 @@ def _power_flow_result_lines(value: Any) -> tuple[str, ...]:
                 f"{getattr(branch, 'p_from_mw', 'n/a')}/{getattr(branch, 'q_from_mvar', 'n/a')} | "
                 f"{getattr(branch, 'p_to_mw', 'n/a')}/{getattr(branch, 'q_to_mvar', 'n/a')} | "
                 f"{getattr(branch, 'current_from_ka', 'n/a')}/{getattr(branch, 'current_to_ka', 'n/a')} | "
-                f"{getattr(branch, 'p_loss_mw', 'n/a')}"
+                f"{getattr(branch, 'p_loss_mw', 'n/a')} | {branch_loading_text}"
             )
         if len(branches) > 100:
             lines.append(f"{len(branches) - 100} additional branch-flow rows omitted")
@@ -352,7 +359,8 @@ def _power_flow_result_lines(value: Any) -> tuple[str, ...]:
         lines.append("Transformer | Service state | From → To | Pfrom/Qfrom (MW/Mvar) | Pto/Qto (MW/Mvar) | Ifrom/Ito magnitude (kA) | Sfrom/Sto (MVA) | Loading")
         for transformer in transformers[:100]:
             loading = getattr(transformer, "loading_percent", None)
-            loading_text = f"{loading}%" if loading is not None else "unavailable (no published rating-based loading)"
+            rating = getattr(transformer, "rating_mva", None)
+            loading_text = f"{loading:.2f}% of {rating:.6g} MVA" if loading is not None and rating is not None else "unavailable (no explicit MVA rating or out of service)"
             lines.append(
                 f"{getattr(transformer, 'transformer_id', 'unknown')} | "
                 f"{'IN SERVICE' if getattr(transformer, 'in_service', False) else 'OUT OF SERVICE'} | "
@@ -366,8 +374,9 @@ def _power_flow_result_lines(value: Any) -> tuple[str, ...]:
         if len(transformers) > 100:
             lines.append(f"{len(transformers) - 100} additional transformer-flow rows omitted")
         lines.append(
-            "Thermal loading/limit status is not assessed: no authoritative "
-            "rating and thermal-limit result is published in this StudyResult."
+            "MVA loading is calculated only where an explicit equipment MVA rating "
+            "is present in the prepared snapshot. Thermal temperature, emergency "
+            "rating, and pass/fail limit status are not inferred by this projection."
         )
     else:
         lines.append(
