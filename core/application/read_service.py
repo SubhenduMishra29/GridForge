@@ -2387,6 +2387,39 @@ class StudyReadService:
                 f"Transient comparison export cannot encode {type(value).__module__}.{type(value).__qualname__}."
             )
 
+        archive_verification: Any | None = None
+        archive_verification_error: str | None = None
+
+        def archive_integrity(record: Any) -> dict[str, Any]:
+            nonlocal archive_verification, archive_verification_error
+            if not isinstance(record, ArchivedStudyResultReadModel):
+                return {"status": "not_applicable", "diagnostics": []}
+            if archive_verification is None and archive_verification_error is None:
+                try:
+                    if self._archive is None or not callable(getattr(self._archive, "verify", None)):
+                        raise RuntimeError("Archive verification is unavailable.")
+                    archive_verification = self._archive.verify(project_id)
+                except Exception as exc:
+                    archive_verification_error = f"{type(exc).__name__}: {exc}"
+            if archive_verification_error is not None:
+                return {"status": "unavailable", "diagnostics": [archive_verification_error]}
+            record_id = str(record.record_id)
+            valid_ids = tuple(getattr(archive_verification, "valid_record_ids", ()) or ())
+            invalid = tuple(getattr(archive_verification, "invalid_records", ()) or ())
+            matching = [
+                {"record": str(name), "message": str(message)}
+                for name, message in invalid
+                if record_id in str(name) or record_id in str(message)
+            ]
+            if any(str(value) == record_id for value in valid_ids):
+                return {"status": "verified", "diagnostics": []}
+            if matching:
+                return {"status": "failed", "diagnostics": matching}
+            return {
+                "status": "not_confirmed",
+                "diagnostics": ["Record identity was not present in the verifier's valid or invalid record set."],
+            }
+
         def record_payload(record: Any) -> dict[str, Any]:
             return {
                 "source_kind": "archive" if isinstance(record, ArchivedStudyResultReadModel) else "live",
@@ -2399,7 +2432,11 @@ class StudyReadService:
                 "study_type": record.study_type,
                 "status": record.status,
                 "message": record.message,
+                "draft_document_id": getattr(record, "draft_document_id", None),
+                "draft_snapshot_id": getattr(record, "draft_snapshot_id", None),
+                "draft_revision": getattr(record, "draft_revision", None),
                 "metadata": encode(record.metadata),
+                "archive_integrity": archive_integrity(record),
                 "value": encode(record.value),
             }
 
@@ -2410,7 +2447,8 @@ class StudyReadService:
         )
         payload = {
             "format": "GridForgeTransientComparison",
-            "schema_version": 1,
+            "schema_version": 2,
+            "project_id": project_id,
             "left": record_payload(left),
             "right": record_payload(right),
             "comparison": {
