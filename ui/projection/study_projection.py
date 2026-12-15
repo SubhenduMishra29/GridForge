@@ -1091,7 +1091,7 @@ class StudyProjection:
         if delta_loops:
             details.append("Internal transformer delta-loop currents (diagnostic only; not CT/CBCT measurements):")
             details.extend(_flatten_result_value(delta_loops, prefix="transformer_delta_loop_currents"))
-        self._set_result_details(f"Archived {record.study_type.replace('_', ' ').title()} Result", tuple(details))
+        self._set_structured_result_details(f"Archived {record.study_type.replace('_', ' ').title()} Result", tuple(details))
         # Historical archive values are inspectable, but are never sent to SLD
         # overlays or treated as current solver output.
         self._notify_result_changed(None)
@@ -1154,7 +1154,7 @@ class StudyProjection:
         else:
             title = f"{result.study_type.replace('_', ' ').title()} Result"
             lines = _result_lines(result)
-            self._set_result_details(title, lines)
+            self._set_structured_result_details(title, lines)
             if str(getattr(result, "study_type", "")).strip().lower() == "contingency":
                 contingency_setter = getattr(self._panel, "set_contingency_result", None)
                 if callable(contingency_setter):
@@ -1177,6 +1177,13 @@ class StudyProjection:
             else None
         )
         self._notify_result_changed(overlay_result)
+
+    def _set_structured_result_details(self, title: str, lines: tuple[str, ...]) -> None:
+        setter = getattr(self._panel, "set_structured_result_details", None)
+        if callable(setter):
+            setter(title, lines)
+            return
+        self._set_result_details(title, lines)
 
     def _set_result_details(self, title: str, lines: tuple[str, ...]) -> None:
         setter = getattr(self._panel, "set_result_details", None)
