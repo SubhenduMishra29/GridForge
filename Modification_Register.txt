@@ -19400,3 +19400,29 @@ Verification boundary:
 - No tests, imports, CI/workflows, application startup, Qt runtime or GUI
   acceptance checks were run, per current user instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Contingency Study Case authoring
+Date: 2026-12-15
+Target: SubhenduMishra29/GridForge PR #1696
+Working branch: feature/contingency-study-authoring-1696-sync
+
+- Added Contingency (N-k) to the Study Case authoring selector.
+- Added N-1/N-2/N-3 selection, optional explicit outage element identities,
+  voltage minimum/maximum (p.u.) and thermal loading limit (%) controls.
+- Extended StudyCaseController.create_study_case with a Contingency branch
+  that creates the existing typed PowerFlowStudyConfiguration and stores
+  contingency parameters as Application Study Case configuration metadata.
+- Validates N-k syntax, duplicate outage identities, finite limits and
+  0 <= Vmin < Vmax, thermal limit >= 0 before Application registration.
+- Explicit outage IDs are validated against the active immutable Application
+  NetworkReadModel, including the canonical in_service attribute.
+- The Application contingency handler remains the execution owner. No solver,
+  Core authority or persistence path was added or duplicated.
+
+Remaining:
+- Expose supported candidate element types and N-k feasibility guidance.
+- Inspect result presentation for critical cases, failed cases, violations,
+  and outage provenance; preserve cancellation and revision freshness.
+- No test/CI/import/runtime/GUI verification was run.
