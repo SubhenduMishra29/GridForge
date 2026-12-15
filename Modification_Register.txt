@@ -20732,7 +20732,7 @@ Changes:
 - Preserved explicit selection clearing across Study projection refreshes so
   a refresh cannot silently select a different Study Case.
 - Added the #1767 archive-integrity status/read-model presentation path while
-  retaining the more explicit archive execution identity labels from #1771.
+  using the latest #1767 archive execution provenance labels.
 - Reconciled the latest #1767 StudyProjection archive-verification behavior.
 - Study definitions, execution, result data and archive authority remain
   Application-owned; UI widgets remain presentation and interaction surfaces.
@@ -20741,3 +20741,7 @@ Verification boundary:
 - GitHub source fetch and fetch-back only.
 - No tests, CI, imports, runtime, Qt startup or GUI acceptance run.
 - No PR merged and no issue closed.
+
+- Study Inspector input-validation presentation now displays validation fields
+  when the Application Study Case read model publishes them, and otherwise
+  explicitly reports that no separate validation report is available.
