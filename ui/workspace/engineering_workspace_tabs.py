@@ -168,17 +168,6 @@ class ReportsWorkspaceView(QWidget):
             "Short-Circuit Equipment, Terminal and Conductor Inspector", result_detail_panel
         ))
         result_detail_layout.addWidget(self._short_circuit_inspector)
-        self._structured_result_table = QTableWidget(result_detail_panel)
-        self._structured_result_table.setColumnCount(4)
-        self._structured_result_table.setHorizontalHeaderLabels(
-            ("Section", "Identity", "Status", "Engineering Details")
-        )
-        self._structured_result_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self._structured_result_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        result_detail_layout.addWidget(QLabel(
-            "Contingency / Protection Study Detail", result_detail_panel
-        ))
-        result_detail_layout.addWidget(self._structured_result_table)
         results_splitter = QSplitter(Qt.Orientation.Horizontal, self)
         results_splitter.addWidget(self._results_list)
         results_splitter.addWidget(result_detail_panel)
@@ -581,137 +570,6 @@ class ReportsWorkspaceView(QWidget):
                 item.setSelected(False)
         self._update_archive_compare_enabled()
 
-    @staticmethod
-    def _display_result_value(value: Any) -> str:
-        if value is None:
-            return "—"
-        return str(getattr(value, "value", value))
-
-    def _set_structured_result_rows(
-        self, rows: tuple[tuple[str, str, str, str], ...]
-    ) -> None:
-        table = self._structured_result_table
-        table.setSortingEnabled(False)
-        table.setRowCount(len(rows))
-        for row_index, values in enumerate(rows):
-            for column, value in enumerate(values):
-                table.setItem(row_index, column, QTableWidgetItem(str(value)))
-        table.resizeColumnsToContents()
-        table.setSortingEnabled(True)
-
-    def _render_contingency_result(self, result: Any) -> None:
-        rows: list[tuple[str, str, str, str]] = []
-        cases = tuple(getattr(result, "cases", ()) or ())
-        rows.append((
-            "Summary", "Contingency Analysis",
-            "SUCCESS" if bool(getattr(result, "success", False)) else "INCOMPLETE",
-            f"Converged={bool(getattr(result, 'converged', False))}; "
-            f"cases={len(cases)}; failed={len(tuple(getattr(result, 'failed_cases', ()) or ()))}; "
-            f"violated={len(tuple(getattr(result, 'violated_cases', ()) or ()))}",
-        ))
-        critical_cases = tuple(getattr(result, "critical_cases", ()) or ())
-        if critical_cases:
-            rows.append(("Critical", "Cases", "FLAGGED", ", ".join(map(str, critical_cases))))
-        for case in cases:
-            case_id = str(getattr(case, "case_id", "unknown"))
-            outages = tuple(getattr(case, "outages", ()) or ())
-            violations = tuple(getattr(case, "violations", ()) or ())
-            rows.append((
-                "Case", case_id,
-                "CONVERGED" if bool(getattr(case, "converged", False))
-                else "FAILED" if not bool(getattr(case, "success", False)) else "NOT CONVERGED",
-                f"Outages={', '.join(map(str, outages)) or '—'}; violations={len(violations)}; "
-                f"error={getattr(case, 'error', None) or '—'}",
-            ))
-            for index, violation in enumerate(violations, start=1):
-                rows.append((
-                    "Violation", f"{case_id} / {index}",
-                    str(getattr(violation, "category", "unknown")),
-                    f"Element={getattr(violation, 'element_id', '—')}; "
-                    f"value={self._display_result_value(getattr(violation, 'value', None))}; "
-                    f"limit={self._display_result_value(getattr(violation, 'limit', None))}; "
-                    f"severity={self._display_result_value(getattr(violation, 'severity', None))}",
-                ))
-        for index, violation in enumerate(
-            tuple(getattr(result, "critical_violations", ()) or ()), start=1
-        ):
-            rows.append((
-                "Critical Violation", str(index),
-                str(getattr(violation, "category", "unknown")),
-                f"Element={getattr(violation, 'element_id', '—')}; "
-                f"value={self._display_result_value(getattr(violation, 'value', None))}; "
-                f"limit={self._display_result_value(getattr(violation, 'limit', None))}; "
-                f"severity={self._display_result_value(getattr(violation, 'severity', None))}",
-            ))
-        self._set_structured_result_rows(tuple(rows))
-
-    def _render_protection_result(self, result: Any) -> None:
-        rows: list[tuple[str, str, str, str]] = []
-        scenarios = tuple(getattr(result, "fault_scenarios", ()) or ())
-        rows.append((
-            "Summary", "Protection Study",
-            str(getattr(result, "status", "unknown")).upper(),
-            f"Scope={getattr(result, 'evaluation_scope', 'unknown')}; "
-            f"topology revision={getattr(result, 'topology_revision', 'unknown')}; "
-            f"dependency snapshot={getattr(result, 'dependency_snapshot_status', 'unknown')}; "
-            f"measurement snapshot evaluated={bool(getattr(result, 'measurement_snapshot_evaluated', False))}; "
-            f"scenarios={len(scenarios)}",
-        ))
-
-        def append_decisions(owner: Any, identity: str) -> None:
-            for index, decision in enumerate(
-                tuple(getattr(owner, "decisions", ()) or ()), start=1
-            ):
-                rows.append((
-                    "Relay Decision", f"{identity} / {index}",
-                    "BLOCKED" if bool(getattr(decision, "blocked", False))
-                    else "OPERATE" if bool(getattr(decision, "operate", False))
-                    else "PICKUP" if bool(getattr(decision, "pickup", False))
-                    else "NO PICKUP",
-                    f"Function={getattr(decision, 'element_id', '—')}; "
-                    f"relay={getattr(decision, 'relay_id', '—')}; "
-                    f"trip request={bool(getattr(decision, 'trip_request', False))}; "
-                    f"valid={bool(getattr(decision, 'valid', False))}; "
-                    f"operating time={self._display_result_value(getattr(decision, 'operating_time', None))} s",
-                ))
-
-        if not scenarios:
-            append_decisions(getattr(result, "execution", None), "Measurement Snapshot")
-        for scenario in scenarios:
-            scenario_id = str(getattr(scenario, "scenario_id", "unknown"))
-            configuration = getattr(scenario, "configuration", None)
-            short_circuit = getattr(scenario, "short_circuit_result", None)
-            execution = getattr(scenario, "execution", None)
-            rows.append((
-                "Fault Scenario", scenario_id,
-                str(self._display_result_value(getattr(short_circuit, "status", "unknown"))).upper(),
-                f"Fault={self._display_result_value(getattr(configuration, 'fault_type', None))}; "
-                f"bus={getattr(configuration, 'fault_bus_id', '—')}; "
-                f"impedance={getattr(configuration, 'fault_impedance', '—')} Ω; "
-                f"measurement complete={bool(getattr(scenario, 'measurement_contributions_complete', False))}; "
-                f"relay evaluation complete={bool(getattr(scenario, 'relay_evaluation_completed', False))}",
-            ))
-            append_decisions(execution, scenario_id)
-            coordination = getattr(scenario, "coordination_report", None)
-            for index, grade in enumerate(
-                tuple(getattr(coordination, "grades", ()) or ()), start=1
-            ):
-                rows.append((
-                    "Coordination", f"{scenario_id} / {index}",
-                    str(self._display_result_value(getattr(grade, "status", "unknown"))).upper(),
-                    f"Downstream={getattr(grade, 'downstream_function_id', '—')}; "
-                    f"upstream={getattr(grade, 'upstream_function_id', '—')}; "
-                    f"available CTI={getattr(grade, 'available_cti_s', '—')} s; "
-                    f"required CTI={getattr(grade, 'required_cti_s', '—')} s",
-                ))
-            for diagnostic in tuple(getattr(scenario, "diagnostics", ()) or ()):
-                rows.append(("Diagnostic", scenario_id, "SCENARIO", str(diagnostic)))
-            for diagnostic in tuple(getattr(execution, "diagnostics", ()) or ()):
-                rows.append(("Diagnostic", scenario_id, "RELAY", str(diagnostic)))
-        for diagnostic in tuple(getattr(result, "diagnostics", ()) or ()):
-            rows.append(("Diagnostic", "Protection Study", "RESULT", str(diagnostic)))
-        self._set_structured_result_rows(tuple(rows))
-
     def _show_selected_result(self, row: int) -> None:
         self._result_details.clear()
         self._bus_results.setRowCount(0)
@@ -724,7 +582,6 @@ class ReportsWorkspaceView(QWidget):
             )
         self._short_circuit_contributions.setRowCount(0)
         self._short_circuit_inspector.setRowCount(0)
-        self._set_structured_result_rows(())
         if row < 0 or row >= self._results_list.count():
             self._result_details.addItem("No published Study Result is available.")
             return
@@ -757,10 +614,6 @@ class ReportsWorkspaceView(QWidget):
                 panel.set_structured_result_details(
                     title, self._study_result_detail_lines(result)
                 )
-        if study_type == "contingency":
-            self._render_contingency_result(value)
-        elif study_type == "protection":
-            self._render_protection_result(value)
         if study_type == "power_flow":
             buses = tuple(getattr(value, "buses", ()) or ())
             self._bus_results.setRowCount(len(buses))
