@@ -61,7 +61,7 @@ class StudyInspectorWidget(QWidget):
         study_type = str(getattr(row, "study_type", "unknown"))
         status = str(getattr(row, "status", "unknown"))
         current = bool(getattr(row, "current", True))
-        self._identity.setText(f"{name}\\nType: {study_type}")
+        self._identity.setText(f"{name}\nType: {study_type}")
         self._status.setText(f"Lifecycle: {status}")
         self._freshness.setText(
             "Revision freshness: CURRENT" if current else "Revision freshness: STALE"
@@ -75,15 +75,15 @@ class StudyInspectorWidget(QWidget):
             if not value.startswith("configuration") and not value.startswith("case_source_revision")
         )
         self._configuration.setText(
-            "Configuration:\\n" + ("\\n".join(configuration) if configuration else "Not supplied by the Study Case read model.")
+            "Configuration:\n" + ("\n".join(configuration) if configuration else "Not supplied by the Study Case read model.")
         )
         self._provenance.setText(
-            "Source revision:\\n" + ("\\n".join(provenance) if provenance else "Unavailable")
+            "Source revision:\n" + ("\n".join(provenance) if provenance else "Unavailable")
         )
         message = str(getattr(row, "message", "") or "").strip()
         diagnostics = ([f"Lifecycle detail: {message}"] if message else []) + list(execution)
         self._diagnostics.setText(
-            "Execution / solver diagnostics:\\n" + ("\\n".join(diagnostics) if diagnostics else "No execution diagnostics are published.")
+            "Execution / solver diagnostics:\n" + ("\n".join(diagnostics) if diagnostics else "No execution diagnostics are published.")
         )
         if self._dashboard is not None:
             self._dashboard.setVisible(study_type == "transient_stability")
