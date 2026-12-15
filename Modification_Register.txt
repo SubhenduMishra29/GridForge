@@ -20172,3 +20172,24 @@ Verification boundary: source updates and GitHub fetch-back only. No tests,
 imports, CI/workflows, application startup, Qt runtime or GUI acceptance checks
 were run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Transient boundary equipment-identity drilldown
+Date: 2026-12-15
+Target: PR #1696 foundation
+Branch: feat/transient-boundary-equipment-drilldown-1696
+
+- Added a contextual drilldown beneath the pre/post boundary comparison.
+- Selecting a stable equipment/channel identity gathers every published
+  terminal-voltage, branch-current, electrical-power, switch-state and
+  switch-availability row carrying that exact identity.
+- The drilldown preserves the original pre/post values and explicit
+  unavailable/not-recorded states; it does not group by guessed name prefixes,
+  list position, timestamps or inferred equipment relationships.
+- No solver rerun, numerical derivation, state reconstruction or mutation.
+
+Verification boundary: source update and GitHub fetch-back only. No tests,
+imports, CI/workflows, application startup, Qt runtime or GUI acceptance checks
+were run, per current instruction.
+======================================================================
