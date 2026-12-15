@@ -155,6 +155,20 @@ class StudyCasesPanelWidget(QWidget):
         self._contingency_table.setVisible(False)
         self._contingency_result_value = None
         self._contingency_provenance_lines: tuple[str, ...] = ()
+        self._contingency_aggregate_heading = QLabel("Recurring Contingency Violations", self)
+        self._contingency_aggregate_summary = QLabel("Equipment ranked by recurring violations across evaluated outage cases.", self)
+        self._contingency_aggregate_summary.setWordWrap(True)
+        self._contingency_aggregate_table = QTableWidget(self)
+        self._contingency_aggregate_table.setColumnCount(6)
+        self._contingency_aggregate_table.setHorizontalHeaderLabels((
+            "Violation Class", "Affected Equipment / Bus", "Occurrences",
+            "Cases Affected", "Maximum Severity", "Critical Outage Cases",
+        ))
+        self._contingency_aggregate_table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self._contingency_aggregate_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self._contingency_aggregate_table.cellClicked.connect(self._on_contingency_aggregate_clicked)
+        self._contingency_aggregate_table.setSortingEnabled(True)
+        self._contingency_aggregate_table.setVisible(False)
         self._contingency_detail_heading = QLabel("Contingency Case Detail", self)
         self._contingency_detail_summary = QLabel("Select a contingency case to inspect its diagnostics and engineering violations.", self)
         self._contingency_detail_summary.setWordWrap(True)
@@ -207,6 +221,9 @@ class StudyCasesPanelWidget(QWidget):
         layout.addWidget(self._contingency_filter)
         layout.addWidget(self._contingency_search)
         layout.addWidget(self._contingency_table)
+        layout.addWidget(self._contingency_aggregate_heading)
+        layout.addWidget(self._contingency_aggregate_summary)
+        layout.addWidget(self._contingency_aggregate_table)
         layout.addWidget(self._contingency_detail_heading)
         layout.addWidget(self._contingency_detail_summary)
         layout.addWidget(self._contingency_detail_table)
@@ -497,6 +514,95 @@ class StudyCasesPanelWidget(QWidget):
         if identities:
             self._contingency_navigation_handler(identities)
 
+    @staticmethod
+    def _contingency_violation_label(category: object) -> str:
+        normalized = str(category or "unknown").strip().lower()
+        return {
+            "voltage_low": "Low voltage",
+            "voltage_high": "High voltage",
+            "thermal": "Line thermal overload",
+            "transformer_thermal": "Transformer thermal overload",
+        }.get(normalized, normalized.replace("_", " ").title())
+
+    def _render_contingency_aggregate(self) -> None:
+        """Rank recurring violation locations using the published case results."""
+        value = self._contingency_result_value
+        cases = tuple(getattr(value, "cases", ()) or ()) if value is not None else ()
+        grouped: dict[tuple[str, str], dict[str, object]] = {}
+        for case in cases:
+            case_id = str(getattr(case, "case_id", "Unknown case"))
+            outages = tuple(str(item) for item in (getattr(case, "outages", ()) or ()))
+            for violation in tuple(getattr(case, "violations", ()) or ()):
+                category = str(getattr(violation, "category", "unknown") or "unknown")
+                equipment_id = str(getattr(violation, "element_id", "unknown") or "unknown")
+                key = (category, equipment_id)
+                record = grouped.setdefault(key, {
+                    "case_ids": set(), "occurrences": 0, "severity": None,
+                    "value": None, "limit": None, "outages": set(),
+                })
+                record["case_ids"].add(case_id)
+                record["occurrences"] = int(record["occurrences"]) + 1
+                record["outages"].update(outages)
+                severity = getattr(violation, "severity", None)
+                current = record["severity"]
+                if isinstance(severity, (int, float)) and not isinstance(severity, bool):
+                    if not isinstance(current, (int, float)) or severity > current:
+                        record["severity"] = severity
+                        record["value"] = getattr(violation, "value", None)
+                        record["limit"] = getattr(violation, "limit", None)
+                elif current is None and severity is not None:
+                    record["severity"] = severity
+                    record["value"] = getattr(violation, "value", None)
+                    record["limit"] = getattr(violation, "limit", None)
+        rows = []
+        for (category, equipment_id), record in grouped.items():
+            case_ids = tuple(sorted(record["case_ids"]))
+            severity = record["severity"]
+            severity_text = "—" if severity is None else str(severity)
+            if record["value"] is not None or record["limit"] is not None:
+                severity_text += f" (value {record['value']}, limit {record['limit']})"
+            rows.append((
+                self._contingency_violation_label(category),
+                equipment_id,
+                int(record["occurrences"]),
+                len(case_ids),
+                severity_text,
+                ", ".join(case_ids),
+                case_ids,
+                tuple(sorted(record["outages"])),
+            ))
+        rows.sort(key=lambda row: (-row[2], -row[3], row[0], row[1]))
+        self._contingency_aggregate_table.setSortingEnabled(False)
+        self._contingency_aggregate_table.setRowCount(len(rows))
+        for row_index, row in enumerate(rows):
+            for column, rendered in enumerate(row[:6]):
+                cell = QTableWidgetItem(str(rendered))
+                if column == 1:
+                    cell.setData(32, (row[1],))
+                    cell.setData(33, row[6])
+                    cell.setData(34, row[7])
+                self._contingency_aggregate_table.setItem(row_index, column, cell)
+        self._contingency_aggregate_table.setSortingEnabled(True)
+        has_result = value is not None
+        self._contingency_aggregate_heading.setVisible(has_result)
+        self._contingency_aggregate_summary.setVisible(has_result)
+        self._contingency_aggregate_table.setVisible(has_result and bool(rows))
+        self._contingency_aggregate_summary.setText(
+            f"{len(rows)} affected equipment/bus locations across "
+            f"{len(cases)} evaluated cases; ranked by violation occurrences."
+            if rows else "No engineering violations were reported in the evaluated cases."
+        )
+        self._contingency_aggregate_table.resizeColumnsToContents()
+
+    def _on_contingency_aggregate_clicked(self, row: int, _column: int) -> None:
+        if self._contingency_navigation_handler is None:
+            return
+        item = self._contingency_aggregate_table.item(row, 1)
+        targets = item.data(32) if item is not None else ()
+        identities = tuple(str(value) for value in (targets or ()) if str(value).strip())
+        if identities:
+            self._contingency_navigation_handler(identities)
+
     def _render_contingency_case_detail(self, case: object) -> None:
         """Show case-level diagnostics and violations from the published result."""
         case_id = str(getattr(case, "case_id", "Unknown case"))
@@ -543,6 +649,7 @@ class StudyCasesPanelWidget(QWidget):
         self._contingency_detail_heading.setVisible(True)
         self._contingency_detail_summary.setVisible(True)
         self._contingency_detail_table.resizeColumnsToContents()
+        self._render_contingency_aggregate()
 
     def set_contingency_result(self, value: object, *, provenance: object | None = None, historical: bool = False) -> None:
         """Render live or archived Application-published contingency cases."""
@@ -646,9 +753,14 @@ class StudyCasesPanelWidget(QWidget):
         self._contingency_table.resizeColumnsToContents()
         self._contingency_filter.setVisible(value is not None)
         self._contingency_search.setVisible(value is not None)
+        self._render_contingency_aggregate()
 
     def set_result_details(self, title: str, lines: Iterable[str]) -> None:
         self._contingency_result_value = None
+        self._contingency_aggregate_table.setRowCount(0)
+        self._contingency_aggregate_table.setVisible(False)
+        self._contingency_aggregate_heading.setVisible(False)
+        self._contingency_aggregate_summary.setVisible(False)
         self._contingency_table.setVisible(False)
         self._contingency_filter.setVisible(False)
         self._contingency_search.setVisible(False)
