@@ -681,7 +681,7 @@ class TransientResultViewWidget(QWidget):
                 return "Available" if value else "Unavailable"
             return "Closed" if value else "Open"
 
-        rows: list[tuple[str, str, object, object, str]] = []
+        rows: list[tuple[str, str, str, str]] = []
         channel_groups = (
             ("Terminal voltage", item.pre_terminal_voltages, item.post_terminal_voltages),
             ("Branch current", item.pre_branch_currents, item.post_branch_currents),
@@ -700,10 +700,10 @@ class TransientResultViewWidget(QWidget):
                     after = "Not recorded"
                 else:
                     after = format_value(post[identity], quantity)
-                rows.append((quantity, str(identity), before, after, ""))
+                rows.append((quantity, str(identity), before, after))
 
         self._boundary_comparison.setRowCount(len(rows))
-        for row_index, (quantity, identity, before, after, _unused) in enumerate(rows):
+        for row_index, (quantity, identity, before, after) in enumerate(rows):
             for column, value in enumerate((quantity, identity, before, after)):
                 self._boundary_comparison.setItem(
                     row_index, column, QTableWidgetItem(str(value))
