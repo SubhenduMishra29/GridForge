@@ -694,7 +694,7 @@ class Application:
         return self._control_signal_mapping
 
     def _validate_control_signal_mapping(self, mapping: ControlSignalMapping, configuration: Any) -> None:
-        """Validate binding destinations against the active project Control graph."""
+        """Validate source and destination contracts against the active project Control graph."""
         if self._control_service is None:
             raise RuntimeError("Control service is required to validate signal mapping destinations.")
         if configuration is not self._control_service.configuration:
@@ -706,10 +706,49 @@ class Application:
             destination = binding.destination
             if source.domain not in {"core", "measurement"}:
                 raise ValueError(f"Unsupported signal domain {source.domain!r} for {source.element_type}:{source.object_id}:{source.signal}.")
-            if source.domain == "measurement":
+            if source.domain == "core":
+                if not isinstance(self._read_service, ReadService):
+                    raise RuntimeError("Application ReadService is required for Core-domain Control bindings.")
+                source_model = self._read_service.element(source.element_type, source.object_id)
+                source_attributes = source_model.attributes
+                if source.signal not in source_attributes:
+                    raise ValueError(
+                        f"Signal mapping references unavailable Core source signal "
+                        f"{source.element_type}:{source.object_id}.{source.signal}."
+                    )
+                source_value = source_attributes[source.signal]
+                if source.expected_type is not None:
+                    accepted_source_types = (
+                        source.expected_type
+                        if isinstance(source.expected_type, tuple)
+                        else (source.expected_type,)
+                    )
+                    if not isinstance(source_value, accepted_source_types):
+                        raise TypeError(
+                            f"Core source {source.element_type}:{source.object_id}.{source.signal} "
+                            "does not satisfy its declared expected_type."
+                        )
+            else:
                 if self._measurement_channel_read_service is None:
                     raise ValueError("MeasurementChannelReadService is required for measurement-domain Control bindings.")
-                self._measurement_channel_read_service.channel(source.object_id)
+                measurement = self._measurement_channel_read_service.channel(source.object_id)
+                if source.signal not in {"value", "engineering_value", measurement.signal_type.lower()}:
+                    raise ValueError(
+                        f"Signal mapping references unavailable MeasurementChannel signal "
+                        f"{source.object_id}.{source.signal}."
+                    )
+                if source.expected_type is not None:
+                    accepted_source_types = (
+                        source.expected_type
+                        if isinstance(source.expected_type, tuple)
+                        else (source.expected_type,)
+                    )
+                    source_value_type = bool if measurement.signal_type.upper() == "DIGITAL" else float
+                    if source_value_type not in accepted_source_types:
+                        raise TypeError(
+                            f"MeasurementChannel source {source.object_id!r} "
+                            "does not satisfy its declared expected_type."
+                        )
             component = records.get(destination.component_id)
             if component is None:
                 raise ValueError(f"Signal mapping destination component {destination.component_id!r} does not exist.")
@@ -733,7 +772,12 @@ class Application:
                         f"({input_definition.value_type.__name__}) is incompatible with {names}."
                     )
 
-    def configure_control_signal_mapping(self, mapping: ControlSignalMapping | None) -> None:
+    def configure_control_signal_mapping(
+        self,
+        mapping: ControlSignalMapping | None,
+        *,
+        project_id: str | None = None,
+    ) -> None:
         """Configure or clear project-scoped signal bindings through Application.
 
         UI edits use SetControlSignalMappingCommand so configuration participates
@@ -755,19 +799,31 @@ class Application:
                 read_service=self._read_service,
                 measurement_read_service=self._measurement_channel_read_service,
             )
-        project_id = None
         if mapping is not None:
             lifecycle = self._project_lifecycle
             active_context = lifecycle.context if lifecycle is not None else None
-            project_id = (
-                active_context.project_id if active_context is not None
-                else self._control_service.configuration.project_id if self._control_service is not None
-                else None
+            resolved_project_id = (
+                project_id
+                if project_id is not None
+                else (
+                    active_context.project_id if active_context is not None
+                    else self._control_service.configuration.project_id if self._control_service is not None
+                    else None
+                )
             )
-            if not isinstance(project_id, str) or not project_id.strip():
+            if not isinstance(resolved_project_id, str) or not resolved_project_id.strip():
                 raise RuntimeError("Control signal mapping requires an identifiable project owner.")
+            if (
+                self._control_service is not None
+                and self._control_service.configuration.project_id != resolved_project_id
+            ):
+                raise ValueError(
+                    "Control signal mapping project_id does not match the active Control configuration."
+                )
+        else:
+            resolved_project_id = None
         self._control_signal_mapping = mapping
-        self._control_signal_mapping_project_id = project_id
+        self._control_signal_mapping_project_id = resolved_project_id
         if next_cycle is not None:
             self._control_cycle = next_cycle
 
@@ -5992,7 +6048,88 @@ class Application:
                 "simulation_time": result.simulation_time,
                 "state": "completed" if not result.execution.failed_decisions else "completed_with_failures",
             }))
-            return result
+            return replace(
+                result,
+                project_id=active_context.project_id,
+                activation_generation=lifecycle.activation_generation,
+            )
+
+    def evaluate_control_feedback(self, cycle_result: ControlCycleResult, control_id: str):
+        """Evaluate one executed Control decision against its configured authenticated readback."""
+        from core.application.control_feedback import ControlFeedbackEvaluator
+
+        if not isinstance(cycle_result, ControlCycleResult):
+            raise TypeError("cycle_result must be a ControlCycleResult.")
+        if not isinstance(control_id, str) or not control_id.strip() or control_id != control_id.strip():
+            raise ValueError("control_id must be a canonical non-empty string.")
+        normalized_id = control_id
+        with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            context = lifecycle.context
+            if context is None or not lifecycle.has_project or lifecycle.state != "ACTIVE":
+                raise RuntimeError("Control feedback requires an active project.")
+            if (
+                cycle_result.project_id != context.project_id
+                or cycle_result.activation_generation != lifecycle.activation_generation
+            ):
+                raise RuntimeError("Control cycle result belongs to a stale or different project activation.")
+            configuration = self.control_service.configuration
+            if configuration.project_id != context.project_id:
+                raise RuntimeError("Control configuration does not belong to the active project.")
+            binding = next(
+                (item for item in configuration.feedback_bindings if item.control_id == normalized_id),
+                None,
+            )
+            if binding is None:
+                raise KeyError(f"No feedback binding is configured for Control action {normalized_id!r}.")
+            decision = next(
+                (item for item in cycle_result.evaluation.decisions if item.control_id == normalized_id),
+                None,
+            )
+            if decision is None or decision not in cycle_result.execution.executed_decisions:
+                raise RuntimeError("Physical feedback can only be evaluated for an exactly executed Control decision.")
+            snapshot = self.measurement_channel_service.read_feedback_snapshot(
+                binding.measurement_channel_id
+            )
+            return ControlFeedbackEvaluator.evaluate(
+                decision,
+                binding,
+                snapshot,
+                executed_decisions=cycle_result.execution.executed_decisions,
+                project_id=context.project_id,
+                activation_generation=lifecycle.activation_generation,
+            )
+
+    def reset_control_runtime(self) -> None:
+        """Reset the active project's Control logic within the Application boundary.
+
+        Project transitions and Control cycles share the execution lock, so a
+        reset cannot interleave with evaluation, action dispatch, or activation.
+        """
+        with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            active_context = lifecycle.context
+            if active_context is None or not lifecycle.has_project or lifecycle.state != "ACTIVE":
+                raise RuntimeError("Control reset requires an active project.")
+            if self._control_service is None:
+                raise RuntimeError("Application Control service is not configured.")
+            configuration = self.control_service.configuration
+            if configuration.project_id != active_context.project_id:
+                raise RuntimeError("Control configuration project_id does not match the active project.")
+            engine = self.control_engine
+            if engine.configuration is not configuration:
+                raise RuntimeError("ControlEngine configuration is not the active Application Control configuration.")
+            if engine.logic_engine is not self.control_service.program.engine:
+                raise RuntimeError("ControlEngine LogicEngine is not the active LadderProgram.engine.")
+            if engine.activation_generation != lifecycle.activation_generation:
+                raise RuntimeError("ControlEngine activation generation is stale for the active project.")
+            scope = self._project_scope_metadata()
+            engine.reset()
+            self._event_bus.publish(ControlStateChanged(metadata={
+                **scope,
+                "state": "reset",
+                "simulation_time": None,
+            }))
 
     def prepare_creation_command(self, intent: CreationCommitIntent) -> Command:
         """Translate intent using the trusted Application creation contract."""
