@@ -125,7 +125,9 @@ class ReportsWorkspaceView(QWidget):
         self._result_case_filter.currentIndexChanged.connect(self._apply_result_filters)
         self._result_type_filter.currentIndexChanged.connect(self._apply_result_filters)
         self._result_freshness_filter.currentIndexChanged.connect(self._apply_result_filters)
+        self._results_list.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
         self._results_list.currentRowChanged.connect(self._show_selected_result)
+        self._results_list.itemSelectionChanged.connect(self._update_live_compare_enabled)
         self._export_handler: Any | None = None
         self._study_cases_panel: Any | None = None
         self._case_selection_handler: Any | None = None
@@ -187,6 +189,10 @@ class ReportsWorkspaceView(QWidget):
         result_filter_row.addWidget(QLabel("Result State", results_page))
         result_filter_row.addWidget(self._result_freshness_filter)
         result_filter_row.addWidget(self._export_result_button)
+        self._compare_live_button = QPushButton("Compare Selected Results", results_page)
+        self._compare_live_button.setEnabled(False)
+        self._compare_live_button.clicked.connect(self.compare_selected_executions)
+        result_filter_row.addWidget(self._compare_live_button)
         results_layout.addLayout(result_filter_row)
         results_layout.addWidget(results_splitter)
         self._power_flow_chart = QChartView(results_page)
@@ -493,6 +499,7 @@ class ReportsWorkspaceView(QWidget):
             -1,
         )
         if self._results_list.currentRow() != selected_row:
+            self._results_list.clearSelection()
             self._results_list.setCurrentRow(selected_row)
 
     def set_export_handler(self, handler: Any | None) -> None:
@@ -528,6 +535,18 @@ class ReportsWorkspaceView(QWidget):
         if normalized_source == "archive":
             return self._archive_records_by_id.get(identity)
         return None
+
+    def _update_live_compare_enabled(self) -> None:
+        if not hasattr(self, "_compare_live_button"):
+            return
+        self._compare_live_button.setEnabled(len(self._selected_live_result_refs()) == 2)
+
+    def _selected_live_result_refs(self) -> tuple[tuple[str, str], ...]:
+        return tuple(
+            ("live", str(item.data(Qt.ItemDataRole.UserRole)))
+            for item in self._results_list.selectedItems()
+            if item.data(Qt.ItemDataRole.UserRole) is not None
+        )
 
     def _update_transient_export_enabled(self) -> None:
         if not hasattr(self, "_export_transient_button"):
@@ -1315,8 +1334,15 @@ class ReportsWorkspaceView(QWidget):
         if self._tabs.currentIndex() == 2:
             archive_ids = self._selected_archive_ids()
             execution_refs = tuple(("archive", str(identity)) for identity in archive_ids)
-        else:
+        elif self._tabs.currentIndex() == 0:
+            execution_refs = self._selected_live_result_refs()
+        elif self._tabs.currentIndex() == 1:
             execution_refs = self.selected_study_execution_refs()
+        else:
+            execution_refs = (
+                self._selected_live_result_refs()
+                or self.selected_study_execution_refs()
+            )
             if not execution_refs:
                 archive_ids = self._selected_archive_ids()
                 execution_refs = tuple(("archive", str(identity)) for identity in archive_ids)
