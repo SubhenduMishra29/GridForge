@@ -20040,6 +20040,58 @@ Date: 2026-12-15
   archive provenance. No solver execution or numerical calculation is added.
 - Static source review and Git fetch-back only. No tests, CI, imports, runtime
   or GUI acceptance performed.
+======================================================================
+GridForge V2 — Protection Study authoring and durable project definition
+Date: 2026-12-15
+Branch: integration/protection-study-1696-r4
+Target: Engineering Workbench PR #1696
+
+- Protection Study authoring uses the Application-owned configuration snapshot,
+  typed fault-scenario and coordination-pair contracts, and the existing
+  StudyService registration/execution boundary.
+- Studies panel supports repeatable fault scenarios and coordination pairs.
+  Protection function and CT binding choices come from existing Application
+  read models; pair references are validated against the captured project
+  configuration.
+- StudyProjection routes Protection StudyResultReadModel values to a dedicated
+  scenario-grouped result presentation. Protection decisions remain
+  non-operating study output; no breaker trip or live setting mutation occurs.
+- ProjectPersistenceService now serializes/deserializes Protection Study
+  definitions, including nested fault scenarios, coordination timing
+  envelopes, relay-current traces, dynamic evidence and coordination pairs.
+  Load validates project identity, Bus references, function ownership and CT
+  binding ownership/type. Existing project save and activation lifecycle
+  already carries Study Case definitions; this closes the Protection typed
+  configuration gap in that established path.
+- No solver/runtime objects or Study result graphs are serialized.
+
+Verification:
+- Source edits and GitHub fetch-back inspection only.
+- No tests, imports, CI, runtime, GUI, save/reopen execution, solver execution
+  or numerical scenario execution performed, per instruction.
+
+======================================================================
+GridForge V2 — Protection Study relay decision evidence presentation
+Date: 2026-12-15
+Branch: integration/protection-study-1696-r4
+Target: Engineering Workbench PR #1696
+
+- Protection scenario result presentation now exposes the canonical
+  ProtectionDecision state independently: pickup, operate, trip request,
+  blocked, validity and operating time.
+- Where the immutable decision metadata contains correlated measurement
+  evidence, the panel displays the scenario/binding/channel/instrument/
+  RelayInput identifiers, quantity, phase, reference basis, values and
+  provenance. The panel reads metadata only and performs no measurement
+  conversion, protection evaluation or breaker operation.
+- This is a presentation seam only. Full detached sample aggregation on
+  ProtectionFaultScenarioResult remains a separate Application contract
+  task; do not infer absent evidence from UI or reconstruct it from live
+  MeasurementChannel objects.
+
+Verification:
+- Static source edit and GitHub fetch-back inspection only.
+- No tests, imports, CI, runtime, GUI or numerical execution performed.
 
 ======================================================================
 
