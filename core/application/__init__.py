@@ -22,6 +22,11 @@ from .network_exchange import (
     ResolvedNetworkExchange,
     NetworkExchangeResolver,
 )
+from .services.measurement_channel_service import (
+    SolverMeasurementBinding,
+    SolverMeasurementResultAttestation,
+    AuthorizedSolverMeasurementResult,
+)
 from .simulation_session import (
     SimulationSessionError,
     SimulationSessionState,
@@ -160,6 +165,9 @@ __all__ = [
     "SimulationSessionState",
     "SimulationSessionSnapshot",
     "SimulationSessionService",
+    "SolverMeasurementBinding",
+    "SolverMeasurementResultAttestation",
+    "AuthorizedSolverMeasurementResult",
     "PowerFlowExchangeCompositionError",
     "build_initial_electrical_exchange_frame",
     "TERMINAL_CURRENT_INJECTION_CHANNEL",
