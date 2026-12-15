@@ -1390,9 +1390,8 @@ class ReportsWorkspaceView(QWidget):
                 panel.set_protection_study_result(record, historical=True)
             elif study_type == "transient_stability":
                 model = (
-                    self._transient_result_provider()
-                    if archive_projection_selected and callable(self._transient_result_provider)
-                    else None
+                    getattr(panel, "transient_result_model", None)
+                    if archive_projection_selected else None
                 )
                 if model is not None:
                     self._transient_result_view.set_result(model)
