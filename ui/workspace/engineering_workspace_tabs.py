@@ -248,6 +248,9 @@ class ReportsWorkspaceView(QWidget):
         self._compare_archives = QPushButton("Compare Selected Executions", self)
         self._compare_archives.setEnabled(False)
         self._compare_archives.clicked.connect(self._compare_selected_archives)
+        self._inspect_archive_button = QPushButton("Inspect Archived Result", self)
+        self._inspect_archive_button.setEnabled(False)
+        self._inspect_archive_button.clicked.connect(self.inspect_selected_archive)
         self._export_archive_button = QPushButton(
             "Export Selected Archive / Comparison", self
         )
@@ -279,6 +282,7 @@ class ReportsWorkspaceView(QWidget):
         archive_layout.addLayout(archive_filter_row)
         archive_layout.addWidget(archive_splitter)
         archive_layout.addWidget(self._compare_archives)
+        archive_layout.addWidget(self._inspect_archive_button)
         archive_layout.addWidget(self._export_archive_button)
 
         self._specialized_results_page = QWidget(self)
@@ -1195,7 +1199,9 @@ class ReportsWorkspaceView(QWidget):
         return True
 
     def inspect_selected_result(self) -> bool:
-        """Focus the selected Application-published result and its specialized presentation."""
+        """Focus the selected Application-published live or archived result."""
+        if self._tabs.currentIndex() == 2 and len(self._selected_archive_ids()) == 1:
+            return self.inspect_selected_archive()
         result = self.selected_result()
         study_type = str(getattr(result, "study_type", "")).strip().lower()
         if study_type in {"contingency", "protection"}:
@@ -1221,6 +1227,18 @@ class ReportsWorkspaceView(QWidget):
         if study_type == "transient_stability":
             self.plot_selected_result()
         self._results_list.setFocus()
+        return True
+
+    def inspect_selected_archive(self) -> bool:
+        """Open the detailed read-only projection for one selected archive record."""
+        selected = self._selected_archive_ids()
+        if len(selected) != 1:
+            return False
+        self._show_selected_archive()
+        record = self._archive_records_by_id.get(selected[0])
+        if record is None:
+            return False
+        self._tabs.setCurrentIndex(3)
         return True
 
     def open_archive_comparison(self) -> bool:
@@ -1263,6 +1281,7 @@ class ReportsWorkspaceView(QWidget):
             callable(self._export_handler) and count in {1, 2}
         )
         self._compare_archives.setEnabled(count == 2)
+        self._inspect_archive_button.setEnabled(count == 1)
         self._compare_archives.setToolTip(
             "Compare exactly two archived Study executions."
             if count == 2 else "Select exactly two archived executions to compare."
@@ -1277,6 +1296,11 @@ class ReportsWorkspaceView(QWidget):
         if len(selected) != 1:
             if callable(self._archive_selection_handler):
                 self._archive_selection_handler(None)
+            if self._tabs.currentIndex() == 2 and self._study_cases_panel is not None:
+                self._study_cases_panel.set_result_details(
+                    "Archived Study Results",
+                    ("Select one archived execution to inspect its detailed result; select two to compare.",),
+                )
             self._archive_details.addItem(
                 "Select one archived execution to inspect its provenance; select two to compare."
             )
@@ -1285,6 +1309,11 @@ class ReportsWorkspaceView(QWidget):
         if record is None:
             if callable(self._archive_selection_handler):
                 self._archive_selection_handler(None)
+            if self._tabs.currentIndex() == 2 and self._study_cases_panel is not None:
+                self._study_cases_panel.set_result_details(
+                    "Archived Study Result",
+                    ("The selected archive record is no longer available.",),
+                )
             self._archive_details.addItem("The selected archived execution is no longer available.")
             return
         if callable(self._archive_selection_handler):
