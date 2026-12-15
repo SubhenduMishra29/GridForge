@@ -69,6 +69,7 @@ class ControlSurfaceHost(QWidget):
         self._application = application
         self._study_runtime = study_runtime
         self._study_reports_view: ReportsWorkspaceView | None = None
+        self._study_result_export_handler: Any | None = None
         self._host = EngineeringEditorHost(parent=self)
         self._shelves: dict[str, ToolShelf] = {}
         self._sld_document: Any | None = None
@@ -141,6 +142,7 @@ class ControlSurfaceHost(QWidget):
 
         study_surface = ReportsWorkspaceView(application, parent=self._host)
         self._study_reports_view = study_surface
+        study_surface.set_export_handler(self.export_selected_study_comparison)
         if study_runtime is not None:
             study_runtime.bind_reports_view(study_surface)
         self._host.register_editor(
@@ -161,6 +163,40 @@ class ControlSurfaceHost(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self._host)
 
+    def bind_study_result_export_handler(self, handler: Any) -> None:
+        """Bind Application read-model export serialization from the composition root."""
+        if not callable(handler):
+            raise TypeError("Study result export handler must be callable.")
+        self._study_result_export_handler = handler
+
+    def _export_published_study_result(self, result: object) -> None:
+        handler = self._study_result_export_handler
+        if not callable(handler):
+            QMessageBox.information(
+                self, "Study Result Export",
+                "Published Study Result export is not configured.",
+            )
+            return
+        filename, selected_filter = QFileDialog.getSaveFileName(
+            self, "Export Study Result", "study-result.json",
+            "JSON result (*.json);;Engineering CSV (*.csv)",
+        )
+        if not filename:
+            return
+        destination = Path(filename)
+        if destination.suffix.lower() not in {".json", ".csv"}:
+            suffix = ".csv" if "CSV" in selected_filter.upper() else ".json"
+            destination = destination.with_suffix(suffix)
+        try:
+            handler(result, str(destination))
+        except Exception as exc:
+            QMessageBox.critical(self, "Study Result Export Failed", str(exc))
+            return
+        QMessageBox.information(
+            self, "Study Result Export",
+            f"Study export saved to {destination}",
+        )
+
     def export_selected_study_comparison(self) -> None:
         """Export a selected contingency result or a two-execution comparison."""
         runtime = self._study_runtime
@@ -173,6 +209,23 @@ class ControlSurfaceHost(QWidget):
             activate("export")
             self.refresh_tool_shelves()
         execution_refs = reports.selected_study_execution_refs()
+        if len(execution_refs) == 1:
+            selected_result = reports.result_for_execution(
+                execution_refs[0][0], execution_refs[0][1]
+            )
+            if selected_result is not None:
+                self._export_published_study_result(selected_result)
+                return
+            QMessageBox.information(
+                self, "Study Result Export",
+                "The selected live/archive execution is no longer available.",
+            )
+            return
+        if not execution_refs:
+            selected_result = reports.selected_result()
+            if selected_result is not None:
+                self._export_published_study_result(selected_result)
+                return
         export_comparison = len(execution_refs) == 2
         if export_comparison:
             title = "Export Study Comparison"
