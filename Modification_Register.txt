@@ -15848,3 +15848,36 @@ Verification boundary:
 - Source fetched back for content verification only.
 - No tests, imports, CI, Qt runtime, application startup or GUI interaction.
 ======================================================================
+
+======================================================================
+GridForge V2 — Application-owned Protection Study configuration authoring
+Date: 2026-12-15
+Branch: feature/protection-study-authoring
+
+Correction:
+- Added an Application factory that captures the active project's
+  ProtectionProjectConfiguration into an immutable ProtectionStudyConfiguration
+  for Study Case authoring.
+- The factory validates active project scope, configuration ownership,
+  activation generation and source revision before and after snapshot capture.
+- Extended StudyCaseController to create typed Protection Study Cases using
+  explicit non-negative evaluation time and optional non-negative time step.
+- Reuses the existing Application StudyService registration and
+  ProtectionStudyHandler; no second execution authority was introduced.
+- Existing read_protection_configuration() compatibility behavior remains
+  unchanged.
+
+Remaining:
+- Protection fault-scenario authoring and typed coordination inputs.
+- Studies panel fields and result projection wiring for Protection.
+- Verify Study Case save/reopen and archive lifecycle.
+- Integrate only after the standalone Protection workflow is reconciled
+  against authoritative upstream and its owning PR.
+
+Verification:
+- Source edits committed to the Madhuri fork branch.
+- No tests, imports, CI, runtime execution or GUI experiments were run.
+- Fetch-back source inspection pending.
+- No issue closed.
+======================================================================
+
