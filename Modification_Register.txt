@@ -20510,3 +20510,11 @@ Final selection and plotting integration:
 - StudyCasesPanel.select_case now accepts None as an explicit clear
   operation, allowing Reports filters and empty states to clear the
   StudyProjection selection and numerical overlay coherently.
+
+
+Protection authoring composition fix:
+- Bound StudyCaseController.read_protection_authoring_catalog to
+  StudyCasesPanel.set_protection_catalog_handler in the composition root.
+  Protection Study authoring dropdowns now receive Application-owned
+  Protection function and measurement-binding choices instead of remaining
+  unpopulated due to a missing UI binding.
