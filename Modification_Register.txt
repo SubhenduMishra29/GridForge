@@ -20804,3 +20804,134 @@ Verification:
 - No tests, imports, application startup, Qt runtime, GUI acceptance or
   CI/workflows were run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Archive lifecycle and integrity status projection
+Date: 2026-12-15
+Branch: studies/results-workbench-completion
+PR: #1767
+
+Correction:
+- StudyResultArchiveVerification now carries an archive_present flag and
+  a stable status classification: missing, empty, partial or verified.
+  The new field has a default to preserve existing four-argument callers.
+- Verification distinguishes a missing project archive directory from an
+  existing archive with no execution records, including generation-scoped
+  verification.
+- Study Cases Explorer now displays the archive lifecycle state, valid and
+  invalid record counts, and detailed invalid-record diagnostics in its
+  tooltip. Verification failures are shown as unavailable rather than
+  being represented as an empty archive.
+- StudyProjection refreshes the status through the Application's existing
+  verify_archived_study_results read boundary. The projection does not
+  inspect persistence paths or bypass the Application layer.
+- Existing archive search and result selection behavior is unchanged.
+
+Verification:
+- Source, projection, panel and Modification Register fetched back and
+  checked for all four lifecycle states and verification error handling.
+- No tests, imports, application startup, Qt runtime, GUI acceptance or
+  CI/workflows were run, per current instruction.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Record-level archive integrity and provenance inspector
+Date: 2026-12-15
+Branch: studies/results-workbench-completion
+PR: #1767
+
+Correction:
+- Added a dedicated read-only Archive Record Integrity & Provenance
+  inspector to the canonical Reports results surface.
+- Selecting an archived execution now exposes its unique archive record ID,
+  original Study Case ID, project identity, activation generation, source
+  revision, UTC save time, study type/status and SLD draft document/snapshot
+  provenance.
+- The inspector reports checksum/archive-contract verification as VERIFIED
+  only when the record ID is present in the verifier's valid record set.
+  A matching invalid-record diagnostic is shown as FAILED with the
+  corresponding validation reason. Unconfirmed scope/verification errors
+  are never represented as success.
+- ReportsWorkspaceView retains the latest Application-published
+  verification report and renders record-specific checksum/schema status
+  beside the selected execution's provenance. It does not read archive
+  files or calculate checksums.
+- The archive integrity action distinguishes missing, empty, partial and
+  fully verified archives; a refresh invalidates the previous verification
+  report until verification is run again.
+- Selecting zero/multiple records clears record-specific inspection content.
+  Existing numerical result and transient-result presentation paths remain
+  separate.
+
+Verification:
+- Changed source files fetched back and inspected for the inspector,
+  selection binding, provenance fields and verified/failed/unconfirmed
+  states.
+- No tests, imports, application startup, Qt runtime, GUI acceptance or
+  CI/workflows were run, per current instruction.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Unified typed Study Result export
+Date: 2026-12-15
+Branch: studies/results-workbench-completion
+PR: #1767
+
+Correction:
+- Added Application.export_study_result() for one current active-generation
+  Study Result across registered Study Case types.
+- Export uses the persistence archive's explicit typed-value encoder as its
+  serialization authority. Registered Power Flow, Short-Circuit and
+  Transient solver values retain their typed payloads; supported dataclass
+  extensions retain explicit class identity and fields.
+- Added versioned gridforge.study-result JSON envelope with project and
+  Study Case identity, activation generation, study type/status/freshness,
+  source revision, SLD draft document/snapshot/revision, result type,
+  structured value and result metadata.
+- Unsupported values fail closed with an actionable lossless-export error;
+  no partial or silently flattened result is emitted.
+- Added StudyCaseController.export_study_result() as the UI-facing
+  Application boundary. Existing specialized contingency export remains
+  available for its case-oriented report format.
+
+Scope:
+- This change establishes typed single-result serialization for the
+  supported result model registry. It does not claim a dedicated
+  human-readable report template or full domain-specific unit/assumption
+  catalog for every solver.
+- No tests, imports, application startup, Qt runtime, GUI acceptance or
+  CI/workflows were run, per current instruction.
+======================================================================
+
+
+======================================================================
+Madhuri reconciliation — latest #1767 archive and Protection evidence
+Date: 2026-12-15
+Branch: feature/workbench-control-study-reconciliation-1696-20261215
+Target: SubhenduMishra29/GridForge PR #1771
+
+- Reconciled the latest #1767 archive verification lifecycle, including
+  missing/empty/partial/verified states and duplicate archive execution
+  identity rejection, through the canonical persistence implementation.
+- Reconciled the StudyCaseController typed export entry point to the
+  Application.export_study_result() boundary.
+- Preserved the latest #1767 Reports archive provenance/integrity inspector
+  and StudyProjection/ReadService/Reports workspace source without replacing
+  those newer upstream files.
+- Kept the additive #1772 Protection scenario measurement samples and
+  validated relay-input snapshot evidence. The Study Cases renderer now
+  retains the canonical Protection decision metadata fields alongside
+  detached sample and input-snapshot evidence.
+- Protection Study remains isolated from the live operating runtime and
+  dispatch remains disabled. Input evidence describes validated snapshots
+  presented to relay inputs; it is not proof of causal reads.
+- Study Inspector validation display consumes only published read-model
+  details and explicitly reports when a separate validation report is absent.
+
+Verification boundary:
+- Source fetch-back only. No tests, imports, CI, runtime, Qt startup or GUI
+  acceptance were run.
+======================================================================
