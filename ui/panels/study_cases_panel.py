@@ -14,7 +14,7 @@ from core.application.read_models import TransientResultPresentationReadModel
 
 from ui.core.qt import (
     QComboBox, QDoubleValidator, QFormLayout, QLabel, QLineEdit, QListWidget,
-    QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem, QTimer, QVBoxLayout, QWidget,
+    QFileDialog, QMessageBox, QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem, QTimer, QVBoxLayout, QWidget,
 )
 
 
@@ -229,6 +229,11 @@ class StudyCasesPanelWidget(QWidget):
         self._archive_selection_handler: Callable[[UUID | None], object] | None = None
         self._archive_comparison_handler: Callable[[tuple[UUID, ...]], object] | None = None
         self._archive_rows: tuple[object, ...] = ()
+        self._export_result: object | None = None
+        self._export_handler: Callable[[object, str], object] | None = None
+        self._export_button = QPushButton("Export Selected Study…", self)
+        self._export_button.setEnabled(False)
+        self._export_button.clicked.connect(self._export_selected_result)
         self._compare_archive = QPushButton("Compare Selected Executions", self)
         self._compare_archive.clicked.connect(self._compare_selected_archives)
         self._compare_archive.setEnabled(False)
@@ -255,6 +260,7 @@ class StudyCasesPanelWidget(QWidget):
         layout.addWidget(self._cancel)
         layout.addWidget(self._result_heading)
         layout.addWidget(self._result_list)
+        layout.addWidget(self._export_button)
         layout.addWidget(self._comparison_table)
         layout.addWidget(self._contingency_filter)
         layout.addWidget(self._contingency_search)
@@ -355,6 +361,32 @@ class StudyCasesPanelWidget(QWidget):
         self._selection_changed_handler = handler
         if handler is not None:
             handler(self.selected_case())
+
+    def set_export_handler(self, handler: Callable[[object, str], object] | None) -> None:
+        if handler is not None and not callable(handler):
+            raise TypeError("export handler must be callable or None.")
+        self._export_handler = handler
+        self._export_button.setEnabled(handler is not None and self._export_result is not None)
+
+    def set_export_result(self, result: object | None) -> None:
+        """Bind the exact Application read model currently shown in Results."""
+        self._export_result = result
+        self._export_button.setEnabled(self._export_handler is not None and result is not None)
+
+    def _export_selected_result(self) -> None:
+        result = self._export_result
+        if result is None or self._export_handler is None:
+            return
+        path, _filter = QFileDialog.getSaveFileName(
+            self, "Export Study Result", "study-result.json",
+            "JSON result (*.json);;Engineering CSV (*.csv)",
+        )
+        if not path:
+            return
+        try:
+            self._export_handler(result, path)
+        except Exception as exc:
+            QMessageBox.warning(self, "Study Result Export Failed", str(exc))
 
     def set_result_selection_handler(self, handler: Callable[[UUID | None], object] | None) -> None:
         self._result_selection_handler = handler
