@@ -19763,3 +19763,17 @@ Target: SubhenduMishra29/GridForge PR #1696
 - Kept Study lifecycle, configuration, result and provenance authority in Application/Core read models; no UI-owned mutable Study Case state or duplicate solver/result store was introduced.
 - No tests, imports, CI/workflows, application startup, Qt runtime or GUI acceptance checks were run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Structured Study Inspector Read-Model Presentation
+Date: 2026-12-15
+Target: SubhenduMishra29/GridForge PR #1696
+
+- Reworked the contextual Study Inspector to render bounded key/value fields from the existing immutable StudyCaseRow.details projection.
+- Configuration, source-revision provenance, and execution/solver diagnostics are presented as separate sections with readable field labels.
+- Execution diagnostics retain published values and prioritize execution/solver/result fields; unknown future fields remain visible.
+- Added per-section display bounds and overflow indicators; no numerical values are recomputed, inferred, or sourced from UI-owned state.
+- No new result store, solver, lifecycle owner, or Core/Application mutation path was introduced.
+- No tests, imports, CI/workflows, application startup, Qt runtime or GUI acceptance checks were run, per current instruction.
+======================================================================
