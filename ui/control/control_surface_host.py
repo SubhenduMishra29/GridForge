@@ -162,29 +162,26 @@ class ControlSurfaceHost(QWidget):
         layout.addWidget(self._host)
 
     def export_selected_study_comparison(self) -> None:
-        """Save the Application-produced comparison for exactly two selected live/archive runs."""
+        """Export a selected contingency result or a two-execution comparison."""
         runtime = self._study_runtime
         reports = self._study_reports_view
         if runtime is None or reports is None:
-            QMessageBox.information(self, "Transient Comparison Export", "Study comparison export is not configured.")
+            QMessageBox.information(self, "Study Result Export", "Study result export is not configured.")
             return
         activate = getattr(runtime, "activate", None)
         if callable(activate):
             activate("export")
             self.refresh_tool_shelves()
         execution_refs = reports.selected_study_execution_refs()
-        if len(execution_refs) != 2:
-            QMessageBox.warning(
-                self,
-                "Transient Comparison Export",
-                "Select exactly two live and/or archived transient runs before exporting a comparison.",
-            )
-            return
+        export_comparison = len(execution_refs) == 2
+        if export_comparison:
+            title = "Export Study Comparison"
+            default_name = "study-comparison.json"
+        else:
+            title = "Export Contingency Study Result"
+            default_name = "contingency-study-result.json"
         filename, _selected_filter = QFileDialog.getSaveFileName(
-            self,
-            "Export Transient Comparison",
-            "transient-comparison.json",
-            "JSON files (*.json)",
+            self, title, default_name, "JSON files (*.json)",
         )
         if not filename:
             return
@@ -192,21 +189,20 @@ class ControlSurfaceHost(QWidget):
         if destination.suffix.lower() != ".json":
             destination = destination.with_suffix(".json")
         try:
-            payload = runtime.export_selected_comparison(
-                execution_refs[0][0], execution_refs[0][1],
-                execution_refs[1][0], execution_refs[1][1],
-            )
+            if export_comparison:
+                payload = runtime.export_selected_comparison(
+                    execution_refs[0][0], execution_refs[0][1],
+                    execution_refs[1][0], execution_refs[1][1],
+                )
+            else:
+                payload = runtime.export_selected_result()
             if not isinstance(payload, str) or not payload:
-                raise RuntimeError("Application returned an empty comparison export.")
+                raise RuntimeError("Application returned an empty Study export.")
             temporary_path: Path | None = None
             try:
                 with tempfile.NamedTemporaryFile(
-                    mode="w",
-                    encoding="utf-8",
-                    dir=destination.parent,
-                    prefix=f".{destination.name}.",
-                    suffix=".tmp",
-                    delete=False,
+                    mode="w", encoding="utf-8", dir=destination.parent,
+                    prefix=f".{destination.name}.", suffix=".tmp", delete=False,
                 ) as temporary_file:
                     temporary_path = Path(temporary_file.name)
                     temporary_file.write(payload)
@@ -221,13 +217,9 @@ class ControlSurfaceHost(QWidget):
                     except OSError:
                         pass
         except Exception as exc:
-            QMessageBox.critical(self, "Transient Comparison Export Failed", str(exc))
+            QMessageBox.critical(self, "Study Result Export Failed", str(exc))
             return
-        QMessageBox.information(
-            self,
-            "Transient Comparison Export",
-            f"Comparison saved to {destination}",
-        )
+        QMessageBox.information(self, "Study Result Export", f"Study export saved to {destination}")
 
     @property
     def surface_ids(self) -> tuple[str, ...]:
