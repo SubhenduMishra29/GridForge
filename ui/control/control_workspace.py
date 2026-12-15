@@ -13,7 +13,14 @@ from typing import Any
 from uuid import uuid4
 
 from ui.core.qt import QGraphicsView, QVBoxLayout, QWidget, Qt
-from core.application.commands.control_commands import AddLadderRung, MoveLadderRung, RemoveLadderRung, SetLadderRungEnabled
+from core.application.commands.control_commands import (
+    AddLadderRung,
+    DisconnectControlSignals,
+    MoveLadderRung,
+    RemoveControlComponent,
+    RemoveLadderRung,
+    SetLadderRungEnabled,
+)
 from ui.canvas.control_canvas import ControlCanvas
 from .control_tool_palette import ControlToolDescriptor, ControlToolRegistry
 from .control_inspector import ControlInspector
@@ -86,7 +93,20 @@ class ControlWorkspace(QWidget):
         )
         self._tool_registry = ControlToolRegistry.create_default(application=application)
         self._view = _LadderView(interaction=self._interaction, scene=self._canvas)
-        self._toolbar = ControlToolbar(application=application, on_add_rung=self._add_rung, on_remove_rung=self._remove_rung, on_toggle_rung=self._toggle_rung, on_move_rung_up=self._move_rung_up, on_cancel_tool=self._cancel_tool, on_undo_project=self._undo_project, on_redo_project=self._redo_project, parent=self)
+        self._toolbar = ControlToolbar(
+            application=application,
+            on_add_rung=self._add_rung,
+            on_remove_rung=self._remove_rung,
+            on_toggle_rung=self._toggle_rung,
+            on_move_rung_up=self._move_rung_up,
+            on_move_rung_down=self._move_rung_down,
+            on_remove_component=self._remove_component,
+            on_remove_connection=self._remove_connection,
+            on_cancel_tool=self._cancel_tool,
+            on_undo_project=self._undo_project,
+            on_redo_project=self._redo_project,
+            parent=self,
+        )
         self._editor_surface = QWidget(self)
         surface_layout = QVBoxLayout(self._editor_surface)
         surface_layout.setContentsMargins(0, 0, 0, 0)
@@ -259,6 +279,70 @@ class ControlWorkspace(QWidget):
             return
         self._execute_control_command(MoveLadderRung(rung_id=str(rung_id), order=int(rungs[index - 1].order)))
 
+    def _remove_component(self) -> None:
+        component_id = self._interaction.selected_component_id
+        if component_id is None:
+            self._status.set_status("Select a Ladder component before removing it.")
+            return
+        try:
+            model = self._application.read_control()
+        except RuntimeError:
+            self._status.set_status("No active Control project.")
+            return
+        if not any(str(item.component_id) == str(component_id) for item in model.components):
+            self._status.set_status("The selected component is no longer in the active project.")
+            self._interaction._select_component(None)
+            return
+        self._execute_control_command(RemoveControlComponent(component_id=str(component_id)))
+
+    def _remove_connection(self) -> None:
+        identity = self._interaction.selected_connection
+        if identity is None:
+            self._status.set_status("Select a Control signal connection before removing it.")
+            return
+        if not self._canvas.connection_identity_exists(identity):
+            self._status.set_status("The selected connection is no longer in the active project.")
+            self._interaction._select_connection(None)
+            return
+        self._execute_control_command(
+            DisconnectControlSignals(
+                source_component=identity[0],
+                source_output=identity[1],
+                target_component=identity[2],
+                target_input=identity[3],
+            )
+        )
+
+    def _move_rung_down(self) -> None:
+        rung_id = self._interaction.selected_rung_id
+        if rung_id is None:
+            self._status.set_status("Select a ladder rung before moving it.")
+            return
+        try:
+            rungs = sorted(
+                self._application.read_control().rungs,
+                key=lambda item: int(item.order),
+            )
+        except RuntimeError:
+            self._status.set_status("No active Control project.")
+            return
+        index = next(
+            (i for i, rung in enumerate(rungs) if str(rung.rung_id) == str(rung_id)),
+            None,
+        )
+        if index is None:
+            self._status.set_status("The selected rung is no longer in the active project.")
+            return
+        if index >= len(rungs) - 1:
+            self._status.set_status("The selected rung is already last.")
+            return
+        self._execute_control_command(
+            MoveLadderRung(
+                rung_id=str(rung_id),
+                order=int(rungs[index + 1].order),
+            )
+        )
+
     def _cancel_tool(self) -> None:
         self._interaction.cancel()
         self._status.set_status("Control tool cancelled.")
@@ -378,11 +462,12 @@ class ControlWorkspace(QWidget):
         self._inspector.show_read_model(model, component_id)
 
     def _on_connection_selected(self, identity: tuple[str, str, str, str] | None) -> None:
-        if identity is None:
-            return
         try:
             model = self._application.read_control()
         except RuntimeError:
+            return
+        if identity is None:
+            self._inspector.show_read_model(model, None)
             return
         self._inspector.show_connection(model, identity)
         self._status.set_status(
