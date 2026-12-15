@@ -20831,3 +20831,30 @@ Verification:
 - No tests, imports, application startup, Qt runtime, GUI acceptance or
   CI/workflows were run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Refresh archive contents and expose archive read failures
+Date: 2026-12-15
+Branch: studies/results-workbench-completion
+PR: #1767
+
+Correction:
+- Added an explicit Refresh Archive action to the Reports Execution Archive
+  page; it reloads the Application-owned archive read model through the
+  existing Reports refresh path.
+- Every refresh invalidates the prior integrity report and tells the
+  operator to run verification again, avoiding presentation of a stale
+  verification result as current.
+- Replaced silent archive-read exception swallowing with an operator-visible
+  load diagnostic and an explicit unavailable-integrity state.
+- The archive remains read-only; this action reloads presentation data and
+  does not modify or repair persisted records.
+
+Verification:
+- Source and Modification Register fetched back and checked for refresh
+  action wiring, stale-report invalidation, surfaced load diagnostics and
+  unavailable integrity status.
+- No tests, imports, application startup, Qt runtime, GUI acceptance or
+  CI/workflows were run, per current instruction.
+======================================================================
