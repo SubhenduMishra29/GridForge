@@ -954,6 +954,23 @@ class StudyProjection:
             self._notify_result_changed(None)
             return
 
+        if str(getattr(record, "study_type", "")).strip().lower() == "contingency":
+            contingency_setter = getattr(self._panel, "set_contingency_result", None)
+            if callable(contingency_setter):
+                contingency_setter(record.value, provenance=record, historical=True)
+            else:
+                self._set_result_details(
+                    "Archived Contingency Result",
+                    (
+                        f"Archive record: {record.record_id}",
+                        f"Saved at (UTC): {record.saved_at}",
+                        f"Source revision: {record.source_revision}",
+                        "Contingency detail inspector is unavailable.",
+                    ),
+                )
+            self._notify_result_changed(None)
+            return
+
         lines = (
             f"Archive record: {record.record_id}",
             f"Saved at (UTC): {record.saved_at}",
@@ -1038,7 +1055,7 @@ class StudyProjection:
             if str(getattr(result, "study_type", "")).strip().lower() == "contingency":
                 contingency_setter = getattr(self._panel, "set_contingency_result", None)
                 if callable(contingency_setter):
-                    contingency_setter(result.value)
+                    contingency_setter(result.value, provenance=result, historical=False)
         # Numerical overlays are valid only for a completed, current result whose
         # solver explicitly reports success when that contract is available.
         # Keep historical result details inspectable, but never project failed,
