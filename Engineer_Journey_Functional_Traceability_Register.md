@@ -1300,3 +1300,15 @@ Verification boundary: source/fetch-back only. No tests, imports, CI, applicatio
 
 
 Verification correction — STUDY-PF-RESULT-06: the prepared inventory now includes out-of-service equipment before the calculators run. YBusBuilder filters those records from admittance assembly by their service flag; the result calculators can therefore retain their identity without affecting the solved network. Source/fetch-back only; runtime acceptance remains unverified.
+
+### Control engineer journey — execute cycle and inspect outcomes (2026-12-15)
+
+- Control toolbar action routes through Application.execute_control_cycle().
+- The workspace presents executed, failed, invalid and blocked decisions with
+  evaluation/execution diagnostics in a read-only result surface.
+- The report does not equate command dispatch with physical readback
+  acknowledgement; feedback is explicitly reported as not evaluated.
+- Project load/close, Control program changes and cycle-start events clear
+  stale execution output.
+- Source present; targeted tests, Qt runtime, GUI workflow and measurement-clock
+  simulation-time authoring remain open. No tests or CI were run.
