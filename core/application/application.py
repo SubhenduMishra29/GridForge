@@ -5841,9 +5841,11 @@ class Application:
         """Evaluate one executed Control decision against its configured authenticated readback."""
         from core.application.control_feedback import ControlFeedbackEvaluator
 
-        normalized_id = str(control_id).strip()
-        if not normalized_id:
-            raise ValueError("control_id must be a non-empty string.")
+        if not isinstance(cycle_result, ControlCycleResult):
+            raise TypeError("cycle_result must be a ControlCycleResult.")
+        if not isinstance(control_id, str) or not control_id.strip() or control_id != control_id.strip():
+            raise ValueError("control_id must be a canonical non-empty string.")
+        normalized_id = control_id
         with self._execution_lock:
             lifecycle = self.project_lifecycle
             context = lifecycle.context
