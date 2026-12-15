@@ -302,6 +302,8 @@ class StudyCasesPanelWidget(QWidget):
         self._contingency_detail_table.setVisible(False)
         self._transient_result_view = TransientResultViewWidget(self)
         self._archive_heading = QLabel("Archived Executions", self)
+        self._archive_integrity_status = QLabel("Archive integrity has not been checked.", self)
+        self._archive_integrity_status.setWordWrap(True)
         self._archive_search = QLineEdit(self)
         self._archive_search.setPlaceholderText("Search archived Study Case, type, status or record ID…")
         self._archive_status_filter = QComboBox(self)
@@ -431,6 +433,7 @@ class StudyCasesPanelWidget(QWidget):
         layout = QVBoxLayout(self)
         layout.addWidget(QLabel("Study Cases", self))
         layout.addWidget(self._list)
+        layout.addWidget(self._archive_integrity_status)
         layout.addStretch(1)
         self._archive_list.currentRowChanged.connect(self._on_archive_selected)
         self._archive_list.itemSelectionChanged.connect(self._update_archive_comparison_enabled)
@@ -726,6 +729,35 @@ class StudyCasesPanelWidget(QWidget):
     def _on_archive_search_changed(self, value: str) -> None:
         if self._archive_search_handler is not None:
             self._archive_search_handler(str(value))
+
+    def set_archive_verification(self, report: object | None, *, error: str | None = None) -> None:
+        """Show archive lifecycle/integrity without conflating absence and emptiness."""
+        if error:
+            self._archive_integrity_status.setText(f"Archive verification unavailable: {error}")
+            self._archive_integrity_status.setToolTip(str(error))
+            return
+        if report is None:
+            self._archive_integrity_status.setText("Archive integrity has not been checked.")
+            self._archive_integrity_status.setToolTip("")
+            return
+        status = str(getattr(report, "status", "unknown"))
+        scanned = int(getattr(report, "scanned_count", 0) or 0)
+        valid_ids = tuple(getattr(report, "valid_record_ids", ()) or ())
+        invalid = tuple(getattr(report, "invalid_records", ()) or ())
+        if status == "missing":
+            label = "Archive: not created for this project."
+        elif status == "empty":
+            label = "Archive: present; no execution records yet."
+        elif status == "partial":
+            label = f"Archive: partially readable — {len(valid_ids)} valid, {len(invalid)} invalid of {scanned} scanned."
+        elif status == "verified":
+            label = f"Archive: verified — all {scanned} archived execution record(s) passed integrity checks."
+        else:
+            label = f"Archive: integrity state unavailable ({status})."
+        self._archive_integrity_status.setText(label)
+        self._archive_integrity_status.setToolTip("\\n".join(
+            f"{name}: {message}" for name, message in invalid
+        ))
 
     def set_archived_results(self, records: Iterable[object]) -> None:
         """Store durable execution history and render the current local status filter."""
