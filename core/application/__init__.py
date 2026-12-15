@@ -22,6 +22,12 @@ from .network_exchange import (
     ResolvedNetworkExchange,
     NetworkExchangeResolver,
 )
+from .simulation_session import (
+    SimulationSessionError,
+    SimulationSessionState,
+    SimulationSessionSnapshot,
+    SimulationSessionService,
+)
 from .solver_provider import (
     SOLVER_PROVIDER_CONTRACT_VERSION,
     ElectricalExchange,
@@ -150,6 +156,10 @@ from .services.voltage_instrument_measurement_association_service import (
 
 __all__ = [
     "Application",
+    "SimulationSessionError",
+    "SimulationSessionState",
+    "SimulationSessionSnapshot",
+    "SimulationSessionService",
     "PowerFlowExchangeCompositionError",
     "build_initial_electrical_exchange_frame",
     "TERMINAL_CURRENT_INJECTION_CHANNEL",
