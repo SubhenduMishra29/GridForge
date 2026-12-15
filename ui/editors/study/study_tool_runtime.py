@@ -18,10 +18,6 @@ class StudyToolRuntime:
 
     TOOL_DEFINITIONS = (
         ToolDefinition("run_study", "Run Study", "Run the selected Study Case through StudyCaseController.", icon_id=None, editor_types=("study",), capabilities=("study", "execute"), supported_modes=("select",), default_mode="select", category="study"),
-        ToolDefinition("inspect_result", "Inspect Result", "Inspect the selected Application-published Study Result.", icon_id=None, editor_types=("study",), capabilities=("result", "inspect"), supported_modes=("select",), default_mode="select", category="results"),
-        ToolDefinition("compare_results", "Compare Results", "Compare exactly two archived Study executions through Application.", icon_id=None, editor_types=("study",), capabilities=("result", "compare"), supported_modes=("select",), default_mode="select", category="results"),
-        ToolDefinition("plot", "Plot", "Plot Power Flow bus voltages or the selected current transient time-series read model.", icon_id="chart-line", editor_types=("study",), capabilities=("result", "plot"), supported_modes=("select",), default_mode="select", category="results"),
-        ToolDefinition("filter", "Filter", "Focus the Study Case, type and freshness presentation filters.", icon_id="filter", editor_types=("study",), capabilities=("result", "filter"), supported_modes=("select",), default_mode="select", category="results"),
         ToolDefinition("export", "Export", "Export the selected live/archive Study comparison through Application.", icon_id="export", editor_types=("study",), capabilities=("result", "export"), supported_modes=("select",), default_mode="select", category="results"),
     )
 
@@ -31,8 +27,7 @@ class StudyToolRuntime:
         self._application = application
         self._study_case_controller = study_case_controller
         self._study_case_id_provider: Callable[[], object | None] | None = None
-        self._reports_view: Any | None = None
-        self._active_tool_id = "inspect_result"
+        self._active_tool_id = "run_study"
 
     @property
     def active_tool_id(self) -> str:
@@ -56,14 +51,6 @@ class StudyToolRuntime:
             raise TypeError("Study Case selection provider must be callable.")
         self._study_case_id_provider = provider
 
-    def bind_reports_view(self, reports_view: Any) -> None:
-        required = ("inspect_selected_result", "open_archive_comparison", "focus_result_filters")
-        if reports_view is None or any(
-            not callable(getattr(reports_view, name, None)) for name in required
-        ):
-            raise TypeError("Reports view must expose the canonical Study result presentation actions.")
-        self._reports_view = reports_view
-
     def activate(self, tool_id: str) -> object:
         """Activate and dispatch a concrete Study workflow through its owning boundary."""
         normalized = str(tool_id).strip()
@@ -81,17 +68,10 @@ class StudyToolRuntime:
                 raise RuntimeError("Select a Study Case before running a study.")
             return self.run_selected(study_id)
 
-        reports = self._reports_view
-        if reports is None and normalized in {"inspect_result", "compare_results", "filter"}:
-            raise RuntimeError("Study Reports presentation is not bound.")
-        if normalized == "inspect_result":
-            return reports.inspect_selected_result()
-        if normalized == "compare_results":
-            return reports.open_archive_comparison()
-        if normalized == "filter":
-            return reports.focus_result_filters()
-        if normalized == "plot":
-            return reports.plot_selected_result()
+        # Result inspection, archive comparison, plotting and filtering are
+        # presented by the concrete Study Cases/results panels. Until each has
+        # an implemented and composition-root-bound ToolShelf action, keep it
+        # out of this runtime rather than dispatching through an absent view.
         # Export is dispatched by the composition root to the host's existing
         # atomic-file export workflow, not through a second runtime path.
         return normalized
