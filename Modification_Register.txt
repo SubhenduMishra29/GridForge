@@ -19426,3 +19426,7 @@ Remaining:
 - Inspect result presentation for critical cases, failed cases, violations,
   and outage provenance; preserve cancellation and revision freshness.
 - No test/CI/import/runtime/GUI verification was run.
+
+- Follow-up: validates N-k feasibility against the number of explicit selected
+  outage identities or all eligible in-service identities in the Application
+  network read model before Study Case registration.
