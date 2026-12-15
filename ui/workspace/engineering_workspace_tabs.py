@@ -141,6 +141,14 @@ class ReportsWorkspaceView(QWidget):
         )
         self._short_circuit_contributions.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self._short_circuit_contributions.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self._short_circuit_inspector = QTableWidget(self)
+        self._short_circuit_inspector.setColumnCount(8)
+        self._short_circuit_inspector.setHorizontalHeaderLabels(
+            ("Record", "Equipment / Transformer", "Terminal / Bus / Loop", "Phase / Sequence",
+             "Current", "Units", "Reference Direction", "Provenance / Status")
+        )
+        self._short_circuit_inspector.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self._short_circuit_inspector.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         result_detail_panel = QWidget(self)
         result_detail_layout = QVBoxLayout(result_detail_panel)
         result_detail_layout.addWidget(QLabel("Execution Summary and Provenance", result_detail_panel))
@@ -149,6 +157,10 @@ class ReportsWorkspaceView(QWidget):
         result_detail_layout.addWidget(self._bus_results)
         result_detail_layout.addWidget(QLabel("Short-Circuit Contributions", result_detail_panel))
         result_detail_layout.addWidget(self._short_circuit_contributions)
+        result_detail_layout.addWidget(QLabel(
+            "Short-Circuit Equipment, Terminal and Conductor Inspector", result_detail_panel
+        ))
+        result_detail_layout.addWidget(self._short_circuit_inspector)
         results_splitter = QSplitter(Qt.Orientation.Horizontal, self)
         results_splitter.addWidget(self._results_list)
         results_splitter.addWidget(result_detail_panel)
@@ -422,6 +434,7 @@ class ReportsWorkspaceView(QWidget):
         self._result_details.clear()
         self._bus_results.setRowCount(0)
         self._short_circuit_contributions.setRowCount(0)
+        self._short_circuit_inspector.setRowCount(0)
         if row < 0 or row >= self._results_list.count():
             self._result_details.addItem("No published Study Result is available.")
             return
@@ -483,6 +496,63 @@ class ReportsWorkspaceView(QWidget):
                         index, column, QTableWidgetItem(rendered)
                     )
             self._short_circuit_contributions.resizeColumnsToContents()
+
+            inspector_rows = []
+            for record in (getattr(value, "equipment_currents", {}) or {}).values():
+                inspector_rows.append((
+                    "Equipment", getattr(record, "equipment_id", "—"),
+                    getattr(record, "bus_id", None) or "—", "aggregate",
+                    getattr(record, "current", None), "model units", "not specified",
+                    f"type={getattr(record, 'equipment_type', 'unknown')}",
+                ))
+            for record in (getattr(value, "terminal_currents", {}) or {}).values():
+                components = []
+                for label, mapping_name in (("phase", "phase_currents"), ("sequence", "sequence_currents")):
+                    mapping = getattr(record, mapping_name, {}) or {}
+                    components.extend(f"{label} {key}={current}" for key, current in mapping.items())
+                provenance = getattr(record, "sequence_provenance", {}) or {}
+                inspector_rows.append((
+                    "Terminal", getattr(record, "equipment_id", "—"),
+                    f"{getattr(record, 'terminal_role', '—')} / {getattr(record, 'bus_id', '—')}",
+                    "; ".join(components) or "—", getattr(record, "current", None),
+                    getattr(record, "current_units", "—"), getattr(record, "reference_direction", "—"),
+                    f"type={getattr(record, 'equipment_type', 'unknown')}; sequence={provenance}",
+                ))
+            for record in (getattr(value, "conductor_currents", {}) or {}).values():
+                provenance = getattr(record, "provenance", {}) or {}
+                inspector_rows.append((
+                    "Conductor", getattr(record, "equipment_id", "—"),
+                    f"{getattr(record, 'terminal_role', '—')} / {getattr(record, 'bus_id', '—')}",
+                    getattr(record, "phase_or_sequence", "—"), getattr(record, "current", None),
+                    getattr(record, "current_units", "—"), getattr(record, "reference_direction", "—"),
+                    f"id={getattr(record, 'conductor_id', '—')}; revision={getattr(record, 'topology_revision', '—')}; "
+                    f"base={getattr(record, 'base_mva', '—')} MVA / {getattr(record, 'voltage_base_kv', '—')} kV; "
+                    f"provenance={provenance}",
+                ))
+            delta_groups = getattr(value, "transformer_delta_loop_currents", {}) or {}
+            for transformer_id, loop_records in delta_groups.items():
+                for record in (loop_records or {}).values():
+                    inspector_rows.append((
+                        "Internal delta loop", transformer_id,
+                        f"{getattr(record, 'winding', '—')} / {getattr(record, 'loop_id', '—')}",
+                        "internal loop", getattr(record, "current_a", None),
+                        "A (primary); " + str(getattr(record, "current_pu", "—")) + " pu",
+                        getattr(record, "positive_direction", "—"),
+                        f"scope={getattr(record, 'measurement_scope', '—')}; "
+                        f"external CT eligible={getattr(record, 'external_ct_measurement_eligible', '—')}; "
+                        f"base={getattr(record, 'base_mva', '—')} MVA / "
+                        f"{getattr(record, 'voltage_base_kv', '—')} kV",
+                    ))
+            self._short_circuit_inspector.setRowCount(len(inspector_rows))
+            for index, values in enumerate(inspector_rows):
+                for column, cell_value in enumerate(values):
+                    rendered = "—" if cell_value is None else str(cell_value)
+                    self._short_circuit_inspector.setItem(index, column, QTableWidgetItem(rendered))
+            self._short_circuit_inspector.resizeColumnsToContents()
+            if not inspector_rows:
+                self._result_details.addItem(
+                    "Equipment/terminal/conductor diagnostics are not published for this execution."
+                )
 
 
     def bind_transient_result_provider(self, provider: Any) -> None:
