@@ -464,7 +464,7 @@ class StudyCasesPanelWidget(QWidget):
             for row in self._case_rows:
                 study_type = str(getattr(row, "study_type", "study"))
                 status = str(getattr(row, "status", "unknown"))
-                status_label = {"started": "running", "ready": "ready"}.get(status, status)
+                status_label = {"started": "running", "ready": "configured", "created": "configured", "completed": "completed", "failed": "failed", "cancelled": "cancelled"}.get(status, status)
                 freshness = "" if bool(getattr(row, "current", True)) else " [STALE]"
                 display_name = str(getattr(row, "display_name", study_type))
                 message = str(getattr(row, "message", "") or "")
@@ -1629,31 +1629,38 @@ class StudyCasesPanelWidget(QWidget):
     def _create_study_case(self) -> None:
         if self._create_handler is None:
             return
-        created = self._create_handler(
-            str(self._study_type.currentData()),
-            self._case_name.text(),
-            self._slack_bus.currentText(),
-            tuple(v.strip() for v in self._pv_buses.text().split(",") if v.strip()),
-            self._base_mva.text(),
-            self._fault_bus.currentText(),
-            str(self._fault_type.currentData()),
-            self._fault_r.text().strip() or "0",
-            self._fault_x.text().strip() or "0",
-            self._end_time.text(),
-            self._dt.text(),
-            self._contingency_elements.text(),
-            str(self._contingency_type.currentData()),
-            self._voltage_min.text(),
-            self._voltage_max.text(),
-            self._thermal_limit.text(),
-            self._contingency_element_types.text(),
-            self._transient_events.toPlainText(),
-            self._protection_evaluation_time.text(),
-            self._protection_evaluation_step.text(),
-            self._protection_scenario_id.text(),
-            tuple(self._protection_scenario_rows),
-            tuple(self._protection_coordination_rows),
-        )
+        self._authoring_feedback.setText("")
+        try:
+            created = self._create_handler(
+                str(self._study_type.currentData()),
+                self._case_name.text(),
+                self._slack_bus.currentText(),
+                tuple(v.strip() for v in self._pv_buses.text().split(",") if v.strip()),
+                self._base_mva.text(),
+                self._fault_bus.currentText(),
+                str(self._fault_type.currentData()),
+                self._fault_r.text().strip() or "0",
+                self._fault_x.text().strip() or "0",
+                self._end_time.text(),
+                self._dt.text(),
+                self._contingency_elements.text(),
+                str(self._contingency_type.currentData()),
+                self._voltage_min.text(),
+                self._voltage_max.text(),
+                self._thermal_limit.text(),
+                self._contingency_element_types.text(),
+                self._transient_events.toPlainText(),
+                self._protection_evaluation_time.text(),
+                self._protection_evaluation_step.text(),
+                self._protection_scenario_id.text(),
+                tuple(self._protection_scenario_rows),
+                tuple(self._protection_coordination_rows),
+            )
+        except Exception as exc:
+            self._authoring_feedback.setText(
+                f"Study Case creation was rejected: {exc}. Your entries have been retained."
+            )
+            return
         if created is None:
             self._authoring_feedback.setText(
                 "Study Case creation was not accepted. Your entries have been retained; review the validation message in application diagnostics."
@@ -1661,12 +1668,12 @@ class StudyCasesPanelWidget(QWidget):
             return
         self._authoring_feedback.setText("Study Case created successfully.")
         self._case_name.clear()
-            self._pv_buses.clear()
-            self._protection_scenario_id.clear()
-            self._protection_scenario_rows.clear()
-            self._protection_scenario_list.clear()
-            self._protection_coordination_rows.clear()
-            self._protection_coordination_list.clear()
+        self._pv_buses.clear()
+        self._protection_scenario_id.clear()
+        self._protection_scenario_rows.clear()
+        self._protection_scenario_list.clear()
+        self._protection_coordination_rows.clear()
+        self._protection_coordination_list.clear()
 
     def _start_run(
         self,
