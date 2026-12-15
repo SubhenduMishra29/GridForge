@@ -335,10 +335,11 @@ def _power_flow_result_lines(value: Any) -> tuple[str, ...]:
     if branches or transformers:
         lines.append(f"Published engineering flow base: {base_mva} MVA")
         lines.append(f"Line/cable branch-flow records: {len(branches)}")
-        lines.append("Branch | From → To | Pfrom/Qfrom (MW/Mvar) | Pto/Qto (MW/Mvar) | Ifrom/Ito magnitude (kA) | Ploss (MW)")
+        lines.append("Branch | Service state | From → To | Pfrom/Qfrom (MW/Mvar) | Pto/Qto (MW/Mvar) | Ifrom/Ito magnitude (kA) | Ploss (MW)")
         for branch in branches[:100]:
             lines.append(
                 f"{getattr(branch, 'branch_id', 'unknown')} | "
+                f"{'IN SERVICE' if getattr(branch, 'in_service', False) else 'OUT OF SERVICE'} | "
                 f"{getattr(branch, 'from_bus_id', 'unknown')} → {getattr(branch, 'to_bus_id', 'unknown')} | "
                 f"{getattr(branch, 'p_from_mw', 'n/a')}/{getattr(branch, 'q_from_mvar', 'n/a')} | "
                 f"{getattr(branch, 'p_to_mw', 'n/a')}/{getattr(branch, 'q_to_mvar', 'n/a')} | "
@@ -348,12 +349,13 @@ def _power_flow_result_lines(value: Any) -> tuple[str, ...]:
         if len(branches) > 100:
             lines.append(f"{len(branches) - 100} additional branch-flow rows omitted")
         lines.append(f"Transformer-flow records: {len(transformers)}")
-        lines.append("Transformer | From → To | Pfrom/Qfrom (MW/Mvar) | Pto/Qto (MW/Mvar) | Ifrom/Ito magnitude (kA) | Sfrom/Sto (MVA) | Loading")
+        lines.append("Transformer | Service state | From → To | Pfrom/Qfrom (MW/Mvar) | Pto/Qto (MW/Mvar) | Ifrom/Ito magnitude (kA) | Sfrom/Sto (MVA) | Loading")
         for transformer in transformers[:100]:
             loading = getattr(transformer, "loading_percent", None)
             loading_text = f"{loading}%" if loading is not None else "unavailable (no published rating-based loading)"
             lines.append(
                 f"{getattr(transformer, 'transformer_id', 'unknown')} | "
+                f"{'IN SERVICE' if getattr(transformer, 'in_service', False) else 'OUT OF SERVICE'} | "
                 f"{getattr(transformer, 'from_bus_id', 'unknown')} → {getattr(transformer, 'to_bus_id', 'unknown')} | "
                 f"{getattr(transformer, 'p_from_mw', 'n/a')}/{getattr(transformer, 'q_from_mvar', 'n/a')} | "
                 f"{getattr(transformer, 'p_to_mw', 'n/a')}/{getattr(transformer, 'q_to_mvar', 'n/a')} | "
