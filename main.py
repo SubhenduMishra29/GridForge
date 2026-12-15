@@ -35,6 +35,7 @@ from ui.canvas.sld_canvas_render_system import SLDCanvasRenderSystem
 from ui.canvas.transient_playback_overlay import TransientSLDPlaybackOverlay
 from ui.canvas.symbol_preview_item import SymbolPreviewItem
 from ui.controllers.study_case_controller import StudyCaseController
+from ui.panels.study_inspector import StudyInspectorWidget
 from ui.core.controller import Controller
 from ui.core.action_router import UIActionRouter
 from ui.core.action_definition import ActionDefinition
@@ -2059,10 +2060,11 @@ def _build_application_impl(
         "protection",
         ("explorer", "sidebar", "diagnostics", "status"),
     )
+    study_inspector = StudyInspectorWidget(dashboard=motor_dynamics_dashboard, parent=window)
     workspace_surface_host.set_region_widgets(
         "study",
         explorer=detached.get("study_cases"),
-        inspector=motor_dynamics_dashboard,
+        inspector=study_inspector,
     )
     # Study Cases remains the authoring/execution surface; the dashboard is its contextual inspector.
     workspace_surface_host.validate_required_region_widgets(
@@ -2114,6 +2116,7 @@ def _build_application_impl(
     study_cases_panel.set_cancel_handler(study_case_controller.cancel_study)
     study_cases_panel.set_run_error_handler(study_case_controller.handle_async_error)
     study_cases_panel.set_create_handler(study_case_controller.create_study_case)
+    study_cases_panel.set_selection_changed_handler(study_inspector.set_study_case)
     resources["study_case_controller"] = study_case_controller
 
     canvas_composer.bind_selection_projection(composition=canvas_composition, properties_panel=properties_panel); selection_projection = canvas_composition.selection_projection
