@@ -20040,6 +20040,58 @@ Date: 2026-12-15
   archive provenance. No solver execution or numerical calculation is added.
 - Static source review and Git fetch-back only. No tests, CI, imports, runtime
   or GUI acceptance performed.
+======================================================================
+GridForge V2 — Protection Study authoring and durable project definition
+Date: 2026-12-15
+Branch: integration/protection-study-1696-r4
+Target: Engineering Workbench PR #1696
+
+- Protection Study authoring uses the Application-owned configuration snapshot,
+  typed fault-scenario and coordination-pair contracts, and the existing
+  StudyService registration/execution boundary.
+- Studies panel supports repeatable fault scenarios and coordination pairs.
+  Protection function and CT binding choices come from existing Application
+  read models; pair references are validated against the captured project
+  configuration.
+- StudyProjection routes Protection StudyResultReadModel values to a dedicated
+  scenario-grouped result presentation. Protection decisions remain
+  non-operating study output; no breaker trip or live setting mutation occurs.
+- ProjectPersistenceService now serializes/deserializes Protection Study
+  definitions, including nested fault scenarios, coordination timing
+  envelopes, relay-current traces, dynamic evidence and coordination pairs.
+  Load validates project identity, Bus references, function ownership and CT
+  binding ownership/type. Existing project save and activation lifecycle
+  already carries Study Case definitions; this closes the Protection typed
+  configuration gap in that established path.
+- No solver/runtime objects or Study result graphs are serialized.
+
+Verification:
+- Source edits and GitHub fetch-back inspection only.
+- No tests, imports, CI, runtime, GUI, save/reopen execution, solver execution
+  or numerical scenario execution performed, per instruction.
+
+======================================================================
+GridForge V2 — Protection Study relay decision evidence presentation
+Date: 2026-12-15
+Branch: integration/protection-study-1696-r4
+Target: Engineering Workbench PR #1696
+
+- Protection scenario result presentation now exposes the canonical
+  ProtectionDecision state independently: pickup, operate, trip request,
+  blocked, validity and operating time.
+- Where the immutable decision metadata contains correlated measurement
+  evidence, the panel displays the scenario/binding/channel/instrument/
+  RelayInput identifiers, quantity, phase, reference basis, values and
+  provenance. The panel reads metadata only and performs no measurement
+  conversion, protection evaluation or breaker operation.
+- This is a presentation seam only. Full detached sample aggregation on
+  ProtectionFaultScenarioResult remains a separate Application contract
+  task; do not infer absent evidence from UI or reconstruct it from live
+  MeasurementChannel objects.
+
+Verification:
+- Static source edit and GitHub fetch-back inspection only.
+- No tests, imports, CI, runtime, GUI or numerical execution performed.
 
 ======================================================================
 
@@ -20073,52 +20125,6 @@ Branch: feat/transient-event-focused-time-window-1696
 - Events outside the displayed time interval and undispatched schedule rows
   do not create a fabricated focus window.
 - No interpolation, resampling, solver rerun, event mutation or Core mutation.
-
-Verification boundary: source edits and Git fetch-back only. No tests, imports,
-CI/workflows, application startup, Qt runtime or GUI acceptance checks were run.
-======================================================================
-
-
-======================================================================
-GridForge V2 — Transient Results playback time cursor
-Date: 2026-12-15
-Target: PR #1696 foundation
-Branch: feat/transient-playback-chart-cursor-1696
-
-- Added a vertical playback cursor to the selected transient signal chart,
-  synchronized to the exact immutable Application TransientPlaybackFrame.
-- During playback, the chart follows the cursor using the existing viewport
-  width, bounded by the published display time window.
-- The cursor uses the frame's recorded simulation time; it does not interpolate,
-  alter signal samples, modify source indices or mutate the trajectory.
-- Cursor presentation is cleared when the result view is cleared and rebuilt
-  from the current playback frame when the signal chart is rendered.
-- Playback remains read-only; existing Application frame callbacks are retained.
-
-Verification boundary: source edits and Git fetch-back only. No tests, imports,
-CI/workflows, application startup, Qt runtime or GUI acceptance checks were run.
-======================================================================
-
-
-======================================================================
-GridForge V2 — Transient event/discontinuity playback navigation
-Date: 2026-12-15
-Target: PR #1696 foundation
-Branch: feat/transient-event-discontinuity-playback-navigation-1696
-
-- Selecting a recorded event seeks the read-only playback session to the
-  nearest recorded source sample to its marker time.
-- Selecting a recorded discontinuity seeks to the nearest recorded source
-  sample to its exact persisted boundary time.
-- Navigation uses bisect-based nearest-sample selection; ties resolve to the
-  earlier sample. No interpolation or synthetic sample is created.
-- The playback slider, time readout, chart cursor and existing read-only frame
-  consumer are synchronized through the normal Application playback frame.
-- When playback is active, seeking preserves the session's playing state and
-  resets its time anchor through TransientPlaybackSession.seek_sample.
-- Non-dispatched schedule rows do not seek because they are not recorded events.
-- Initial row selection while loading a result populates the existing details
-  panes without unexpectedly moving the playback cursor.
 
 Verification boundary: source edits and Git fetch-back only. No tests, imports,
 CI/workflows, application startup, Qt runtime or GUI acceptance checks were run.
@@ -20171,4 +20177,50 @@ Branch: feat/transient-boundary-side-by-side-1696
 Verification boundary: source updates and GitHub fetch-back only. No tests,
 imports, CI/workflows, application startup, Qt runtime or GUI acceptance checks
 were run, per current instruction.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Transient Results playback time cursor
+Date: 2026-12-15
+Target: PR #1696 foundation
+Branch: feat/transient-playback-chart-cursor-1696
+
+- Added a vertical playback cursor to the selected transient signal chart,
+  synchronized to the exact immutable Application TransientPlaybackFrame.
+- During playback, the chart follows the cursor using the existing viewport
+  width, bounded by the published display time window.
+- The cursor uses the frame's recorded simulation time; it does not interpolate,
+  alter signal samples, modify source indices or mutate the trajectory.
+- Cursor presentation is cleared when the result view is cleared and rebuilt
+  from the current playback frame when the signal chart is rendered.
+- Playback remains read-only; existing Application frame callbacks are retained.
+
+Verification boundary: source edits and Git fetch-back only. No tests, imports,
+CI/workflows, application startup, Qt runtime or GUI acceptance checks were run.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Transient event/discontinuity playback navigation
+Date: 2026-12-15
+Target: PR #1696 foundation
+Branch: feat/transient-event-discontinuity-playback-navigation-1696
+
+- Selecting a recorded event seeks the read-only playback session to the
+  nearest recorded source sample to its marker time.
+- Selecting a recorded discontinuity seeks to the nearest recorded source
+  sample to its exact persisted boundary time.
+- Navigation uses bisect-based nearest-sample selection; ties resolve to the
+  earlier sample. No interpolation or synthetic sample is created.
+- The playback slider, time readout, chart cursor and existing read-only frame
+  consumer are synchronized through the normal Application playback frame.
+- When playback is active, seeking preserves the session's playing state and
+  resets its time anchor through TransientPlaybackSession.seek_sample.
+- Non-dispatched schedule rows do not seek because they are not recorded events.
+- Initial row selection while loading a result populates the existing details
+  panes without unexpectedly moving the playback cursor.
+
+Verification boundary: source edits and Git fetch-back only. No tests, imports,
+CI/workflows, application startup, Qt runtime or GUI acceptance checks were run.
 ======================================================================

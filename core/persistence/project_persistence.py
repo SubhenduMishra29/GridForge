@@ -642,7 +642,211 @@ class ProjectPersistenceService:
         )
 
     @classmethod
+    def _serialize_short_circuit_study_configuration(
+        cls, configuration: ShortCircuitStudyConfiguration
+    ) -> dict[str, Any]:
+        return {
+            "fault_type": configuration.fault_type.value,
+            "fault_bus_id": configuration.fault_bus_id,
+            "fault_impedance": cls._json_safe_study_value(configuration.fault_impedance),
+            "element_ids": list(configuration.element_ids),
+            "metadata": cls._json_safe_study_value(configuration.metadata),
+            "base_mva": configuration.base_mva,
+        }
+
+    @staticmethod
+    def _deserialize_short_circuit_study_configuration(
+        payload: Mapping[str, Any]
+    ) -> ShortCircuitStudyConfiguration:
+        impedance = payload.get("fault_impedance", {"__complex__": [0.0, 0.0]})
+        if isinstance(impedance, Mapping) and "__complex__" in impedance:
+            impedance = complex(*impedance["__complex__"])
+        return ShortCircuitStudyConfiguration(
+            fault_type=FaultType.from_value(payload["fault_type"]),
+            fault_bus_id=str(payload["fault_bus_id"]),
+            fault_impedance=complex(impedance),
+            element_ids=tuple(payload.get("element_ids", ())),
+            metadata=ProjectPersistenceService._restore_study_value(payload.get("metadata", {})),
+            base_mva=payload.get("base_mva"),
+        )
+
+    @classmethod
+    def _serialize_protection_study_configuration(cls, configuration: Any) -> dict[str, Any]:
+        from core.application.protection_study import ProtectionStudyConfiguration
+        if not isinstance(configuration, ProtectionStudyConfiguration):
+            raise TypeError("configuration must be ProtectionStudyConfiguration.")
+        scenarios = []
+        for scenario in configuration.fault_scenarios:
+            scenarios.append({
+                "scenario_id": scenario.scenario_id,
+                "configuration": cls._serialize_short_circuit_study_configuration(scenario.configuration),
+                "coordination_timing_envelopes": [
+                    {
+                        "function_id": item.function_id,
+                        "current_a": item.current_a,
+                        "minimum_time_s": item.minimum_time_s,
+                        "maximum_time_s": item.maximum_time_s,
+                        "evidence_reference": item.evidence_reference,
+                    }
+                    for item in scenario.coordination_timing_envelopes
+                ],
+                "transient_event_id": scenario.transient_event_id,
+                "transient_current_traces": [
+                    {
+                        "function_id": trace.function_id,
+                        "measurement_binding_id": trace.measurement_binding_id,
+                        "samples": [
+                            {"time_s": sample.time_s, "current_a": sample.current_a}
+                            for sample in trace.samples
+                        ],
+                        "normalized_progress_model_confirmed": trace.normalized_progress_model_confirmed,
+                    }
+                    for trace in scenario.transient_current_traces
+                ],
+                "transient_dynamic_evidence": [
+                    {
+                        "function_id": evidence.function_id,
+                        "reset_memory_curves": [
+                            {
+                                "pre_dropout_current_multiple": curve.pre_dropout_current_multiple,
+                                "points": [
+                                    {
+                                        "interruption_duration_s": point.interruption_duration_s,
+                                        "retained_fraction": point.retained_fraction,
+                                    }
+                                    for point in curve.points
+                                ],
+                                "evidence_reference": curve.evidence_reference,
+                            }
+                            for curve in evidence.reset_memory_curves
+                        ],
+                        "overshoot_envelopes": [
+                            {
+                                "current_multiple": item.current_multiple,
+                                "minimum_overshoot_time_s": item.minimum_overshoot_time_s,
+                                "maximum_overshoot_time_s": item.maximum_overshoot_time_s,
+                                "evidence_reference": item.evidence_reference,
+                            }
+                            for item in evidence.overshoot_envelopes
+                        ],
+                    }
+                    for evidence in scenario.transient_dynamic_evidence
+                ],
+            })
+        return {
+            "evaluation_time": configuration.evaluation_time,
+            "timestep": configuration.timestep,
+            "event_id": configuration.event_id,
+            "event_type": configuration.event_type,
+            "scenario_id": configuration.scenario_id,
+            "protection_configuration": cls._json_safe_study_value(configuration.protection_configuration),
+            "supervision": cls._json_safe_study_value(configuration.supervision),
+            "metadata": cls._json_safe_study_value(configuration.metadata),
+            "fault_scenarios": scenarios,
+            "coordination_pairs": [
+                {
+                    "downstream_element_id": pair.downstream_element_id,
+                    "upstream_element_id": pair.upstream_element_id,
+                    "downstream_binding_id": pair.downstream_binding_id,
+                    "upstream_binding_id": pair.upstream_binding_id,
+                    "downstream_breaker_clearing_time_s": pair.downstream_breaker_clearing_time_s,
+                    "required_cti_s": pair.required_cti_s,
+                    "downstream_breaker_clearing_time_max_s": pair.downstream_breaker_clearing_time_max_s,
+                }
+                for pair in configuration.coordination_pairs
+            ],
+        }
+
+    @classmethod
+    def _deserialize_protection_study_configuration(cls, payload: Mapping[str, Any]) -> Any:
+        from core.application.protection_study import (
+            ProtectionCoordinationPairConfiguration,
+            ProtectionCoordinationTimingEnvelopeConfiguration,
+            ProtectionFaultScenario,
+            ProtectionStudyConfiguration,
+            ProtectionTransientCurrentTraceConfiguration,
+        )
+        from core.protection.relay_dynamic_characteristics import (
+            RelayDynamicEvidence,
+            RelayOvershootEnvelope,
+            RelayResetMemoryCurve,
+            RelayResetMemoryPoint,
+        )
+        from core.protection.transient_coordination import RelayCurrentSample
+
+        if not isinstance(payload.get("protection_configuration"), Mapping):
+            raise TypeError("Protection Study project configuration snapshot must be an object.")
+        scenarios = []
+        raw_scenarios = payload.get("fault_scenarios", ())
+        if not isinstance(raw_scenarios, (list, tuple)):
+            raise TypeError("Protection Study fault_scenarios must be an array.")
+        for raw in raw_scenarios:
+            if not isinstance(raw, Mapping) or not isinstance(raw.get("configuration"), Mapping):
+                raise TypeError("Protection fault scenario payload must contain a typed short-circuit configuration.")
+            envelopes = tuple(
+                ProtectionCoordinationTimingEnvelopeConfiguration(**item)
+                for item in raw.get("coordination_timing_envelopes", ())
+            )
+            traces = []
+            for trace in raw.get("transient_current_traces", ()):
+                if not isinstance(trace, Mapping):
+                    raise TypeError("Protection transient current trace must be an object.")
+                traces.append(ProtectionTransientCurrentTraceConfiguration(
+                    function_id=str(trace["function_id"]),
+                    measurement_binding_id=str(trace["measurement_binding_id"]),
+                    samples=tuple(RelayCurrentSample(**sample) for sample in trace.get("samples", ())),
+                    normalized_progress_model_confirmed=trace.get("normalized_progress_model_confirmed", False),
+                ))
+            dynamic_evidence = []
+            for evidence in raw.get("transient_dynamic_evidence", ()):
+                if not isinstance(evidence, Mapping):
+                    raise TypeError("Protection transient dynamic evidence must be an object.")
+                curves = tuple(
+                    RelayResetMemoryCurve(
+                        pre_dropout_current_multiple=item["pre_dropout_current_multiple"],
+                        points=tuple(RelayResetMemoryPoint(**point) for point in item.get("points", ())),
+                        evidence_reference=item["evidence_reference"],
+                    )
+                    for item in evidence.get("reset_memory_curves", ())
+                )
+                overshoots = tuple(
+                    RelayOvershootEnvelope(**item)
+                    for item in evidence.get("overshoot_envelopes", ())
+                )
+                dynamic_evidence.append(RelayDynamicEvidence(
+                    function_id=str(evidence["function_id"]),
+                    reset_memory_curves=curves,
+                    overshoot_envelopes=overshoots,
+                ))
+            scenarios.append(ProtectionFaultScenario(
+                scenario_id=str(raw["scenario_id"]),
+                configuration=cls._deserialize_short_circuit_study_configuration(raw["configuration"]),
+                coordination_timing_envelopes=envelopes,
+                transient_event_id=raw.get("transient_event_id"),
+                transient_current_traces=tuple(traces),
+                transient_dynamic_evidence=tuple(dynamic_evidence),
+            ))
+        pairs = tuple(
+            ProtectionCoordinationPairConfiguration(**item)
+            for item in payload.get("coordination_pairs", ())
+        )
+        return ProtectionStudyConfiguration(
+            evaluation_time=payload["evaluation_time"],
+            timestep=payload.get("timestep"),
+            event_id=payload.get("event_id"),
+            event_type=payload.get("event_type", "STUDY"),
+            scenario_id=payload.get("scenario_id"),
+            protection_configuration=cls._restore_study_value(payload["protection_configuration"]),
+            supervision=cls._restore_study_value(payload.get("supervision", {})),
+            metadata=cls._restore_study_value(payload.get("metadata", {})),
+            fault_scenarios=tuple(scenarios),
+            coordination_pairs=pairs,
+        )
+
+    @classmethod
     def _serialize_study_case(cls, case: StudyCaseDefinition) -> dict[str, Any]:
+        from core.application.protection_study import ProtectionStudyConfiguration
+
         configuration = case.configuration.get("configuration")
         if isinstance(configuration, PowerFlowStudyConfiguration):
             typed = {
@@ -658,6 +862,11 @@ class ProjectPersistenceService:
                 "element_ids": list(configuration.element_ids),
                 "metadata": cls._json_safe_study_value(configuration.metadata),
                 "base_mva": configuration.base_mva,
+            }
+        elif isinstance(configuration, ProtectionStudyConfiguration):
+            typed = {
+                "kind": "protection",
+                **cls._serialize_protection_study_configuration(configuration),
             }
         elif isinstance(configuration, TransientStabilityStudyConfiguration):
             typed = {
@@ -738,6 +947,10 @@ class ProjectPersistenceService:
                     metadata=payload.get("metadata", {}),
                     base_mva=payload.get("base_mva"),
                 )
+            elif kind == "protection":
+                typed = cls._deserialize_protection_study_configuration(payload)
+                if study_type != "protection":
+                    raise ProjectPersistenceError("Protection Study configuration kind does not match its Study Case type.")
             elif kind == "transient_stability":
                 initial_power_flow = payload.get("power_flow_configuration")
                 if initial_power_flow is not None and not isinstance(initial_power_flow, Mapping):
@@ -801,6 +1014,48 @@ class ProjectPersistenceService:
             referenced.update(power_flow_configuration.voltage_bases_kv)
         if isinstance(typed, ShortCircuitStudyConfiguration):
             referenced.add(typed.fault_bus_id)
+        from core.application.protection_study import ProtectionStudyConfiguration
+        if isinstance(typed, ProtectionStudyConfiguration):
+            protection_data = typed.protection_configuration
+            if str(protection_data.get("project_id", "")).strip() != project_id:
+                raise ProjectPersistenceError(
+                    "Protection Study configuration snapshot belongs to a different project."
+                )
+            for scenario in typed.fault_scenarios:
+                referenced.add(scenario.configuration.fault_bus_id)
+            configured_functions = {
+                str(item.get("element_id", "")).strip()
+                for item in protection_data.get("elements", ())
+                if isinstance(item, Mapping)
+            }
+            configured_bindings = {
+                str(item.get("binding_id", "")).strip(): item
+                for item in protection_data.get("measurement_bindings", ())
+                if isinstance(item, Mapping)
+            }
+            for pair in typed.coordination_pairs:
+                if pair.downstream_element_id not in configured_functions or pair.upstream_element_id not in configured_functions:
+                    raise ProjectPersistenceError(
+                        "Persisted Protection coordination pair references an unknown function."
+                    )
+                downstream = configured_bindings.get(pair.downstream_binding_id)
+                upstream = configured_bindings.get(pair.upstream_binding_id)
+                if (
+                    not isinstance(downstream, Mapping)
+                    or str(downstream.get("protection_element_id", "")).strip() != pair.downstream_element_id
+                    or str(downstream.get("measurement_type", "")).strip().lower() != "current"
+                ):
+                    raise ProjectPersistenceError(
+                        "Persisted downstream Protection CT binding does not match its configured function."
+                    )
+                if (
+                    not isinstance(upstream, Mapping)
+                    or str(upstream.get("protection_element_id", "")).strip() != pair.upstream_element_id
+                    or str(upstream.get("measurement_type", "")).strip().lower() != "current"
+                ):
+                    raise ProjectPersistenceError(
+                        "Persisted upstream Protection CT binding does not match its configured function."
+                    )
         unknown = sorted(item for item in referenced if item not in bus_ids)
         if unknown:
             raise ProjectPersistenceError(
