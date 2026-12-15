@@ -21003,3 +21003,36 @@ Verification:
 - No tests, imports, application startup, Qt runtime, GUI acceptance or
   CI/workflows were run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Record-level archive integrity and provenance inspector
+Date: 2026-12-15
+Branch: studies/results-workbench-completion
+PR: #1767
+
+Correction:
+- Added a dedicated read-only Archive Record Integrity & Provenance
+  inspector to the canonical Reports results surface.
+- Selecting an archived execution now exposes its unique archive record ID,
+  original Study Case ID, project identity, activation generation, source
+  revision, UTC save time, study type/status and SLD draft document/snapshot
+  provenance.
+- The inspector reports checksum/archive-contract verification as VERIFIED
+  only when the record ID is present in the verifier's valid record set.
+  A matching invalid-record diagnostic is shown as FAILED with the
+  corresponding validation reason. Unconfirmed scope/verification errors
+  are never represented as success.
+- StudyProjection retains the latest Application-published verification
+  report and supplies it to the panel on record selection. The UI does not
+  read archive files or calculate checksums.
+- Deselecting the archive record clears the inspector. Existing numerical
+  result and transient-result presentation paths remain separate.
+
+Verification:
+- Changed source files fetched back and inspected for the inspector,
+  selection binding, provenance fields and verified/failed/unconfirmed
+  states.
+- No tests, imports, application startup, Qt runtime, GUI acceptance or
+  CI/workflows were run, per current instruction.
+======================================================================
