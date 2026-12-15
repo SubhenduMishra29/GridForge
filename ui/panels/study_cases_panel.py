@@ -14,7 +14,7 @@ from core.application.read_models import TransientResultPresentationReadModel
 
 from ui.core.qt import (
     QComboBox, QDoubleValidator, QFormLayout, QLabel, QLineEdit, QListWidget,
-    QPushButton, QTableWidget, QTableWidgetItem, QTimer, QVBoxLayout, QWidget,
+    QFileDialog, QMessageBox, QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem, QTimer, QVBoxLayout, QWidget,
 )
 
 
@@ -65,10 +65,30 @@ class StudyCasesPanelWidget(QWidget):
         self._end_time.setText("10.0")
         self._dt = QLineEdit(self)
         self._dt.setText("0.01")
+        self._transient_events = QPlainTextEdit(self)
+        self._transient_events.setPlaceholderText(
+            '[{"event_id":"evt-1","type":"fault_apply","time":1.0,"fault_type":"3PH","bus_id":"BUS-1"}, '
+            '{"event_id":"evt-2","type":"fault_clear","time":1.1}]'
+        )
+        self._transient_events.setPlainText("[]")
+        self._transient_events.setMinimumHeight(92)
+        self._transient_events.setToolTip(
+            "Optional JSON event array: breaker_open, breaker_close, equipment_state, "
+            "fault_apply or fault_clear. Application owns scheduling and execution."
+        )
+        self._sequence_requirements = QLabel(self)
+        self._sequence_requirements.setWordWrap(True)
+        self._fault_type.currentIndexChanged.connect(self._update_short_circuit_sequence_guidance)
+        self._update_short_circuit_sequence_guidance()
         self._contingency_elements = QLineEdit(self)
         self._contingency_elements.setPlaceholderText("Optional outage IDs; blank uses all eligible in-service equipment")
         self._contingency_element_types = QLineEdit(self)
-        self._contingency_element_types.setPlaceholderText("Optional element types, comma-separated; blank uses all")
+        self._contingency_element_types.setPlaceholderText(
+            "Optional canonical equipment types, e.g. line, transformer, breaker"
+        )
+        self._contingency_element_types.setToolTip(
+            "Lowercase singular Core equipment TYPE values; blank uses all in-service candidates."
+        )
         self._contingency_type = QComboBox(self)
         self._contingency_type.addItem("N-1", "N-1")
         self._contingency_type.addItem("N-2", "N-2")
@@ -90,7 +110,7 @@ class StudyCasesPanelWidget(QWidget):
         for control, minimum, maximum, decimals, hint in (
             (self._base_mva, 1e-9, 1e9, 8, "Positive system base in MVA."),
             (self._fault_r, 0.0, 1e9, 8, "Non-negative fault resistance in ohms."),
-            (self._fault_x, 0.0, 1e9, 8, "Non-negative fault reactance in ohms."),
+            (self._fault_x, -1e9, 1e9, 8, "Signed fault reactance in ohms; negative values represent capacitive reactance."),
             (self._end_time, 1e-9, 1e9, 8, "Positive transient simulation end time in seconds."),
             (self._dt, 1e-9, 1e9, 10, "Positive transient integration time step in seconds."),
         ):
@@ -112,10 +132,12 @@ class StudyCasesPanelWidget(QWidget):
         form.addRow("System base MVA", self._base_mva)
         form.addRow("Fault Bus (short-circuit)", self._fault_bus)
         form.addRow("Fault type", self._fault_type)
+        form.addRow("Sequence-network requirements", self._sequence_requirements)
         form.addRow("Fault resistance (Ω)", self._fault_r)
         form.addRow("Fault reactance (Ω)", self._fault_x)
         form.addRow("Transient end time (s)", self._end_time)
         form.addRow("Transient step (s)", self._dt)
+        form.addRow("Transient event scenario (JSON)", self._transient_events)
         form.addRow("Contingency order", self._contingency_type)
         form.addRow("Outage element IDs", self._contingency_elements)
         form.addRow("Eligible equipment types", self._contingency_element_types)
@@ -207,6 +229,11 @@ class StudyCasesPanelWidget(QWidget):
         self._archive_selection_handler: Callable[[UUID | None], object] | None = None
         self._archive_comparison_handler: Callable[[tuple[UUID, ...]], object] | None = None
         self._archive_rows: tuple[object, ...] = ()
+        self._export_result: object | None = None
+        self._export_handler: Callable[[object, str], object] | None = None
+        self._export_button = QPushButton("Export Selected Study…", self)
+        self._export_button.setEnabled(False)
+        self._export_button.clicked.connect(self._export_selected_result)
         self._compare_archive = QPushButton("Compare Selected Executions", self)
         self._compare_archive.clicked.connect(self._compare_selected_archives)
         self._compare_archive.setEnabled(False)
@@ -233,6 +260,7 @@ class StudyCasesPanelWidget(QWidget):
         layout.addWidget(self._cancel)
         layout.addWidget(self._result_heading)
         layout.addWidget(self._result_list)
+        layout.addWidget(self._export_button)
         layout.addWidget(self._comparison_table)
         layout.addWidget(self._contingency_filter)
         layout.addWidget(self._contingency_search)
@@ -333,6 +361,32 @@ class StudyCasesPanelWidget(QWidget):
         self._selection_changed_handler = handler
         if handler is not None:
             handler(self.selected_case())
+
+    def set_export_handler(self, handler: Callable[[object, str], object] | None) -> None:
+        if handler is not None and not callable(handler):
+            raise TypeError("export handler must be callable or None.")
+        self._export_handler = handler
+        self._export_button.setEnabled(handler is not None and self._export_result is not None)
+
+    def set_export_result(self, result: object | None) -> None:
+        """Bind the exact Application read model currently shown in Results."""
+        self._export_result = result
+        self._export_button.setEnabled(self._export_handler is not None and result is not None)
+
+    def _export_selected_result(self) -> None:
+        result = self._export_result
+        if result is None or self._export_handler is None:
+            return
+        path, _filter = QFileDialog.getSaveFileName(
+            self, "Export Study Result", "study-result.json",
+            "JSON result (*.json);;Engineering CSV (*.csv)",
+        )
+        if not path:
+            return
+        try:
+            self._export_handler(result, path)
+        except Exception as exc:
+            QMessageBox.warning(self, "Study Result Export Failed", str(exc))
 
     def set_result_selection_handler(self, handler: Callable[[UUID | None], object] | None) -> None:
         self._result_selection_handler = handler
@@ -945,6 +999,23 @@ class StudyCasesPanelWidget(QWidget):
             and supported
         )
 
+    def _update_short_circuit_sequence_guidance(self, *_args: object) -> None:
+        fault_type = str(self._fault_type.currentData() or "").strip().upper()
+        requirements = {
+            "3PH": ("positive (Z1)", "Positive-sequence network data is required."),
+            "LL": ("positive (Z1) and negative (Z2)", "Positive- and negative-sequence network data are required."),
+            "LG": ("positive (Z1), negative (Z2), and zero (Z0)", "All three sequence networks are required; zero-sequence data is never inferred."),
+            "LLG": ("positive (Z1), negative (Z2), and zero (Z0)", "All three sequence networks are required; zero-sequence data is never inferred."),
+        }
+        detail, explanation = requirements.get(
+            fault_type, ("sequence data determined by fault type", "Select a supported fault type.")
+        )
+        self._sequence_requirements.setText(f"{detail}. {explanation}")
+        self._sequence_requirements.setToolTip(
+            "Sequence impedances are prepared from canonical in-service Core equipment "
+            "and transformer grounding/winding configuration."
+        )
+
     def _create_study_case(self) -> None:
         if self._create_handler is None:
             return
@@ -966,6 +1037,7 @@ class StudyCasesPanelWidget(QWidget):
             self._voltage_max.text(),
             self._thermal_limit.text(),
             self._contingency_element_types.text(),
+            self._transient_events.toPlainText(),
         )
         if created is not None:
             self._case_name.clear()

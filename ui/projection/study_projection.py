@@ -1022,6 +1022,9 @@ class StudyProjection:
             self._set_result_details("Archived Study Result", ("The selected archive record could not be loaded.",))
             self._notify_result_changed(None)
             return
+        export_setter = getattr(self._panel, "set_export_result", None)
+        if callable(export_setter):
+            export_setter(record)
         if str(getattr(record, "study_type", "")).strip().lower() == "transient_stability":
             presentation_reader = getattr(self._application, "read_archived_transient_study_result", None)
             setter = getattr(self._panel, "set_transient_result", None)
@@ -1096,6 +1099,9 @@ class StudyProjection:
     def select_result(self, study_id: UUID | None) -> None:
         """Display the result associated with the selected Study Case identity."""
         self._selected_study_id = study_id
+        export_setter = getattr(self._panel, "set_export_result", None)
+        if callable(export_setter):
+            export_setter(None)
         if study_id is None:
             self._show_empty_result()
             return
@@ -1122,6 +1128,8 @@ class StudyProjection:
             self._set_result_details("Study Result", ("No result has been published for this study.",))
             self._notify_result_changed(None)
             return
+        if callable(export_setter):
+            export_setter(result)
         if str(getattr(result, "study_type", "")).strip().lower() == "transient_stability":
             presentation_reader = getattr(self._application, "read_transient_study_result", None)
             setter = getattr(self._panel, "set_transient_result", None)
