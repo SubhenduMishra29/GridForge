@@ -69,7 +69,12 @@ from .relay_command_handlers import RelayCommandHandlers
 from .services.control_service import ControlApplicationService
 from .services.model_service import ModelService
 from .services.protection_configuration_service import ProtectionConfigurationService
-from .services.measurement_channel_service import MeasurementChannelService, MeasurementSampleAttestation
+from .services.measurement_channel_service import (
+    MeasurementChannelService,
+    MeasurementSampleAttestation,
+    SolverMeasurementBinding,
+    SolverMeasurementResultAttestation,
+)
 from .services.acquisition_profile_registry import AcquisitionProfileRegistry
 from .services.acquisition_adapter import AcquisitionHealthService, AcquisitionRuntimeService
 from .services.analog_acquisition_service import AnalogAcquisitionService
@@ -152,6 +157,7 @@ def create_application(
     network: Any,
     *,
     measurement_source_verifier: Callable[[MeasurementSampleAttestation, Any, float | complex], bool] | None = None,
+    measurement_solver_result_verifier: Callable[[SolverMeasurementResultAttestation, SolverMeasurementBinding, float | complex], bool] | None = None,
     measurement_clock: Callable[[], float] | None = None,
     measurement_clock_domain: str | None = None,
     max_measurement_source_clock_skew_seconds: float = 2.0,
@@ -170,6 +176,7 @@ def create_application(
     lifecycle = None
     measurement_channel_service = MeasurementChannelService(
         source_verifier=measurement_source_verifier,
+        solver_result_verifier=measurement_solver_result_verifier,
         clock=measurement_clock,
         clock_domain=measurement_clock_domain,
         max_source_clock_skew_seconds=max_measurement_source_clock_skew_seconds,
@@ -790,6 +797,9 @@ def create_application(
         temperature_instrument_service=temperature_instrument_service,
     )
     measurement_channel_service.bind_execution_lock(application._execution_lock)
+    measurement_channel_service.bind_solver_instance_authorizer(
+        application.multi_plugin_solver_orchestrator.authorizes_instance
+    )
     application.acquisition_health_service = (
         AcquisitionHealthService(measurement_channel_service, clock=measurement_clock)
         if measurement_clock is not None else None
@@ -1644,6 +1654,7 @@ def recover_application(
     replacement = create_application(
         Network(),
         measurement_source_verifier=measurement_source_verifier,
+        measurement_solver_result_verifier=measurement_solver_result_verifier,
         measurement_clock=measurement_clock,
         measurement_clock_domain=measurement_clock_domain,
         max_measurement_source_clock_skew_seconds=max_measurement_source_clock_skew_seconds,
