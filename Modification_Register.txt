@@ -15910,3 +15910,33 @@ Verification:
 - No issue closed.
 ======================================================================
 
+======================================================================
+GridForge V2 — Studies panel Protection authoring surface
+Date: 2026-12-15
+Branch: feature/protection-study-authoring
+
+Correction:
+- Added Protection to the existing Study Cases panel study-type selector.
+- Added explicit evaluation time/step, fault scenario identity, fault Bus,
+  fault type, resistance/reactance, coordination function IDs, measurement
+  binding IDs, breaker clearing time and required CTI inputs.
+- Added the Protection fault Bus to the panel's canonical available-Bus refresh.
+- Translated the panel values in StudyCaseController into immutable
+  ShortCircuitStudyConfiguration, ProtectionFaultScenario and
+  ProtectionCoordinationPairConfiguration values.
+- Application receives the typed scenario and coordination contracts through
+  its existing snapshot factory; configured function and binding ownership
+  validation remains at the controller/Application boundary.
+
+Limit:
+- The visible panel currently authors one scenario and one coordination pair
+  per creation action. The typed Application contract accepts multiple
+  scenarios/pairs; repeatable multi-row authoring remains outstanding.
+- CT/PT and MeasurementChannel identities are entered by canonical binding ID;
+  a dedicated binding picker/read-model presentation remains outstanding.
+
+Verification:
+- Source fetch-back and textual anchor checks only.
+- No tests, imports, CI, runtime execution or GUI experiments were run.
+======================================================================
+
