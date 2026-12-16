@@ -20516,3 +20516,26 @@ Verification boundary: source fetch-back and static inspection only. No tests,
 imports, CI/workflows, application startup, runtime or GUI acceptance checks
 were run. Draft PRs remain unmerged pending owner acceptance.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Validation navigation selectively reconciled to current #1696
+Date: 2026-12-16
+Base: SubhenduMishra29/GridForge PR #1696 head fa086def3d0b4ce3f6a3c578eac88ac7374745bf
+Branch: reconcile/1696-validation-navigation-20261216
+
+- Reapplied the Explorer search/selection synchronization, parameter grouping,
+  and validation-row navigation contribution on the current #1696 base.
+- Validation navigation is allow-listed by diagnostic code and element type:
+  only known SLD node identity diagnostics target the node domain; known SLD
+  connection identity diagnostics target the connection domain. Other SLD_NODE
+  diagnostics that may carry Core equipment IDs remain visible without a
+  navigation target; no equipment-ID-to-node-ID mapping is inferred.
+- MessagesPanel resolves each target against the active SLD scene before
+  changing SelectionManager state. Unresolved/stale targets remain visible and
+  do not change selection. Project/validation refresh replaces row metadata.
+- Element List search and selection synchronization remain presentation-only.
+
+Verification boundary: GitHub source fetch-back and static source inspection
+only. No tests, imports, CI/workflows, startup, runtime or GUI checks were run.
+======================================================================
