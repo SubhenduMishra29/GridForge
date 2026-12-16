@@ -20554,3 +20554,26 @@ Verification boundary: source fetch-back and static inspection only. No tests,
 imports, CI/workflows, application startup, Qt runtime or GUI acceptance checks
 were run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Archived transient Reports selection outcome contract
+Date: 2026-12-16
+Base: SubhenduMishra29/GridForge PR #1696 head e1200b2c905dfce2202b9ecca4c503b09f9c85e5
+Branch: fix/1696-archived-transient-reports-selection-20261216-r2
+
+- StudyProjection.select_archived_result now returns an explicit bool outcome.
+- Returns True after a historical result detail projection is populated; for
+  archived transient runs it returns True only when the dedicated transient
+  presentation read model is successfully loaded and set.
+- Returns False for cleared selection, unavailable reader, archive read failure,
+  or unavailable archived transient presentation.
+- This matches the Reports caller, which uses the callback outcome to decide
+  whether the dedicated transient result view can consume the panel's archived
+  transient model or must show its explicit unavailable fallback.
+- Historical archive values remain read-only and are never sent to live SLD
+  overlays.
+
+Verification boundary: GitHub source fetch-back and static source inspection
+only. No tests, imports, CI/workflows, startup, runtime or GUI checks were run.
+======================================================================
