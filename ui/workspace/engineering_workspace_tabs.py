@@ -28,7 +28,9 @@ from ui.core.qt import (
     QValueAxis,
     QComboBox,
     QFileDialog,
+    QHBoxLayout,
     QListWidget,
+    QMessageBox,
     QPushButton,
     QSplitter,
     QTabWidget,
@@ -365,8 +367,8 @@ class ReportsWorkspaceView(QWidget):
             archive_item = self._archive_list.item(self._archive_list.count() - 1)
             archive_item.setData(Qt.ItemDataRole.UserRole, record_id)
             archive_item.setToolTip(
-                f"Record: {record.record_id}\\nStudy Case: {getattr(record, 'study_id', 'unknown')}\\n"
-                f"Project: {getattr(record, 'project_id', 'unknown')}\\n"
+                f"Record: {record.record_id}\nStudy Case: {getattr(record, 'study_id', 'unknown')}\n"
+                f"Project: {getattr(record, 'project_id', 'unknown')}\n"
                 f"Source revision: {getattr(record, 'source_revision', 'unknown')}"
             )
         restored_archive = next(
@@ -916,7 +918,7 @@ class ReportsWorkspaceView(QWidget):
         warning = integrity != "verified"
         title = "Export archive record with integrity warning" if warning else "Confirm Study Result export"
         prompt = (
-            f"The selected record is marked {integrity.upper()}. Its integrity could not be fully confirmed.\\n\\n"
+            f"The selected record is marked {integrity.upper()}. Its integrity could not be fully confirmed.\n\n"
             "Export the retrieved record with its integrity status and diagnostic included?"
             if warning else
             f"Export archived execution {record.record_id} as a provenance-preserving JSON file?"
@@ -947,10 +949,10 @@ class ReportsWorkspaceView(QWidget):
             if not isinstance(payload, str) or not payload.strip():
                 raise ValueError("Application returned an empty or invalid export document.")
             target.parent.mkdir(parents=True, exist_ok=True)
-            temporary.write_text(payload.rstrip() + "\\n", encoding="utf-8")
+            temporary.write_text(payload.rstrip() + "\n", encoding="utf-8")
             temporary.replace(target)
         except Exception as exc:
-            QMessageBox.critical(self, "Study Result export failed", f"The archived execution was not exported.\\n\\n{exc}")
+            QMessageBox.critical(self, "Study Result export failed", f"The archived execution was not exported.\n\n{exc}")
             return
         finally:
             if temporary.exists():
@@ -958,7 +960,7 @@ class ReportsWorkspaceView(QWidget):
                     temporary.unlink()
                 except OSError:
                     pass
-        QMessageBox.information(self, "Study Result export complete", f"Archived execution exported successfully to:\\n{target}")
+        QMessageBox.information(self, "Study Result export complete", f"Archived execution exported successfully to:\n{target}")
 
     def _compare_selected_archives(self) -> None:
         selected = self._selected_archive_ids()
