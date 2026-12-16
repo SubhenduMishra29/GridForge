@@ -20607,3 +20607,34 @@ Verification boundary: source inspection and Git fetch-back only. No tests,
 imports, CI/workflows, application startup, Qt runtime or GUI acceptance were
 run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Active-document resolution for SLD validation navigation
+Date: 2026-12-16
+Target: current #1696 SLD/workbench head fa086def3d0b4ce3f6a3c578eac88ac7374745bf
+Branch: contribute/1696-sld-validation-diagnostic-navigation-20261216-r2
+
+- ValidationProjection now requires an injected resolver before attaching a
+  diagnostic target. Without a resolver, diagnostics remain visible but
+  non-clickable (fail-closed).
+- The composition root resolves SLD node IDs through the Application-
+  authoritative active SLD document model, using the same scene object
+  identity contract as SLDGraphicsItemFactory: bound node -> equipment_id;
+  unbound node -> presentation:<node_id>.
+- SLD connection IDs are resolved through the active document's connection
+  model to core_connection_id, the selectable identity used by persistent
+  SLDConnectionItem instances. Unbound connections remain non-clickable.
+- Duplicate node identity diagnostics are excluded as ambiguous.
+  SLD_WIRE_WITHOUT_CORE is excluded because the shared code can originate
+  from connection-audit records carrying a Core connection ID.
+- main.py changes only the injected resolver wiring. The existing
+  _focus_draft_diagnostic_target(identity, domain) signature, active-scene
+  lookup, stale-target rejection, selection and viewport-focus behavior are
+  preserved.
+- Changed main.py, ui/projection/validation_projection.py and this register.
+
+Verification boundary: source fetch-back/static inspection only. No tests,
+imports, CI/workflows, application startup, Qt runtime or GUI acceptance were
+run.
+======================================================================
