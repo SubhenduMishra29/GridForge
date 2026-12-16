@@ -654,6 +654,8 @@ class ArchivedStudyResultReadModel:
     draft_document_id: str | None = None
     draft_snapshot_id: str | None = None
     draft_revision: int | None = None
+    integrity_status: str = "unverified"
+    integrity_message: str = ""
 
     @property
     def transformer_delta_loop_currents(self) -> Any:
@@ -1895,7 +1897,29 @@ class StudyReadService:
             raise KeyError("Archived Study Result belongs to another project.")
         if activation_generation is not None and row.activation_generation != activation_generation:
             raise KeyError("Archived Study Result belongs to another activation generation.")
-        return row
+        verification = self.verify_archived_results(
+            project_id=project_id.strip(),
+            activation_generation=row.activation_generation,
+        )
+        if row.record_id in verification.valid_record_ids:
+            integrity_status = "verified"
+            integrity_message = "Archive envelope, checksum and execution provenance verified."
+        else:
+            matching_diagnostics = tuple(
+                message for path, message in verification.invalid_records
+                if str(row.record_id) in path
+            )
+            integrity_status = "invalid" if matching_diagnostics else "unverified"
+            integrity_message = (
+                "; ".join(matching_diagnostics)
+                if matching_diagnostics
+                else "Record was retrieved, but the verification scan did not confirm its identity."
+            )
+        return replace(
+            row,
+            integrity_status=integrity_status,
+            integrity_message=integrity_message,
+        )
 
     def compare_study_results(
         self, left_record_id: UUID | StudyResultReadModel | ArchivedStudyResultReadModel,
