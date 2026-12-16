@@ -16,7 +16,7 @@ from uuid import UUID, uuid4
 
 from .event_bus import ApplicationEventBus
 from .revision import ProjectRevision
-from .events import StudyCancelled, StudyCompleted, StudyFailed, StudyStarted
+from .events import StudyCancelled, StudyCompleted, StudyFailed, StudyQueued, StudyStarted
 from core.analysis.power_flow_configuration import PowerFlowStudyConfiguration
 from core.analysis.short_circuit_configuration import ShortCircuitStudyConfiguration
 from core.analysis.transient_stability import TransientStabilityStudyConfiguration
@@ -438,14 +438,24 @@ class StudyService:
             self._tokens[key] = token
             self._active_study_types[request.study_type] = self._active_study_types.get(request.study_type, 0) + 1
             try:
+                # Publish queued before scheduling so a fast worker cannot
+                # overtake the lifecycle event with StudyStarted.
+                self._event_bus.publish(
+                    StudyQueued(metadata=self._event_metadata(request, status="queued"))
+                )
                 return self._executor.submit(self.execute, request, execution_context, _reserved_token=token)
-            except BaseException:
+            except BaseException as exc:
                 self._tokens.pop(key, None)
                 count = self._active_study_types.get(request.study_type, 0)
                 if count <= 1:
                     self._active_study_types.pop(request.study_type, None)
                 else:
                     self._active_study_types[request.study_type] = count - 1
+                self._event_bus.publish(
+                    StudyFailed(metadata=self._event_metadata(
+                        request, status="failed", error=f"Study submission failed: {exc}"
+                    ))
+                )
                 raise
 
     def execute(self, request: StudyRequest, execution_context: StudyExecutionContext, *, _reserved_token: StudyCancellationToken | None = None) -> StudyResult:
@@ -501,8 +511,11 @@ class StudyService:
                 raise ValueError(
                     "DraftNetwork changed while the study was queued; refresh the active SLD draft and retry."
                 )
-            self._event_bus.publish(StudyStarted(metadata=self._event_metadata(request, status="started")))
-            value = None if token.cancelled else handler(request, execution_context, token)
+            if token.cancelled:
+                value = None
+            else:
+                self._event_bus.publish(StudyStarted(metadata=self._event_metadata(request, status="started")))
+                value = handler(request, execution_context, token)
             with self._lock:
                 cancelled = token.finish()
             stale_draft = (
