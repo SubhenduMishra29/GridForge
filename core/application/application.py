@@ -5530,6 +5530,19 @@ class Application:
 
         command_type = command.command_type
 
+        if command_type == "connectivity.replace_committed_simple_wire":
+            metadata = result.metadata
+            self._sld_service.reconcile_committed_branch_replacement(
+                replaced_connection_id=str(metadata["replaced_connection_id"]),
+                branch_id=str(metadata["branch_id"]),
+                branch_kind=str(metadata["branch_kind"]),
+                core_object=result.value,
+                transaction=transaction,
+                correlation_id=command.correlation_id,
+                causation_id=command.command_id,
+            )
+            return
+
         if command_type in {
             "connectivity.create_simple_wire",
             "model.create_line",
