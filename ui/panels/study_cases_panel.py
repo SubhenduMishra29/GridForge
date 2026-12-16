@@ -1884,6 +1884,7 @@ class StudyCasesPanelWidget(QWidget):
         if self._list.currentRow() >= 0:
             self._case_selection_explicitly_cleared = False
         self._update_draft_run_enabled()
+        self._update_edit_enabled()
         if self._selection_changed_handler is not None:
             self._selection_changed_handler(self.selected_case())
         if self._result_selection_handler is not None:
