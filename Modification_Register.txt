@@ -20614,3 +20614,35 @@ Verification boundary: source fetch-back and static contract inspection only.
 No tests, imports, CI/workflows, application startup, Qt runtime or GUI checks
 were run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Lossless typed export for live Study Results
+Date: 2026-12-16
+Target: #1696 Studies and Results Workbench
+Source: PR #1767 unique Application export contract, reconciled onto current head
+
+- Restored Application.export_study_result(study_id) for the active project
+  generation. It resolves through StudyReadService with project, activation
+  generation and current revision fencing.
+- JSON serialization uses the persistence archive's explicit typed encoder
+  for result values, metadata and source revision. Unsupported values fail
+  closed with a clear export error rather than being silently represented by
+  repr() or partially serialized.
+- The Reports single-result export handler now routes live JSON through
+  StudyCaseController/Application, archived JSON through the archive-aware
+  Application export (including integrity status), and CSV through the shared
+  StudyResultExportService. Host-managed temporary-file replacement remains
+  atomic; historical results remain read-only.
+- Existing StudyCaseController.export_study_result was already present; this
+  restores its missing Application endpoint and connects the Reports handler.
+
+Changed files:
+- core/application/application.py
+- main.py
+- Modification_Register.txt
+
+Verification boundary: source fetch-back and static inspection only. No tests,
+imports, CI/workflows, application startup, runtime or GUI checks were run, per
+current instruction.
+======================================================================
