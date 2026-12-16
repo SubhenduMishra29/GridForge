@@ -102,6 +102,119 @@ class SLDService:
             raise ValueError("core_connection_id must be a non-empty string")
         return f"sld-wire-{core_connection_id}"
 
+    def _audit_committed_branch_presentations(
+        self,
+        network: Any,
+        documents: tuple[Any, ...],
+    ) -> tuple[dict[str, Any], ...]:
+        """Validate the persistent two-link SLD presentation for each Core Line/Cable."""
+        grouped: dict[tuple[int, str, str], list[tuple[Any, Any]]] = {}
+        diagnostics: list[dict[str, Any]] = []
+        for document in documents:
+            document_id = getattr(document, "document_id", None)
+            for connection in document.model.connections:
+                properties = connection.properties
+                kind = str(properties.get("connection_kind", "")).upper()
+                core_id = str(properties.get("core_connection_id") or "")
+                if kind not in {"LINE", "CABLE"} or not core_id:
+                    continue
+                lifecycle = str(properties.get("lifecycle_state", "BOUND")).upper()
+                if lifecycle == "ORPHANED":
+                    continue
+                if lifecycle != "BOUND":
+                    diagnostics.append({
+                        "code": "BRANCH_PRESENTATION_INVALID_LIFECYCLE",
+                        "core_connection_id": core_id,
+                        "connection_id": str(connection.connection_id),
+                        "document_id": document_id,
+                        "lifecycle_state": lifecycle,
+                    })
+                    continue
+                grouped.setdefault((id(document), core_id, kind), []).append((document, connection))
+
+        for (document_identity, core_id, kind), entries in grouped.items():
+            document = entries[0][0]
+            document_id = getattr(document, "document_id", None)
+            expected_ids = {
+                f"sld-branch-{core_id}-from",
+                f"sld-branch-{core_id}-to",
+            }
+            actual_ids = {str(connection.connection_id) for _, connection in entries}
+            if len(entries) != 2 or actual_ids != expected_ids:
+                diagnostics.append({
+                    "code": "BRANCH_PRESENTATION_PAIR_MISMATCH",
+                    "core_connection_id": core_id,
+                    "connection_ids": tuple(sorted(actual_ids)),
+                    "expected_connection_ids": tuple(sorted(expected_ids)),
+                    "document_id": document_id,
+                })
+                continue
+
+            node_id = f"sld-branch-{core_id}"
+            node = document.model.get_node_optional(node_id)
+            if node is None or str(getattr(node, "equipment_id", "")) != core_id:
+                diagnostics.append({
+                    "code": "BRANCH_PRESENTATION_NODE_MISMATCH",
+                    "core_connection_id": core_id,
+                    "node_id": node_id,
+                    "document_id": document_id,
+                })
+                continue
+
+            core_object = None
+            resolver = getattr(network, "get_by_identity", None)
+            if callable(resolver):
+                core_object = resolver(core_id)
+            expected_type = "Line" if kind == "LINE" else "Cable"
+            if core_object is None or type(core_object).__name__ != expected_type:
+                diagnostics.append({
+                    "code": "BRANCH_PRESENTATION_WITHOUT_CORE",
+                    "core_connection_id": core_id,
+                    "connection_kind": kind,
+                    "document_id": document_id,
+                })
+                continue
+
+            by_id = {str(connection.connection_id): connection for _, connection in entries}
+            from_link = by_id[f"sld-branch-{core_id}-from"]
+            to_link = by_id[f"sld-branch-{core_id}-to"]
+            expected_endpoints = (
+                (from_link.target_endpoint, "FROM", from_link.target_node_id),
+                (to_link.source_endpoint, "TO", to_link.source_node_id),
+            )
+            valid = True
+            for endpoint, role, endpoint_node_id in expected_endpoints:
+                if (
+                    endpoint is None
+                    or endpoint.kind is not SLDEndpointKind.EQUIPMENT
+                    or str(endpoint.equipment_id) != core_id
+                    or str(endpoint.terminal_role).upper() != role
+                    or str(endpoint.node_id) != node_id
+                    or str(endpoint_node_id) != node_id
+                ):
+                    valid = False
+                    break
+            for connection in (from_link, to_link):
+                try:
+                    connection.validate()
+                except (TypeError, ValueError):
+                    valid = False
+                    break
+                if (
+                    str(connection.properties.get("core_connection_id") or "") != core_id
+                    or str(connection.properties.get("connection_kind", "")).upper() != kind
+                    or str(connection.properties.get("presentation_owner", "")).lower() != "projection"
+                ):
+                    valid = False
+                    break
+            if not valid:
+                diagnostics.append({
+                    "code": "BRANCH_PRESENTATION_ENDPOINT_MISMATCH",
+                    "core_connection_id": core_id,
+                    "document_id": document_id,
+                })
+        return tuple(diagnostics)
+
     def audit_simple_wire_projection(self, network: Any, *, document: Any | None = None, documents: tuple[Any, ...] | None = None) -> tuple[dict[str, Any], ...]:
         """Audit Core/SLD Simple-Wire consistency without mutating the document.
 
@@ -136,14 +249,9 @@ class SLDService:
                 core_id = properties.get("core_connection_id")
                 owner = str(properties.get("presentation_owner", "")).lower()
 
-                if kind != "SIMPLE_WIRE" and not core_id:
-                    continue
                 if kind != "SIMPLE_WIRE":
-                    diagnostics.append({
-                        "code": "ENDPOINT_MISMATCH",
-                        "connection_id": str(connection.connection_id),
-                        "reason": "core_connection_mapping_on_non_simple_wire",
-                    })
+                    # Line/Cable branch links are validated as a paired
+                    # equipment presentation below, not as Simple Wire edges.
                     continue
                 if lifecycle == "ORPHANED":
                     continue
@@ -243,6 +351,7 @@ class SLDService:
                     "code": "CORE_WIRE_WITHOUT_SLD_COMPANION",
                     "connection_id": core_id,
                 })
+        diagnostics.extend(self._audit_committed_branch_presentations(network, target_documents))
         return tuple(diagnostics)
 
     def reconcile_simple_wire_projection(self, network: Any) -> Callable[[], None]:
@@ -354,12 +463,10 @@ class SLDService:
                 lifecycle = str(connection.properties.get("lifecycle_state", "BOUND")).upper()
                 core_id = connection.properties.get("core_connection_id")
 
-                if kind != "SIMPLE_WIRE" and not core_id:
-                    continue
                 if kind != "SIMPLE_WIRE":
-                    raise ValueError(
-                        f"SLD connection {connection.connection_id!r} has Core connection mapping but kind {kind!r}, expected SIMPLE_WIRE."
-                    )
+                    # Committed Line/Cable pairs have their own paired
+                    # presentation lifecycle and must not enter wire repair.
+                    continue
 
                 # Engineer-owned orphaned artifacts are not active companions.
                 if lifecycle == "ORPHANED":
@@ -458,6 +565,18 @@ class SLDService:
                 created_connections[presentation_id] = created
                 companions[core_id] = created
                 changed = True
+
+            branch_diagnostics = self._audit_committed_branch_presentations(
+                network, (self.document,)
+            )
+            if branch_diagnostics:
+                raise ValueError(
+                    "Committed Line/Cable SLD presentation reconciliation failed: "
+                    + "; ".join(
+                        f"{item.get('code')}:{item.get('core_connection_id')}"
+                        for item in branch_diagnostics
+                    )
+                )
 
             for core_id, connection in companions.items():
                 if core_id not in core_by_id:
