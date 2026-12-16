@@ -598,11 +598,39 @@ class StudyCasesPanelWidget(QWidget):
         except Exception as exc:
             self._authoring_feedback.setText(f"Study Case could not be opened for editing: {exc}")
 
+    def _reset_authoring_form(self) -> None:
+        self._case_name.clear()
+        self._study_type.setCurrentIndex(0)
+        self._slack_bus.setCurrentIndex(0)
+        self._pv_buses.clear()
+        self._base_mva.clear()
+        self._fault_bus.setCurrentIndex(0)
+        self._fault_type.setCurrentIndex(0)
+        self._fault_r.clear()
+        self._fault_x.clear()
+        self._end_time.setText("10.0")
+        self._dt.setText("0.01")
+        self._transient_events.setPlainText("[]")
+        self._contingency_elements.clear()
+        self._contingency_element_types.clear()
+        self._contingency_type.setCurrentIndex(0)
+        self._voltage_min.setText("0.95")
+        self._voltage_max.setText("1.05")
+        self._thermal_limit.setText("100.0")
+        self._protection_evaluation_time.setText("0.0")
+        self._protection_evaluation_step.clear()
+        self._protection_scenario_id.clear()
+        self._protection_scenario_rows.clear()
+        self._protection_scenario_list.clear()
+        self._protection_coordination_rows.clear()
+        self._protection_coordination_list.clear()
+
     def _cancel_case_edit(self) -> None:
         self._editing_study_id = None
         self._study_type.setEnabled(True)
         self._create.setText("Create Study Case")
         self._cancel_edit.setVisible(False)
+        self._reset_authoring_form()
         self._authoring_feedback.setText("Edit cancelled. The saved Study Case definition was not changed.")
 
     @staticmethod
@@ -1984,13 +2012,7 @@ class StudyCasesPanelWidget(QWidget):
         self._study_type.setEnabled(True)
         self._create.setText("Create Study Case")
         self._cancel_edit.setVisible(False)
-        self._case_name.clear()
-        self._pv_buses.clear()
-        self._protection_scenario_id.clear()
-        self._protection_scenario_rows.clear()
-        self._protection_scenario_list.clear()
-        self._protection_coordination_rows.clear()
-        self._protection_coordination_list.clear()
+        self._reset_authoring_form()
 
     def _start_run(
         self,
