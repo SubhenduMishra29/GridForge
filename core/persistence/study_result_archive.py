@@ -118,10 +118,24 @@ class StudyResultArchiveVerification:
     scanned_count: int
     valid_record_ids: tuple[UUID, ...]
     invalid_records: tuple[tuple[str, str], ...]
+    archive_present: bool = True
+    scope_present: bool = True
 
     @property
     def is_valid(self) -> bool:
-        return not self.invalid_records
+        """Missing and partially corrupt scopes are not integrity-valid."""
+        return self.status in {"empty", "verified"}
+
+    @property
+    def status(self) -> str:
+        """Stable lifecycle classification for the Reports integrity indicator."""
+        if not self.archive_present or not self.scope_present:
+            return "missing"
+        if self.invalid_records:
+            return "partial"
+        if self.scanned_count == 0:
+            return "empty"
+        return "verified"
 
 
 def _qualified_name(value: Any) -> str:
@@ -932,6 +946,89 @@ class StudyResultArchive:
                 records.append(record)
         return tuple(sorted(records, key=lambda item: (item.saved_at, str(item.record_id))))
 
+    def load_record(
+        self,
+        project_id: str,
+        record_id: UUID,
+        *,
+        activation_generation: int | None = None,
+    ) -> ArchivedStudyResult | None:
+        """Retrieve one execution record by its archive UUID after full provenance validation.
+
+        The lookup is project-scoped and rejects ambiguous duplicate identities.
+        When a generation is supplied, records outside that generation are not
+        considered. A missing record returns None; a corrupt matching record
+        raises StudyResultArchiveError rather than being silently skipped.
+        """
+        project_id = project_id.strip() if isinstance(project_id, str) else project_id
+        project_dir = self._root / self._project_key(project_id)
+        if not isinstance(record_id, UUID):
+            raise TypeError("record_id must be a UUID.")
+        if activation_generation is not None and (
+            isinstance(activation_generation, bool)
+            or not isinstance(activation_generation, int)
+            or activation_generation < 1
+        ):
+            raise ValueError("activation_generation must be a positive integer.")
+
+        if not project_dir.exists():
+            return None
+        if activation_generation is None:
+            try:
+                with os.scandir(project_dir) as entries:
+                    generation_dirs = tuple(
+                        Path(entry.path) for entry in entries
+                        if entry.is_dir(follow_symlinks=False)
+                    )
+            except FileNotFoundError:
+                return None
+            except OSError as exc:
+                raise StudyResultArchiveError(
+                    f"Unable to enumerate Study Result archive project scope: {exc}"
+                ) from exc
+        else:
+            generation_dirs = (project_dir / str(activation_generation),)
+
+        matches: list[Path] = []
+        for directory in generation_dirs:
+            try:
+                with os.scandir(directory) as entries:
+                    matches.extend(
+                        Path(entry.path) for entry in entries
+                        if entry.name.endswith(f".{record_id}.json")
+                        and entry.is_file(follow_symlinks=False)
+                    )
+            except FileNotFoundError:
+                continue
+            except OSError as exc:
+                raise StudyResultArchiveError(
+                    f"Unable to enumerate Study Result archive generation {directory.name}: {exc}"
+                ) from exc
+
+        if not matches:
+            return None
+        if len(matches) > 1:
+            locations = ", ".join(
+                sorted(f"{path.parent.name}/{path.name}" for path in matches)
+            )
+            raise StudyResultArchiveError(
+                f"Study Result archive record identity {record_id} is ambiguous; "
+                f"multiple archive files match: {locations}."
+            )
+
+        record = self._read(matches[0], expected_project_id=project_id)
+        if record.record_id != record_id:
+            raise StudyResultArchiveError(
+                "Study Result archive filename does not match the requested record identity."
+            )
+        if activation_generation is not None and (
+            record.result.activation_generation != activation_generation
+        ):
+            raise StudyResultArchiveError(
+                "Study Result archive activation-generation path mismatch."
+            )
+        return record
+
     def load_latest(
         self, project_id: str, activation_generation: int, study_id: UUID
     ) -> ArchivedStudyResult | None:
@@ -951,33 +1048,138 @@ class StudyResultArchive:
             or activation_generation < 1
         ):
             raise ValueError("activation_generation must be a positive integer.")
-        if not project_dir.exists():
-            return StudyResultArchiveVerification(project_id, 0, (), ())
-        directories = (
-            (project_dir / str(activation_generation),)
-            if activation_generation is not None
-            else tuple(item for item in project_dir.iterdir() if item.is_dir())
-        )
-        valid: list[UUID] = []
+
         invalid: list[tuple[str, str]] = []
         scanned = 0
+        if not project_dir.exists():
+            return StudyResultArchiveVerification(
+                project_id, 0, (), (), archive_present=False, scope_present=False
+            )
+        if activation_generation is not None:
+            generation_dir = project_dir / str(activation_generation)
+            try:
+                generation_dir.stat()
+            except FileNotFoundError:
+                return StudyResultArchiveVerification(
+                    project_id, 0, (), (), archive_present=True, scope_present=False
+                )
+            except OSError as exc:
+                invalid.append((
+                    f"[generation directory] {generation_dir}",
+                    f"Unable to inspect archive generation directory: {exc}",
+                ))
+                return StudyResultArchiveVerification(
+                    project_id, 0, (), tuple(invalid), archive_present=True
+                )
+            if not generation_dir.is_dir():
+                invalid.append((
+                    f"[generation directory] {generation_dir}",
+                    "Archive activation-generation path exists but is not a directory.",
+                ))
+                return StudyResultArchiveVerification(
+                    project_id, 0, (), tuple(invalid), archive_present=True
+                )
+            directories = (generation_dir,)
+        else:
+            try:
+                with os.scandir(project_dir) as entries:
+                    directories = tuple(
+                        Path(entry.path) for entry in entries
+                        if entry.is_dir(follow_symlinks=False)
+                    )
+            except FileNotFoundError:
+                return StudyResultArchiveVerification(
+                    project_id, 0, (), (), archive_present=False, scope_present=False
+                )
+            except OSError as exc:
+                invalid.append((
+                    f"[project directory] {project_dir}",
+                    f"Unable to enumerate archive project directory: {exc}",
+                ))
+                return StudyResultArchiveVerification(project_id, 0, (), tuple(invalid))
+
+        # Keep every successfully decoded path until the complete scope has
+        # been scanned. A duplicate UUID invalidates all copies, not just the
+        # later file encountered during directory iteration.
+        record_paths_by_id: dict[UUID, list[Path]] = {}
         for directory in directories:
-            if not directory.exists():
+            try:
+                directory_generation = int(directory.name)
+            except ValueError:
+                invalid.append((
+                    f"[generation directory] {directory}",
+                    "Archive generation directory name is not a positive integer.",
+                ))
                 continue
-            for path in sorted(directory.glob("*.json")):
+            if directory_generation < 1:
+                invalid.append((
+                    f"[generation directory] {directory}",
+                    "Archive generation directory name is not a positive integer.",
+                ))
+                continue
+            try:
+                with os.scandir(directory) as entries:
+                    paths = sorted(
+                        (
+                            Path(entry.path) for entry in entries
+                            if entry.name.endswith(".json")
+                            and entry.is_file(follow_symlinks=False)
+                        ),
+                        key=lambda item: item.name,
+                    )
+            except FileNotFoundError:
+                if activation_generation is not None:
+                    return StudyResultArchiveVerification(
+                        project_id, scanned, (), tuple(invalid),
+                        archive_present=True, scope_present=False,
+                    )
+                continue
+            except OSError as exc:
+                invalid.append((
+                    f"[generation directory] {directory}",
+                    f"Unable to enumerate archive generation directory: {exc}",
+                ))
+                continue
+
+            for path in paths:
                 scanned += 1
                 try:
                     record = self._read(path, expected_project_id=project_id)
-                    if activation_generation is not None and record.result.activation_generation != activation_generation:
-                        raise StudyResultArchiveError("Study Result archive activation-generation path mismatch.")
-                    valid.append(record.record_id)
+                    if record.result.activation_generation != directory_generation:
+                        raise StudyResultArchiveError(
+                            "Study Result archive directory does not match activation provenance."
+                        )
+                    record_paths_by_id.setdefault(record.record_id, []).append(path)
                 except StudyResultArchiveError as exc:
-                    invalid.append((path.name, str(exc)))
+                    # Preserve filename identity even when the envelope is corrupt.
+                    record_id_text = path.stem.rsplit(".", 1)[-1]
+                    try:
+                        record_id = UUID(record_id_text)
+                    except (ValueError, AttributeError):
+                        identity = "archive record ID unavailable from filename"
+                    else:
+                        identity = f"archive record ID {record_id}"
+                    invalid.append((path.name, f"{identity}: {exc}"))
+
+        valid: list[UUID] = []
+        for record_id, paths in record_paths_by_id.items():
+            if len(paths) == 1:
+                valid.append(record_id)
+                continue
+            for path in paths:
+                invalid.append((
+                    path.name,
+                    f"archive record ID {record_id}: duplicate execution identity "
+                    f"appears in {len(paths)} archive files; every copy is invalid",
+                ))
+
         return StudyResultArchiveVerification(
             project_id=project_id,
             scanned_count=scanned,
-            valid_record_ids=tuple(valid),
+            valid_record_ids=tuple(sorted(valid, key=str)),
             invalid_records=tuple(invalid),
+            archive_present=True,
+            scope_present=True,
         )
 
 

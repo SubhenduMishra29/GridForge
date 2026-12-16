@@ -74,6 +74,7 @@ from .project_transition import ProjectTransitionDecision, ProjectTransitionRequ
 from .recovery import ApplicationRecoveryStatus
 from .read_models import (ConfigurationReviewReadModel, ElementReadModel, MeasurementChannelReadModel, MeasurementChannelConfigurationReadModel, NetworkReadModel, PhaseDomainEndpointCatalog, ProtectionReadModel, RelayReadModel, SimpleWireReadModel, InstrumentationWiringReadModel, SignalEndpointResolutionReadModel, PhysicalRelayConfigurationReadModel, ProtectionSettingValueReadModel, ProtectionFunctionConfigurationReadModel, ProtectionMeasurementBindingReadModel, ProtectionTCCCurveReadModel)
 from .read_service import MeasurementChannelReadService, ProtectionReadService, ReadService, StudyReadService
+from .study_result_export import StudyResultExportService
 from .results import ApplicationResult
 from core.persistence.network_serializer import deserialize_network, serialize_network
 from .revision import ProjectRevision
@@ -950,6 +951,8 @@ class Application:
         persister = getattr(archive, "save", None)
         if not callable(persister) or not callable(getattr(archive, "load_all", None)):
             raise TypeError("archive must expose callable save() and load_all() operations.")
+        if not callable(getattr(archive, "load_record", None)):
+            raise TypeError("archive must expose load_record() for exact execution retrieval.")
         self._study_service.set_result_persister(persister)
         self._study_read_service.configure_archive(archive)
         self._study_result_archive = archive
@@ -4233,6 +4236,26 @@ class Application:
             record_id, project_id=context.project_id,
             activation_generation=activation_generation,
         )
+
+    def export_archived_study_result(self, record_id: UUID) -> str:
+        """Return one archived execution as a versioned, provenance-preserving JSON document."""
+        context = self.project_lifecycle.context
+        if context is None or not self.project_lifecycle.has_project or self.project_lifecycle.state != "ACTIVE":
+            raise RuntimeError("An active project is required to export archived Study Results.")
+        if not isinstance(record_id, UUID):
+            raise TypeError("Archived Study Result record identity must be a UUID.")
+        result = self._study_read_service.archived_result(
+            record_id, project_id=context.project_id,
+        )
+        document = StudyResultExportService.build_document(result)
+        document["archive_integrity"] = {
+            "status": result.integrity_status,
+            "message": result.integrity_message,
+        }
+        try:
+            return json.dumps(document, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Archived Study Result is not canonical JSON: {exc}") from exc
 
     def compare_archived_study_results(self, left_record_id: UUID, right_record_id: UUID) -> Any:
         """Compare two archived executions without silently mixing project/study types."""

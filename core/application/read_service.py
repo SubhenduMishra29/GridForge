@@ -10,7 +10,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from bisect import bisect_left
 from collections.abc import Mapping
-from dataclasses import dataclass, fields, is_dataclass
+from dataclasses import dataclass, fields, is_dataclass, replace
 from enum import Enum
 import json
 import math
@@ -654,6 +654,8 @@ class ArchivedStudyResultReadModel:
     draft_document_id: str | None = None
     draft_snapshot_id: str | None = None
     draft_revision: int | None = None
+    integrity_status: str = "unverified"
+    integrity_message: str = ""
 
     @property
     def transformer_delta_loop_currents(self) -> Any:
@@ -916,6 +918,8 @@ class StudyReadService:
             raise TypeError("archive must provide load_all().")
         if archive is not None and not callable(getattr(archive, "load_latest", None)):
             raise TypeError("archive must provide load_latest().")
+        if archive is not None and not callable(getattr(archive, "load_record", None)):
+            raise TypeError("archive must provide load_record() for individual execution retrieval.")
         self._archive = archive
 
     @staticmethod
@@ -1866,20 +1870,86 @@ class StudyReadService:
                 if needle not in haystack:
                     continue
             rows.append(row)
+        if rows:
+            verification = self.verify_archived_results(
+                project_id=project_id,
+                activation_generation=activation_generation,
+            )
+            verified_ids = set(verification.valid_record_ids)
+            diagnostics = tuple(verification.invalid_records)
+            annotated = []
+            for row in rows:
+                if row.record_id in verified_ids:
+                    annotated.append(replace(
+                        row,
+                        integrity_status="verified",
+                        integrity_message="Archive envelope, checksum and execution provenance verified.",
+                    ))
+                    continue
+                matching = tuple(
+                    message for path, message in diagnostics
+                    if str(row.record_id) in path
+                )
+                annotated.append(replace(
+                    row,
+                    integrity_status="invalid" if matching else "unverified",
+                    integrity_message=(
+                        "; ".join(matching)
+                        if matching
+                        else "Record was retrieved, but the verification scan did not confirm its identity."
+                    ),
+                ))
+            rows = annotated
         return tuple(sorted(rows, key=lambda row: (row.saved_at, str(row.record_id)), reverse=True))
 
     def archived_result(
         self, record_id: UUID, *, project_id: str,
         activation_generation: int | None = None,
     ) -> ArchivedStudyResultReadModel:
+        """Read one exact archive identity without enumerating unrelated executions."""
         if not isinstance(record_id, UUID):
             raise TypeError("record_id must be a UUID.")
-        for row in self.archived_results(
-            project_id=project_id, activation_generation=activation_generation
-        ):
-            if row.record_id == record_id:
-                return row
-        raise KeyError(f"Archived Study Result record '{record_id}' was not found in this project scope.")
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ValueError("project_id must be a non-empty string.")
+        if self._archive is None:
+            raise RuntimeError("Study Result archive is not configured.")
+        record = self._archive.load_record(
+            project_id.strip(),
+            record_id,
+            activation_generation=activation_generation,
+        )
+        if record is None:
+            raise KeyError(
+                f"Archived Study Result record '{record_id}' was not found in this project scope."
+            )
+        row = self._archived_to_read_model(record)
+        if row.project_id != project_id.strip():
+            raise KeyError("Archived Study Result belongs to another project.")
+        if activation_generation is not None and row.activation_generation != activation_generation:
+            raise KeyError("Archived Study Result belongs to another activation generation.")
+        verification = self.verify_archived_results(
+            project_id=project_id.strip(),
+            activation_generation=row.activation_generation,
+        )
+        if row.record_id in verification.valid_record_ids:
+            integrity_status = "verified"
+            integrity_message = "Archive envelope, checksum and execution provenance verified."
+        else:
+            matching_diagnostics = tuple(
+                message for path, message in verification.invalid_records
+                if str(row.record_id) in path
+            )
+            integrity_status = "invalid" if matching_diagnostics else "unverified"
+            integrity_message = (
+                "; ".join(matching_diagnostics)
+                if matching_diagnostics
+                else "Record was retrieved, but the verification scan did not confirm its identity."
+            )
+        return replace(
+            row,
+            integrity_status=integrity_status,
+            integrity_message=integrity_message,
+        )
 
     def compare_study_results(
         self, left_record_id: UUID | StudyResultReadModel | ArchivedStudyResultReadModel,

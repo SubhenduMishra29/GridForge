@@ -20292,3 +20292,152 @@ Branch: reconcile/solver-provenance-service-exports-1696
 Verification boundary: source update and GitHub fetch-back only. No tests,
 imports, CI/workflows, application startup, runtime or GUI checks were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Study Result archive identity and scope lifecycle reconciliation
+Date: 2026-12-16
+Source contribution: Madhuri PR #1771 (selective archive verifier reconciliation)
+Target: #1696 Studies and Results Workbench
+
+- Selectively reconciled the archive verifier's cross-generation duplicate
+  execution-record identity detection: when a record UUID appears in more
+  than one archive file, every copy is reported invalid.
+- Preserved filename-derived record identity in corruption diagnostics, so
+  malformed envelopes still identify the affected archive record where
+  possible.
+- Distinguished a missing requested activation-generation directory from an
+  existing empty generation; missing project/generation scopes are not
+  integrity-valid.
+- Kept verification read-only. No archived record is modified, repaired,
+  deleted or re-keyed.
+- Integrity status remains explicit: missing, empty, partial or verified.
+
+Verification boundary: source update and GitHub fetch-back only. No tests,
+imports, CI/workflows, application startup, runtime or GUI acceptance were
+run, per current instruction. PR #1773 remains draft; no issue closed.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Individual Study Result archive record retrieval
+Date: 2026-12-16
+Target: #1696 Studies and Results Workbench
+Branch: fix/archive-generation-scope-1696
+
+- Added StudyResultArchive.load_record(project_id, record_id, *,
+  activation_generation=None) for individual execution-record retrieval.
+- Lookup is project-scoped and optionally generation-scoped; missing records
+  return None, while corrupt matching records raise the archive integrity
+  error rather than being silently skipped.
+- Duplicate matching record UUIDs across generations are rejected as
+  ambiguous instead of returning an arbitrary execution.
+- The selected record is decoded through the existing checksum and payload
+  decoder, which validates project identity, filename/study identity,
+  activation-generation directory and the stored StudyResult provenance,
+  including its original ProjectRevision snapshot.
+- No record mutation, repair, deletion or migration is performed.
+
+Verification boundary: source update and GitHub fetch-back only. No tests,
+imports, CI/workflows, application startup, runtime or GUI acceptance were
+run, per current instruction.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Exact archived execution retrieval through Application
+Date: 2026-12-16
+Target: #1696 Studies and Results Workbench
+Branch: fix/archive-generation-scope-1696
+
+- StudyReadService now resolves one archived execution by record UUID through
+  StudyResultArchive.load_record instead of loading and scanning every
+  execution in the project archive.
+- The read boundary validates project and optional activation-generation
+  scope again before returning the detached ArchivedStudyResultReadModel.
+- The Application archive composition boundary now requires the exact
+  load_record capability, preventing a configured archive adapter from
+  silently falling back to broad enumeration for an individual read.
+- The returned read model retains record UUID, saved timestamp, study UUID,
+  project identity, activation generation, source ProjectRevision and draft
+  document/snapshot/revision provenance for Reports presentation.
+- Duplicate identities remain rejected by persistence; no arbitrary record
+  is selected. No numerical study is rerun and no archive record is changed.
+
+Verification boundary: source updates and GitHub fetch-back only. No tests,
+imports, CI/workflows, application startup, runtime or GUI acceptance were
+run, per current instruction.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Per-record archive integrity in Studies read models
+Date: 2026-12-16
+Target: #1696 Studies and Results / Reports Workbench
+Branch: fix/archive-generation-scope-1696
+
+- ArchivedStudyResultReadModel now carries integrity_status and
+  integrity_message as presentation-safe verification fields.
+- Archived execution listings run one scoped verification pass and annotate
+  each returned row as verified, invalid (when a diagnostic identifies that
+  record), or unverified. Verification is not repeated once per row.
+- Individual archived record retrieval applies the same integrity annotation
+  after exact UUID retrieval and project/generation provenance checks.
+- Reports can present archive integrity beside the execution's original
+  source ProjectRevision and generation without reaching into Persistence.
+- Verification remains read-only; no records are rewritten, repaired or
+  deleted. No study solver is rerun.
+
+Verification boundary: source edits and fetch-back only. No tests, imports,
+CI/workflows, application startup, runtime or GUI acceptance were run, per
+current instruction.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Reports per-record archived execution export
+Date: 2026-12-16
+Target: #1696 Studies and Results / Reports Workbench
+Branch: fix/archive-generation-scope-1696
+
+- Added Application.export_archived_study_result(record_id) as the single-record
+  export boundary. It resolves the exact archived UUID in the active project,
+  uses the shared versioned StudyResultExportService document schema, and
+  includes the archive integrity status/message with the record provenance.
+- Reports archive detail now presents integrity status/message and draft
+  document/snapshot/revision provenance beside the original source revision
+  and activation generation.
+- UI remains a read-only projection; it does not access Persistence or
+  serialize archive storage envelopes. Export resolves through Application
+  and does not rerun a study or mutate an archived record.
+
+Verification boundary: source updates and GitHub fetch-back only. No tests,
+imports, CI/workflows, application startup, runtime or GUI acceptance were
+run, per current instruction.
+======================================================================
+
+
+======================================================================
+GridForge V2 — Reports interactive archived execution export
+Date: 2026-12-16
+Target: #1696 Studies and Results / Reports Workbench
+Branch: fix/archive-generation-scope-1696
+
+- Added a per-record Export Selected Execution action, enabled only when
+  exactly one archive record is selected.
+- Added explicit export confirmation. Records whose integrity is not verified
+  require a separate warning acknowledgement; the export retains the
+  integrity status and diagnostic returned by Application.
+- Added a JSON destination dialog with a record-identity-based suggested
+  filename and normalized .json extension.
+- Routed payload retrieval exclusively through
+  Application.export_archived_study_result(record_id). The UI does not read
+  Persistence or serialize archive envelopes.
+- Added guarded file output using a temporary sibling file and atomic replace,
+  plus cancellation handling and user-visible failure/success messages.
+- No archive mutation or study rerun is performed.
+
+Verification boundary: source updates and GitHub fetch-back only. No tests,
+imports, CI/workflows, application startup, runtime or GUI acceptance were
+run, per current instruction.
+======================================================================

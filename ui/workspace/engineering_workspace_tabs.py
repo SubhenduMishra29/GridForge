@@ -13,6 +13,7 @@ topology, study, or SLD authority.
 from __future__ import annotations
 
 import math
+from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -26,7 +27,10 @@ from ui.core.qt import (
     QLineSeries,
     QValueAxis,
     QComboBox,
+    QFileDialog,
+    QHBoxLayout,
     QListWidget,
+    QMessageBox,
     QPushButton,
     QSplitter,
     QTabWidget,
@@ -220,6 +224,9 @@ class ReportsWorkspaceView(QWidget):
         self._compare_archives = QPushButton("Compare Selected Executions", self)
         self._compare_archives.setEnabled(False)
         self._compare_archives.clicked.connect(self._compare_selected_archives)
+        self._export_archive = QPushButton("Export Selected Execution…", self)
+        self._export_archive.setEnabled(False)
+        self._export_archive.clicked.connect(self._export_selected_archive)
         self._archive_list.itemSelectionChanged.connect(self._update_archive_compare_enabled)
         archive_detail_panel = QWidget(self)
         archive_detail_layout = QVBoxLayout(archive_detail_panel)
@@ -244,7 +251,10 @@ class ReportsWorkspaceView(QWidget):
         archive_filter_row.addWidget(self._archive_type_filter)
         archive_layout.addLayout(archive_filter_row)
         archive_layout.addWidget(archive_splitter)
-        archive_layout.addWidget(self._compare_archives)
+        archive_action_row = QHBoxLayout()
+        archive_action_row.addWidget(self._compare_archives)
+        archive_action_row.addWidget(self._export_archive)
+        archive_layout.addLayout(archive_action_row)
 
         self._tabs = QTabWidget(self)
         self._tabs.addTab(results_page, "Study Results")
@@ -357,8 +367,8 @@ class ReportsWorkspaceView(QWidget):
             archive_item = self._archive_list.item(self._archive_list.count() - 1)
             archive_item.setData(Qt.ItemDataRole.UserRole, record_id)
             archive_item.setToolTip(
-                f"Record: {record.record_id}\\nStudy Case: {getattr(record, 'study_id', 'unknown')}\\n"
-                f"Project: {getattr(record, 'project_id', 'unknown')}\\n"
+                f"Record: {record.record_id}\nStudy Case: {getattr(record, 'study_id', 'unknown')}\n"
+                f"Project: {getattr(record, 'project_id', 'unknown')}\n"
                 f"Source revision: {getattr(record, 'source_revision', 'unknown')}"
             )
         restored_archive = next(
@@ -857,6 +867,11 @@ class ReportsWorkspaceView(QWidget):
             "Compare exactly two archived Study executions."
             if count == 2 else "Select exactly two archived executions to compare."
         )
+        self._export_archive.setEnabled(count == 1)
+        self._export_archive.setToolTip(
+            "Export the selected archived execution as provenance-preserving JSON."
+            if count == 1 else "Select exactly one archived execution to export."
+        )
         self._show_selected_archive()
 
     def _show_selected_archive(self) -> None:
@@ -881,9 +896,71 @@ class ReportsWorkspaceView(QWidget):
             f"Study type/status: {getattr(record, 'study_type', 'unknown')} / {getattr(record, 'status', 'unknown')}",
             f"Activation generation: {getattr(record, 'activation_generation', 'unknown')}",
             f"Source revision: {getattr(record, 'source_revision', 'unknown')}",
+            f"Archive integrity: {getattr(record, 'integrity_status', 'unverified').upper()}",
+            f"Integrity detail: {getattr(record, 'integrity_message', '') or '—'}",
+            f"Draft provenance: document={getattr(record, 'draft_document_id', None) or '—'}; snapshot={getattr(record, 'draft_snapshot_id', None) or '—'}; revision={getattr(record, 'draft_revision', None) or '—'}",
             f"Message: {getattr(record, 'message', '') or '—'}",
         ):
             self._archive_details.addItem(line)
+
+    def _export_selected_archive(self) -> None:
+        """Export one selected archive record through Application to a user-chosen JSON file."""
+        selected = self._selected_archive_ids()
+        if len(selected) != 1:
+            QMessageBox.warning(self, "Study Result export", "Select exactly one archived execution to export.")
+            return
+        record = self._archive_records_by_id.get(selected[0])
+        if record is None:
+            QMessageBox.warning(self, "Study Result export", "The selected archived execution is no longer available. Refresh the archive and try again.")
+            return
+
+        integrity = str(getattr(record, "integrity_status", "unverified")).strip().lower()
+        warning = integrity != "verified"
+        title = "Export archive record with integrity warning" if warning else "Confirm Study Result export"
+        prompt = (
+            f"The selected record is marked {integrity.upper()}. Its integrity could not be fully confirmed.\n\n"
+            "Export the retrieved record with its integrity status and diagnostic included?"
+            if warning else
+            f"Export archived execution {record.record_id} as a provenance-preserving JSON file?"
+        )
+        answer = QMessageBox.question(
+            self, title, prompt,
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No if warning else QMessageBox.StandardButton.Yes,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+
+        suggested_name = f"GridForge_StudyResult_{record.record_id}.json"
+        destination, _selected_filter = QFileDialog.getSaveFileName(
+            self, "Export archived Study Result", str(Path.home() / suggested_name), "JSON files (*.json)"
+        )
+        if not destination:
+            return
+        target = Path(destination).expanduser()
+        if target.suffix.lower() != ".json":
+            target = target.with_suffix(".json")
+        temporary = target.with_name(target.name + ".gridforge-tmp")
+        try:
+            exporter = getattr(self._application, "export_archived_study_result", None)
+            if not callable(exporter):
+                raise RuntimeError("Application archived Study Result export is unavailable.")
+            payload = exporter(selected[0])
+            if not isinstance(payload, str) or not payload.strip():
+                raise ValueError("Application returned an empty or invalid export document.")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            temporary.write_text(payload.rstrip() + "\n", encoding="utf-8")
+            temporary.replace(target)
+        except Exception as exc:
+            QMessageBox.critical(self, "Study Result export failed", f"The archived execution was not exported.\n\n{exc}")
+            return
+        finally:
+            if temporary.exists():
+                try:
+                    temporary.unlink()
+                except OSError:
+                    pass
+        QMessageBox.information(self, "Study Result export complete", f"Archived execution exported successfully to:\n{target}")
 
     def _compare_selected_archives(self) -> None:
         selected = self._selected_archive_ids()
