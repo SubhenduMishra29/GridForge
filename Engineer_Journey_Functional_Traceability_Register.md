@@ -34,7 +34,7 @@ No row is accepted solely because a widget, panel, symbol or screen is visible.
 | SLD-14 | Inspect selected equipment identity, ratings, terminal inventory and connectivity | Application read models → SelectionProjectionCoordinator → PropertiesPanelWidget | Selection projection, parameters, terminal identity and measurement/protection association regressions CI-verified; panel GUI unverified | Selection matrix across buses, transformers, breakers, CT/PT, cables, machines and loads |
 | SLD-15 | Edit permitted engineering parameters through immutable commands | EngineeringParameterEditor → Application.execute | Code present — unverified | Valid/invalid edits, Core validation, command history and read-model refresh |
 | SLD-16 | Inspect measurement/protection associations and validation diagnostics | Measurement/Protection read services and inspector projections | Regression authored — unverified | Execute instrument and relay association projection tests; verify GUI rendering, navigation to affected item and stale-reference behavior |
-| SLD-17 | Route invalid-operation feedback to affected equipment or connection | Controller targeted diagnostic signal, Messages panel and canonical SelectionManager/diagnostic locator | Partial code — unverified: Electrical insertion failures retain connection identity and diagnostic rows select/focus that connection; wire/topology validation target identity and broader failure coverage remain open | Invalid topology, stale route, missing anchor and persistence gate; verify connection selection/focus, stale target handling and document switching |
+| SLD-17 | Route invalid-operation and Application validation feedback to affected equipment or connection | ValidationProjection / Controller targeted diagnostic signal → Messages panel → canonical SelectionManager and active-scene locator | Code present — unverified: targeted insertion/controller diagnostics and Application ValidationIssue.element_id now attach canonical targets to message rows; stale targets fail closed | Invalid topology, stale route, missing anchor and persistence gate; verify equipment/connection selection and focus, stale target handling, project/document switching and non-navigable diagnostics |
 | SLD-18 | Save and reopen without model drift or duplicate presentation records | Project package serializer and SLD persistence lifecycle | SLD package save/reopen, transformed anchors, draft generation and layer membership regressions CI-verified; GUI switching unverified | Before/after canonical Core and SLD identity snapshots |
 | SLD-19 | Inspect connection route, ownership and terminal endpoint geometry | SLD model, route projection and persisted endpoint-anchor geometry | Route split, transformed anchor and stale-geometry regressions CI-verified; rendered GUI route inspection unverified | First/middle/last segment, orthogonal/manual/direct routes and transformed anchors in live SLD |
 | SLD-20 | Visual quality and usability match functional composition of references | Uploaded 57-image reference pack | Open | Side-by-side review at representative window sizes; no third-party branding |
@@ -1300,3 +1300,41 @@ Verification boundary: source/fetch-back only. No tests, imports, CI, applicatio
 
 
 Verification correction — STUDY-PF-RESULT-06: the prepared inventory now includes out-of-service equipment before the calculators run. YBusBuilder filters those records from admittance assembly by their service flag; the result calculators can therefore retain their identity without affecting the solved network. Source/fetch-back only; runtime acceptance remains unverified.
+
+## SLD-17 — Application validation diagnostic navigation — 2026-12-16
+
+- Implemented row-level navigation for Application ValidationIssue records
+  that carry a supported canonical SLD node or connection identity.
+- The projection attaches only explicit, code-and-namespace-validated SLD
+  node/connection identities to MessagesPanelWidget; equipment IDs and
+  ambiguous connection-audit IDs remain visible but non-clickable. The panel
+  delegates active-document resolution to the existing composition-owned
+  locator and SelectionManager.
+- Stale/missing targets fail closed with visible feedback. Validation refresh
+  replaces row targets with the message set; project transitions clear them.
+- Code present — unverified. Source/fetch-back only; no tests, CI, Qt runtime
+  or interactive GUI acceptance were run.
+
+
+
+## Explorer selection synchronization — 2026-12-16
+
+- ElementListPanelWidget now listens to SelectionManager.selection_changed
+  and synchronizes the highlighted row for canvas, Inspector and diagnostic
+  selection changes.
+- Row refresh re-resolves the current selection and clears stale highlights
+  when the selected identity is no longer in the current projection.
+- Explorer-originated selection still delegates to SelectionManager; guarded
+  presentation updates avoid recursive writes.
+- Code present — unverified. Source/fetch-back only; interactive GUI
+  acceptance remains outstanding.
+
+
+| SLD-22 | Find equipment in the Explorer by identity, name, type or status | Application-projected Element List rows → ElementListPanelWidget presentation filter | Code present — unverified; token-based case-insensitive filtering, clear-to-restore and explicit empty/no-match states are implemented. Filtering does not mutate canonical selection. | Verify filtering against a representative mixed equipment inventory; confirm clear restores all rows and canvas/diagnostic selection remains canonical when the selected row is filtered out and restored. |
+
+
+| SLD-24 | Keep Explorer highlight synchronized with canonical SLD selection | SelectionManager.selection_changed → ElementListPanelWidget | Code present — unverified; external canvas/Inspector/diagnostic selections refresh the matching row, and stale filtered/project rows clear their highlight. | Verify canvas-to-Explorer and Explorer-to-canvas selection, project switching, filtered selections, and signal rebinding without recursive updates. |
+Verification boundary: source/fetch-back only. No tests, imports, CI, application startup, Qt runtime or interactive GUI acceptance checks were run.
+
+
+| SLD-23 | Read equipment parameters in meaningful engineering groups | Application EngineeringParameterState.coupling_group → PropertiesPanelWidget | Code present — unverified; parameters are grouped by declared coupling group, with ungrouped values under General. | Inspect representative busbar, transformer, breaker, CT/PT, line/cable, motor, generator and load projections; verify no parameter is omitted and edits still use Application commands. |
