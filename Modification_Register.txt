@@ -20469,3 +20469,26 @@ Verification boundary: source edits and GitHub fetch-back only. No tests,
 imports, CI/workflows, application startup, Qt runtime or GUI acceptance were
 run, per current instruction.
 ======================================================================
+
+
+
+======================================================================
+GridForge V2 — Explorer selection follows canonical SLD selection
+Date: 2026-12-16
+Target: #1696 SLD Engineering Workbench
+Branch: contribute/1696-sld-validation-diagnostic-navigation-20261216
+
+- ElementListPanelWidget now subscribes to the existing SelectionManager
+  selection_changed signal when bound; no second selection authority is added.
+- Canvas, Inspector and diagnostic-driven selection changes now re-resolve
+  the matching Explorer row against the current projected element list.
+- Replacing Explorer rows re-evaluates the current canonical selection and
+  clears stale row highlights when the selected identity is absent.
+- Explorer-originated row selection continues to call SelectionManager.
+- Signal-driven table updates are guarded to prevent feedback loops and
+  recursive selection writes.
+
+Verification boundary: source edit and GitHub fetch-back only. No tests,
+imports, CI/workflows, application startup, Qt runtime or GUI acceptance were
+run, per current instruction.
+======================================================================
