@@ -580,7 +580,7 @@ class ReportsWorkspaceView(QWidget):
             raise TypeError("Study export handler must be callable or None.")
         self._export_handler = handler
         self._export_result_button.setEnabled(
-            handler is not None and self.selected_result() is not None
+            handler is not None and len(self._selected_live_result_refs()) == 1
         )
         self._update_transient_export_enabled()
 
@@ -589,8 +589,14 @@ class ReportsWorkspaceView(QWidget):
         if not callable(handler):
             return
         execution_refs = self.export_execution_refs_for_active_view()
-        # A stale selection on another Reports page must never be exported.
-        if not execution_refs:
+        # Results is a single-record export action; only Transient Runs and
+        # Execution Archive expose one-or-two execution export/comparison.
+        active_page = self._tabs.currentIndex()
+        if active_page == 0 and len(execution_refs) != 1:
+            return
+        if active_page in {1, 2} and len(execution_refs) not in {1, 2}:
+            return
+        if active_page not in {0, 1, 2}:
             return
         # The host callback contract is identity-bearing: it must resolve
         # precisely these live/archive records through the Application layer.
@@ -617,9 +623,13 @@ class ReportsWorkspaceView(QWidget):
         return None
 
     def _update_live_compare_enabled(self) -> None:
-        if not hasattr(self, "_compare_live_button"):
-            return
-        self._compare_live_button.setEnabled(len(self._selected_live_result_refs()) == 2)
+        selected_count = len(self._selected_live_result_refs())
+        if hasattr(self, "_export_result_button"):
+            self._export_result_button.setEnabled(
+                callable(self._export_handler) and selected_count == 1
+            )
+        if hasattr(self, "_compare_live_button"):
+            self._compare_live_button.setEnabled(selected_count == 2)
 
     def _selected_live_result_refs(self) -> tuple[tuple[str, str], ...]:
         return tuple(
