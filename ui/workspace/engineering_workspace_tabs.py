@@ -12,6 +12,7 @@ topology, study, or SLD authority.
 
 from __future__ import annotations
 
+import inspect
 import math
 from typing import Any
 from uuid import UUID
@@ -585,8 +586,31 @@ class ReportsWorkspaceView(QWidget):
         self._update_transient_export_enabled()
 
     def _request_export(self) -> None:
-        if callable(self._export_handler):
-            self._export_handler()
+        handler = self._export_handler
+        if not callable(handler):
+            return
+        execution_refs = self.export_execution_refs_for_active_view()
+        # A stale selection on another Reports page must never be exported.
+        if not execution_refs:
+            return
+        try:
+            parameters = inspect.signature(handler).parameters.values()
+        except (TypeError, ValueError):
+            parameters = ()
+        accepts_selection = any(
+            parameter.kind in {
+                inspect.Parameter.POSITIONAL_ONLY,
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                inspect.Parameter.VAR_POSITIONAL,
+            }
+            for parameter in parameters
+        )
+        if accepts_selection:
+            handler(execution_refs)
+        else:
+            # Preserve legacy host callbacks; they are invoked only after the
+            # active page has supplied a non-empty, current selection.
+            handler()
 
     def selected_result(self) -> Any | None:
         """Return the selected immutable live StudyResultReadModel."""
