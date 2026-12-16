@@ -30,6 +30,7 @@ from core.application.events import (
     TopologyChanged,
     StudyCancelled,
     StudyCaseCreated,
+    StudyCaseUpdated,
     StudyCompleted,
     StudyFailed,
     StudyStarted,
@@ -687,6 +688,7 @@ class StudyProjection:
         StudyFailed,
         StudyCancelled,
         StudyCaseCreated,
+        StudyCaseUpdated,
         NetworkChanged,
         TopologyChanged,
         ProtectionChanged,
@@ -769,7 +771,7 @@ class StudyProjection:
             self._notify_results_changed()
             return
 
-        if isinstance(event, StudyCaseCreated):
+        if isinstance(event, (StudyCaseCreated, StudyCaseUpdated)):
             payload = getattr(event, "payload", {})
             if not _study_event_matches_active_project(self._application, payload):
                 return
@@ -781,9 +783,10 @@ class StudyProjection:
                 case_id = UUID(str(study_id))
             except (TypeError, ValueError):
                 return
-            select_case = getattr(self._panel, "select_case", None)
-            if callable(select_case):
-                select_case(case_id)
+            if isinstance(event, StudyCaseCreated):
+                select_case = getattr(self._panel, "select_case", None)
+                if callable(select_case):
+                    select_case(case_id)
             return
 
         if isinstance(event, (
