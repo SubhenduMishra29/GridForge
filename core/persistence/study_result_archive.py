@@ -118,10 +118,24 @@ class StudyResultArchiveVerification:
     scanned_count: int
     valid_record_ids: tuple[UUID, ...]
     invalid_records: tuple[tuple[str, str], ...]
+    archive_present: bool = True
+    scope_present: bool = True
 
     @property
     def is_valid(self) -> bool:
-        return not self.invalid_records
+        """Missing or partially corrupt scopes are not valid integrity results."""
+        return self.status in {"empty", "verified"}
+
+    @property
+    def status(self) -> str:
+        """Distinguish absent archive scope from an existing empty archive."""
+        if not self.archive_present or not self.scope_present:
+            return "missing"
+        if self.invalid_records:
+            return "partial"
+        if self.scanned_count == 0:
+            return "empty"
+        return "verified"
 
 
 def _qualified_name(value: Any) -> str:
@@ -952,17 +966,40 @@ class StudyResultArchive:
         ):
             raise ValueError("activation_generation must be a positive integer.")
         if not project_dir.exists():
-            return StudyResultArchiveVerification(project_id, 0, (), ())
-        directories = (
-            (project_dir / str(activation_generation),)
-            if activation_generation is not None
-            else tuple(item for item in project_dir.iterdir() if item.is_dir())
-        )
+            return StudyResultArchiveVerification(
+                project_id, 0, (), (), archive_present=False, scope_present=False
+            )
+        if activation_generation is not None:
+            generation_dir = project_dir / str(activation_generation)
+            try:
+                generation_dir_stat = generation_dir.stat()
+            except FileNotFoundError:
+                return StudyResultArchiveVerification(
+                    project_id, 0, (), (), archive_present=True, scope_present=False
+                )
+            except OSError as exc:
+                return StudyResultArchiveVerification(
+                    project_id, 0, (), ((str(generation_dir), f"Unable to inspect archive generation directory: {exc}"),),
+                    archive_present=True,
+                )
+            if not generation_dir.is_dir():
+                return StudyResultArchiveVerification(
+                    project_id, 0, (), ((str(generation_dir), "Archive activation-generation path exists but is not a directory."),),
+                    archive_present=True,
+                )
+            directories = (generation_dir,)
+        else:
+            directories = tuple(item for item in project_dir.iterdir() if item.is_dir())
         valid: list[UUID] = []
         invalid: list[tuple[str, str]] = []
         scanned = 0
         for directory in directories:
             if not directory.exists():
+                if activation_generation is not None:
+                    return StudyResultArchiveVerification(
+                        project_id, scanned, (), tuple(invalid),
+                        archive_present=True, scope_present=False,
+                    )
                 continue
             for path in sorted(directory.glob("*.json")):
                 scanned += 1
