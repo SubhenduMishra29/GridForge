@@ -79,7 +79,14 @@ class StudyCaseController:
             )):
                 raise ValueError("This phase-domain Short-Circuit configuration contains fields not exposed by the current editor; edit is blocked to prevent data loss.")
             if getattr(current, "study_type", "") == "protection":
-                for scenario in tuple(getattr(current_typed, "fault_scenarios", ()) or ()):
+                protection_scenarios = tuple(getattr(current_typed, "fault_scenarios", ()) or ())
+                scenario_bases = {
+                    float(getattr(getattr(scenario, "configuration", None), "base_mva", 100.0) or 100.0)
+                    for scenario in protection_scenarios
+                }
+                if len(scenario_bases) > 1:
+                    raise ValueError("Protection scenarios use different system bases; the current shared-base editor cannot safely re-author them.")
+                for scenario in protection_scenarios:
                     scenario_configuration = getattr(scenario, "configuration", None)
                     if any((
                         bool(getattr(scenario, "coordination_timing_envelopes", ())),
