@@ -1931,6 +1931,9 @@ class StudyCasesPanelWidget(QWidget):
         self._protection_scenario_list.clear()
         self._protection_coordination_rows.clear()
         self._protection_coordination_list.clear()
+        self._phase_domain_fault_rows.clear()
+        self._phase_domain_fault_list.clear()
+        self._phase_domain_fault_id.setText("FAULT-1")
 
     def _start_run(
         self,
