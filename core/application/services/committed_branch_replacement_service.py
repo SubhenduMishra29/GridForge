@@ -190,10 +190,31 @@ class CommittedSimpleWireBranchReplacementService:
         numeric_fields = (
             _LINE_FIELDS if branch_kind == "line" else _CABLE_FIELDS
         )
+        required_fields = (
+            {"resistance_ohm", "reactance_ohm"}
+            if branch_kind == "line"
+            else {"length_km", "r1_ohm_per_km", "x1_ohm_per_km"}
+        )
         for field, value in parameters.items():
             if field not in numeric_fields:
                 continue
             if field == "conductor_system":
+                continue
+            if field == "in_service":
+                if not isinstance(value, bool):
+                    raise ValidationError(
+                        code="INVALID_CABLE_SERVICE_STATE",
+                        message="Cable in_service must be a boolean value.",
+                        details={"field": field, "value": repr(value)},
+                    )
+                continue
+            if value is None:
+                if field in required_fields:
+                    raise ValidationError(
+                        code="INVALID_BRANCH_PARAMETER",
+                        message=f"Required engineering parameter '{field}' cannot be None.",
+                        details={"branch_kind": branch_kind, "field": field},
+                    )
                 continue
             if field == "conductor_count":
                 if isinstance(value, bool) or not isinstance(value, int) or value < 1:
