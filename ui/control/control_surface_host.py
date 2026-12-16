@@ -275,6 +275,15 @@ class ControlSurfaceHost(QWidget):
             if isinstance(widget, MapWorkspaceView):
                 widget.set_document(self._sld_document)
 
+    def select_study_result(self, study_id: object | None) -> None:
+        """Select the Reports execution associated with the Study Cases Explorer row."""
+        reports = self._study_reports_view
+        if reports is None:
+            return
+        select = getattr(reports, "select_result_by_study_id", None)
+        if callable(select):
+            select(study_id)
+
     def bind_transient_result_provider(self, provider: Any) -> None:
         """Bind Study Cases immutable transient presentation data to Reports."""
         if self._study_reports_view is None:
