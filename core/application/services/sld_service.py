@@ -2648,10 +2648,20 @@ class SLDService:
             (float(point[0]), float(point[1]))
             for point in route_snapshot.get("points", ())
         )
+        source_anchor = (
+            self._endpoint_anchor_resolver(source_node, original.source_endpoint)
+            if callable(self._endpoint_anchor_resolver)
+            else source_node.position
+        )
+        target_anchor = (
+            self._endpoint_anchor_resolver(target_node, original.target_endpoint)
+            if callable(self._endpoint_anchor_resolver)
+            else target_node.position
+        )
         path = [
-            (float(source_node.x), float(source_node.y)),
+            (float(source_anchor[0]), float(source_anchor[1])),
             *route_points,
-            (float(target_node.x), float(target_node.y)),
+            (float(target_anchor[0]), float(target_anchor[1])),
         ]
         segment_lengths = [
             math.hypot(path[index + 1][0] - path[index][0], path[index + 1][1] - path[index][1])
@@ -2671,8 +2681,12 @@ class SLDService:
             start = path[index]
             end = path[index + 1]
             next_traversed = traversed + segment_length
-            if split_point is None and half_length <= next_traversed + 1e-9:
-                ratio = 0.0 if segment_length <= 1e-9 else (half_length - traversed) / segment_length
+            if (
+                split_point is None
+                and segment_length > 1e-9
+                and half_length <= next_traversed + 1e-9
+            ):
+                ratio = (half_length - traversed) / segment_length
                 ratio = min(1.0, max(0.0, ratio))
                 split_point = (
                     start[0] + (end[0] - start[0]) * ratio,
