@@ -20770,3 +20770,10 @@ were run, per current instruction.
 - This closes the configuration propagation gap where Study Case values could silently fall back to solver defaults.
 - Source commits: `fb52abdc0756e145f2913169e0c4f9e7a78f9eb2`, `08a1251aad26e98dfc1da68ba195aa72ac541ab6`.
 - Static source fetch-back only; no tests, imports, numerical runs, CI/workflows, startup, runtime or GUI checks. Numerical acceptance remains pending.
+
+[2026-12-16] Studies — Transient Stability event-scenario/runtime manifest alignment
+- Integrated the non-overlapping transient scenario contribution from Madhuri's #1793 directly into #1696.
+- After Application validation and registration in the detached EventManager, bootstrap now constructs the immutable TransientEventScenario from the exact runtime registrations, including canonical target/operation identity and scheduler metadata.
+- The typed execution configuration and PreparedTransientStability event manifest are updated from this same validated scenario. A separately supplied non-empty scenario that disagrees with registered runtime events is rejected; strict identity/order/metadata validation is not weakened.
+- Source commit: `e9fbe47da6f94dc2fd8cd4f00b891bbe879a2020`.
+- Static source fetch-back only; no tests, imports, numerical runs, CI/workflows, startup, runtime or GUI checks. Eventful transient engineering acceptance remains pending.
