@@ -70,9 +70,25 @@ class StudyCaseController:
                 return self._handle_error(RuntimeError("A running Study Case cannot be edited."))
         try:
             current = self._application.study_case(study_id)
+            current_configuration = getattr(current, "configuration", {})
+            current_typed = current_configuration.get("configuration") if hasattr(current_configuration, "get") else None
+            if getattr(current, "study_type", "") == "short_circuit" and any((
+                getattr(current_typed, "phase_domain_case", None) is not None,
+                bool(getattr(current_typed, "phase_domain_sources", ())),
+                bool(getattr(current_typed, "phase_domain_faults", ())),
+            )):
+                raise ValueError("This phase-domain Short-Circuit configuration contains fields not exposed by the current editor; edit is blocked to prevent data loss.")
+            if getattr(current, "study_type", "") == "protection":
+                for scenario in tuple(getattr(current_typed, "fault_scenarios", ()) or ()):
+                    if any((
+                        bool(getattr(scenario, "coordination_timing_envelopes", ())),
+                        bool(getattr(scenario, "transient_current_traces", ())),
+                        bool(getattr(scenario, "transient_dynamic_evidence", ())),
+                    )):
+                        raise ValueError("This Protection Study contains advanced scenario evidence not exposed by the current editor; edit is blocked to prevent data loss.")
             if "study_id" in kwargs:
                 raise ValueError("Study Case identity is supplied by the edit operation.")
-            updated = self.create_study_case(*args, **kwargs, study_id=study_id)
+            updated = self.create_study_case(*args, **kwargs, study_id=study_id, existing_case=current)
             if updated is None:
                 return None
             if getattr(updated, "study_id", None) != current.study_id:
@@ -262,6 +278,7 @@ class StudyCaseController:
         protection_scenario_rows: Iterable[tuple[str, str, str, str, str]] = (),
         protection_coordination_rows: Iterable[tuple[str, str, str, str, str, str, str]] = (),
         study_id: UUID | None = None,
+        existing_case: object | None = None,
     ) -> object | None:
         """Validate typed configuration and create or re-author through Application."""
         try:
@@ -270,6 +287,21 @@ class StudyCaseController:
             if not bus_ids:
                 raise ValueError("The active network has no Bus objects.")
             bus_set = set(bus_ids)
+            existing_configuration = getattr(existing_case, "configuration", {})
+            existing_typed = (
+                existing_configuration.get("configuration")
+                if isinstance(existing_configuration, dict) or hasattr(existing_configuration, "get")
+                else None
+            )
+            def power_flow_configuration(bus_types: dict[str, str], base_mva: float, template: object | None = None) -> PowerFlowStudyConfiguration:
+                return PowerFlowStudyConfiguration.from_mapping(
+                    bus_types,
+                    base_mva=base_mva,
+                    tolerance=getattr(template, "tolerance", 1e-8),
+                    max_iterations=getattr(template, "max_iterations", 50),
+                    voltage_bases_kv=getattr(template, "voltage_bases_kv", None),
+                    numerical_options=getattr(template, "numerical_options", None),
+                )
             if study_type == "protection":
                 evaluation_time = self._nonnegative_finite(
                     protection_evaluation_time_text, "Protection evaluation time"
@@ -351,9 +383,10 @@ class StudyCaseController:
                 )
             if study_type == "power_flow":
                 slack_id, pv_ids = self._operating_point(bus_set, slack_bus_id, pv_bus_ids)
-                configuration = PowerFlowStudyConfiguration.from_mapping(
+                configuration = power_flow_configuration(
                     {bus_id: "SLACK" if bus_id == slack_id else "PV" if bus_id in pv_ids else "PQ" for bus_id in bus_ids},
-                    base_mva=self._positive_finite(base_mva_text, "System base MVA"),
+                    self._positive_finite(base_mva_text, "System base MVA"),
+                    existing_typed if isinstance(existing_typed, PowerFlowStudyConfiguration) else None,
                 )
             elif study_type == "short_circuit":
                 fault_bus = str(fault_bus_id).strip()
@@ -377,9 +410,11 @@ class StudyCaseController:
                 )
             elif study_type == "transient_stability":
                 slack_id, pv_ids = self._operating_point(bus_set, slack_bus_id, pv_bus_ids)
-                initial_pf = PowerFlowStudyConfiguration.from_mapping(
+                initial_pf_template = getattr(existing_typed, "power_flow_configuration", None)
+                initial_pf = power_flow_configuration(
                     {bus_id: "SLACK" if bus_id == slack_id else "PV" if bus_id in pv_ids else "PQ" for bus_id in bus_ids},
-                    base_mva=self._positive_finite(base_mva_text, "Initial Power Flow system base MVA"),
+                    self._positive_finite(base_mva_text, "Initial Power Flow system base MVA"),
+                    initial_pf_template,
                 )
                 try:
                     end_time = float(str(end_time_text).strip())
@@ -460,12 +495,15 @@ class StudyCaseController:
                     start_time=0.0, end_time=end_time, dt=dt,
                     power_flow_configuration=initial_pf,
                     metadata={"events": tuple(events)},
+                    event_scenario=getattr(existing_typed, "event_scenario", None) or TransientStabilityStudyConfiguration().event_scenario,
+                    thermal_environment=getattr(existing_typed, "thermal_environment", None),
                 )
             elif study_type == "contingency":
                 slack_id, pv_ids = self._operating_point(bus_set, slack_bus_id, pv_bus_ids)
-                configuration = PowerFlowStudyConfiguration.from_mapping(
+                configuration = power_flow_configuration(
                     {bus_id: "SLACK" if bus_id == slack_id else "PV" if bus_id in pv_ids else "PQ" for bus_id in bus_ids},
-                    base_mva=self._positive_finite(base_mva_text, "Contingency Power Flow system base MVA"),
+                    self._positive_finite(base_mva_text, "Contingency Power Flow system base MVA"),
+                    existing_typed if isinstance(existing_typed, PowerFlowStudyConfiguration) else None,
                 )
                 normalized_order = str(contingency_type).strip().upper().replace(" ", "")
                 if not normalized_order.startswith("N-") or not normalized_order[2:].isdigit() or int(normalized_order[2:]) < 1:
