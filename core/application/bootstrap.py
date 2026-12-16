@@ -1734,6 +1734,10 @@ def create_application(
             )
             for event in event_manager.events
         ))
+        if configuration.event_scenario.events and configuration.event_scenario != event_scenario:
+            raise ValueError(
+                "Configured TransientEventScenario does not match the validated runtime event registrations."
+            )
         simulation_window = {
             "start_time": configuration.start_time,
             "end_time": configuration.end_time,
