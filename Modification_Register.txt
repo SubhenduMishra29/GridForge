@@ -20505,3 +20505,28 @@ run, per current instruction.
 - PropertiesPanelWidget now groups Application-projected engineering parameters by each parameter's declared coupling_group, with an explicit General group for ungrouped parameters.
 - Grouping is presentation-only; it preserves every parameter and within-group order, existing typed controls, editability metadata and Application command submission. No engineering rules or parameter values are inferred in the widget.
 - Source/fetch-back only. No tests, imports, CI, Qt runtime or GUI acceptance performed.
+
+
+======================================================================
+GridForge V2 — Validation diagnostic identity-domain correction
+Date: 2026-12-16
+Target: PR #1696 foundation
+Source contribution: PR #1775
+
+- ValidationProjection now attaches clickable targets only for explicit,
+  supported SLD diagnostic codes and matching element_type namespaces.
+- SLD node diagnostics are routed to the node domain only when element_id is
+  the SLD node identity. Core equipment identities emitted by selected
+  SLD_NODE diagnostics remain visible but non-clickable; no generic
+  equipment-to-node mapping is inferred.
+- SLD connection diagnostics are routed to the connection domain and are
+  never passed to the node locator.
+- Unknown, unsupported, missing or ambiguous identities remain visible
+  without navigation targets. The existing MessagesPanel active-scene locator
+  continues to fail closed for stale document identities.
+- No changes to main.py locator or the SelectionManager contract.
+
+Verification boundary: source inspection and Git fetch-back only. No tests,
+imports, CI/workflows, application startup, Qt runtime or GUI acceptance were
+run.
+======================================================================
