@@ -1708,6 +1708,44 @@ def create_application(
         network_runtime = TransientNetworkRuntime(event_state, machine_system, thermal_environment=prepared.thermal_environment, base_mva=prepared.base_mva, bus_voltage_bases_kv=prepared.bus_voltage_bases_kv)
         event_manager = EventManager()
         configure_transient_events(request, event_manager, event_state)
+        # Build the immutable scenario manifest from the exact validated runtime
+        # registrations. Scheduler metadata includes canonical targets and
+        # operation identities that cannot be reconstructed from raw UI fields.
+        from dataclasses import replace
+        from core.analysis.transient_scenario import TransientEventScenario, TransientEventScenarioItem
+        from core.analysis.transient_network import PreparedTransientStability
+
+        event_scenario = TransientEventScenario(tuple(
+            TransientEventScenarioItem(
+                event_id=event.event_id,
+                event_type=event.event_type,
+                time=event.time,
+                priority=event.priority,
+                enabled=event.enabled,
+                description=event.description,
+                metadata=dict(event.metadata),
+                operation=(
+                    None if event.operation is None else {
+                        "target_kind": event.operation.target_kind,
+                        "target_id": event.operation.target_id,
+                        "operation": event.operation.operation,
+                    }
+                ),
+            )
+            for event in event_manager.events
+        ))
+        simulation_window = {
+            "start_time": configuration.start_time,
+            "end_time": configuration.end_time,
+            "dt": configuration.dt,
+        }
+        configuration = replace(configuration, event_scenario=event_scenario)
+        prepared = replace(
+            prepared,
+            event_scenario=PreparedTransientStability._event_scenario_manifest(
+                event_scenario, simulation_window
+            ),
+        )
         dae_solver = DAESolver(machine_system, network_runtime.solve, prepared.mechanical_powers, integrator=Integrator("RK4"))
         solver = TransientStabilitySolver(dae_solver, start_time=configuration.start_time, end_time=configuration.end_time, dt=configuration.dt, event_manager=event_manager)
         analysis = TransientStabilityAnalysis(
