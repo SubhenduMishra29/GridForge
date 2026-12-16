@@ -323,6 +323,10 @@ class StudyCaseController:
                 )
                 scenario_id = str(protection_scenario_id_text).strip()
                 scenarios: tuple[ProtectionFaultScenario, ...] = ()
+                existing_scenarios = {
+                    str(getattr(item, "scenario_id", "")): item
+                    for item in tuple(getattr(existing_typed, "fault_scenarios", ()) or ())
+                }
                 scenario_rows = tuple(protection_scenario_rows)
                 if scenario_rows and scenario_id:
                     raise ValueError("Add the current fault scenario to the scenario list before creating the Study Case.")
@@ -340,6 +344,8 @@ class StudyCaseController:
                         raise ValueError(f"Protection scenario {row_id!r} impedance must be numeric.") from exc
                     if not math.isfinite(row_r) or not math.isfinite(row_x) or row_r < 0.0:
                         raise ValueError(f"Protection scenario {row_id!r} impedance must be finite with non-negative resistance.")
+                    existing_scenario = existing_scenarios.get(row_id)
+                    existing_fault = getattr(existing_scenario, "configuration", None)
                     scenarios += (ProtectionFaultScenario(
                         scenario_id=row_id,
                         configuration=ShortCircuitStudyConfiguration(
@@ -347,6 +353,8 @@ class StudyCaseController:
                             fault_bus_id=row_bus,
                             fault_impedance=complex(row_r, row_x),
                             base_mva=self._positive_finite(base_mva_text, "Protection scenario system base MVA"),
+                            element_ids=getattr(existing_fault, "element_ids", ()),
+                            metadata=getattr(existing_fault, "metadata", {}),
                         ),
                     ),)
                 coordination_pairs: tuple[ProtectionCoordinationPairConfiguration, ...] = ()
