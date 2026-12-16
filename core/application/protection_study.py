@@ -475,6 +475,7 @@ class ProtectionStudyResult:
     dependency_snapshot_status: str = "unavailable"
     evaluation_scope: str = "NON_OPERATING_STUDY"
     dependency_diagnostics: tuple[str, ...] = ()
+    evaluation_status: str = ""
 
     def __post_init__(self) -> None:
         if not isinstance(self.study_id, UUID):
@@ -535,6 +536,9 @@ class ProtectionStudyResult:
                         f"Fault scenario {scenario.scenario_id!r} result has mismatched {key} provenance."
                     )
         object.__setattr__(self, "fault_scenarios", scenarios)
+        # Persist the computed engineering status because generic archive
+        # decoding retains dataclass fields, not computed properties.
+        object.__setattr__(self, "evaluation_status", self.status)
 
     @property
     def decisions(self) -> tuple[ProtectionDecision, ...]:
