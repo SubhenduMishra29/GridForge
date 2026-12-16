@@ -108,7 +108,7 @@ class SLDService:
         documents: tuple[Any, ...],
     ) -> tuple[dict[str, Any], ...]:
         """Validate the persistent two-link SLD presentation for each Core Line/Cable."""
-        grouped: dict[tuple[int, str, str], list[tuple[Any, Any]]] = {}
+        grouped: dict[tuple[str, str, str], list[tuple[Any, Any]]] = {}
         diagnostics: list[dict[str, Any]] = []
         for document in documents:
             document_id = getattr(document, "document_id", None)
@@ -130,9 +130,9 @@ class SLDService:
                         "lifecycle_state": lifecycle,
                     })
                     continue
-                grouped.setdefault((id(document), core_id, kind), []).append((document, connection))
+                grouped.setdefault((str(document_id or ""), core_id, kind), []).append((document, connection))
 
-        for (document_identity, core_id, kind), entries in grouped.items():
+        for (_document_identity, core_id, kind), entries in grouped.items():
             document = entries[0][0]
             document_id = getattr(document, "document_id", None)
             expected_ids = {
@@ -152,7 +152,12 @@ class SLDService:
 
             node_id = f"sld-branch-{core_id}"
             node = document.model.get_node_optional(node_id)
-            if node is None or str(getattr(node, "equipment_id", "")) != core_id:
+            if (
+                node is None
+                or str(getattr(node, "equipment_id", "")) != core_id
+                or str(node.properties.get("element_type", "")).lower() != kind.lower()
+                or str(node.properties.get("presentation_owner", "")).lower() != "projection"
+            ):
                 diagnostics.append({
                     "code": "BRANCH_PRESENTATION_NODE_MISMATCH",
                     "core_connection_id": core_id,
@@ -204,6 +209,7 @@ class SLDService:
                     str(connection.properties.get("core_connection_id") or "") != core_id
                     or str(connection.properties.get("connection_kind", "")).upper() != kind
                     or str(connection.properties.get("presentation_owner", "")).lower() != "projection"
+                    or str(connection.layer_id) != str(node.layer_id)
                 ):
                     valid = False
                     break
@@ -250,6 +256,13 @@ class SLDService:
                 owner = str(properties.get("presentation_owner", "")).lower()
 
                 if kind != "SIMPLE_WIRE":
+                    if core_id and kind not in {"LINE", "CABLE"}:
+                        diagnostics.append({
+                            "code": "UNSUPPORTED_CORE_BOUND_PRESENTATION_KIND",
+                            "connection_id": str(connection.connection_id),
+                            "core_connection_id": str(core_id),
+                            "connection_kind": kind,
+                        })
                     # Line/Cable branch links are validated as a paired
                     # equipment presentation below, not as Simple Wire edges.
                     continue
@@ -464,6 +477,10 @@ class SLDService:
                 core_id = connection.properties.get("core_connection_id")
 
                 if kind != "SIMPLE_WIRE":
+                    if core_id and kind not in {"LINE", "CABLE"}:
+                        raise ValueError(
+                            f"SLD connection {connection.connection_id!r} has unsupported Core-bound presentation kind {kind!r}."
+                        )
                     # Committed Line/Cable pairs have their own paired
                     # presentation lifecycle and must not enter wire repair.
                     continue
