@@ -84,6 +84,13 @@ class ContingencyAnalysis:
         self._validate_limits(voltage_min=voltage_min, voltage_max=voltage_max, thermal_limit=thermal_limit)
         if self.power_flow_configuration is None:
             raise ValueError("ContingencyAnalysis requires a PowerFlowStudyConfiguration to execute power-flow based contingency cases.")
+        if power_flow_options is None:
+            from core.solver.power_flow.solver_options import SolverOptions
+
+            power_flow_options = SolverOptions(
+                tolerance=self.power_flow_configuration.tolerance,
+                max_iterations=self.power_flow_configuration.max_iterations,
+            )
         cases = self.prepare(elements=elements, contingency_type=contingency_type, element_types=element_types)
         result = self.post_process([
             self._run_case(
