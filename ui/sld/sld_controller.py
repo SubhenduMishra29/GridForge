@@ -22,6 +22,8 @@ from core.application import Application
 from core.application.commands.selection_commands import DeleteSelectionBatchCommand
 from core.application.commands.equipment_deletion import create_equipment_delete_command
 from core.application.commands.simple_wire_commands import RemoveSimpleWireConnectionCommand
+from core.application.commands.committed_branch_replacement_commands import ReplaceCommittedSimpleWireCommand
+from core.network import TopologyEndpointReference
 from core.application.commands.draft_commands import RemoveDraftEquipmentCommand, RemoveDraftConnectionCommand
 from core.application.events import ProjectClosed, ProjectLoaded
 from core.application.commands.model_commands import ReplaceBranchModelCommand
@@ -528,6 +530,75 @@ class SLDController:
         refresh = self._presentation_refresh_handler
         if callable(refresh):
             refresh()
+        return result
+
+    def replace_selected_simple_wire(
+        self,
+        *,
+        connection_id: str,
+        replacement_type: str,
+        branch_id: str,
+        parameters: Mapping[str, Any],
+        name: str = "",
+    ) -> Any:
+        """Replace one selected committed Simple Wire through the Application command boundary."""
+        document = self._require_active_document()
+        identity = str(connection_id).strip()
+        if not identity:
+            raise ValueError("connection_id is required.")
+        connection = document.model.get_connection_optional(identity)
+        if connection is None:
+            matches = tuple(
+                item for item in document.model.connections
+                if str(item.properties.get("core_connection_id") or "") == identity
+            )
+            connection = matches[0] if len(matches) == 1 else None
+        if connection is None:
+            raise KeyError(f"SLD Simple Wire presentation {identity!r} is not present in the active document.")
+
+        properties = connection.properties
+        if str(properties.get("connection_kind", "")).strip().upper() != "SIMPLE_WIRE":
+            raise ValueError("Selected SLD connection is not a Simple Wire projection.")
+        if str(properties.get("lifecycle_state", "BOUND")).strip().upper() != "BOUND":
+            raise ValueError("Only a BOUND committed Simple Wire can be replaced.")
+        core_connection_id = str(properties.get("core_connection_id") or "").strip()
+        if not core_connection_id:
+            raise ValueError("Selected Simple Wire presentation has no canonical Core connection identity.")
+
+        layer = next((item for item in document.layers if item.layer_id == connection.layer_id), None)
+        if layer is None or layer.locked:
+            raise ValueError("Cannot replace a Simple Wire on a missing or locked SLD layer.")
+
+        source = _core_endpoint(connection.source_endpoint)
+        target = _core_endpoint(connection.target_endpoint)
+        source_topology = (
+            TopologyEndpointReference.from_bus(source)
+            if source.is_bus
+            else TopologyEndpointReference.from_terminal(source)
+        )
+        target_topology = (
+            TopologyEndpointReference.from_bus(target)
+            if target.is_bus
+            else TopologyEndpointReference.from_terminal(target)
+        )
+        route = connection.route.to_dict() if connection.route is not None else None
+        result = self._require_application().execute(ReplaceCommittedSimpleWireCommand(
+            connection_id=core_connection_id,
+            endpoint_a=source_topology,
+            endpoint_b=target_topology,
+            branch_kind=replacement_type,
+            branch_id=branch_id,
+            parameters=dict(parameters),
+            name=name,
+            presentation_route=route,
+            presentation_layer_id=connection.layer_id,
+        ))
+        if not result.success:
+            raise RuntimeError(result.message)
+
+        self._state.deselect_connection(connection.connection_id)
+        self._state.mark_dirty()
+        self._refresh_presentation()
         return result
 
     def remove_node(self, node_id: str) -> SLDNode:
