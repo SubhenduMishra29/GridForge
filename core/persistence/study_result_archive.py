@@ -975,7 +975,7 @@ class StudyResultArchive:
         if activation_generation is not None:
             generation_dir = project_dir / str(activation_generation)
             try:
-                generation_stat = generation_dir.stat()
+                generation_dir.stat()
             except FileNotFoundError:
                 return StudyResultArchiveVerification(
                     project_id, 0, (), (), archive_present=True, scope_present=False
