@@ -1,3 +1,5 @@
+[2026-12-16] Explicit queued Study lifecycle — `core/application/events.py`, `core/application/study.py`, `ui/projection/study_projection.py` and `ui/panels/study_cases_panel.py`: added `StudyQueued` as a semantic Application event emitted before executor submission so it cannot be overtaken by a fast worker's `StudyStarted`. The Study projection now publishes queued status to all subscribed workbench surfaces, clears the previous run's current-result presentation while queued, and distinguishes queued from running in the Inspector. The panel disables duplicate Run/Run Draft actions for queued cases. A cancellation requested before worker start no longer emits a false `StudyStarted`; the terminal `StudyCancelled` lifecycle is retained. Submission failures emit `StudyFailed` after the queued event. Static source fetch-back only; no tests, imports, runtime, GUI or CI checks were run. Queue race, cancellation and cross-workspace lifecycle acceptance remain outstanding.
+
 GridForge V2 — Terminal mutation rollback registration
 
 - ElectricalConnectionService now registers the terminal endpoint inverse
