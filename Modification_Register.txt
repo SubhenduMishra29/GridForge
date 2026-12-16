@@ -20415,3 +20415,29 @@ Verification boundary: source updates and GitHub fetch-back only. No tests,
 imports, CI/workflows, application startup, runtime or GUI acceptance were
 run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Reports interactive archived execution export
+Date: 2026-12-16
+Target: #1696 Studies and Results / Reports Workbench
+Branch: fix/archive-generation-scope-1696
+
+- Added a per-record Export Selected Execution action, enabled only when
+  exactly one archive record is selected.
+- Added explicit export confirmation. Records whose integrity is not verified
+  require a separate warning acknowledgement; the export retains the
+  integrity status and diagnostic returned by Application.
+- Added a JSON destination dialog with a record-identity-based suggested
+  filename and normalized .json extension.
+- Routed payload retrieval exclusively through
+  Application.export_archived_study_result(record_id). The UI does not read
+  Persistence or serialize archive envelopes.
+- Added guarded file output using a temporary sibling file and atomic replace,
+  plus cancellation handling and user-visible failure/success messages.
+- No archive mutation or study rerun is performed.
+
+Verification boundary: source updates and GitHub fetch-back only. No tests,
+imports, CI/workflows, application startup, runtime or GUI acceptance were
+run, per current instruction.
+======================================================================
