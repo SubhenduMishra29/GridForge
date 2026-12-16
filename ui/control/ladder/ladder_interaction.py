@@ -135,6 +135,27 @@ class LadderInteraction:
         if descriptor is None:
             return
 
+        if descriptor.tool_id == "component.move" and self._move_source is not None:
+            model = self._application.read_control()
+            source = next(
+                (item for item in model.components if item.component_id == self._move_source),
+                None,
+            )
+            if source is None:
+                self._canvas.clear_transient_preview()
+                self._move_source = None
+                self._status("Move source no longer exists. Select a component again.")
+                return
+            rung, position, error = self._resolve_move_destination(x, y, model, source)
+            if error is not None:
+                self._canvas.clear_transient_preview()
+                self._status(error)
+                return
+            self._canvas.create_semantic_preview(source.component_type)
+            self._canvas.update_semantic_preview(order=rung.order, position=position)
+            self._status(f"Move {source.component_id} to {rung.rung_id}, position {position}.")
+            return
+
         if descriptor.component_type is not None:
             rung = LadderGeometryPolicy.snap_rung(y, self._application.read_control().rungs)
             if rung is None:
@@ -165,36 +186,58 @@ class LadderInteraction:
             self.select_at(x, y)
             return None
 
-        if descriptor.tool_id in {"component.move", "component.remove"}:
+        if descriptor.tool_id == "component.remove":
             item = self._canvas.component_at(x, y)
             if item is None:
                 self._status("Select a ladder component.")
                 return None
             component_id = str(item.object_id)
             self._select_component(component_id)
-            if descriptor.tool_id == "component.remove":
-                result = self._application.execute(RemoveControlComponent(component_id=component_id))
-                if getattr(result, "success", True):
-                    self._state_machine.transition(CanvasInteractionState.EQUIPMENT_COMMITTED)
-                self.cancel()
-                return result
-            if self._move_source is None:
-                self._move_source = component_id
-                self._status(f"Move source selected: {component_id}.")
-                return None
-            source_id = self._move_source
-            self._move_source = None
-            rung = LadderGeometryPolicy.snap_rung(y, self._application.read_control().rungs)
-            if rung is None:
-                self._status("Move target is not on a ladder rung.")
-                return None
-            position = LadderGeometryPolicy.snap_position(x)
-            result = self._application.execute(
-                MoveLadderElement(component_id=source_id, rung_id=rung.rung_id, position=position)
-            )
+            result = self._application.execute(RemoveControlComponent(component_id=component_id))
             if getattr(result, "success", True):
                 self._state_machine.transition(CanvasInteractionState.EQUIPMENT_COMMITTED)
             self.cancel()
+            return result
+
+        if descriptor.tool_id == "component.move":
+            if self._move_source is None:
+                item = self._canvas.component_at(x, y)
+                if item is None:
+                    self._status("Select a ladder component to move.")
+                    return None
+                self._move_source = str(item.object_id)
+                self._select_component(self._move_source)
+                self._status(f"Move source selected: {self._move_source}. Choose a destination on a rung.")
+                return None
+
+            source_id = self._move_source
+            model = self._application.read_control()
+            source = next(
+                (item for item in model.components if item.component_id == source_id),
+                None,
+            )
+            if source is None:
+                self._move_source = None
+                self._canvas.clear_transient_preview()
+                self._status("Move source no longer exists. Select a component again.")
+                return None
+
+            rung, position, error = self._resolve_move_destination(x, y, model, source)
+            if error is not None:
+                self._status(error)
+                return None
+
+            result = self._application.execute(
+                MoveLadderElement(component_id=source_id, rung_id=rung.rung_id, position=position)
+            )
+            if getattr(result, "success", False):
+                self._state_machine.transition(CanvasInteractionState.EQUIPMENT_COMMITTED)
+                self.cancel()
+            else:
+                self._status(
+                    getattr(result, "message", None)
+                    or f"Move rejected for {source_id}; choose another destination."
+                )
             return result
 
         if descriptor.tool_id == "signal.disconnect":
@@ -274,6 +317,23 @@ class LadderInteraction:
             self._state_machine.transition(CanvasInteractionState.EQUIPMENT_COMMITTED)
         self.cancel()
         return result
+
+    def _resolve_move_destination(self, x: float, y: float, model: Any, source: Any):
+        """Resolve a snapped destination and enforce contiguous rung insertion bounds."""
+        rung = LadderGeometryPolicy.snap_rung(y, model.rungs)
+        if rung is None:
+            return None, None, "Invalid move target: choose a position on a ladder rung."
+        position = LadderGeometryPolicy.snap_position(x)
+        existing = tuple(rung.component_ids)
+        available = len(existing) - (1 if rung.rung_id == source.rung_id else 0)
+        if position < 0 or position > available:
+            return (
+                rung,
+                position,
+                f"Invalid move position {position} on {rung.rung_id}; "
+                f"valid insertion positions are 0 through {available}.",
+            )
+        return rung, position, None
 
     def _validate_connection(
         self,
