@@ -10,26 +10,25 @@ from typing import Any
 from core.application.events import ProjectClosed, ProjectLoaded, ValidationChanged
 
 
-# These diagnostics publish SLD node identities in ValidationIssue.element_id.
-# Equipment identities are deliberately excluded: no generic equipment->node
-# conversion exists in the validation projection contract.
+# These diagnostics publish unique SLD node identities in ValidationIssue.element_id.
+# Duplicate node IDs are ambiguous and Core equipment identities are not SLD node IDs.
+# Both remain visible as diagnostics but do not receive navigation targets.
 _SLD_NODE_IDENTITY_CODES = frozenset({
-    "SLD_NODE_ID_DUPLICATE",
     "SLD_NODE_PROPERTIES_INVALID",
     "SLD_NODE_ORPHANED",
     "SLD_NODE_LIFECYCLE_INVALID",
     "SLD_NODE_EQUIPMENT_REFERENCE_MISSING",
 })
 
-# These diagnostics publish SLD connection identities. They must be selected
-# in the connection domain, never passed to the node locator.
+# These diagnostics publish SLD connection identities. The shared
+# SLD_WIRE_WITHOUT_CORE code is excluded because audit records can carry a
+# Core connection identity instead of an SLD connection identity.
 _SLD_CONNECTION_IDENTITY_CODES = frozenset({
     "SLD_CONNECTION_PROPERTIES_INVALID",
     "SLD_CONNECTION_ORPHANED",
     "SLD_CONNECTION_LIFECYCLE_INVALID",
     "SLD_ORPHAN_CONNECTION_HAS_ACTIVE_CORE_BINDING",
     "SLD_ORPHAN_CONNECTION_HAS_SEMANTIC_ENDPOINT",
-    "SLD_WIRE_WITHOUT_CORE",
     "SLD_CONNECTION_CORE_KIND_MISMATCH",
     "SLD_CORE_CONNECTION_REFERENCE_UNRESOLVED",
     "SLD_CORE_ENDPOINT_NODE_UNRESOLVED",
