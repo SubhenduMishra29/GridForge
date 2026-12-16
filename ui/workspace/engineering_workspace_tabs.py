@@ -1800,6 +1800,11 @@ class ReportsWorkspaceView(QWidget):
         the execution the operator is currently exporting.
         """
         active_page = self._tabs.currentIndex()
+        if active_page == 0:
+            # The Study Results page owns live execution selection. Returning
+            # an empty tuple here made the shared export identity API silently
+            # ignore live results whenever the operator exported from this page.
+            return self._selected_live_result_refs()
         if active_page == 1:
             return self.selected_study_execution_refs()
         if active_page == 2:
