@@ -79,6 +79,14 @@ class StudyCaseController:
             )):
                 raise ValueError("This phase-domain Short-Circuit configuration contains fields not exposed by the current editor; edit is blocked to prevent data loss.")
             if getattr(current, "study_type", "") == "protection":
+                if any((
+                    getattr(current_typed, "event_id", None) is not None,
+                    str(getattr(current_typed, "event_type", "STUDY")) != "STUDY",
+                    getattr(current_typed, "scenario_id", None) is not None,
+                    bool(getattr(current_typed, "supervision", {})),
+                    bool(getattr(current_typed, "metadata", {})),
+                )):
+                    raise ValueError("This Protection Study has event/supervision metadata not exposed by the current editor; edit is blocked to prevent data loss.")
                 protection_scenarios = tuple(getattr(current_typed, "fault_scenarios", ()) or ())
                 scenario_bases = {
                     float(getattr(getattr(scenario, "configuration", None), "base_mva", 100.0) or 100.0)
