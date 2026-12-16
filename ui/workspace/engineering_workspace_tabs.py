@@ -115,6 +115,10 @@ class ReportsWorkspaceView(QWidget):
         # Distinguish first-load default selection from an explicit clear sent
         # by StudyProjection/Explorer; refresh must not silently reselect row 0.
         self._result_selection_explicitly_cleared = False
+        # Archive selection has the same explicit-clear lifecycle as live results.
+        # Refresh-driven list mutations are fenced from operator selection changes.
+        self._archive_selection_explicitly_cleared = False
+        self._refreshing_archive_selection = False
 
         self._results_list = QListWidget(self)
         self._result_case_filter = QComboBox(self)
@@ -264,6 +268,7 @@ class ReportsWorkspaceView(QWidget):
         self._verify_archive_button = QPushButton("Verify Archive Integrity", self)
         self._verify_archive_button.clicked.connect(self.verify_archive_integrity)
         self._archive_verification_details = QListWidget(self)
+        self._archive_list.itemSelectionChanged.connect(self._on_archive_selection_changed)
         self._archive_list.itemSelectionChanged.connect(self._update_archive_compare_enabled)
         self._archive_list.itemSelectionChanged.connect(self._show_selected_archive)
         archive_detail_panel = QWidget(self)
@@ -464,6 +469,7 @@ class ReportsWorkspaceView(QWidget):
             self._archive_type_filter, "All Study Types",
             tuple((str(record.study_type).replace("_", " ").title(), str(record.study_type).strip().lower()) for record in archive_records),
         )
+        self._refreshing_archive_selection = True
         self._archive_list.clear()
         for record in archive_records:
             try:
@@ -488,16 +494,24 @@ class ReportsWorkspaceView(QWidget):
                 f"Project: {getattr(record, 'project_id', 'unknown')}\n"
                 f"Source revision: {getattr(record, 'source_revision', 'unknown')}"
             )
-        restored_archive = next(
-            (index for index in range(self._archive_list.count())
-             if self._archive_list.item(index).data(Qt.ItemDataRole.UserRole) in selected_archive_ids),
-            0 if self._archive_list.count() else -1,
+        matching_archive_rows = tuple(
+            index for index in range(self._archive_list.count())
+            if self._archive_list.item(index).data(Qt.ItemDataRole.UserRole) in selected_archive_ids
         )
+        if selected_archive_ids:
+            # Restore only identities that still exist; never substitute an unrelated row.
+            restored_archive = matching_archive_rows[0] if matching_archive_rows else -1
+        elif self._archive_selection_explicitly_cleared:
+            restored_archive = -1
+        else:
+            # Default to the first archive only on initial load.
+            restored_archive = 0 if self._archive_list.count() else -1
         self._archive_list.setCurrentRow(restored_archive)
         for index in range(self._archive_list.count()):
             item = self._archive_list.item(index)
             if item.data(Qt.ItemDataRole.UserRole) in selected_archive_ids:
                 item.setSelected(True)
+        self._refreshing_archive_selection = False
         self._apply_archive_filters()
         self._show_selected_archive()
         if archive_load_error is not None:
@@ -1414,6 +1428,12 @@ class ReportsWorkspaceView(QWidget):
         """Focus the existing presentation-only Study Case filter."""
         self._tabs.setCurrentIndex(0)
         self._result_case_filter.setFocus()
+
+    def _on_archive_selection_changed(self) -> None:
+        """Remember operator-cleared archive selection without treating refresh as input."""
+        if self._refreshing_archive_selection:
+            return
+        self._archive_selection_explicitly_cleared = not bool(self._selected_archive_ids())
 
     def _selected_archive_ids(self) -> tuple[UUID, ...]:
         selected = []
