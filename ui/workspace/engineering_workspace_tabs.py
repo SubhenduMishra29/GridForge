@@ -484,8 +484,8 @@ class ReportsWorkspaceView(QWidget):
             archive_item = self._archive_list.item(self._archive_list.count() - 1)
             archive_item.setData(Qt.ItemDataRole.UserRole, record_id)
             archive_item.setToolTip(
-                f"Record: {record.record_id}\\nStudy Case: {getattr(record, 'study_id', 'unknown')}\\n"
-                f"Project: {getattr(record, 'project_id', 'unknown')}\\n"
+                f"Record: {record.record_id}\nStudy Case: {getattr(record, 'study_id', 'unknown')}\n"
+                f"Project: {getattr(record, 'project_id', 'unknown')}\n"
                 f"Source revision: {getattr(record, 'source_revision', 'unknown')}"
             )
         restored_archive = next(
@@ -1517,6 +1517,8 @@ class ReportsWorkspaceView(QWidget):
             f"Study type/status: {getattr(record, 'study_type', 'unknown')} / {getattr(record, 'status', 'unknown')}",
             f"Activation generation: {getattr(record, 'activation_generation', 'unknown')}",
             f"Source revision: {getattr(record, 'source_revision', 'unknown')}",
+            f"Archive integrity: {getattr(record, 'integrity_status', 'unverified').upper()}",
+            f"Integrity detail: {getattr(record, 'integrity_message', '') or '—'}",
             f"SLD draft document: {getattr(record, 'draft_document_id', None) or 'not recorded'}",
             f"SLD draft snapshot: {getattr(record, 'draft_snapshot_id', None) or 'not recorded'}",
             f"SLD draft revision: {getattr(record, 'draft_revision', None) if getattr(record, 'draft_revision', None) is not None else 'not recorded'}",
