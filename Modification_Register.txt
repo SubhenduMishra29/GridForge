@@ -1,3 +1,5 @@
+[2026-12-16] Power Flow and Contingency cancellation propagation — `core/solver/power_flow/nr_solver.py`, `core/analysis/power_flow.py`, `core/analysis/contingency.py` and `core/application/bootstrap.py`: added a cooperative cancellation callback to Newton-Raphson iteration and propagated it through PowerFlowAnalysis, standalone Power Flow, Transient Stability initial Power Flow and each Contingency case. Contingency execution now checks cancellation between outage cases and passes the callback into each case's Power Flow solve; Application returns the cancelled outcome rather than publishing a partial result as completed. Static source fetch-back only; no tests, imports, numerical runs, runtime, GUI or CI checks were run. Cancellation latency and lifecycle acceptance remain outstanding.
+
 GridForge V2 — Terminal mutation rollback registration
 
 - ElectricalConnectionService now registers the terminal endpoint inverse
