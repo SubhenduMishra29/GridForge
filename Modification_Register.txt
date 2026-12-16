@@ -20674,3 +20674,32 @@ Verification boundary: source update and GitHub fetch-back/static inspection
 only. No tests, imports, CI/workflows, application startup, runtime or GUI
 checks were run.
 ======================================================================
+
+
+
+======================================================================
+GridForge V2 — Reports archive selection lifecycle and refresh identity
+Date: 2026-12-16
+Base: #1696 head 044f58f5c0e958e702a50f3253cf35d0af8b5e90
+Target: Studies and Results / Reports Workbench
+
+- Added an explicit archive-selection-clear state, matching the live Study
+  Results selection lifecycle.
+- Fenced refresh-driven archive list mutations so they are not interpreted
+  as operator selection changes.
+- Refresh restores selected archive records by immutable record ID only.
+  If a selected record disappeared, selection remains empty instead of
+  silently switching to an unrelated first record.
+- The first archive record is selected automatically only on initial load;
+  an explicit operator clear remains cleared across subsequent refreshes.
+- Comparison and export controls continue to derive from the actual selected
+  archive identities.
+
+Changed files:
+- ui/workspace/engineering_workspace_tabs.py
+- Modification_Register.txt
+
+Verification boundary: GitHub fetch-back and static source inspection only.
+No tests, imports, CI/workflows, application startup, runtime or GUI checks
+were run, per current instruction.
+======================================================================
