@@ -26,7 +26,10 @@ from core.analysis.short_circuit_configuration import ShortCircuitStudyConfigura
 from core.analysis.short_circuit_preparation import ShortCircuitPreparation
 from core.solver.short_circuit.result import ContributionStatus, ShortCircuitResult, ShortCircuitStatus
 from core.application.services.ct_measurement_association_service import CTMeasurementAssociationService
-from core.measurement.protection_scenario_measurement import ProtectionScenarioMeasurementAdapter
+from core.measurement.protection_scenario_measurement import (
+    ProtectionScenarioMeasurementAdapter,
+    ProtectionScenarioMeasurementSample,
+)
 
 from core.application.protection_execution import ProtectionExecutionResult
 from core.application.revision import ProjectRevision
@@ -245,6 +248,7 @@ class ProtectionFaultScenarioResult:
     coordination_diagnostics: tuple[str, ...] = ()
     transient_coordination_report: TransientCoordinationReport | None = None
     transient_coordination_diagnostics: tuple[str, ...] = ()
+    measurement_samples: tuple[ProtectionScenarioMeasurementSample, ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.scenario_id, str) or not self.scenario_id.strip():
@@ -266,6 +270,15 @@ class ProtectionFaultScenarioResult:
             raise TypeError("transient_coordination_report must be TransientCoordinationReport or None.")
         transient_diagnostics = tuple(str(item) for item in self.transient_coordination_diagnostics)
         object.__setattr__(self, "transient_coordination_diagnostics", transient_diagnostics)
+        samples = tuple(self.measurement_samples)
+        if any(not isinstance(item, ProtectionScenarioMeasurementSample) for item in samples):
+            raise TypeError("measurement_samples must contain ProtectionScenarioMeasurementSample values.")
+        if any(item.scenario_id != self.scenario_id for item in samples):
+            raise ValueError("Measurement samples must belong to the same Protection Study scenario.")
+        binding_ids = tuple(item.binding_id for item in samples)
+        if len(binding_ids) != len(set(binding_ids)):
+            raise ValueError("A Protection Study scenario cannot retain duplicate measurement binding samples.")
+        object.__setattr__(self, "measurement_samples", samples)
         if self.short_circuit_result.fault_type is not self.configuration.fault_type:
             raise ValueError("Short-circuit result fault type does not match its scenario configuration.")
         if str(self.short_circuit_result.fault_bus_id) != self.configuration.fault_bus_id:
@@ -479,6 +492,8 @@ class ProtectionStudyResult:
             raise ValueError("evaluation_time must be finite and non-negative.")
         if not isinstance(self.measurement_snapshot_evaluated, bool):
             raise TypeError("measurement_snapshot_evaluated must be a boolean.")
+        if not isinstance(self.dependency_fingerprints, Mapping):
+            raise TypeError("dependency_fingerprints must be a mapping.")
         fingerprints = dict(self.dependency_fingerprints)
         if any(
             not isinstance(key, str) or not key.strip()
@@ -527,17 +542,30 @@ class ProtectionStudyResult:
 
     @property
     def diagnostics(self) -> tuple[str, ...]:
+        element_diagnostics = tuple(
+            f"element={outcome.element_id!r}: {message}"
+            for outcome in self.execution.element_cycle_outcomes
+            for message in outcome.diagnostics
+        )
         scenario_diagnostics = tuple(
             f"scenario={scenario.scenario_id!r}: {message}"
             for scenario in self.fault_scenarios
             for message in (*scenario.diagnostics, *scenario.execution.diagnostics)
         )
-        return self.execution.diagnostics + scenario_diagnostics
+        return self.execution.diagnostics + element_diagnostics + scenario_diagnostics
 
     @property
     def status(self) -> str:
         if self.measurement_snapshot_evaluated and self.execution.diagnostics:
             return "blocked"
+        if (
+            self.dependency_snapshot_status != "complete"
+            or any(
+                outcome.failure_category != "none"
+                for outcome in self.execution.element_cycle_outcomes
+            )
+        ):
+            return "partial"
         if any(
             not item.success
             or item.status is not ShortCircuitStatus.COMPLETE
@@ -565,11 +593,11 @@ class ProtectionStudyHandler:
     def __init__(self, application: Any) -> None:
         if (
             application is None
-            or not callable(getattr(application, "evaluate_protection_cycle", None))
+            or not callable(getattr(application, "evaluate_protection_study_snapshot", None))
             or not callable(getattr(application, "_evaluate_protection_scenario", None))
         ):
             raise TypeError(
-                "application must expose the live and detached-scenario protection evaluation boundaries."
+                "application must expose non-operating measurement-snapshot and detached-scenario Protection Study boundaries."
             )
         self._application = application
 
@@ -954,6 +982,7 @@ class ProtectionStudyHandler:
                 coordination_diagnostics=tuple(coordination_diagnostics),
                 transient_coordination_report=transient_report,
                 transient_coordination_diagnostics=tuple(transient_diagnostics),
+                measurement_samples=tuple(scenario_samples),
             ))
             if cancellation.cancelled:
                 return None
@@ -975,9 +1004,9 @@ class ProtectionStudyHandler:
                 raise RuntimeError("Measurement channel authority is stale for the Protection Study project snapshot.")
             if cancellation.cancelled:
                 return None
-            execution = application.evaluate_protection_cycle(
+            execution = application.evaluate_protection_study_snapshot(
                 configuration.evaluation_time,
-                action_resolver=lambda _decision: None,
+                evaluation_time_domain=measurement_service.clock_domain,
                 evaluation_metadata={
                     **dict(configuration.metadata),
                     "study_id": str(request.study_id),
@@ -1013,6 +1042,7 @@ class ProtectionStudyHandler:
         }
         if (
             current_dependency_fingerprints != dependency_fingerprints
+            or current_dependency_registry.complete != dependency_registry.complete
             or current_dependency_registry.project_id != dependency_registry.project_id
             or current_dependency_registry.activation_generation != dependency_registry.activation_generation
         ):
