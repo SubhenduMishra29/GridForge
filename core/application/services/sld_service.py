@@ -2842,9 +2842,79 @@ class SLDService:
             )
         )
         if len(candidates) > 1:
-            raise ValueError(
-                f"Multiple SLD connection companions map to Core connection {connection_id!r}."
-            )
+            branch_kinds = {
+                str(item.properties.get("connection_kind", "")).upper()
+                for item in candidates
+            }
+            if len(candidates) != 2 or len(branch_kinds) != 1 or not branch_kinds.issubset({"LINE", "CABLE"}):
+                raise ValueError(
+                    f"Multiple SLD connection companions map to Core connection {connection_id!r}."
+                )
+            outcomes = []
+            for branch_connection in candidates:
+                presentation_id = str(branch_connection.connection_id)
+                snapshot = branch_connection.to_dict()
+                original_connection = branch_connection
+                if not self.has_engineer_presentation_overrides_for_connection(branch_connection):
+                    def restore_branch_connection(
+                        snapshot=snapshot,
+                        original=original_connection,
+                        presentation_id=presentation_id,
+                    ) -> None:
+                        current = self.document.model.get_connection_optional(presentation_id)
+                        if current is None:
+                            self._restore_connection_snapshot(snapshot)
+                        elif current is not original:
+                            raise ValueError(
+                                "Cannot restore deleted branch presentation; connection identity was reused: "
+                                f"{presentation_id!r}."
+                            )
+                        self.document.mark_modified()
+
+                    transaction.record_undo(restore_branch_connection)
+                    self.document.model.remove_connection(presentation_id)
+                    outcomes.append("REMOVED")
+                else:
+                    def restore_orphaned_branch_connection(
+                        snapshot=snapshot,
+                        original=original_connection,
+                        presentation_id=presentation_id,
+                    ) -> None:
+                        current = self.document.model.get_connection_optional(presentation_id)
+                        if current is None:
+                            self._restore_connection_snapshot(snapshot)
+                        elif current is not original:
+                            raise ValueError(
+                                "Cannot restore orphaned branch presentation; connection identity was reused: "
+                                f"{presentation_id!r}."
+                            )
+                        else:
+                            source = snapshot.get("source_endpoint")
+                            target = snapshot.get("target_endpoint")
+                            current.source_endpoint = None if source is None else SLDEndpoint.from_dict(source)
+                            current.target_endpoint = None if target is None else SLDEndpoint.from_dict(target)
+                            current.properties.clear()
+                            current.properties.update(deepcopy(dict(snapshot.get("properties", {}))))
+                        self.document.mark_modified()
+
+                    transaction.record_undo(restore_orphaned_branch_connection)
+                    branch_connection.properties["orphaned_source_endpoint"] = (
+                        branch_connection.source_endpoint.to_dict()
+                        if branch_connection.source_endpoint is not None else None
+                    )
+                    branch_connection.properties["orphaned_target_endpoint"] = (
+                        branch_connection.target_endpoint.to_dict()
+                        if branch_connection.target_endpoint is not None else None
+                    )
+                    branch_connection.source_endpoint = None
+                    branch_connection.target_endpoint = None
+                    branch_connection.properties.pop("projection_source", None)
+                    branch_connection.properties.pop("core_connection_id", None)
+                    branch_connection.properties["orphaned_from_core_connection_id"] = connection_id
+                    branch_connection.properties["lifecycle_state"] = "ORPHANED"
+                    outcomes.append("ORPHANED")
+                self.document.mark_modified()
+            return "ORPHANED" if "ORPHANED" in outcomes else "REMOVED"
         connection = candidates[0] if candidates else None
         if connection is None:
             # Line/Cable SLD companions may retain their Core object ID as
