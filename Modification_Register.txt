@@ -20762,3 +20762,11 @@ were run, per current instruction.
 - Ineligible records remain inspectable; they cannot produce numerical deltas. Comparison returns an ineligible status/message rather than silently extracting values.
 - Commit: `c2b533a952c8ec14857bccbe44ada4991a5e129f`.
 - Source-only change; no tests, imports, CI/workflows, runtime or GUI checks executed, per owner instruction. Acceptance remains pending.
+
+[2026-12-16] Studies — Power Flow convergence configuration propagation
+- Integrated the non-overlapping solver-option contribution from Madhuri's #1791 directly into the #1696 foundation, preserving the active foundation history rather than merging its stale PR branch.
+- Added an Application bootstrap translation from immutable `PowerFlowStudyConfiguration` to `SolverOptions` and applied it to standalone Power Flow and Transient Stability initial-condition Power Flow.
+- Contingency Analysis now derives default `SolverOptions` from its own configured Power Flow tolerance and iteration limit; explicitly supplied options retain precedence.
+- This closes the configuration propagation gap where Study Case values could silently fall back to solver defaults.
+- Source commits: `fb52abdc0756e145f2913169e0c4f9e7a78f9eb2`, `08a1251aad26e98dfc1da68ba195aa72ac541ab6`.
+- Static source fetch-back only; no tests, imports, numerical runs, CI/workflows, startup, runtime or GUI checks. Numerical acceptance remains pending.
