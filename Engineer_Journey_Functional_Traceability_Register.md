@@ -1300,3 +1300,13 @@ Verification boundary: source/fetch-back only. No tests, imports, CI, applicatio
 
 
 Verification correction — STUDY-PF-RESULT-06: the prepared inventory now includes out-of-service equipment before the calculators run. YBusBuilder filters those records from admittance assembly by their service flag; the result calculators can therefore retain their identity without affecting the solved network. Source/fetch-back only; runtime acceptance remains unverified.
+
+
+## SLD validation navigation and Explorer synchronization — 2026-12-16
+
+- SLD-17: Application validation rows now carry typed, fail-closed phase-domain targets only when issue code and element_type prove the SLD node or connection identity namespace. Core equipment identities in SLD_NODE diagnostics are not guessed into node identities. Messages panel resolves active-scene targets before selection; stale targets remain visible and non-navigable.
+- SLD-18: Element List listens to the canonical SelectionManager and highlights the matching visible row. Filtering is presentation-only; it does not alter engineering selection.
+- SLD-19: Element List supports token-based, case-insensitive search across ID, name, type, nominal voltage and status, with explicit empty/no-match states.
+- SLD-20: Inspector parameters are grouped by Application-projected coupling_group without dropping parameters or changing edit authority.
+
+Status: source present — unverified. Source fetch-back only; no tests, imports, CI, application startup, Qt runtime or GUI acceptance performed.
