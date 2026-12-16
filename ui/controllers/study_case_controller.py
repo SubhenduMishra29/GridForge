@@ -49,15 +49,8 @@ class StudyCaseController:
             raise RuntimeError("Application Protection authoring read models are unavailable.")
         return tuple(read_functions()), tuple(read_bindings())
 
-    def update_study_case(
-        self,
-        study_id: UUID,
-        *,
-        study_type: str,
-        configuration: dict[str, Any],
-        display_name: str = "",
-    ) -> object | None:
-        """Re-author an existing case through the Application boundary."""
+    def update_study_case(self, study_id: UUID, *args: Any, **kwargs: Any) -> object | None:
+        """Rebuild and validate the selected typed configuration before Application update."""
         if not isinstance(study_id, UUID):
             try:
                 study_id = UUID(str(study_id))
@@ -68,17 +61,9 @@ class StudyCaseController:
                 return self._handle_error(RuntimeError("A running Study Case cannot be edited."))
         try:
             current = self._application.study_case(study_id)
-            if not isinstance(configuration, dict):
-                raise TypeError("Study Case configuration must be a mapping.")
-            update = getattr(self._application, "update_study_case", None)
-            if not callable(update):
-                raise RuntimeError("Application Study Case update service is unavailable.")
-            updated = update(
-                study_id,
-                study_type=study_type,
-                configuration=configuration,
-                display_name=display_name,
-            )
+            if "study_id" in kwargs:
+                raise ValueError("Study Case identity is supplied by the edit operation.")
+            updated = self.create_study_case(*args, **kwargs, study_id=study_id)
             if getattr(updated, "study_id", None) != current.study_id:
                 raise RuntimeError("Application changed the Study Case identity during re-authoring.")
             return updated
@@ -265,8 +250,9 @@ class StudyCaseController:
         protection_scenario_id_text: str = "",
         protection_scenario_rows: Iterable[tuple[str, str, str, str, str]] = (),
         protection_coordination_rows: Iterable[tuple[str, str, str, str, str, str, str]] = (),
+        study_id: UUID | None = None,
     ) -> object | None:
-        """Validate typed configuration and register it through Application."""
+        """Validate typed configuration and create or re-author through Application."""
         try:
             study_type = str(study_type).strip().lower()
             bus_ids = self.available_bus_ids()
@@ -350,6 +336,7 @@ class StudyCaseController:
                     timestep=timestep,
                     fault_scenarios=scenarios,
                     coordination_pairs=coordination_pairs,
+                    study_id=study_id,
                 )
             if study_type == "power_flow":
                 slack_id, pv_ids = self._operating_point(bus_set, slack_bus_id, pv_bus_ids)
@@ -549,6 +536,16 @@ class StudyCaseController:
                     "voltage_max": voltage_max,
                     "thermal_limit": thermal_limit,
                 })
+            if study_id is not None:
+                update = getattr(self._application, "update_study_case", None)
+                if not callable(update):
+                    raise RuntimeError("Application Study Case update service is unavailable.")
+                return update(
+                    study_id,
+                    study_type=study_type,
+                    configuration=study_configuration,
+                    display_name=str(display_name).strip(),
+                )
             return create(
                 study_type=study_type,
                 configuration=study_configuration,
@@ -575,6 +572,7 @@ class StudyCaseController:
         timestep: object | None = None,
         fault_scenarios: Iterable[ProtectionFaultScenario] = (),
         coordination_pairs: Iterable[ProtectionCoordinationPairConfiguration] = (),
+        study_id: UUID | None = None,
     ) -> object:
         """Register a non-operating Protection Study Case through Application authority."""
         evaluation = self._nonnegative_finite(evaluation_time, "Protection evaluation time")
@@ -632,9 +630,20 @@ class StudyCaseController:
                         f"{label} coordination binding must be a current measurement; "
                         "Protection coordination grading consumes CT current samples."
                     )
+        study_configuration = {"configuration": configuration}
+        if study_id is not None:
+            update = getattr(self._application, "update_study_case", None)
+            if not callable(update):
+                raise RuntimeError("Application Study Case update service is unavailable.")
+            return update(
+                study_id,
+                study_type="protection",
+                configuration=study_configuration,
+                display_name=str(display_name).strip(),
+            )
         return create(
             study_type="protection",
-            configuration={"configuration": configuration},
+            configuration=study_configuration,
             display_name=str(display_name).strip(),
         )
 
