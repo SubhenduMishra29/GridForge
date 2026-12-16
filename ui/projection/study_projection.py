@@ -172,8 +172,12 @@ def _protection_result_lines(value: Any) -> tuple[str, ...]:
     """Present live and archived Protection evidence without reinterpreting samples."""
     lines = ["Protection engineering detail:"]
     engineering_status = _result_record_field(value, "status")
-    if engineering_status is not None:
-        lines.append(f"Protection evaluation status: {engineering_status}")
+    if engineering_status is None:
+        engineering_status = _result_record_field(value, "evaluation_status")
+    lines.append(
+        "Protection evaluation status: "
+        f"{engineering_status if engineering_status is not None else 'unavailable in this archived record'}"
+    )
     evaluation_scope = _result_record_field(value, "evaluation_scope")
     if evaluation_scope is not None:
         lines.append(f"Protection evaluation scope: {evaluation_scope} (non-operating; no trip dispatch)")
