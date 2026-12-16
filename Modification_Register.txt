@@ -20718,3 +20718,34 @@ were run, per current instruction.
 
 [2026-12-16] Archived Study export provenance parity — `main.py` and `core/application/study_result_export.py`: archived CSV export now performs a fresh Application `read_archived_study_result(record_id)` lookup in the active project scope and confirms the returned `record_id` matches the requested UUID before serialization. It no longer exports the potentially stale archive object cached in the Reports list. JSON continues to use the Application's exact-UUID export path. The shared export document now includes archive `integrity_status` and `integrity_message` in provenance, so JSON and CSV retain the record's integrity outcome alongside `record_id`, `saved_at`, `study_id`, `project_id`, `activation_generation`, and original `source_revision` (the captured project revision). Static GitHub fetch-back only; no tests, runtime, GUI or CI checks were run, per instruction.
 [2026-12-16] Unified Study export provenance contract — `core/application/study_result_export.py` and `core/application/read_service.py`: individual Study exports now declare schema version 2 and the shared `gridforge.study-execution-provenance` contract (version 1). Live/archive comparison exports advance to schema version 3 and declare the same provenance contract; each comparison operand now carries the same `integrity_status` and `integrity_message` fields as individual exports, alongside its record UUID, save time, study/project identity, activation generation, source revision, study type/status, message and draft provenance. The comparison's existing archive-verification diagnostics remain present, and the comparison integrity gate still rejects unverified archived operands. This is an explicit schema-version bump for the changed payload shapes; consumers should branch on the schema version. Static GitHub fetch-back only; no tests, runtime, GUI or CI checks were run, per instruction.
+
+
+======================================================================
+GridForge V2 — Preserve Protection dependency and evaluation evidence
+Date: 2026-12-16
+Base: SubhenduMishra29/GridForge PR #1696 head 115391908c7092708c2c8d6a0f2fb8403fe3e1b6
+Branch: fix/protection-study-dependency-diagnostics-r3
+
+- ProtectionStudyResult retains global dependency-registry capture diagnostics
+  and each element descriptor's completeness diagnostics.
+- The immutable result diagnostics property includes dependency reasons for
+  the live Studies projection; archived generic dataclass records retain the
+  explicit dependency_diagnostics field.
+- ProtectionStudyResult persists its computed engineering evaluation status
+  as an appended field because generic archive decoding preserves dataclass
+  fields but not computed properties. Archived Results show this status;
+  older records without it are explicitly labelled unavailable.
+- New fields are appended after existing defaults, preserving prior positional
+  constructor argument order and allowing older archives to decode.
+- No change to dependency fingerprinting, numerical evaluation, non-operating
+  scope, relay decisions, or trip/dispatch behavior.
+
+Changed files:
+- core/application/protection_study.py
+- ui/projection/study_projection.py
+- Modification_Register.txt
+
+Verification boundary: source edits and GitHub fetch-back/static inspection
+only. No tests, imports, CI/workflows, application startup, runtime or GUI
+checks were run.
+======================================================================
