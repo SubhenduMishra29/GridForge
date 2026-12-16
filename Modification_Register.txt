@@ -20465,3 +20465,5 @@ Verification boundary: source edits and GitHub fetch-back only. No tests,
 imports, CI/workflows, application startup, runtime or GUI checks were run.
 PR remains Draft; no issue closed.
 ======================================================================
+
+2026-12-16 — Studies/Reports integration: synchronized Study Cases Explorer selection with the matching live execution in the canonical Reports list through the workspace host; exposed Reports selection lookup without bypassing StudyProjection or Application read models. Source-only change; no tests, imports, CI, runtime or GUI checks performed.
