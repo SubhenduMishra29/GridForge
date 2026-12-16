@@ -80,10 +80,14 @@ class StudyCaseController:
                 raise ValueError("This phase-domain Short-Circuit configuration contains fields not exposed by the current editor; edit is blocked to prevent data loss.")
             if getattr(current, "study_type", "") == "protection":
                 for scenario in tuple(getattr(current_typed, "fault_scenarios", ()) or ()):
+                    scenario_configuration = getattr(scenario, "configuration", None)
                     if any((
                         bool(getattr(scenario, "coordination_timing_envelopes", ())),
                         bool(getattr(scenario, "transient_current_traces", ())),
                         bool(getattr(scenario, "transient_dynamic_evidence", ())),
+                        getattr(scenario_configuration, "phase_domain_case", None) is not None,
+                        bool(getattr(scenario_configuration, "phase_domain_sources", ())),
+                        bool(getattr(scenario_configuration, "phase_domain_faults", ())),
                     )):
                         raise ValueError("This Protection Study contains advanced scenario evidence not exposed by the current editor; edit is blocked to prevent data loss.")
             if "study_id" in kwargs:
@@ -299,7 +303,7 @@ class StudyCaseController:
                     base_mva=base_mva,
                     tolerance=getattr(template, "tolerance", 1e-8),
                     max_iterations=getattr(template, "max_iterations", 50),
-                    voltage_bases_kv=getattr(template, "voltage_bases_kv", None),
+                    voltage_bases_kv={key: value for key, value in dict(getattr(template, "voltage_bases_kv", {}) or {}).items() if key in bus_types},
                     numerical_options=getattr(template, "numerical_options", None),
                 )
             if study_type == "protection":
@@ -407,6 +411,8 @@ class StudyCaseController:
                     fault_bus_id=fault_bus,
                     fault_impedance=complex(resistance, reactance),
                     base_mva=self._positive_finite(base_mva_text, "System base MVA"),
+                    element_ids=getattr(existing_typed, "element_ids", ()),
+                    metadata=getattr(existing_typed, "metadata", {}),
                 )
             elif study_type == "transient_stability":
                 slack_id, pv_ids = self._operating_point(bus_set, slack_bus_id, pv_bus_ids)
@@ -494,7 +500,7 @@ class StudyCaseController:
                 configuration = TransientStabilityStudyConfiguration(
                     start_time=0.0, end_time=end_time, dt=dt,
                     power_flow_configuration=initial_pf,
-                    metadata={"events": tuple(events)},
+                    metadata={**dict(getattr(existing_typed, "metadata", {}) or {}), "events": tuple(events)},
                     event_scenario=getattr(existing_typed, "event_scenario", None) or TransientStabilityStudyConfiguration().event_scenario,
                     thermal_environment=getattr(existing_typed, "thermal_environment", None),
                 )
