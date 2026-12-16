@@ -7672,7 +7672,8 @@ class Application:
             return False
         core_delete_types = {
             "model.delete_bus", "model.delete_transformer",
-            "model.delete_breaker", "connectivity.remove_simple_wire",
+            "model.delete_breaker", "model.delete_line", "model.delete_cable",
+            "connectivity.remove_simple_wire",
         }
         return any(
             getattr(child, "command_type", None) in core_delete_types
@@ -8011,18 +8012,26 @@ class Application:
                         "model.delete_bus": "bus_id",
                         "model.delete_transformer": "transformer_id",
                         "model.delete_breaker": "breaker_id",
+                        "model.delete_line": "line_id",
+                        "model.delete_cable": "cable_id",
                     }[child.command_type], "")),
                     "element_type": child.command_type.removeprefix("model.delete_"),
                 }
                 for child in children
                 if child.command_type in {
-                    "model.delete_bus", "model.delete_transformer", "model.delete_breaker"
+                    "model.delete_bus", "model.delete_transformer", "model.delete_breaker",
+                    "model.delete_line", "model.delete_cable",
                 }
             )
             removed_wire_ids = tuple(
                 str(child.payload.get("connection_id", ""))
                 for child in children
                 if child.command_type == "connectivity.remove_simple_wire"
+            )
+            deleted_branch_ids = tuple(
+                str(child.payload.get("line_id" if child.command_type == "model.delete_line" else "cable_id", ""))
+                for child in children
+                if child.command_type in {"model.delete_line", "model.delete_cable"}
             )
             payload = {
                 **metadata,
@@ -8031,6 +8040,7 @@ class Application:
                 "child_command_ids": tuple(str(child.command_id) for child in children),
                 "deleted_equipment": deleted_equipment,
                 "removed_simple_wire_ids": removed_wire_ids,
+                "deleted_branch_ids": deleted_branch_ids,
                 "presentation_operation": "selection_delete_batch",
                 "atomic": True,
             }
