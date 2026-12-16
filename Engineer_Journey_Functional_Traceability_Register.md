@@ -1338,6 +1338,8 @@ Verification correction — STUDY-PF-RESULT-06: the prepared inventory now inclu
 | SLD-23 | Read equipment parameters in meaningful engineering groups | Application EngineeringParameterState.coupling_group → PropertiesPanelWidget | Code present — unverified; parameters are grouped by declared coupling group, with ungrouped values under General. | Inspect representative busbar, transformer, breaker, CT/PT, line/cable, motor, generator and load projections; verify no parameter is omitted and edits still use Application commands. |
 | SLD-24 | Keep Explorer highlight synchronized with canonical SLD selection | SelectionManager.selection_changed → ElementListPanelWidget | Code present — unverified; external canvas/Inspector/diagnostic selections refresh the matching row, and stale filtered/project rows clear their highlight. | Verify canvas-to-Explorer and Explorer-to-canvas selection, project switching, filtered selections, and signal rebinding without recursive updates. |
 
+| SLD-25 | Switch open SLD documents with pointer and keyboard navigation | QTabBar.currentChanged → injected ProjectWorkspaceApplicationAdapter activation callback → canonical DocumentManager | Code present — unverified; current selection changes route through one lifecycle callback; refresh blocks signals and stale tab identities are ignored. | Verify pointer and arrow-key switching, no duplicate activation, tab reorder, close/reopen, SAVE/DISCARD/CANCEL and active-document rollback in the running application. |
+
 Verification boundary: source/fetch-back only. No tests, imports, CI, application startup, Qt runtime or interactive GUI acceptance checks were run.
 
 
