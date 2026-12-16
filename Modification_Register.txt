@@ -20717,3 +20717,34 @@ were run, per current instruction.
 [2026-12-16] Study Results export cardinality guard — `ui/workspace/engineering_workspace_tabs.py`: the Study Results page's “Export Selected Result” control is enabled only for exactly one selected live execution, and its request path rejects zero or multiple identities. Transient Runs and Execution Archive retain their one-record export / two-record comparison behaviour. This prevents a multi-selected live Results list from accidentally dispatching a comparison through a single-result action. Static GitHub fetch-back only; no tests, runtime, GUI or CI checks were run, per instruction.
 
 [2026-12-16] Archived Study export provenance parity — `main.py` and `core/application/study_result_export.py`: archived CSV export now performs a fresh Application `read_archived_study_result(record_id)` lookup in the active project scope and confirms the returned `record_id` matches the requested UUID before serialization. It no longer exports the potentially stale archive object cached in the Reports list. JSON continues to use the Application's exact-UUID export path. The shared export document now includes archive `integrity_status` and `integrity_message` in provenance, so JSON and CSV retain the record's integrity outcome alongside `record_id`, `saved_at`, `study_id`, `project_id`, `activation_generation`, and original `source_revision` (the captured project revision). Static GitHub fetch-back only; no tests, runtime, GUI or CI checks were run, per instruction.
+
+
+======================================================================
+GridForge V2 — Preserve Protection dependency diagnostics in Study Results
+Date: 2026-12-16
+Base: SubhenduMishra29/GridForge PR #1696 head 3a1a46a2f16f64b4a3e8f805c896c7b7d3cced82
+Branch: fix/protection-study-dependency-diagnostics-r2
+
+- ProtectionStudyResult retains global dependency-registry capture diagnostics
+  and each element descriptor's completeness diagnostics.
+- The immutable result diagnostics property includes those reasons, allowing
+  the existing live Study Results projection to display them with dependency
+  status and fingerprints.
+- The archived Protection result projection reads the persisted
+  dependency_diagnostics field when computed dataclass properties are not
+  available in the generic archive representation.
+- The field is appended after existing defaulted result fields to preserve the
+  prior positional constructor argument order. Existing archive records remain
+  readable because the new field has an empty default.
+- No change to dependency fingerprinting, numerical evaluation, non-operating
+  scope, relay decisions, or trip/dispatch behavior.
+
+Changed files:
+- core/application/protection_study.py
+- ui/projection/study_projection.py
+- Modification_Register.txt
+
+Verification boundary: source edits and GitHub fetch-back/static inspection
+only. No tests, imports, CI/workflows, application startup, runtime or GUI
+checks were run.
+======================================================================
