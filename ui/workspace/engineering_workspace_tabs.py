@@ -1010,6 +1010,14 @@ class ReportsWorkspaceView(QWidget):
         for label, record in (("LEFT", getattr(result, "left", None)), ("RIGHT", getattr(result, "right", None))):
             if record is None:
                 continue
+            integrity_status = str(getattr(record, "integrity_status", "not-applicable"))
+            integrity_message = str(getattr(record, "integrity_message", "") or "—")
+            self._archive_details.addItem(
+                f"{label} — Archive integrity: {integrity_status.upper()}"
+            )
+            self._archive_details.addItem(
+                f"{label} — Integrity detail: {integrity_message}"
+            )
             for line in (
                 f"{label} — Study Case: {getattr(record, 'study_id', 'unknown')}",
                 f"{label} — Project: {getattr(record, 'project_id', 'unknown')}",
