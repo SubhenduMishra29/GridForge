@@ -2121,17 +2121,33 @@ def _build_application_impl(
     def export_selected_study_result(result: object, destination: str) -> object:
         """Use typed Application JSON for live/archive records and the shared CSV exporter."""
         is_archived = getattr(result, "record_id", None) is not None
-        if str(destination).lower().endswith(".json"):
-            if is_archived:
-                record_id = getattr(result, "record_id", None)
-                if record_id is None:
-                    raise ValueError("The selected archived Study Result has no archive record identity.")
+        if is_archived:
+            record_id = getattr(result, "record_id", None)
+            if record_id is None:
+                raise ValueError("The selected archived Study Result has no archive record identity.")
+            if str(destination).lower().endswith(".json"):
                 payload = gridforge_application.export_archived_study_result(record_id)
-            else:
-                study_id = getattr(result, "study_id", None)
-                if study_id is None:
-                    raise ValueError("The selected live Study Result has no Study Case identity.")
-                payload = study_case_controller.export_study_result(study_id)
+                if not isinstance(payload, str) or not payload:
+                    raise RuntimeError("Application returned an empty archived Study Result export.")
+                # ControlSurfaceHost provides a same-directory temporary destination
+                # and atomically replaces the requested file only after this returns.
+                with open(destination, "w", encoding="utf-8") as stream:
+                    stream.write(payload)
+                    stream.write(chr(10))
+                return destination
+
+            # CSV must use the same fresh, project-scoped archive lookup as JSON;
+            # never serialize a potentially stale Reports list projection.
+            archived_result = gridforge_application.read_archived_study_result(record_id)
+            if getattr(archived_result, "record_id", None) != record_id:
+                raise RuntimeError("Application resolved a different archived execution identity.")
+            return study_result_export_service.export_to_path(archived_result, destination)
+
+        if str(destination).lower().endswith(".json"):
+            study_id = getattr(result, "study_id", None)
+            if study_id is None:
+                raise ValueError("The selected live Study Result has no Study Case identity.")
+            payload = study_case_controller.export_study_result(study_id)
             if not isinstance(payload, str) or not payload:
                 raise RuntimeError("Application returned an empty typed Study Result export.")
             # ControlSurfaceHost provides a same-directory temporary destination
