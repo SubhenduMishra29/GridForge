@@ -30,7 +30,7 @@ class SLDDocumentTabs(QWidget):
         self._tabs.setMovable(True)
         self._tabs.setTabsClosable(True)
         self._tabs.setDocumentMode(True)
-        self._tabs.tabBarClicked.connect(self._on_tab_clicked)
+        self._tabs.currentChanged.connect(self._on_current_tab_changed)
         self._tabs.tabCloseRequested.connect(self._on_tab_close_requested)
         self._tabs.tabMoved.connect(self._on_tab_moved)
 
@@ -109,15 +109,32 @@ class SLDDocumentTabs(QWidget):
             self._reordering = previous_reordering
 
     def _document_id_at(self, index: int) -> str | None:
+        if isinstance(index, bool) or not isinstance(index, int):
+            return None
+        if index < 0 or index >= self._tabs.count():
+            return None
         data = self._tabs.tabData(index)
-        return str(data) if data is not None else None
+        if not isinstance(data, str) or not data.strip():
+            return None
+        return data.strip()
 
-    def _on_tab_clicked(self, index: int) -> None:
+    def _on_current_tab_changed(self, index: int) -> None:
+        """Route mouse and keyboard tab changes through the same lifecycle callback."""
         if self._reordering:
             return
+        manager = self._document_manager
+        callback = self._activate_callback
         document_id = self._document_id_at(index)
-        if document_id is not None and self._activate_callback is not None:
-            self._activate_callback(document_id)
+        if manager is None or callback is None or document_id is None:
+            return
+        # Ignore stale tab payloads and already-active selections. Refresh and
+        # reorder paths preserve manager authority and must not reactivate it.
+        documents = tuple(manager.documents())
+        if not any(str(document.document_id) == document_id for document in documents):
+            return
+        if document_id == getattr(manager, "active_document_id", None):
+            return
+        callback(document_id)
 
     def _on_new_clicked(self) -> None:
         if self._new_callback is not None:
