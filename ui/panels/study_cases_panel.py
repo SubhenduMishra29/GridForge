@@ -536,6 +536,7 @@ class StudyCasesPanelWidget(QWidget):
             combo.addItems(normalized)
             if previous in normalized:
                 combo.setCurrentText(previous)
+        self._refresh_phase_domain_node_catalog()
 
     def set_cases(self, cases: Iterable[object]) -> None:
         previous_id = self.selected_case_id()
