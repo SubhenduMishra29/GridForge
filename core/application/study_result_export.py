@@ -58,6 +58,7 @@ class StudyResultExportService:
             "record_id", "saved_at", "study_id", "project_id",
             "activation_generation", "source_revision", "study_type", "status",
             "message", "draft_document_id", "draft_snapshot_id", "draft_revision",
+            "integrity_status", "integrity_message",
         )
         provenance = {name: cls._value(getattr(result, name)) for name in names if hasattr(result, name)}
         if not archived and hasattr(result, "current"):
