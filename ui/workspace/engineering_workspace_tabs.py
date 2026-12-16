@@ -1700,6 +1700,8 @@ class ReportsWorkspaceView(QWidget):
                 f"{label} — Record / saved: {getattr(record, 'record_id', 'live')} / {getattr(record, 'saved_at', '—')}",
                 f"{label} — Type / status: {getattr(record, 'study_type', 'unknown')} / {getattr(record, 'status', 'unknown')}",
                 f"{label} — Activation / source revision: {getattr(record, 'activation_generation', 'unknown')} / {getattr(record, 'source_revision', 'unknown')}",
+                f"{label} — Record integrity: {getattr(record, 'integrity_status', 'not_applicable').upper()}",
+                f"{label} — Integrity detail: {getattr(record, 'integrity_message', '') or '—'}",
                 f"{label} — SLD draft document/snapshot/revision: {getattr(record, 'draft_document_id', None) or 'not recorded'} / {getattr(record, 'draft_snapshot_id', None) or 'not recorded'} / {getattr(record, 'draft_revision', None) if getattr(record, 'draft_revision', None) is not None else 'not recorded'}",
             ):
                 self._comparison_details.addItem(line)
