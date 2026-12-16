@@ -21156,3 +21156,27 @@ Correction — typed JSON stream newline handling:
   default newline translation and an explicit line-feed character. This
   avoids passing an escaped backslash sequence as the file newline mode.
 - Source correction only; no imports, tests, startup or runtime checks run.
+
+
+======================================================================
+GridForge V2 — Archived Protection evidence and explicit absence visibility
+Date: 2026-12-16
+Branch: contribute/1696-archived-protection-evidence-visibility-20261216
+
+Correction:
+- Protection result projection reads both live dataclass attributes and detached
+  archive mappings produced by the study-result archive decoder.
+- Archived Protection reports retain scenario identity, dependencies,
+  measurement samples, relay decisions, coordination evidence and diagnostics
+  instead of displaying missing fields as unknown.
+- Reports explicitly label scenarios with no calculated measurement samples
+  and scenarios with no relay decisions. These are evidence-absence indicators
+  only; they do not infer a cause, invalidate a scenario, or manufacture
+  diagnostics.
+- Calculated scenario samples remain identified as immutable calculated
+  evidence, not live telemetry. Application validation remains authoritative.
+
+Verification boundary:
+- Source changes and GitHub fetch-back only. No tests, imports, CI/workflows,
+  application startup, Qt runtime or GUI acceptance were run.
+======================================================================
