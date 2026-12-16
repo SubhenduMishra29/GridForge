@@ -5072,56 +5072,7 @@ class Application:
             topology_revision = None
             if self._revision_service.is_topology_command(command) and network is not None:
                 topology_revision = int(network.state.topology_revision)
-            if command.command_type == "connectivity.replace_committed_simple_wire":
-            branch_id = str(result.metadata.get("branch_id") or command.payload.get("branch_id") or "")
-            branch_kind = str(result.metadata.get("branch_kind") or command.payload.get("branch_kind") or "").lower()
-            if not branch_id or branch_kind not in {"line", "cable"}:
-                raise RuntimeError("Committed branch replacement semantic event lacks canonical branch identity/type.")
-            effective_action = "remove" if operation == "undo" else "create"
-            event_metadata = {
-                **metadata,
-                "element_id": branch_id,
-                "element_type": branch_kind,
-                "replaced_connection_id": str(result.metadata.get("replaced_connection_id") or command.payload.get("connection_id") or ""),
-                "presentation_operation": "committed_branch_replacement",
-                "atomic": True,
-            }
-            if effective_action == "remove":
-                self._event_bus.publish(ElementRemoved(
-                    element_id=branch_id,
-                    element_type=branch_kind,
-                    correlation_id=command.correlation_id,
-                    causation_id=command.causation_id,
-                    metadata=event_metadata,
-                ))
-            else:
-                self._event_bus.publish(ElementCreated(
-                    element_id=branch_id,
-                    element_type=branch_kind,
-                    correlation_id=command.correlation_id,
-                    causation_id=command.causation_id,
-                    metadata=event_metadata,
-                ))
-            self._event_bus.publish(TopologyChanged(
-                operation=operation,
-                metadata=event_metadata,
-                correlation_id=command.correlation_id,
-                causation_id=command.causation_id,
-            ))
-            self._event_bus.publish(NetworkChanged(
-                operation=operation,
-                metadata=event_metadata,
-                correlation_id=command.correlation_id,
-                causation_id=command.causation_id,
-            ))
-            self._event_bus.publish(SLDPresentationChanged(
-                operation=operation,
-                metadata=event_metadata,
-                correlation_id=command.correlation_id,
-                causation_id=command.causation_id,
-            ))
-            return
-        if command.command_type == "network.commit_draft":
+            if command.command_type == "network.commit_draft":
                 self._revision_service.record_draft_commit(
                     command,
                     tuple(result.metadata.get("created_elements", ())),
@@ -7832,6 +7783,51 @@ class Application:
             self._event_bus.publish(DraftChanged(
                 operation=operation,
                 metadata=metadata,
+                correlation_id=command.correlation_id,
+                causation_id=command.causation_id,
+            ))
+            return
+        if command.command_type == "connectivity.replace_committed_simple_wire":
+            branch_id = str(result.metadata.get("branch_id") or command.payload.get("branch_id") or "").strip()
+            branch_kind = str(result.metadata.get("branch_kind") or command.payload.get("branch_kind") or "").lower()
+            if not branch_id or branch_kind not in {"line", "cable"}:
+                raise RuntimeError("Committed branch replacement semantic event lacks canonical branch identity/type.")
+            event_metadata = {
+                **metadata,
+                "element_id": branch_id,
+                "element_type": branch_kind,
+                "replaced_connection_id": str(
+                    result.metadata.get("replaced_connection_id")
+                    or command.payload.get("connection_id")
+                    or ""
+                ),
+                "presentation_operation": "committed_branch_replacement",
+                "atomic": True,
+            }
+            effective_action = "remove" if operation == "undo" else "create"
+            event_type = ElementRemoved if effective_action == "remove" else ElementCreated
+            self._event_bus.publish(event_type(
+                element_id=branch_id,
+                element_type=branch_kind,
+                correlation_id=command.correlation_id,
+                causation_id=command.causation_id,
+                metadata=event_metadata,
+            ))
+            self._event_bus.publish(TopologyChanged(
+                operation=operation,
+                metadata=event_metadata,
+                correlation_id=command.correlation_id,
+                causation_id=command.causation_id,
+            ))
+            self._event_bus.publish(NetworkChanged(
+                operation=operation,
+                metadata=event_metadata,
+                correlation_id=command.correlation_id,
+                causation_id=command.causation_id,
+            ))
+            self._event_bus.publish(SLDPresentationChanged(
+                operation=operation,
+                metadata=event_metadata,
                 correlation_id=command.correlation_id,
                 causation_id=command.causation_id,
             ))
