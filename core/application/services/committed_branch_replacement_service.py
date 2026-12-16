@@ -14,6 +14,7 @@ from core.application.endpoint_resolver import resolve_endpoint, resolve_termina
 from core.application.errors import ResourceError, ValidationError
 from core.application.results import ApplicationResult
 from core.application.transaction import Transaction
+from core.model.conductor import BranchConductorSystem
 from core.network import (
     EndpointCompatibility,
     EndpointCompatibilityError,
@@ -199,6 +200,12 @@ class CommittedSimpleWireBranchReplacementService:
             if field not in numeric_fields:
                 continue
             if field == "conductor_system":
+                if value is not None and not isinstance(value, BranchConductorSystem):
+                    raise ValidationError(
+                        code="INVALID_BRANCH_CONDUCTOR_SYSTEM",
+                        message="conductor_system must be an explicit canonical BranchConductorSystem value or None.",
+                        details={"branch_kind": branch_kind, "field": field, "value_type": type(value).__name__},
+                    )
                 continue
             if field == "in_service":
                 if not isinstance(value, bool):
