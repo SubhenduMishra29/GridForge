@@ -20646,3 +20646,31 @@ Verification boundary: source fetch-back and static inspection only. No tests,
 imports, CI/workflows, application startup, runtime or GUI checks were run, per
 current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Fail-closed archived execution comparison integrity gate
+Date: 2026-12-16
+Base: SubhenduMishra29/GridForge PR #1696 head 543ff16e98858b95592ba74ab32bfc8c667f08a8
+Target: #1696 Studies and Results / Reports Workbench
+
+- StudyReadService.compare_study_results now requires every archived operand
+  to carry integrity_status="verified" before any numerical or transient
+  comparison is calculated.
+- Invalid, unverified, or otherwise non-verified archived executions remain
+  available for read-only inspection and provenance-preserving export, but
+  cannot produce comparison deltas that could be mistaken for trusted
+  engineering evidence.
+- Live result revision/currentness fencing and the existing comparison
+  compatibility rules remain unchanged.
+- The rejection identifies the left/right operand, integrity status and
+  available verification diagnostic.
+
+Changed files:
+- core/application/read_service.py
+- Modification_Register.txt
+
+Verification boundary: source update and GitHub fetch-back/static inspection
+only. No tests, imports, CI/workflows, application startup, runtime or GUI
+checks were run.
+======================================================================
