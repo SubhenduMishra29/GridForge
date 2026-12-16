@@ -20441,3 +20441,31 @@ Verification boundary: source updates and GitHub fetch-back only. No tests,
 imports, CI/workflows, application startup, runtime or GUI acceptance were
 run, per current instruction.
 ======================================================================
+
+
+
+======================================================================
+GridForge V2 — Application validation diagnostics navigate to SLD equipment
+Date: 2026-12-16
+Target: #1696 SLD Engineering Workbench
+Branch: contribute/1696-sld-validation-diagnostic-navigation-20261216
+
+- MessagesPanelWidget now accepts row-indexed canonical validation targets
+  alongside the existing validation text projection. Target metadata remains
+  presentation-only and is attached to the actual validation list item.
+- ValidationProjection now carries each ValidationIssue.element_id into the
+  corresponding message row as an SLD node target, without reading Core or
+  resolving scene objects inside the projection.
+- Clicking a targeted validation row uses the existing SelectionManager and
+  composition-owned scene locator. The locator must resolve the identity in
+  the active SLD document before selection/focus; missing or stale targets
+  fail closed and produce visible feedback.
+- Project load/close and validation refresh replace the target map together
+  with the validation rows, preventing stale row-index associations.
+- Existing Application event messages and controller-originated targeted
+  diagnostics retain their current behavior.
+
+Verification boundary: source edits and GitHub fetch-back only. No tests,
+imports, CI/workflows, application startup, Qt runtime or GUI acceptance were
+run, per current instruction.
+======================================================================
