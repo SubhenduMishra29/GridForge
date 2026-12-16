@@ -881,6 +881,9 @@ class ReportsWorkspaceView(QWidget):
             f"Study type/status: {getattr(record, 'study_type', 'unknown')} / {getattr(record, 'status', 'unknown')}",
             f"Activation generation: {getattr(record, 'activation_generation', 'unknown')}",
             f"Source revision: {getattr(record, 'source_revision', 'unknown')}",
+            f"Archive integrity: {getattr(record, 'integrity_status', 'unverified').upper()}",
+            f"Integrity detail: {getattr(record, 'integrity_message', '') or '—'}",
+            f"Draft provenance: document={getattr(record, 'draft_document_id', None) or '—'}; snapshot={getattr(record, 'draft_snapshot_id', None) or '—'}; revision={getattr(record, 'draft_revision', None) or '—'}",
             f"Message: {getattr(record, 'message', '') or '—'}",
         ):
             self._archive_details.addItem(line)
