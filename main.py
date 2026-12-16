@@ -2141,6 +2141,49 @@ def _build_application_impl(
 
     canvas_composer.bind_selection_projection(composition=canvas_composition, properties_panel=properties_panel); selection_projection = canvas_composition.selection_projection
     if selection_projection is None: raise RuntimeError("CanvasComposer did not create the canonical SelectionProjectionCoordinator.")
+    def _resolve_sld_validation_scene_identity(identity: str, domain: str) -> str | None:
+        """Resolve a diagnostic SLD identity to the active scene item's identity.
+
+        SLD node IDs and connection IDs are not always the selectable
+        graphics-item IDs. Use only the active Application-authoritative SLD
+        document and its own model; never infer a generic Core/SLD mapping.
+        """
+        try:
+            service = gridforge_application.sld_service
+            document = service.document
+            if document is not gridforge_application.presentation:
+                return None
+            model = getattr(document, "model", None)
+            if model is None:
+                return None
+            if domain == "node":
+                node = model.get_node_optional(identity)
+                if node is None:
+                    return None
+                scene_identity = node.equipment_id or f"presentation:{node.node_id}"
+            elif domain == "connection":
+                connection = next(
+                    (
+                        candidate
+                        for candidate in model.connections
+                        if str(candidate.connection_id) == identity
+                    ),
+                    None,
+                )
+                if connection is None:
+                    return None
+                # Persistent SLD connection graphics are selectable by their
+                # canonical Core connection identity. An unbound presentation
+                # connection has no selectable scene identity.
+                scene_identity = connection.properties.get("core_connection_id")
+            else:
+                return None
+            if not isinstance(scene_identity, str) or not scene_identity.strip():
+                return None
+            return scene_identity.strip()
+        except (AttributeError, KeyError, RuntimeError, TypeError, ValueError):
+            return None
+
     def _focus_draft_diagnostic_target(identity: object, domain: str) -> bool:
         """Center the SLD viewport on the canonical presentation selected by a diagnostic."""
         del domain  # SelectionManager selection was already applied by PropertiesPanel.
@@ -2332,7 +2375,11 @@ def _build_application_impl(
         synchronize_canvas()
         canvas_composition.view.setFocus()
 
-    element_list_projection = ElementListProjection(application=gridforge_application, panel=element_list_panel); event_messages_projection = ApplicationEventMessagesProjection(panel=messages_panel); project_hierarchy_projection = ProjectHierarchyProjection(adapter=project_workspace_adapter, panel=project_panel, application=gridforge_application); validation_projection = ValidationProjection(application=gridforge_application, panel=messages_panel); study_projection = StudyProjection(
+    element_list_projection = ElementListProjection(application=gridforge_application, panel=element_list_panel); event_messages_projection = ApplicationEventMessagesProjection(panel=messages_panel); project_hierarchy_projection = ProjectHierarchyProjection(adapter=project_workspace_adapter, panel=project_panel, application=gridforge_application); validation_projection = ValidationProjection(
+        application=gridforge_application,
+        panel=messages_panel,
+        target_resolver=_resolve_sld_validation_scene_identity,
+    ); study_projection = StudyProjection(
         application=gridforge_application,
         panel=study_cases_panel,
         result_changed=_update_study_result_overlay,
