@@ -20638,3 +20638,26 @@ Verification boundary: source fetch-back/static inspection only. No tests,
 imports, CI/workflows, application startup, Qt runtime or GUI acceptance were
 run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Keyboard-accessible SLD document tab activation
+Date: 2026-12-16
+Target: current #1696 SLD/workbench foundation
+Branch: contribute/1696-sld-validation-diagnostic-navigation-20261216-r2
+
+- Replaced the click-only QTabBar activation signal with currentChanged so
+  pointer selection and keyboard tab navigation use the same injected
+  ProjectWorkspaceApplicationAdapter activation callback.
+- Preserved the canonical DocumentManager as document authority; no second
+  activation path or document ownership was introduced.
+- Refresh continues to block tab signals and retain the reordering guard.
+- Invalid indices, missing/stale tab payloads and already-active documents
+  fail closed without invoking a lifecycle transition.
+- Tab reordering remains owned by the existing DocumentManager.move path.
+- Changed ui/editors/sld/sld_document_tabs.py.
+
+Verification boundary: source fetch-back/static inspection only. No tests,
+imports, CI/workflows, application startup, Qt runtime or GUI acceptance were
+run.
+======================================================================
