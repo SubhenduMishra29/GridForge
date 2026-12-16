@@ -20990,3 +20990,25 @@ Verification boundary:
 - Source fetch-back only. No tests, imports, CI, runtime, Qt startup or GUI
   acceptance were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Explicit absence labels for Protection scenario evidence
+Date: 2026-12-16
+Branch: feature/workbench-control-study-reconciliation-1696-20261215
+
+Correction:
+- Protection Studies result details now distinguish zero recorded calculated
+  measurement samples from a nonzero sample collection.
+- They also distinguish zero recorded relay decisions from scenarios with
+  published decisions.
+- These labels describe evidence presence only; they do not infer why evidence
+  is absent, change scenario validity, or synthesize diagnostics.
+- This is the unique additive behavior from the archived-evidence projection
+  contribution in PR #1774, applied to the broader #1771 reconciliation branch
+  to avoid losing the behavior when Study and Protection work is integrated.
+
+Verification boundary:
+- Source edit and GitHub fetch-back only. No tests, imports, CI/workflows,
+  application startup, Qt runtime or GUI acceptance were run.
+======================================================================
