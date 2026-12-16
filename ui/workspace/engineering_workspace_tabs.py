@@ -12,7 +12,6 @@ topology, study, or SLD authority.
 
 from __future__ import annotations
 
-import inspect
 import math
 from typing import Any
 from uuid import UUID
@@ -593,24 +592,9 @@ class ReportsWorkspaceView(QWidget):
         # A stale selection on another Reports page must never be exported.
         if not execution_refs:
             return
-        try:
-            parameters = inspect.signature(handler).parameters.values()
-        except (TypeError, ValueError):
-            parameters = ()
-        accepts_selection = any(
-            parameter.kind in {
-                inspect.Parameter.POSITIONAL_ONLY,
-                inspect.Parameter.POSITIONAL_OR_KEYWORD,
-                inspect.Parameter.VAR_POSITIONAL,
-            }
-            for parameter in parameters
-        )
-        if accepts_selection:
-            handler(execution_refs)
-        else:
-            # Preserve legacy host callbacks; they are invoked only after the
-            # active page has supplied a non-empty, current selection.
-            handler()
+        # The host callback contract is identity-bearing: it must resolve
+        # precisely these live/archive records through the Application layer.
+        handler(execution_refs)
 
     def selected_result(self) -> Any | None:
         """Return the selected immutable live StudyResultReadModel."""
@@ -1882,6 +1866,15 @@ class EngineeringWorkspaceTabs(QWidget):
         self._tab_by_id: dict[str, int] = {}
         for surface_id, widget in self._surfaces.items():
             self._tab_by_id[surface_id] = self._tabs.addTab(widget, self._title_for(surface_id))
+
+    def set_study_export_handler(self, handler: Any | None) -> None:
+        """Bind the Application-owned export workflow to the Reports surface.
+
+        The callback receives the active Reports page's immutable execution
+        identity tuple; serialization and destination selection remain outside
+        the presentation layer.
+        """
+        self._reports.set_export_handler(handler)
 
     @staticmethod
     def _title_for(surface_id: str) -> str:
