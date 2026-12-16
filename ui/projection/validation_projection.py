@@ -11,10 +11,9 @@ from core.application.events import ProjectClosed, ProjectLoaded, ValidationChan
 
 
 # These diagnostics publish SLD node identities in ValidationIssue.element_id.
-# Equipment identities are deliberately excluded: no generic equipment->node
-# conversion exists in the validation projection contract.
+# Duplicate node identities are excluded as ambiguous; equipment identities
+# are deliberately excluded because no generic equipment->node conversion exists.
 _SLD_NODE_IDENTITY_CODES = frozenset({
-    "SLD_NODE_ID_DUPLICATE",
     "SLD_NODE_PROPERTIES_INVALID",
     "SLD_NODE_ORPHANED",
     "SLD_NODE_LIFECYCLE_INVALID",
