@@ -1524,6 +1524,15 @@ def create_application(
             )
         return configuration
 
+    def configured_power_flow_options(configuration: PowerFlowStudyConfiguration):
+        """Translate the Study Case convergence contract into solver options."""
+        from core.solver.power_flow.solver_options import SolverOptions
+
+        return SolverOptions(
+            tolerance=configuration.tolerance,
+            max_iterations=configuration.max_iterations,
+        )
+
     def run_power_flow(request: StudyRequest, execution_context, token: StudyCancellationToken) -> Any:
         if token.cancelled:
             return None
@@ -1531,7 +1540,9 @@ def create_application(
         prepared = StudyPreparationService(execution_context).prepare_power_flow(configuration)
         if token.cancelled:
             return None
-        analysis = PowerFlowAnalysis.from_prepared(prepared)
+        analysis = PowerFlowAnalysis.from_prepared(
+            prepared, configured_power_flow_options(configuration)
+        )
         numerical_result = analysis.solve()
         if token.cancelled:
             return None
@@ -1690,7 +1701,10 @@ def create_application(
             prepared_power_flow = preparation.prepare_power_flow(initial_power_flow_configuration)
             if token.cancelled:
                 return None
-            initial_power_flow_analysis = PowerFlowAnalysis.from_prepared(prepared_power_flow)
+            initial_power_flow_analysis = PowerFlowAnalysis.from_prepared(
+                prepared_power_flow,
+                configured_power_flow_options(initial_power_flow_configuration),
+            )
             power_flow_result = initial_power_flow_analysis.solve()
             if not bool(getattr(power_flow_result, "success", False)):
                 raise ValueError(
