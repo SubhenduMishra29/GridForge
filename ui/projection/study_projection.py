@@ -1051,8 +1051,8 @@ class StudyProjection:
                 ("No archived execution is selected.",),
             )
             self._notify_result_changed(None)
-        return True
             return False
+
         reader = getattr(self._application, "read_archived_study_result", None)
         if not callable(reader):
             self._set_result_details("Archived Study Result", ("Archive read service is unavailable.",))
@@ -1065,6 +1065,7 @@ class StudyProjection:
             self._set_result_details("Archived Study Result", ("The selected archive record could not be loaded.",))
             self._notify_result_changed(None)
             return False
+
         export_setter = getattr(self._panel, "set_export_result", None)
         if callable(export_setter):
             export_setter(record)
@@ -1082,16 +1083,12 @@ class StudyProjection:
                     presentation = None
                 if presentation is not None:
                     setter(presentation)
-                else:
-                    self._set_result_details(
-                        "Archived Transient Stability Result",
-                        ("The complete transient presentation read model is unavailable; raw samples were not sent through the bounded text formatter.",),
-                    )
-            else:
-                self._set_result_details(
-                    "Archived Transient Stability Result",
-                    ("The dedicated transient presentation view is unavailable; raw samples were not sent through the bounded text formatter.",),
-                )
+                    self._notify_result_changed(None)
+                    return True
+            self._set_result_details(
+                "Archived Transient Stability Result",
+                ("The complete transient presentation read model is unavailable; raw samples were not sent through the bounded text formatter.",),
+            )
             self._notify_result_changed(None)
             return False
 
@@ -1110,7 +1107,7 @@ class StudyProjection:
                     ),
                 )
             self._notify_result_changed(None)
-            return False
+            return True
 
         lines = (
             f"Archive record: {record.record_id}",
@@ -1138,6 +1135,7 @@ class StudyProjection:
         # Historical archive values are inspectable, but are never sent to SLD
         # overlays or treated as current solver output.
         self._notify_result_changed(None)
+        return True
 
     def select_result(self, study_id: UUID | None) -> None:
         """Display the result associated with the selected Study Case identity."""
