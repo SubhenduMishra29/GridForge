@@ -1880,7 +1880,9 @@ class StudyCasesPanelWidget(QWidget):
         self._sequence_requirements.setText(f"{detail}. {explanation}")
         self._sequence_requirements.setToolTip(
             "Sequence impedances are prepared from canonical in-service Core equipment "
-            "and transformer grounding/winding configuration."
+            "and transformer grounding/winding configuration. Optional phase-domain fault legs "
+            "use explicit nodes from the active project's physical-conductor graph; when no "
+            "phase-domain legs are entered, the sequence-network study path is used."
         )
 
     def _create_study_case(self) -> None:
