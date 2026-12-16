@@ -20516,3 +20516,41 @@ Verification boundary: source fetch-back and static inspection only. No tests,
 imports, CI/workflows, application startup, runtime or GUI acceptance checks
 were run. Draft PRs remain unmerged pending owner acceptance.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Application validation navigation and Explorer synchronization
+Date: 2026-12-16
+Target: #1696 SLD Engineering Workbench
+Source: Madhuri contribution PR #1775, selectively reconciled onto post-#1777 head
+
+- ValidationProjection now attaches row-indexed targets only for explicitly
+  supported SLD validation codes and matching SLD_NODE / SLD_CONNECTION
+  identity namespaces. Core equipment IDs embedded in SLD_NODE diagnostics,
+  unknown codes and missing/ambiguous IDs remain visible but non-clickable.
+- Typed targets use the renderer's canonical phase-domain identities
+  (phase-domain:node:{node_id} and phase-domain:connection:{connection_id}).
+  This matches the SLD phase-domain overlay object IDs and the existing
+  SelectionProjectionCoordinator routing contract; raw node/connection IDs
+  are not incorrectly treated as Core equipment selection IDs.
+- MessagesPanelWidget stores target metadata with the corresponding row,
+  replaces it atomically with validation refreshes and resolves against the
+  active scene before changing canonical selection. Stale targets fail closed.
+- ElementListPanelWidget now filters its Application-projected rows and follows
+  SelectionManager.selection_changed without introducing a second authority.
+  Filtered-out selections remain canonical and reappear when the filter clears.
+- Properties Inspector groups projected parameters by their declared
+  coupling_group; grouping is presentation-only and retains every parameter.
+
+Changed files:
+- ui/projection/validation_projection.py
+- ui/panels/messages_panel.py
+- ui/panels/element_list_panel.py
+- ui/panels/default_panels.py
+- Modification_Register.txt
+- Engineer_Journey_Functional_Traceability_Register.md
+
+Verification boundary: source fetch-back and static inspection only. No tests,
+imports, CI/workflows, application startup, Qt runtime or GUI acceptance checks
+were run, per current instruction.
+======================================================================
