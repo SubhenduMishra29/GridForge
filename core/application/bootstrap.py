@@ -1564,11 +1564,7 @@ def create_application(
             elements=request_configuration.get("elements"),
             contingency_type=request_configuration.get("contingency_type", "N-1"),
             element_types=request_configuration.get("element_types"),
-            power_flow_options=(
-                request_configuration.get("power_flow_options")
-                if request_configuration.get("power_flow_options") is not None
-                else configured_power_flow_options(configuration)
-            ),
+            power_flow_options=request_configuration.get("power_flow_options"),
             voltage_min=request_configuration.get("voltage_min", 0.95),
             voltage_max=request_configuration.get("voltage_max", 1.05),
             thermal_limit=request_configuration.get("thermal_limit", 100.0),
