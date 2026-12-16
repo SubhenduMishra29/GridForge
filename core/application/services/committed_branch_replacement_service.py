@@ -138,6 +138,7 @@ class CommittedSimpleWireBranchReplacementService:
                 ),
                 details={"branch_kind": branch_kind, "missing": missing, "unknown": unknown},
             )
+        self._validate_engineering_parameters(branch_kind, parameters)
 
         # Removing the wire first frees its canonical endpoints. Both the
         # removal and subsequent branch creation register inverses on the same
@@ -180,6 +181,40 @@ class CommittedSimpleWireBranchReplacementService:
                 "presentation_reconciliation": "pending",
             },
         )
+
+    @staticmethod
+    def _validate_engineering_parameters(branch_kind: str, parameters: Mapping[str, Any]) -> None:
+        """Reject absent, non-numeric or non-finite engineering inputs before Core mutation."""
+        import math
+
+        numeric_fields = (
+            _LINE_FIELDS if branch_kind == "line" else _CABLE_FIELDS
+        )
+        for field, value in parameters.items():
+            if field not in numeric_fields:
+                continue
+            if field == "conductor_system":
+                continue
+            if field == "conductor_count":
+                if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+                    raise ValidationError(
+                        code="INVALID_CABLE_CONDUCTOR_COUNT",
+                        message="Cable conductor_count must be a positive integer.",
+                        details={"field": field, "value": value},
+                    )
+                continue
+            if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+                raise ValidationError(
+                    code="INVALID_BRANCH_PARAMETER",
+                    message=f"Engineering parameter '{field}' must be a finite numeric value.",
+                    details={"branch_kind": branch_kind, "field": field, "value": repr(value)},
+                )
+        if branch_kind == "cable" and float(parameters["length_km"]) <= 0.0:
+            raise ValidationError(
+                code="INVALID_CABLE_LENGTH",
+                message="Cable replacement requires a positive explicit length_km.",
+                details={"length_km": parameters["length_km"]},
+            )
 
     @staticmethod
     def _resolve_branch_endpoint(reference: TopologyEndpointReference, context: Any, network: Any) -> Any:
