@@ -950,6 +950,8 @@ class Application:
         persister = getattr(archive, "save", None)
         if not callable(persister) or not callable(getattr(archive, "load_all", None)):
             raise TypeError("archive must expose callable save() and load_all() operations.")
+        if not callable(getattr(archive, "load_record", None)):
+            raise TypeError("archive must expose load_record() for exact execution retrieval.")
         self._study_service.set_result_persister(persister)
         self._study_read_service.configure_archive(archive)
         self._study_result_archive = archive
