@@ -1147,11 +1147,12 @@ class StudyProjection:
             return
         active_entry = self._active.get(str(study_id), {})
         if active_entry.get("status") in {"queued", "started"}:
+            queued = active_entry.get("status") == "queued"
             self._set_result_details(
-                "Study In Progress",
+                "Study Queued" if queued else "Study In Progress",
                 (
                     f"Study type: {active_entry.get('study_type', 'study')}",
-                    "A new execution is running; the previous numerical result is not current for this run.",
+                    "Waiting for an Application scheduler worker." if queued else "A new execution is running; the previous numerical result is not current for this run.",
                 ),
             )
             self._notify_result_changed(None)
