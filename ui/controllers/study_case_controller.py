@@ -49,6 +49,15 @@ class StudyCaseController:
             raise RuntimeError("Application Protection authoring read models are unavailable.")
         return tuple(read_functions()), tuple(read_bindings())
 
+    def read_study_case(self, study_id: UUID) -> object:
+        """Return the canonical Application-owned Study Case definition for Inspector editing."""
+        if not isinstance(study_id, UUID):
+            try:
+                study_id = UUID(str(study_id))
+            except (TypeError, ValueError) as exc:
+                raise ValueError("Selected Study Case identity is invalid.") from exc
+        return self._application.study_case(study_id)
+
     def update_study_case(self, study_id: UUID, *args: Any, **kwargs: Any) -> object | None:
         """Rebuild and validate the selected typed configuration before Application update."""
         if not isinstance(study_id, UUID):
