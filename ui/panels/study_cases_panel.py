@@ -335,14 +335,22 @@ class StudyCasesPanelWidget(QWidget):
         self._cancel.clicked.connect(self._cancel_active_study)
         self._list.currentRowChanged.connect(self._on_case_selected)
 
+        # The Study Cases panel remains the Explorer. Authoring and lifecycle
+        # commands are exposed as child surfaces and hosted by Study Inspector.
+        self._authoring_widget = QWidget(self)
+        authoring_layout = QVBoxLayout(self._authoring_widget)
+        authoring_layout.addWidget(QLabel("New Study Case", self._authoring_widget))
+        authoring_layout.addLayout(form)
+        authoring_layout.addWidget(self._create)
+
+        self._command_widget = QWidget(self)
+        command_layout = QVBoxLayout(self._command_widget)
+        command_layout.addWidget(self._run)
+        command_layout.addWidget(self._run_draft)
+        command_layout.addWidget(self._cancel)
+
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel("Create Study Case", self))
-        layout.addLayout(form)
-        layout.addWidget(self._create)
         layout.addWidget(self._list)
-        layout.addWidget(self._run)
-        layout.addWidget(self._run_draft)
-        layout.addWidget(self._cancel)
         layout.addWidget(self._result_heading)
         layout.addWidget(self._result_list)
         layout.addWidget(self._result_detail_filter)
@@ -373,6 +381,14 @@ class StudyCasesPanelWidget(QWidget):
         self._archive_list.itemSelectionChanged.connect(self._update_archive_comparison_enabled)
         self._archive_search.textChanged.connect(self._on_archive_search_changed)
         self.set_result_details("Select a completed study to inspect its results.", ())
+
+    def authoring_widget(self) -> QWidget:
+        """Return the New Case authoring surface for the Study Inspector."""
+        return self._authoring_widget
+
+    def command_widget(self) -> QWidget:
+        """Return the existing controller-bound study lifecycle commands."""
+        return self._command_widget
 
     def set_available_buses(self, bus_ids: Iterable[str]) -> None:
         """Refresh Bus choices from the Application network read model."""
