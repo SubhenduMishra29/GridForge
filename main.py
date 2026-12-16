@@ -2061,13 +2061,20 @@ def _build_application_impl(
         "protection",
         ("explorer", "sidebar", "diagnostics", "status"),
     )
-    study_inspector = StudyInspectorWidget(dashboard=motor_dynamics_dashboard, parent=window)
+    study_inspector = StudyInspectorWidget(
+        dashboard=motor_dynamics_dashboard,
+        authoring_widget=study_cases_panel.authoring_widget(),
+        command_widget=study_cases_panel.command_widget(),
+        parent=window,
+    )
     workspace_surface_host.set_region_widgets(
         "study",
         explorer=detached.get("study_cases"),
         inspector=study_inspector,
     )
-    # Study Cases remains the authoring/execution surface; the dashboard is its contextual inspector.
+    # Study Cases is the Explorer; authoring and lifecycle commands are hosted
+    # in the contextual Inspector while case identity and execution remain
+    # Application/controller-owned.
     workspace_surface_host.validate_required_region_widgets(
         "study",
         ("explorer", "sidebar"),
