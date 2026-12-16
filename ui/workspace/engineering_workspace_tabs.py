@@ -565,6 +565,27 @@ class ReportsWorkspaceView(QWidget):
                 )
 
 
+    def select_result_by_study_id(self, study_id: object | None) -> None:
+        """Synchronize the Study Cases Explorer identity with the live Reports list."""
+        target = None if study_id is None else str(study_id)
+        selected_row = next(
+            (
+                index for index in range(self._results_list.count())
+                if str(self._results_list.item(index).data(Qt.ItemDataRole.UserRole)) == target
+            ),
+            -1,
+        )
+        if self._results_list.currentRow() != selected_row:
+            self._results_list.clearSelection()
+            self._results_list.setCurrentRow(selected_row)
+
+    def selected_result(self) -> Any | None:
+        """Return the immutable live result currently selected in Reports."""
+        item = self._results_list.currentItem()
+        if item is None:
+            return None
+        return self._results_by_id.get(item.data(Qt.ItemDataRole.UserRole))
+
     def bind_transient_result_provider(self, provider: Any) -> None:
         """Bind the Study Cases projection's immutable transient result read model."""
         if not callable(provider):
