@@ -1,3 +1,30 @@
+GridForge V2 — Protection archived-evidence projection continuity
+Date: 2026-12-16
+Branch: feature/workbench-control-study-reconciliation-1696-20261215
+
+Correction:
+- The archive decoder intentionally restores non-solver dataclasses as detached
+  {$dataclass, fields} mappings. The Protection result formatter previously
+  used attribute-only access, so archived Protection result/scenario fields
+  were displayed as unknown or omitted even though the archive retained them.
+- Added one read-only field accessor supporting live dataclasses and detached
+  archive mappings.
+- Protection Reports details now include each scenario's immutable calculated
+  CT/PT/CVT measurement sample records, including binding/channel/instrument,
+  quantity, phase/sequence, value, unit, reference basis and provenance.
+- Scenario relay decisions remain rendered with their validated input evidence
+  metadata. Coordination reports and their diagnostics remain visible.
+- Explicitly label the samples as calculated scenario evidence; do not describe
+  them as live telemetry or causal reads by relay implementation.
+
+Verification:
+- Source update and fetch-back required; no tests, imports, CI, Qt runtime,
+  GUI acceptance or numerical execution performed.
+- Archive-to-Reports runtime acceptance remains pending.
+- No issue or PR closed.
+
+======================================================================
+
 GridForge V2 — Terminal mutation rollback registration
 
 - ElectricalConnectionService now registers the terminal endpoint inverse
