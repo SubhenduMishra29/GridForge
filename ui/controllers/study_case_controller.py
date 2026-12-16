@@ -345,10 +345,14 @@ class StudyCaseController:
                 if resistance < 0.0:
                     raise ValueError("Fault resistance cannot be negative.")
                 # Reactance is signed; negative values represent capacitive fault impedance.
-                phase_domain_nodes = {str(getattr(node, "node_id", "")) for node in self.read_phase_domain_conductor_nodes()}
+                phase_domain_rows = tuple(phase_domain_fault_rows)
+                phase_domain_nodes = (
+                    {str(getattr(node, "node_id", "")) for node in self.read_phase_domain_conductor_nodes()}
+                    if phase_domain_rows else set()
+                )
                 phase_domain_faults: list[PhaseDomainFaultConnection] = []
                 seen_fault_connection_ids: set[str] = set()
-                for row in tuple(phase_domain_fault_rows):
+                for row in phase_domain_rows:
                     if not isinstance(row, (tuple, list)) or len(row) != 5:
                         raise TypeError("Each phase-domain fault leg must contain connection ID, from node, to node, resistance and reactance.")
                     connection_id, from_node_id, to_node_id, resistance_text, reactance_text = row
