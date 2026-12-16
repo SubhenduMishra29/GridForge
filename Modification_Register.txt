@@ -20661,3 +20661,29 @@ Verification boundary: source fetch-back/static inspection only. No tests,
 imports, CI/workflows, application startup, Qt runtime or GUI acceptance were
 run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Persist active SLD document identity and collection dirty state
+Date: 2026-12-16
+Target: current #1696 SLD/workbench foundation
+Branch: contribute/1696-sld-validation-diagnostic-navigation-20261216-r2
+
+- Activating a different registered SLD document now marks the persisted
+  presentation collection dirty because active_document_id is part of the
+  project package contract. Re-selecting the already active document does
+  not create a dirty transition.
+- ProjectWorkspaceApplicationAdapter.save_project/save_project_as now
+  compare the ordered document IDs and active document ID before and after
+  persistence. Collection-level dirty state is cleared only when the
+  collection identity is unchanged during the save.
+- SAVE during project transitions now uses these adapter wrappers.
+- Main-window Save and Save As actions now use the same adapter wrappers,
+  preventing collection-level dirty state from remaining uncleared after a
+  successful save.
+- Changed ui/workspace/project_workspace_adapter.py and main.py.
+
+Verification boundary: source fetch-back/static inspection only. No tests,
+imports, CI/workflows, application startup, Qt runtime or GUI acceptance were
+run.
+======================================================================
