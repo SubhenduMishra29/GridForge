@@ -511,6 +511,14 @@ class ReportsWorkspaceView(QWidget):
             item = self._archive_list.item(index)
             if item.data(Qt.ItemDataRole.UserRole) in selected_archive_ids:
                 item.setSelected(True)
+        if (
+            not selected_archive_ids
+            and not self._archive_selection_explicitly_cleared
+            and restored_archive >= 0
+        ):
+            # setCurrentRow() changes the current index but does not select an
+            # item in ExtendedSelection mode; make the initial default explicit.
+            self._archive_list.item(restored_archive).setSelected(True)
         self._refreshing_archive_selection = False
         self._apply_archive_filters()
         self._show_selected_archive()
