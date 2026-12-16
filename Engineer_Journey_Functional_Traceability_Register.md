@@ -1328,3 +1328,8 @@ Verification correction — STUDY-PF-RESULT-06: the prepared inventory now inclu
   presentation updates avoid recursive writes.
 - Code present — unverified. Source/fetch-back only; interactive GUI
   acceptance remains outstanding.
+
+
+| SLD-19 | Find equipment in the Explorer by identity, name, type or status | Application-projected Element List rows → ElementListPanelWidget presentation filter | Code present — unverified; token-based case-insensitive filtering, clear-to-restore and explicit empty/no-match states are implemented. Filtering does not mutate canonical selection. | Verify filtering against a representative mixed equipment inventory; confirm clear restores all rows and canvas/diagnostic selection remains canonical when the selected row is filtered out and restored. |
+
+Verification boundary: source/fetch-back only. No tests, imports, CI, application startup, Qt runtime or interactive GUI acceptance checks were run.
