@@ -1300,3 +1300,17 @@ Verification boundary: source/fetch-back only. No tests, imports, CI, applicatio
 
 
 Verification correction — STUDY-PF-RESULT-06: the prepared inventory now includes out-of-service equipment before the calculators run. YBusBuilder filters those records from admittance assembly by their service flag; the result calculators can therefore retain their identity without affecting the solved network. Source/fetch-back only; runtime acceptance remains unverified.
+
+
+
+## SLD-17 — Application validation diagnostic navigation — 2026-12-16
+
+- Implemented row-level navigation for Application ValidationIssue records
+  that include a canonical equipment element_id.
+- The projection carries the identity to MessagesPanelWidget; the panel
+  delegates active-document resolution, selection and viewport focus to the
+  existing composition-owned locator and SelectionManager.
+- Stale/missing targets fail closed with visible feedback. Validation refresh
+  replaces row targets with the message set; project transitions clear them.
+- Code present — unverified. Source/fetch-back only; no tests, CI, Qt runtime
+  or interactive GUI acceptance were run.
