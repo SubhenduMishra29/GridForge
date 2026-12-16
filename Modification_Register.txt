@@ -20368,3 +20368,27 @@ Verification boundary: source updates and GitHub fetch-back only. No tests,
 imports, CI/workflows, application startup, runtime or GUI acceptance were
 run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Per-record archive integrity in Studies read models
+Date: 2026-12-16
+Target: #1696 Studies and Results / Reports Workbench
+Branch: fix/archive-generation-scope-1696
+
+- ArchivedStudyResultReadModel now carries integrity_status and
+  integrity_message as presentation-safe verification fields.
+- Archived execution listings run one scoped verification pass and annotate
+  each returned row as verified, invalid (when a diagnostic identifies that
+  record), or unverified. Verification is not repeated once per row.
+- Individual archived record retrieval applies the same integrity annotation
+  after exact UUID retrieval and project/generation provenance checks.
+- Reports can present archive integrity beside the execution's original
+  source ProjectRevision and generation without reaching into Persistence.
+- Verification remains read-only; no records are rewritten, repaired or
+  deleted. No study solver is rerun.
+
+Verification boundary: source edits and fetch-back only. No tests, imports,
+CI/workflows, application startup, runtime or GUI acceptance were run, per
+current instruction.
+======================================================================
