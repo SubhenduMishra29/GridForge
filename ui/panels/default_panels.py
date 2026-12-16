@@ -2330,11 +2330,24 @@ class PropertiesPanelWidget(QWidget):
                 f"{unavailable_count} unavailable in the committed read model. Core validation remains authoritative.",
                 self,
             ))
+            # Group the existing Application-projected parameter snapshot by
+            # its declared coupling group. This is presentation-only: preserve
+            # every parameter and its order within the group; Application/Core
+            # remain authoritative for validation and atomic edit semantics.
+            parameter_groups: dict[str, list[EngineeringParameterState]] = {}
             for parameter in target.engineering_parameters:
-                control = self._create_parameter_control(parameter)
-                self._parameter_controls[parameter.parameter_id] = control
-                assert self._form_layout is not None
-                self._form_layout.addRow(self._parameter_label(parameter), control)
+                group_key = str(parameter.coupling_group or "general").strip() or "general"
+                parameter_groups.setdefault(group_key, []).append(parameter)
+            for group_key, parameters in parameter_groups.items():
+                group_title = group_key.replace("_", " ").replace(".", " / ").title()
+                group_heading = QLabel(group_title, self)
+                group_heading.setObjectName("InspectorParameterGroupHeading")
+                group_heading.setProperty("role", "sectionTitle")
+                self._form_layout.addRow(group_heading)
+                for parameter in parameters:
+                    control = self._create_parameter_control(parameter)
+                    self._parameter_controls[parameter.parameter_id] = control
+                    self._form_layout.addRow(self._parameter_label(parameter), control)
         if self._validation_label is not None:
             if target.identity_kind in {"terminal_block", "terminal_point", "equipment_terminal"}:
                 self._validation_label.setText(
