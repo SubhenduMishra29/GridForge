@@ -1,3 +1,27 @@
+[2026-12-16] Master Workbench Facility and Acceptance Register refreshed — `WORKBENCH_FACILITY_REGISTER.md` and `Modification_Register.txt`: rebased this documentation-only contribution onto exact authoritative #1696 head `a390c3f7d20c6a200ca8bc817156cc07070d5eb4` (commit time 2026-12-16 08:46:41 UTC). Reconciled merged #1777 Studies/Results and Protection evidence plus merged #1780 SLD diagnostic navigation, Explorer selection/search and Inspector grouping. Added per-facility architectural ownership, source evidence, explicit status, dependencies, outstanding work, acceptance evidence and responsible implementation workstream; updated Engineer Journey transition dispositions. Classification distinguishes IMPLEMENTED IN SOURCE, PARTIALLY IMPLEMENTED, STATICALLY REVIEWED, AUTHORED BUT UNEXECUTED, INTERACTIVE/ENGINEERING ACCEPTANCE PENDING, NOT IMPLEMENTED and FOLLOW-ON SCOPE. No facility is marked accepted. This is a scoped workbench audit, not an exhaustive repository audit. Documentation/traceability only; no product implementation, tests, imports, CI/workflows, startup, runtime or GUI checks were run. PR #1788 remains Draft.
+
+======================================================================
+
+GridForge V2 — Master Workbench Facility Register
+Date: 2026-12-16
+
+- Added WORKBENCH_FACILITY_REGISTER.md as the product-level inventory for
+  shared shell/project lifecycle, SLD, Control, Protection, Studies/Results,
+  instrumentation/wiring, engineering utilities, deliverables and cross-
+  discipline engineer journeys.
+- Each row distinguishes source presence, partial implementation, open work,
+  follow-on ownership and acceptance evidence. No facility is marked Accepted
+  merely because source/UI/test artifacts exist.
+- Baseline recorded as SubhenduMishra29/GridForge PR #1696 head
+  d29b8d6f8561b4fc222ccd4a10d289253eef588c at branch creation.
+- This is a documentation/traceability contribution. No source behavior,
+  tests, imports, CI, startup, Qt runtime or GUI acceptance were changed or run.
+- The inventory is an initial scoped audit, not an exhaustive repository-wide
+  code search or release-readiness claim.
+
+
+======================================================================
+
 GridForge V2 — Terminal mutation rollback registration
 
 - ElectricalConnectionService now registers the terminal endpoint inverse
@@ -20728,3 +20752,5 @@ were run, per current instruction.
 
 
 [2026-12-16] Cross-workspace Control history and runtime invalidation — \`ui/events/control_update_coordinator.py\` and \`ui/control/control_workspace.py\`: extended the Control update coordinator to observe the base Application event stream. Project history affordances and the Control project dirty indicator now refresh after commands from SLD, Protection, Studies and other project workspaces, while the Control canvas is still reprojected only for Control-relevant events. Runtime output is invalidated on project load/close, Control program changes and the start of a new cycle so a report from an earlier program or cycle cannot be mistaken for current output. Existing Application history remains the sole undo/redo authority; the event coordinator only refreshes presentation. Static GitHub fetch-back only; no tests, runtime, GUI or CI checks were run, per instruction.
+
+[2026-12-16] Draft Study and Study Result presentation source audit — `WORKBENCH_FACILITY_REGISTER.md` (Section 16): recorded the #1696 baseline `a390c3f7d20c6a200ca8bc817156cc07070d5eb4` static audit for STD-007 and STD-008, with cross-row corrections for STD-012 and STD-013. Draft Study execution has Application-owned request/snapshot/candidate construction, draft provenance and stale-run numerical invalidation, but candidate-vs-committed validation and live snapshot side effects remain unverified. The generic non-transient comparison path does not reject non-completed records before numerical extraction; stale/discarded draft results need a shared evidence-eligibility gate independent of archive checksum validity. Result presentation has specialized Power Flow, Short Circuit, Contingency, Protection and Transient paths, but bounded flattening/array previews, string-parsed rows and aggregate archive integrity presentation leave completeness and typed-unit presentation gaps. JSON/CSV export preserves provenance/status/metadata/result but needs explicit discarded/stale evidence eligibility. Disposition remains PARTIALLY IMPLEMENTED; interactive and engineering acceptance pending. Static source audit only; no tests, imports, runtime, GUI or CI were executed. Product-code corrections remain assigned to the #1696 Studies/Results implementation workstream; this contribution changes documentation only.
