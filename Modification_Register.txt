@@ -20777,3 +20777,11 @@ were run, per current instruction.
 - The typed execution configuration and PreparedTransientStability event manifest are updated from this same validated scenario. A separately supplied non-empty scenario that disagrees with registered runtime events is rejected; strict identity/order/metadata validation is not weakened.
 - Source commit: `e9fbe47da6f94dc2fd8cd4f00b891bbe879a2020`.
 - Static source fetch-back only; no tests, imports, numerical runs, CI/workflows, startup, runtime or GUI checks. Eventful transient engineering acceptance remains pending.
+
+[2026-12-16] Studies — cooperative Power Flow and Contingency cancellation
+- Integrated the execution/cancellation behavior from Madhuri's #1794 directly into #1696 while retaining the separately integrated solver-option propagation and transient scenario manifest changes.
+- Newton-Raphson now accepts a cooperative cancellation callback and checks it at iteration boundaries and after mismatch evaluation; cancellation returns an explicit unsuccessful numerical result with a cancellation message.
+- PowerFlowAnalysis forwards the callback. Application standalone Power Flow, Transient Stability initial-condition Power Flow, and Contingency execution pass the StudyCancellationToken state into the solver.
+- Contingency checks cancellation between outage cases and forwards it into each case's Power Flow solve. The Application handler suppresses partial results when cancellation wins.
+- Source commits: `cc5e6cd1874357bd356354aae79ad94cfdc3a09e`, `866425befac7ab65045765707e587dbd7263fc8b`, `8fc56f4b9caa0bd9e7e2db43148a0c2fa78532dc`, `38992f3731724f0e6b13c3db4082c66bf753f521`.
+- Static source fetch-back only; no tests, imports, numerical runs, CI/workflows, startup, runtime or GUI checks. Cancellation latency and lifecycle acceptance remain pending.
