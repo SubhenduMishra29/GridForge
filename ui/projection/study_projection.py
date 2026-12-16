@@ -1040,7 +1040,7 @@ class StudyProjection:
             self._set_result_details("Study Result Comparison", tuple(lines))
         self._notify_result_changed(None)
 
-    def select_archived_result(self, record_id: UUID | None) -> None:
+    def select_archived_result(self, record_id: UUID | None) -> bool:
         """Inspect a durable execution without projecting it as live SLD data."""
         if record_id is None:
             export_setter = getattr(self._panel, "set_export_result", None)
@@ -1051,19 +1051,20 @@ class StudyProjection:
                 ("No archived execution is selected.",),
             )
             self._notify_result_changed(None)
-            return
+        return True
+            return False
         reader = getattr(self._application, "read_archived_study_result", None)
         if not callable(reader):
             self._set_result_details("Archived Study Result", ("Archive read service is unavailable.",))
             self._notify_result_changed(None)
-            return
+            return False
         try:
             record = reader(record_id)
         except Exception:
             _LOGGER.exception("Archived Study Result could not be loaded")
             self._set_result_details("Archived Study Result", ("The selected archive record could not be loaded.",))
             self._notify_result_changed(None)
-            return
+            return False
         export_setter = getattr(self._panel, "set_export_result", None)
         if callable(export_setter):
             export_setter(record)
@@ -1092,7 +1093,7 @@ class StudyProjection:
                     ("The dedicated transient presentation view is unavailable; raw samples were not sent through the bounded text formatter.",),
                 )
             self._notify_result_changed(None)
-            return
+            return False
 
         if str(getattr(record, "study_type", "")).strip().lower() == "contingency":
             contingency_setter = getattr(self._panel, "set_contingency_result", None)
@@ -1109,7 +1110,7 @@ class StudyProjection:
                     ),
                 )
             self._notify_result_changed(None)
-            return
+            return False
 
         lines = (
             f"Archive record: {record.record_id}",
