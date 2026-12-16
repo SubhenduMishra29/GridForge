@@ -13,7 +13,6 @@ topology, study, or SLD authority.
 from __future__ import annotations
 
 import math
-from pathlib import Path
 from typing import Any
 from uuid import UUID
 
@@ -27,10 +26,7 @@ from ui.core.qt import (
     QLineSeries,
     QValueAxis,
     QComboBox,
-    QFileDialog,
-    QHBoxLayout,
     QListWidget,
-    QMessageBox,
     QPushButton,
     QSplitter,
     QTabWidget,
@@ -116,6 +112,9 @@ class ReportsWorkspaceView(QWidget):
         self._study_result_detail_lines = study_result_detail_lines
         self._transient_result_provider: Any | None = None
         self._results_by_id: dict[Any, Any] = {}
+        # Distinguish first-load default selection from an explicit clear sent
+        # by StudyProjection/Explorer; refresh must not silently reselect row 0.
+        self._result_selection_explicitly_cleared = False
 
         self._results_list = QListWidget(self)
         self._result_case_filter = QComboBox(self)
@@ -129,7 +128,16 @@ class ReportsWorkspaceView(QWidget):
         self._result_case_filter.currentIndexChanged.connect(self._apply_result_filters)
         self._result_type_filter.currentIndexChanged.connect(self._apply_result_filters)
         self._result_freshness_filter.currentIndexChanged.connect(self._apply_result_filters)
+        self._results_list.setSelectionMode(QListWidget.SelectionMode.ExtendedSelection)
         self._results_list.currentRowChanged.connect(self._show_selected_result)
+        self._results_list.itemSelectionChanged.connect(self._update_live_compare_enabled)
+        self._export_handler: Any | None = None
+        self._study_cases_panel: Any | None = None
+        self._case_selection_handler: Any | None = None
+        self._archive_selection_handler: Any | None = None
+        self._export_result_button = QPushButton("Export Selected Result", self)
+        self._export_result_button.clicked.connect(self._request_export)
+        self._export_result_button.setEnabled(False)
         self._result_details = QListWidget(self)
         self._bus_results = QTableWidget(self)
         self._bus_results.setColumnCount(4)
@@ -183,6 +191,11 @@ class ReportsWorkspaceView(QWidget):
         result_filter_row.addWidget(self._result_type_filter)
         result_filter_row.addWidget(QLabel("Result State", results_page))
         result_filter_row.addWidget(self._result_freshness_filter)
+        result_filter_row.addWidget(self._export_result_button)
+        self._compare_live_button = QPushButton("Compare Selected Results", results_page)
+        self._compare_live_button.setEnabled(False)
+        self._compare_live_button.clicked.connect(self.compare_selected_executions)
+        result_filter_row.addWidget(self._compare_live_button)
         results_layout.addLayout(result_filter_row)
         results_layout.addWidget(results_splitter)
         self._power_flow_chart = QChartView(results_page)
@@ -201,9 +214,23 @@ class ReportsWorkspaceView(QWidget):
         transient_layout.addWidget(self._transient_runs_list)
         self._transient_result_view = TransientResultViewWidget(transient_page)
         transient_layout.addWidget(self._transient_result_view)
+        self._export_transient_button = QPushButton(
+            "Export Selected Run / Comparison", transient_page
+        )
+        self._export_transient_button.setEnabled(False)
+        self._export_transient_button.clicked.connect(self._request_export)
+        self._compare_transient_button = QPushButton("Compare Selected Runs", transient_page)
+        self._compare_transient_button.setEnabled(False)
+        self._compare_transient_button.clicked.connect(self.compare_selected_executions)
+        self._transient_runs_list.itemSelectionChanged.connect(
+            self._update_transient_export_enabled
+        )
+        transient_layout.addWidget(self._export_transient_button)
+        transient_layout.addWidget(self._compare_transient_button)
         self._transient_result_view.setVisible(False)
 
         self._archive_records_by_id: dict[UUID, Any] = {}
+        self._archive_verification_report: Any | None = None
         self._archive_case_filter = QComboBox(self)
         self._archive_type_filter = QComboBox(self)
         self._archive_case_filter.addItem("All Study Cases", None)
@@ -224,15 +251,25 @@ class ReportsWorkspaceView(QWidget):
         self._compare_archives = QPushButton("Compare Selected Executions", self)
         self._compare_archives.setEnabled(False)
         self._compare_archives.clicked.connect(self._compare_selected_archives)
-        self._export_archive = QPushButton("Export Selected Execution…", self)
-        self._export_archive.setEnabled(False)
-        self._export_archive.clicked.connect(self._export_selected_archive)
+        self._inspect_archive_button = QPushButton("Inspect Archived Result", self)
+        self._inspect_archive_button.setEnabled(False)
+        self._inspect_archive_button.clicked.connect(self.inspect_selected_archive)
+        self._export_archive_button = QPushButton(
+            "Export Selected Archive / Comparison", self
+        )
+        self._export_archive_button.setEnabled(False)
+        self._export_archive_button.clicked.connect(self._request_export)
+        self._refresh_archive_button = QPushButton("Refresh Archive", self)
+        self._refresh_archive_button.clicked.connect(self.refresh)
+        self._verify_archive_button = QPushButton("Verify Archive Integrity", self)
+        self._verify_archive_button.clicked.connect(self.verify_archive_integrity)
+        self._archive_verification_details = QListWidget(self)
         self._archive_list.itemSelectionChanged.connect(self._update_archive_compare_enabled)
+        self._archive_list.itemSelectionChanged.connect(self._show_selected_archive)
         archive_detail_panel = QWidget(self)
         archive_detail_layout = QVBoxLayout(archive_detail_panel)
         archive_detail_layout.addWidget(QLabel("Archived Execution Provenance", archive_detail_panel))
         archive_detail_layout.addWidget(self._archive_details)
-        archive_detail_layout.addWidget(self._archive_comparison)
         archive_splitter = QSplitter(Qt.Orientation.Horizontal, self)
         archive_splitter.addWidget(self._archive_list)
         archive_splitter.addWidget(archive_detail_panel)
@@ -251,15 +288,47 @@ class ReportsWorkspaceView(QWidget):
         archive_filter_row.addWidget(self._archive_type_filter)
         archive_layout.addLayout(archive_filter_row)
         archive_layout.addWidget(archive_splitter)
-        archive_action_row = QHBoxLayout()
-        archive_action_row.addWidget(self._compare_archives)
-        archive_action_row.addWidget(self._export_archive)
-        archive_layout.addLayout(archive_action_row)
+        archive_layout.addWidget(self._compare_archives)
+        archive_layout.addWidget(self._inspect_archive_button)
+        archive_layout.addWidget(self._export_archive_button)
+        archive_layout.addWidget(self._refresh_archive_button)
+        archive_layout.addWidget(self._verify_archive_button)
+        archive_layout.addWidget(QLabel("Read-only Archive Integrity Report", archive_page))
+        archive_layout.addWidget(self._archive_verification_details)
+
+        self._specialized_results_page = QWidget(self)
+        self._specialized_results_layout = QVBoxLayout(self._specialized_results_page)
+        self._specialized_results_placeholder = QLabel(
+            "Detailed Power Flow, Short-Circuit, Contingency and Protection result projections.",
+            self._specialized_results_page,
+        )
+        self._specialized_results_layout.addWidget(self._specialized_results_placeholder)
+        self._specialized_results_widget: QWidget | None = None
+
+        self._comparison_page = QWidget(self)
+        comparison_layout = QVBoxLayout(self._comparison_page)
+        self._comparison_details = QListWidget(self._comparison_page)
+        comparison_layout.addWidget(QLabel(
+            "Application-owned compatibility and execution comparison.",
+            self._comparison_page,
+        ))
+        comparison_layout.addWidget(self._comparison_details)
+        self._transient_signal_comparison = QTableWidget(0, 6, self._comparison_page)
+        self._transient_signal_comparison.setHorizontalHeaderLabels((
+            "Signal", "Unit", "Source Samples",
+            "Left Values (first 20)", "Right Values (first 20)", "Delta (first 20)",
+        ))
+        self._transient_signal_comparison.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self._transient_signal_comparison.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        comparison_layout.addWidget(self._transient_signal_comparison)
+        comparison_layout.addWidget(self._archive_comparison)
 
         self._tabs = QTabWidget(self)
         self._tabs.addTab(results_page, "Study Results")
         self._tabs.addTab(transient_page, "Transient Runs")
         self._tabs.addTab(archive_page, "Execution Archive")
+        self._tabs.addTab(self._specialized_results_page, "Detailed Results")
+        self._tabs.addTab(self._comparison_page, "Comparison")
         layout = QVBoxLayout(self)
         layout.addWidget(self._tabs)
         self.refresh()
@@ -269,8 +338,27 @@ class ReportsWorkspaceView(QWidget):
         current = self._results_list.currentItem()
         if current is not None:
             selected_id = current.data(Qt.ItemDataRole.UserRole)
+        # Results supports multi-selection for live/live comparison. Preserve
+        # every selected execution across read-model refresh, not only currentItem().
+        selected_result_ids = {
+            item.data(Qt.ItemDataRole.UserRole)
+            for item in self._results_list.selectedItems()
+            if item.data(Qt.ItemDataRole.UserRole) is not None
+        }
+        selected_execution_refs = set(self.selected_study_execution_refs())
+        selected_archive_ids = set(self._selected_archive_ids())
+        self._archive_verification_report = None
+        self._archive_verification_details.clear()
+        self._archive_verification_details.addItem(
+            "Archive contents refreshed; run integrity verification again for a current report."
+        )
 
         results = tuple(self._application.read_study_results())
+        case_names = {
+            getattr(case, "study_id", None): str(getattr(case, "display_name", "")).strip()
+            for case in tuple(getattr(self._application, "study_cases", ()) or ())
+            if getattr(case, "study_id", None) is not None
+        }
         self._results_by_id = {
             result.study_id: result
             for result in results
@@ -278,7 +366,10 @@ class ReportsWorkspaceView(QWidget):
         }
         self._set_filter_options(
             self._result_case_filter, "All Study Cases",
-            tuple((str(getattr(result, "study_id", "unknown")), getattr(result, "study_id", None)) for result in results),
+            tuple((
+                case_names.get(getattr(result, "study_id", None)) or str(getattr(result, "study_id", "unknown")),
+                getattr(result, "study_id", None),
+            ) for result in results),
         )
         self._set_filter_options(
             self._result_type_filter, "All Study Types",
@@ -295,8 +386,14 @@ class ReportsWorkspaceView(QWidget):
                     if getattr(result, "draft_snapshot_id", None) is not None
                     else "Committed project"
                 )
+                case_name = case_names.get(result.study_id) or str(result.study_id)
+                lifecycle_status = str(result.status).upper()
+                value_status = getattr(getattr(result, "value", None), "status", None)
+                status_label = lifecycle_status
+                if study_type.strip().lower() == "protection" and value_status is not None:
+                    status_label += f" / STUDY {str(value_status).upper()}"
                 self._results_list.addItem(
-                    f"{study_type}  |  {str(result.status).upper()}  |  "
+                    f"{case_name}  |  {study_type}  |  {status_label}  |  "
                     f"{freshness}  |  {source_scope}"
                 )
                 self._results_list.item(self._results_list.count() - 1).setData(
@@ -307,12 +404,20 @@ class ReportsWorkspaceView(QWidget):
                     index for index in range(self._results_list.count())
                     if self._results_list.item(index).data(Qt.ItemDataRole.UserRole) == selected_id
                 ),
-                0 if self._results_list.count() else -1,
+                -1 if selected_id is not None or self._result_selection_explicitly_cleared
+                else (0 if self._results_list.count() else -1),
             )
             self._results_list.setCurrentRow(restored)
+            for index in range(self._results_list.count()):
+                item = self._results_list.item(index)
+                if item.data(Qt.ItemDataRole.UserRole) in selected_result_ids:
+                    item.setSelected(True)
         finally:
             self._results_list.blockSignals(blocked)
         self._apply_result_filters()
+        selected_result_row = self._results_list.currentRow()
+        if selected_result_row >= 0:
+            self._show_selected_result(selected_result_row)
 
         self._transient_runs_list.clear()
         live = tuple(
@@ -321,33 +426,39 @@ class ReportsWorkspaceView(QWidget):
         )
         for result in live:
             self._transient_runs_list.addItem(
-                f"LIVE — generation {result.activation_generation} — "
-                f"{result.status} — {result.study_id}"
+                f"LIVE — {case_names.get(result.study_id) or result.study_id} — "
+                f"generation {result.activation_generation} — {result.status}"
             )
             item = self._transient_runs_list.item(self._transient_runs_list.count() - 1)
             item.setData(Qt.ItemDataRole.UserRole, ("live", str(result.study_id)))
+            if ("live", str(result.study_id)) in selected_execution_refs:
+                item.setSelected(True)
         archived = tuple(
             self._application.read_archived_study_results(study_type="transient_stability")
         )
         for record in archived:
             self._transient_runs_list.addItem(
-                f"ARCHIVE — {record.saved_at} — {record.status} — {record.record_id}"
+                f"ARCHIVE — {case_names.get(getattr(record, 'study_id', None)) or record.study_id} — "
+                f"{record.saved_at} — {record.status}"
             )
             item = self._transient_runs_list.item(self._transient_runs_list.count() - 1)
             item.setData(Qt.ItemDataRole.UserRole, ("archive", str(record.record_id)))
+            if ("archive", str(record.record_id)) in selected_execution_refs:
+                item.setSelected(True)
 
-        previous_archive_id = None
-        current_archive = self._archive_list.currentItem()
-        if current_archive is not None:
-            previous_archive_id = current_archive.data(Qt.ItemDataRole.UserRole)
         self._archive_records_by_id = {}
+        archive_load_error: Exception | None = None
         try:
             archive_records = tuple(self._application.read_archived_study_results())
-        except Exception:
+        except Exception as exc:
             archive_records = ()
+            archive_load_error = exc
         self._set_filter_options(
             self._archive_case_filter, "All Study Cases",
-            tuple((str(getattr(record, "study_id", "unknown")), getattr(record, "study_id", None)) for record in archive_records),
+            tuple((
+                case_names.get(getattr(record, "study_id", None)) or str(getattr(record, "study_id", "unknown")),
+                getattr(record, "study_id", None),
+            ) for record in archive_records),
         )
         self._set_filter_options(
             self._archive_type_filter, "All Study Types",
@@ -360,9 +471,15 @@ class ReportsWorkspaceView(QWidget):
             except (AttributeError, TypeError, ValueError):
                 continue
             self._archive_records_by_id[record_id] = record
+            archive_lifecycle_status = str(record.status).upper()
+            archive_value_status = getattr(getattr(record, "value", None), "status", None)
+            archive_status_label = archive_lifecycle_status
+            if str(getattr(record, "study_type", "")).strip().lower() == "protection" and archive_value_status is not None:
+                archive_status_label += f" / STUDY {str(archive_value_status).upper()}"
             self._archive_list.addItem(
+                f"{case_names.get(getattr(record, 'study_id', None)) or record.study_id} | "
                 f"{str(record.study_type).replace('_', ' ').title()} | "
-                f"{str(record.status).upper()} | {record.saved_at} | {record.record_id}"
+                f"{archive_status_label} | {record.saved_at}"
             )
             archive_item = self._archive_list.item(self._archive_list.count() - 1)
             archive_item.setData(Qt.ItemDataRole.UserRole, record_id)
@@ -373,14 +490,122 @@ class ReportsWorkspaceView(QWidget):
             )
         restored_archive = next(
             (index for index in range(self._archive_list.count())
-             if self._archive_list.item(index).data(Qt.ItemDataRole.UserRole) == previous_archive_id),
+             if self._archive_list.item(index).data(Qt.ItemDataRole.UserRole) in selected_archive_ids),
             0 if self._archive_list.count() else -1,
         )
         self._archive_list.setCurrentRow(restored_archive)
+        for index in range(self._archive_list.count()):
+            item = self._archive_list.item(index)
+            if item.data(Qt.ItemDataRole.UserRole) in selected_archive_ids:
+                item.setSelected(True)
         self._apply_archive_filters()
         self._show_selected_archive()
+        if archive_load_error is not None:
+            self._archive_details.addItem(
+                f"Archive load failed: {type(archive_load_error).__name__}: {archive_load_error}"
+            )
+            self._archive_verification_details.addItem(
+                "Integrity status unavailable because archived records could not be loaded."
+            )
         self._update_archive_compare_enabled()
+        self._update_transient_export_enabled()
 
+
+    def bind_study_cases_panel(self, panel: Any) -> None:
+        """Bind the existing StudyProjection presentation widgets and case selection."""
+        required = (
+            "specialized_results_widget", "select_case", "select_archived_record",
+            "set_contingency_result", "set_protection_study_result",
+            "set_structured_result_details", "set_result_details",
+        )
+        if panel is None or any(
+            not callable(getattr(panel, name, None)) for name in required
+        ):
+            raise TypeError("Study Cases panel does not expose the required result projections.")
+        widget = panel.specialized_results_widget()
+        if not isinstance(widget, QWidget):
+            raise TypeError("Study Cases specialized result surface must be a QWidget.")
+        self._study_cases_panel = panel
+        self._case_selection_handler = panel.select_case
+        self._archive_selection_handler = panel.select_archived_record
+        if self._specialized_results_widget is not None:
+            self._specialized_results_layout.removeWidget(self._specialized_results_widget)
+        else:
+            self._specialized_results_layout.removeWidget(self._specialized_results_placeholder)
+            self._specialized_results_placeholder.hide()
+        widget.setParent(self._specialized_results_page)
+        self._specialized_results_layout.addWidget(widget)
+        self._specialized_results_widget = widget
+
+    def select_result_by_study_id(self, study_id: object | None) -> None:
+        """Synchronize Explorer selection to the canonical live Results list."""
+        self._result_selection_explicitly_cleared = study_id is None
+        target = None if study_id is None else str(study_id)
+        selected_row = next(
+            (
+                index for index in range(self._results_list.count())
+                if str(self._results_list.item(index).data(Qt.ItemDataRole.UserRole)) == target
+            ),
+            -1,
+        )
+        if self._results_list.currentRow() != selected_row:
+            self._results_list.clearSelection()
+            self._results_list.setCurrentRow(selected_row)
+
+    def set_export_handler(self, handler: Any | None) -> None:
+        """Bind the host's export workflow; Reports never serializes results itself."""
+        if handler is not None and not callable(handler):
+            raise TypeError("Study export handler must be callable or None.")
+        self._export_handler = handler
+        self._export_result_button.setEnabled(
+            handler is not None and self.selected_result() is not None
+        )
+        self._update_transient_export_enabled()
+
+    def _request_export(self) -> None:
+        if callable(self._export_handler):
+            self._export_handler()
+
+    def selected_result(self) -> Any | None:
+        """Return the selected immutable live StudyResultReadModel."""
+        item = self._results_list.currentItem()
+        if item is None:
+            return None
+        return self._results_by_id.get(item.data(Qt.ItemDataRole.UserRole))
+
+    def result_for_execution(self, source: str, record_id: str) -> Any | None:
+        """Resolve a selected live/archive execution without copying its identity."""
+        normalized_source = str(source).strip().lower()
+        try:
+            identity = UUID(str(record_id))
+        except (TypeError, ValueError):
+            return None
+        if normalized_source == "live":
+            return self._results_by_id.get(identity)
+        if normalized_source == "archive":
+            return self._archive_records_by_id.get(identity)
+        return None
+
+    def _update_live_compare_enabled(self) -> None:
+        if not hasattr(self, "_compare_live_button"):
+            return
+        self._compare_live_button.setEnabled(len(self._selected_live_result_refs()) == 2)
+
+    def _selected_live_result_refs(self) -> tuple[tuple[str, str], ...]:
+        return tuple(
+            ("live", str(item.data(Qt.ItemDataRole.UserRole)))
+            for item in self._results_list.selectedItems()
+            if item.data(Qt.ItemDataRole.UserRole) is not None
+        )
+
+    def _update_transient_export_enabled(self) -> None:
+        if not hasattr(self, "_export_transient_button"):
+            return
+        selected_count = len(self.selected_study_execution_refs())
+        self._export_transient_button.setEnabled(
+            callable(self._export_handler) and selected_count in {1, 2}
+        )
+        self._compare_transient_button.setEnabled(selected_count == 2)
 
     @staticmethod
     def _set_filter_options(combo: QComboBox, label: str, values: tuple[tuple[str, Any], ...]) -> None:
@@ -417,11 +642,16 @@ class ReportsWorkspaceView(QWidget):
             elif freshness == "stale":
                 visible = visible and not bool(getattr(result, "current", False))
             item.setHidden(not visible)
+            # A filtered-out result must not remain part of a live/live
+            # comparison merely because QListWidget retains hidden selection.
+            if not visible and item.isSelected():
+                item.setSelected(False)
         row = self._results_list.currentRow()
         if row >= 0 and self._results_list.item(row).isHidden():
             self._results_list.setCurrentRow(-1)
         elif row < 0:
             self._show_selected_result(-1)
+        self._update_live_compare_enabled()
 
     def _apply_archive_filters(self, *_args: Any) -> None:
         case_id = self._archive_case_filter.currentData()
@@ -443,16 +673,35 @@ class ReportsWorkspaceView(QWidget):
     def _show_selected_result(self, row: int) -> None:
         self._result_details.clear()
         self._bus_results.setRowCount(0)
+        self._power_flow_chart.setVisible(False)
+        if hasattr(self, "_export_result_button"):
+            self._export_result_button.setEnabled(
+                callable(self._export_handler)
+                and 0 <= row < self._results_list.count()
+                and self.selected_result() is not None
+            )
         self._short_circuit_contributions.setRowCount(0)
         self._short_circuit_inspector.setRowCount(0)
         if row < 0 or row >= self._results_list.count():
+            self._transient_result_view.clear_result()
             self._result_details.addItem("No published Study Result is available.")
+            if callable(self._case_selection_handler):
+                self._case_selection_handler(None)
+            if self._study_cases_panel is not None:
+                self._study_cases_panel.set_result_details(
+                    "Study Results", ("No published Study Result is selected.",)
+                )
             return
         item = self._results_list.item(row)
         study_id = item.data(Qt.ItemDataRole.UserRole)
         result = self._results_by_id.get(study_id)
         if result is None:
+            self._transient_result_view.clear_result()
             self._result_details.addItem("The selected Study Result is no longer available.")
+            if self._study_cases_panel is not None:
+                self._study_cases_panel.set_result_details(
+                    "Study Results", ("The selected published result is no longer available.",)
+                )
             return
         try:
             lines = self._study_result_detail_lines(result)
@@ -464,6 +713,27 @@ class ReportsWorkspaceView(QWidget):
 
         study_type = str(result.study_type).strip().lower()
         value = getattr(result, "value", None)
+        if callable(self._case_selection_handler):
+            self._case_selection_handler(study_id)
+        panel = self._study_cases_panel
+        if panel is not None:
+            if study_type == "contingency":
+                panel.set_contingency_result(value, provenance=result, historical=False)
+            elif study_type == "protection":
+                panel.set_protection_study_result(result, historical=False)
+            elif study_type not in {"transient_stability"}:
+                title = f"{study_type.replace('_', ' ').title()} Result"
+                panel.set_structured_result_details(
+                    title, self._study_result_detail_lines(result)
+                )
+        if study_type == "transient_stability":
+            model = getattr(self._study_cases_panel, "transient_result_model", None)
+            if model is not None:
+                self._transient_result_view.set_result(model)
+            else:
+                self._transient_result_view.clear_result()
+        else:
+            self._transient_result_view.clear_result()
         if study_type == "power_flow":
             buses = tuple(getattr(value, "buses", ()) or ())
             self._bus_results.setRowCount(len(buses))
@@ -572,33 +842,87 @@ class ReportsWorkspaceView(QWidget):
         self._transient_result_provider = provider
 
     def plot_selected_result(self) -> bool:
-        """Plot supported immutable Study result read models without recalculating data."""
-        item = self._results_list.currentItem()
-        study_id = item.data(Qt.ItemDataRole.UserRole) if item is not None else None
-        result = self._results_by_id.get(study_id)
+        """Plot selected live or archived Study evidence without recalculating data."""
+        selected_tab = self._tabs.currentIndex()
+        result = None
+        historical = False
+        study_id = None
+
+        if selected_tab == 1:
+            execution_refs = self.selected_study_execution_refs()
+            if len(execution_refs) == 1:
+                source, identity = execution_refs[0]
+                try:
+                    execution_id = UUID(str(identity))
+                except (TypeError, ValueError):
+                    execution_id = None
+                if execution_id is not None and source == "live":
+                    result = self._results_by_id.get(execution_id)
+                    study_id = execution_id
+                elif execution_id is not None and source == "archive":
+                    result = self._archive_records_by_id.get(execution_id)
+                    historical = result is not None
+        elif selected_tab == 2:
+            selected_archive_ids = self._selected_archive_ids()
+            if len(selected_archive_ids) == 1:
+                result = self._archive_records_by_id.get(selected_archive_ids[0])
+                historical = result is not None
+        else:
+            item = self._results_list.currentItem()
+            study_id = item.data(Qt.ItemDataRole.UserRole) if item is not None else None
+            result = self._results_by_id.get(study_id)
+
         if result is None:
             self._result_details.clear()
-            self._result_details.addItem("Select a published Study Result before plotting.")
-            self._tabs.setCurrentIndex(0)
+            self._result_details.addItem(
+                "Select exactly one live or archived execution in the active Results tab before plotting."
+            )
+            self._tabs.setCurrentIndex(selected_tab if selected_tab in {0, 1, 2} else 0)
             return False
 
+        study_id = getattr(result, "study_id", study_id)
         study_type = str(getattr(result, "study_type", "")).strip().lower()
         if study_type == "transient_stability":
-            provider = self._transient_result_provider
-            model = provider() if callable(provider) else None
+            if historical:
+                reader = getattr(self._application, "read_archived_transient_study_result", None)
+                try:
+                    model = reader(
+                        result.record_id,
+                        activation_generation=getattr(result, "activation_generation", None),
+                    ) if callable(reader) else None
+                except Exception as exc:
+                    model = None
+                    self._result_details.clear()
+                    self._result_details.addItem(
+                        f"Archived transient presentation could not be loaded: {exc}"
+                    )
+            else:
+                provider = self._transient_result_provider
+                model = provider(study_id) if callable(provider) else None
             if not isinstance(model, TransientResultPresentationReadModel):
                 self._result_details.clear()
                 self._result_details.addItem(
+                    "Archived transient plot unavailable: Application did not publish a matching "
+                    "historical TransientResultPresentationReadModel."
+                    if historical else
                     "Transient plot unavailable: the Study Cases projection has no immutable "
                     "TransientResultPresentationReadModel for the selected live execution."
                 )
                 self._tabs.setCurrentIndex(0)
                 return False
-            if str(model.study_id) != str(study_id):
+            if (
+                str(model.study_id) != str(study_id)
+                or bool(getattr(model, "historical", False)) != historical
+                or (
+                    historical
+                    and str(getattr(model, "record_id", None))
+                    != str(getattr(result, "record_id", None))
+                )
+            ):
                 self._result_details.clear()
                 self._result_details.addItem(
-                    "Transient plot unavailable: the currently projected time-series belongs "
-                    "to a different Study Case. Select that Study Case and refresh its result."
+                    "Transient plot unavailable: the Application presentation does not match "
+                    "the selected live/archive execution identity."
                 )
                 self._tabs.setCurrentIndex(0)
                 return False
@@ -753,6 +1077,97 @@ class ReportsWorkspaceView(QWidget):
             self._tabs.setCurrentIndex(0)
             return True
 
+        if study_type == "contingency":
+            value = getattr(result, "value", None)
+            cases = tuple(getattr(value, "cases", ()) or ())
+            points = tuple(
+                (str(getattr(case, "case_id", index + 1)),
+                 float(len(tuple(getattr(case, "violations", ()) or ()))))
+                for index, case in enumerate(cases)
+            )
+            if not points:
+                self._result_details.clear()
+                self._result_details.addItem(
+                    "Contingency plot unavailable: no evaluated outage cases are published."
+                )
+                self._tabs.setCurrentIndex(0)
+                return False
+            chart = QChart()
+            series = QLineSeries()
+            series.setName("Violations per outage case")
+            for index, (_case_id, count) in enumerate(points, start=1):
+                series.append(float(index), count)
+            chart.addSeries(series)
+            x_axis = QValueAxis(chart)
+            x_axis.setTitleText("Contingency case order (see case detail table)")
+            x_axis.setRange(1.0, float(max(2, len(points))))
+            y_axis = QValueAxis(chart)
+            y_axis.setTitleText("Violation count")
+            y_axis.setLabelFormat("%.0f")
+            y_axis.setRange(0.0, float(max(1, max(count for _case_id, count in points) + 1)))
+            chart.addAxis(x_axis, Qt.AlignmentFlag.AlignBottom)
+            chart.addAxis(y_axis, Qt.AlignmentFlag.AlignLeft)
+            series.attachAxis(x_axis)
+            series.attachAxis(y_axis)
+            chart.setTitle("Contingency — Violations by Outage Case")
+            chart.legend().hide()
+            self._power_flow_chart.setChart(chart)
+            self._power_flow_chart.setVisible(True)
+            self._tabs.setCurrentIndex(0)
+            return True
+
+        if study_type == "protection":
+            value = getattr(result, "value", None)
+            decisions = tuple(getattr(value, "decisions", ()) or ())
+            points = []
+            for decision in decisions:
+                operating_time = getattr(decision, "operating_time", None)
+                if (
+                    isinstance(operating_time, bool)
+                    or not isinstance(operating_time, (int, float))
+                    or not math.isfinite(float(operating_time))
+                    or float(operating_time) < 0.0
+                ):
+                    continue
+                identity = (
+                    f"{getattr(decision, 'element_id', 'unknown')} / "
+                    f"{getattr(decision, 'relay_id', 'unknown')}"
+                )
+                points.append((identity, float(operating_time)))
+            if not points:
+                self._result_details.clear()
+                self._result_details.addItem(
+                    "Protection plot unavailable: no finite relay operating-time evidence is published. "
+                    "No trip or operating-time values have been inferred."
+                )
+                self._tabs.setCurrentIndex(0)
+                return False
+            chart = QChart()
+            series = QLineSeries()
+            series.setName("Relay operating time")
+            for index, (_identity, operating_time) in enumerate(points, start=1):
+                series.append(float(index), operating_time)
+            chart.addSeries(series)
+            x_axis = QValueAxis(chart)
+            x_axis.setTitleText("Relay decision order (see Protection detail table)")
+            x_axis.setRange(1.0, float(max(2, len(points))))
+            y_axis = QValueAxis(chart)
+            y_axis.setTitleText("Operating time (s)")
+            low = min(value for _identity, value in points)
+            high = max(value for _identity, value in points)
+            padding = max((high - low) * 0.05, abs(high) * 0.005, 1e-6)
+            y_axis.setRange(max(0.0, low - padding), high + padding)
+            chart.addAxis(x_axis, Qt.AlignmentFlag.AlignBottom)
+            chart.addAxis(y_axis, Qt.AlignmentFlag.AlignLeft)
+            series.attachAxis(x_axis)
+            series.attachAxis(y_axis)
+            chart.setTitle("Protection — Evaluated Relay Operating Times (Non-operating Study)")
+            chart.legend().hide()
+            self._power_flow_chart.setChart(chart)
+            self._power_flow_chart.setVisible(True)
+            self._tabs.setCurrentIndex(0)
+            return True
+
         if study_type != "power_flow":
             self._result_details.clear()
             self._result_details.addItem(
@@ -811,8 +1226,51 @@ class ReportsWorkspaceView(QWidget):
         return True
 
     def inspect_selected_result(self) -> bool:
-        """Focus the selected Application-published result and refresh its detail projection."""
-        self._tabs.setCurrentIndex(0)
+        """Focus the selected Application-published live or archived result."""
+        active_tab = self._tabs.currentIndex()
+        if active_tab == 2:
+            if len(self._selected_archive_ids()) == 1:
+                return self.inspect_selected_archive()
+            QMessageBox.information(
+                self, "Inspect Archived Result",
+                "Select exactly one archived execution to inspect it.",
+            )
+            return False
+        if active_tab == 1:
+            execution_refs = self.selected_study_execution_refs()
+            if len(execution_refs) != 1:
+                QMessageBox.information(
+                    self, "Inspect Study Execution",
+                    "Select exactly one live/archive execution in Transient Runs to inspect it.",
+                )
+                return False
+            source, identity = execution_refs[0]
+            if source == "live":
+                selected = self.result_for_execution(source, identity)
+                if selected is None:
+                    return False
+                for index in range(self._results_list.count()):
+                    if self._results_list.item(index).data(Qt.ItemDataRole.UserRole) == selected.study_id:
+                        self._tabs.setCurrentIndex(0)
+                        self._results_list.setCurrentRow(index)
+                        return self.inspect_selected_result()
+                return False
+            if source == "archive":
+                try:
+                    archive_id = UUID(str(identity))
+                except (TypeError, ValueError):
+                    return False
+                for index in range(self._archive_list.count()):
+                    item = self._archive_list.item(index)
+                    if item.data(Qt.ItemDataRole.UserRole) == archive_id:
+                        self._tabs.setCurrentIndex(2)
+                        self._archive_list.clearSelection()
+                        self._archive_list.setCurrentRow(index)
+                        item.setSelected(True)
+                        self._show_selected_archive()
+                        return self.inspect_selected_archive()
+                return False
+
         row = self._results_list.currentRow()
         if row < 0:
             row = next(
@@ -827,7 +1285,114 @@ class ReportsWorkspaceView(QWidget):
             self._results_list.setFocus()
             return False
         self._show_selected_result(row)
+        result = self.selected_result()
+        study_type = str(getattr(result, "study_type", "")).strip().lower()
+        if study_type in {"contingency", "protection"}:
+            self._tabs.setCurrentIndex(3)
+        elif study_type == "transient_stability":
+            self._tabs.setCurrentIndex(0)
+            self.plot_selected_result()
+        else:
+            self._tabs.setCurrentIndex(0)
         self._results_list.setFocus()
+        return True
+
+    def verify_archive_integrity(self) -> bool:
+        """Run Application-owned read-only integrity verification for the active project archive."""
+        self._archive_verification_details.clear()
+        verify = getattr(self._application, "verify_archived_study_results", None)
+        if not callable(verify):
+            self._archive_verification_report = None
+            self._archive_verification_details.addItem(
+                "Archive integrity verification is unavailable from the Application."
+            )
+            return False
+        try:
+            report = verify()
+        except Exception as exc:
+            self._archive_verification_report = None
+            self._archive_verification_details.addItem(
+                f"Archive verification failed: {type(exc).__name__}: {exc}"
+            )
+            return False
+
+        self._archive_verification_report = report
+        scanned = int(getattr(report, "scanned_count", 0))
+        valid_ids = tuple(getattr(report, "valid_record_ids", ()) or ())
+        invalid_records = tuple(getattr(report, "invalid_records", ()) or ())
+        status = str(getattr(report, "status", "unknown"))
+        self._archive_verification_details.addItem(
+            f"Archive state: {status.upper()}"
+        )
+        self._archive_verification_details.addItem(
+            f"Project: {getattr(report, 'project_id', 'unknown')}"
+        )
+        self._archive_verification_details.addItem(f"Records scanned: {scanned}")
+        self._archive_verification_details.addItem(f"Valid records: {len(valid_ids)}")
+        self._archive_verification_details.addItem(f"Invalid records: {len(invalid_records)}")
+        if status == "missing":
+            self._archive_verification_details.addItem(
+                "No archive directory exists for the active project."
+            )
+        elif status == "empty":
+            self._archive_verification_details.addItem(
+                "The archive directory exists but contains no execution records."
+            )
+        elif status == "partial":
+            self._archive_verification_details.addItem(
+                "Some archive records passed validation; others require inspection."
+            )
+        elif status == "verified":
+            self._archive_verification_details.addItem(
+                "Every scanned archive record passed checksum and schema validation."
+            )
+        for filename, diagnostic in invalid_records:
+            self._archive_verification_details.addItem(
+                f"INVALID — {filename}: {diagnostic}"
+            )
+        self._archive_verification_details.addItem(
+            "Verification is read-only; no archive records were modified or repaired."
+        )
+        self._show_selected_archive()
+        return status in {"empty", "verified"}
+
+    def inspect_selected_archive(self) -> bool:
+        """Open the detailed read-only projection for one selected archive record."""
+        selected = self._selected_archive_ids()
+        if len(selected) != 1:
+            return False
+        self._show_selected_archive()
+        record = self._archive_records_by_id.get(selected[0])
+        if record is None:
+            return False
+        study_type = str(getattr(record, "study_type", "")).strip().lower()
+        if study_type == "transient_stability":
+            reader = getattr(self._application, "read_archived_transient_study_result", None)
+            try:
+                model = reader(
+                    record.record_id,
+                    activation_generation=getattr(record, "activation_generation", None),
+                ) if callable(reader) else None
+            except Exception as exc:
+                model = None
+                self._archive_details.addItem(
+                    f"Archived transient presentation unavailable: {type(exc).__name__}: {exc}"
+                )
+            if (
+                isinstance(model, TransientResultPresentationReadModel)
+                and bool(getattr(model, "historical", False))
+                and str(getattr(model, "study_id", None)) == str(record.study_id)
+                and str(getattr(model, "record_id", None)) == str(record.record_id)
+            ):
+                self._transient_result_view.set_result(model)
+                self._tabs.setCurrentIndex(1)
+                return True
+            self._archive_details.addItem(
+                "Archived transient presentation is unavailable or does not match this archive record."
+            )
+            self._tabs.setCurrentIndex(2)
+            return False
+        self._tabs.setCurrentIndex(3)
         return True
 
     def open_archive_comparison(self) -> bool:
@@ -860,17 +1425,20 @@ class ReportsWorkspaceView(QWidget):
                     selected.append(value)
         return tuple(selected)
 
+    def selected_archive_ids(self) -> tuple[UUID, ...]:
+        """Return the selected archived execution identities in visible list order."""
+        return self._selected_archive_ids()
+
     def _update_archive_compare_enabled(self) -> None:
         count = len(self._selected_archive_ids())
+        self._export_archive_button.setEnabled(
+            callable(self._export_handler) and count in {1, 2}
+        )
         self._compare_archives.setEnabled(count == 2)
+        self._inspect_archive_button.setEnabled(count == 1)
         self._compare_archives.setToolTip(
             "Compare exactly two archived Study executions."
             if count == 2 else "Select exactly two archived executions to compare."
-        )
-        self._export_archive.setEnabled(count == 1)
-        self._export_archive.setToolTip(
-            "Export the selected archived execution as provenance-preserving JSON."
-            if count == 1 else "Select exactly one archived execution to export."
         )
         self._show_selected_archive()
 
@@ -880,14 +1448,67 @@ class ReportsWorkspaceView(QWidget):
         self._archive_details.clear()
         selected = self._selected_archive_ids()
         if len(selected) != 1:
+            if callable(self._archive_selection_handler):
+                self._archive_selection_handler(None)
+            self._transient_result_view.clear_result()
+            if self._tabs.currentIndex() == 2 and self._study_cases_panel is not None:
+                self._study_cases_panel.set_result_details(
+                    "Archived Study Results",
+                    ("Select one archived execution to inspect its detailed result; select two to compare.",),
+                )
             self._archive_details.addItem(
                 "Select one archived execution to inspect its provenance; select two to compare."
             )
             return
         record = self._archive_records_by_id.get(selected[0])
         if record is None:
+            if callable(self._archive_selection_handler):
+                self._archive_selection_handler(None)
+            self._transient_result_view.clear_result()
+            if self._tabs.currentIndex() == 2 and self._study_cases_panel is not None:
+                self._study_cases_panel.set_result_details(
+                    "Archived Study Result",
+                    ("The selected archive record is no longer available.",),
+                )
             self._archive_details.addItem("The selected archived execution is no longer available.")
             return
+        archive_projection_selected = False
+        self._transient_result_view.clear_result()
+        if callable(self._archive_selection_handler):
+            archive_projection_selected = bool(
+                self._archive_selection_handler(getattr(record, "record_id", selected[0]))
+            )
+        panel = self._study_cases_panel
+        if panel is not None:
+            study_type = str(getattr(record, "study_type", "")).strip().lower()
+            if study_type == "contingency":
+                self._transient_result_view.clear_result()
+                panel.set_contingency_result(
+                    getattr(record, "value", None), provenance=record, historical=True
+                )
+            elif study_type == "protection":
+                self._transient_result_view.clear_result()
+                panel.set_protection_study_result(record, historical=True)
+            elif study_type == "transient_stability":
+                model = (
+                    getattr(panel, "transient_result_model", None)
+                    if archive_projection_selected else None
+                )
+                if model is not None:
+                    self._transient_result_view.set_result(model)
+                else:
+                    self._transient_result_view.clear_result()
+                    lines = self._study_result_detail_lines(record)
+                    panel.set_result_details(
+                        "Archived Transient Stability Result",
+                        ("The Application archived transient presentation read model is unavailable.", *lines),
+                    )
+            else:
+                self._transient_result_view.clear_result()
+                title = f"Archived {study_type.replace('_', ' ').title()} Result"
+                panel.set_structured_result_details(
+                    title, self._study_result_detail_lines(record)
+                )
         for line in (
             f"Archive record: {getattr(record, 'record_id', 'unknown')}",
             f"Saved at (UTC): {getattr(record, 'saved_at', 'unknown')}",
@@ -898,86 +1519,120 @@ class ReportsWorkspaceView(QWidget):
             f"Source revision: {getattr(record, 'source_revision', 'unknown')}",
             f"Archive integrity: {getattr(record, 'integrity_status', 'unverified').upper()}",
             f"Integrity detail: {getattr(record, 'integrity_message', '') or '—'}",
-            f"Draft provenance: document={getattr(record, 'draft_document_id', None) or '—'}; snapshot={getattr(record, 'draft_snapshot_id', None) or '—'}; revision={getattr(record, 'draft_revision', None) or '—'}",
+            f"SLD draft document: {getattr(record, 'draft_document_id', None) or 'not recorded'}",
+            f"SLD draft snapshot: {getattr(record, 'draft_snapshot_id', None) or 'not recorded'}",
+            f"SLD draft revision: {getattr(record, 'draft_revision', None) if getattr(record, 'draft_revision', None) is not None else 'not recorded'}",
             f"Message: {getattr(record, 'message', '') or '—'}",
         ):
             self._archive_details.addItem(line)
+        report = self._archive_verification_report
+        record_id = str(getattr(record, "record_id", selected[0]))
+        if report is None:
+            self._archive_details.addItem(
+                "Checksum/archive contract: NOT VERIFIED — run Verify Archive Integrity after the latest refresh."
+            )
+        else:
+            valid_ids = tuple(getattr(report, "valid_record_ids", ()) or ())
+            invalid_records = tuple(getattr(report, "invalid_records", ()) or ())
+            matching = tuple(
+                (filename, diagnostic) for filename, diagnostic in invalid_records
+                if record_id in str(filename) or record_id in str(diagnostic)
+            )
+            if any(str(value) == record_id for value in valid_ids):
+                self._archive_details.addItem(
+                    "Checksum/archive contract: VERIFIED — SHA-256 and canonical archive validation passed."
+                )
+            elif matching:
+                self._archive_details.addItem("Checksum/archive contract: FAILED.")
+                for filename, diagnostic in matching:
+                    self._archive_details.addItem(
+                        f"Validation diagnostic — {filename}: {diagnostic}"
+                    )
+            else:
+                self._archive_details.addItem(
+                    "Checksum/archive contract: NOT CONFIRMED for this record in the current verification scope."
+                )
 
-    def _export_selected_archive(self) -> None:
-        """Export one selected archive record through Application to a user-chosen JSON file."""
-        selected = self._selected_archive_ids()
-        if len(selected) != 1:
-            QMessageBox.warning(self, "Study Result export", "Select exactly one archived execution to export.")
-            return
-        record = self._archive_records_by_id.get(selected[0])
-        if record is None:
-            QMessageBox.warning(self, "Study Result export", "The selected archived execution is no longer available. Refresh the archive and try again.")
-            return
-
-        integrity = str(getattr(record, "integrity_status", "unverified")).strip().lower()
-        warning = integrity != "verified"
-        title = "Export archive record with integrity warning" if warning else "Confirm Study Result export"
-        prompt = (
-            f"The selected record is marked {integrity.upper()}. Its integrity could not be fully confirmed.\n\n"
-            "Export the retrieved record with its integrity status and diagnostic included?"
-            if warning else
-            f"Export archived execution {record.record_id} as a provenance-preserving JSON file?"
-        )
-        answer = QMessageBox.question(
-            self, title, prompt,
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No if warning else QMessageBox.StandardButton.Yes,
-        )
-        if answer != QMessageBox.StandardButton.Yes:
-            return
-
-        suggested_name = f"GridForge_StudyResult_{record.record_id}.json"
-        destination, _selected_filter = QFileDialog.getSaveFileName(
-            self, "Export archived Study Result", str(Path.home() / suggested_name), "JSON files (*.json)"
-        )
-        if not destination:
-            return
-        target = Path(destination).expanduser()
-        if target.suffix.lower() != ".json":
-            target = target.with_suffix(".json")
-        temporary = target.with_name(target.name + ".gridforge-tmp")
-        try:
-            exporter = getattr(self._application, "export_archived_study_result", None)
-            if not callable(exporter):
-                raise RuntimeError("Application archived Study Result export is unavailable.")
-            payload = exporter(selected[0])
-            if not isinstance(payload, str) or not payload.strip():
-                raise ValueError("Application returned an empty or invalid export document.")
-            target.parent.mkdir(parents=True, exist_ok=True)
-            temporary.write_text(payload.rstrip() + "\n", encoding="utf-8")
-            temporary.replace(target)
-        except Exception as exc:
-            QMessageBox.critical(self, "Study Result export failed", f"The archived execution was not exported.\n\n{exc}")
-            return
-        finally:
-            if temporary.exists():
-                try:
-                    temporary.unlink()
-                except OSError:
-                    pass
-        QMessageBox.information(self, "Study Result export complete", f"Archived execution exported successfully to:\n{target}")
+    def compare_selected_executions(self) -> bool:
+        """Compare exactly two selected live/archive executions through Application."""
+        if self._tabs.currentIndex() == 2:
+            archive_ids = self._selected_archive_ids()
+            execution_refs = tuple(("archive", str(identity)) for identity in archive_ids)
+        elif self._tabs.currentIndex() == 0:
+            execution_refs = self._selected_live_result_refs()
+        elif self._tabs.currentIndex() == 1:
+            execution_refs = self.selected_study_execution_refs()
+        else:
+            execution_refs = (
+                self._selected_live_result_refs()
+                or self.selected_study_execution_refs()
+            )
+            if not execution_refs:
+                archive_ids = self._selected_archive_ids()
+                execution_refs = tuple(("archive", str(identity)) for identity in archive_ids)
+        if len(execution_refs) != 2:
+            self._comparison_details.clear()
+            self._comparison_details.addItem(
+                "Select exactly two live/archive executions in Transient Runs or Execution Archive."
+            )
+            return False
+        return self._compare_execution_refs(execution_refs)
 
     def _compare_selected_archives(self) -> None:
         selected = self._selected_archive_ids()
         if len(selected) != 2:
             return
-        compare = getattr(self._application, "compare_archived_study_results", None)
+        self._compare_execution_refs(
+            (("archive", str(selected[0])), ("archive", str(selected[1])))
+        )
+
+    def _clear_comparison_projection(self) -> None:
+        """Remove all prior comparison values before showing a new outcome."""
+        self._comparison_details.clear()
+        self._archive_comparison.setRowCount(0)
+        self._archive_comparison.setVisible(False)
+        self._transient_signal_comparison.setRowCount(0)
+        self._transient_signal_comparison.setVisible(False)
+
+    def _compare_execution_refs(
+        self, execution_refs: tuple[tuple[str, str], tuple[str, str]]
+    ) -> bool:
+        compare = getattr(self._application, "compare_study_execution_results", None)
         if not callable(compare):
-            self._archive_details.clear()
-            self._archive_details.addItem("Application archive comparison service is unavailable.")
-            return
+            self._clear_comparison_projection()
+            self._comparison_details.addItem(
+                "Application live/archive Study comparison service is unavailable."
+            )
+            self._tabs.setCurrentIndex(4)
+            return False
         try:
-            result = compare(selected[0], selected[1])
-        except Exception:
-            self._archive_details.clear()
-            self._archive_details.addItem("The selected archived executions could not be compared.")
-            return
-        self._archive_details.clear()
+            result = compare(
+                execution_refs[0][0], UUID(execution_refs[0][1]),
+                execution_refs[1][0], UUID(execution_refs[1][1]),
+            )
+        except Exception as exc:
+            self._clear_comparison_projection()
+            self._comparison_details.addItem(
+                f"The selected executions could not be compared: {exc}"
+            )
+            self._tabs.setCurrentIndex(4)
+            return False
+
+        self._clear_comparison_projection()
+        archive_integrity_report = None
+        archive_integrity_error = None
+        compared_records = (
+            getattr(result, "left", None), getattr(result, "right", None)
+        )
+        if any(getattr(record, "record_id", None) is not None for record in compared_records):
+            verify_archive = getattr(self._application, "verify_archived_study_results", None)
+            if callable(verify_archive):
+                try:
+                    archive_integrity_report = verify_archive()
+                except Exception as exc:
+                    archive_integrity_error = f"{type(exc).__name__}: {exc}"
+            else:
+                archive_integrity_error = "Application archive verification is unavailable."
         for line in (
             f"Compatibility: {'COMPATIBLE' if getattr(result, 'compatible', False) else 'INCOMPATIBLE'}",
             str(getattr(result, "compatibility_message", "")),
@@ -985,32 +1640,143 @@ class ReportsWorkspaceView(QWidget):
             f"Same activation generation: {getattr(result, 'same_activation_generation', 'unknown')}",
             f"Numerical comparison: {getattr(result, 'numeric_comparison_status', 'unknown')}",
         ):
-            self._archive_details.addItem(line)
+            self._comparison_details.addItem(line)
+        for diagnostic in tuple(getattr(result, "transient_compatibility_diagnostics", ()) or ()):
+            self._comparison_details.addItem(f"Transient compatibility: {diagnostic}")
         for label, record in (("LEFT", getattr(result, "left", None)), ("RIGHT", getattr(result, "right", None))):
             if record is None:
                 continue
+            source = "ARCHIVE" if getattr(record, "record_id", None) is not None else "LIVE"
             for line in (
+                f"{label} — Source: {source}",
                 f"{label} — Study Case: {getattr(record, 'study_id', 'unknown')}",
                 f"{label} — Project: {getattr(record, 'project_id', 'unknown')}",
-                f"{label} — Record / saved: {getattr(record, 'record_id', 'unknown')} / {getattr(record, 'saved_at', 'unknown')}",
+                f"{label} — Record / saved: {getattr(record, 'record_id', 'live')} / {getattr(record, 'saved_at', '—')}",
                 f"{label} — Type / status: {getattr(record, 'study_type', 'unknown')} / {getattr(record, 'status', 'unknown')}",
                 f"{label} — Activation / source revision: {getattr(record, 'activation_generation', 'unknown')} / {getattr(record, 'source_revision', 'unknown')}",
+                f"{label} — SLD draft document/snapshot/revision: {getattr(record, 'draft_document_id', None) or 'not recorded'} / {getattr(record, 'draft_snapshot_id', None) or 'not recorded'} / {getattr(record, 'draft_revision', None) if getattr(record, 'draft_revision', None) is not None else 'not recorded'}",
             ):
-                self._archive_details.addItem(line)
-        deltas = tuple(getattr(result, "numeric_deltas", ()) or ())
-        self._archive_comparison.setRowCount(len(deltas))
-        for row_index, delta in enumerate(deltas):
+                self._comparison_details.addItem(line)
+            if getattr(record, "record_id", None) is not None:
+                record_id = str(record.record_id)
+                if archive_integrity_error:
+                    integrity = f"UNAVAILABLE — {archive_integrity_error}"
+                elif archive_integrity_report is None:
+                    integrity = "NOT VERIFIED"
+                else:
+                    valid_ids = tuple(getattr(archive_integrity_report, "valid_record_ids", ()) or ())
+                    invalid = tuple(getattr(archive_integrity_report, "invalid_records", ()) or ())
+                    matching = tuple(
+                        (name, message) for name, message in invalid
+                        if record_id in str(name) or record_id in str(message)
+                    )
+                    if any(str(value) == record_id for value in valid_ids):
+                        integrity = "VERIFIED"
+                    elif matching:
+                        integrity = "FAILED — " + "; ".join(str(message) for _, message in matching)
+                    else:
+                        integrity = "NOT CONFIRMED in current verification scope"
+                self._comparison_details.addItem(f"{label} — Archive integrity: {integrity}")
+
+        comparison_compatible = bool(getattr(result, "compatible", False))
+        numeric_status = str(getattr(result, "numeric_comparison_status", "")).strip().upper()
+        transient_comparison = numeric_status.startswith("TRANSIENT_")
+        numeric_deltas = (
+            tuple(getattr(result, "numeric_deltas", ()) or ())
+            if comparison_compatible and numeric_status == "COMPARABLE" else ()
+        )
+        if not comparison_compatible and getattr(result, "numeric_deltas", ()):
+            self._comparison_details.addItem(
+                "Numerical deltas suppressed: the Application marked this comparison incompatible."
+            )
+        self._archive_comparison.setRowCount(len(numeric_deltas))
+        for row_index, delta in enumerate(numeric_deltas):
             values = (
                 getattr(delta, "path", "—"),
                 getattr(delta, "left_value", "—"),
                 getattr(delta, "right_value", "—"),
                 getattr(delta, "delta", "—"),
-                " / ".join(str(value) for value in (getattr(delta, "unit", None), getattr(delta, "base", None)) if value not in (None, "")) or "—",
+                " / ".join(
+                    str(value) for value in (
+                        getattr(delta, "unit", None), getattr(delta, "base", None)
+                    ) if value not in (None, "")
+                ) or "—",
             )
             for column, value in enumerate(values):
                 self._archive_comparison.setItem(row_index, column, QTableWidgetItem(str(value)))
-        self._archive_comparison.setVisible(bool(deltas))
+        self._archive_comparison.setVisible(bool(numeric_deltas))
         self._archive_comparison.resizeColumnsToContents()
+
+        signal_deltas = (
+            tuple(getattr(result, "transient_signal_deltas", ()) or ())
+            if comparison_compatible and numeric_status == "TRANSIENT_COMPARABLE" else ()
+        )
+        if not comparison_compatible and getattr(result, "transient_signal_deltas", ()):
+            self._comparison_details.addItem(
+                "Transient signal deltas suppressed: the Application marked this comparison incompatible."
+            )
+        self._transient_signal_comparison.setRowCount(len(signal_deltas))
+        for row_index, signal in enumerate(signal_deltas):
+            def preview(values: Any) -> str:
+                source = tuple(values or ())
+                shown = ", ".join(str(value) for value in source[:20])
+                return shown + (f" … ({len(source)} total)" if len(source) > 20 else "")
+            values = (
+                getattr(signal, "signal_id", "—"),
+                getattr(signal, "unit", "—"),
+                len(getattr(signal, "deltas", ()) or ()),
+                preview(getattr(signal, "left_values", ())),
+                preview(getattr(signal, "right_values", ())),
+                preview(getattr(signal, "deltas", ())),
+            )
+            for column, value in enumerate(values):
+                self._transient_signal_comparison.setItem(
+                    row_index, column, QTableWidgetItem(str(value))
+                )
+        self._transient_signal_comparison.resizeColumnsToContents()
+        self._transient_signal_comparison.setVisible(bool(signal_deltas))
+
+        transient_events = (
+            tuple(getattr(result, "transient_event_matches", ()) or ())
+            if comparison_compatible and numeric_status == "TRANSIENT_COMPARABLE" else ()
+        )
+        for event in transient_events:
+            self._comparison_details.addItem(
+                "Matched event: "
+                f"{getattr(event, 'left_event_id', '—')} ↔ {getattr(event, 'right_event_id', '—')}; "
+                f"time={getattr(event, 'event_time_s', '—')} s; "
+                f"dispatch delta={getattr(event, 'dispatch_delta_s', '—')} s; "
+                f"{getattr(event, 'transition_type', '—')} "
+                f"{getattr(event, 'target_kind', '—')}:{getattr(event, 'target_id', '—')}"
+            )
+        transient_boundaries = (
+            tuple(getattr(result, "transient_discontinuity_deltas", ()) or ())
+            if comparison_compatible and numeric_status == "TRANSIENT_COMPARABLE" else ()
+        )
+        for boundary in transient_boundaries:
+            for signal in tuple(getattr(boundary, "signals", ()) or ()):
+                self._comparison_details.addItem(
+                    f"Event boundary {getattr(boundary, 'time_s', '—')} s — "
+                    f"{getattr(signal, 'signal_id', '—')}: "
+                    f"pre Δ={getattr(signal, 'pre_delta', '—')} {getattr(signal, 'unit', '')}; "
+                    f"post Δ={getattr(signal, 'post_delta', '—')} {getattr(signal, 'unit', '')}"
+                )
+        self._tabs.setCurrentIndex(4)
+        return True
+
+    def export_execution_refs_for_active_view(self) -> tuple[tuple[str, str], ...]:
+        """Return export identities from the active Reports page only.
+
+        Results, Transient Runs and Execution Archive keep independent
+        selections. Never let a stale selection on an inactive page override
+        the execution the operator is currently exporting.
+        """
+        active_page = self._tabs.currentIndex()
+        if active_page == 1:
+            return self.selected_study_execution_refs()
+        if active_page == 2:
+            return tuple(("archive", str(identity)) for identity in self._selected_archive_ids())
+        return ()
 
     def selected_study_execution_refs(self) -> tuple[tuple[str, str], ...]:
         """Return selected live/archive execution identities in visible row order."""

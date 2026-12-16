@@ -172,6 +172,17 @@ class ControlEngine:
             raise ValueError(f"Unknown Control interlock '{binding.interlock_id}'.")
         self._bindings = (*self._bindings, binding)
 
+    def reset(self) -> None:
+        """Restore the active logic program to its initial state.
+
+        The Application owns project scope and execution serialization; this
+        facade keeps access to the underlying LogicEngine behind Control's
+        runtime boundary.
+        """
+        if self._configuration is None or self._logic_engine is None:
+            raise RuntimeError("Control runtime is inactive; no project Control configuration is committed.")
+        self._logic_engine.reset()
+
     def evaluate(
         self,
         *,

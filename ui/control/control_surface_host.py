@@ -69,22 +69,33 @@ class ControlSurfaceHost(QWidget):
         self._application = application
         self._study_runtime = study_runtime
         self._study_reports_view: ReportsWorkspaceView | None = None
+        self._study_result_export_handler: Any | None = None
         self._host = EngineeringEditorHost(parent=self)
         self._shelves: dict[str, ToolShelf] = {}
         self._sld_document: Any | None = None
 
         if study_runtime is not None:
-            export_action_id = "tool.study.export"
-            if action_router is not None and not action_router.has(export_action_id):
-                action_router.register(export_action_id, self.export_selected_study_comparison)
-            if action_router is None:
-                previous_study_activator = activators.get("study")
-                def activate_study_tool(tool_id: str) -> object:
-                    if tool_id == "export":
-                        return self.export_selected_study_comparison()
-                    if callable(previous_study_activator):
-                        return previous_study_activator(tool_id)
-                    return None
+            previous_study_activator = activators.get("study")
+
+            def activate_study_tool(tool_id: str) -> object:
+                if tool_id == "export":
+                    return self.export_selected_study_comparison()
+                activate = getattr(study_runtime, "activate", None)
+                if callable(activate):
+                    return activate(tool_id)
+                if callable(previous_study_activator):
+                    return previous_study_activator(tool_id)
+                return None
+
+            if action_router is not None:
+                for definition in tuple(getattr(study_runtime, "definitions", ())):
+                    action_id = f"tool.study.{definition.tool_id}"
+                    if not action_router.has(action_id):
+                        action_router.register(
+                            action_id,
+                            lambda tool_id=definition.tool_id: activate_study_tool(tool_id),
+                        )
+            else:
                 activators["study"] = activate_study_tool
 
         def make_tool_shelf(editor_type: str, parent: QWidget) -> ToolShelf:
@@ -141,6 +152,7 @@ class ControlSurfaceHost(QWidget):
 
         study_surface = ReportsWorkspaceView(application, parent=self._host)
         self._study_reports_view = study_surface
+        study_surface.set_export_handler(self.export_selected_study_comparison)
         if study_runtime is not None:
             study_runtime.bind_reports_view(study_surface)
         self._host.register_editor(
@@ -161,8 +173,79 @@ class ControlSurfaceHost(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self._host)
 
+    def bind_study_case_panel(self, panel: Any) -> None:
+        """Bind Study Case selection and detailed results into the canonical Reports canvas."""
+        reports = self._study_reports_view
+        if reports is None:
+            raise RuntimeError("ReportsWorkspaceView is not configured.")
+        bind = getattr(reports, "bind_study_cases_panel", None)
+        if not callable(bind):
+            raise RuntimeError("ReportsWorkspaceView does not expose Study Cases integration.")
+        bind(panel)
+        selected_id = getattr(panel, "selected_case_id", None)
+        self.select_study_result(selected_id() if callable(selected_id) else None)
+
+    def select_study_result(self, study_id: object | None) -> None:
+        """Select the live result corresponding to the current Explorer identity."""
+        reports = self._study_reports_view
+        if reports is None:
+            return
+        select = getattr(reports, "select_result_by_study_id", None)
+        if callable(select):
+            select(study_id)
+
+    def bind_study_result_export_handler(self, handler: Any) -> None:
+        """Bind Application read-model export serialization from the composition root."""
+        if not callable(handler):
+            raise TypeError("Study result export handler must be callable.")
+        self._study_result_export_handler = handler
+
+    def _export_published_study_result(self, result: object) -> None:
+        handler = self._study_result_export_handler
+        if not callable(handler):
+            QMessageBox.information(
+                self, "Study Result Export",
+                "Published Study Result export is not configured.",
+            )
+            return
+        filename, selected_filter = QFileDialog.getSaveFileName(
+            self, "Export Study Result", "study-result.json",
+            "JSON result (*.json);;Engineering CSV (*.csv)",
+        )
+        if not filename:
+            return
+        destination = Path(filename)
+        if destination.suffix.lower() not in {".json", ".csv"}:
+            suffix = ".csv" if "CSV" in selected_filter.upper() else ".json"
+            destination = destination.with_suffix(suffix)
+        temporary_path: Path | None = None
+        try:
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=destination.parent,
+                prefix=f".{destination.name}.", suffix=destination.suffix,
+                delete=False,
+            ) as temporary_file:
+                temporary_path = Path(temporary_file.name)
+            handler(result, str(temporary_path))
+            os.replace(temporary_path, destination)
+            temporary_path = None
+        except Exception as exc:
+            QMessageBox.critical(self, "Study Result Export Failed", str(exc))
+            return
+        finally:
+            if temporary_path is not None:
+                try:
+                    temporary_path.unlink()
+                except OSError:
+                    pass
+        QMessageBox.information(
+            self, "Study Result Export",
+            f"Study export saved to {destination}",
+        )
+
     def export_selected_study_comparison(self) -> None:
-        """Export a selected contingency result or a two-execution comparison."""
+        """Export a selected published result or one/two live/archive executions."""
         runtime = self._study_runtime
         reports = self._study_reports_view
         if runtime is None or reports is None:
@@ -172,53 +255,79 @@ class ControlSurfaceHost(QWidget):
         if callable(activate):
             activate("export")
             self.refresh_tool_shelves()
-        execution_refs = reports.selected_study_execution_refs()
-        export_comparison = len(execution_refs) == 2
-        if export_comparison:
-            title = "Export Study Comparison"
-            default_name = "study-comparison.json"
-        else:
-            title = "Export Contingency Study Result"
-            default_name = "contingency-study-result.json"
+
+        selection_for_active_view = getattr(
+            reports, "export_execution_refs_for_active_view", None
+        )
+        execution_refs = (
+            tuple(selection_for_active_view())
+            if callable(selection_for_active_view) else ()
+        )
+        if len(execution_refs) > 2:
+            QMessageBox.information(
+                self, "Study Result Export",
+                "Select exactly one execution to export or exactly two executions to compare.",
+            )
+            return
+        if len(execution_refs) == 1:
+            selected_result = reports.result_for_execution(
+                execution_refs[0][0], execution_refs[0][1]
+            )
+            if selected_result is not None:
+                self._export_published_study_result(selected_result)
+                return
+            QMessageBox.information(
+                self, "Study Result Export",
+                "The selected live/archive execution is no longer available.",
+            )
+            return
+        if not execution_refs:
+            selected_result = reports.selected_result()
+            if selected_result is not None:
+                self._export_published_study_result(selected_result)
+                return
+            QMessageBox.information(
+                self, "Study Result Export",
+                "Select a published result or one/two live/archive executions before exporting.",
+            )
+            return
+
         filename, _selected_filter = QFileDialog.getSaveFileName(
-            self, title, default_name, "JSON files (*.json)",
+            self, "Export Study Comparison", "study-comparison.json",
+            "JSON files (*.json)",
         )
         if not filename:
             return
         destination = Path(filename)
         if destination.suffix.lower() != ".json":
             destination = destination.with_suffix(".json")
+        temporary_path: Path | None = None
         try:
-            if export_comparison:
-                payload = runtime.export_selected_comparison(
-                    execution_refs[0][0], execution_refs[0][1],
-                    execution_refs[1][0], execution_refs[1][1],
-                )
-            else:
-                payload = runtime.export_selected_result()
+            payload = runtime.export_selected_comparison(
+                execution_refs[0][0], execution_refs[0][1],
+                execution_refs[1][0], execution_refs[1][1],
+            )
             if not isinstance(payload, str) or not payload:
-                raise RuntimeError("Application returned an empty Study export.")
-            temporary_path: Path | None = None
-            try:
-                with tempfile.NamedTemporaryFile(
-                    mode="w", encoding="utf-8", dir=destination.parent,
-                    prefix=f".{destination.name}.", suffix=".tmp", delete=False,
-                ) as temporary_file:
-                    temporary_path = Path(temporary_file.name)
-                    temporary_file.write(payload)
-                    temporary_file.flush()
-                    os.fsync(temporary_file.fileno())
-                os.replace(temporary_path, destination)
-                temporary_path = None
-            finally:
-                if temporary_path is not None:
-                    try:
-                        temporary_path.unlink()
-                    except OSError:
-                        pass
+                raise RuntimeError("Application returned an empty Study comparison export.")
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", dir=destination.parent,
+                prefix=f".{destination.name}.", suffix=".tmp", delete=False,
+            ) as temporary_file:
+                temporary_path = Path(temporary_file.name)
+                temporary_file.write(payload)
+                temporary_file.flush()
+                os.fsync(temporary_file.fileno())
+            os.replace(temporary_path, destination)
+            temporary_path = None
         except Exception as exc:
             QMessageBox.critical(self, "Study Result Export Failed", str(exc))
             return
+        finally:
+            if temporary_path is not None:
+                try:
+                    temporary_path.unlink()
+                except OSError:
+                    pass
         QMessageBox.information(self, "Study Result Export", f"Study export saved to {destination}")
 
     @property

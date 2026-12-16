@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Callable, Iterable
 from uuid import UUID
 
@@ -13,9 +14,19 @@ from ui.panels.transient_result_view import TransientResultViewWidget
 from core.application.read_models import TransientResultPresentationReadModel
 
 from ui.core.qt import (
-    QComboBox, QDoubleValidator, QFormLayout, QLabel, QLineEdit, QListWidget,
+    QComboBox, QDoubleValidator, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QListWidget,
     QFileDialog, QMessageBox, QPlainTextEdit, QPushButton, QTableWidget, QTableWidgetItem, QTimer, QVBoxLayout, QWidget,
 )
+
+
+def _result_field(value: object, name: str, default: object = None) -> object:
+    """Read a live dataclass field or a detached archive dataclass mapping."""
+    if isinstance(value, Mapping):
+        fields = value.get("fields")
+        if isinstance(fields, Mapping) and name in fields:
+            return fields[name]
+        return value.get(name, default)
+    return getattr(value, name, default)
 
 
 class StudyCasesPanelWidget(QWidget):
@@ -38,6 +49,8 @@ class StudyCasesPanelWidget(QWidget):
         self._result_selection_handler: Callable[[UUID | None], object] | None = None
         self._selection_changed_handler: Callable[[object | None], object] | None = None
         self._case_rows: tuple[object, ...] = ()
+        # Preserve an explicit Inspector/Explorer clear across case-list refreshes.
+        self._case_selection_explicitly_cleared = False
         self._run_future = None
         self._run_timer = QTimer(self)
         self._run_timer.setInterval(100)
@@ -86,6 +99,7 @@ class StudyCasesPanelWidget(QWidget):
         self._add_protection_pair.clicked.connect(self._add_protection_coordination_pair)
         self._remove_protection_pair.clicked.connect(self._remove_protection_coordination_pair)
         self._study_type.currentIndexChanged.connect(self._refresh_protection_catalog)
+        self._study_type.currentIndexChanged.connect(self._update_authoring_fields)
         self._protection_downstream.currentIndexChanged.connect(self._refresh_binding_choices)
         self._protection_upstream.currentIndexChanged.connect(self._refresh_binding_choices)
         self._slack_bus = QComboBox(self)
@@ -299,6 +313,8 @@ class StudyCasesPanelWidget(QWidget):
         self._contingency_detail_table.setVisible(False)
         self._transient_result_view = TransientResultViewWidget(self)
         self._archive_heading = QLabel("Archived Executions", self)
+        self._archive_integrity_status = QLabel("Archive integrity has not been checked.", self)
+        self._archive_integrity_status.setWordWrap(True)
         self._archive_search = QLineEdit(self)
         self._archive_search.setPlaceholderText("Search archived Study Case, type, status or record ID…")
         self._archive_status_filter = QComboBox(self)
@@ -335,44 +351,150 @@ class StudyCasesPanelWidget(QWidget):
         self._cancel.clicked.connect(self._cancel_active_study)
         self._list.currentRowChanged.connect(self._on_case_selected)
 
+        self._authoring_widget = QWidget(self)
+        authoring_layout = QVBoxLayout(self._authoring_widget)
+        authoring_layout.setContentsMargins(4, 4, 4, 4)
+        authoring_layout.addWidget(QLabel("Create a New Study Case", self._authoring_widget))
+        authoring_layout.addLayout(form)
+        self._authoring_feedback = QLabel(
+            "Create a new immutable Study Case. Existing cases are inspected read-only.",
+            self._authoring_widget,
+        )
+        self._authoring_feedback.setWordWrap(True)
+        authoring_layout.addWidget(self._authoring_feedback)
+        authoring_layout.addWidget(self._create)
+        self._authoring_form = form
+        self._authoring_common_fields = (self._case_name, self._study_type)
+        self._authoring_fields_by_type = {
+            "power_flow": (self._slack_bus, self._pv_buses, self._base_mva),
+            "short_circuit": (
+                self._fault_bus, self._fault_type, self._sequence_requirements,
+                self._fault_r, self._fault_x, self._base_mva,
+            ),
+            "transient_stability": (
+                self._slack_bus, self._pv_buses, self._base_mva,
+                self._end_time, self._dt, self._transient_events,
+            ),
+            "contingency": (
+                self._contingency_type, self._contingency_elements,
+                self._contingency_element_types, self._voltage_min,
+                self._voltage_max, self._thermal_limit,
+            ),
+            "protection": (
+                self._protection_evaluation_time, self._protection_evaluation_step,
+                self._protection_scenario_id, self._fault_bus, self._fault_type,
+                self._fault_r, self._fault_x, self._base_mva,
+                self._protection_scenario_list, self._add_protection_scenario,
+                self._remove_protection_scenario, self._protection_downstream,
+                self._protection_downstream_binding, self._protection_upstream,
+                self._protection_upstream_binding, self._protection_breaker_time,
+                self._protection_breaker_time_max, self._protection_cti,
+                self._protection_coordination_list, self._add_protection_pair,
+                self._remove_protection_pair,
+            ),
+        }
+        self._authoring_field_widgets = tuple(dict.fromkeys(
+            widget for widgets in self._authoring_fields_by_type.values() for widget in widgets
+        ))
+        self._update_authoring_fields()
+
+        self._command_widget = QWidget(self)
+        command_layout = QHBoxLayout(self._command_widget)
+        command_layout.setContentsMargins(0, 0, 0, 0)
+        command_layout.addWidget(self._run)
+        command_layout.addWidget(self._run_draft)
+        command_layout.addWidget(self._cancel)
+
+        # Detailed and specialized result projections are re-homed into the
+        # central Reports canvas. StudyProjection continues to populate these
+        # same widgets; this avoids losing Contingency, Protection and detailed
+        # Power Flow / Short-Circuit presentation when Explorer is compacted.
+        self._specialized_results_widget = QWidget(self)
+        specialized_layout = QVBoxLayout(self._specialized_results_widget)
+        specialized_layout.addWidget(QLabel(
+            "Detailed and specialized Study result fields — read-only Application projections.",
+            self._specialized_results_widget,
+        ))
+        for widget in (
+            self._result_heading, self._result_list, self._result_detail_filter,
+            self._result_section_filter, self._result_detail_summary,
+            self._result_detail_table, self._contingency_filter,
+            self._contingency_search, self._contingency_table,
+            self._contingency_aggregate_heading, self._contingency_aggregate_summary,
+            self._contingency_aggregate_table, self._contingency_scenario_heading,
+            self._contingency_scenario_summary, self._contingency_scenario_table,
+            self._contingency_detail_heading, self._contingency_detail_summary,
+            self._contingency_detail_table,
+        ):
+            specialized_layout.addWidget(widget)
+
+        # Keep only genuinely duplicate compatibility surfaces hidden. The
+        # canonical Reports canvas owns archive, transient and export controls.
+        self._legacy_results_widget = QWidget(self)
+        legacy_layout = QVBoxLayout(self._legacy_results_widget)
+        for widget in (
+            self._export_button, self._comparison_table, self._transient_result_view,
+            self._archive_heading, self._archive_search, self._archive_status_filter,
+            self._archive_list, self._compare_archive,
+        ):
+            legacy_layout.addWidget(widget)
+        self._legacy_results_widget.hide()
+
+        # Explorer stays concise and identity-driven.
         layout = QVBoxLayout(self)
-        layout.addWidget(QLabel("Create Study Case", self))
-        layout.addLayout(form)
-        layout.addWidget(self._create)
+        layout.addWidget(QLabel("Study Cases", self))
         layout.addWidget(self._list)
-        layout.addWidget(self._run)
-        layout.addWidget(self._run_draft)
-        layout.addWidget(self._cancel)
-        layout.addWidget(self._result_heading)
-        layout.addWidget(self._result_list)
-        layout.addWidget(self._result_detail_filter)
-        layout.addWidget(self._result_section_filter)
-        layout.addWidget(self._result_detail_summary)
-        layout.addWidget(self._result_detail_table)
-        layout.addWidget(self._export_button)
-        layout.addWidget(self._comparison_table)
-        layout.addWidget(self._contingency_filter)
-        layout.addWidget(self._contingency_search)
-        layout.addWidget(self._contingency_table)
-        layout.addWidget(self._contingency_aggregate_heading)
-        layout.addWidget(self._contingency_aggregate_summary)
-        layout.addWidget(self._contingency_aggregate_table)
-        layout.addWidget(self._contingency_scenario_heading)
-        layout.addWidget(self._contingency_scenario_summary)
-        layout.addWidget(self._contingency_scenario_table)
-        layout.addWidget(self._contingency_detail_heading)
-        layout.addWidget(self._contingency_detail_summary)
-        layout.addWidget(self._contingency_detail_table)
-        layout.addWidget(self._transient_result_view)
-        layout.addWidget(self._archive_heading)
-        layout.addWidget(self._archive_search)
-        layout.addWidget(self._archive_status_filter)
-        layout.addWidget(self._archive_list)
-        layout.addWidget(self._compare_archive)
+        layout.addWidget(self._archive_integrity_status)
+        layout.addStretch(1)
         self._archive_list.currentRowChanged.connect(self._on_archive_selected)
         self._archive_list.itemSelectionChanged.connect(self._update_archive_comparison_enabled)
         self._archive_search.textChanged.connect(self._on_archive_search_changed)
         self.set_result_details("Select a completed study to inspect its results.", ())
+
+    def authoring_widget(self) -> QWidget:
+        """Return the contextual new-case authoring surface for Study Inspector."""
+        return self._authoring_widget
+
+    def command_widget(self) -> QWidget:
+        """Return the existing controller-bound Run/Run Draft/Cancel commands."""
+        return self._command_widget
+
+    def specialized_results_widget(self) -> QWidget:
+        """Return detailed result projections for the canonical Reports canvas."""
+        return self._specialized_results_widget
+
+    def select_archived_record(self, record_id: UUID | None) -> bool:
+        """Synchronize Reports archive selection with StudyProjection's read-only panel path."""
+        target = None if record_id is None else str(record_id)
+        selected_index = next(
+            (
+                index for index in range(self._archive_list.count())
+                if str(self._archive_list.item(index).data(32)) == target
+            ),
+            -1,
+        )
+        blocked = self._archive_list.blockSignals(True)
+        try:
+            self._archive_list.clearSelection()
+            self._archive_list.setCurrentRow(selected_index)
+            if selected_index >= 0:
+                self._archive_list.item(selected_index).setSelected(True)
+        finally:
+            self._archive_list.blockSignals(blocked)
+        self._on_archive_selected(selected_index)
+        return selected_index >= 0
+
+    def _update_authoring_fields(self, *_args: object) -> None:
+        """Show only the typed fields belonging to the selected Study Case kind."""
+        study_type = str(self._study_type.currentData() or "")
+        visible_fields = set(self._authoring_common_fields)
+        visible_fields.update(self._authoring_fields_by_type.get(study_type, ()))
+        for widget in (*self._authoring_common_fields, *self._authoring_field_widgets):
+            visible = widget in visible_fields
+            widget.setVisible(visible)
+            label = self._authoring_form.labelForField(widget)
+            if label is not None:
+                label.setVisible(visible)
 
     def set_available_buses(self, bus_ids: Iterable[str]) -> None:
         """Refresh Bus choices from the Application network read model."""
@@ -398,12 +520,12 @@ class StudyCasesPanelWidget(QWidget):
             for row in self._case_rows:
                 study_type = str(getattr(row, "study_type", "study"))
                 status = str(getattr(row, "status", "unknown"))
-                status_label = {"started": "running", "ready": "ready"}.get(status, status)
+                status_label = {"started": "running", "ready": "configured", "created": "configured", "completed": "completed", "failed": "failed", "cancelled": "cancelled"}.get(status, status)
                 freshness = "" if bool(getattr(row, "current", True)) else " [STALE]"
                 display_name = str(getattr(row, "display_name", study_type))
                 message = str(getattr(row, "message", "") or "")
                 suffix = f" — {message}" if message else ""
-                labels.append(f"{display_name} [{status_label}]{freshness}{suffix}")
+                labels.append(f"{display_name} — {study_type.replace('_', ' ').title()} [{status_label.upper()}]{freshness}{suffix}")
             self._list.addItems(tuple(labels))
             for index, row in enumerate(self._case_rows):
                 details = tuple(getattr(row, "details", ()) or ())
@@ -422,7 +544,8 @@ class StudyCasesPanelWidget(QWidget):
                                    if getattr(row, "study_id", None) == previous_id), -1)
             if restored_index >= 0:
                 self._list.setCurrentRow(restored_index)
-            elif self._case_rows:
+            elif self._case_rows and previous_id is None and not self._case_selection_explicitly_cleared:
+                # Default only on first load; do not replace a cleared or removed selection.
                 self._list.setCurrentRow(0)
         finally:
             self._list.blockSignals(previous_signal_state)
@@ -557,6 +680,7 @@ class StudyCasesPanelWidget(QWidget):
 
     def set_run_handler(self, handler: Callable[[UUID], object] | None) -> None:
         self._run_handler = handler
+        self._update_draft_run_enabled()
 
     def set_run_draft_handler(self, handler: Callable[[UUID], object] | None) -> None:
         self._run_draft_handler = handler
@@ -564,6 +688,7 @@ class StudyCasesPanelWidget(QWidget):
 
     def set_cancel_handler(self, handler: Callable[[UUID], bool] | None) -> None:
         self._cancel_handler = handler
+        self._update_draft_run_enabled()
 
     def set_run_error_handler(self, handler: Callable[[BaseException], object] | None) -> None:
         self._run_error_handler = handler
@@ -616,6 +741,35 @@ class StudyCasesPanelWidget(QWidget):
         if self._archive_search_handler is not None:
             self._archive_search_handler(str(value))
 
+    def set_archive_verification(self, report: object | None, *, error: str | None = None) -> None:
+        """Show archive lifecycle/integrity without conflating absence and emptiness."""
+        if error:
+            self._archive_integrity_status.setText(f"Archive verification unavailable: {error}")
+            self._archive_integrity_status.setToolTip(str(error))
+            return
+        if report is None:
+            self._archive_integrity_status.setText("Archive integrity has not been checked.")
+            self._archive_integrity_status.setToolTip("")
+            return
+        status = str(getattr(report, "status", "unknown"))
+        scanned = int(getattr(report, "scanned_count", 0) or 0)
+        valid_ids = tuple(getattr(report, "valid_record_ids", ()) or ())
+        invalid = tuple(getattr(report, "invalid_records", ()) or ())
+        if status == "missing":
+            label = "Archive: not created for this project."
+        elif status == "empty":
+            label = "Archive: present; no execution records yet."
+        elif status == "partial":
+            label = f"Archive: partially readable — {len(valid_ids)} valid, {len(invalid)} invalid of {scanned} scanned."
+        elif status == "verified":
+            label = f"Archive: verified — all {scanned} archived execution record(s) passed integrity checks."
+        else:
+            label = f"Archive: integrity state unavailable ({status})."
+        self._archive_integrity_status.setText(label)
+        self._archive_integrity_status.setToolTip("\\n".join(
+            f"{name}: {message}" for name, message in invalid
+        ))
+
     def set_archived_results(self, records: Iterable[object]) -> None:
         """Store durable execution history and render the current local status filter."""
         self._archive_rows = tuple(records)
@@ -650,12 +804,12 @@ class StudyCasesPanelWidget(QWidget):
                 item = self._archive_list.item(self._archive_list.count() - 1)
                 item.setData(32, getattr(row, "record_id", None))
                 tooltip = [
-                    f"Archive record: {getattr(row, 'record_id', 'unknown')}",
+                    f"Archive record ID (unique archived execution): {getattr(row, 'record_id', 'unknown')}",
                     f"Saved at (UTC): {getattr(row, 'saved_at', 'unknown')}",
-                    f"Study Case: {getattr(row, 'study_id', 'unknown')}",
-                    f"Project: {getattr(row, 'project_id', 'unknown')}",
-                    f"Activation generation: {getattr(row, 'activation_generation', 'unknown')}",
-                    f"Source revision: {getattr(row, 'source_revision', 'unknown')}",
+                    f"Original Study Case ID: {getattr(row, 'study_id', 'unknown')}",
+                    f"Original Project ID: {getattr(row, 'project_id', 'unknown')}",
+                    f"Original activation generation: {getattr(row, 'activation_generation', 'unknown')}",
+                    f"Original source revision: {getattr(row, 'source_revision', 'unknown')}",
                     f"Study type/status: {getattr(row, 'study_type', 'unknown')} / {getattr(row, 'status', 'unknown')}",
                 ]
                 message = str(getattr(row, "message", "") or "").strip()
@@ -1427,53 +1581,95 @@ class StudyCasesPanelWidget(QWidget):
         values = tuple(str(line) for line in lines)
         self._result_list.addItems(values if values else ("No numerical result payload is available.",))
 
-    def set_protection_study_result(self, selected_result: object) -> None:
-        """Render the canonical Application Protection Study result without recalculation."""
-        value = getattr(selected_result, "value", None)
+    def set_protection_study_result(self, selected_result: object, *, historical: bool = False) -> None:
+        """Render published live or archived Protection evidence without recalculation."""
+        value = _result_field(selected_result, "value")
         if value is None:
             self.set_result_details(
-                "Protection Study Result",
-                (f"Status: {getattr(selected_result, 'status', 'unknown')}",
-                 str(getattr(selected_result, "message", "") or "No published Protection result is available.")),
+                "Archived Protection Study Result" if historical else "Protection Study Result",
+                (
+                    f"Status: {_result_field(selected_result, 'status', 'unknown')}",
+                    str(_result_field(selected_result, "message", "") or
+                        "No published Protection result is available."),
+                ),
             )
             return
-        scenarios = tuple(getattr(value, "fault_scenarios", ()) or ())
+
+        scenarios = tuple(_result_field(value, "fault_scenarios", ()) or ())
+        dependency_fingerprints = _result_field(value, "dependency_fingerprints", {}) or {}
         lines = [
-            f"Study: {getattr(selected_result, 'study_id', 'unknown')}",
-            f"Project: {getattr(selected_result, 'project_id', 'unknown')}",
-            f"Overall status: {getattr(value, 'status', getattr(selected_result, 'status', 'unknown'))}",
+            f"Execution source: {'ARCHIVE' if historical else 'LIVE'}",
+            f"Study: {_result_field(selected_result, 'study_id', 'unknown')}",
+            f"Project: {_result_field(selected_result, 'project_id', 'unknown')}",
+            f"Overall status: {_result_field(value, 'status', _result_field(selected_result, 'status', 'unknown'))}",
+            f"Evaluation scope: {_result_field(value, 'evaluation_scope', 'unknown')} (non-operating)",
+            f"Dependency snapshot: {_result_field(value, 'dependency_snapshot_status', 'unavailable')}",
+            f"Dependency fingerprints: {len(dependency_fingerprints)}",
+            f"Measurement snapshot evaluated: {bool(_result_field(value, 'measurement_snapshot_evaluated', False))}",
             f"Fault scenarios: {len(scenarios)}",
         ]
+        if historical:
+            lines.extend((
+                f"Archive record: {_result_field(selected_result, 'record_id', 'unknown')}",
+                f"Saved at (UTC): {_result_field(selected_result, 'saved_at', 'unknown')}",
+                f"Source revision: {_result_field(selected_result, 'source_revision', 'unknown')}",
+            ))
+
         for index, scenario in enumerate(scenarios, start=1):
-            configuration = getattr(scenario, "configuration", None)
-            short_circuit = getattr(scenario, "short_circuit_result", None)
-            execution = getattr(scenario, "execution", None)
-            fault_type = getattr(configuration, "fault_type", "unknown")
-            fault_type = getattr(fault_type, "value", fault_type)
+            configuration = _result_field(scenario, "configuration")
+            short_circuit = _result_field(scenario, "short_circuit_result")
+            execution = _result_field(scenario, "execution")
+            fault_type = _result_field(configuration, "fault_type", "unknown")
+            fault_type = _result_field(fault_type, "value", fault_type)
             lines.extend((
                 "",
-                f"SCENARIO {index}: {getattr(scenario, 'scenario_id', 'unknown')}",
-                f"Fault: {fault_type} at Bus {getattr(configuration, 'fault_bus_id', 'unknown')}",
-                f"Impedance: {getattr(configuration, 'fault_impedance', None)!s} Ω",
-                f"Short-circuit status: {getattr(getattr(short_circuit, 'status', 'unknown'), 'value', getattr(short_circuit, 'status', 'unknown'))}",
-                f"Measurement complete: {bool(getattr(scenario, 'measurement_contributions_complete', False))}",
-                f"Relay evaluation complete: {bool(getattr(scenario, 'relay_evaluation_completed', False))}",
+                f"SCENARIO {index}: {_result_field(scenario, 'scenario_id', 'unknown')}",
+                f"Fault: {fault_type} at Bus {_result_field(configuration, 'fault_bus_id', 'unknown')}",
+                f"Impedance: {_result_field(configuration, 'fault_impedance', None)!s} Ω",
+                f"Short-circuit status: {_result_field(_result_field(short_circuit, 'status', 'unknown'), 'value', _result_field(short_circuit, 'status', 'unknown'))}",
+                f"Measurement complete: {bool(_result_field(scenario, 'measurement_contributions_complete', False))}",
+                f"Relay evaluation complete: {bool(_result_field(scenario, 'relay_evaluation_completed', False))}",
             ))
-            decisions = tuple(getattr(execution, "decisions", ()) or ())
+
+            samples = tuple(_result_field(scenario, "measurement_samples", ()) or ())
+            lines.append(f"Detached measurement samples retained: {len(samples)}")
+            for sample in samples:
+                provenance = _result_field(sample, "provenance", {})
+                lines.append(
+                    "  Sample "
+                    f"binding={_result_field(sample, 'binding_id', 'unknown')}; "
+                    f"element/input={_result_field(sample, 'protection_element_id', 'unknown')}/"
+                    f"{_result_field(sample, 'relay_input_id', 'unknown')}; "
+                    f"channel={_result_field(sample, 'channel_id', 'unknown')}; "
+                    f"instrument={_result_field(sample, 'instrument_id', 'unknown')}; "
+                    f"quantity={_result_field(sample, 'quantity_key', 'unknown')}; "
+                    f"phase/sequence={_result_field(sample, 'phase_or_sequence', 'unknown')}; "
+                    f"value={_result_field(sample, 'value', None)!s} "
+                    f"{_result_field(sample, 'unit', '')}; "
+                    f"reference basis={_result_field(sample, 'reference_basis_id', 'unknown')}"
+                )
+                lines.append(
+                    "    Sample provenance: "
+                    f"project={_result_field(provenance, 'project_id', 'unknown')}; "
+                    f"activation generation={_result_field(provenance, 'activation_generation', 'unknown')}; "
+                    f"topology revision={_result_field(provenance, 'topology_revision', 'unknown')}"
+                )
+
+            decisions = tuple(_result_field(execution, "decisions", ()) or ())
             lines.append(f"Relay decisions: {len(decisions)}")
             for decision in decisions:
                 lines.append(
-                    f"  {getattr(decision, 'element_id', 'unknown')} / Relay "
-                    f"{getattr(decision, 'relay_id', 'unknown')}: "
-                    f"pickup={bool(getattr(decision, 'pickup', False))}; "
-                    f"operate={bool(getattr(decision, 'operate', False))}; "
-                    f"trip request={bool(getattr(decision, 'trip_request', False))}; "
-                    f"blocked={bool(getattr(decision, 'blocked', False))}; "
-                    f"valid={bool(getattr(decision, 'valid', False))}; "
-                    f"operating time={getattr(decision, 'operating_time', None)!s} s"
+                    f"  {_result_field(decision, 'element_id', 'unknown')} / Relay "
+                    f"{_result_field(decision, 'relay_id', 'unknown')}: "
+                    f"pickup={bool(_result_field(decision, 'pickup', False))}; "
+                    f"operate={bool(_result_field(decision, 'operate', False))}; "
+                    f"trip request={bool(_result_field(decision, 'trip_request', False))}; "
+                    f"blocked={bool(_result_field(decision, 'blocked', False))}; "
+                    f"valid={bool(_result_field(decision, 'valid', False))}; "
+                    f"operating time={_result_field(decision, 'operating_time', None)!s} s"
                 )
-                metadata = getattr(decision, "metadata", {})
-                if isinstance(metadata, dict) or hasattr(metadata, "items"):
+                metadata = _result_field(decision, "metadata", {})
+                if isinstance(metadata, Mapping) or hasattr(metadata, "items"):
                     for metadata_key, metadata_value in metadata.items():
                         key = str(metadata_key).strip().lower()
                         if key in {
@@ -1484,22 +1680,64 @@ class StudyCasesPanelWidget(QWidget):
                             "validated_measurement_snapshots_by_element",
                         }:
                             lines.append(f"    {metadata_key}: {metadata_value!s}")
-            coordination = getattr(scenario, "coordination_report", None)
-            for grade in tuple(getattr(coordination, "grades", ()) or ()):
-                lines.append(
-                    f"  Coordination {getattr(grade, 'downstream_function_id', 'unknown')} → "
-                    f"{getattr(grade, 'upstream_function_id', 'unknown')}: "
-                    f"{getattr(grade, 'status', 'unknown')}; available CTI="
-                    f"{getattr(grade, 'available_cti_s', None)!s} s; required CTI="
-                    f"{getattr(grade, 'required_cti_s', None)!s} s"
-                )
-            lines.extend(f"  Diagnostic: {item}" for item in tuple(getattr(scenario, "diagnostics", ()) or ()))
-        self.set_result_details("Protection Study — Scenario Results", lines)
+                evidence = _result_field(metadata, "scenario_input_evidence", {})
+                if isinstance(evidence, Mapping) and evidence:
+                    lines.append(
+                        "    Validated input snapshots presented to relay "
+                        "(not proof of causal reads):"
+                    )
+                    for input_id, item in evidence.items():
+                        lines.append(
+                            f"      {input_id}: kind={_result_field(item, 'input_kind', 'unknown')}; "
+                            f"bindings={_result_field(item, 'binding_ids', ())}; "
+                            f"channels={_result_field(item, 'channel_ids', ())}; "
+                            f"instruments={_result_field(item, 'instrument_ids', ())}; "
+                            f"quantities={_result_field(item, 'quantity_keys', ())}; "
+                            f"phases={_result_field(item, 'phase_or_sequences', ())}"
+                        )
+                        lines.append(
+                            f"        sample values={_result_field(item, 'sample_values', ())} "
+                            f"{_result_field(item, 'sample_units', ())}; "
+                            f"presented value={_result_field(item, 'presented_value', None)!s} "
+                            f"{_result_field(item, 'presented_value_unit', '')}; "
+                            f"reference basis={_result_field(item, 'presented_reference_basis_id', None)}"
+                        )
+                        lines.append(
+                            f"        project={_result_field(item, 'project_id', 'unknown')}; "
+                            f"activation generation={_result_field(item, 'activation_generation', 'unknown')}; "
+                            f"topology revision={_result_field(item, 'topology_revision', 'unknown')}"
+                        )
 
-    def select_case(self, study_id: UUID) -> None:
+            coordination = _result_field(scenario, "coordination_report")
+            for grade in tuple(_result_field(coordination, "grades", ()) or ()):
+                lines.append(
+                    f"  Coordination {_result_field(grade, 'downstream_function_id', 'unknown')} → "
+                    f"{_result_field(grade, 'upstream_function_id', 'unknown')}: "
+                    f"{_result_field(grade, 'status', 'unknown')}; available CTI="
+                    f"{_result_field(grade, 'available_cti_s', None)!s} s; required CTI="
+                    f"{_result_field(grade, 'required_cti_s', None)!s} s"
+                )
+            lines.extend(
+                f"  Diagnostic: {item}"
+                for item in tuple(_result_field(scenario, "diagnostics", ()) or ())
+            )
+
+        self.set_result_details(
+            "Archived Protection Study — Scenario Results" if historical
+            else "Protection Study — Scenario Results",
+            lines,
+        )
+
+    def select_case(self, study_id: UUID | None) -> None:
+        """Select a canonical Study Case identity, or clear selection when None."""
+        if study_id is None:
+            self._case_selection_explicitly_cleared = True
+            if self._list.currentRow() >= 0:
+                self._list.setCurrentRow(-1)
+            return
         index = next((i for i, row in enumerate(self._case_rows)
                       if getattr(row, "study_id", None) == study_id), -1)
-        if index >= 0:
+        if index >= 0 and self._list.currentRow() != index:
             self._list.setCurrentRow(index)
 
     def selected_case(self) -> object | None:
@@ -1517,6 +1755,8 @@ class StudyCasesPanelWidget(QWidget):
         return study_id if isinstance(study_id, UUID) else None
 
     def _on_case_selected(self, _index: int) -> None:
+        if self._list.currentRow() >= 0:
+            self._case_selection_explicitly_cleared = False
         self._update_draft_run_enabled()
         if self._selection_changed_handler is not None:
             self._selection_changed_handler(self.selected_case())
@@ -1525,11 +1765,20 @@ class StudyCasesPanelWidget(QWidget):
 
     def _update_draft_run_enabled(self) -> None:
         row = self.selected_case()
-        supported = getattr(row, "study_type", None) in {"power_flow", "short_circuit"}
+        status = str(getattr(row, "status", "") or "").strip().lower()
+        selection_runnable = row is not None and status not in {"started", "running"}
+        idle = self._run_future is None
+        self._run.setEnabled(
+            idle and selection_runnable and self._run_handler is not None
+        )
+        supported_draft = getattr(row, "study_type", None) in {"power_flow", "short_circuit"}
         self._run_draft.setEnabled(
-            self._run_future is None
-            and self._run_draft_handler is not None
-            and supported
+            idle and selection_runnable and self._run_draft_handler is not None and supported_draft
+        )
+        self._cancel.setEnabled(
+            self._run_future is not None
+            and self._active_study_id is not None
+            and self._cancel_handler is not None
         )
 
     def _update_short_circuit_sequence_guidance(self, *_args: object) -> None:
@@ -1552,39 +1801,51 @@ class StudyCasesPanelWidget(QWidget):
     def _create_study_case(self) -> None:
         if self._create_handler is None:
             return
-        created = self._create_handler(
-            str(self._study_type.currentData()),
-            self._case_name.text(),
-            self._slack_bus.currentText(),
-            tuple(v.strip() for v in self._pv_buses.text().split(",") if v.strip()),
-            self._base_mva.text(),
-            self._fault_bus.currentText(),
-            str(self._fault_type.currentData()),
-            self._fault_r.text().strip() or "0",
-            self._fault_x.text().strip() or "0",
-            self._end_time.text(),
-            self._dt.text(),
-            self._contingency_elements.text(),
-            str(self._contingency_type.currentData()),
-            self._voltage_min.text(),
-            self._voltage_max.text(),
-            self._thermal_limit.text(),
-            self._contingency_element_types.text(),
-            self._transient_events.toPlainText(),
-            self._protection_evaluation_time.text(),
-            self._protection_evaluation_step.text(),
-            self._protection_scenario_id.text(),
-            tuple(self._protection_scenario_rows),
-            tuple(self._protection_coordination_rows),
-        )
-        if created is not None:
-            self._case_name.clear()
-            self._pv_buses.clear()
-            self._protection_scenario_id.clear()
-            self._protection_scenario_rows.clear()
-            self._protection_scenario_list.clear()
-            self._protection_coordination_rows.clear()
-            self._protection_coordination_list.clear()
+        self._authoring_feedback.setText("")
+        try:
+            created = self._create_handler(
+                str(self._study_type.currentData()),
+                self._case_name.text(),
+                self._slack_bus.currentText(),
+                tuple(v.strip() for v in self._pv_buses.text().split(",") if v.strip()),
+                self._base_mva.text(),
+                self._fault_bus.currentText(),
+                str(self._fault_type.currentData()),
+                self._fault_r.text().strip() or "0",
+                self._fault_x.text().strip() or "0",
+                self._end_time.text(),
+                self._dt.text(),
+                self._contingency_elements.text(),
+                str(self._contingency_type.currentData()),
+                self._voltage_min.text(),
+                self._voltage_max.text(),
+                self._thermal_limit.text(),
+                self._contingency_element_types.text(),
+                self._transient_events.toPlainText(),
+                self._protection_evaluation_time.text(),
+                self._protection_evaluation_step.text(),
+                self._protection_scenario_id.text(),
+                tuple(self._protection_scenario_rows),
+                tuple(self._protection_coordination_rows),
+            )
+        except Exception as exc:
+            self._authoring_feedback.setText(
+                f"Study Case creation was rejected: {exc}. Your entries have been retained."
+            )
+            return
+        if created is None:
+            self._authoring_feedback.setText(
+                "Study Case creation was not accepted. Your entries have been retained; review the validation message in application diagnostics."
+            )
+            return
+        self._authoring_feedback.setText("Study Case created successfully.")
+        self._case_name.clear()
+        self._pv_buses.clear()
+        self._protection_scenario_id.clear()
+        self._protection_scenario_rows.clear()
+        self._protection_scenario_list.clear()
+        self._protection_coordination_rows.clear()
+        self._protection_coordination_list.clear()
 
     def _start_run(
         self,
@@ -1596,6 +1857,7 @@ class StudyCasesPanelWidget(QWidget):
             return
         submitted = handler(study_id)
         if not callable(getattr(submitted, "done", None)):
+            self._update_draft_run_enabled()
             return
         self._run_future = submitted
         self._active_study_id = study_id
