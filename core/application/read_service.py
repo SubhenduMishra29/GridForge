@@ -2518,6 +2518,8 @@ class StudyReadService:
                 "draft_document_id": getattr(record, "draft_document_id", None),
                 "draft_snapshot_id": getattr(record, "draft_snapshot_id", None),
                 "draft_revision": getattr(record, "draft_revision", None),
+                "integrity_status": getattr(record, "integrity_status", "not_applicable"),
+                "integrity_message": getattr(record, "integrity_message", ""),
                 "metadata": encode(record.metadata),
                 "archive_integrity": archive_integrity(record),
                 "value": encode(record.value),
@@ -2530,7 +2532,9 @@ class StudyReadService:
         )
         payload = {
             "format": "GridForgeTransientComparison",
-            "schema_version": 2,
+            "schema_version": 3,
+            "provenance_schema": "gridforge.study-execution-provenance",
+            "provenance_schema_version": 1,
             "project_id": project_id,
             "left": record_payload(left),
             "right": record_payload(right),
