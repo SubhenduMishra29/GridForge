@@ -24,6 +24,7 @@ from core.application.protection_study import (
     ProtectionStudyConfiguration,
 )
 from core.solver.short_circuit.fault_types import FaultType
+from core.solver.short_circuit.phase_domain_solver import PhaseDomainFaultConnection
 
 
 class StudyCaseController:
@@ -40,6 +41,14 @@ class StudyCaseController:
         self._error_handler = error_handler
         self._active_scopes: dict[UUID, tuple[str, int]] = {}
         self._scope_lock = RLock()
+
+    def read_phase_domain_conductor_nodes(self) -> tuple[Any, ...]:
+        """Return the active project's immutable physical-conductor node catalog."""
+        reader = getattr(self._application, "read_phase_domain_conductor_graph", None)
+        if not callable(reader):
+            raise RuntimeError("Application phase-domain conductor graph read service is unavailable.")
+        graph = reader()
+        return tuple(getattr(graph, "nodes", ()) or ())
 
     def read_protection_authoring_catalog(self) -> tuple[tuple[Any, ...], tuple[Any, ...]]:
         """Return detached Protection function and measurement-binding choices from Application."""
@@ -229,6 +238,7 @@ class StudyCaseController:
         protection_scenario_id_text: str = "",
         protection_scenario_rows: Iterable[tuple[str, str, str, str, str]] = (),
         protection_coordination_rows: Iterable[tuple[str, str, str, str, str, str, str]] = (),
+        phase_domain_fault_rows: Iterable[tuple[str, str, str, str, str]] = (),
     ) -> object | None:
         """Validate typed configuration and register it through Application."""
         try:
@@ -335,11 +345,40 @@ class StudyCaseController:
                 if resistance < 0.0:
                     raise ValueError("Fault resistance cannot be negative.")
                 # Reactance is signed; negative values represent capacitive fault impedance.
+                phase_domain_nodes = {str(getattr(node, "node_id", "")) for node in self.read_phase_domain_conductor_nodes()}
+                phase_domain_faults: list[PhaseDomainFaultConnection] = []
+                seen_fault_connection_ids: set[str] = set()
+                for row in tuple(phase_domain_fault_rows):
+                    if not isinstance(row, (tuple, list)) or len(row) != 5:
+                        raise TypeError("Each phase-domain fault leg must contain connection ID, from node, to node, resistance and reactance.")
+                    connection_id, from_node_id, to_node_id, resistance_text, reactance_text = row
+                    connection_id = str(connection_id).strip()
+                    from_node_id = str(from_node_id).strip()
+                    to_node_id = str(to_node_id).strip()
+                    if not connection_id or connection_id in seen_fault_connection_ids:
+                        raise ValueError("Phase-domain fault connection IDs must be non-empty and unique.")
+                    seen_fault_connection_ids.add(connection_id)
+                    if from_node_id not in phase_domain_nodes or to_node_id not in phase_domain_nodes:
+                        raise ValueError(f"Phase-domain fault connection {connection_id!r} references a node outside the active project's conductor graph.")
+                    try:
+                        fault_resistance = float(str(resistance_text).strip())
+                        fault_reactance = float(str(reactance_text).strip())
+                    except (TypeError, ValueError) as exc:
+                        raise ValueError(f"Phase-domain fault connection {connection_id!r} impedance must be numeric.") from exc
+                    if not math.isfinite(fault_resistance) or not math.isfinite(fault_reactance) or fault_resistance < 0.0:
+                        raise ValueError(f"Phase-domain fault connection {connection_id!r} impedance must be finite with non-negative resistance.")
+                    phase_domain_faults.append(PhaseDomainFaultConnection(
+                        connection_id=connection_id,
+                        from_node_id=from_node_id,
+                        to_node_id=to_node_id,
+                        impedance_ohm=complex(fault_resistance, fault_reactance),
+                    ))
                 configuration = ShortCircuitStudyConfiguration(
                     fault_type=FaultType.from_value(fault_type),
                     fault_bus_id=fault_bus,
                     fault_impedance=complex(resistance, reactance),
                     base_mva=self._positive_finite(base_mva_text, "System base MVA"),
+                    phase_domain_faults=tuple(phase_domain_faults),
                 )
             elif study_type == "transient_stability":
                 slack_id, pv_ids = self._operating_point(bus_set, slack_bus_id, pv_bus_ids)
