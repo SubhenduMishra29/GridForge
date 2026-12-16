@@ -1981,6 +1981,19 @@ class StudyReadService:
 
         left = resolve(left_record_id)
         right = resolve(right_record_id)
+        # Archive rows remain inspectable/exportable when integrity is not
+        # confirmed, but numerical comparison must fail closed: otherwise a
+        # damaged, ambiguous, or unverified historical payload could produce
+        # apparently authoritative engineering deltas.
+        for label, record in (("Left", left), ("Right", right)):
+            if isinstance(record, ArchivedStudyResultReadModel):
+                integrity_status = str(getattr(record, "integrity_status", "unverified")).strip().lower()
+                if integrity_status != "verified":
+                    detail = str(getattr(record, "integrity_message", "") or "No integrity diagnostic is available.")
+                    raise ValueError(
+                        f"{label} archived Study Result cannot be compared because archive integrity "
+                        f"is {integrity_status or 'unverified'}: {detail}"
+                    )
         left_is_historical = isinstance(left, ArchivedStudyResultReadModel)
         right_is_historical = isinstance(right, ArchivedStudyResultReadModel)
         # Result comparison is an explicit exact analytical operation, not a
