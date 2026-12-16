@@ -916,6 +916,8 @@ class StudyReadService:
             raise TypeError("archive must provide load_all().")
         if archive is not None and not callable(getattr(archive, "load_latest", None)):
             raise TypeError("archive must provide load_latest().")
+        if archive is not None and not callable(getattr(archive, "load_record", None)):
+            raise TypeError("archive must provide load_record() for individual execution retrieval.")
         self._archive = archive
 
     @staticmethod
@@ -1872,14 +1874,28 @@ class StudyReadService:
         self, record_id: UUID, *, project_id: str,
         activation_generation: int | None = None,
     ) -> ArchivedStudyResultReadModel:
+        """Read one exact archive identity without enumerating unrelated executions."""
         if not isinstance(record_id, UUID):
             raise TypeError("record_id must be a UUID.")
-        for row in self.archived_results(
-            project_id=project_id, activation_generation=activation_generation
-        ):
-            if row.record_id == record_id:
-                return row
-        raise KeyError(f"Archived Study Result record '{record_id}' was not found in this project scope.")
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ValueError("project_id must be a non-empty string.")
+        if self._archive is None:
+            raise RuntimeError("Study Result archive is not configured.")
+        record = self._archive.load_record(
+            project_id.strip(),
+            record_id,
+            activation_generation=activation_generation,
+        )
+        if record is None:
+            raise KeyError(
+                f"Archived Study Result record '{record_id}' was not found in this project scope."
+            )
+        row = self._archived_to_read_model(record)
+        if row.project_id != project_id.strip():
+            raise KeyError("Archived Study Result belongs to another project.")
+        if activation_generation is not None and row.activation_generation != activation_generation:
+            raise KeyError("Archived Study Result belongs to another activation generation.")
+        return row
 
     def compare_study_results(
         self, left_record_id: UUID | StudyResultReadModel | ArchivedStudyResultReadModel,
