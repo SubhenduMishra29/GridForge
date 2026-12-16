@@ -20467,3 +20467,5 @@ PR remains Draft; no issue closed.
 ======================================================================
 
 2026-12-16 — Studies/Reports integration: synchronized Study Cases Explorer selection with the matching live execution in the canonical Reports list through the workspace host; exposed Reports selection lookup without bypassing StudyProjection or Application read models. Source-only change; no tests, imports, CI, runtime or GUI checks performed.
+
+2026-12-16 — Reports archive comparison: expanded the comparison detail projection to show each side's archive integrity status and verification diagnostic alongside execution identity, source revision and activation provenance. This preserves the Application comparison result and does not reinterpret integrity as numerical compatibility. Source-only change; no tests, imports, CI, runtime or GUI checks performed.
