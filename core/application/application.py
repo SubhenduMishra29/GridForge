@@ -5247,11 +5247,26 @@ class Application:
         if command_type == "sld.delete_selection_batch":
             if self._sld_service is not None:
                 for child in selection_batch_children:
-                    if child.command_type == "connectivity.remove_simple_wire":
+                    if child.command_type in {
+                        "connectivity.remove_simple_wire",
+                        "model.delete_line",
+                        "model.delete_cable",
+                    }:
+                        identity_field = {
+                            "connectivity.remove_simple_wire": "connection_id",
+                            "model.delete_line": "line_id",
+                            "model.delete_cable": "cable_id",
+                        }[child.command_type]
+                        deleted_identity = str(child.payload.get(identity_field, ""))
                         self._sld_service.reconcile_connection_delete(
-                            connection_id=str(child.payload.get("connection_id", "")),
+                            connection_id=deleted_identity,
                             transaction=transaction,
                         )
+                        if child.command_type in {"model.delete_line", "model.delete_cable"}:
+                            self._sld_service.reconcile_element_delete(
+                                equipment_id=deleted_identity,
+                                transaction=transaction,
+                            )
                 for child in selection_batch_children:
                     if child.command_type in {
                         "model.delete_bus", "model.delete_transformer", "model.delete_breaker",
@@ -5616,6 +5631,11 @@ class Application:
                     connection_id=connection_id,
                     transaction=transaction,
                 )
+                if command_type in {"model.delete_line", "model.delete_cable"}:
+                    self._sld_service.reconcile_element_delete(
+                        equipment_id=connection_id,
+                        transaction=transaction,
+                    )
 
         if not command_type.startswith("model."):
             return
