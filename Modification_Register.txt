@@ -20492,3 +20492,10 @@ Verification boundary: source edit and GitHub fetch-back only. No tests,
 imports, CI/workflows, application startup, Qt runtime or GUI acceptance were
 run, per current instruction.
 ======================================================================
+
+
+2026-12-16 — SLD-19 Explorer equipment search and lifecycle
+- Added case-insensitive, token-order-independent filtering across projected equipment ID, name, type, nominal voltage and status.
+- Added explicit empty-project and no-search-match states. Filtering is presentation-only and retains the full Application-projected row snapshot.
+- Preserved canonical SelectionManager authority: visible rows synchronize with external selection; filtering never changes engineering selection. Rebinding disconnects the prior selection signal when supported.
+- Source/fetch-back only. No tests, imports, CI, Qt runtime or GUI acceptance performed.
