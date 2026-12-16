@@ -2750,6 +2750,19 @@ class SLDService:
             "points": [list(point) for point in right_points],
         }
 
+        previous_document_modified = bool(self.document.modified)
+
+        def restore_document_dirty_state() -> None:
+            if previous_document_modified:
+                self.document.mark_modified()
+            else:
+                self.document.mark_clean()
+
+        # This finalizer runs after the individual SLD command finalizers, so
+        # a failed multi-step replacement restores the document's exact prior
+        # dirty marker rather than leaving a failed operation marked modified.
+        transaction.record_rollback_finalizer(restore_document_dirty_state)
+
         original_snapshot = original.to_dict()
         original_identity = original
         original_connection_id = str(original.connection_id)
