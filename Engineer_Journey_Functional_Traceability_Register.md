@@ -1340,6 +1340,8 @@ Verification correction — STUDY-PF-RESULT-06: the prepared inventory now inclu
 
 | SLD-25 | Switch open SLD documents with pointer and keyboard navigation | QTabBar.currentChanged → injected ProjectWorkspaceApplicationAdapter activation callback → canonical DocumentManager | Code present — unverified; current selection changes route through one lifecycle callback; refresh blocks signals and stale tab identities are ignored. | Verify pointer and arrow-key switching, no duplicate activation, tab reorder, close/reopen, SAVE/DISCARD/CANCEL and active-document rollback in the running application. |
 
+| SLD-26 | Persist the active SLD document and document collection changes | ProjectWorkspaceApplicationAdapter → ProjectLifecycle snapshot provider → project presentation collection serializer | Code present — unverified; active-document changes mark collection dirty, Save/Save As use adapter wrappers, and collection dirty state clears only when order and active identity are unchanged across save. | Verify active document ID and document order survive save/reopen; confirm SAVE/DISCARD/CANCEL and re-entrant collection changes preserve correct dirty state. |
+
 Verification boundary: source/fetch-back only. No tests, imports, CI, application startup, Qt runtime or interactive GUI acceptance checks were run.
 
 
