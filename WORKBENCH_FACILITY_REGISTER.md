@@ -274,3 +274,42 @@ Project creation → SLD authoring → equipment placement → electrical connec
 6. Mark acceptance only after the required owner-approved test/GUI/engineering evidence is linked to the exact source SHA.
 
 **Current decision:** NOT ACCEPTED. The register is current to the stated #1696 source baseline, but product completion and all interactive/engineering acceptance remain open.
+
+## 16. Follow-up source audit — Draft Study execution and Study Result presentation
+
+**Audit baseline:** SubhenduMishra29/GridForge PR #1696 source at `a390c3f7d20c6a200ca8bc817156cc07070d5eb4`. Static source inspection only; no tests, imports, runtime, GUI or CI were executed. This addendum supersedes the earlier generic acceptance notes for STD-007, STD-008, STD-012 and STD-013 where they differ.
+
+### STD-007 — Draft Study execution
+
+**Disposition: PARTIALLY IMPLEMENTED; STATICALLY REVIEWED; INTERACTIVE/ENGINEERING ACCEPTANCE PENDING.**
+
+Source confirms an Application-owned draft execution request, detached draft snapshot, isolated candidate network construction and validation, draft document/snapshot/revision provenance, and stale-draft numerical result invalidation. Stale/discarded records remain inspectable and archive integrity verification preserves record identity.
+
+Open gaps:
+- Confirm whether committed-project validation can incorrectly block a valid draft candidate, and establish whether snapshot capture mutates live derived topology state.
+- Apply a shared evidence-eligibility gate to every comparison path. The generic non-transient comparison branch does not reject non-completed records before numerical observation extraction, unlike the transient comparison branch.
+- Treat `result_discarded` and `draft_snapshot_stale` as non-evidence regardless of archive checksum/integrity success.
+- Keep discarded records available for audit inspection, but label them explicitly as discarded/non-engineering evidence in archive detail and exports.
+- Reconcile the Run Draft control with the queued lifecycle introduced by the Studies lifecycle contribution.
+- Verify save/reopen, archive presentation, and zero unintended live Network/SLD/project mutation.
+
+### STD-008 — Study Result tables and details
+
+**Disposition: PARTIALLY IMPLEMENTED; STATICALLY REVIEWED; INTERACTIVE/ENGINEERING ACCEPTANCE PENDING.**
+
+Source confirms study-specific or bounded presentation paths: Power Flow solver outcome/iterations/error/message, input snapshot, bus voltage envelope and bus/branch/transformer quantities with engineering units; Short Circuit source/terminal/conductor/branch/sequence/phase-current sections; Contingency case outcomes, outage identities, violations and solver diagnostics; Protection non-operating evaluation scope, dependency fingerprints, measurement values/units/bases, sample provenance and diagnostics; and a dedicated Transient Stability presentation read model.
+
+Open gaps:
+- Generic result flattening is bounded by depth/item budgets; arrays are summarized or previewed and some result collections are capped. The UI must make omissions explicit and provide complete drill-down for engineering-critical values.
+- Several structured table rows are parsed from formatted display strings rather than projected from typed, unit-bearing result row models. Establish canonical column semantics, units, bases and missing-value states for every result family.
+- Verify that all result types retain complete solver diagnostics, convergence/failure details, assumptions, project/source revision, draft snapshot identity and archive provenance in both live and archived views.
+- The archive list currently reports aggregate integrity; selected-record detail must consistently expose that exact record's integrity status and message, separately from execution status and engineering evidence eligibility.
+- Validate result tables, filters, sorting, navigation, export parity, and archived/live parity through interactive and engineering acceptance.
+
+### Cross-row implications
+
+- **STD-012 Archived execution comparison:** PARTIALLY IMPLEMENTED. Archive integrity is checked and transient comparison rejects non-successful executions, but the generic non-transient branch does not apply an equivalent status/evidence-eligibility gate. Reject failed, cancelled, stale-draft and discarded operands before numerical extraction.
+- **STD-013 Study result export:** PARTIALLY IMPLEMENTED. JSON/CSV serializers preserve execution source, status, message, draft identity, metadata and result payload, but do not independently classify discarded/stale results as non-engineering evidence. Include explicit eligibility/discard reason and verify complete evidence/units.
+- Archive integrity, execution success/currentness and engineering evidence eligibility are separate properties. A checksum-valid record is not necessarily a valid engineering result.
+
+**Ownership:** Product-code corrections belong to the #1696 Studies/Results implementation workstream. PR #1788 remains limited to this register and `Modification_Register.txt`.
