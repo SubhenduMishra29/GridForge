@@ -65,7 +65,9 @@ class StudyResultExportService:
             provenance["freshness"] = "CURRENT" if bool(getattr(result, "current")) else "STALE"
         return {
             "schema": "gridforge.study-result-export",
-            "schema_version": 1,
+            "schema_version": 2,
+            "provenance_schema": "gridforge.study-execution-provenance",
+            "provenance_schema_version": 1,
             "execution_source": "ARCHIVE" if archived else "LIVE",
             "provenance": provenance,
             "metadata": cls._value(getattr(result, "metadata", {})),
