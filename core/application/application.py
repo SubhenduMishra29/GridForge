@@ -1112,6 +1112,8 @@ class Application:
             existing = self._study_cases.get(study_id)
             if existing is None:
                 raise KeyError(f"Study Case {study_id} is not registered.")
+            if str(study_type).strip() != existing.study_type:
+                raise ValueError("A Study Case cannot change study type while retaining its identity.")
             if (
                 existing.project_id != context.project_id
                 or existing.activation_generation != lifecycle.activation_generation
