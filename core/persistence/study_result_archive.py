@@ -119,20 +119,22 @@ class StudyResultArchiveVerification:
     valid_record_ids: tuple[UUID, ...]
     invalid_records: tuple[tuple[str, str], ...]
     archive_present: bool = True
+    scope_present: bool = True
 
     @property
     def is_valid(self) -> bool:
-        return not self.invalid_records
+        """Missing and partially corrupt scopes are not integrity-valid."""
+        return self.status in {"empty", "verified"}
 
     @property
     def status(self) -> str:
         """Stable lifecycle classification for the Reports integrity indicator."""
-        if not self.archive_present:
+        if not self.archive_present or not self.scope_present:
             return "missing"
-        if self.scanned_count == 0 and not self.invalid_records:
-            return "empty"
         if self.invalid_records:
             return "partial"
+        if self.scanned_count == 0:
+            return "empty"
         return "verified"
 
 
@@ -967,9 +969,34 @@ class StudyResultArchive:
         invalid: list[tuple[str, str]] = []
         scanned = 0
         if not project_dir.exists():
-            return StudyResultArchiveVerification(project_id, 0, (), (), archive_present=False)
+            return StudyResultArchiveVerification(
+                project_id, 0, (), (), archive_present=False, scope_present=False
+            )
         if activation_generation is not None:
-            directories = (project_dir / str(activation_generation),)
+            generation_dir = project_dir / str(activation_generation)
+            try:
+                generation_stat = generation_dir.stat()
+            except FileNotFoundError:
+                return StudyResultArchiveVerification(
+                    project_id, 0, (), (), archive_present=True, scope_present=False
+                )
+            except OSError as exc:
+                invalid.append((
+                    f"[generation directory] {generation_dir}",
+                    f"Unable to inspect archive generation directory: {exc}",
+                ))
+                return StudyResultArchiveVerification(
+                    project_id, 0, (), tuple(invalid), archive_present=True
+                )
+            if not generation_dir.is_dir():
+                invalid.append((
+                    f"[generation directory] {generation_dir}",
+                    "Archive activation-generation path exists but is not a directory.",
+                ))
+                return StudyResultArchiveVerification(
+                    project_id, 0, (), tuple(invalid), archive_present=True
+                )
+            directories = (generation_dir,)
         else:
             try:
                 with os.scandir(project_dir) as entries:
@@ -978,7 +1005,9 @@ class StudyResultArchive:
                         if entry.is_dir(follow_symlinks=False)
                     )
             except FileNotFoundError:
-                return StudyResultArchiveVerification(project_id, 0, (), (), archive_present=False)
+                return StudyResultArchiveVerification(
+                    project_id, 0, (), (), archive_present=False, scope_present=False
+                )
             except OSError as exc:
                 invalid.append((
                     f"[project directory] {project_dir}",
@@ -1016,6 +1045,11 @@ class StudyResultArchive:
                         key=lambda item: item.name,
                     )
             except FileNotFoundError:
+                if activation_generation is not None:
+                    return StudyResultArchiveVerification(
+                        project_id, scanned, (), tuple(invalid),
+                        archive_present=True, scope_present=False,
+                    )
                 continue
             except OSError as exc:
                 invalid.append((
@@ -1034,9 +1068,7 @@ class StudyResultArchive:
                         )
                     record_paths_by_id.setdefault(record.record_id, []).append(path)
                 except StudyResultArchiveError as exc:
-                    # The filename carries both the original Study Case UUID
-                    # and unique archive execution UUID. Preserve that identity
-                    # even when the envelope cannot be decoded.
+                    # Preserve filename identity even when the envelope is corrupt.
                     record_id_text = path.stem.rsplit(".", 1)[-1]
                     try:
                         record_id = UUID(record_id_text)
@@ -1063,8 +1095,9 @@ class StudyResultArchive:
             scanned_count=scanned,
             valid_record_ids=tuple(sorted(valid, key=str)),
             invalid_records=tuple(invalid),
+            archive_present=True,
+            scope_present=True,
         )
-
 
 
 __all__ = [
