@@ -20705,3 +20705,5 @@ Verification boundary: GitHub fetch-back and static source inspection only.
 No tests, imports, CI/workflows, application startup, runtime or GUI checks
 were run, per current instruction.
 ======================================================================
+
+[2026-12-16] Reports active-view export identity — `ui/workspace/engineering_workspace_tabs.py`: `export_execution_refs_for_active_view()` now returns the selected live execution references when Study Results (tab 0) is active, matching the existing Transient Runs and Execution Archive routing. This prevents the active-view identity API from reporting no selection for live Results. Static fetch-back only; runtime/GUI checks and tests were not run, per instruction.
