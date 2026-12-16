@@ -1314,3 +1314,17 @@ Verification correction — STUDY-PF-RESULT-06: the prepared inventory now inclu
   replaces row targets with the message set; project transitions clear them.
 - Code present — unverified. Source/fetch-back only; no tests, CI, Qt runtime
   or interactive GUI acceptance were run.
+
+
+
+## SLD-18 — Explorer highlight follows canonical SLD selection — 2026-12-16
+
+- ElementListPanelWidget now listens to SelectionManager.selection_changed
+  and synchronizes the highlighted row for canvas, Inspector and diagnostic
+  selection changes.
+- Row refresh re-resolves the current selection and clears stale highlights
+  when the selected identity is no longer in the current projection.
+- Explorer-originated selection still delegates to SelectionManager; guarded
+  presentation updates avoid recursive writes.
+- Code present — unverified. Source/fetch-back only; interactive GUI
+  acceptance remains outstanding.
