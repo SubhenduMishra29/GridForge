@@ -5,7 +5,7 @@
 # ============================================================
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Callable
 
 from core.application.events import ProjectClosed, ProjectLoaded, ValidationChanged
 
@@ -64,9 +64,16 @@ class ValidationProjection:
 
     event_types = (ValidationChanged, ProjectLoaded, ProjectClosed)
 
-    def __init__(self, *, application: Any, panel: Any) -> None:
+    def __init__(
+        self,
+        *,
+        application: Any,
+        panel: Any,
+        target_resolver: Callable[[str, str], str | None] | None = None,
+    ) -> None:
         self._application = application
         self._panel = panel
+        self._target_resolver = target_resolver
         self._messages: tuple[str, ...] = ()
         self._disposed = False
         self.refresh_from_application()
@@ -103,8 +110,13 @@ class ValidationProjection:
                     f": {issue.message}"
                 )
                 target = _diagnostic_navigation_target(issue)
-                if target is not None:
-                    targets.append((len(rows) - 1, target[0], target[1]))
+                if target is not None and callable(self._target_resolver):
+                    # Resolve SLD model identities through the active document
+                    # into the exact object_id used by the scene projection.
+                    # Unresolved identities remain visible without navigation.
+                    scene_identity = self._target_resolver(*target)
+                    if isinstance(scene_identity, str) and scene_identity.strip():
+                        targets.append((len(rows) - 1, scene_identity.strip(), target[1]))
             self._messages = tuple(rows)
         self._panel.set_validation_messages(self._messages, targets=tuple(targets))
 
