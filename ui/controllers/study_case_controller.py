@@ -73,6 +73,8 @@ class StudyCaseController:
             if "study_id" in kwargs:
                 raise ValueError("Study Case identity is supplied by the edit operation.")
             updated = self.create_study_case(*args, **kwargs, study_id=study_id)
+            if updated is None:
+                return None
             if getattr(updated, "study_id", None) != current.study_id:
                 raise RuntimeError("Application changed the Study Case identity during re-authoring.")
             return updated
