@@ -20342,3 +20342,29 @@ Verification boundary: source update and GitHub fetch-back only. No tests,
 imports, CI/workflows, application startup, runtime or GUI acceptance were
 run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Exact archived execution retrieval through Application
+Date: 2026-12-16
+Target: #1696 Studies and Results Workbench
+Branch: fix/archive-generation-scope-1696
+
+- StudyReadService now resolves one archived execution by record UUID through
+  StudyResultArchive.load_record instead of loading and scanning every
+  execution in the project archive.
+- The read boundary validates project and optional activation-generation
+  scope again before returning the detached ArchivedStudyResultReadModel.
+- The Application archive composition boundary now requires the exact
+  load_record capability, preventing a configured archive adapter from
+  silently falling back to broad enumeration for an individual read.
+- The returned read model retains record UUID, saved timestamp, study UUID,
+  project identity, activation generation, source ProjectRevision and draft
+  document/snapshot/revision provenance for Reports presentation.
+- Duplicate identities remain rejected by persistence; no arbitrary record
+  is selected. No numerical study is rerun and no archive record is changed.
+
+Verification boundary: source updates and GitHub fetch-back only. No tests,
+imports, CI/workflows, application startup, runtime or GUI acceptance were
+run, per current instruction.
+======================================================================
