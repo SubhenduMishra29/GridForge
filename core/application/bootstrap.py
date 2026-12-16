@@ -153,6 +153,57 @@ def _execute_engineering_update_batch(command: Any, command_manager: Any, transa
     )
 
 
+
+def _validate_control_feedback_channels(configuration: ControlConfiguration, definitions: Any) -> None:
+    """Fail closed unless each feedback binding names its action target's configured source."""
+    if not isinstance(configuration, ControlConfiguration):
+        raise TypeError("configuration must be ControlConfiguration.")
+    records = tuple(definitions or ())
+    by_id = {
+        str(item.get("channel_id", item.get("id", ""))).strip(): item
+        for item in records
+        if isinstance(item, Mapping)
+        and str(item.get("channel_id", item.get("id", ""))).strip()
+    }
+    actions = {item.control_id: item for item in configuration.action_bindings}
+    for binding in configuration.feedback_bindings:
+        action = actions.get(binding.control_id)
+        if action is None:
+            raise ValueError(f"Control feedback binding {binding.control_id!r} has no action binding.")
+        channel = by_id.get(binding.measurement_channel_id)
+        if channel is None:
+            raise ValueError(
+                f"Control feedback binding {binding.control_id!r} references missing MeasurementChannel "
+                f"{binding.measurement_channel_id!r}."
+            )
+        source_id = str(channel.get("source", "")).strip()
+        if source_id != action.target_equipment_id:
+            raise ValueError(
+                f"Control feedback channel {binding.measurement_channel_id!r} is sourced from "
+                f"{source_id!r}, not action target {action.target_equipment_id!r}."
+            )
+        producer_id = channel.get("producer_id")
+        if not isinstance(producer_id, str) or not producer_id.strip():
+            raise ValueError(
+                f"Control feedback channel {binding.measurement_channel_id!r} has no configured producer identity."
+            )
+        timestamp_domain = channel.get("timestamp_domain")
+        if not isinstance(timestamp_domain, str) or not timestamp_domain.strip():
+            raise ValueError(
+                f"Control feedback channel {binding.measurement_channel_id!r} has no configured timestamp domain."
+            )
+        stale_after = channel.get("stale_after")
+        if (
+            isinstance(stale_after, bool)
+            or not isinstance(stale_after, (int, float))
+            or not math.isfinite(stale_after)
+            or stale_after < 0
+        ):
+            raise ValueError(
+                f"Control feedback channel {binding.measurement_channel_id!r} requires a finite non-negative freshness ceiling."
+            )
+
+
 def create_application(
     network: Any,
     *,
@@ -1059,13 +1110,18 @@ def create_application(
                         "Control configuration project_id does not match the active project."
                     )
                 control_configuration.validate()
+                _validate_control_feedback_channels(
+                    control_configuration,
+                    loaded.measurement_definitions if loaded is not None else (),
+                )
                 application.control_engine.configure(
                     control_configuration,
                     activation_generation=generation,
                 )
                 control_service.activate(control_configuration)
                 application.configure_control_signal_mapping(
-                    loaded.control_signal_mapping if loaded is not None else None
+                    loaded.control_signal_mapping if loaded is not None else None,
+                    project_id=context.project_id,
                 )
                 # Wiring is activated before receiver registries. Reconcile only
                 # after candidate MeasurementChannels, Protection and Control
@@ -1198,6 +1254,10 @@ def create_application(
             if control_configuration is not None:
                 if control_configuration.project_id != context.project_id: raise ValueError("Control configuration project_id does not match the candidate project.")
                 control_configuration.validate()
+                _validate_control_feedback_channels(
+                    control_configuration,
+                    loaded.measurement_definitions,
+                )
             mapping = loaded.control_signal_mapping
             if mapping is not None:
                 if control_configuration is None:
@@ -1207,7 +1267,69 @@ def create_application(
                     for record in control_configuration.program.engine.records()
                 }
                 action_ids = {item.control_id for item in control_configuration.action_bindings}
+                candidate_read_service = NetworkReadService(candidate_network)
+                configured_measurements = {
+                    str(item.get("channel_id", item.get("id", ""))).strip(): item
+                    for item in loaded.measurement_definitions
+                    if isinstance(item, Mapping)
+                    and str(item.get("channel_id", item.get("id", ""))).strip()
+                }
                 for binding in mapping.bindings:
+                    source = binding.source
+                    if source.domain == "core":
+                        source_model = candidate_read_service.element(
+                            source.element_type,
+                            source.object_id,
+                        )
+                        source_attributes = getattr(source_model, "attributes", {})
+                        if source.signal not in source_attributes:
+                            raise ValueError(
+                                f"Control signal mapping references unavailable source signal "
+                                f"{source.element_type}:{source.object_id}.{source.signal}."
+                            )
+                        source_value = source_attributes[source.signal]
+                        if source.expected_type is not None:
+                            accepted_source_types = (
+                                source.expected_type
+                                if isinstance(source.expected_type, tuple)
+                                else (source.expected_type,)
+                            )
+                            if not isinstance(source_value, accepted_source_types):
+                                raise TypeError(
+                                    f"Control source {source.element_type}:{source.object_id}.{source.signal} "
+                                    "does not satisfy its declared expected_type."
+                                )
+                    elif source.domain == "measurement":
+                        measurement = configured_measurements.get(source.object_id)
+                        if measurement is None:
+                            raise ValueError(
+                                f"Control signal mapping references missing MeasurementChannel "
+                                f"{source.object_id!r}."
+                            )
+                        signal_type = str(
+                            measurement.get("signal_type", measurement.get("type", ""))
+                        ).strip()
+                        if source.signal not in {"value", "engineering_value", signal_type.lower()}:
+                            raise ValueError(
+                                f"Control signal mapping source {source.object_id!r}.{source.signal} "
+                                f"is incompatible with MeasurementChannel type {signal_type!r}."
+                            )
+                        if source.expected_type is not None:
+                            accepted_source_types = (
+                                source.expected_type
+                                if isinstance(source.expected_type, tuple)
+                                else (source.expected_type,)
+                            )
+                            source_value_type = bool if signal_type.upper() == "DIGITAL" else float
+                            if source_value_type not in accepted_source_types:
+                                raise TypeError(
+                                    f"Control MeasurementChannel source {source.object_id!r} "
+                                    "does not satisfy its declared expected_type."
+                                )
+                    else:
+                        raise ValueError(
+                            f"Unsupported Control signal source domain {source.domain!r}."
+                        )
                     destination = binding.destination
                     component = component_by_id.get(destination.component_id)
                     if component is None:
@@ -1354,6 +1476,10 @@ def create_application(
         configuration = control_service.configuration
         if configuration.project_id != project_id:
             raise RuntimeError("Control configuration project_id does not match the project being saved.")
+        _validate_control_feedback_channels(
+            configuration,
+            measurement_channel_service.serialize_definitions(),
+        )
         mapping = application.control_signal_mapping
         mapping_owner = application._control_signal_mapping_project_id
         if mapping is not None:
