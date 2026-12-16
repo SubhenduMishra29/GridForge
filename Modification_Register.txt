@@ -20441,3 +20441,27 @@ Verification boundary: source updates and GitHub fetch-back only. No tests,
 imports, CI/workflows, application startup, runtime or GUI acceptance were
 run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Study Inspector authoring and command surface integration
+Date: 2026-12-16
+Target: #1696 current foundation
+Source: selective Study Inspector contribution from Madhuri PR #1771
+
+- Study Cases remains the Explorer and retains case identity/selection.
+- Extracted the existing New Study Case authoring form into a child widget
+  exposed by StudyCasesPanelWidget.authoring_widget().
+- Extracted the existing controller-bound Run, Run Draft and Cancel controls
+  into a child widget exposed by StudyCasesPanelWidget.command_widget().
+- Composed both child surfaces into StudyInspectorWidget alongside selected
+  case details and the existing contextual dashboard.
+- Preserved StudyCaseController as the lifecycle command boundary and retained
+  the existing selection-to-Inspector read-model callback.
+- Did not replace #1696 Application, archive verifier, read-service or result
+  projection contracts with stale #1771 versions.
+
+Verification boundary: source edits and GitHub fetch-back only. No tests,
+imports, CI/workflows, application startup, runtime or GUI checks were run.
+PR remains Draft; no issue closed.
+======================================================================
