@@ -2291,15 +2291,42 @@ class StudyReadService:
                 transient_event_matches=tuple(event_matches),
                 transient_discontinuity_deltas=tuple(discontinuity_deltas),
             )
-        compatible = left.project_id == right.project_id and left.study_type == right.study_type
+        eligibility_diagnostics: list[str] = []
+        for label, record in (("LEFT", left), ("RIGHT", right)):
+            status = str(getattr(record, "status", "")).strip().lower()
+            if status != "completed":
+                eligibility_diagnostics.append(f"{label}_EXECUTION_NOT_COMPLETED:{status or 'unknown'}")
+            metadata = getattr(record, "metadata", {})
+            if isinstance(metadata, Mapping):
+                if metadata.get("result_discarded") is True:
+                    eligibility_diagnostics.append(f"{label}_RESULT_DISCARDED")
+                if metadata.get("draft_snapshot_stale") is True:
+                    eligibility_diagnostics.append(f"{label}_DRAFT_SNAPSHOT_STALE")
+            if isinstance(record, StudyResultReadModel) and (
+                not record.current
+                or (
+                    current_revision is not None
+                    and not record.source_revision.matches_study_state(current_revision)
+                )
+            ):
+                eligibility_diagnostics.append(f"{label}_LIVE_RESULT_NOT_CURRENT")
+
+        compatible = (
+            left.project_id == right.project_id
+            and left.study_type == right.study_type
+            and not eligibility_diagnostics
+        )
         if left.project_id != right.project_id:
             message = "Comparison rejected: records belong to different projects."
-            compatible = False
         elif left.study_type != right.study_type:
             message = "Comparison rejected: study types differ."
-            compatible = False
+        elif eligibility_diagnostics:
+            message = (
+                "Numerical comparison rejected: execution evidence is not eligible: "
+                + "; ".join(eligibility_diagnostics)
+            )
         else:
-            message = "Same project and study type; compare values with source-revision and activation provenance shown."
+            message = "Same project, study type and eligible completed evidence; compare values with source-revision and activation provenance shown."
         numeric_deltas: list[StudyResultNumericDeltaReadModel] = []
         if compatible:
             left_values = _study_result_numeric_observations(left.value)
