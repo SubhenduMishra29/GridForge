@@ -2126,7 +2126,14 @@ def _build_application_impl(
     study_cases_panel.set_cancel_handler(study_case_controller.cancel_study)
     study_cases_panel.set_run_error_handler(study_case_controller.handle_async_error)
     study_cases_panel.set_create_handler(study_case_controller.create_study_case)
-    study_cases_panel.set_selection_changed_handler(study_inspector.set_study_case)
+    def _synchronize_study_case_selection(case: object | None) -> None:
+        """Keep the Inspector and canonical Reports result selection on one case identity."""
+        study_inspector.set_study_case(case)
+        workspace_surface_host.select_study_result(
+            getattr(case, "study_id", None) if case is not None else None
+        )
+
+    study_cases_panel.set_selection_changed_handler(_synchronize_study_case_selection)
     resources["study_case_controller"] = study_case_controller
 
     canvas_composer.bind_selection_projection(composition=canvas_composition, properties_panel=properties_panel); selection_projection = canvas_composition.selection_projection
