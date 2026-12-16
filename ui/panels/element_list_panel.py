@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any, Iterable, Mapping
 
-from ui.core.qt import QLabel, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
+from ui.core.qt import QLabel, QLineEdit, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
 
 
 class ElementListPanelWidget(QWidget):
@@ -16,8 +16,20 @@ class ElementListPanelWidget(QWidget):
         super().__init__(parent)
         self.setObjectName("GridForgePanel_element_list")
         self._rows: tuple[Mapping[str, Any], ...] = ()
+        self._visible_rows: tuple[Mapping[str, Any], ...] = ()
         self._selection_manager: Any | None = None
         self._updating_selection = False
+
+        self._search = QLineEdit(self)
+        self._search.setObjectName("ElementListSearch")
+        self._search.setPlaceholderText("Search equipment by ID, name, type or status…")
+        self._search.setClearButtonEnabled(True)
+        self._search.textChanged.connect(self._apply_filter)
+
+        self._empty_state = QLabel("No equipment is available in this view.", self)
+        self._empty_state.setObjectName("ElementListEmptyState")
+        self._empty_state.setProperty("role", "emptyState")
+        self._empty_state.setWordWrap(True)
 
         self._table = QTableWidget(self)
         self._table.setObjectName("ElementListTable")
@@ -36,7 +48,10 @@ class ElementListPanelWidget(QWidget):
         title = QLabel("Element List", self)
         title.setProperty("role", "panelTitle")
         layout.addWidget(title)
+        layout.addWidget(self._search)
+        layout.addWidget(self._empty_state)
         layout.addWidget(self._table)
+        self._update_empty_state()
 
     def bind_selection_manager(self, selection_manager: Any) -> None:
         if selection_manager is None or not callable(
@@ -49,30 +64,67 @@ class ElementListPanelWidget(QWidget):
         if self._selection_manager is selection_manager:
             self._sync_selection_from_manager()
             return
+        previous = self._selection_manager
+        previous_signal = getattr(previous, "selection_changed", None)
+        disconnect = getattr(previous_signal, "disconnect", None)
+        if callable(disconnect):
+            try:
+                disconnect(self._on_selection_changed)
+            except (RuntimeError, TypeError):
+                pass
         self._selection_manager = selection_manager
         signal.connect(self._on_selection_changed)
         self._sync_selection_from_manager()
 
     def set_rows(self, rows: Iterable[Mapping[str, Any]]) -> None:
         self._rows = tuple(rows)
+        self._apply_filter(self._search.text())
+
+    def _row_values(self, row: Mapping[str, Any]) -> tuple[str, ...]:
+        values = (
+            row.get("id", row.get("element_id", "")),
+            row.get("name", row.get("type", "Element")),
+            row.get("type", ""),
+            row.get("nominal_voltage", row.get("nominalVoltage", "")),
+            row.get("status", "Normal"),
+        )
+        return tuple(str(value) for value in values)
+
+    def _apply_filter(self, query: str = "") -> None:
+        tokens = tuple(token.casefold() for token in str(query).split() if token)
+        if tokens:
+            filtered = tuple(
+                row for row in self._rows
+                if all(token in " ".join(self._row_values(row)).casefold() for token in tokens)
+            )
+        else:
+            filtered = self._rows
+        self._visible_rows = filtered
         self._updating_selection = True
         try:
-            self._table.setRowCount(len(self._rows))
-            for index, row in enumerate(self._rows):
-                values = (
-                    row.get("id", row.get("element_id", "")),
-                    row.get("name", row.get("type", "Element")),
-                    row.get("type", ""),
-                    row.get("nominal_voltage", row.get("nominalVoltage", "")),
-                    row.get("status", "Normal"),
-                )
-                for column, value in enumerate(values):
-                    self._table.setItem(index, column, QTableWidgetItem(str(value)))
+            self._table.setRowCount(len(filtered))
+            for index, row in enumerate(filtered):
+                for column, value in enumerate(self._row_values(row)):
+                    self._table.setItem(index, column, QTableWidgetItem(value))
         finally:
             self._updating_selection = False
-        # Row replacement can invalidate a previous highlight. Re-resolve the
-        # current canonical selection against the new projected row set.
+        self._update_empty_state()
         self._sync_selection_from_manager()
+
+    def _update_empty_state(self) -> None:
+        has_rows = bool(self._visible_rows)
+        if has_rows:
+            self._empty_state.setText("")
+            self._empty_state.hide()
+            self._table.show()
+        else:
+            self._empty_state.setText(
+                "No equipment matches your search."
+                if self._rows and self._search.text().strip()
+                else "No equipment is available in this view."
+            )
+            self._empty_state.show()
+            self._table.hide()
 
     def _on_selection_changed(self, *_args: Any) -> None:
         self._sync_selection_from_manager()
@@ -88,7 +140,7 @@ class ElementListPanelWidget(QWidget):
         matching_row = next(
             (
                 index
-                for index, row in enumerate(self._rows)
+                for index, row in enumerate(self._visible_rows)
                 if str(row.get("id", row.get("element_id", ""))) in selected
             ),
             None,
@@ -108,9 +160,9 @@ class ElementListPanelWidget(QWidget):
         if not rows:
             return
         row_index = rows[0].row()
-        if 0 <= row_index < len(self._rows):
-            object_id = self._rows[row_index].get(
-                "id", self._rows[row_index].get("element_id")
+        if 0 <= row_index < len(self._visible_rows):
+            object_id = self._visible_rows[row_index].get(
+                "id", self._visible_rows[row_index].get("element_id")
             )
             if object_id is not None:
                 self._selection_manager.select_single(str(object_id))
