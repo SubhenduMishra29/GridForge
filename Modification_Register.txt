@@ -20692,6 +20692,8 @@ Target: Studies and Results / Reports Workbench
   silently switching to an unrelated first record.
 - The first archive record is selected automatically only on initial load;
   an explicit operator clear remains cleared across subsequent refreshes.
+- Initial default selection is applied explicitly because setting the current row
+  alone does not select an item in the archive list's ExtendedSelection mode.
 - Comparison and export controls continue to derive from the actual selected
   archive identities.
 
