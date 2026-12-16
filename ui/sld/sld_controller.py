@@ -783,7 +783,22 @@ class SLDController:
             properties = connection.properties
             core_id = str(properties.get("core_connection_id") or "").strip()
             draft_id = str(properties.get("draft_connection_id") or "").strip()
-            if properties.get("connection_kind") == "SIMPLE_WIRE" or core_id:
+            connection_kind = str(properties.get("connection_kind", "")).strip().upper()
+            if connection_kind in {"LINE", "CABLE"}:
+                if not core_id or core_id not in elements:
+                    raise ValueError(
+                        f"Selected {connection_kind} presentation {connection.connection_id!r} "
+                        "has no resolvable canonical Core branch identity."
+                    )
+                core_element_type = str(elements[core_id].element_type).strip().upper()
+                if core_element_type != connection_kind:
+                    raise ValueError(
+                        f"Selected {connection_kind} presentation {connection.connection_id!r} "
+                        f"does not match Core element type {core_element_type!r}."
+                    )
+                append(create_equipment_delete_command(core_element_type, core_id), core_id)
+                selected_core_equipment.add(core_id)
+            elif connection_kind == "SIMPLE_WIRE" or core_id:
                 if not core_id or core_id not in wires:
                     raise ValueError(
                         f"Selected Core-backed connection {connection.connection_id!r} has no resolvable Simple Wire identity."
