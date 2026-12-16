@@ -17,7 +17,7 @@ from ..errors import ExecutionError, ValidationError
 from ..results import ApplicationResult
 from ..transaction import Transaction
 from .sld_endpoint_geometry import transform_local_anchor, transform_presentation_anchor
-from ..sld_presentation_types import SLDEndpoint, SLDPresentationLayer
+from ..sld_presentation_types import SLDEndpoint, SLDEndpointKind, SLDPresentationLayer
 
 
 @dataclass(frozen=True, slots=True)
