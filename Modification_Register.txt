@@ -20292,3 +20292,28 @@ Branch: reconcile/solver-provenance-service-exports-1696
 Verification boundary: source update and GitHub fetch-back only. No tests,
 imports, CI/workflows, application startup, runtime or GUI checks were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Study Result archive identity and scope lifecycle reconciliation
+Date: 2026-12-16
+Source contribution: Madhuri PR #1771 (selective archive verifier reconciliation)
+Target: #1696 Studies and Results Workbench
+
+- Selectively reconciled the archive verifier's cross-generation duplicate
+  execution-record identity detection: when a record UUID appears in more
+  than one archive file, every copy is reported invalid.
+- Preserved filename-derived record identity in corruption diagnostics, so
+  malformed envelopes still identify the affected archive record where
+  possible.
+- Distinguished a missing requested activation-generation directory from an
+  existing empty generation; missing project/generation scopes are not
+  integrity-valid.
+- Kept verification read-only. No archived record is modified, repaired,
+  deleted or re-keyed.
+- Integrity status remains explicit: missing, empty, partial or verified.
+
+Verification boundary: source update and GitHub fetch-back only. No tests,
+imports, CI/workflows, application startup, runtime or GUI acceptance were
+run, per current instruction. PR #1773 remains draft; no issue closed.
+======================================================================
