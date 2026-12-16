@@ -12,7 +12,7 @@ from __future__ import annotations
 from typing import Any
 from uuid import uuid4
 
-from ui.core.qt import QGraphicsView, QVBoxLayout, QWidget, Qt
+from ui.core.qt import QGraphicsView, QPlainTextEdit, QVBoxLayout, QWidget, Qt
 from core.application.commands.control_commands import (
     AddLadderRung,
     DisconnectControlSignals,
@@ -82,6 +82,13 @@ class ControlWorkspace(QWidget):
         self._canvas = ControlCanvas()
         self._inspector = ControlInspector(application=application)
         self._status = ControlStatusBar()
+        self._execution_report = QPlainTextEdit(self)
+        self._execution_report.setObjectName("ControlExecutionReport")
+        self._execution_report.setReadOnly(True)
+        self._execution_report.setPlaceholderText(
+            "Control execution results and diagnostics will appear here."
+        )
+        self._execution_report.setMaximumHeight(190)
         self._interaction = LadderInteraction(
             application=application,
             canvas=self._canvas,
@@ -103,6 +110,7 @@ class ControlWorkspace(QWidget):
             on_remove_component=self._remove_component,
             on_remove_connection=self._remove_connection,
             on_cancel_tool=self._cancel_tool,
+            on_execute_cycle=self._execute_cycle,
             on_undo_project=self._undo_project,
             on_redo_project=self._redo_project,
             parent=self,
@@ -113,6 +121,7 @@ class ControlWorkspace(QWidget):
         surface_layout.setSpacing(0)
         surface_layout.addWidget(self._toolbar, 0)
         surface_layout.addWidget(self._view, 1)
+        surface_layout.addWidget(self._execution_report, 0)
         self._coordinator = ControlUpdateCoordinator(
             application=application,
             canvas=self._canvas,
@@ -178,6 +187,94 @@ class ControlWorkspace(QWidget):
 
     def refresh(self) -> None:
         self._coordinator.refresh_current()
+
+    def _execute_cycle(self) -> None:
+        """Execute one Application-owned Control cycle and present its detached result."""
+        try:
+            result = self._application.execute_control_cycle()
+        except Exception as exc:
+            self._status.set_status(f"Control cycle failed: {exc}")
+            details = [f"Cycle could not complete: {type(exc).__name__}: {exc}"]
+            diagnostics = getattr(exc, "diagnostics", None)
+            if diagnostics is None:
+                diagnostic_items = ()
+            elif isinstance(diagnostics, (str, bytes)):
+                diagnostic_items = (diagnostics,)
+            else:
+                try:
+                    diagnostic_items = tuple(diagnostics)
+                except TypeError:
+                    diagnostic_items = (diagnostics,)
+            details.extend(f"  {diagnostic}" for diagnostic in diagnostic_items)
+            self._execution_report.setPlainText("\n".join(details))
+            return
+
+        execution = result.execution
+        evaluation = result.evaluation
+        self._status.set_status(
+            "Control cycle "
+            f"t={evaluation.simulation_time:g}: "
+            f"{len(execution.executed_decisions)} executed, "
+            f"{len(execution.failed_decisions)} failed, "
+            f"{len(execution.invalid_decisions)} invalid, "
+            f"{len(execution.blocked_decisions)} blocked."
+        )
+        self._execution_report.setPlainText(self._format_execution_report(result))
+
+    @staticmethod
+    def _format_execution_report(result: Any) -> str:
+        """Render one immutable cycle result without retaining it as project data."""
+        evaluation = result.evaluation
+        execution = result.execution
+        lines = [f"Control execution report — simulation time {evaluation.simulation_time:g}"]
+        lines.append(
+            "Physical feedback: Not evaluated — no feedback provider is bound; "
+            "successful Application command dispatch is not physical acknowledgement."
+        )
+        metadata = getattr(evaluation, "metadata", {})
+        timestamp_domain = metadata.get("timestamp_domain") if isinstance(metadata, dict) else None
+        if isinstance(timestamp_domain, str) and timestamp_domain.strip():
+            lines.append(f"Time domain: {timestamp_domain.strip()}")
+        categories = (
+            ("Executed", execution.executed_decisions),
+            ("Failed", execution.failed_decisions),
+            ("Invalid", execution.invalid_decisions),
+            ("Blocked", execution.blocked_decisions),
+            ("Acknowledged", execution.acknowledged_decisions),
+            ("Mismatched feedback", execution.mismatched_decisions),
+        )
+        for title, decisions in categories:
+            lines.append(f"\n{title} ({len(decisions)})")
+            if not decisions:
+                lines.append("  None")
+                continue
+            for decision in decisions:
+                action = getattr(decision.action_type, "value", decision.action_type)
+                lines.append(
+                    f"  {decision.control_id}: {action} "
+                    f"{decision.target_equipment_type} {decision.target_equipment_id}"
+                )
+                lines.append(f"    Reason: {decision.reason}")
+                if decision.triggered_by:
+                    lines.append(f"    Triggered by: {decision.triggered_by}")
+                if decision.diagnostic:
+                    lines.append(f"    Diagnostic: {decision.diagnostic}")
+
+        for title, diagnostics in (
+            ("Evaluation diagnostics", result.evaluation_diagnostics),
+            ("Execution diagnostics", result.execution_diagnostics),
+        ):
+            lines.append(f"\n{title} ({len(diagnostics)})")
+            lines.extend(f"  {message}" for message in diagnostics)
+            if not diagnostics:
+                lines.append("  None")
+
+        failures = result.execution_failure_diagnostics
+        lines.append(f"\nAttributed failure diagnostics ({len(failures)})")
+        lines.extend(f"  {control_id}: {message}" for control_id, message in failures)
+        if not failures:
+            lines.append("  None")
+        return "\n".join(lines)
 
     def bind_instrumentation_navigator(self, navigator: Any | None) -> None:
         """Bind the composition-root-owned SLD cross-canvas navigation service."""
@@ -398,6 +495,7 @@ class ControlWorkspace(QWidget):
         self._selection_manager.clear(domain="control.component")
         self._selection_manager.clear(domain="control.connection")
         self._inspector.reset_project_context()
+        self._execution_report.clear()
 
     def _on_canonical_selection(self, selection_by_domain: object) -> None:
         """Project only Control-owned identities into the Control presentation."""
