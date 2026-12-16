@@ -244,25 +244,34 @@ class ControlSurfaceHost(QWidget):
             f"Study export saved to {destination}",
         )
 
-    def export_selected_study_comparison(self) -> None:
-        """Export a selected published result or one/two live/archive executions."""
+    def export_selected_study_comparison(
+        self, execution_refs: tuple[tuple[str, str], ...]
+    ) -> None:
+        """Export exactly the live/archive identities supplied by the Reports view."""
         runtime = self._study_runtime
         reports = self._study_reports_view
         if runtime is None or reports is None:
             QMessageBox.information(self, "Study Result Export", "Study result export is not configured.")
+            return
+        execution_refs = tuple(execution_refs)
+        if any(
+            not isinstance(reference, tuple)
+            or len(reference) != 2
+            or reference[0] not in {"live", "archive"}
+            or not isinstance(reference[1], str)
+            or not reference[1].strip()
+            for reference in execution_refs
+        ):
+            QMessageBox.information(
+                self, "Study Result Export",
+                "The Reports selection contains an invalid execution identity.",
+            )
             return
         activate = getattr(runtime, "activate", None)
         if callable(activate):
             activate("export")
             self.refresh_tool_shelves()
 
-        selection_for_active_view = getattr(
-            reports, "export_execution_refs_for_active_view", None
-        )
-        execution_refs = (
-            tuple(selection_for_active_view())
-            if callable(selection_for_active_view) else ()
-        )
         if len(execution_refs) > 2:
             QMessageBox.information(
                 self, "Study Result Export",
@@ -282,10 +291,6 @@ class ControlSurfaceHost(QWidget):
             )
             return
         if not execution_refs:
-            selected_result = reports.selected_result()
-            if selected_result is not None:
-                self._export_published_study_result(selected_result)
-                return
             QMessageBox.information(
                 self, "Study Result Export",
                 "Select a published result or one/two live/archive executions before exporting.",
