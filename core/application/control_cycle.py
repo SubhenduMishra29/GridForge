@@ -39,8 +39,23 @@ class ControlCycleResult:
 
     evaluation: ControlEvaluationResult
     execution: ControlExecutionResult
+    project_id: str | None = None
+    activation_generation: int | None = None
 
     def __post_init__(self) -> None:
+        if (self.project_id is None) != (self.activation_generation is None):
+            raise ValueError("Control cycle project_id and activation_generation must be provided together.")
+        if self.project_id is not None and (
+            not isinstance(self.project_id, str) or not self.project_id.strip()
+            or self.project_id != self.project_id.strip()
+        ):
+            raise ValueError("Control cycle project_id must be a canonical non-empty string.")
+        if self.activation_generation is not None and (
+            isinstance(self.activation_generation, bool)
+            or not isinstance(self.activation_generation, int)
+            or self.activation_generation < 1
+        ):
+            raise ValueError("Control cycle activation_generation must be a positive integer.")
         if not isinstance(self.evaluation, ControlEvaluationResult):
             raise TypeError("evaluation must be a ControlEvaluationResult.")
         if not isinstance(self.execution, ControlExecutionResult):
