@@ -600,6 +600,7 @@ class StudyCasesPanelWidget(QWidget):
 
     def _cancel_case_edit(self) -> None:
         self._editing_study_id = None
+        self._study_type.setEnabled(True)
         self._create.setText("Create Study Case")
         self._cancel_edit.setVisible(False)
         self._authoring_feedback.setText("Edit cancelled. The saved Study Case definition was not changed.")
@@ -621,6 +622,7 @@ class StudyCasesPanelWidget(QWidget):
         if type_index < 0:
             raise ValueError(f"Unsupported Study Case type {study_type!r}.")
         self._study_type.setCurrentIndex(type_index)
+        self._study_type.setEnabled(False)
         if study_type == "power_flow":
             bus_types = getattr(typed, "bus_types", {})
             bus_items = {self._enum_value(value).upper(): str(bus_id) for bus_id, value in dict(bus_types).items()}
@@ -653,6 +655,7 @@ class StudyCasesPanelWidget(QWidget):
             events = getattr(typed, "metadata", {}).get("events", ())
             self._transient_events.setPlainText(json.dumps(list(events), indent=2, default=lambda value: dict(value) if isinstance(value, Mapping) else str(value)))
         elif study_type == "contingency":
+            self._base_mva.setText(str(getattr(typed, "base_mva", "")))
             self._contingency_elements.setText(", ".join(str(value) for value in (configuration.get("elements") or ())))
             self._contingency_element_types.setText(", ".join(str(value) for value in (configuration.get("element_types") or ())))
             self._contingency_type.setCurrentIndex(max(0, self._contingency_type.findData(configuration.get("contingency_type", "N-1"))))
@@ -660,6 +663,10 @@ class StudyCasesPanelWidget(QWidget):
             self._voltage_max.setText(str(configuration.get("voltage_max", 1.05)))
             self._thermal_limit.setText(str(configuration.get("thermal_limit", 100.0)))
         elif study_type == "protection":
+            self._protection_scenario_id.clear()
+            scenarios = tuple(getattr(typed, "fault_scenarios", ()) or ())
+            if scenarios:
+                self._base_mva.setText(str(getattr(getattr(scenarios[0], "configuration", None), "base_mva", None) or "100.0"))
             self._protection_evaluation_time.setText(str(getattr(typed, "evaluation_time", 0.0)))
             timestep = getattr(typed, "timestep", None)
             self._protection_evaluation_step.setText("" if timestep is None else str(timestep))
@@ -1974,6 +1981,7 @@ class StudyCasesPanelWidget(QWidget):
             else "Study Case created successfully."
         )
         self._editing_study_id = None
+        self._study_type.setEnabled(True)
         self._create.setText("Create Study Case")
         self._cancel_edit.setVisible(False)
         self._case_name.clear()
