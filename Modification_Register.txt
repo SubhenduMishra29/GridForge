@@ -20392,3 +20392,26 @@ Verification boundary: source edits and fetch-back only. No tests, imports,
 CI/workflows, application startup, runtime or GUI acceptance were run, per
 current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Reports per-record archived execution export
+Date: 2026-12-16
+Target: #1696 Studies and Results / Reports Workbench
+Branch: fix/archive-generation-scope-1696
+
+- Added Application.export_archived_study_result(record_id) as the single-record
+  export boundary. It resolves the exact archived UUID in the active project,
+  uses the shared versioned StudyResultExportService document schema, and
+  includes the archive integrity status/message with the record provenance.
+- Reports archive detail now presents integrity status/message and draft
+  document/snapshot/revision provenance beside the original source revision
+  and activation generation.
+- UI remains a read-only projection; it does not access Persistence or
+  serialize archive storage envelopes. Export resolves through Application
+  and does not rerun a study or mutate an archived record.
+
+Verification boundary: source updates and GitHub fetch-back only. No tests,
+imports, CI/workflows, application startup, runtime or GUI acceptance were
+run, per current instruction.
+======================================================================
