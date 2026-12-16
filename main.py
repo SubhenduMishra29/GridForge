@@ -2061,13 +2061,18 @@ def _build_application_impl(
         "protection",
         ("explorer", "sidebar", "diagnostics", "status"),
     )
-    study_inspector = StudyInspectorWidget(dashboard=motor_dynamics_dashboard, parent=window)
+    study_inspector = StudyInspectorWidget(
+        dashboard=motor_dynamics_dashboard,
+        authoring_widget=study_cases_panel.authoring_widget(),
+        command_widget=study_cases_panel.command_widget(),
+        parent=window,
+    )
     workspace_surface_host.set_region_widgets(
         "study",
         explorer=detached.get("study_cases"),
         inspector=study_inspector,
     )
-    # Study Cases remains the authoring/execution surface; the dashboard is its contextual inspector.
+    # Study Cases is the Explorer; the Inspector owns New Case authoring, lifecycle commands and contextual diagnostics.
     workspace_surface_host.validate_required_region_widgets(
         "study",
         ("explorer", "sidebar"),
@@ -2111,15 +2116,27 @@ def _build_application_impl(
     )
     study_tool_runtime.bind_study_case_controller(study_case_controller)
     study_tool_runtime.bind_study_case_selection_provider(study_cases_panel.selected_case_id)
-    workspace_surface_host.bind_transient_result_provider(lambda: study_cases_panel.transient_result_model)
+    workspace_surface_host.bind_study_case_panel(study_cases_panel)
     study_result_export_service = StudyResultExportService()
+    workspace_surface_host.bind_study_result_export_handler(
+        study_result_export_service.export_to_path
+    )
     study_cases_panel.set_export_handler(study_result_export_service.export_to_path)
     study_cases_panel.set_run_handler(study_case_controller.run_study)
     study_cases_panel.set_run_draft_handler(study_case_controller.run_draft_study)
     study_cases_panel.set_cancel_handler(study_case_controller.cancel_study)
     study_cases_panel.set_run_error_handler(study_case_controller.handle_async_error)
     study_cases_panel.set_create_handler(study_case_controller.create_study_case)
-    study_cases_panel.set_selection_changed_handler(study_inspector.set_study_case)
+    study_cases_panel.set_protection_catalog_handler(
+        study_case_controller.read_protection_authoring_catalog
+    )
+    def _study_case_selection_changed(row: object | None) -> None:
+        study_inspector.set_study_case(row)
+        workspace_surface_host.select_study_result(
+            getattr(row, "study_id", None) if row is not None else None
+        )
+
+    study_cases_panel.set_selection_changed_handler(_study_case_selection_changed)
     resources["study_case_controller"] = study_case_controller
 
     canvas_composer.bind_selection_projection(composition=canvas_composition, properties_panel=properties_panel); selection_projection = canvas_composition.selection_projection
@@ -2321,6 +2338,13 @@ def _build_application_impl(
         result_changed=_update_study_result_overlay,
         results_changed=workspace_surface_host.refresh_study_results,
     )
+
+    def _transient_result_for_study(study_id: object) -> object | None:
+        """Project the selected live transient result before Reports reads its immutable series."""
+        study_projection.select_result(study_id)
+        return study_cases_panel.transient_result_model
+
+    workspace_surface_host.bind_transient_result_provider(_transient_result_for_study)
     study_cases_panel.set_contingency_navigation_handler(_navigate_contingency_to_sld)
     projection_coordinator = UIProjectionCoordinator(projections=(sld_update_coordinator, control_update_coordinator, selection_projection, element_list_projection, event_messages_projection, project_hierarchy_projection, validation_projection, study_projection)); resources["ui_projection_coordinator"] = projection_coordinator
     ui_update_boundary = UIUpdateBoundary(event_bus=gridforge_application.event_bus, projection_coordinator=projection_coordinator, queued=True); resources["ui_update_boundary"] = ui_update_boundary; ui_update_boundary.subscribe()
