@@ -1,3 +1,5 @@
+[2026-12-16] Power Flow study solver-option propagation — `core/application/bootstrap.py`: added one Application-owned translation from immutable `PowerFlowStudyConfiguration` to `SolverOptions` and applied it consistently to standalone Power Flow, Transient Stability initial-condition Power Flow, and Contingency case solves. The previous `from_prepared()` call sites could fall back to solver defaults (20 iterations) while Study Case configuration defaulted to 50, silently ignoring the configured tolerance/iteration limit. Explicit Contingency `power_flow_options` continue to take precedence. Static source fetch-back only; no tests, imports, numerical runs, runtime, GUI or CI checks were run. Numerical verification remains outstanding.
+
 GridForge V2 — Terminal mutation rollback registration
 
 - ElectricalConnectionService now registers the terminal endpoint inverse
