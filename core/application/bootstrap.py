@@ -1532,7 +1532,7 @@ def create_application(
         if token.cancelled:
             return None
         analysis = PowerFlowAnalysis.from_prepared(prepared)
-        numerical_result = analysis.solve()
+        numerical_result = analysis.solve(should_cancel=lambda: token.cancelled)
         if token.cancelled:
             return None
         if not numerical_result.success:
@@ -1557,6 +1557,7 @@ def create_application(
             voltage_min=request_configuration.get("voltage_min", 0.95),
             voltage_max=request_configuration.get("voltage_max", 1.05),
             thermal_limit=request_configuration.get("thermal_limit", 100.0),
+            should_cancel=lambda: token.cancelled,
         )
         if token.cancelled:
             return None
@@ -1691,7 +1692,9 @@ def create_application(
             if token.cancelled:
                 return None
             initial_power_flow_analysis = PowerFlowAnalysis.from_prepared(prepared_power_flow)
-            power_flow_result = initial_power_flow_analysis.solve()
+            power_flow_result = initial_power_flow_analysis.solve(should_cancel=lambda: token.cancelled)
+            if token.cancelled:
+                return None
             if not bool(getattr(power_flow_result, "success", False)):
                 raise ValueError(
                     "Transient Stability initialization Power Flow did not converge; "
