@@ -126,7 +126,10 @@ class ControlWorkspace(QWidget):
             application=application,
             canvas=self._canvas,
             canvas_refresh=self._presentation_refresh,
+            history_refresh=self._refresh_history_actions,
+            state_refresh=self._refresh_project_state,
             project_reset=self._reset_project_presentation,
+            runtime_reset=self._reset_execution_presentation,
         )
         self._inspector.setMinimumWidth(280)
         self._inspector.setMaximumWidth(420)
@@ -279,6 +282,19 @@ class ControlWorkspace(QWidget):
     def bind_instrumentation_navigator(self, navigator: Any | None) -> None:
         """Bind the composition-root-owned SLD cross-canvas navigation service."""
         self._inspector.bind_instrumentation_navigator(navigator)
+
+    def _refresh_project_state(self) -> None:
+        """Mirror canonical Application dirty state after any project event."""
+        try:
+            self._application.read_control()
+        except RuntimeError:
+            self._status.set_project_dirty(False, active=False)
+            return
+        self._status.set_project_dirty(bool(self._application.is_dirty), active=True)
+
+    def _reset_execution_presentation(self) -> None:
+        """Discard runtime output when its project/program scope changes or a new cycle starts."""
+        self._execution_report.clear()
 
     def _presentation_refresh(self) -> None:
         try:
