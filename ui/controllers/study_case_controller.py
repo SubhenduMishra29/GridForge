@@ -49,6 +49,42 @@ class StudyCaseController:
             raise RuntimeError("Application Protection authoring read models are unavailable.")
         return tuple(read_functions()), tuple(read_bindings())
 
+    def update_study_case(
+        self,
+        study_id: UUID,
+        *,
+        study_type: str,
+        configuration: dict[str, Any],
+        display_name: str = "",
+    ) -> object | None:
+        """Re-author an existing case through the Application boundary."""
+        if not isinstance(study_id, UUID):
+            try:
+                study_id = UUID(str(study_id))
+            except (TypeError, ValueError) as exc:
+                return self._handle_error(ValueError("Selected Study Case identity is invalid."), cause=exc)
+        with self._scope_lock:
+            if study_id in self._active_scopes:
+                return self._handle_error(RuntimeError("A running Study Case cannot be edited."))
+        try:
+            current = self._application.study_case(study_id)
+            if not isinstance(configuration, dict):
+                raise TypeError("Study Case configuration must be a mapping.")
+            update = getattr(self._application, "update_study_case", None)
+            if not callable(update):
+                raise RuntimeError("Application Study Case update service is unavailable.")
+            updated = update(
+                study_id,
+                study_type=study_type,
+                configuration=configuration,
+                display_name=display_name,
+            )
+            if getattr(updated, "study_id", None) != current.study_id:
+                raise RuntimeError("Application changed the Study Case identity during re-authoring.")
+            return updated
+        except Exception as exc:
+            return self._handle_error(exc)
+
     def run_study(self, study_id: UUID) -> object | None:
         """Run the selected structured Study Case through Application only."""
         if not isinstance(study_id, UUID):
