@@ -526,11 +526,7 @@ class StudyCasesPanelWidget(QWidget):
         previous_id = self.selected_case_id()
         self._case_rows = tuple(cases)
         selected_row = next((row for row in self._case_rows if getattr(row, "study_id", None) == previous_id), None)
-        self._edit_selected.setEnabled(
-            selected_row is not None
-            and str(getattr(selected_row, "status", "")).strip().lower() not in {"started", "running"}
-            and self._read_case_handler is not None
-        )
+        self._update_edit_enabled(selected_row)
         previous_signal_state = self._list.blockSignals(True)
         try:
             self._list.clear()
@@ -579,6 +575,18 @@ class StudyCasesPanelWidget(QWidget):
         self._update_handler = getattr(owner, "update_study_case", None)
         if callable(catalog_provider):
             self.set_protection_catalog_handler(catalog_provider)
+        self._update_edit_enabled()
+
+    def _update_edit_enabled(self, selected_row: object | None = None) -> None:
+        if selected_row is None:
+            selected_id = self.selected_case_id()
+            selected_row = next((row for row in self._case_rows if getattr(row, "study_id", None) == selected_id), None)
+        self._edit_selected.setEnabled(
+            selected_row is not None
+            and str(getattr(selected_row, "status", "")).strip().lower() not in {"started", "running"}
+            and callable(self._read_case_handler)
+            and callable(self._update_handler)
+        )
 
     def _begin_edit_selected_case(self) -> None:
         study_id = self.selected_case_id()
@@ -613,7 +621,7 @@ class StudyCasesPanelWidget(QWidget):
         if type_index < 0:
             raise ValueError(f"Unsupported Study Case type {study_type!r}.")
         self._study_type.setCurrentIndex(type_index)
-        if study_type in {"power_flow", "contingency"}:
+        if study_type == "power_flow":
             bus_types = getattr(typed, "bus_types", {})
             bus_items = {self._enum_value(value).upper(): str(bus_id) for bus_id, value in dict(bus_types).items()}
             slack = next((bus_id for kind, bus_id in bus_items.items() if kind == "SLACK"), "")
