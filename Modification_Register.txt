@@ -20733,6 +20733,11 @@ Branch: fix/protection-study-dependency-diagnostics-r2
 - The archived Protection result projection reads the persisted
   dependency_diagnostics field when computed dataclass properties are not
   available in the generic archive representation.
+- ProtectionStudyResult also persists its computed engineering evaluation
+  status as an appended field; archived Results can therefore distinguish
+  evaluated, partial, blocked, and not-evaluated outcomes. Older archives
+  without this field are explicitly labelled unavailable rather than silently
+  omitting the status.
 - The field is appended after existing defaulted result fields to preserve the
   prior positional constructor argument order. Existing archive records remain
   readable because the new field has an empty default.
