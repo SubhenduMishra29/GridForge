@@ -20441,3 +20441,78 @@ Verification boundary: source updates and GitHub fetch-back only. No tests,
 imports, CI/workflows, application startup, runtime or GUI acceptance were
 run, per current instruction.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Current-base Studies/Results and Protection evidence reconciliation
+Date: 2026-12-16
+Base: SubhenduMishra29/GridForge PR #1696 head 7ff86c7a21e7cfe0046487b18a72385a072f640a
+Source contribution: Madhuri PR #1771, with Protection evidence from #1772 and absence labels from #1774
+Branch: reconcile/1696-studies-archive-validation-20261216
+
+Reconciliation scope:
+- Started from the exact current #1696 head; no stale PR branch merge, reset,
+  force push or wholesale replacement was used.
+- Retained the #1696 Persistence archive verifier and exact-record retrieval
+  implementation unchanged: archive_present/scope_present, status-derived
+  is_valid, safe enumeration, generation-path validation, duplicate record
+  identity rejection and schema compatibility remain the current baseline.
+- Retained ArchivedStudyResultReadModel integrity_status/integrity_message
+  and original record/study/project/generation/source-revision/draft provenance.
+- Extended StudyReadService archive search to include record UUID, project,
+  generation, source revision, draft document/snapshot/revision and metadata.
+- Extended transient comparison export with archived-record integrity,
+  execution/draft provenance, project scope and compatibility-gated numeric
+  and transient deltas. The archive verifier is called once per export.
+- Reconciled Application study orchestration, transient live/archive reads,
+  live/archive execution comparison, Control feedback/reset and project-bound
+  Control signal mapping. Retained the current #1696 load_record archive
+  capability check and its transactional configuration boundary.
+- Reconciled non-operating Protection Study snapshot evaluation on a private
+  Protection runtime with dispatch disabled. Added immutable scenario-correlated
+  measurement samples, validated per-relay input-snapshot evidence and distinct
+  derived-residual provenance. No trip dispatch or breaker-state mutation is
+  introduced.
+- Reconciled Study Cases Explorer and separate Study Inspector authoring,
+  Case Details, Run/Run Draft/Cancel command surfaces, typed authoring fields,
+  read-model-driven diagnostics and explicit selection clearing.
+- Reconciled central Reports live/archive result views, archive search and
+  verification, historical Protection/Contingency/Transient presentation,
+  compatibility checks, comparison and export. Export identity selection is
+  derived from the active Reports page, not stale selections on inactive pages.
+- Preserved explicit absence labels for no calculated scenario measurement
+  samples and no relay decisions. Live and archived evidence are read through
+  the same projection without recalculation.
+
+Changed files:
+- core/application/application.py
+- core/application/bootstrap.py
+- core/application/control_cycle.py
+- core/application/control_feedback.py
+- core/application/protection_execution.py
+- core/application/protection_study.py
+- core/application/read_service.py
+- core/application/services/measurement_channel_service.py
+- core/application/study_result_export.py
+- core/control/configuration.py
+- core/control/engine.py
+- core/measurement/protection_scenario_measurement.py
+- main.py
+- ui/control/control_surface_host.py
+- ui/controllers/study_case_controller.py
+- ui/editors/study/study_tool_runtime.py
+- ui/panels/study_cases_panel.py
+- ui/panels/study_inspector.py
+- ui/projection/study_projection.py
+- ui/workspace/engineering_workspace_tabs.py
+
+Explicitly not changed:
+- core/persistence/study_result_archive.py — current #1696 verifier and
+  load_record implementation retained without replacement.
+- SLD canvas, document lifecycle, composition-root locator and Core/UI
+  architecture outside the listed reconciliation scope.
+
+Verification boundary: source fetch-back and static inspection only. No tests,
+imports, CI/workflows, application startup, runtime or GUI acceptance checks
+were run. Draft PRs remain unmerged pending owner acceptance.
+======================================================================
