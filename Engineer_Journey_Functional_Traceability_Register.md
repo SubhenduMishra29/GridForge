@@ -1310,3 +1310,12 @@ Verification correction — STUDY-PF-RESULT-06: the prepared inventory now inclu
 - SLD-20: Inspector parameters are grouped by Application-projected coupling_group without dropping parameters or changing edit authority.
 
 Status: source present — unverified. Source fetch-back only; no tests, imports, CI, application startup, Qt runtime or GUI acceptance performed.
+
+
+## SLD document activation and persistence — 2026-12-16
+
+- SLD-25: SLD document tabs route pointer and keyboard current-tab changes through the injected DocumentManager lifecycle callback. Refresh is signal-blocked; stale tab identities and already-active selections are ignored.
+- SLD-26: Active-document changes mark the persisted presentation collection dirty. Main Save, Save As and project-transition SAVE route through ProjectWorkspaceAdapter; collection dirty state clears only if document order and active identity remain unchanged across save.
+- SLD-17 correction: duplicate SLD node IDs and the ambiguous SLD_WIRE_WITHOUT_CORE audit code are non-navigable. The existing phase-domain identity path remains authoritative; no Core equipment identity is inferred from an SLD node ID.
+
+Status: source present — unverified. Fetch-back/static contract inspection only; no tests, imports, CI, startup, Qt runtime or GUI acceptance performed.

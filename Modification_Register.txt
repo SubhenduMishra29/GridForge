@@ -20577,3 +20577,40 @@ Branch: fix/1696-archived-transient-reports-selection-20261216-r2
 Verification boundary: GitHub source fetch-back and static source inspection
 only. No tests, imports, CI/workflows, startup, runtime or GUI checks were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — SLD document tab activation and collection persistence
+Date: 2026-12-16
+Target: #1696 SLD Engineering Workbench
+Source: Madhuri contribution PR #1778, selectively reconciled after #1780/#1782
+
+- SLDDocumentTabs now routes QTabBar.currentChanged through the injected
+  DocumentManager activation callback, covering pointer and keyboard tab
+  selection. Refresh blocks signals; stale tab identities and already-active
+  documents are ignored; reorder and close continue through DocumentManager.
+- Activating a different SLD document marks the persisted presentation
+  collection dirty. The DocumentManager remains the sole document authority.
+- Save and Save As in the composition root now use ProjectWorkspaceAdapter.
+  Project-transition SAVE uses the same adapter wrappers.
+- The adapter captures document order and active-document identity before
+  save and clears collection dirty state only if that identity snapshot is
+  unchanged after persistence. Re-entrant collection changes therefore remain
+  dirty instead of being silently marked saved.
+- Validation navigation classification now excludes duplicate node IDs and
+  the ambiguous SLD_WIRE_WITHOUT_CORE audit code. Typed phase-domain IDs from
+  the previous reconciliation remain in use; no resolver that converts SLD
+  identities to Core equipment identities has been introduced.
+
+Changed files:
+- ui/editors/sld/sld_document_tabs.py
+- ui/workspace/project_workspace_adapter.py
+- main.py
+- ui/projection/validation_projection.py
+- Modification_Register.txt
+- Engineer_Journey_Functional_Traceability_Register.md
+
+Verification boundary: source fetch-back and static contract inspection only.
+No tests, imports, CI/workflows, application startup, Qt runtime or GUI checks
+were run, per current instruction.
+======================================================================

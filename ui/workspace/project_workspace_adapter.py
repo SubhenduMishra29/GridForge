@@ -232,10 +232,9 @@ class ProjectWorkspaceApplicationAdapter:
                 path = self._save_as_path_provider(context)
                 if not path:
                     return ProjectTransitionDecision.CANCEL
-                self._application.save_project_as(path)
+                self.save_project_as(path)
             else:
-                self._application.save_project()
-            self._document_collection_dirty = False
+                self.save_project()
         return normalized
 
     def subscribe(self, handler: WorkspaceUpdateHandler) -> None:
@@ -335,6 +334,14 @@ class ProjectWorkspaceApplicationAdapter:
         return ProjectPresentationCollection.ordered(
             documents,
             self._lifecycle.documents.active_document_id,
+        )
+
+    def _presentation_collection_identity_snapshot(self) -> tuple[tuple[str, ...], str | None]:
+        """Capture collection order and active identity without copying mutable documents."""
+        collection = self.snapshot_presentation_collection()
+        return (
+            tuple(str(document.document_id) for document in collection.documents),
+            collection.active_document_id,
         )
 
     def _ensure_restored_sld_views(self, documents: tuple[Document, ...]) -> None:
@@ -607,6 +614,7 @@ class ProjectWorkspaceApplicationAdapter:
             raise TypeError("Only SLDDocument activation is supported by the SLD document lifecycle.")
         snapshot = self._lifecycle.capture_transition_state()
         previous = self._lifecycle.document
+        previous_active_document_id = self._lifecycle.documents.active_document_id
         previous_collection_dirty = self._document_collection_dirty
         previous_draft_collection = self._application.draft_network_collection
         try:
@@ -616,6 +624,8 @@ class ProjectWorkspaceApplicationAdapter:
             self._application.activate_presentation(document)
             if self._presentation_activation_bridge is not None:
                 self._presentation_activation_bridge(document)
+            if previous_active_document_id != document_id:
+                self._document_collection_dirty = True
             if _publish_change:
                 self._publish("activate_document", self._lifecycle.state, self._lifecycle.project.project_id)
             return self._lifecycle.state
@@ -873,17 +883,21 @@ class ProjectWorkspaceApplicationAdapter:
         return self._lifecycle.documents.is_dirty(document_id)
 
     def save_project(self) -> ProjectContext:
-        """Persist the complete project package through Application."""
+        """Persist the complete project and clean collection state only if unchanged."""
+        collection_identity = self._presentation_collection_identity_snapshot()
         context = self._application.save_project()
-        self._document_collection_dirty = False
+        if self._presentation_collection_identity_snapshot() == collection_identity:
+            self._document_collection_dirty = False
         return context
 
     def save_project_as(self, path: str) -> ProjectContext:
-        """Persist through the Application facade using a UI-resolved Save As path."""
+        """Persist through Application and retain dirty state if collection identity moved."""
         if not isinstance(path, str) or not path.strip():
             raise ValueError("A non-empty Save As path is required.")
+        collection_identity = self._presentation_collection_identity_snapshot()
         context = self._application.save_project_as(path)
-        self._document_collection_dirty = False
+        if self._presentation_collection_identity_snapshot() == collection_identity:
+            self._document_collection_dirty = False
         return context
 
     def close_project(
