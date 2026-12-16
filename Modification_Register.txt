@@ -20317,3 +20317,28 @@ Verification boundary: source update and GitHub fetch-back only. No tests,
 imports, CI/workflows, application startup, runtime or GUI acceptance were
 run, per current instruction. PR #1773 remains draft; no issue closed.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Individual Study Result archive record retrieval
+Date: 2026-12-16
+Target: #1696 Studies and Results Workbench
+Branch: fix/archive-generation-scope-1696
+
+- Added StudyResultArchive.load_record(project_id, record_id, *,
+  activation_generation=None) for individual execution-record retrieval.
+- Lookup is project-scoped and optionally generation-scoped; missing records
+  return None, while corrupt matching records raise the archive integrity
+  error rather than being silently skipped.
+- Duplicate matching record UUIDs across generations are rejected as
+  ambiguous instead of returning an arbitrary execution.
+- The selected record is decoded through the existing checksum and payload
+  decoder, which validates project identity, filename/study identity,
+  activation-generation directory and the stored StudyResult provenance,
+  including its original ProjectRevision snapshot.
+- No record mutation, repair, deletion or migration is performed.
+
+Verification boundary: source update and GitHub fetch-back only. No tests,
+imports, CI/workflows, application startup, runtime or GUI acceptance were
+run, per current instruction.
+======================================================================
