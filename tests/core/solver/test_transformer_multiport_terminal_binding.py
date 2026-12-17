@@ -66,12 +66,16 @@ def test_transformer_multiport_rejects_label_whose_conductor_role_disagrees_with
 
 
 def test_transformer_multiport_rejects_incomplete_winding_phase_inventory():
-    nodes = _winding_nodes()[:-1]
-    labels = tuple(
-        f"{winding}:{role}"
-        for winding in ("HV", "LV")
-        for role in ("A", "B", "C")
-    )[:-1]
+    nodes = list(_winding_nodes())
+    nodes[-1] = SimpleNamespace(
+        node_id="node-LV-N",
+        kind=PhaseDomainNodeKind.EQUIPMENT_TERMINAL,
+        equipment_id="TX-1",
+        terminal_role="TO",
+        conductor_role="N",
+    )
+    nodes = tuple(nodes)
+    labels = ("HV:A", "HV:B", "HV:C", "LV:A", "LV:B", "LV:N")
     primitive, graph = _multiport(labels, nodes)
 
     with pytest.raises(ValueError, match="complete HV/LV A/B/C inventories"):
