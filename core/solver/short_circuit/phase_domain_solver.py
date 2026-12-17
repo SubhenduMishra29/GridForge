@@ -1171,6 +1171,9 @@ class PhaseDomainShortCircuitSolver:
                     "neutral_terminal_label": label,
                     "neutral_node_id": neutral_node,
                     "earth_node_id": earth_node_id,
+                    "neutral_terminal_current_into_transformer_a": complex(terminal_current),
+                    "electrode_current_leaving_neutral_a": leaving_neutral,
+                    "earth_node_kcl": dict(source_return_reconciliation.get(f"EARTH_NODE:{earth_node_id}", {})),
                     "electrode": {
                         "connection_id": edge.connection_id,
                         "source_reference": edge.source_reference,
