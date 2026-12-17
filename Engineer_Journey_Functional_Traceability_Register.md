@@ -1823,3 +1823,8 @@ This contribution is code hardening and integration against the latest fetched #
 - DraftNetwork commit now prepares all Core equipment commands first, derives dependencies from canonical resolved endpoint identities, and executes in deterministic topological order. This prevents a Line/Cable/Transformer endpoint owner from being created after the equipment that references it.
 - Cyclic draft equipment dependencies fail before Core mutation with a DraftNetwork validation diagnostic. Existing branch replacement regression now asserts both draft Bus owners exist after commit.
 - Selectively reconciled from Madhuri PR #1831 onto the current #1696 head; stale branch history was not merged. Source-only; no tests executed.
+
+
+### SLD-31 / TRANSFORMER-NEUTRAL-EARTH-PATH-BOUNDARY-01 — 2026-12-17
+- Hardened the public typed `PhaseDomainShortCircuitCase` transformer multiport binding: every declared HV/LV N port must be connected by an active explicit `GROUND_ELECTRODE` edge to a local `EARTH_NODE`, and that electrode node must reach an explicit `EARTH_REFERENCE` through active `EARTH_RETURN` edges. Missing/inactive electrode edges, isolated local earth nodes and absent/inactive return paths fail closed. No neutral or earth path is inferred and no transformer HV/LV galvanic continuity is introduced.
+- Added source-only regressions for valid explicit grounding, missing electrode, missing return path and inactive grounding edges. Tests/imports/CI/runtime/numerical/GUI checks were not executed.
