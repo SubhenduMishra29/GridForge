@@ -3005,7 +3005,10 @@ class SLDService:
                 f"Multiple SLD presentation companions map to Core Simple Wire {connection_id!r}."
             )
         if not matches:
-            return "NO_PRESENTATION_COMPANION"
+            raise ValueError(
+                f"Committed Simple Wire {connection_id!r} has no SLD presentation companion; "
+                "the Core reconnect must roll back rather than leave the active SLD document stale."
+            )
         connection = matches[0]
         if str(connection.properties.get("connection_kind", "")).upper() != "SIMPLE_WIRE":
             raise ValueError(
