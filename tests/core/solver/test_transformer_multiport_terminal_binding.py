@@ -397,3 +397,80 @@ def test_transformer_neutral_rejects_return_path_with_foreign_segment_attached_a
             {"hv-return": 8.0 + 0j, "lv-return": 8.0 + 0j},
             1e-7,
         )
+
+
+
+def _dual_neutral_multiport(shared_earth=False, shared_return=False):
+    phase_nodes = _winding_nodes()
+    hv_neutral = SimpleNamespace(
+        node_id="node-HV-N", kind=PhaseDomainNodeKind.EQUIPMENT_TERMINAL,
+        equipment_id="TX-1", terminal_role="FROM", conductor_role="N",
+    )
+    lv_neutral = SimpleNamespace(
+        node_id="node-LV-N", kind=PhaseDomainNodeKind.EQUIPMENT_TERMINAL,
+        equipment_id="TX-1", terminal_role="TO", conductor_role="N",
+    )
+    nodes = phase_nodes[:3] + (hv_neutral,) + phase_nodes[3:] + (lv_neutral,)
+    labels = ("HV:A", "HV:B", "HV:C", "HV:N", "LV:A", "LV:B", "LV:C", "LV:N")
+    primitive, graph = _multiport(labels, nodes)
+    hv_earth = SimpleNamespace(
+        node_id="earth-HV", kind=PhaseDomainNodeKind.EARTH_NODE,
+        conductor_role="EARTH",
+    )
+    lv_earth = SimpleNamespace(
+        node_id="earth-HV" if shared_earth else "earth-LV",
+        kind=PhaseDomainNodeKind.EARTH_NODE, conductor_role="EARTH",
+    )
+    hv_ref = SimpleNamespace(
+        node_id="earth-HV-reference", kind=PhaseDomainNodeKind.EARTH_REFERENCE,
+        conductor_role="EARTH",
+    )
+    lv_ref = SimpleNamespace(
+        node_id="earth-LV-reference", kind=PhaseDomainNodeKind.EARTH_REFERENCE,
+        conductor_role="EARTH",
+    )
+    graph.nodes = tuple(nodes) + (hv_earth, lv_earth, hv_ref, lv_ref)
+    graph.connections = (
+        SimpleNamespace(
+            kind=PhaseDomainConnectionKind.GROUND_ELECTRODE,
+            from_node_id=hv_neutral.node_id, to_node_id=hv_earth.node_id,
+            in_service=True, source_reference="TX-1",
+        ),
+        SimpleNamespace(
+            kind=PhaseDomainConnectionKind.GROUND_ELECTRODE,
+            from_node_id=lv_neutral.node_id, to_node_id=lv_earth.node_id,
+            in_service=True, source_reference="TX-1",
+        ),
+        SimpleNamespace(
+            kind=PhaseDomainConnectionKind.EARTH_RETURN,
+            from_node_id=hv_earth.node_id, to_node_id=hv_ref.node_id,
+            in_service=True, source_reference="TRANSFORMER-EARTH-RETURN:TX-1:HV",
+        ),
+        SimpleNamespace(
+            kind=PhaseDomainConnectionKind.EARTH_RETURN,
+            from_node_id=lv_earth.node_id,
+            to_node_id=hv_ref.node_id if shared_return else lv_ref.node_id,
+            in_service=True, source_reference="TRANSFORMER-EARTH-RETURN:TX-1:LV",
+        ),
+    )
+    return primitive, graph
+
+
+def test_transformer_two_neutral_windings_require_independent_earth_networks():
+    primitive, graph = _dual_neutral_multiport()
+
+    _validate_transformer_multiport_terminal_binding(primitive, graph)
+
+
+def test_transformer_two_neutral_windings_reject_shared_local_earth_node():
+    primitive, graph = _dual_neutral_multiport(shared_earth=True)
+
+    with pytest.raises(ValueError, match="distinct local EARTH_NODE"):
+        _validate_transformer_multiport_terminal_binding(primitive, graph)
+
+
+def test_transformer_two_neutral_windings_reject_cross_connected_return_networks():
+    primitive, graph = _dual_neutral_multiport(shared_return=True)
+
+    with pytest.raises(ValueError, match="shared with another winding provenance"):
+        _validate_transformer_multiport_terminal_binding(primitive, graph)
