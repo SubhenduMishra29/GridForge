@@ -1720,3 +1720,10 @@ This contribution is code hardening and integration against the latest fetched #
 - Draft/Core root cause 2: Draft Simple Wire route metadata may contain authored points only, while canonical `SLDRoute` requires explicit routing mode and ownership. The commit projection now fills only missing presentation fields with the SLDRoute defaults (`orthogonal`, `auto`) and preserves supplied fields and points. Route geometry remains presentation-only.
 - Added Line/Cable commit regression assertions for canonical route metadata and authored bend preservation.
 - Source changes committed and fetched back. No local tests/imports/startup/runtime/GUI/CI were manually run. Fresh automatic workflow results and engineering acceptance remain pending; PR #1696 remains Draft.
+
+
+### WORKSPACE-PREF-01 — stale splitter preference normalization (2026-12-17)
+- SLD editor preference application now normalizes persisted splitter extents against current child minimums. A positive stale extent is clamped to the current hard minimum; an explicit zero remains collapsed.
+- This prevents old workspace geometry from aborting editor activation after layout/minimum-size changes or when a project is opened on a smaller display. Splitter identity, child count, type/range and non-empty-total validation remain enforced.
+- Triggering evidence: #1696 head d5108dd9 startup workflow runtime engineering smoke failed while activating the SLD workspace because stored `center` splitter child 1 was below its current minimum extent.
+- Source-only correction; no local tests/imports/startup/CI/runtime/GUI checks run. Automated verification pending. PR #1696 remains Draft.
