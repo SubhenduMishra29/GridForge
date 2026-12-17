@@ -160,7 +160,7 @@ class StudyEditor(QWidget):
             frame = self._region_widgets.get(region_id)
             minimum = int(getattr(region, "minimum_size", 0) or 0)
             if frame is not None:
-                if region_id in {"tool_shelf", "sidebar"}:
+                if region_id in {"tool_shelf", "explorer", "sidebar"}:
                     frame.setMinimumWidth(minimum)
                 elif region_id in {"header", "tool_settings", "diagnostics", "status"}:
                     frame.setMinimumHeight(minimum)
