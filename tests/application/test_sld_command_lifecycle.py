@@ -13,6 +13,12 @@ from core.application.services.sld_service import SLDService
 from core.application.commands.sld_commands import AddSLDNodeCommand, AddSLDConnectionCommand, RemoveSLDNodeCommand, RemoveSLDConnectionCommand, SetSLDNodePositionCommand, SetSLDNodeTransformsCommand, CreateSLDLayerCommand, UpdateSLDLayerCommand, DeleteSLDLayerCommand, ReorderSLDLayersCommand
 from core.application.commands.selection_commands import DeleteSelectionBatchCommand
 from core.application.commands.model_commands import CreateBusCommand
+from core.application.commands.model_commands import (
+    CreateLineCommand, CreateCableCommand, DeleteLineCommand, DeleteCableCommand,
+)
+from core.model.endpoint_reference import EndpointReference
+from core.model.line import Line
+from core.model.cable import Cable
 from core.application.events import SLDPresentationChanged
 from core.application.errors import ExecutionError, ValidationError
 from core.application.services.sld_service import SLDService
@@ -1400,3 +1406,128 @@ def test_committed_branch_delete_removes_symbol_and_both_leads_and_undo_restores
     for connection_id, snapshot in original_connection_snapshots.items():
         restored = document.model.get_connection(connection_id)
         assert restored.to_dict() == snapshot
+
+
+@pytest.mark.parametrize("branch_kind", ("LINE", "CABLE"))
+@pytest.mark.parametrize("route_owner", ("auto", "engineer"))
+def test_application_branch_delete_undo_redo_restores_core_and_sld_as_one_history_entry(
+    branch_kind: str,
+    route_owner: str,
+) -> None:
+    network = Network()
+    application = create_application(network)
+    application.attach_sld_service(SLDService(
+        SLDDocument("initial:branch-delete", project_id="initial"),
+        symbol_presentation_factory=lambda _element_type: SymbolBase("bus", "bus").to_dict(),
+    ))
+    application.configure_project_presentation_contract(
+        factory=lambda context: SLDDocument(
+            f"{context.project_id}:sld", project_id=context.project_id,
+        ),
+        serializer=lambda value: value.to_dict(),
+        deserializer=lambda data: SLDDocument.from_dict(data),
+    )
+    application.new_project("Branch deletion", project_id="branch-delete")
+
+    application.execute(CreateBusCommand(
+        bus_id="BUS-DELETE-A", name="Source", nominal_voltage_kv=11.0,
+    ))
+    application.execute(CreateBusCommand(
+        bus_id="BUS-DELETE-B", name="Target", nominal_voltage_kv=11.0,
+    ))
+    source = network.get_by_identity("BUS-DELETE-A")
+    target = network.get_by_identity("BUS-DELETE-B")
+    branch_id = f"{branch_kind.lower()}-application-delete"
+    if branch_kind == "LINE":
+        branch = Line(
+            id=branch_id, endpoint_from=source, endpoint_to=target,
+            resistance_ohm=0.12, reactance_ohm=0.24,
+        )
+        network.add_line(branch)
+        delete_command = DeleteLineCommand(line_id=branch_id)
+    else:
+        branch = Cable(
+            branch_id, endpoint_from=source, endpoint_to=target,
+            length_km=1.0, r1_ohm_per_km=0.1, x1_ohm_per_km=0.2,
+        )
+        network.add_cable(branch)
+        delete_command = DeleteCableCommand(cable_id=branch_id)
+
+    document = application.presentation
+    source_node_id = "sld-core-BUS-DELETE-A"
+    target_node_id = "sld-core-BUS-DELETE-B"
+    branch_node_id = f"sld-core-{branch_id}"
+    from_connection_id = f"sld-branch-{branch_id}-from"
+    to_connection_id = f"sld-branch-{branch_id}-to"
+    document.model.create_node(source_node_id, equipment_id="BUS-DELETE-A")
+    document.model.create_node(target_node_id, equipment_id="BUS-DELETE-B")
+    document.model.create_node(
+        branch_node_id,
+        equipment_id=branch_id,
+        properties={"projection_source": "core_transaction"},
+    )
+    route = {
+        "routing_mode": "orthogonal",
+        "ownership": route_owner,
+        "points": [[15.0, 20.0], [35.0, 20.0]],
+    }
+    for connection_id, from_node, to_node in (
+        (from_connection_id, source_node_id, branch_node_id),
+        (to_connection_id, branch_node_id, target_node_id),
+    ):
+        document.model.create_connection(
+            connection_id,
+            source_node_id=from_node,
+            target_node_id=to_node,
+            route=route,
+            properties={
+                "connection_kind": branch_kind,
+                "core_connection_id": branch_id,
+                "presentation_owner": "projection",
+                "projection_source": "core_transaction",
+            },
+        )
+
+    original_node_snapshot = document.model.get_node(branch_node_id).to_dict()
+    original_lead_snapshots = {
+        connection_id: document.model.get_connection(connection_id).to_dict()
+        for connection_id in (from_connection_id, to_connection_id)
+    }
+    application.clear_history()
+
+    result = application.execute(delete_command)
+    assert result.success
+    with pytest.raises(KeyError):
+        network.get_by_identity(branch_id)
+    assert not document.model.has_node(branch_node_id)
+    if route_owner == "auto":
+        assert not document.model.has_connection(from_connection_id)
+        assert not document.model.has_connection(to_connection_id)
+    else:
+        for connection_id in (from_connection_id, to_connection_id):
+            orphan = document.model.get_connection(connection_id)
+            assert orphan.properties["lifecycle_state"] == "ORPHANED"
+            assert orphan.source_endpoint is None
+            assert orphan.target_endpoint is None
+    assert application.undo_count() == 1
+
+    application.undo()
+    assert network.get_by_identity(branch_id) is branch
+    assert document.model.get_node(branch_node_id).to_dict() == original_node_snapshot
+    for connection_id, snapshot in original_lead_snapshots.items():
+        assert document.model.get_connection(connection_id).to_dict() == snapshot
+    assert application.redo_count() == 1
+
+    application.redo()
+    with pytest.raises(KeyError):
+        network.get_by_identity(branch_id)
+    assert not document.model.has_node(branch_node_id)
+    if route_owner == "auto":
+        assert not document.model.has_connection(from_connection_id)
+        assert not document.model.has_connection(to_connection_id)
+    else:
+        for connection_id in (from_connection_id, to_connection_id):
+            orphan = document.model.get_connection(connection_id)
+            assert orphan.properties["lifecycle_state"] == "ORPHANED"
+            assert orphan.source_endpoint is None
+            assert orphan.target_endpoint is None
