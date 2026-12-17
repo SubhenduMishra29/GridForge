@@ -1105,6 +1105,39 @@ class StudyProjection:
                 "No numeric values were compared: canonical units and identical "
                 "engineering bases were not available for matching result fields."
             )
+        if getattr(result, "transformer_earth_return_deltas", ()):
+            lines.append("Transformer earth-return comparison (RIGHT - LEFT; winding identity and exact connection/provenance/impedance basis required):")
+            for winding in result.transformer_earth_return_deltas:
+                lines.append(
+                    f"  {winding.get('winding_id')}: {winding.get('status')}; "
+                    f"transformer={winding.get('transformer_id')}; winding={winding.get('winding')}"
+                )
+                if winding.get("basis_compatible"):
+                    for field_name, label in (
+                        ("electrode_current_delta_a", "electrode current delta"),
+                        ("electrode_voltage_drop_delta_v", "electrode voltage-drop delta"),
+                        ("earth_return_voltage_drop_delta_v", "earth-return voltage-drop delta"),
+                    ):
+                        lines.append(f"    {label}: {winding.get(field_name)}")
+                    for segment in winding.get("segment_deltas", ()):
+                        lines.append(
+                            f"    Segment {segment.get('connection_id')}: "
+                            f"ΔI={segment.get('current_delta_a')} A; "
+                            f"ΔV={segment.get('voltage_drop_delta_v')} V; "
+                            f"left/right voltage residual="
+                            f"{segment.get('left_voltage_drop_residual_v')} / "
+                            f"{segment.get('right_voltage_drop_residual_v')} V"
+                        )
+                else:
+                    lines.append("    Numerical delta withheld: winding/electrode/return provenance or impedance basis differs.")
+                lines.append(
+                    f"    Left/right current reconciliation residual: "
+                    f"{winding.get('left_current_residual_a')} / {winding.get('right_current_residual_a')} A"
+                )
+                lines.append(
+                    f"    Left/right earth-node KCL evidence: "
+                    f"{winding.get('left_earth_node_kcl')} / {winding.get('right_earth_node_kcl')}"
+                )
         for label, row in (("LEFT", result.left), ("RIGHT", result.right)):
             lines.extend((
                 f"--- {label} EXECUTION ---",
