@@ -137,15 +137,15 @@ def _add_explicit_neutral_earth_path(graph, nodes, *, return_path=True, electrod
 
 
 def test_transformer_neutral_port_requires_explicit_electrode_and_earth_return():
-    nodes = _winding_nodes() + (
-        SimpleNamespace(
-            node_id="node-HV-N",
-            kind=PhaseDomainNodeKind.EQUIPMENT_TERMINAL,
-            equipment_id="TX-1",
-            terminal_role="FROM",
-            conductor_role="N",
-        ),
+    base_nodes = _winding_nodes()
+    neutral_node = SimpleNamespace(
+        node_id="node-HV-N",
+        kind=PhaseDomainNodeKind.EQUIPMENT_TERMINAL,
+        equipment_id="TX-1",
+        terminal_role="FROM",
+        conductor_role="N",
     )
+    nodes = base_nodes[:3] + (neutral_node,) + base_nodes[3:]
     labels = ("HV:A", "HV:B", "HV:C", "HV:N", "LV:A", "LV:B", "LV:C")
     primitive, graph = _multiport(labels, nodes)
     _add_explicit_neutral_earth_path(graph, nodes)
@@ -154,15 +154,15 @@ def test_transformer_neutral_port_requires_explicit_electrode_and_earth_return()
 
 
 def test_transformer_neutral_port_rejects_missing_electrode_even_with_earth_return():
-    nodes = _winding_nodes() + (
-        SimpleNamespace(
-            node_id="node-HV-N",
-            kind=PhaseDomainNodeKind.EQUIPMENT_TERMINAL,
-            equipment_id="TX-1",
-            terminal_role="FROM",
-            conductor_role="N",
-        ),
+    base_nodes = _winding_nodes()
+    neutral_node = SimpleNamespace(
+        node_id="node-HV-N",
+        kind=PhaseDomainNodeKind.EQUIPMENT_TERMINAL,
+        equipment_id="TX-1",
+        terminal_role="FROM",
+        conductor_role="N",
     )
+    nodes = base_nodes[:3] + (neutral_node,) + base_nodes[3:]
     labels = ("HV:A", "HV:B", "HV:C", "HV:N", "LV:A", "LV:B", "LV:C")
     primitive, graph = _multiport(labels, nodes)
     _add_explicit_neutral_earth_path(graph, nodes, electrode=False)
@@ -172,15 +172,15 @@ def test_transformer_neutral_port_rejects_missing_electrode_even_with_earth_retu
 
 
 def test_transformer_neutral_port_rejects_electrode_without_earth_return():
-    nodes = _winding_nodes() + (
-        SimpleNamespace(
-            node_id="node-HV-N",
-            kind=PhaseDomainNodeKind.EQUIPMENT_TERMINAL,
-            equipment_id="TX-1",
-            terminal_role="FROM",
-            conductor_role="N",
-        ),
+    base_nodes = _winding_nodes()
+    neutral_node = SimpleNamespace(
+        node_id="node-HV-N",
+        kind=PhaseDomainNodeKind.EQUIPMENT_TERMINAL,
+        equipment_id="TX-1",
+        terminal_role="FROM",
+        conductor_role="N",
     )
+    nodes = base_nodes[:3] + (neutral_node,) + base_nodes[3:]
     labels = ("HV:A", "HV:B", "HV:C", "HV:N", "LV:A", "LV:B", "LV:C")
     primitive, graph = _multiport(labels, nodes)
     _add_explicit_neutral_earth_path(graph, nodes, return_path=False)
@@ -190,15 +190,15 @@ def test_transformer_neutral_port_rejects_electrode_without_earth_return():
 
 
 def test_transformer_neutral_port_rejects_inactive_electrode_and_return_edges():
-    nodes = _winding_nodes() + (
-        SimpleNamespace(
-            node_id="node-HV-N",
-            kind=PhaseDomainNodeKind.EQUIPMENT_TERMINAL,
-            equipment_id="TX-1",
-            terminal_role="FROM",
-            conductor_role="N",
-        ),
+    base_nodes = _winding_nodes()
+    neutral_node = SimpleNamespace(
+        node_id="node-HV-N",
+        kind=PhaseDomainNodeKind.EQUIPMENT_TERMINAL,
+        equipment_id="TX-1",
+        terminal_role="FROM",
+        conductor_role="N",
     )
+    nodes = base_nodes[:3] + (neutral_node,) + base_nodes[3:]
     labels = ("HV:A", "HV:B", "HV:C", "HV:N", "LV:A", "LV:B", "LV:C")
     primitive, graph = _multiport(labels, nodes)
     _add_explicit_neutral_earth_path(graph, nodes)
