@@ -1811,3 +1811,9 @@ This contribution is code hardening and integration against the latest fetched #
 - Added regression coverage for conflicting HV/LV Bus-slot identity, valid multiphase attachment preservation, missing explicit neutral attachment, and declared neutral grounding/earth-return edges.
 - Confirms intended distinction: terminal-to-Bus continuity is explicit per winding; HV/LV magnetic coupling is not replaced by galvanic continuity; neutral/earth paths exist only when explicitly declared.
 - Source-only. Tests and runtime/solver/GUI acceptance remain outstanding.
+
+
+### SLD-30 — Transformer multiport graph-port binding
+- `PhaseDomainShortCircuitCase` now validates transformer multiport terminal labels against graph-node conductor roles and requires complete explicit HV/LV A/B/C inventories, optional explicit neutral ports, and distinct Core terminal roles for the two windings.
+- This closes a bypass in which a caller could construct a typed solver case directly and provide a reciprocal/passive matrix whose unique labels did not correspond to the actual graph terminal inventory. `ShortCircuitPreparation` continues to rebuild and compare authoritative model-derived multiports.
+- Added direct boundary regression source for valid mapping and malformed mapping rejection. No tests, imports, CI, runtime, numerical or GUI checks executed; solver acceptance remains open.
