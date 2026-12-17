@@ -8,11 +8,15 @@
 
 from __future__ import annotations
 
-from typing import Mapping
+from dataclasses import replace
+from typing import TYPE_CHECKING, Mapping
 
 from .workspace_definition import WorkspaceDefinition
 from .workspace_layout import WorkspaceLayout
 from .workspace_state import WorkspaceState
+
+if TYPE_CHECKING:
+    from .workspace_preference_store import WorkspacePreferences
 
 
 class WorkspaceManager:
