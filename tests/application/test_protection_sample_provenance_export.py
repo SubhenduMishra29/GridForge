@@ -82,6 +82,7 @@ def test_protection_csv_exports_sample_identity_and_each_provenance_field():
     sample_details = json.loads(sample[2])
     assert sample_details["fields"]["channel_id"] == "channel-ct-1"
     assert sample_details["fields"]["value"] == {"real": 125.0, "imaginary": -2.5}
+    assert sample_details["fields"]["reference_basis_id"] == "CT_SECONDARY_A:ct-1:channel-ct-1:400"
 
     provenance = {
         row[1].rsplit(":", 1)[-1]: json.loads(row[2])
