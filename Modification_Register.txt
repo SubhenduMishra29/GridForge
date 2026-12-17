@@ -20820,3 +20820,11 @@ were run, per current instruction.
 - This prevents stale or caller-constructed archived read models from bypassing the archive integrity gate, while preserving live-result currentness and numerical eligibility rules.
 - Commit: `ae47f0b21b0258141164287948503ab33fcbb8de`.
 - Static source fetch-back only. No tests, imports, CI/workflows, startup, runtime or GUI checks were run, per owner instruction. Mixed live/archive comparison fixtures and interactive acceptance remain pending.
+
+[2026-12-17] Study Result comparison — explicit cross-revision and activation provenance scope
+- Extended `StudyResultComparisonReadModel` in `core/application/read_service.py` with `comparison_scope` and `provenance_diagnostics`.
+- Both transient and numerical comparison paths now explicitly identify same-revision/same-generation, cross-revision, cross-generation, or cross-revision-and-generation comparisons. Differences are surfaced as `SOURCE_REVISION_MISMATCH` and/or `ACTIVATION_GENERATION_MISMATCH` and included in the comparison message.
+- Valid historical comparisons remain possible when execution eligibility, archive integrity, transient compatibility and engineering-base checks pass; provenance differences are not silently treated as same-revision results and do not alone invalidate mathematically compatible deltas.
+- Unified transient comparison export now includes the comparison scope and provenance diagnostics.
+- Commits: `3fc124e9e3079997dc6829f2d0d1ef88f98bc29c`, `7eb104afa88ad666abe405ae9d58b283cd3f0697`.
+- Static source fetch-back only. No tests, imports, CI/workflows, startup, runtime or GUI checks were run, per owner instruction. UI rendering of scope labels and engineering acceptance remain pending.
