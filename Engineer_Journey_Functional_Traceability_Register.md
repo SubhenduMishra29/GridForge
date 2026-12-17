@@ -1817,3 +1817,9 @@ This contribution is code hardening and integration against the latest fetched #
 - `PhaseDomainShortCircuitCase` now validates transformer multiport terminal labels against graph-node conductor roles and requires complete explicit HV/LV A/B/C inventories, optional explicit neutral ports, and distinct Core terminal roles for the two windings.
 - This closes a bypass in which a caller could construct a typed solver case directly and provide a reciprocal/passive matrix whose unique labels did not correspond to the actual graph terminal inventory. `ShortCircuitPreparation` continues to rebuild and compare authoritative model-derived multiports.
 - Added direct boundary regression source for valid mapping and malformed mapping rejection. No tests, imports, CI, runtime, numerical or GUI checks executed; solver acceptance remains open.
+
+
+### DRAFT-CORE-04 — endpoint dependency ordering (2026-12-17)
+- DraftNetwork commit now prepares all Core equipment commands first, derives dependencies from canonical resolved endpoint identities, and executes in deterministic topological order. This prevents a Line/Cable/Transformer endpoint owner from being created after the equipment that references it.
+- Cyclic draft equipment dependencies fail before Core mutation with a DraftNetwork validation diagnostic. Existing branch replacement regression now asserts both draft Bus owners exist after commit.
+- Selectively reconciled from Madhuri PR #1831 onto the current #1696 head; stale branch history was not merged. Source-only; no tests executed.
