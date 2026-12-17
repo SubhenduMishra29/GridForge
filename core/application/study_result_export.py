@@ -78,6 +78,9 @@ class StudyResultExportService:
             provenance["freshness"] = "ARCHIVED"
         elif hasattr(result, "current"):
             provenance["freshness"] = "CURRENT" if bool(getattr(result, "current")) else "STALE"
+        if hasattr(result, "evidence_eligible"):
+            provenance["evidence_eligible"] = bool(getattr(result, "evidence_eligible"))
+            provenance["eligibility_reasons"] = cls._value(getattr(result, "eligibility_reasons", ()))
         return {
             "schema": "gridforge.study-result-export",
             "schema_version": 2,
