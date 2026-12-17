@@ -21224,3 +21224,9 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - Extended PhaseDomainConductorNetwork with require_unique_topology_conductor(reference, conductor_id=...). It resolves a stable physical conductor identity only at the exact canonical SLD topology endpoint; it does not infer phase, role, or cross-equipment mapping.
 - Added source-only regression coverage for successful exact endpoint/conductor resolution and fail-closed handling of unknown conductor IDs and wrong equipment endpoints.
 - Existing bundle-level Simple Wire schema and persisted endpoint identities remain unchanged. Tests not executed; no imports, CI/workflows, startup, runtime, GUI or numerical checks run.
+
+
+### SLD-28 — SLD editor splitter initialization syntax correction (2026-12-17)
+- Corrected the malformed `_region_splitters` dictionary initialization in `ui/editors/sld/sld_editor.py`. The splitter map is now fully constructed before registering splitterMoved callbacks.
+- This addresses the exact source-integrity failure reported by the latest existing GridForge startup workflow at head 6e917a9e966b2d43b6e2eae477f47d2981e474a9. The syntax workflow had stopped before application startup; no startup result is inferred.
+- Source commit: 6995056965f688afca8f85f9a15cdc396dca4410. No tests, imports, CI, workflows, startup, runtime or GUI checks were run for this correction.
