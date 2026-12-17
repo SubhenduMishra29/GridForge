@@ -21022,3 +21022,10 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - Kept draft connection IDs out of the phase-domain connection selection namespace; no new selection authority or locator was added.
 - Added a focused WireTool regression for targeted duplicate rejection.
 - Static source/test/register reconciliation only. Tests, imports, CI, Qt runtime, stale-target handling and GUI focus acceptance have not been run.
+
+
+[2026-12-17] SLD-17 unified WireTool Application-command rejection feedback:
+- Consolidated ApplicationError/ValueError and unsuccessful ApplicationResult handling in WireTool._report_connection_rejection().
+- Both paths share preview invalidation, terminal marker feedback, exact target-snap diagnostic routing and preview refresh; no new identity or selection authority added.
+- Added a focused regression for the ordered feedback sequence and exact target snap.
+- Verification: source/test/register fetch-back only; tests/imports/CI/Qt runtime and active-document navigation not executed.
