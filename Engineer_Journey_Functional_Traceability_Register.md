@@ -1680,3 +1680,11 @@ This contribution is code hardening and integration against the latest fetched #
 - The four code/test files and closeout register were reconciled against exact PR base blobs before transfer; no intervening #1696 changes were overwritten.
 - Verification is source-level only. No tests/imports/startup/CI/runtime/GUI checks were run. Live Bus reconnect, Inspector, commit/undo/redo and save/reopen acceptance remain open.
 - PR #1696 remains Draft; no main-branch merge or engineering acceptance is claimed.
+
+
+### DRAFT-CORE-04 — dependency-ordered DraftNetwork equipment commit (2026-12-17)
+- CommitNetworkHandler now orders prepared Core equipment commands by endpoint-owner dependencies rather than draft-ID lexical order. A Line/Cable or other endpoint-owning asset cannot be created before a draft Bus/equipment object referenced by its canonical endpoint.
+- Independent equipment retains deterministic draft-ID ordering. All creation commands and dependencies are prepared before Core mutation; cyclic draft equipment dependencies fail closed with an identity-bearing validation diagnostic before transaction execution.
+- The existing parameterized Line/Cable branch-replacement commit regression now asserts that both draft Bus endpoint owners are present in the committed Core read model.
+- Triggering evidence: #1696 head fe50e40 had 2 failures / 41 passes in the DraftNetwork-to-Core workflow; both failures occurred when branch creation sorted before its draft Bus endpoint owners. The startup workflow also failed separately at Protection editor Diagnostics region composition.
+- Correction and regression are source-authored on the Madhuri contribution branch. No local tests/imports/startup/CI/GUI checks were run; GitHub workflow rerun is pending. PR #1696 remains Draft.
