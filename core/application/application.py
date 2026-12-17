@@ -3100,6 +3100,7 @@ class Application:
         from core.protection.residual_current import (
             normalize_residual_current_source,
             resolve_residual_current,
+            validate_ct_secondary_reference_basis,
         )
 
         if not isinstance(scenario_id, str) or not scenario_id.strip():
@@ -3353,6 +3354,14 @@ class Application:
                         or abs(ratio - binding.instrument_ratio) > max(1e-9, ratio * 1e-9)
                     ):
                         raise ValueError("sample ratio does not match the active canonical instrument and persisted binding")
+                    if measurement_type == "current":
+                        expected_reference_basis_id = (
+                            f"CT_SECONDARY_A:{binding.instrument_id}:{channel_id}:{active_ratio:.12g}"
+                        )
+                        if sample.reference_basis_id != expected_reference_basis_id:
+                            raise ValueError(
+                                "CT sample reference basis does not match the active instrument, channel and ratio"
+                            )
                 except (AttributeError, TypeError, ValueError, OverflowError) as exc:
                     diagnostics.append(f"{prefix}: instrument/channel/sample validation failed: {exc}.")
                     continue
@@ -3389,6 +3398,15 @@ class Application:
                         ):
                             raise ValueError(
                                 "PT/CVT polarity or phase-displacement metadata changed after phasor capture."
+                            )
+                        expected_reference_basis_id = (
+                            f"PT_CVT_SECONDARY_{sample.unit}:{binding.instrument_id}:{channel_id}:"
+                            f"{active_ratio:.12g}:{sample.phase_or_sequence}:S{channel_scale:.12g}:"
+                            f"P{channel_polarity:+.0f}:I{active_instrument_polarity}"
+                        )
+                        if sample.reference_basis_id != expected_reference_basis_id:
+                            raise ValueError(
+                                "PT/CVT sample reference basis does not match the active instrument, channel, ratio and phase basis"
                             )
                     # Relay input contracts use canonical volts/amps even
                     # when the configured physical voltage channel is expressed in kV.
@@ -3531,6 +3549,16 @@ class Application:
                             or not isfinite(channel_scale) or not isfinite(channel_polarity)
                         ):
                             diagnostics.append(f"{prefix}: active CT ratio or channel scale/polarity is invalid or stale.")
+                            continue
+                        try:
+                            validate_ct_secondary_reference_basis(
+                                sample,
+                                instrument_id=binding.instrument_id,
+                                channel_id=channel.id,
+                                instrument_ratio=active_ratio,
+                            )
+                        except (TypeError, ValueError, OverflowError) as exc:
+                            diagnostics.append(f"{prefix}: {exc}")
                             continue
                         expected_source_provenance = {
                             "project_id": project.project_id,
