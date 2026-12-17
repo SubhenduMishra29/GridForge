@@ -881,8 +881,22 @@ def _transformer_earth_return_comparison(left_value: Any, right_value: Any) -> t
             get(right_electrode, "impedance_ohm"),
         )
         return_basis_left, return_basis_right = segment_basis(left_segments), segment_basis(right_segments)
+        winding_basis_left = (
+            get(left, "transformer_id"), get(left, "winding"),
+            get(left, "neutral_terminal_label"), get(left, "neutral_node_id"),
+            get(left, "earth_node_id"),
+        )
+        winding_basis_right = (
+            get(right, "transformer_id"), get(right, "winding"),
+            get(right, "neutral_terminal_label"), get(right, "neutral_node_id"),
+            get(right, "earth_node_id"),
+        )
         basis_compatible = (
-            electrode_basis_left == electrode_basis_right
+            str(get(left, "status", "")).upper() == "RECONCILED"
+            and str(get(right, "status", "")).upper() == "RECONCILED"
+            and winding_basis_left == winding_basis_right
+            and all(winding_basis_left)
+            and electrode_basis_left == electrode_basis_right
             and return_basis_left == return_basis_right
             and bool(electrode_basis_left[0])
             and bool(return_basis_left)
