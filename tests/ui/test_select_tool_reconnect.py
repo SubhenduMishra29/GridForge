@@ -357,3 +357,87 @@ def test_reconnect_snap_rejects_attachment_result_for_a_different_bus():
         "bus_id": "bus-committed-3",
         "object_tolerance": 8.0,
     }]
+
+def test_reconnect_snap_rejects_non_object_bus_attachment_result():
+    from types import SimpleNamespace
+
+    from ui.canvas.canvas_hit import CanvasHitTarget
+    from ui.core.qt import QPointF
+    from ui.core.snap_system import SnapType
+
+    snap_system = SimpleNamespace(
+        snap_bus_attachment=lambda *args, **kwargs: SimpleNamespace(
+            snap_type=SnapType.NONE,
+            bus_id="bus-committed-4",
+            attachment_id="attachment-1",
+        ),
+        snap=lambda *args, **kwargs: (_ for _ in ()).throw(
+            AssertionError("invalid Bus attachment result must not use global snapping")
+        ),
+    )
+    tool = SelectTool.__new__(SelectTool)
+    tool._event_scene_position = lambda event: QPointF(10.0, 20.0)
+    tool._event_presentation_hit = lambda event: CanvasHitTarget.node(
+        "bus-committed-4", node_kind="bus"
+    )
+    tool.get_snap_system = lambda: snap_system
+
+    assert tool._reconnect_snap(
+        SimpleNamespace(endpoint_snap_tolerance_scene=8.0)
+    ) is None
+
+
+def test_reconnect_snap_rejects_blank_bus_attachment_identity():
+    from types import SimpleNamespace
+
+    from ui.canvas.canvas_hit import CanvasHitTarget
+    from ui.core.qt import QPointF
+    from ui.core.snap_system import SnapType
+
+    snap_system = SimpleNamespace(
+        snap_bus_attachment=lambda *args, **kwargs: SimpleNamespace(
+            snap_type=SnapType.OBJECT,
+            bus_id="bus-committed-5",
+            attachment_id="  ",
+        ),
+        snap=lambda *args, **kwargs: (_ for _ in ()).throw(
+            AssertionError("blank attachment identity must not use global snapping")
+        ),
+    )
+    tool = SelectTool.__new__(SelectTool)
+    tool._event_scene_position = lambda event: QPointF(10.0, 20.0)
+    tool._event_presentation_hit = lambda event: CanvasHitTarget.node(
+        "bus-committed-5", node_kind="bus"
+    )
+    tool.get_snap_system = lambda: snap_system
+
+    assert tool._reconnect_snap(
+        SimpleNamespace(endpoint_snap_tolerance_scene=8.0)
+    ) is None
+
+
+def test_reconnect_snap_fails_closed_when_exact_bus_resolver_raises():
+    from types import SimpleNamespace
+
+    from ui.canvas.canvas_hit import CanvasHitTarget
+    from ui.core.qt import QPointF
+
+    def fail_resolution(*args, **kwargs):
+        raise ValueError("ambiguous Bus attachment")
+
+    snap_system = SimpleNamespace(
+        snap_bus_attachment=fail_resolution,
+        snap=lambda *args, **kwargs: (_ for _ in ()).throw(
+            AssertionError("resolver failure must not use global snapping")
+        ),
+    )
+    tool = SelectTool.__new__(SelectTool)
+    tool._event_scene_position = lambda event: QPointF(10.0, 20.0)
+    tool._event_presentation_hit = lambda event: CanvasHitTarget.node(
+        "bus-committed-6", node_kind="bus"
+    )
+    tool.get_snap_system = lambda: snap_system
+
+    assert tool._reconnect_snap(
+        SimpleNamespace(endpoint_snap_tolerance_scene=8.0)
+    ) is None
