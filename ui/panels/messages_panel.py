@@ -94,12 +94,20 @@ class MessagesPanelWidget(QWidget):
             return
         # Resolve against the active SLD scene before changing selection. A
         # retained diagnostic from another document must not select stale data.
-        if not locator(identity, domain):
+        resolved = locator(identity, domain)
+        if resolved is False or resolved is None:
             self.append_message(
                 "Diagnostic target is no longer visible in the active SLD document."
             )
             return
-        manager.select_single(identity, domain=domain)
+        if isinstance(resolved, tuple):
+            if len(resolved) != 2 or resolved[0] is None or not isinstance(resolved[1], str) or not resolved[1].strip():
+                self.append_message("Diagnostic target could not be resolved to a selectable SLD object.")
+                return
+            selection_identity, selection_domain = resolved
+        else:
+            selection_identity, selection_domain = identity, domain
+        manager.select_single(selection_identity, domain=selection_domain)
 
     def _render(self) -> None:
         self._list.clear()
