@@ -1799,3 +1799,9 @@ This contribution is code hardening and integration against the latest fetched #
 - Added a transformer-specific invariant: two distinct terminal identities owned by the same Transformer cannot be joined by a galvanic CONTINUITY edge, even when both nodes carry the same phase label. HV/LV coupling remains the explicit transformer multiport responsibility; no conductor edge is inferred from shared A/B/C labels.
 - Added regressions for rejected HV-to-LV continuity and for independent winding terminals without an explicit coupling edge. Existing explicit neutral grounding and earth-return connection kinds are unchanged; no earth path is inferred.
 - Source-only; tests, imports, CI, runtime and GUI checks were not executed.
+
+
+### SLD-28 — Transformer winding attachment identity
+- Core phase-domain construction now rejects duplicate HV/LV winding names, cross-winding reuse of a Core terminal role, duplicate conductor roles, phase/neutral terminal aliasing, and reuse of one canonical Bus attachment slot by distinct transformer winding terminals.
+- A/B/C conductors remain allowed on the same declared winding terminal; neutral grounding/earth-return edges remain conditional on an explicitly declared neutral terminal and declared impedances. HV/LV magnetic coupling remains separate from galvanic continuity.
+- Source-level implementation is committed. Regression authoring and execution, solver acceptance and GUI acceptance remain outstanding; do not mark the transformer journey accepted.
