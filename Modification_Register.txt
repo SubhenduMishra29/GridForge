@@ -20791,3 +20791,11 @@ were run, per current instruction.
 - Contingency checks cancellation between outage cases and forwards it into each case's Power Flow solve. The Application handler suppresses partial results when cancellation wins.
 - Source commits: `cc5e6cd1874357bd356354aae79ad94cfdc3a09e`, `866425befac7ab65045765707e587dbd7263fc8b`, `8fc56f4b9caa0bd9e7e2db43148a0c2fa78532dc`, `38992f3731724f0e6b13c3db4082c66bf753f521`.
 - Static source fetch-back only; no tests, imports, numerical runs, CI/workflows, startup, runtime or GUI checks. Cancellation latency and lifecycle acceptance remain pending.
+
+[2026-12-17] Study Result archive verification — reject symlinked project and generation scopes
+- Corrected `core/persistence/study_result_archive.py` so read-only archive verification refuses to follow a symbolic link at either the hashed project directory or a requested activation-generation directory.
+- A symlinked project/generation scope is reported as an integrity finding rather than traversed. A project path that exists but is not a directory is also reported as invalid instead of being treated as a missing archive.
+- This prevents a verification request for one project from silently scanning records located outside that project's archive scope through a redirected filesystem path.
+- Existing record checksum, duplicate-identity, generation-provenance and read-only verification behavior is retained.
+- Commit: `b36558559a066662be4a38838bfda63432644786`.
+- Static source fetch-back only. No tests, imports, CI/workflows, startup, runtime or GUI checks were run, per owner instruction. Filesystem adversarial and platform-specific acceptance remain pending.
