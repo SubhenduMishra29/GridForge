@@ -21022,3 +21022,27 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - Kept draft connection IDs out of the phase-domain connection selection namespace; no new selection authority or locator was added.
 - Added a focused WireTool regression for targeted duplicate rejection.
 - Static source/test/register reconciliation only. Tests, imports, CI, Qt runtime, stale-target handling and GUI focus acceptance have not been run.
+
+
+======================================================================
+2026-12-17 — #1696 workspace preference persistence contract
+======================================================================
+
+- Added `ui/workspace/workspace_preference_store.py` with immutable,
+  schema-versioned workspace preference records and UI-owned QSettings storage.
+- Preferences are independently keyed to the canonical SLD, Control,
+  Protection and Study workspace identities.
+- Region visibility is validated against each workspace's canonical region
+  IDs; splitter identifiers are workspace-scoped and constrained to known
+  presentation splitters.
+- Splitter dimensions are bounded non-negative integer vectors with at least
+  two children and a positive total. Proportions must be finite, non-negative,
+  and sum to one.
+- Malformed, unsupported-schema, cross-workspace and incompatible values are
+  ignored on load; invalid writes are rejected. Reset removes only one
+  workspace's preference key and leaves canonical defaults intact.
+- This is the persistence/schema foundation only. It is not yet wired into
+  WorkspaceManager/WorkspaceController/WorkspaceRealizer activation, splitter
+  capture/restore, or rollback. Those remain explicit implementation gaps.
+- No tests, imports, application startup, GUI, CI or runtime checks were run,
+  per the code-only instruction.
