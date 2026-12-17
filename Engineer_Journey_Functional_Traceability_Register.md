@@ -1733,3 +1733,8 @@ This contribution is code hardening and integration against the latest fetched #
 - Application `NetworkReadService` no longer treats every Cable field as mandatory. Required fields now match Core Cable's actual minimum construction contract; optional nameplate, thermal-limit and zero-sequence values remain absent when not configured.
 - This prevents a valid minimum-data Cable branch from failing when its Core element is projected into an Application read model for Inspector and other consumers.
 - Source-only correction; no tests/imports/runtime/GUI/CI checks run. Automated workflow pending; PR #1696 remains Draft.
+
+
+### DRAFT-CORE-05 — branch projection identity assertion correction (2026-12-17)
+- Corrected the Line/Cable commit regression to assert the canonical SLD presentation identity `sld-core-{core_id}` rather than querying the Core equipment ID directly. The draft commit projection creates the equipment symbol and two lead-wire connections under the established SLD identity scheme; undo/redo assertions now use that same identity.
+- This is a regression expectation correction, not a production code change. No tests/imports/CI/runtime/GUI checks run; branch commit and live SLD acceptance remain pending.
