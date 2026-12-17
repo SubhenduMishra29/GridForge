@@ -53,3 +53,9 @@ The implementation is sufficiently mature to stop broad feature development and 
 3. Consolidate the local interactive acceptance run into one engineer-journey checklist.
 4. Complete GUI and visual acceptance when the user authorizes runtime checks.
 5. Review PR scope/history and decide merge readiness; do not merge automatically.
+
+
+### WORKSPACE-PREF-01 — persisted splitter geometry compatibility (2026-12-17)
+- Runtime engineering smoke at #1696 head d5108dd9 exposed a workspace activation failure when persisted `center` splitter geometry contained a positive child extent below the current editor minimum.
+- SLD preference restoration now clamps positive extents to current hard minimums while preserving explicit zero/collapsed panes. Invalid splitter IDs, child counts and malformed dimensions remain rejected.
+- Source correction committed; tests and live GUI acceptance remain pending.
