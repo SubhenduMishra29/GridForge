@@ -21363,3 +21363,24 @@ PROTECTION-RECON-01 — MADHURI PROTECTION EVIDENCE RECONCILIATION — 2026-12-1
   round-trip, GUI, runtime or CI checks were run. Full dependency freshness,
   completeness, archived evidence and engineering acceptance remain open.
 - PR #1696 remains Draft; no main-branch merge or acceptance is implied.
+
+======================================================================
+
+GridForge V2 — Protection editor Diagnostics/Status Region realization
+Date: 2026-12-17
+
+- Reconciled ProtectionEditor with the late-injection lifecycle used by
+  ControlSurfaceHost and main.py. ProtectionEditor now always realizes
+  Diagnostics and Status Region frames, using placeholders when the actual
+  workspace widgets are not yet available.
+- Diagnostics remains initially hidden when no widget is supplied; the
+  workspace definition/composition lifecycle can reveal it and the existing
+  host setter can replace its placeholder after editor construction.
+- Added focused Qt regressions for late mounting of Diagnostics/Status and
+  preservation of widgets supplied during initial construction.
+- This is a startup-blocking editor-composition correction. It does not add
+  Protection domain behavior or alter Application/Core ownership.
+- Static source update and GitHub fetch-back are pending. Tests, imports,
+  startup, CI/workflows, Qt runtime and GUI acceptance have not been run.
+
+======================================================================
