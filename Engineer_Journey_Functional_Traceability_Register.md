@@ -1697,3 +1697,11 @@ This contribution is code hardening and integration against the latest fetched #
 - No stale files were copied; PR #1787 was closed as superseded after source-presence reconciliation.
 - Verification is source-presence only. No tests, imports, Protection solver evaluation, archive round-trip, GUI, runtime or CI checks were run. Dependency freshness/completeness and archived evidence acceptance remain open.
 - PR #1696 remains Draft; no main-branch merge or engineering acceptance is claimed.
+
+### STARTUP-03 / DRAFT-CORE-04 — workflow-driven composition and commit ordering corrections (2026-12-17)
+
+- Startup workflow root cause: ProtectionEditor did not realize Diagnostics/Status Regions unless widgets were passed during construction, while the composition root mounts the live widgets afterward. Corrected by always creating both Region frames with placeholders; later host composition replaces their contents. File: `ui/editors/protection/protection_editor.py`.
+- Draft/Core workflow root cause: lexical draft identity ordering allowed Line/Cable creation before referenced draft Bus objects, so the canonical endpoint resolver rejected a not-yet-created Bus. Corrected deterministic Core identity allocation and command preparation ordering to place Bus equipment first, followed by stable draft identity order. File: `core/application/draft/handlers.py`.
+- No resolver bypass or relaxation of required Region validation was introduced.
+- Corrections are source committed only. No tests, imports, startup, runtime, GUI or CI were manually executed; fresh automated workflow results are required for confirmation.
+- PR #1696 remains Draft; engineering acceptance and merge to main remain pending.
