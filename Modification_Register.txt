@@ -21237,3 +21237,10 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - Updated branch, transformer, switching-equipment and single-terminal Generator/Motor/Load graph builders to emit the aggregate kind only for Busbar nodes. No synthetic aggregate is assigned a fabricated SLD endpoint identity.
 - Added source-level regression assertions for all three phase roles, exact attachment references, and aggregate serialization/validation. This directly addresses the four failures in the existing phase-domain workflow at head `c6616c09a282767f4f277aba80c367642c0f13` (4 failed, 4 passed); tests were not rerun.
 - Commits: Core `b6bea96f4256af065f1f7c60e380021615e4f293`; regression `a1e056327691eae98b7eb400f61bb31c1097c4c3`. No tests/imports/CI/workflows/runtime/GUI checks were run.
+
+
+### SOLVER-01 — Explicit project authority in solver orchestration fixtures (2026-12-17)
+- Confirmed the production composition path already binds `MultiPluginSolverOrchestrator` to `ProjectLifecycleService` through `Application.attach_project_lifecycle`; the provider fails closed if that authority is absent or the active project is unavailable.
+- Corrected the isolated orchestration test composition: every normal test orchestrator now binds an explicit deterministic test project scope instead of constructing an unscoped coordinator. Added a negative regression preserving rejection when authority is genuinely unconfigured and imported the corresponding typed error.
+- This is a test-fixture contract correction, not a relaxation or change to production authority. No solver numerical logic, project scope checks, or topology revision checks were weakened. Tests were authored/updated only and not run.
+- Commits: `c59bc81ac647dd19188d25eac015d0365f796cf5`, `978ba56c322090ce4a76cb4327508521eab037b1`. The previously observed 23 workflow failures remain unverified until a future permitted run.
