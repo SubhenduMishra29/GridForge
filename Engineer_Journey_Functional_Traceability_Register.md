@@ -1485,13 +1485,13 @@ Status: source present — unverified. No tests, imports, CI, startup, runtime, 
 | WB-PREF-01 | Workspace-specific region visibility schema | Code present — unintegrated | Bind persisted visibility to WorkspaceManager candidate layout and canonical region realization |
 | WB-PREF-02 | Workspace-specific splitter dimensions/proportions schema | Code present — unintegrated | Capture/apply actual splitter state in SLD, Control, Protection and Study editors |
 | WB-PREF-03 | Schema, workspace, region, type and feasible-dimension validation | Code present — unverified | Add focused source regressions; execute only when testing is authorized |
-| WB-PREF-04 | Restore through WorkspaceManager → WorkspaceController → WorkspaceRealizer | Open | Integrate preference candidate into the existing realization transaction |
-| WB-PREF-05 | Rollback on realization failure | Open | Restore previous logical and realized preferences atomically |
-| WB-PREF-06 | Canonical defaults and deterministic reset | Schema supports per-workspace override removal; activation integration open | Route reset through controller realization and preserve canonical defaults |
-| WB-PREF-07 | Keep preferences outside electrical project data | Code present | Confirm composition wiring uses only UI settings and never project serialization |
+| WB-PREF-04 | Restore through WorkspaceManager → WorkspaceController → WorkspaceRealizer | Implemented — unverified | Static source fetch-back; GUI transition and rollback acceptance deferred |
+| WB-PREF-05 | Rollback on realization failure | Implemented — unverified | Failure-injection/runtime acceptance deferred |
+| WB-PREF-06 | Canonical defaults and deterministic reset | Implemented — unverified | Reset GUI acceptance and splitter default proportions deferred |
+| WB-PREF-07 | Keep preferences outside electrical project data | Implemented — unverified | Static composition inspection; persistence location is QSettings |
 
 The persistence contract is authored in `ui/workspace/workspace_preference_store.py`.
-It is not yet end-to-end integrated; no workspace preference acceptance is claimed.
+Activation, splitter capture/restore, rollback and reset are now wired. GUI acceptance remains deferred; no runtime success is claimed.
 No tests, imports, GUI, CI or runtime checks were run.
 
 ### SLD-17 — PT/CVT shunt rejection navigation (2026-12-17)
