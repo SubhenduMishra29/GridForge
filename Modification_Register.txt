@@ -21264,3 +21264,21 @@ SOLVER-02 / STARTUP-01 / DRAFT-CORE-02 — 2026-12-17
   traces. No tests, imports, startup, CI, GUI or numerical checks were run
   locally. The source-authored regressions remain unverified in this session.
 - PR #1696 remains Draft; no acceptance or merge claim.
+
+======================================================================
+STARTUP-02 / DRAFT-CORE-03 — 2026-12-17
+======================================================================
+
+- Startup: ReportsWorkspaceView now imports QHBoxLayout through the
+  centralized ui.core.qt boundary. The prior workflow had progressed beyond
+  StudyProjection and exposed this next missing view import.
+- Draft/Core regression fixture: _connect_terminal now marks Bus references
+  as draft-owned, matching the DraftEquipment Bus assets committed in the
+  same graph. Branch replacement fixtures explicitly retain draft scope for
+  both original Bus endpoints.
+- Draft/Core assertions now read the canonical nested topology endpoint
+  mapping (kind + endpoint payload) rather than assuming the Bus/terminal
+  identity is at the mapping root.
+- Source and test fixture changes only; no local tests/imports/startup/CI/GUI
+  or numerical checks run. Await GitHub workflow results before acceptance.
+- PR #1696 remains Draft.
