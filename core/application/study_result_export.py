@@ -54,14 +54,29 @@ class StudyResultExportService:
     @classmethod
     def build_document(cls, result: object) -> dict[str, Any]:
         archived = getattr(result, "record_id", None) is not None
-        names = (
-            "record_id", "saved_at", "study_id", "project_id",
-            "activation_generation", "source_revision", "study_type", "status",
-            "message", "draft_document_id", "draft_snapshot_id", "draft_revision",
-            "integrity_status", "integrity_message",
+        # ArchivedStudyResult is an envelope: execution identity and numerical
+        # payload live on its nested StudyResult. Export both layers rather
+        # than emitting an archive record ID with empty execution provenance.
+        execution = getattr(result, "result", result) if archived else result
+        archive_names = ("record_id", "saved_at", "integrity_status", "integrity_message")
+        execution_names = (
+            "study_id", "project_id", "activation_generation", "source_revision",
+            "study_type", "status", "message", "draft_document_id",
+            "draft_snapshot_id", "draft_revision",
         )
-        provenance = {name: cls._value(getattr(result, name)) for name in names if hasattr(result, name)}
-        if not archived and hasattr(result, "current"):
+        provenance = {
+            name: cls._value(getattr(result, name))
+            for name in archive_names
+            if hasattr(result, name)
+        }
+        provenance.update({
+            name: cls._value(getattr(execution, name))
+            for name in execution_names
+            if hasattr(execution, name)
+        })
+        if archived:
+            provenance["freshness"] = "ARCHIVED"
+        elif hasattr(result, "current"):
             provenance["freshness"] = "CURRENT" if bool(getattr(result, "current")) else "STALE"
         return {
             "schema": "gridforge.study-result-export",
@@ -70,8 +85,8 @@ class StudyResultExportService:
             "provenance_schema_version": 1,
             "execution_source": "ARCHIVE" if archived else "LIVE",
             "provenance": provenance,
-            "metadata": cls._value(getattr(result, "metadata", {})),
-            "result": cls._value(getattr(result, "value", None)),
+            "metadata": cls._value(getattr(execution, "metadata", {})),
+            "result": cls._value(getattr(execution, "value", None)),
         }
 
     @staticmethod
