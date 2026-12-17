@@ -21705,3 +21705,11 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - Extended Short-Circuit Study detail presentation to identify transformer/winding, neutral terminal and local earth node; show electrode and every return segment with source/connection provenance, impedance, signed current, voltage drop and impedance-drop residual; and show winding current residuals, earth-node KCL evidence and tolerance.
 - Extended Protection scenario CSV export so nested short-circuit transformer earth-return records are addressable as winding, grounding-electrode and return-segment rows. Added source-only regressions for live/archive read-model access, engineering detail output and CSV record types.
 - No tests/imports/CI/workflows/runtime/GUI/numerical checks executed. Regression source is authored but unexecuted. Integrated on #1696 foundation branch only; no main merge claimed.
+
+### 2026-12-17 / SLD-37 — Transformer earth-return archive comparison and report export
+- Extended `StudyResultComparisonReadModel` with winding-keyed transformer earth-return comparisons across verified live/archive Study snapshots.
+- A numerical delta is permitted only when both winding records are reconciled and transformer/winding identity, neutral terminal, neutral node, local earth node, electrode connection/source/impedance, and the ordered return-segment connection/source/endpoints/impedances match exactly. Otherwise both source records and their residual/KCL evidence are retained and the delta is withheld with an explicit mismatch status.
+- For a matching basis, comparison reports RIGHT-minus-LEFT electrode current and voltage-drop deltas, total earth-return voltage-drop delta, and per-segment current/voltage-drop deltas while retaining each side's residual evidence.
+- Added Application-owned canonical JSON export for two verified archived transformer earth-return executions and projection detail lines for winding comparison, basis mismatch, segment deltas and left/right residual/KCL evidence.
+- Added source-only regression coverage for matching-basis deltas, source/impedance mismatch, winding identity mismatch, unreconciled evidence, missing winding evidence and comparison report export. No tests/imports/CI/workflows/runtime/GUI/numerical checks executed; tests remain unexecuted.
+- Integrated on #1696 foundation branch only. No main merge claimed.
