@@ -1028,25 +1028,34 @@ class DraftNetwork:
             # graph. Authoring-time candidate checks are not a trust boundary:
             # restored or externally supplied snapshots must receive the same
             # secondary-terminal and cross-domain checks before Core mutation.
-            if not (item.source.is_junction or item.target.is_junction):
-                from core.network.electrical_boundary import (
-                    EndpointCompatibility,
-                    EndpointCompatibilityError,
+            from core.network.electrical_boundary import (
+                EndpointCompatibility,
+                EndpointCompatibilityError,
+            )
+            from core.network.topology_endpoint_reference import TopologyEndpointReference
+
+            def topology_reference(endpoint: DraftEndpointReference):
+                reference = endpoint.to_core_reference()
+                if endpoint.is_junction:
+                    return reference
+                if endpoint.is_bus:
+                    return TopologyEndpointReference.from_bus(reference)
+                return TopologyEndpointReference.from_terminal(reference)
+
+            try:
+                EndpointCompatibility.validate_topology_pair(
+                    topology_reference(item.source),
+                    topology_reference(item.target),
                 )
-                try:
-                    EndpointCompatibility.validate_pair(
-                        item.source.to_core_reference(),
-                        item.target.to_core_reference(),
-                    )
-                except (EndpointCompatibilityError, TypeError, ValueError) as exc:
-                    diagnostics.append(self._validation_diagnostic(
-                        document_id=document_id,
-                        code="connection.endpoint_incompatible",
-                        message=f"{item.connection_id}: {exc}",
-                        connection_id=item.connection_id,
-                        target_kind="connection",
-                        corrective_action="Reconnect this wire using two endpoints in the same permitted electrical domain.",
-                    ))
+            except (EndpointCompatibilityError, TypeError, ValueError) as exc:
+                diagnostics.append(self._validation_diagnostic(
+                    document_id=document_id,
+                    code="connection.endpoint_incompatible",
+                    message=f"{item.connection_id}: {exc}",
+                    connection_id=item.connection_id,
+                    target_kind="connection",
+                    corrective_action="Reconnect this wire using two endpoints in the same permitted electrical domain.",
+                ))
 
             # Revalidate terminal cardinality across the complete captured
             # graph. Authoring commands enforce this incrementally, but imported,
