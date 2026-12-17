@@ -661,7 +661,32 @@ def build_phase_domain_conductor_network_from_sld(
             terminal_roles = [(str(role).upper(), winding.terminal_role) for role in winding.phase_roles]
             if winding.neutral_terminal_role is not None:
                 terminal_roles.append(("N", winding.neutral_terminal_role))
-            local_terminal_roles = set()
+            conductor_roles_by_terminal = {}
+            for conductor_role, terminal_role in terminal_roles:
+                terminal_key = str(terminal_role).casefold()
+                roles_for_terminal = conductor_roles_by_terminal.setdefault(terminal_key, set())
+                if conductor_role in roles_for_terminal:
+                    raise ValueError(
+                        f"Transformer {transformer.id!r} winding {winding.winding} "
+                        f"declares duplicate conductor role {conductor_role!r}."
+                    )
+                roles_for_terminal.add(conductor_role)
+                owner = terminal_owner_by_role.get(terminal_key)
+                winding_key = str(winding.winding).casefold()
+                if owner is not None and owner != winding_key:
+                    raise ValueError(
+                        f"Transformer {transformer.id!r} terminal {terminal_role!r} "
+                        "is mapped by more than one winding."
+                    )
+                terminal_owner_by_role[terminal_key] = winding_key
+            if winding.neutral_terminal_role is not None:
+                neutral_key = str(winding.neutral_terminal_role).casefold()
+                phase_keys = {str(winding.terminal_role).casefold()} if winding.phase_roles else set()
+                if neutral_key in phase_keys:
+                    raise ValueError(
+                        f"Transformer {transformer.id!r} winding {winding.winding} "
+                        "cannot map its neutral and phase conductors to the same Core terminal."
+                    )
             for conductor_role, terminal_role in terminal_roles:
                 terminal_key = str(terminal_role).casefold()
                 if terminal_key in local_terminal_roles:
