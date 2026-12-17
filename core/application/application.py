@@ -3100,6 +3100,7 @@ class Application:
         from core.protection.residual_current import (
             normalize_residual_current_source,
             resolve_residual_current,
+            validate_ct_secondary_reference_basis,
         )
 
         if not isinstance(scenario_id, str) or not scenario_id.strip():
@@ -3531,6 +3532,16 @@ class Application:
                             or not isfinite(channel_scale) or not isfinite(channel_polarity)
                         ):
                             diagnostics.append(f"{prefix}: active CT ratio or channel scale/polarity is invalid or stale.")
+                            continue
+                        try:
+                            validate_ct_secondary_reference_basis(
+                                sample,
+                                instrument_id=binding.instrument_id,
+                                channel_id=channel.id,
+                                instrument_ratio=active_ratio,
+                            )
+                        except (TypeError, ValueError, OverflowError) as exc:
+                            diagnostics.append(f"{prefix}: {exc}")
                             continue
                         expected_source_provenance = {
                             "project_id": project.project_id,
