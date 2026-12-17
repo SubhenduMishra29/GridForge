@@ -611,6 +611,8 @@ class StudyResultReadModel:
     draft_document_id: str | None = None
     draft_snapshot_id: str | None = None
     draft_revision: int | None = None
+    evidence_eligible: bool = False
+    eligibility_reasons: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not isinstance(self.study_id, UUID):
@@ -637,7 +639,32 @@ class StudyResultReadModel:
                 object.__setattr__(self, name, value.strip())
             if isinstance(self.draft_revision, bool) or not isinstance(self.draft_revision, int) or self.draft_revision < 0:
                 raise ValueError("draft_revision must be a non-negative integer.")
+        if not isinstance(self.evidence_eligible, bool):
+            raise TypeError("evidence_eligible must be a boolean.")
+        if not isinstance(self.eligibility_reasons, tuple) or any(
+            not isinstance(reason, str) or not reason.strip() for reason in self.eligibility_reasons
+        ):
+            raise TypeError("eligibility_reasons must be a tuple of non-empty strings.")
+        if self.evidence_eligible and self.eligibility_reasons:
+            raise ValueError("Eligible Study Results cannot carry eligibility refusal reasons.")
+        object.__setattr__(self, "eligibility_reasons", tuple(reason.strip() for reason in self.eligibility_reasons))
         object.__setattr__(self, "metadata", _freeze(self.metadata))
+
+
+def study_evidence_eligibility(
+    *, status: str, metadata: Mapping[str, Any], current: bool,
+) -> tuple[bool, tuple[str, ...]]:
+    """Return stable live-result engineering-evidence eligibility and refusal codes."""
+    reasons: list[str] = []
+    if status != "completed":
+        reasons.append(f"EXECUTION_NOT_COMPLETED:{status or 'unknown'}")
+    if metadata.get("result_discarded") is True:
+        reasons.append("RESULT_DISCARDED")
+    if metadata.get("draft_snapshot_stale") is True:
+        reasons.append("DRAFT_SNAPSHOT_STALE")
+    if not current:
+        reasons.append("LIVE_RESULT_NOT_CURRENT")
+    return not reasons, tuple(reasons)
 
 
 @dataclass(frozen=True, slots=True)
