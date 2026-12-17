@@ -1,3 +1,6 @@
+### PROTECTION-CSV-EVIDENCE-01 — Scenario outcomes and measurement provenance (2026-12-17)
+- Consolidated #1834/#1835: CSV retains each Protection fault scenario, including zero-sample/zero-decision outcomes; emits measurement samples, relay decisions, diagnostics and independently addressable provenance fields. Handles both plain mapping samples and archive-tagged dataclass fields. Regressions added for empty evidence, populated samples, decisions and provenance. Tests not run.
+
 ### PROTECTION-EXPORT-PARITY-01 — Live/archive dataclass representation (2026-12-17)
 - Live export now tags dataclasses with the same qualified type identity and `fields` envelope used by archive decoding. Added source-only complex-phasor Protection measurement sample parity and type-identity coverage. No tests run; external export-consumer compatibility remains an acceptance item.
 
