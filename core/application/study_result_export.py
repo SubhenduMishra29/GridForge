@@ -265,6 +265,45 @@ class StudyResultExportService:
                     yield from flatten(nested, f"{path}[{index}]")
             else:
                 yield ("result", path or "value", json.dumps(value, ensure_ascii=False))
+        def transformer_earth_return_records(value: Any, path: str = "result"):
+            if isinstance(value, dict):
+                fields_value = value.get("fields")
+                if isinstance(fields_value, dict):
+                    yield from transformer_earth_return_records(fields_value, path)
+                for key, nested in value.items():
+                    if key == "transformer_earth_return" and isinstance(nested, dict):
+                        for winding_id, record in nested.items():
+                            if not isinstance(record, dict):
+                                continue
+                            yield (
+                                "short_circuit_transformer_earth_return",
+                                f"{path}:{winding_id}",
+                                json.dumps(record, ensure_ascii=False),
+                            )
+                            electrode = record.get("electrode")
+                            if isinstance(electrode, dict):
+                                yield (
+                                    "short_circuit_transformer_ground_electrode",
+                                    f"{path}:{winding_id}:{electrode.get('connection_id', 'electrode')}",
+                                    json.dumps(electrode, ensure_ascii=False),
+                                )
+                            earth_return = record.get("earth_return")
+                            segments = earth_return.get("earth_return_segments", []) if isinstance(earth_return, dict) else []
+                            if isinstance(segments, (list, tuple)):
+                                for segment in segments:
+                                    if not isinstance(segment, dict):
+                                        continue
+                                    yield (
+                                        "short_circuit_transformer_earth_return_segment",
+                                        f"{path}:{winding_id}:{segment.get('connection_id', 'segment')}",
+                                        json.dumps(segment, ensure_ascii=False),
+                                    )
+                    else:
+                        yield from transformer_earth_return_records(nested, f"{path}.{key}")
+            elif isinstance(value, (list, tuple)):
+                for index, nested in enumerate(value):
+                    yield from transformer_earth_return_records(nested, f"{path}[{index}]")
+        yield from transformer_earth_return_records(payload)
         yield from flatten(payload, "result")
 
     @staticmethod
