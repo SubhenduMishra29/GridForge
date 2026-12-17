@@ -21230,3 +21230,10 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - Corrected the malformed `_region_splitters` dictionary initialization in `ui/editors/sld/sld_editor.py`. The splitter map is now fully constructed before registering splitterMoved callbacks.
 - This addresses the exact source-integrity failure reported by the latest existing GridForge startup workflow at head 6e917a9e966b2d43b6e2eae477f47d2981e474a9. The syntax workflow had stopped before application startup; no startup result is inferred.
 - Source commit: 6995056965f688afca8f85f9a15cdc396dca4410. No tests, imports, CI, workflows, startup, runtime or GUI checks were run for this correction.
+
+
+### SLD-29 — Distinguish exact Bus attachment nodes from Busbar aggregates (2026-12-17)
+- Added the internal Core node kind `BUSBAR_CONDUCTOR` for the synthetic equipotential Bus/conductor aggregate. Exact physical attachment vertices remain `BUS_CONDUCTOR` and continue to require canonical Bus attachment topology references.
+- Updated branch, transformer, switching-equipment and single-terminal Generator/Motor/Load graph builders to emit the aggregate kind only for Busbar nodes. No synthetic aggregate is assigned a fabricated SLD endpoint identity.
+- Added source-level regression assertions for all three phase roles, exact attachment references, and aggregate serialization/validation. This directly addresses the four failures in the existing phase-domain workflow at head `c6616c09a282767f4f277aba80c367642c0f13` (4 failed, 4 passed); tests were not rerun.
+- Commits: Core `b6bea96f4256af065f1f7c60e380021615e4f293`; regression `a1e056327691eae98b7eb400f61bb31c1097c4c3`. No tests/imports/CI/workflows/runtime/GUI checks were run.
