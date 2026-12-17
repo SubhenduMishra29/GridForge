@@ -4578,6 +4578,8 @@ class Application:
                     "draft_document_id": result.draft_document_id,
                     "draft_snapshot_id": result.draft_snapshot_id,
                     "draft_revision": result.draft_revision,
+                    "case_revision": result.case_revision,
+                    "case_fingerprint": result.case_fingerprint,
                 },
                 "result": {
                     "value_type": value_type,
