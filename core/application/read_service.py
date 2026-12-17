@@ -16,6 +16,7 @@ import json
 import math
 from datetime import datetime, timezone
 from typing import Any, Callable
+from types import MappingProxyType
 from uuid import UUID
 
 from .revision import ProjectRevision
