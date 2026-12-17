@@ -1775,3 +1775,7 @@ This contribution is code hardening and integration against the latest fetched #
 
 ### DRAFT-CORE-07 / SLD-BRANCH-CANONICAL-02 — draft commit identity (2026-12-17)
 - Line/Cable entries in DraftNetwork commit result metadata now carry the canonical `sld-branch-{core_id}` presentation identity; non-branch equipment retains `sld-core-{core_id}`. Branch commit regression asserts the result metadata and persisted node use the same identity. Verification is source/fetch-back only; tests not executed.
+
+
+### DRAFT-CORE-08 / SLD-BRANCH-ROUNDTRIP-01 — Line/Cable persistence traceability (2026-12-17)
+- Added Line/Cable branch commit save/reopen regression coverage for Core branch identity, canonical SLD symbol identity, both FROM/TO lead IDs, Core connection bindings and authored route geometry/ownership. Source-only; tests remain unexecuted and interactive post-reopen selection/Inspector acceptance remains open.
