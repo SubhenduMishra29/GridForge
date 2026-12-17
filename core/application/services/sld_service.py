@@ -17,7 +17,7 @@ from ..errors import ExecutionError, ValidationError
 from ..results import ApplicationResult
 from ..transaction import Transaction
 from .sld_endpoint_geometry import transform_local_anchor, transform_presentation_anchor
-from ..sld_presentation_types import SLDEndpoint, SLDPresentationLayer
+from ..sld_presentation_types import SLDEndpoint, SLDEndpointKind, SLDPresentationLayer
 
 
 @dataclass(frozen=True, slots=True)
@@ -102,6 +102,125 @@ class SLDService:
             raise ValueError("core_connection_id must be a non-empty string")
         return f"sld-wire-{core_connection_id}"
 
+    def _audit_committed_branch_presentations(
+        self,
+        network: Any,
+        documents: tuple[Any, ...],
+    ) -> tuple[dict[str, Any], ...]:
+        """Validate the persistent two-link SLD presentation for each Core Line/Cable."""
+        grouped: dict[tuple[str, str, str], list[tuple[Any, Any]]] = {}
+        diagnostics: list[dict[str, Any]] = []
+        for document in documents:
+            document_id = getattr(document, "document_id", None)
+            for connection in document.model.connections:
+                properties = connection.properties
+                kind = str(properties.get("connection_kind", "")).upper()
+                core_id = str(properties.get("core_connection_id") or "")
+                if kind not in {"LINE", "CABLE"} or not core_id:
+                    continue
+                lifecycle = str(properties.get("lifecycle_state", "BOUND")).upper()
+                if lifecycle == "ORPHANED":
+                    continue
+                if lifecycle != "BOUND":
+                    diagnostics.append({
+                        "code": "BRANCH_PRESENTATION_INVALID_LIFECYCLE",
+                        "core_connection_id": core_id,
+                        "connection_id": str(connection.connection_id),
+                        "document_id": document_id,
+                        "lifecycle_state": lifecycle,
+                    })
+                    continue
+                grouped.setdefault((str(document_id or ""), core_id, kind), []).append((document, connection))
+
+        for (_document_identity, core_id, kind), entries in grouped.items():
+            document = entries[0][0]
+            document_id = getattr(document, "document_id", None)
+            expected_ids = {
+                f"sld-branch-{core_id}-from",
+                f"sld-branch-{core_id}-to",
+            }
+            actual_ids = {str(connection.connection_id) for _, connection in entries}
+            if len(entries) != 2 or actual_ids != expected_ids:
+                diagnostics.append({
+                    "code": "BRANCH_PRESENTATION_PAIR_MISMATCH",
+                    "core_connection_id": core_id,
+                    "connection_ids": tuple(sorted(actual_ids)),
+                    "expected_connection_ids": tuple(sorted(expected_ids)),
+                    "document_id": document_id,
+                })
+                continue
+
+            node_id = f"sld-branch-{core_id}"
+            node = document.model.get_node_optional(node_id)
+            if (
+                node is None
+                or str(getattr(node, "equipment_id", "")) != core_id
+                or str(node.properties.get("element_type", "")).lower() != kind.lower()
+                or str(node.properties.get("presentation_owner", "")).lower() != "projection"
+            ):
+                diagnostics.append({
+                    "code": "BRANCH_PRESENTATION_NODE_MISMATCH",
+                    "core_connection_id": core_id,
+                    "node_id": node_id,
+                    "document_id": document_id,
+                })
+                continue
+
+            core_object = None
+            resolver = getattr(network, "get_by_identity", None)
+            if callable(resolver):
+                core_object = resolver(core_id)
+            expected_type = "Line" if kind == "LINE" else "Cable"
+            if core_object is None or type(core_object).__name__ != expected_type:
+                diagnostics.append({
+                    "code": "BRANCH_PRESENTATION_WITHOUT_CORE",
+                    "core_connection_id": core_id,
+                    "connection_kind": kind,
+                    "document_id": document_id,
+                })
+                continue
+
+            by_id = {str(connection.connection_id): connection for _, connection in entries}
+            from_link = by_id[f"sld-branch-{core_id}-from"]
+            to_link = by_id[f"sld-branch-{core_id}-to"]
+            expected_endpoints = (
+                (from_link.target_endpoint, "FROM", from_link.target_node_id),
+                (to_link.source_endpoint, "TO", to_link.source_node_id),
+            )
+            valid = True
+            for endpoint, role, endpoint_node_id in expected_endpoints:
+                if (
+                    endpoint is None
+                    or endpoint.kind is not SLDEndpointKind.EQUIPMENT
+                    or str(endpoint.equipment_id) != core_id
+                    or str(endpoint.terminal_role).upper() != role
+                    or str(endpoint.node_id) != node_id
+                    or str(endpoint_node_id) != node_id
+                ):
+                    valid = False
+                    break
+            for connection in (from_link, to_link):
+                try:
+                    connection.validate()
+                except (TypeError, ValueError):
+                    valid = False
+                    break
+                if (
+                    str(connection.properties.get("core_connection_id") or "") != core_id
+                    or str(connection.properties.get("connection_kind", "")).upper() != kind
+                    or str(connection.properties.get("presentation_owner", "")).lower() != "projection"
+                    or str(connection.layer_id) != str(node.layer_id)
+                ):
+                    valid = False
+                    break
+            if not valid:
+                diagnostics.append({
+                    "code": "BRANCH_PRESENTATION_ENDPOINT_MISMATCH",
+                    "core_connection_id": core_id,
+                    "document_id": document_id,
+                })
+        return tuple(diagnostics)
+
     def audit_simple_wire_projection(self, network: Any, *, document: Any | None = None, documents: tuple[Any, ...] | None = None) -> tuple[dict[str, Any], ...]:
         """Audit Core/SLD Simple-Wire consistency without mutating the document.
 
@@ -136,14 +255,16 @@ class SLDService:
                 core_id = properties.get("core_connection_id")
                 owner = str(properties.get("presentation_owner", "")).lower()
 
-                if kind != "SIMPLE_WIRE" and not core_id:
-                    continue
                 if kind != "SIMPLE_WIRE":
-                    diagnostics.append({
-                        "code": "ENDPOINT_MISMATCH",
-                        "connection_id": str(connection.connection_id),
-                        "reason": "core_connection_mapping_on_non_simple_wire",
-                    })
+                    if core_id and kind not in {"LINE", "CABLE"}:
+                        diagnostics.append({
+                            "code": "UNSUPPORTED_CORE_BOUND_PRESENTATION_KIND",
+                            "connection_id": str(connection.connection_id),
+                            "core_connection_id": str(core_id),
+                            "connection_kind": kind,
+                        })
+                    # Line/Cable branch links are validated as a paired
+                    # equipment presentation below, not as Simple Wire edges.
                     continue
                 if lifecycle == "ORPHANED":
                     continue
@@ -243,6 +364,7 @@ class SLDService:
                     "code": "CORE_WIRE_WITHOUT_SLD_COMPANION",
                     "connection_id": core_id,
                 })
+        diagnostics.extend(self._audit_committed_branch_presentations(network, target_documents))
         return tuple(diagnostics)
 
     def reconcile_simple_wire_projection(self, network: Any) -> Callable[[], None]:
@@ -354,12 +476,14 @@ class SLDService:
                 lifecycle = str(connection.properties.get("lifecycle_state", "BOUND")).upper()
                 core_id = connection.properties.get("core_connection_id")
 
-                if kind != "SIMPLE_WIRE" and not core_id:
-                    continue
                 if kind != "SIMPLE_WIRE":
-                    raise ValueError(
-                        f"SLD connection {connection.connection_id!r} has Core connection mapping but kind {kind!r}, expected SIMPLE_WIRE."
-                    )
+                    if core_id and kind not in {"LINE", "CABLE"}:
+                        raise ValueError(
+                            f"SLD connection {connection.connection_id!r} has unsupported Core-bound presentation kind {kind!r}."
+                        )
+                    # Committed Line/Cable pairs have their own paired
+                    # presentation lifecycle and must not enter wire repair.
+                    continue
 
                 # Engineer-owned orphaned artifacts are not active companions.
                 if lifecycle == "ORPHANED":
@@ -458,6 +582,18 @@ class SLDService:
                 created_connections[presentation_id] = created
                 companions[core_id] = created
                 changed = True
+
+            branch_diagnostics = self._audit_committed_branch_presentations(
+                network, (self.document,)
+            )
+            if branch_diagnostics:
+                raise ValueError(
+                    "Committed Line/Cable SLD presentation reconciliation failed: "
+                    + "; ".join(
+                        f"{item.get('code')}:{item.get('core_connection_id')}"
+                        for item in branch_diagnostics
+                    )
+                )
 
             for core_id, connection in companions.items():
                 if core_id not in core_by_id:
@@ -2600,6 +2736,254 @@ class SLDService:
         properties["connection_kind"] = replacement
         self.document.mark_modified()
 
+    def reconcile_committed_branch_replacement(
+        self,
+        *,
+        replaced_connection_id: str,
+        branch_id: str,
+        branch_kind: str,
+        core_object: Any,
+        transaction: Transaction,
+        correlation_id: Any = None,
+        causation_id: Any = None,
+    ) -> tuple[str, str, str]:
+        """Atomically replace one persistent Simple Wire companion with a Line/Cable symbol and two links."""
+        from ..commands.sld_commands import AddSLDNodeCommand, AddSLDConnectionCommand
+
+        if not isinstance(replaced_connection_id, str) or not replaced_connection_id.strip():
+            raise ValueError("replaced_connection_id must be a non-empty string.")
+        if not isinstance(branch_id, str) or not branch_id.strip():
+            raise ValueError("branch_id must be a non-empty string.")
+        kind = str(branch_kind).strip().lower()
+        if kind not in {"line", "cable"}:
+            raise ValueError("branch_kind must be 'line' or 'cable'.")
+        if str(getattr(core_object, "id", "")) != branch_id:
+            raise ValueError("The transaction-visible branch object does not match branch_id.")
+
+        matches = tuple(
+            item for item in self.document.model.connections
+            if str(item.properties.get("core_connection_id", "")) == replaced_connection_id
+            and str(item.properties.get("connection_kind", "")).upper() == "SIMPLE_WIRE"
+        )
+        if len(matches) != 1:
+            raise ValueError(
+                "Committed branch replacement requires exactly one persistent SLD Simple Wire companion; "
+                f"found {len(matches)} for Core connection {replaced_connection_id!r}."
+            )
+        original = matches[0]
+        if original.source_endpoint is None or original.target_endpoint is None:
+            raise ValueError("The persistent Simple Wire companion has incomplete endpoint identities.")
+        if original.source_node_id == original.target_node_id:
+            raise ValueError("A committed Simple Wire cannot be replaced when both endpoints share one SLD node.")
+
+        document_model = self.document.model
+        source_node = document_model.get_node(original.source_node_id)
+        target_node = document_model.get_node(original.target_node_id)
+        route_snapshot = original.route.to_dict()
+        route_points = tuple(
+            (float(point[0]), float(point[1]))
+            for point in route_snapshot.get("points", ())
+        )
+        source_anchor = (
+            self._endpoint_anchor_resolver(source_node, original.source_endpoint)
+            if callable(self._endpoint_anchor_resolver)
+            else source_node.position
+        )
+        target_anchor = (
+            self._endpoint_anchor_resolver(target_node, original.target_endpoint)
+            if callable(self._endpoint_anchor_resolver)
+            else target_node.position
+        )
+        path = [
+            (float(source_anchor[0]), float(source_anchor[1])),
+            *route_points,
+            (float(target_anchor[0]), float(target_anchor[1])),
+        ]
+        segment_lengths = [
+            math.hypot(path[index + 1][0] - path[index][0], path[index + 1][1] - path[index][1])
+            for index in range(len(path) - 1)
+        ]
+        total_length = sum(segment_lengths)
+        if not math.isfinite(total_length) or total_length <= 1e-9:
+            raise ValueError("Cannot place a replacement branch on a zero-length SLD route.")
+
+        half_length = total_length / 2.0
+        traversed = 0.0
+        split_point = None
+        tangent = None
+        left_points: list[tuple[float, float]] = []
+        right_points: list[tuple[float, float]] = []
+        for index, segment_length in enumerate(segment_lengths):
+            start = path[index]
+            end = path[index + 1]
+            next_traversed = traversed + segment_length
+            if (
+                split_point is None
+                and segment_length > 1e-9
+                and half_length <= next_traversed + 1e-9
+            ):
+                ratio = (half_length - traversed) / segment_length
+                ratio = min(1.0, max(0.0, ratio))
+                split_point = (
+                    start[0] + (end[0] - start[0]) * ratio,
+                    start[1] + (end[1] - start[1]) * ratio,
+                )
+                tangent = (end[0] - start[0], end[1] - start[1])
+            if index + 1 < len(path) - 1:
+                vertex_distance = next_traversed
+                if vertex_distance < half_length - 1e-9:
+                    left_points.append(end)
+                elif vertex_distance > half_length + 1e-9:
+                    right_points.append(end)
+            traversed = next_traversed
+        if split_point is None or tangent is None or math.hypot(*tangent) <= 1e-9:
+            raise ValueError("Unable to determine a stable insertion point and orientation on the SLD route.")
+
+        node_id = f"sld-branch-{branch_id}"
+        from_connection_id = f"sld-branch-{branch_id}-from"
+        to_connection_id = f"sld-branch-{branch_id}-to"
+        if document_model.get_node_optional(node_id) is not None:
+            raise ValueError(f"SLD replacement node identity collision: {node_id!r}.")
+        for connection_id in (from_connection_id, to_connection_id):
+            if document_model.get_connection_optional(connection_id) is not None:
+                raise ValueError(f"SLD replacement connection identity collision: {connection_id!r}.")
+
+        layer_id = str(original.layer_id)
+        layer = next((item for item in self.document.layers if item.layer_id == layer_id), None)
+        if layer is None or layer.locked:
+            raise ValueError("The original Simple Wire layer is missing or locked.")
+        rotation = math.degrees(math.atan2(tangent[1], tangent[0]))
+        branch_element_type = kind
+        branch_connection_kind = kind.upper()
+        source_endpoint = original.source_endpoint.to_dict()
+        target_endpoint = original.target_endpoint.to_dict()
+        branch_from_endpoint = {
+            "kind": "equipment",
+            "node_id": node_id,
+            "equipment_id": branch_id,
+            "terminal_role": "FROM",
+            "bus_id": None,
+            "attachment_id": None,
+            "terminal_point_id": None,
+        }
+        branch_to_endpoint = {
+            "kind": "equipment",
+            "node_id": node_id,
+            "equipment_id": branch_id,
+            "terminal_role": "TO",
+            "bus_id": None,
+            "attachment_id": None,
+            "terminal_point_id": None,
+        }
+        left_route = {
+            "routing_mode": route_snapshot.get("routing_mode", "orthogonal"),
+            "ownership": route_snapshot.get("ownership", "auto"),
+            "points": [list(point) for point in left_points],
+        }
+        right_route = {
+            "routing_mode": route_snapshot.get("routing_mode", "orthogonal"),
+            "ownership": route_snapshot.get("ownership", "auto"),
+            "points": [list(point) for point in right_points],
+        }
+
+        previous_document_modified = bool(self.document.modified)
+
+        def restore_document_dirty_state() -> None:
+            if previous_document_modified:
+                self.document.mark_modified()
+            else:
+                self.document.mark_clean()
+
+        # This finalizer runs after the individual SLD command finalizers, so
+        # a failed multi-step replacement restores the document's exact prior
+        # dirty marker rather than leaving a failed operation marked modified.
+        transaction.record_rollback_finalizer(restore_document_dirty_state)
+
+        original_snapshot = original.to_dict()
+        original_identity = original
+        original_connection_id = str(original.connection_id)
+
+        def restore_original_connection() -> None:
+            current = document_model.get_connection_optional(original_connection_id)
+            if current is None:
+                self._restore_connection_snapshot(original_snapshot)
+            elif current is not original_identity:
+                raise ValueError(
+                    "Cannot restore replaced Simple Wire presentation; its identity is owned by another connection."
+                )
+            elif current.to_dict() != original_snapshot:
+                raise ValueError(
+                    "Cannot restore replaced Simple Wire presentation; its state changed after replacement."
+                )
+            self.document.mark_modified()
+
+        transaction.record_undo(restore_original_connection)
+        document_model.remove_connection(original_connection_id)
+        self.document.mark_modified()
+
+        node_result = self.execute(
+            AddSLDNodeCommand(
+                node_id=node_id,
+                equipment_id=branch_id,
+                x=split_point[0],
+                y=split_point[1],
+                presentation_owner="projection",
+                projection_source="core_transaction",
+                element_type=branch_element_type,
+                presentation_rotation=rotation,
+                layer_id=layer_id,
+                correlation_id=correlation_id,
+                causation_id=causation_id,
+            ),
+            transaction,
+            authoritative_value=core_object,
+        )
+        if not node_result.success:
+            raise RuntimeError(node_result.message)
+
+        left_result = self.execute(
+            AddSLDConnectionCommand(
+                connection_id=from_connection_id,
+                source_node_id=original.source_node_id,
+                target_node_id=node_id,
+                source_endpoint=source_endpoint,
+                target_endpoint=branch_from_endpoint,
+                route=left_route,
+                connection_kind=branch_connection_kind,
+                core_connection_id=branch_id,
+                presentation_owner="projection",
+                projection_source="core_transaction",
+                layer_id=layer_id,
+                correlation_id=correlation_id,
+                causation_id=causation_id,
+            ),
+            transaction,
+        )
+        if not left_result.success:
+            raise RuntimeError(left_result.message)
+        right_result = self.execute(
+            AddSLDConnectionCommand(
+                connection_id=to_connection_id,
+                source_node_id=node_id,
+                target_node_id=original.target_node_id,
+                source_endpoint=branch_to_endpoint,
+                target_endpoint=target_endpoint,
+                route=right_route,
+                connection_kind=branch_connection_kind,
+                core_connection_id=branch_id,
+                presentation_owner="projection",
+                projection_source="core_transaction",
+                layer_id=layer_id,
+                correlation_id=correlation_id,
+                causation_id=causation_id,
+            ),
+            transaction,
+        )
+        if not right_result.success:
+            raise RuntimeError(right_result.message)
+
+        return node_id, from_connection_id, to_connection_id
+
     def reconcile_connection_delete(
         self,
         *,
@@ -2621,9 +3005,79 @@ class SLDService:
             )
         )
         if len(candidates) > 1:
-            raise ValueError(
-                f"Multiple SLD connection companions map to Core connection {connection_id!r}."
-            )
+            branch_kinds = {
+                str(item.properties.get("connection_kind", "")).upper()
+                for item in candidates
+            }
+            if len(candidates) != 2 or len(branch_kinds) != 1 or not branch_kinds.issubset({"LINE", "CABLE"}):
+                raise ValueError(
+                    f"Multiple SLD connection companions map to Core connection {connection_id!r}."
+                )
+            outcomes = []
+            for branch_connection in candidates:
+                presentation_id = str(branch_connection.connection_id)
+                snapshot = branch_connection.to_dict()
+                original_connection = branch_connection
+                if not self.has_engineer_presentation_overrides_for_connection(branch_connection):
+                    def restore_branch_connection(
+                        snapshot=snapshot,
+                        original=original_connection,
+                        presentation_id=presentation_id,
+                    ) -> None:
+                        current = self.document.model.get_connection_optional(presentation_id)
+                        if current is None:
+                            self._restore_connection_snapshot(snapshot)
+                        elif current is not original:
+                            raise ValueError(
+                                "Cannot restore deleted branch presentation; connection identity was reused: "
+                                f"{presentation_id!r}."
+                            )
+                        self.document.mark_modified()
+
+                    transaction.record_undo(restore_branch_connection)
+                    self.document.model.remove_connection(presentation_id)
+                    outcomes.append("REMOVED")
+                else:
+                    def restore_orphaned_branch_connection(
+                        snapshot=snapshot,
+                        original=original_connection,
+                        presentation_id=presentation_id,
+                    ) -> None:
+                        current = self.document.model.get_connection_optional(presentation_id)
+                        if current is None:
+                            self._restore_connection_snapshot(snapshot)
+                        elif current is not original:
+                            raise ValueError(
+                                "Cannot restore orphaned branch presentation; connection identity was reused: "
+                                f"{presentation_id!r}."
+                            )
+                        else:
+                            source = snapshot.get("source_endpoint")
+                            target = snapshot.get("target_endpoint")
+                            current.source_endpoint = None if source is None else SLDEndpoint.from_dict(source)
+                            current.target_endpoint = None if target is None else SLDEndpoint.from_dict(target)
+                            current.properties.clear()
+                            current.properties.update(deepcopy(dict(snapshot.get("properties", {}))))
+                        self.document.mark_modified()
+
+                    transaction.record_undo(restore_orphaned_branch_connection)
+                    branch_connection.properties["orphaned_source_endpoint"] = (
+                        branch_connection.source_endpoint.to_dict()
+                        if branch_connection.source_endpoint is not None else None
+                    )
+                    branch_connection.properties["orphaned_target_endpoint"] = (
+                        branch_connection.target_endpoint.to_dict()
+                        if branch_connection.target_endpoint is not None else None
+                    )
+                    branch_connection.source_endpoint = None
+                    branch_connection.target_endpoint = None
+                    branch_connection.properties.pop("projection_source", None)
+                    branch_connection.properties.pop("core_connection_id", None)
+                    branch_connection.properties["orphaned_from_core_connection_id"] = connection_id
+                    branch_connection.properties["lifecycle_state"] = "ORPHANED"
+                    outcomes.append("ORPHANED")
+                self.document.mark_modified()
+            return "ORPHANED" if "ORPHANED" in outcomes else "REMOVED"
         connection = candidates[0] if candidates else None
         if connection is None:
             # Line/Cable SLD companions may retain their Core object ID as
