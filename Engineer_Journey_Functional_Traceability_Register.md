@@ -1612,3 +1612,9 @@ This contribution is code hardening and integration against the latest fetched #
 - This supports direct Line/Cable-to-Transformer and Line/Cable-to-switchgear Simple Wire topology. Measurement-secondary endpoints remain excluded; equipment terminal occupancy remains single-connection.
 - Added parameterized source regressions for Line and Cable connections to Transformer and Breaker terminals and duplicate occupancy rejection.
 - Code commit: 202519d5074aff458c815329f5f58ee27a3cee23. Regression commit: c9c9a9c8559851f91893c01d2eca3e29dc8e5f6b. Tests were not executed; GUI/electrical study acceptance remains outstanding.
+
+
+### SLD-24 — Restored topology snapshot endpoint compatibility (2026-12-17)
+- DraftNetwork commit diagnostics now apply the same canonical topology-pair compatibility rule to all captured/restored connection endpoint kinds. Junction endpoints no longer bypass measurement-secondary and terminal-domain validation.
+- Added a regression simulating a restored graph containing CT S1→Core Junction and asserting the commit-boundary diagnostic rejects it. This complements the existing incremental-authoring and Core ConnectivityStore rejection coverage.
+- Source correction and regression authored; tests not executed. No CI, imports, startup/runtime, GUI or numerical checks. Broader phase/conductor-domain pair coverage remains open; no claim is made that the complete equipment matrix is accepted.
