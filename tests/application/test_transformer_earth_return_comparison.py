@@ -68,6 +68,25 @@ def test_earth_return_comparison_withholds_deltas_when_source_or_impedance_basis
     assert comparison["right"]["electrode"]["source_reference"] == "OTHER"
 
 
+def test_earth_return_comparison_withholds_deltas_for_changed_winding_identity_or_unreconciled_records():
+    left = {"transformer_earth_return": {"TX1:HV": _record()}}
+    changed_identity = _record()
+    changed_identity["earth_node_id"] = "OTHER-EARTH"
+    right = {"transformer_earth_return": {"TX1:HV": changed_identity}}
+
+    (identity_mismatch,) = _transformer_earth_return_comparison(left, right)
+    assert identity_mismatch["basis_compatible"] is False
+    assert "electrode_current_delta_a" not in identity_mismatch
+
+    unreconciled = _record()
+    unreconciled["status"] = "REJECTED"
+    (rejected,) = _transformer_earth_return_comparison(
+        left, {"transformer_earth_return": {"TX1:HV": unreconciled}},
+    )
+    assert rejected["basis_compatible"] is False
+    assert "electrode_current_delta_a" not in rejected
+
+
 def test_earth_return_comparison_preserves_residuals_and_reports_missing_winding_records():
     left = {"transformer_earth_return": {"TX1:HV": _record(residual=0.01)}}
     right = {"transformer_earth_return": {"TX1:LV": _record()}}
