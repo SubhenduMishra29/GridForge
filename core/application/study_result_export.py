@@ -62,7 +62,7 @@ class StudyResultExportService:
         execution_names = (
             "study_id", "project_id", "activation_generation", "source_revision",
             "study_type", "status", "message", "draft_document_id",
-            "draft_snapshot_id", "draft_revision",
+            "draft_snapshot_id", "draft_revision", "case_revision", "case_fingerprint",
         )
         provenance = {
             name: cls._value(getattr(result, name))
