@@ -2628,6 +2628,8 @@ class StudyReadService:
                 "compatibility_message": comparison.compatibility_message,
                 "same_source_revision": comparison.same_source_revision,
                 "same_activation_generation": comparison.same_activation_generation,
+                "comparison_scope": comparison.comparison_scope,
+                "provenance_diagnostics": encode(comparison.provenance_diagnostics),
                 "numeric_comparison_status": comparison.numeric_comparison_status,
                 "transient_compatibility_diagnostics": encode(comparison.transient_compatibility_diagnostics),
                 "transient_signal_deltas": encode(
