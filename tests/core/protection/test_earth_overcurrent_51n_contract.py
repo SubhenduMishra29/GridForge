@@ -4,6 +4,12 @@
 # Author: Subhendu Mishra
 # ============================================================
 
+from types import SimpleNamespace
+
+import pytest
+
+from core.protection.residual_current import validate_ct_secondary_reference_basis
+
 from core.measurement.measurement_channel import (
     MeasurementChannel,
     MeasurementQuality,
@@ -86,12 +92,6 @@ def test_51n_unusable_measurement_is_invalid() -> None:
     assert decision.valid is False
     assert decision.trip_request is False
 
-
-from types import SimpleNamespace
-
-import pytest
-
-from core.protection.residual_current import validate_ct_secondary_reference_basis
 
 
 def test_residual_source_reference_basis_matches_its_ct_channel_and_ratio() -> None:
