@@ -474,6 +474,7 @@ class PhaseDomainShortCircuitSolution:
     transformer_terminal_currents_a: Mapping[str, Mapping[str, complex]] | None = None
     transformer_delta_loop_currents_a: Mapping[str, Mapping[str, ShortCircuitTransformerDeltaLoopCurrent]] | None = None
     transformer_delta_loop_reconciliation: Mapping[str, Mapping[str, Mapping[str, Any]]] | None = None
+    transformer_earth_return_reconciliation: Mapping[str, Mapping[str, Any]] | None = None
 
     def __post_init__(self) -> None:
         residual = float(self.kcl_residual_a)
@@ -493,6 +494,8 @@ class PhaseDomainShortCircuitSolution:
         loop_currents = self.transformer_delta_loop_currents_a or {}
         object.__setattr__(self, "transformer_delta_loop_currents_a", MappingProxyType({key: MappingProxyType(dict(value)) for key, value in loop_currents.items()}))
         loop_reconciliation = self.transformer_delta_loop_reconciliation or {}
+        earth_return_reconciliation = self.transformer_earth_return_reconciliation or {}
+        object.__setattr__(self, "transformer_earth_return_reconciliation", MappingProxyType({key: MappingProxyType(dict(value)) for key, value in earth_return_reconciliation.items()}))
         object.__setattr__(
             self,
             "transformer_delta_loop_reconciliation",
@@ -548,9 +551,10 @@ def _reconcile_transformer_earth_return(
     earth_node_id: str,
     electrode_current_leaving_neutral_a: complex,
     connection_currents: Mapping[str, complex],
+    node_voltages: Mapping[str, complex],
     tolerance: float,
 ) -> dict[str, Any]:
-    """Reconcile one transformer-owned series earth-return path by connection identity."""
+    """Reconcile and report one transformer-owned series earth-return path."""
     provenance = f"TRANSFORMER-EARTH-RETURN:{transformer_id}:{winding}"
     edges = tuple(
         edge for edge in case.graph.connections
@@ -618,12 +622,27 @@ def _reconcile_transformer_earth_return(
             "electrically shared with another return provenance."
         )
     signed_currents = []
+    segment_records = []
     current_node = earth_node_id
     for edge in path:
         raw = connection_currents[edge.connection_id]
+        next_node = edge.to_node_id if edge.from_node_id == current_node else edge.from_node_id
         signed = raw if edge.from_node_id == current_node else -raw
+        voltage_drop = complex(node_voltages[current_node]) - complex(node_voltages[next_node])
+        impedance_drop = signed * edge.impedance_ohm
         signed_currents.append(signed)
-        current_node = edge.to_node_id if edge.from_node_id == current_node else edge.from_node_id
+        segment_records.append({
+            "connection_id": edge.connection_id,
+            "from_node_id": current_node,
+            "to_node_id": next_node,
+            "source_reference": edge.source_reference,
+            "impedance_ohm": edge.impedance_ohm,
+            "current_a": signed,
+            "voltage_drop_v": voltage_drop,
+            "impedance_drop_v": impedance_drop,
+            "voltage_drop_residual_v": abs(voltage_drop - impedance_drop),
+        })
+        current_node = next_node
     for edge, signed in zip(path, signed_currents):
         residual = abs(signed - electrode_current_leaving_neutral_a)
         if residual > tolerance:
@@ -636,9 +655,13 @@ def _reconcile_transformer_earth_return(
         "provenance": provenance,
         "earth_return_connection_ids": tuple(edge.connection_id for edge in path),
         "earth_return_segment_currents_a": tuple(signed_currents),
+        "earth_return_segments": tuple(segment_records),
         "electrode_current_leaving_neutral_a": electrode_current_leaving_neutral_a,
         "residual_a": max((abs(value - electrode_current_leaving_neutral_a) for value in signed_currents), default=0.0),
         "tolerance_a": tolerance,
+        "voltage_drop_v": sum((item["voltage_drop_v"] for item in segment_records), 0j),
+        "impedance_drop_v": sum((item["impedance_drop_v"] for item in segment_records), 0j),
+        "voltage_drop_residual_v": abs(sum((item["voltage_drop_v"] - item["impedance_drop_v"] for item in segment_records), 0j)),
     }
 
 class PhaseDomainShortCircuitSolver:
