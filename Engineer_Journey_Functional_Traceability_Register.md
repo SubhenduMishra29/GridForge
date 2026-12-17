@@ -1856,3 +1856,8 @@ This contribution is code hardening and integration against the latest fetched #
 - Protection reporting journey: CSV exposes coordination-grade CTI/evidence and addressable RelayInput evidence with presented and sample provenance.
 - Study lifecycle journey: terminal Study events refresh durable archive/integrity projection; ProjectClosed clears project-scoped archive rows and verification.
 - Source regressions added/extended; no tests/imports/CI/workflows/runtime/GUI/numerical checks executed. Integrated into #1696 foundation branch only; main remains untouched.
+
+### 2026-12-17 / Follow-up contribution reconciliation (#1861, #1863)
+- Transient Protection: expanded the pickup-basis regression source to cover missing 51N neutral/CBCT provenance and unsupported function-code rejection in addition to no-double-scaling, valid 51N ratio, and ANSI 51 preservation.
+- Study archive: recorded the project-activation matching and terminal-event archive/integrity refresh disposition from the traceability-only follow-up; no duplicate source change was necessary.
+- Source-only. No tests/imports/CI/workflows/runtime/GUI/numerical checks executed.
