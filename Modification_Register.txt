@@ -21022,3 +21022,10 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - Kept draft connection IDs out of the phase-domain connection selection namespace; no new selection authority or locator was added.
 - Added a focused WireTool regression for targeted duplicate rejection.
 - Static source/test/register reconciliation only. Tests, imports, CI, Qt runtime, stale-target handling and GUI focus acceptance have not been run.
+
+
+[2026-12-17] SLD-17 ElectricalInsertionTool unsuccessful-result diagnostic targeting:
+- Changed the unsuccessful ApplicationResult branch to use the existing _report_targeted_feedback() with the selected committed connection_id.
+- This aligns returned failure results with the existing ApplicationError and retryable RuntimeError paths; target identity is the selected wire, not inferred from error details.
+- Added a focused regression asserting the exact connection ID/domain and retained retry target.
+- Verification: source/test/register fetch-back and branch comparison only; tests/imports/CI/Qt runtime not executed.
