@@ -21685,3 +21685,8 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - Integrated #1859: export coordination-grade CTI/evidence and addressable RelayInput presented/sample provenance to CSV.
 - Integrated #1860: refresh Study archive/integrity after terminal events and clear project-scoped archive data on ProjectClosed.
 - Regression source added/extended. No tests/imports/CI/workflows/runtime/GUI/numerical checks executed. Integration is on the #1696 foundation branch only; no main merge claimed.
+
+### 2026-12-17 / FOLLOW-UP-RECONCILIATION-1861-1863
+- #1861 independently confirmed the transient relay pickup-basis correction already integrated from #1858; retained the same implementation and added the two additional fail-closed source regressions for missing 51N residual-source mode and unsupported function code. The transient helper now has five source regressions.
+- #1863 was a Study archive traceability-only contribution based on the current #1696 integration head. Its reconciliation details are recorded here: terminal Study event archive refresh is project-activation matched, uses Application archive read/verify APIs, and the focused regression rejects another project's event. No duplicate implementation was introduced.
+- Tests/imports/CI/workflows/runtime/GUI/numerical checks remain unexecuted.
