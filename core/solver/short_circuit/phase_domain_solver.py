@@ -225,9 +225,6 @@ def _validate_transformer_multiport_terminal_binding(primitive: PhaseDomainTrans
     terminal_nodes = tuple(graph.node(node_id) for node_id in primitive.node_ids)
     if any(node.kind is not PhaseDomainNodeKind.EQUIPMENT_TERMINAL or node.equipment_id != primitive.transformer_id for node in terminal_nodes):
         raise ValueError(f"Transformer {primitive.transformer_id!r} multiport nodes must be its own equipment-terminal nodes.")
-    if len({(node.terminal_role.casefold(), node.conductor_role) for node in terminal_nodes}) != len(terminal_nodes):
-        raise ValueError(f"Transformer {primitive.transformer_id!r} contains duplicate terminal/conductor mappings.")
-
     # The public typed solver case can be constructed without going
     # through ShortCircuitPreparation. Bind each matrix port label to
     # the actual graph conductor role and require a complete explicit
