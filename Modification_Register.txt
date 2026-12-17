@@ -20994,3 +20994,11 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - Reconnect command now carries the captured project_id, activation_generation and document_id as immutable payload scope; its inverse preserves the same scope.
 - Application pre-commit validates that scope under the command execution boundary before mutating the SLD companion. This closes the gap where a project/document switch could occur after UI preflight but before command dispatch.
 - Static source fetch-back only; no tests, imports, CI, runtime, GUI, save/reopen or undo/redo checks were run.
+
+
+[2026-12-17] SLD committed Simple Wire reconnect — fail-closed companion reconciliation:
+- Tightened Application pre-commit SLD reconciliation: a committed wire selected from the active SLD document must resolve exactly one SLD companion by `core_connection_id`.
+- Missing companion now raises before transaction commit, causing the Application transaction to roll back the Core endpoint replacement instead of silently leaving Core topology and the active SLD document inconsistent.
+- Duplicate companions and non-Simple-Wire mappings remain rejected.
+- Commit: a380b0c8478ec8ee3ddb346be3c8a5b06d506ce5.
+- Verification: static source fetch-back only. No tests, imports, CI/workflows, startup, runtime, GUI, save/reopen or undo/redo checks were run.
