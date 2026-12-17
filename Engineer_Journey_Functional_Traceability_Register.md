@@ -1705,3 +1705,10 @@ This contribution is code hardening and integration against the latest fetched #
 - No resolver bypass or relaxation of required Region validation was introduced.
 - Corrections are source committed only. No tests, imports, startup, runtime, GUI or CI were manually executed; fresh automated workflow results are required for confirmation.
 - PR #1696 remains Draft; engineering acceptance and merge to main remain pending.
+
+### STUDY-STANDARDS-RECON-02 — STD-018 reproducibility audit integration (2026-12-17)
+
+- Integrated Madhuri PR #1805's consolidated `WORKBENCH_FACILITY_REGISTER.md` after verifying the target file exactly matched PR #1805's base blob.
+- The register now records STD-018 transient-input manifest validation and remaining Study reproducibility gaps, alongside updated STD-015 provider provenance, STD-016 orchestration and STD-017 currentness/revision binding assessments.
+- Audit-only: no product code changed. Canonical Study Case configuration fingerprint and resolved provider/backend/version/options provenance remain implementation gaps.
+- No tests, imports, solver numerical runs, GUI, runtime or CI executed. #1696 remains Draft.
