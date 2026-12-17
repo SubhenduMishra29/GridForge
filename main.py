@@ -325,6 +325,8 @@ def _build_application_impl(
 
     startup_splash.status("Preparing workspaces and engineering tools…")
     workspace_manager = WorkspaceManager(definitions={definition.workspace_id: definition for definition in default_workspaces()}, default_workspace_id=SLD_WORKSPACE_ID)
+    from ui.workspace.workspace_preference_store import WorkspacePreferenceStore
+    workspace_preference_store = WorkspacePreferenceStore()
     presentation_bootstrap = PresentationBootstrap.create(workspace_manager=workspace_manager, application=gridforge_application, sld_read_synchronizer=sld_read_synchronizer)
     equipment_registry = presentation_bootstrap.equipment_registry
     controller = Controller(application=gridforge_application); canvas_composer = CanvasComposer(); canvas_preparation = canvas_composer.prepare(controller=controller)
@@ -553,6 +555,7 @@ def _build_application_impl(
     )
     workspace_controller = WorkspaceController(
         manager=workspace_manager,        realizer=workspace_realizer,
+        preference_store=workspace_preference_store,
     )
     resources["workspace_controller"] = workspace_controller
     project_workspace_lifecycle = ProjectWorkspaceLifecycle(
