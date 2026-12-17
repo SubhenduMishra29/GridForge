@@ -21685,3 +21685,10 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - Integrated #1859: export coordination-grade CTI/evidence and addressable RelayInput presented/sample provenance to CSV.
 - Integrated #1860: refresh Study archive/integrity after terminal events and clear project-scoped archive data on ProjectClosed.
 - Regression source added/extended. No tests/imports/CI/workflows/runtime/GUI/numerical checks executed. Integration is on the #1696 foundation branch only; no main merge claimed.
+
+
+### STUDY-ARCHIVE-REFRESH-01 — terminal persistence projection reconciliation (2026-12-17)
+- Reconciled the Study archive refresh implementation against the current #1696 integration head. The StudyProjection handles project-matched terminal Study events (completed, failed, cancelled) by refreshing archived result rows through the Application reader and refreshing integrity through the Application verifier; UI remains a read-model consumer.
+- Confirmed the focused regression module covers immediate archive/integrity refresh after a terminal event and rejects a terminal event belonging to another project activation. The existing project lifecycle projection tests remain separate.
+- No duplicate source or test implementation was added because both are already present on the current integration branch. This contribution records the reconciled disposition only.
+- Tests, imports, CI, runtime and GUI checks were not executed as part of this reconciliation.
