@@ -21198,3 +21198,10 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - This permits direct series Simple Wire connections between Line/Cable and Transformer or switching equipment while preserving the explicit secondary measurement-terminal rejection rules and single-connection terminal occupancy.
 - Added parameterized DraftNetwork regressions for Line and Cable → Transformer and Line/Cable → Breaker terminal pairs, plus duplicate terminal occupancy rejection with no graph mutation.
 - Source-level change and regression only; no tests/imports/CI/workflows/startup/runtime/GUI or numerical checks were run.
+
+
+2026-12-17 — SLD restored-snapshot Junction compatibility at commit boundary
+- Corrected DraftNetwork.validation_diagnostics(): the captured/restored graph is now revalidated with EndpointCompatibility.validate_topology_pair for every endpoint combination, including Junction↔terminal and Junction↔Bus. Removed the prior Junction bypass and the narrower validate_pair call.
+- This closes a trust-boundary gap: incremental authoring already rejected CT/PT/CVT measurement-secondary→Junction, but a restored or externally supplied snapshot could skip the commit-time electrical-domain check when either endpoint was a Junction.
+- Added a regression that injects a restored CT S1→Core Junction connection directly into the draft graph and asserts commit diagnostics report connection.endpoint_incompatible with the measurement-secondary reason.
+- Source correction and regression authored; tests were not executed. No imports, CI/workflows, startup, runtime, GUI or numerical checks run.
