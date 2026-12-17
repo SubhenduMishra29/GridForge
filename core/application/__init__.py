@@ -130,6 +130,7 @@ from .read_service import (
 )
 from .revision import ProjectRevision
 from .study import StudyCaseDefinition, StudyExecutionManifest, StudyRequest, StudyResult
+from .study_solver_runtime import StudySolverComposition, StudySolverScope
 from .transient_playback import (
     TransientPlaybackFrame,
     TransientPlaybackSignalSample,
@@ -268,6 +269,8 @@ __all__ = [
     "StudyReadService",
     "StudyCaseDefinition",
     "StudyExecutionManifest",
+    "StudySolverComposition",
+    "StudySolverScope",
     "StudyRequest",
     "StudyResult",
     "TransientPlaybackFrame",
