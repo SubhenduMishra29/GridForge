@@ -21492,3 +21492,20 @@ DRAFT-CORE-04 — 2026-12-17
 - Source correction committed. No tests/imports/runtime/GUI/CI checks were run.
   Automated Draft/Core workflow remains pending at the latest branch head.
 - PR #1696 remains Draft; no engineering acceptance or merge is implied.
+
+
+======================================================================
+DRAFT-CORE-05 — 2026-12-17
+======================================================================
+
+- Corrected the Line/Cable branch commit regression's SLD node identity
+  expectations. Production draft commit projection deliberately assigns
+  deterministic presentation node identity `sld-core-{core_id}`; the test
+  incorrectly queried the Core equipment ID as though it were the SLD node ID.
+- Updated initial-commit, undo and redo assertions to resolve the canonical
+  projected node identity. The implementation already creates the branch
+  equipment node and both lead-wire SLD connections in the shared transaction;
+  this correction does not change production behavior or claim runtime
+  acceptance.
+- Regression source updated only; no tests/imports/CI/runtime/GUI checks run.
+  PR #1696 remains Draft.
