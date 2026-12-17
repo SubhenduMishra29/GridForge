@@ -10,8 +10,15 @@ def _is_visible(item: Any) -> bool:
             return bool(visible_to(None))
         except TypeError:
             pass
+        except (RuntimeError, ReferenceError):
+            return False
     is_visible = getattr(item, "isVisible", None)
-    return bool(is_visible()) if callable(is_visible) else True
+    if not callable(is_visible):
+        return True
+    try:
+        return bool(is_visible())
+    except (RuntimeError, ReferenceError):
+        return False
 
 
 def focus_sld_diagnostic_target(
@@ -45,7 +52,7 @@ def focus_sld_diagnostic_target(
             return False
         try:
             anchor = attachment_position(identity.attachment_id)
-        except (TypeError, ValueError, RuntimeError):
+        except (TypeError, ValueError, RuntimeError, ReferenceError):
             return False
         if anchor is None:
             return False
@@ -73,7 +80,7 @@ def focus_sld_diagnostic_target(
                 and str(candidate.get("terminal_name")) == terminal_role.strip()
                 and candidate.get("position") is not None
             )
-        except (TypeError, ValueError, RuntimeError):
+        except (TypeError, ValueError, RuntimeError, ReferenceError):
             return False
         if len(matches) != 1:
             return False
