@@ -1424,3 +1424,10 @@ Status: source present — unverified. No tests, imports, CI, startup, runtime, 
 
 - SLD-RC-12: Reconnect commands carry captured project identity, activation generation and SLD document identity. Application validates all three inside the transactional pre-commit boundary; inverse commands retain the same scope.
 - Status: source present — unverified. Transactional stale-project/document rejection and undo/redo acceptance remain unverified.
+
+
+### Committed Simple Wire reconnect — fail-closed SLD companion consistency (2026-12-17)
+- Active-document pre-commit reconciliation now requires exactly one SLD companion for a committed Simple Wire selected in the SLD canvas; the companion is resolved by explicit `core_connection_id`.
+- Missing, duplicate or wrong-kind companion mappings fail before commit so the Application transaction can roll back the Core reconnect and preserve Core/SLD consistency.
+- Commit: a380b0c8478ec8ee3ddb346be3c8a5b06d506ce5.
+- Static source fetch-back only; behavioral, persistence and undo/redo acceptance remain unverified. No tests/imports/CI/runtime/GUI checks executed.
