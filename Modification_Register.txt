@@ -21165,3 +21165,10 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - The Core Bus identity and canonical attachment-N identity remain unchanged; DraftNetwork creation, Application commit, and Core topology ownership are untouched.
 - Added regressions for exact committed Bus resolver dispatch, fail-closed no-fallback behavior, and mouse-hit metadata propagation.
 - Static source update only; tests, imports, CI, startup, runtime and GUI checks were not run.
+
+
+2026-12-17 — SLD committed Bus reconnect hit identity
+- Canvas hit testing now preserves a committed Bus body as a typed bus_body target instead of collapsing it into an untyped generic node.
+- SelectTool reconnect resolves that target only through SnapSystem.snap_bus_attachment with the exact Bus identity; missing, ambiguous or out-of-tolerance attachment resolution fails closed and never falls through to global nearest-object snapping.
+- Added focused regression source for typed Bus hit propagation, exact Bus-scoped attachment resolution and unresolved-attachment rejection.
+- Static source/register fetch-back only. Tests, imports, Qt runtime, GUI, CI, undo/redo and save/reopen checks were not run.
