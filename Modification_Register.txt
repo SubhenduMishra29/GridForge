@@ -21310,3 +21310,38 @@ SLD-22 / C-06 — MADHURI CONTRIBUTION RECONCILIATION — 2026-12-17
 - PR #1829 and #1830 source contributions are integrated into #1696 branch;
   their original PRs are to be closed as superseded after integration note.
 - No merge to main or PR #1696 acceptance is implied.
+
+======================================================================
+STUDY-RECON-01 — MADHURI STUDY CONTRIBUTION RECONCILIATION — 2026-12-17
+======================================================================
+
+- Reconciled PR #1795 (queued Study lifecycle) against current #1696 branch.
+  The semantic StudyQueued event, pre-scheduler queued publication, submission
+  failure lifecycle, pre-start cancellation behavior, queued projection/result
+  state and duplicate Run suppression are already present in:
+  core/application/events.py, core/application/study.py,
+  ui/projection/study_projection.py and ui/panels/study_cases_panel.py.
+  No stale PR file was copied over newer branch code.
+- Reconciled PR #1790 (Study Case re-authoring) against current #1696 branch.
+  Application update_study_case with active-project/generation scope and
+  preserved Study Case identity, StudyCaseUpdated event/projection refresh,
+  controller read/update boundary, Inspector Edit/Save/Cancel workflow,
+  typed configuration restoration and fail-closed guards for unsupported
+  phase-domain/Protection evidence are already present in:
+  core/application/application.py, core/application/events.py,
+  ui/controllers/study_case_controller.py, ui/projection/study_projection.py
+  and ui/panels/study_cases_panel.py.
+- Reconciled PR #1792 (phase-domain short-circuit fault authoring) against
+  current #1696 branch. The active-project phase-domain conductor-node read
+  boundary, typed PhaseDomainFaultConnection construction, unique fault
+  connection IDs, finite impedance validation and explicit UI fault-leg
+  authoring are already present in:
+  ui/controllers/study_case_controller.py and ui/panels/study_cases_panel.py.
+- These three contributions were already represented in the current #1696
+  source tree; no duplicate source transplant was made. Their PRs were closed
+  as superseded after recording the integration evidence.
+- This is source-presence reconciliation only. No tests, imports, solver
+  numerical runs, GUI, startup, runtime or CI were executed by this review.
+  Queue ordering, cancellation, re-authoring persistence round-trip, phase/
+  fault-type correctness and end-to-end engineering acceptance remain open.
+- PR #1696 remains Draft; no merge to main or acceptance is implied.
