@@ -103,6 +103,7 @@ class StudyRequest:
     draft_document_id: str | None = None
     draft_snapshot_id: str | None = None
     draft_revision: int | None = None
+    execution_manifest: StudyExecutionManifest | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.study_id, UUID):
@@ -205,6 +206,56 @@ class StudyCaseDefinition:
 
 
 @dataclass(frozen=True, slots=True)
+class StudyExecutionManifest:
+    """Immutable execution identity and solver-provenance envelope.
+
+    Provider records are populated only by execution paths that resolve and
+    instantiate providers. Built-in handlers explicitly retain not_reported.
+    """
+    study_id: UUID
+    project_id: str
+    activation_generation: int
+    study_type: str
+    source_revision: ProjectRevision
+    topology_revision: int
+    solver_provenance_status: str = "not_reported"
+    solver_resolutions: tuple[Mapping[str, Any], ...] = ()
+    manifest_version: int = 1
+    draft_document_id: str | None = None
+    draft_snapshot_id: str | None = None
+    draft_revision: int | None = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.study_id, UUID):
+            raise TypeError("manifest study_id must be a UUID.")
+        if not isinstance(self.project_id, str) or not self.project_id.strip():
+            raise ValueError("manifest project_id must be non-empty.")
+        if not isinstance(self.activation_generation, int) or isinstance(self.activation_generation, bool) or self.activation_generation < 1:
+            raise ValueError("manifest activation_generation must be positive.")
+        if not isinstance(self.study_type, str) or not self.study_type.strip():
+            raise ValueError("manifest study_type must be non-empty.")
+        if not isinstance(self.source_revision, ProjectRevision):
+            raise TypeError("manifest source_revision must be ProjectRevision.")
+        if not isinstance(self.topology_revision, int) or isinstance(self.topology_revision, bool) or self.topology_revision < 0:
+            raise ValueError("manifest topology_revision must be non-negative.")
+        if isinstance(self.manifest_version, bool) or not isinstance(self.manifest_version, int) or self.manifest_version != 1:
+            raise ValueError("unsupported StudyExecutionManifest version.")
+        if self.solver_provenance_status not in {"not_reported", "recorded"}:
+            raise ValueError("invalid solver provenance status.")
+        if not isinstance(self.solver_resolutions, tuple):
+            raise TypeError("solver_resolutions must be a tuple.")
+        if any(not isinstance(item, Mapping) for item in self.solver_resolutions):
+            raise TypeError("each solver resolution must be a mapping.")
+        if self.solver_provenance_status == "not_reported" and self.solver_resolutions:
+            raise ValueError("unreported solver provenance cannot contain resolutions.")
+        if self.solver_provenance_status == "recorded" and not self.solver_resolutions:
+            raise ValueError("recorded solver provenance requires resolution records.")
+        object.__setattr__(self, "project_id", self.project_id.strip())
+        object.__setattr__(self, "study_type", self.study_type.strip())
+        object.__setattr__(self, "solver_resolutions", tuple(_freeze_study_value(item) for item in self.solver_resolutions))
+
+
+@dataclass(frozen=True, slots=True)
 class StudyResult:
     """Immutable Application study result registration."""
 
@@ -247,6 +298,14 @@ class StudyResult:
                 object.__setattr__(self, name, value.strip())
             if isinstance(self.draft_revision, bool) or not isinstance(self.draft_revision, int) or self.draft_revision < 0:
                 raise ValueError("draft_revision must be a non-negative integer.")
+        if self.execution_manifest is not None:
+            if not isinstance(self.execution_manifest, StudyExecutionManifest):
+                raise TypeError("execution_manifest must be StudyExecutionManifest or None.")
+            manifest = self.execution_manifest
+            if (manifest.study_id, manifest.project_id, manifest.activation_generation, manifest.study_type, manifest.source_revision) != (self.study_id, self.project_id.strip(), self.activation_generation, self.study_type.strip(), self.source_revision):
+                raise ValueError("StudyExecutionManifest identity does not match StudyResult.")
+            if (manifest.draft_document_id, manifest.draft_snapshot_id, manifest.draft_revision) != (self.draft_document_id, self.draft_snapshot_id, self.draft_revision):
+                raise ValueError("StudyExecutionManifest draft provenance does not match StudyResult.")
         object.__setattr__(self, "message", str(self.message))
         object.__setattr__(self, "metadata", _freeze_study_value(self.metadata))
 
@@ -527,6 +586,17 @@ class StudyService:
                 if partial_provenance(value).get("execution_status") in {"completed", "cancelled", "failed"}
                 else None
             )
+            execution_manifest = StudyExecutionManifest(
+                study_id=request.study_id,
+                project_id=request.project_id,
+                activation_generation=request.activation_generation,
+                study_type=request.study_type,
+                source_revision=request.source_revision,
+                topology_revision=execution_context.topology_snapshot.topology_revision,
+                draft_document_id=request.draft_document_id,
+                draft_snapshot_id=request.draft_snapshot_id,
+                draft_revision=request.draft_revision,
+            )
             result = StudyResult(
                 study_id=request.study_id,
                 project_id=request.project_id,
@@ -576,6 +646,7 @@ class StudyService:
                 draft_document_id=request.draft_document_id,
                 draft_snapshot_id=request.draft_snapshot_id,
                 draft_revision=request.draft_revision,
+                execution_manifest=execution_manifest,
             )
             try:
                 self._persist_result(result)
@@ -601,6 +672,7 @@ class StudyService:
                         draft_document_id=result.draft_document_id,
                         draft_snapshot_id=result.draft_snapshot_id,
                         draft_revision=result.draft_revision,
+                        execution_manifest=result.execution_manifest,
                     )
                     with self._lock:
                         self._results[key] = result
@@ -629,6 +701,14 @@ class StudyService:
                     draft_document_id=request.draft_document_id,
                     draft_snapshot_id=request.draft_snapshot_id,
                     draft_revision=request.draft_revision,
+                    execution_manifest=StudyExecutionManifest(
+                        study_id=request.study_id, project_id=request.project_id,
+                        activation_generation=request.activation_generation, study_type=request.study_type,
+                        source_revision=request.source_revision,
+                        topology_revision=execution_context.topology_snapshot.topology_revision,
+                        draft_document_id=request.draft_document_id, draft_snapshot_id=request.draft_snapshot_id,
+                        draft_revision=request.draft_revision,
+                    ),
                 )
                 with self._lock:
                     self._results[key] = failure
@@ -708,6 +788,14 @@ class StudyService:
                 draft_document_id=request.draft_document_id,
                 draft_snapshot_id=request.draft_snapshot_id,
                 draft_revision=request.draft_revision,
+                execution_manifest=StudyExecutionManifest(
+                    study_id=request.study_id, project_id=request.project_id,
+                    activation_generation=request.activation_generation, study_type=request.study_type,
+                    source_revision=request.source_revision,
+                    topology_revision=execution_context.topology_snapshot.topology_revision,
+                    draft_document_id=request.draft_document_id, draft_snapshot_id=request.draft_snapshot_id,
+                    draft_revision=request.draft_revision,
+                ),
             )
             try:
                 self._persist_result(result)
