@@ -299,13 +299,13 @@ def test_commit_prepares_multiple_equipment_deterministically_and_clears_draft()
 
 def test_bus_breaker_bus_commit_projects_core_connections_and_supports_undo_redo():
     draft = DraftNetwork("project-bus-breaker-bus", 1)
-    draft.add_equipment(_bus("bus-a"))
-    draft.add_equipment(_bus("bus-b"))
+    draft.add_equipment(_bus("a"))
+    draft.add_equipment(_bus("b"))
     draft.add_equipment(_breaker("breaker-main"))
     _connect_terminal(
         draft,
         connection_id="wire-bus-a-breaker",
-        bus_id="bus-a",
+        bus_id="a",
         attachment_id="attachment-0",
         equipment_id="breaker-main",
         equipment_type="breaker",
@@ -315,7 +315,7 @@ def test_bus_breaker_bus_commit_projects_core_connections_and_supports_undo_redo
     _connect_terminal(
         draft,
         connection_id="wire-breaker-bus-b",
-        bus_id="bus-b",
+        bus_id="b",
         attachment_id="attachment-1",
         equipment_id="breaker-main",
         equipment_type="breaker",
@@ -327,15 +327,15 @@ def test_bus_breaker_bus_commit_projects_core_connections_and_supports_undo_redo
     assert result.success
     network = app.read_network()
     assert {item.object_id for item in network.elements} >= {
-        "bus-bus-a",
-        "bus-bus-b",
+        "bus-a",
+        "bus-b",
         "breaker-breaker-main",
     }
     wires = {item.connection_id: item for item in network.simple_wires}
     assert set(wires) == {"wire-bus-a-breaker", "wire-breaker-bus-b"}
-    assert wires["wire-bus-a-breaker"].endpoint_a["object_id"] == "bus-bus-a"
+    assert wires["wire-bus-a-breaker"].endpoint_a["object_id"] == "bus-a"
     assert wires["wire-bus-a-breaker"].endpoint_b["object_id"] == "breaker-breaker-main"
-    assert wires["wire-breaker-bus-b"].endpoint_a["object_id"] == "bus-bus-b"
+    assert wires["wire-breaker-bus-b"].endpoint_a["object_id"] == "bus-b"
     assert wires["wire-breaker-bus-b"].endpoint_b["object_id"] == "breaker-breaker-main"
     assert document.model.get_connection("sld-wire-wire-bus-a-breaker") is not None
     assert document.model.get_connection("sld-wire-wire-breaker-bus-b") is not None
@@ -659,18 +659,17 @@ def test_draft_equipment_persists_presentation_layer_without_changing_core_contr
 
 
 def test_draft_connection_presentation_layer_round_trips_and_survives_route_update():
-    # This test is about presentation-layer persistence, not draft-equipment
-    # terminal resolution. Use committed Bus endpoints so the fixture does not
-    # invent terminal references to absent DraftEquipment objects.
+    # This test is about presentation-layer persistence. Use explicit draft
+    # Bus equipment so endpoint membership is self-contained and does not
+    # depend on a separately injected active Core Network.
+    draft = DraftNetwork("project-layer-wire", 1)
+    draft.add_equipment(_bus("layered-source"))
+    draft.add_equipment(_bus("layered-target"))
     source = DraftEndpointReference.bus(
-        bus_id="layered-source",
-        attachment_id="attachment-0",
-        scope="core",
+        bus_id="layered-source", attachment_id="attachment-0"
     )
     target = DraftEndpointReference.bus(
-        bus_id="layered-target",
-        attachment_id="attachment-0",
-        scope="core",
+        bus_id="layered-target", attachment_id="attachment-0"
     )
     connection = DraftConnection(
         connection_id="layered-wire",
@@ -687,7 +686,6 @@ def test_draft_connection_presentation_layer_round_trips_and_survives_route_upda
         key: value for key, value in legacy_payload.items() if key != "layer_id"
     }).layer_id == "default"
 
-    draft = DraftNetwork("project-layer-wire", 1)
     draft.add_connection(restored)
     updated = draft.update_connection_route(
         "layered-wire",
@@ -729,7 +727,10 @@ class _DraftUndoRecorder:
         self.callbacks.append(callback)
 
 
-def _branch_equipment(draft_id: str, equipment_type: str, route: dict) -> DraftEquipment:
+def _branch_equipment(
+    draft_id: str, equipment_type: str, route: dict,
+    *, connection_id: str = "wire-original", layer_id: str = "default",
+) -> DraftEquipment:
     contract = _CANONICAL_CREATION_CONTRACTS[equipment_type]
     values = (
         {
@@ -762,9 +763,9 @@ def _branch_equipment(draft_id: str, equipment_type: str, route: dict) -> DraftE
     data = item.to_dict()
     data["presentation"] = {
         "branch_replacement": {
-            "connection_id": "wire-original",
+            "connection_id": connection_id,
             "route": route,
-            "layer_id": "default",
+            "layer_id": layer_id,
         }
     }
     return DraftEquipment.from_dict(data)
@@ -1128,7 +1129,8 @@ def test_branch_replacement_commits_as_core_branch_with_both_leads_and_sld_proje
     )
     draft.add_connection(original)
     equipment = _branch_equipment(
-        f"branch-{equipment_type}", equipment_type, dict(original.route)
+        f"branch-{equipment_type}", equipment_type, dict(original.route),
+        connection_id=original.connection_id, layer_id=original.layer_id,
     )
     from_ref = DraftEndpointReference.terminal(
         draft_id=equipment.draft_id,
