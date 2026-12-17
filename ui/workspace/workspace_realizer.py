@@ -103,7 +103,7 @@ class WorkspaceRealizer:
     # Canonical realization
     # ------------------------------------------------------------------
 
-    def realize(self, layout: WorkspaceLayout, *, workspace_id: str | None = None) -> None:
+    def realize(self, layout: WorkspaceLayout, *, workspace_id: str | None = None, preferences: Any | None = None) -> None:
         if not isinstance(layout, WorkspaceLayout):
             raise TypeError("layout must be a WorkspaceLayout.")
         if not layout.areas:
@@ -114,12 +114,13 @@ class WorkspaceRealizer:
         previous = self._realized_layout
         previous_workspace_id = self._realized_workspace_id
         previous_focused_area_id = self._focused_area_id
+        previous_preferences = self.capture_workspace_preferences()
         try:
-            self._realize_areas(layout, workspace_id=workspace_id)
+            self._realize_areas(layout, workspace_id=workspace_id, preferences=preferences)
         except BaseException:
             if previous is not None and previous_workspace_id is not None:
                 try:
-                    self._realize_areas(previous, workspace_id=previous_workspace_id)
+                    self._realize_areas(previous, workspace_id=previous_workspace_id, preferences=previous_preferences)
                 except BaseException as restore_exc:
                     self._realized_layout = previous
                     self._realized_workspace_id = previous_workspace_id
@@ -139,7 +140,7 @@ class WorkspaceRealizer:
         self._realized_layout = layout
         self._realized_workspace_id = workspace_id
 
-    def _realize_areas(self, layout: WorkspaceLayout, *, workspace_id: str | None = None) -> None:
+    def _realize_areas(self, layout: WorkspaceLayout, *, workspace_id: str | None = None, preferences: Any | None = None) -> None:
         main_areas = [
             area for area in layout.areas
             if area.visible and area.metadata.get("role") == "main"
@@ -167,7 +168,30 @@ class WorkspaceRealizer:
                     else EditorContext(workspace=workspace_id, area=area, editor=editor, region=next(region for region in editor.regions if region.region_id == region_id), engineering=EngineeringContext(discipline=editor.editor_type))
                 )
                 activate(editor_id, area=area, region_id=region_id, context=context)
+                if preferences is not None and getattr(preferences, 'workspace_id', None) == workspace_id:
+                    widget = self._editor_host.widget(editor_id)
+                    apply_preferences = getattr(widget, 'apply_workspace_preferences', None)
+                    if callable(apply_preferences):
+                        apply_preferences(region_visibility=dict(preferences.region_visibility), splitter_sizes=dict(preferences.splitter_sizes))
                 self._focused_area_id = area.area_id
+
+    def capture_workspace_preferences(self) -> dict[str, object]:
+        """Capture current editor presentation state for transactional rollback."""
+        layout = self._realized_layout
+        if layout is None:
+            return {}
+        main = next((area for area in layout.areas if area.visible and area.metadata.get("role") == "main"), None)
+        if main is None:
+            return {}
+        widget = self._editor_host.widget(main.editor.editor_id)
+        if widget is None:
+            return {}
+        capture_visibility = getattr(widget, "workspace_region_visibility", None)
+        capture_splitters = getattr(widget, "workspace_splitter_sizes", None)
+        return {
+            "region_visibility": capture_visibility() if callable(capture_visibility) else {},
+            "splitter_sizes": capture_splitters() if callable(capture_splitters) else {},
+        }
 
     def focus_area(self, area_id: str) -> None:
         if self._realized_layout is None:
