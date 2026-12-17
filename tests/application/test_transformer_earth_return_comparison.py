@@ -12,6 +12,9 @@ def _record(current=10.0, voltage=20.0, impedance=2.0, source="TX1", residual=0.
     return {
         "transformer_id": "TX1",
         "winding": "HV",
+        "neutral_terminal_label": "HV:N",
+        "neutral_node_id": "TX1:HV:N",
+        "earth_node_id": "TX1:HV:EARTH",
         "status": "RECONCILED",
         "electrode": {
             "connection_id": "TX1-HV-ELECTRODE",
