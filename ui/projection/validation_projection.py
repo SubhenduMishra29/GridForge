@@ -33,6 +33,9 @@ _SLD_CONNECTION_IDENTITY_CODES = frozenset({
     "SLD_CORE_CONNECTION_REFERENCE_UNRESOLVED",
     "SLD_CORE_ENDPOINT_NODE_UNRESOLVED",
     "SLD_CORE_ENDPOINT_MISMATCH",
+    # Application audit codes whose element_id is the persistent SLD connection_id.
+    "SLD_CONNECTION_ENDPOINT_MISMATCH",
+    "SLD_ENDPOINT_NODE_UNRESOLVED",
 })
 
 
