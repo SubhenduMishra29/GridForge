@@ -49,6 +49,7 @@ from .read_models import (
     TransientSignalReadModel,
     TransientResultPresentationReadModel,
     TransientDiscontinuityReadModel,
+    _find_result_evidence,
 )
 
 _ELEMENT_COLLECTIONS = (
@@ -671,6 +672,12 @@ class ArchivedStudyResultReadModel:
     case_fingerprint: str | None = None
     integrity_status: str = "unverified"
     integrity_message: str = ""
+
+    @property
+    def transformer_earth_return(self) -> Any:
+        """Winding-specific earth-return evidence from the archived canonical result."""
+        evidence = _find_result_evidence(self.value, "transformer_earth_return")
+        return evidence if isinstance(evidence, Mapping) else MappingProxyType({})
 
     @property
     def transformer_delta_loop_currents(self) -> Any:
