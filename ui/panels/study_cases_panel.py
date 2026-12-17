@@ -520,7 +520,7 @@ class StudyCasesPanelWidget(QWidget):
             for row in self._case_rows:
                 study_type = str(getattr(row, "study_type", "study"))
                 status = str(getattr(row, "status", "unknown"))
-                status_label = {"started": "running", "ready": "configured", "created": "configured", "completed": "completed", "failed": "failed", "cancelled": "cancelled"}.get(status, status)
+                status_label = {"queued": "queued", "started": "running", "ready": "configured", "created": "configured", "completed": "completed", "failed": "failed", "cancelled": "cancelled"}.get(status, status)
                 freshness = "" if bool(getattr(row, "current", True)) else " [STALE]"
                 display_name = str(getattr(row, "display_name", study_type))
                 message = str(getattr(row, "message", "") or "")
@@ -1766,7 +1766,7 @@ class StudyCasesPanelWidget(QWidget):
     def _update_draft_run_enabled(self) -> None:
         row = self.selected_case()
         status = str(getattr(row, "status", "") or "").strip().lower()
-        selection_runnable = row is not None and status not in {"started", "running"}
+        selection_runnable = row is not None and status not in {"queued", "started", "running"}
         idle = self._run_future is None
         self._run.setEnabled(
             idle and selection_runnable and self._run_handler is not None
