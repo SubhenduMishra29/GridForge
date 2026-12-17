@@ -1,3 +1,5 @@
+import pytest
+
 # ============================================================
 # File: tests/core/protection/test_earth_overcurrent_51n_contract.py
 # GridForge V2 — ANSI 51N Earth Overcurrent Tests
