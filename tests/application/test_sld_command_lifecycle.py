@@ -1624,6 +1624,9 @@ def test_direct_branch_creation_projects_symbol_and_two_canonical_leads_with_und
     assert document.model.get_connection(from_id).target_endpoint.terminal_role == "FROM"
     assert document.model.get_connection(to_id).source_endpoint.terminal_role == "TO"
     assert network.get_by_identity(branch_id).id == branch_id
+    assert application._sld_service._audit_committed_branch_presentations(
+        network, (document,)
+    ) == ()
 
 
 @pytest.mark.parametrize("branch_kind", ("LINE", "CABLE"))
@@ -1661,3 +1664,6 @@ def test_unconnected_branch_creation_with_placement_projects_symbol_without_lead
         connection.properties.get("core_connection_id") == branch_id
         for connection in application.presentation.model.connections
     )
+    assert application._sld_service._audit_committed_branch_presentations(
+        network, (application.presentation,)
+    ) == ()
