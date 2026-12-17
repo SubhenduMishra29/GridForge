@@ -280,6 +280,7 @@ def _validate_transformer_multiport_terminal_binding(primitive: PhaseDomainTrans
             node.node_id for node in graph.nodes
             if node.kind is PhaseDomainNodeKind.EARTH_REFERENCE
         }
+        neutral_earth_nodes: set[str] = set()
         for label, neutral_node in neutral_ports:
             winding = label.partition(":")[0].upper()
             electrode_edges = tuple(
@@ -304,6 +305,12 @@ def _validate_transformer_multiport_terminal_binding(primitive: PhaseDomainTrans
                     f"Transformer {primitive.transformer_id!r} {winding} neutral "
                     "GROUND_ELECTRODE must terminate at a local EARTH_NODE."
                 )
+            if earth_node_id in neutral_earth_nodes:
+                raise ValueError(
+                    f"Transformer {primitive.transformer_id!r} neutral windings "
+                    "must have distinct local EARTH_NODE identities."
+                )
+            neutral_earth_nodes.add(earth_node_id)
             return_reference = f"TRANSFORMER-EARTH-RETURN:{primitive.transformer_id}:{winding}"
             earth_adjacency: dict[str, set[str]] = {}
             for edge in active_connections:
@@ -327,6 +334,17 @@ def _validate_transformer_multiport_terminal_binding(primitive: PhaseDomainTrans
                 raise ValueError(
                     f"Transformer {primitive.transformer_id!r} {winding} neutral "
                     "requires its own explicit EARTH_RETURN path to EARTH_REFERENCE."
+                )
+            foreign_edges = tuple(
+                edge for edge in active_connections
+                if edge.kind is PhaseDomainConnectionKind.EARTH_RETURN
+                and edge.source_reference != return_reference
+                and ({edge.from_node_id, edge.to_node_id} & reachable)
+            )
+            if foreign_edges:
+                raise ValueError(
+                    f"Transformer {primitive.transformer_id!r} {winding} neutral "
+                    "earth-return network is shared with another winding provenance."
                 )
     if (
         set(terminal_role_by_winding) != {"HV", "LV"}
