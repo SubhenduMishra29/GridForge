@@ -9,6 +9,7 @@ from core.application.solver_provider import (
     SolverAdvanceResult,
     SolverBackend,
     SolverProviderDescriptor,
+    SolverProviderError,
     SolverProviderRegistrationError,
     SolverProviderRegistry,
     SolverRequest,
