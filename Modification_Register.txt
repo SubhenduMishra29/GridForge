@@ -21677,3 +21677,11 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - Extended solver current reconciliation to reject foreign-provenance EARTH_RETURN segments attached anywhere along the winding's owned series path, in addition to existing path continuity/current equality checks.
 - Added source-only regressions for valid independent dual-neutral networks, shared local earth-node rejection, cross-connected winding-return rejection, and foreign segments attached at an intermediate or local earth node.
 - Tests/imports/CI/runtime/numerical/GUI checks were not executed. Electrical numerical acceptance remains open.
+
+### 2026-12-17 / MADHURI-CONTRIBUTION-RECONCILIATION-1850-1860
+- Integrated #1850/#1852: validate CT/PT/CVT and residual CT reference-basis identity against active instrument, channel, ratio, phase and scaling/polarity before Protection evaluation/normalization.
+- Integrated #1857: exact timing-envelope current matching; conservative CTI retains maximum downstream breaker-clearing bound.
+- Integrated #1858: preserve transient 51/51N trace values in declared relay pickup basis; retain explicit 51N source and positive CT-ratio guards.
+- Integrated #1859: export coordination-grade CTI/evidence and addressable RelayInput presented/sample provenance to CSV.
+- Integrated #1860: refresh Study archive/integrity after terminal events and clear project-scoped archive data on ProjectClosed.
+- Regression source added/extended. No tests/imports/CI/workflows/runtime/GUI/numerical checks executed. Integration is on the #1696 foundation branch only; no main merge claimed.
