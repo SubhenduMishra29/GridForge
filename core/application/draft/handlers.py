@@ -1239,6 +1239,7 @@ class CommitNetworkHandler:
             # affect Core electrical endpoints or connectivity.
             route.setdefault("routing_mode", "orthogonal")
             route.setdefault("ownership", "auto")
+            route.setdefault("points", [])
             committed_connections.append({
                 "connection_id": connection.connection_id,
                 "endpoint_a": dict(source.to_mapping()),
