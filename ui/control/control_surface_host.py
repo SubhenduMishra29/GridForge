@@ -343,6 +343,10 @@ class ControlSurfaceHost(QWidget):
     def editor_host(self) -> EngineeringEditorHost:
         return self._host
 
+    def widget(self, editor_id: str) -> QWidget | None:
+        """Expose canonical editor lookup to WorkspaceRealizer callers."""
+        return self._host.widget(editor_id)
+
     def set_action_router(self, router: UIActionRouter | None) -> None:
         if router is not None and not isinstance(router, UIActionRouter):
             raise TypeError("router must be a UIActionRouter or None.")
