@@ -512,6 +512,42 @@ def test_valid_draft_connection_commits_as_core_simple_wire():
     assert not app.draft_network.connections
 
 
+
+def test_commit_without_authored_route_points_projects_complete_default_sld_route():
+    draft = DraftNetwork("project-default-route", 1)
+    draft.add_equipment(_bus("route-source"))
+    draft.add_equipment(_bus("route-target"))
+    _connect_terminal(
+        draft,
+        connection_id="wire-default-route",
+        bus_id="route-source",
+        attachment_id="attachment-0",
+        equipment_id="route-transformer",
+        equipment_type="transformer",
+        terminal_role="FROM",
+    )
+    draft.add_equipment(_transformer("route-transformer"))
+    _connect_terminal(
+        draft,
+        connection_id="wire-default-route-to",
+        bus_id="route-target",
+        attachment_id="attachment-0",
+        equipment_id="route-transformer",
+        equipment_type="transformer",
+        terminal_role="TO",
+    )
+
+    app, result, document = _commit_with_sld(draft)
+
+    assert result.success
+    connection = document.model.get_connection("sld-wire-wire-default-route")
+    assert connection.route.to_dict() == {
+        "routing_mode": "orthogonal",
+        "ownership": "auto",
+        "points": [],
+    }
+
+
 def test_commit_persists_engineer_authored_draft_route_structurally():
     draft = DraftNetwork("project-route", 1)
     draft.add_equipment(_bus("b1"))
