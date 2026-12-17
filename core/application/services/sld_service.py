@@ -2736,6 +2736,122 @@ class SLDService:
         properties["connection_kind"] = replacement
         self.document.mark_modified()
 
+    def reconcile_core_branch_create(
+        self,
+        *,
+        branch_id: str,
+        branch_kind: str,
+        core_object: Any,
+        source_endpoint: Mapping[str, Any] | None,
+        target_endpoint: Mapping[str, Any] | None,
+        source_node_id: str | None,
+        target_node_id: str | None,
+        transaction: Transaction,
+        x: float | None = None,
+        y: float | None = None,
+        correlation_id: Any = None,
+        causation_id: Any = None,
+    ) -> tuple[str, str | None, str | None]:
+        """Project a Core Line/Cable as one branch symbol and optional FROM/TO leads."""
+        from ..commands.sld_commands import AddSLDNodeCommand, AddSLDConnectionCommand
+
+        if not isinstance(branch_id, str) or not branch_id.strip():
+            raise ValueError("branch_id must be a non-empty string.")
+        kind = str(branch_kind).strip().lower()
+        if kind not in {"line", "cable"}:
+            raise ValueError("branch_kind must be 'line' or 'cable'.")
+        if str(getattr(core_object, "id", "")) != branch_id:
+            raise ValueError("The transaction-visible branch object does not match branch_id.")
+
+        model = self.document.model
+        node_id = f"sld-core-{branch_id}"
+        from_connection_id = f"sld-branch-{branch_id}-from"
+        to_connection_id = f"sld-branch-{branch_id}-to"
+        if model.get_node_optional(node_id) is not None:
+            raise ValueError(f"SLD branch node identity collision: {node_id!r}.")
+
+        complete_endpoints = (
+            source_endpoint is not None and target_endpoint is not None
+            and source_node_id is not None and target_node_id is not None
+        )
+        if (source_endpoint is None) != (target_endpoint is None):
+            raise ValueError("A connected Line/Cable projection requires both canonical endpoints.")
+        if complete_endpoints and source_node_id == target_node_id:
+            raise ValueError("A Line/Cable branch cannot project both leads onto one SLD node.")
+        if complete_endpoints and (not model.has_node(source_node_id) or not model.has_node(target_node_id)):
+            raise ValueError("Line/Cable endpoint SLD nodes must exist before branch projection.")
+        if complete_endpoints:
+            if model.get_connection_optional(from_connection_id) is not None or model.get_connection_optional(to_connection_id) is not None:
+                raise ValueError("SLD branch lead identity collision.")
+
+        if x is None or y is None:
+            if complete_endpoints:
+                source_node = model.get_node(source_node_id)
+                target_node = model.get_node(target_node_id)
+                x = (float(source_node.position[0]) + float(target_node.position[0])) / 2.0
+                y = (float(source_node.position[1]) + float(target_node.position[1])) / 2.0
+            else:
+                # An unplaced, disconnected Core branch remains valid; do not
+                # invent a presentation location from electrical identity.
+                return node_id, None, None
+
+        node_result = self.execute(
+            AddSLDNodeCommand(
+                node_id=node_id,
+                equipment_id=branch_id,
+                x=float(x),
+                y=float(y),
+                presentation_owner="projection",
+                projection_source="core_transaction",
+                element_type=kind,
+                correlation_id=correlation_id,
+                causation_id=causation_id,
+            ),
+            transaction,
+            authoritative_value=core_object,
+        )
+        if not node_result.success:
+            raise RuntimeError(node_result.message)
+
+        if not complete_endpoints:
+            return node_id, None, None
+
+        branch_from_endpoint = {
+            "kind": "equipment", "node_id": node_id, "equipment_id": branch_id,
+            "terminal_role": "FROM", "bus_id": None, "attachment_id": None,
+            "terminal_point_id": None,
+        }
+        branch_to_endpoint = {
+            "kind": "equipment", "node_id": node_id, "equipment_id": branch_id,
+            "terminal_role": "TO", "bus_id": None, "attachment_id": None,
+            "terminal_point_id": None,
+        }
+        route = {"routing_mode": "orthogonal", "ownership": "auto", "points": []}
+        for connection_id, from_node, to_node, first_endpoint, second_endpoint in (
+            (from_connection_id, source_node_id, node_id, source_endpoint, branch_from_endpoint),
+            (to_connection_id, node_id, target_node_id, branch_to_endpoint, target_endpoint),
+        ):
+            result = self.execute(
+                AddSLDConnectionCommand(
+                    connection_id=connection_id,
+                    source_node_id=from_node,
+                    target_node_id=to_node,
+                    source_endpoint=dict(first_endpoint),
+                    target_endpoint=dict(second_endpoint),
+                    route=route,
+                    connection_kind=kind.upper(),
+                    core_connection_id=branch_id,
+                    presentation_owner="projection",
+                    projection_source="core_transaction",
+                    correlation_id=correlation_id,
+                    causation_id=causation_id,
+                ),
+                transaction,
+            )
+            if not result.success:
+                raise RuntimeError(result.message)
+        return node_id, from_connection_id, to_connection_id
+
     def reconcile_committed_branch_replacement(
         self,
         *,
