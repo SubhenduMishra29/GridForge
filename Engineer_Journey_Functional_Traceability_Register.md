@@ -1727,3 +1727,9 @@ This contribution is code hardening and integration against the latest fetched #
 - This prevents old workspace geometry from aborting editor activation after layout/minimum-size changes or when a project is opened on a smaller display. Splitter identity, child count, type/range and non-empty-total validation remain enforced.
 - Triggering evidence: #1696 head d5108dd9 startup workflow runtime engineering smoke failed while activating the SLD workspace because stored `center` splitter child 1 was below its current minimum extent.
 - Source-only correction; no local tests/imports/startup/CI/runtime/GUI checks run. Automated verification pending. PR #1696 remains Draft.
+
+
+### DRAFT-CORE-04 — Cable read-model optional-field contract (2026-12-17)
+- Application `NetworkReadService` no longer treats every Cable field as mandatory. Required fields now match Core Cable's actual minimum construction contract; optional nameplate, thermal-limit and zero-sequence values remain absent when not configured.
+- This prevents a valid minimum-data Cable branch from failing when its Core element is projected into an Application read model for Inspector and other consumers.
+- Source-only correction; no tests/imports/runtime/GUI/CI checks run. Automated workflow pending; PR #1696 remains Draft.
