@@ -60,6 +60,19 @@ class EndpointCompatibility:
         "switch": {"from": "primary", "to": "primary"},
         "disconnector": {"from": "primary", "to": "primary"},
         "fuse": {"from": "primary", "to": "primary"},
+        # Single-terminal power equipment connects to a primary power path.
+        # Bus attachment remains a shared topology vertex; direct terminal
+        # wiring between these families must use the same primary domain.
+        "grid": {"terminal": "primary"},
+        "generator": {"terminal": "primary"},
+        "load": {"terminal": "primary"},
+        "shunt": {"terminal": "primary"},
+        "capacitor": {"terminal": "primary"},
+        "reactor": {"terminal": "primary"},
+        "solar": {"terminal": "primary"},
+        "battery": {"terminal": "primary"},
+        "motor": {"terminal": "primary"},
+        "synchronous_machine": {"terminal": "primary"},
         # Retain the descriptive legacy key for callers that still use it.
         "capacitive_voltage_transformer": {"H1": "primary", "H2": "primary", "X1": "secondary", "X2": "secondary"},
     }
