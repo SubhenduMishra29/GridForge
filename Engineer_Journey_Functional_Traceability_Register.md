@@ -1781,3 +1781,8 @@ This contribution is code hardening and integration against the latest fetched #
 - Added Line/Cable branch commit save/reopen regression coverage for Core branch identity, canonical SLD symbol identity, both FROM/TO lead IDs, Core connection bindings and authored route geometry/ownership. Source-only; tests remain unexecuted and interactive post-reopen selection/Inspector acceptance remains open.
 
 - Extended the existing branch commit undo/redo regression to assert the Core branch identity, SLD branch symbol and both lead connections disappear together on undo, then return with the same deterministic identities and exact FROM/TO route geometry on redo.
+
+
+### DRAFT-CORE-09 / SLD-BRANCH-ROLLBACK-01 — second-lead projection failure compensation (2026-12-17)
+- Added parameterized Line/Cable Application commit regressions that inject a failure after the second SLD lead has been structurally inserted. The regression asserts reverse compensation removes both lead presentations and the branch symbol, removes Core branch/equipment/simple-wire mutations, restores the captured DraftNetwork snapshot, records no history entry, and leaves the command boundary CLEAN.
+- This exercises a failure after mutation, not merely preflight rejection. Source-only; tests, imports, CI, runtime and GUI checks were not executed.
