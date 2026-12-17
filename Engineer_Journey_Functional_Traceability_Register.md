@@ -1570,3 +1570,5 @@ This contribution is code hardening and integration against the latest fetched #
 - Existing equipment insertion passes an explicit empty required-field override so the existing Core object is reused without being reconstructed from creation data. Existing equipment type, terminal identity, physical conductor construction and topology checks remain active.
 - Added regressions for missing canonical engineering parameters and the existing-equipment reuse exception.
 - Status: implementation and regression source authored; tests not executed. Core insertion, SLD projection, persistence and undo/redo runtime acceptance remain pending.
+
+- Contribution tracking: Draft PR [#1823](https://github.com/SubhenduMishra29/GridForge/pull/1823), targeting `ui-rebuild/engineering-workbench-foundation` at base SHA `61628a7346b11218459a5d6df4884bb328ade06e`. Kept Draft; reconciliation and runtime acceptance remain pending.
