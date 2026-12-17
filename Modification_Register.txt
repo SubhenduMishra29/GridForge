@@ -20918,3 +20918,11 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - Application wires its Study Case registry into the shared read service; JSON/CSV exports include case identity and eligibility reasons.
 - Commits: 427176144e4a4cc2d42c75885bbf49d3c6c2e31d, ce77494e1b359fa2d84faf30a3b34842d9ebcb92, 15e4c38f00f61a5d8c023e2ca050c1ccbbc6b7c2, d525e8a62f02cd204bde14f5ea88842bef39c5f8, bba7262d5d0d4cedd9c095853359fbbdc77be7ba.
 - Static GitHub source fetch-back only. No tests/imports/CI/workflows/startup/runtime/GUI/numerical checks were run. #1696 remains Draft.
+
+
+[2026-12-17] STD-017 — consumer enforcement of shared Study Result evidence eligibility
+- Unified live/archive comparison now rejects numerical deltas when either live result's shared read model is evidence-ineligible. Both transient and scalar/structured numeric comparison paths carry the stable refusal codes into comparison diagnostics; archived historical records remain available for integrity-verified historical comparison under the existing explicit archive policy.
+- Study Inspector's latest execution details now visibly expose evidence_eligible, refusal reasons, Study Case revision and fingerprint so stale numerical output is not presented without its evidence status.
+- Application's canonical single-result JSON export now includes Study Case revision and fingerprint alongside eligibility and refusal reasons. The shared JSON/CSV export service already exports these fields from the read model.
+- Commits: 409090530ac33f5147bef03efa22074c6f0bd0aa, 1853a4d6ab8fd8fc0e12ecebd9cd8850337f7b24, 6730bc91ffe1c68a10105a82a7c2beacb1b0c6fa.
+- Static GitHub fetch-back only. No tests/imports/CI/workflows/startup/runtime/GUI/numerical checks were run. Consumer-specific report generators outside the shared StudyReadService/export path still require inventory and reconciliation.
