@@ -20909,3 +20909,12 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - Archive serialization remains schema v10 with additive optional manifest keys; older records decode with absent Study Case provenance represented as unavailable (None). JSON/CSV result export now surfaces the archived/live manifest case revision and fingerprint.
 - Commits: f07d8b138c50ad885dde75e61854fafe0245457a, 0705eec8a095504c3c291376da2950fcb7a314fe, ba81832c32abf052c88f78803a90bfc4b321e0d3, eabc4f8683b72cb67cfc9b9e0a945c585d0809db, 91faf6c657f7f99bb4be438b2e28381a6e15564e.
 - Static GitHub source reconciliation only. No tests, imports, CI/workflows, startup, runtime, GUI or numerical checks were run. Live read-model stale-case eligibility comparison and per-study solver/runtime identity remain open; #1696 remains Draft.
+
+
+[2026-12-17] STD-017 — shared Study Case-aware evidence eligibility
+- Extended the shared StudyResultReadModel eligibility contract with the execution case revision/fingerprint and stable refusal codes: STUDY_CASE_PROVENANCE_UNAVAILABLE, CURRENT_STUDY_CASE_UNAVAILABLE, STUDY_CASE_REVISION_MISMATCH, and STUDY_CASE_FINGERPRINT_MISMATCH.
+- StudyReadService now resolves the current Application-owned Study Case for every live result projection. Eligibility requires completed/non-discarded execution, current project activation/revision, current draft snapshot when applicable, and an exact match of the archived execution manifest case revision and fingerprint to the current authored Study Case.
+- A changed Study Case therefore makes the previous live result stale and evidence-ineligible while leaving its numerical value, history and export available for inspection. Legacy executions without case identity fail closed as evidence; archived result read models now expose the historical case identity where present.
+- Application wires its Study Case registry into the shared read service; JSON/CSV exports include case identity and eligibility reasons.
+- Commits: 427176144e4a4cc2d42c75885bbf49d3c6c2e31d, ce77494e1b359fa2d84faf30a3b34842d9ebcb92, 15e4c38f00f61a5d8c023e2ca050c1ccbbc6b7c2, d525e8a62f02cd204bde14f5ea88842bef39c5f8, bba7262d5d0d4cedd9c095853359fbbdc77be7ba.
+- Static GitHub source fetch-back only. No tests/imports/CI/workflows/startup/runtime/GUI/numerical checks were run. #1696 remains Draft.
