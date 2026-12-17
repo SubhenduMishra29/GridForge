@@ -21157,3 +21157,11 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - Verification: GitHub source fetch-back only; no imports, tests, CI, GUI/runtime or numerical checks run.
 
 - Contribution: Draft PR #1823 targets `SubhenduMishra29/GridForge:ui-rebuild/engineering-workbench-foundation`, based on #1696 head `61628a7346b11218459a5d6df4884bb328ade06e`; retained Draft pending reconciliation and later acceptance.
+
+
+2026-12-17 — SLD committed Bus attachment wire authoring
+- Added presentation-only `sld_node_kind="bus"` metadata to BusItem and preserved it through CanvasHitTarget/MouseEventAdapter.
+- WireTool now resolves a committed Bus body hit with SnapSystem.snap_bus_attachment(bus_id=...) instead of global nearest-object snapping. If the explicitly hit Bus has no unique attachment inside the endpoint tolerance, the gesture rejects without falling through to another nearby electrical object.
+- The Core Bus identity and canonical attachment-N identity remain unchanged; DraftNetwork creation, Application commit, and Core topology ownership are untouched.
+- Added regressions for exact committed Bus resolver dispatch, fail-closed no-fallback behavior, and mouse-hit metadata propagation.
+- Static source update only; tests, imports, CI, startup, runtime and GUI checks were not run.
