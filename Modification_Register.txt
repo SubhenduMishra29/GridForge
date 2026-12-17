@@ -21175,3 +21175,12 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - Existing branch modelling: Line and Cable are DraftEquipment branch assets with FROM/TO terminals; branch replacement is a separate workflow from Simple Wire creation and equipment-series insertion.
 - Coverage boundary: source confirms the above contracts and fail-closed validation paths; it does not establish that every catalogue equipment/terminal pair has a dedicated regression or interactive SLD acceptance. In particular, CT/PT/CVT secondary wiring to measurement/protection circuits, earth/neutral attachment cases, every source/load/shunt terminal pairing, Line/Cable branch replacement, and combinations involving Junctions require explicit matrix-level regression/acceptance evidence.
 - Next implementation slice: build a parameterized endpoint-pair coverage matrix from the canonical Core terminal and EndpointCompatibility contracts; add positive and negative regressions for each supported family; then reconcile missing command/UI routes without broadening electrical compatibility by fallback. No tests/imports/CI/workflows/runtime/GUI/numerical checks were run.
+
+
+2026-12-17 — SLD Simple Wire measurement-secondary isolation across Bus/Junction topology
+- Added EndpointCompatibility.validate_topology_pair as the shared Core compatibility boundary for canonical topology endpoints (terminal, Bus attachment, Junction).
+- ConnectivityStore.add now applies the same endpoint-pair rule for every topology combination, including committed-wire reconnection paths that enter through ConnectivityStore directly.
+- DraftNetwork uses the same topology-pair rule during authoring preflight; CT/PT/CVT measurement-secondary terminals can no longer bypass isolation by connecting to a Bus or Junction.
+- Terminal-to-terminal compatibility remains governed by validate_pair; primary terminals may still connect to shared Bus/Junction topology vertices. Junction membership remains enforced by the Network and DraftNetwork scope validators.
+- Added regressions for CT S1-to-Bus rejection, CT S1-to-Junction rejection, primary P1-to-Junction acceptance, and DraftNetwork Core Junction rejection. Tests authored only; not executed.
+- Static GitHub fetch-back only. No imports, tests, CI/workflows, startup, runtime, GUI or numerical checks run.
