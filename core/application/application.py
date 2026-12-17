@@ -4558,6 +4558,8 @@ class Application:
                     "study_type": result.study_type,
                     "status": result.status,
                     "current": bool(result.current),
+                    "evidence_eligible": bool(result.evidence_eligible),
+                    "eligibility_reasons": list(result.eligibility_reasons),
                     "source_revision": _encode_value(result.source_revision),
                     "message": result.message,
                     "draft_document_id": result.draft_document_id,
