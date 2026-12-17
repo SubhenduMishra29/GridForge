@@ -1,4 +1,3 @@
-from types import MappingProxyType
 from uuid import uuid4
 
 from core.application.read_models import StudyResultReadModel
