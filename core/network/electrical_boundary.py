@@ -83,6 +83,49 @@ class EndpointCompatibility:
             raise EndpointCompatibilityError("Terminal compatibility violation: endpoints belong to different electrical domains.")
 
     @classmethod
+    def validate_topology_pair(cls, first: Any, second: Any, network: Any | None = None) -> None:
+        """Validate electrical domains for any supported topology endpoint pair.
+
+        Bus attachments and Junctions are shared topology vertices, but they
+        must not provide a bypass around the measurement-secondary isolation
+        rule. Terminal-to-terminal pairs retain the stricter domain matching
+        enforced by validate_pair.
+        """
+        from core.network.topology_endpoint_reference import TopologyEndpointReference
+
+        if not isinstance(first, TopologyEndpointReference) or not isinstance(second, TopologyEndpointReference):
+            raise EndpointCompatibilityError(
+                "Simple Wire endpoints must be canonical topology endpoint references."
+            )
+        if first == second:
+            raise EndpointCompatibilityError("A Simple Wire cannot connect a topology endpoint to itself.")
+
+        terminal_references: list[EndpointReference] = []
+        bus_references: list[EndpointReference] = []
+        for endpoint in (first, second):
+            if endpoint.is_terminal:
+                reference = endpoint.terminal_reference
+                terminal_references.append(reference)
+                if network is not None:
+                    cls.validate_reference(reference, network)
+                if cls.domain(reference) == "secondary":
+                    raise EndpointCompatibilityError(
+                        "Measurement-secondary terminals cannot be connected by an ordinary Simple Wire."
+                    )
+            elif endpoint.is_bus:
+                reference = endpoint.bus_reference
+                bus_references.append(reference)
+                if network is not None:
+                    cls.validate_reference(reference, network)
+            elif not endpoint.is_junction:
+                raise EndpointCompatibilityError("Unsupported topology endpoint kind.")
+
+        if len(terminal_references) == 2:
+            cls.validate_pair(terminal_references[0], terminal_references[1], network)
+        elif len(terminal_references) == 1 and len(bus_references) == 1:
+            cls.validate_pair(terminal_references[0], bus_references[0], network)
+
+    @classmethod
     def validate_reference(cls, reference: EndpointReference, network: Any) -> None:
         if not isinstance(reference, EndpointReference):
             raise EndpointCompatibilityError("Endpoint must be an EndpointReference.")
