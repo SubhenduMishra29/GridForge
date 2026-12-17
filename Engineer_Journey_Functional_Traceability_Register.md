@@ -1511,3 +1511,6 @@ No tests, imports, GUI, CI or runtime checks were run.
 - SLD region-visibility changes are persisted immediately; splitter dimensions are captured on workspace transition, deactivate or close.
 - Explicit WorkspaceLayout application remains authoritative and is not overwritten by stored preferences.
 - Static source fetch-back only. Tests/imports/CI/runtime/GUI checks were not run. Reset-to-default semantics and resize-time persistence still require final integration.
+
+- Completed deterministic Reset to Default: the controller removes only the active workspace's saved preference record, the realizer clears editor user overrides before applying canonical defaults, and failed realization restores the previous saved preference record and rebinds change notifications.
+- Splitter drag notifications now persist current dimensions for all four editor workspaces. Zero-geometry splitter vectors are omitted rather than stored as unusable dimensions.
