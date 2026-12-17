@@ -20785,3 +20785,40 @@ were run, per current instruction.
 - Contingency checks cancellation between outage cases and forwards it into each case's Power Flow solve. The Application handler suppresses partial results when cancellation wins.
 - Source commits: `cc5e6cd1874357bd356354aae79ad94cfdc3a09e`, `866425befac7ab65045765707e587dbd7263fc8b`, `8fc56f4b9caa0bd9e7e2db43148a0c2fa78532dc`, `38992f3731724f0e6b13c3db4082c66bf753f521`.
 - Static source fetch-back only; no tests, imports, numerical runs, CI/workflows, startup, runtime or GUI checks. Cancellation latency and lifecycle acceptance remain pending.
+
+
+======================================================================
+GridForge V2 — Engineering Report Generation source audit (STD-014)
+Date: 2026-12-17
+Base: SubhenduMishra29/GridForge PR #1696 head fb994c7e2883cead71d7ce66924aacdb273a0ec9
+Target: #1696 Studies and Results / Reports workbench
+
+- Audited ReportsWorkspaceView and the canonical Study editor host.
+- Confirmed live/archive result inspection, detailed result presentation,
+  transient runs, comparison, explicit selected-execution identity routing,
+  individual JSON/CSV result export and two-execution comparison JSON export.
+- Confirmed Application-hosted export resolution and provenance fields:
+  project/Study Case identity, activation generation, source revision,
+  execution status/message, draft snapshot identity and archive integrity
+  where supplied. Archive CSV performs a fresh project-scoped read and
+  confirms the exact record UUID.
+- Confirmed the current output contract is JSON/CSV for individual results
+  and JSON for comparisons. No composed report template/service, PDF/print
+  generation, multi-study report composition, report-level reproducibility
+  manifest, or review/approval/revision lifecycle was evidenced in the
+  inspected source paths.
+- Existing result widgets and plot presentation are not a report-generation
+  engine. CSV serialization is not a typed engineering report schedule.
+- Disposition: PARTIALLY IMPLEMENTED — EXPORT FOUNDATION ONLY; STATICALLY
+  REVIEWED; INTERACTIVE/ENGINEERING ACCEPTANCE PENDING.
+- Required next work: immutable report request/snapshot, versioned templates
+  and typed sections, assumptions/standards/methodology, complete typed
+  tables/figures, evidence eligibility, provenance/reproducibility manifest,
+  deterministic PDF/print output, document-control lifecycle and acceptance.
+- Changed files:
+  WORKBENCH_FACILITY_REGISTER.md
+  Modification_Register.txt
+- Verification boundary: static GitHub fetch-back/source review only. No
+  tests, imports, numerical runs, CI/workflows, startup, runtime, GUI or
+  engineering/document-rendering acceptance were executed.
+======================================================================
