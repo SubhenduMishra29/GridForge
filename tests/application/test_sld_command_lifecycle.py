@@ -1272,3 +1272,49 @@ def test_topology_pair_boundary_rejects_every_measurement_secondary_family(
 
     with pytest.raises(EndpointCompatibilityError, match="Measurement-secondary"):
         EndpointCompatibility.validate_topology_pair(secondary, junction)
+
+
+def test_draft_commit_diagnostics_reject_measurement_secondary_to_core_junction():
+    """Restored snapshots must not bypass the secondary-domain rule at commit."""
+    from core.application.draft.network import (
+        DraftConnection,
+        DraftEndpointReference,
+        DraftNetwork,
+    )
+    from core.model import CurrentTransformer
+    from core.model.endpoint_reference import EquipmentType
+
+    network = Network()
+    ct = CurrentTransformer("CT-RESTORED-SECONDARY-BOUNDARY")
+    network.add_current_transformer(ct)
+    network.add_junction(Junction("JUNCTION-RESTORED-SECONDARY-BOUNDARY"))
+
+    draft = DraftNetwork("project-restored-secondary-boundary", 1)
+    secondary = DraftEndpointReference.terminal(
+        draft_id=ct.id,
+        equipment_type=EquipmentType("ct").value,
+        terminal_role="S1",
+        scope="core",
+    )
+    junction = DraftEndpointReference(
+        "junction",
+        "JUNCTION-RESTORED-SECONDARY-BOUNDARY",
+        scope="core",
+    )
+    connection = DraftConnection(
+        "restored-secondary-to-junction",
+        secondary,
+        junction,
+    )
+
+    # Simulate a deserialized/restored graph: bypass incremental authoring
+    # validation and require the commit-boundary diagnostic pass to reject it.
+    draft._connections[connection.connection_id] = connection
+    diagnostics = draft.validation_diagnostics(network)
+
+    assert any(
+        item.code == "connection.endpoint_incompatible"
+        and item.connection_id == connection.connection_id
+        and "Measurement-secondary" in item.message
+        for item in diagnostics
+    )
