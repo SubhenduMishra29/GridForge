@@ -21592,3 +21592,23 @@ SLD-31 — 2026-12-17
 ### DRAFT-CORE-09 / SLD-BRANCH-ROLLBACK-01 — second-lead projection failure compensation (2026-12-17)
 - Added parameterized Line/Cable Application commit regressions that inject a failure after the second SLD lead has been structurally inserted. The regression asserts reverse compensation removes both lead presentations and the branch symbol, removes Core branch/equipment/simple-wire mutations, restores the captured DraftNetwork snapshot, records no history entry, and leaves the command boundary CLEAN.
 - This exercises a failure after mutation, not merely preflight rejection. Source-only; tests, imports, CI, runtime and GUI checks were not executed.
+
+
+======================================================================
+PROTECTION-COORDINATION-03 — TIMING-ENVELOPE CURRENT-BASIS CONTRACT — 2026-12-17
+======================================================================
+
+- Corrected the Core coordination contract that incorrectly described all
+  integrated Protection Study currents as CT-secondary amperes. The actual
+  Application path resolves ANSI 51 currents in CT-secondary amperes and ANSI
+  51N currents in primary amperes after explicit NEUTRAL_CT/CBCT conversion.
+- Clarified that manufacturer/test timing-envelope current must use the same
+  function-specific pickup basis and exact resolved scenario current. The
+  Application preserves the supplied evidence current; Core exact-current
+  comparison remains fail-closed and performs no implicit CT scaling or
+  interpolation.
+- No CTI formula, breaker-clearing-time evidence, relay settings, trip dispatch,
+  or breaker state was changed. This is a contract/documentation correction
+  based on source-path inspection; no tests, imports, CI, runtime, or GUI checks
+  were executed.
+- PR #1696 remains Draft; engineering acceptance and merge are not implied.
