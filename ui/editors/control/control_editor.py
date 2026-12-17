@@ -84,12 +84,14 @@ class ControlEditor(QWidget):
 
     def workspace_region_visibility(self) -> dict[str, bool]:
         """Capture effective visibility for canonical workspace regions."""
+        editor = getattr(self._editor_context, "editor", None)
+        allowed = {region.region_id for region in getattr(editor, "regions", ())}
         return {
             region_id: bool(self.region_visibility(region_id))
             if callable(getattr(self, "region_visibility", None))
             else not frame.isHidden()
             for region_id, frame in self._region_widgets.items()
-            if frame is not None and region_id in {"header", "tool_shelf", "tool_settings", "explorer", "canvas", "sidebar", "overlay", "diagnostics", "status", "timeline"}
+            if frame is not None and region_id in allowed
         }
 
     def workspace_splitter_sizes(self) -> dict[str, tuple[int, ...]]:
