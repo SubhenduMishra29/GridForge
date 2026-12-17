@@ -781,6 +781,8 @@ class StudyResultComparisonReadModel:
     transient_compatibility_diagnostics: tuple[str, ...] = ()
     transient_event_matches: tuple[TransientSemanticEventMatchReadModel, ...] = ()
     transient_discontinuity_deltas: tuple[TransientDiscontinuityDeltaReadModel, ...] = ()
+    comparison_scope: str = "UNKNOWN"
+    provenance_diagnostics: tuple[str, ...] = ()
 
 
 def _study_result_numeric_observations(value: Any) -> dict[str, tuple[complex | float, str, tuple[Any, ...]]]:
@@ -2003,6 +2005,26 @@ class StudyReadService:
 
         left = resolve(left_record_id)
         right = resolve(right_record_id)
+        provenance_diagnostics: list[str] = []
+        same_source_revision = left.source_revision == right.source_revision
+        same_activation_generation = left.activation_generation == right.activation_generation
+        if not same_source_revision:
+            provenance_diagnostics.append("SOURCE_REVISION_MISMATCH")
+        if not same_activation_generation:
+            provenance_diagnostics.append("ACTIVATION_GENERATION_MISMATCH")
+        comparison_scope = (
+            "SAME_REVISION_AND_GENERATION"
+            if same_source_revision and same_activation_generation
+            else "CROSS_REVISION_AND_GENERATION"
+            if not same_source_revision and not same_activation_generation
+            else "CROSS_REVISION"
+            if not same_source_revision
+            else "CROSS_GENERATION"
+        )
+        # Archive rows remain inspectable/exportable, and comparisons across
+        # revisions/generations remain possible when engineering bases match.
+        # The scope is always surfaced so historical deltas cannot be mistaken
+        # for same-revision results.
         # Archive rows remain inspectable/exportable when integrity is not
         # confirmed, but numerical comparison must fail closed: otherwise a
         # damaged, ambiguous, or unverified historical payload could produce
@@ -2300,12 +2322,21 @@ class StudyReadService:
                 right=right,
                 compatible=compatible_transient,
                 compatibility_message=(
-                    "Transient trajectories are compatible on the exact recorded time grid."
-                    if compatible_transient else
-                    "Transient trajectory comparison rejected: " + "; ".join(diagnostics)
+                    (
+                        "Transient trajectories are compatible on the exact recorded time grid."
+                        if compatible_transient else
+                        "Transient trajectory comparison rejected: " + "; ".join(diagnostics)
+                    )
+                    + (
+                        " Provenance scope: " + comparison_scope + "."
+                        if provenance_diagnostics else
+                        " Provenance scope: " + comparison_scope + "."
+                    )
                 ),
-                same_source_revision=left.source_revision == right.source_revision,
-                same_activation_generation=left.activation_generation == right.activation_generation,
+                same_source_revision=same_source_revision,
+                same_activation_generation=same_activation_generation,
+                comparison_scope=comparison_scope,
+                provenance_diagnostics=tuple(provenance_diagnostics),
                 numeric_deltas=(),
                 numeric_comparison_status="TRANSIENT_COMPARABLE" if compatible_transient else "TRANSIENT_INCOMPATIBLE",
                 transient_signal_deltas=tuple(deltas),
@@ -2348,7 +2379,10 @@ class StudyReadService:
                 + "; ".join(eligibility_diagnostics)
             )
         else:
-            message = "Same project, study type and eligible completed evidence; compare values with source-revision and activation provenance shown."
+            message = (
+                "Same project, study type and eligible completed evidence; compare values with engineering bases shown. "
+                f"Provenance scope: {comparison_scope}."
+            )
         numeric_deltas: list[StudyResultNumericDeltaReadModel] = []
         if compatible:
             left_values = _study_result_numeric_observations(left.value)
@@ -2374,9 +2408,11 @@ class StudyReadService:
             right=right,
             compatible=compatible,
             compatibility_message=message,
-            same_source_revision=left.source_revision == right.source_revision,
-            same_activation_generation=left.activation_generation == right.activation_generation,
+            same_source_revision=same_source_revision,
+            same_activation_generation=same_activation_generation,
             numeric_deltas=tuple(numeric_deltas),
+            comparison_scope=comparison_scope,
+            provenance_diagnostics=tuple(provenance_diagnostics),
             numeric_comparison_status="COMPARABLE" if numeric_deltas else "NO_BASE_COMPATIBLE_VALUES",
         )
 
