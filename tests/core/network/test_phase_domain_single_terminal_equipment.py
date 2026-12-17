@@ -474,7 +474,8 @@ def _transformer_phase_domain_fixture(*, hv_attachment="attachment-0", lv_attach
         attachments.append(EquipmentBusAttachment(
             "TX-PHASE-1", "transformer", "LV-N", "BUS-1", "attachment-3"
         ))
-    network = SimpleNamespace(transformers=(transformer,))
+    network = FakeNetwork()
+    network.transformers = (transformer,)
     snapshot = _snapshot(*attachments)
     return network, snapshot
 
@@ -513,7 +514,7 @@ def test_transformer_valid_multiphase_windings_keep_distinct_attachment_slots(mo
     }
     bus_nodes = tuple(node for node in graph.nodes if node.kind is PhaseDomainNodeKind.BUS_CONDUCTOR)
     assert {
-        node.topology_reference.endpoint.attachment_id
+        node.topology_reference.bus_reference.attachment_id
         for node in bus_nodes
         if node.topology_reference is not None and node.topology_reference.is_bus
     } == {"attachment-0", "attachment-1"}
