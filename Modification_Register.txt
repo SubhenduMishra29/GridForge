@@ -21580,3 +21580,17 @@ SLD-31 — 2026-12-17
 ### DRAFT-CORE-07 / SLD-BRANCH-CANONICAL-02 — Draft commit identity alignment (2026-12-17)
 - DraftNetwork commit metadata now reports `sld-branch-{core_id}` for Line/Cable equipment and retains `sld-core-{core_id}` for other equipment families. This aligns the returned selection/presentation binding with the canonical branch symbol identity used by direct creation, branch replacement and branch deletion.
 - Updated the Line/Cable draft branch replacement regression to assert both the persisted node ID and returned `created_elements[].sld_node_id`. Source tests authored only; no tests/imports/CI/runtime/GUI checks executed.
+
+
+======================================================================
+PROTECTION-COORDINATION-02 — 2026-12-17
+======================================================================
+
+- Corrected transient ANSI 51N coordination trace construction: configured
+  trace samples are already expressed in the relay function's pickup basis,
+  so the Application adapter validates the bound residual source and CT ratio
+  but no longer multiplies trace currents by the CT ratio a second time.
+- Added focused regression coverage for 51N no-double-scaling, retained CT
+  ratio validation, and unchanged ANSI 51 trace values.
+- Source changes and test cases authored; no test runner, imports, CI, runtime,
+  or GUI checks executed.
