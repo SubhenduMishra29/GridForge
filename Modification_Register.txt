@@ -20799,3 +20799,10 @@ were run, per current instruction.
 - Existing record checksum, duplicate-identity, generation-provenance and read-only verification behavior is retained.
 - Commit: `b36558559a066662be4a38838bfda63432644786`.
 - Static source fetch-back only. No tests, imports, CI/workflows, startup, runtime or GUI checks were run, per owner instruction. Filesystem adversarial and platform-specific acceptance remain pending.
+
+[2026-12-17] Study Result archive retrieval — confine listings and exact-record lookup to real archive paths
+- Hardened `StudyResultArchive.load_all` and `load_record` in `core/persistence/study_result_archive.py` against symbolic-link traversal at the hashed project directory, explicitly selected activation-generation directory, discovered generation directories, and individual record files.
+- Project-scope symlinks and non-directory project paths now fail explicitly. Explicit generation-scope symlinks fail explicitly. Unscoped generation enumeration uses non-following directory-entry checks; symlinked record files are rejected and follow the existing strict/tolerant listing policy.
+- Exact-record lookup continues to reject ambiguous identities and now refuses project/generation symlink scopes; record enumeration continues to exclude symlink files.
+- Commit: `7da6b0cf8151fc859355b6fc78a9bbc1c0050f7d`.
+- Static source fetch-back only. No tests, imports, CI/workflows, startup, runtime or GUI checks were run, per owner instruction. Filesystem adversarial and platform-specific acceptance remain pending.
