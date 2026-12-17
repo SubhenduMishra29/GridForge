@@ -4656,8 +4656,6 @@ class Application:
             raise TypeError("Archived Study Result record identities must be UUID values.")
         return self._study_read_service.export_transformer_earth_return_comparison(
             left_record_id, right_record_id, project_id=context.project_id,
-            activation_generation=self.project_lifecycle.activation_generation,
-            current_revision=self.revision,
         )
 
     def export_archived_study_comparison(self, left_record_id: UUID, right_record_id: UUID) -> str:
