@@ -21282,3 +21282,31 @@ STARTUP-02 / DRAFT-CORE-03 — 2026-12-17
 - Source and test fixture changes only; no local tests/imports/startup/CI/GUI
   or numerical checks run. Await GitHub workflow results before acceptance.
 - PR #1696 remains Draft.
+
+======================================================================
+SLD-22 / C-06 — MADHURI CONTRIBUTION RECONCILIATION — 2026-12-17
+======================================================================
+
+- Reconciled Madhuri PR #1829 committed-Bus reconnect contribution into
+  ui-rebuild/engineering-workbench-foundation:
+  ui/tools/select_tool.py and tests/ui/test_select_tool_reconnect.py.
+  Explicit committed Bus-body hits now resolve only through the exact
+  Bus attachment snap API, validate returned Bus identity and attachment
+  identity, and fail closed for missing/ambiguous/mismatched results.
+  Global nearest-object fallback is not used for a committed Bus-body hit.
+- Reconciled Madhuri PR #1830 Bus attachment Inspector continuity into the
+  same branch:
+  ui/projection/selection_projection_coordinator.py,
+  tests/ui/test_selection_projection.py and audit/SLD_CLOSEOUT_REGISTER.md.
+  Draft and committed Bus attachment selection now projects exact wire
+  incidence; committed projection validates canonical Bus/attachment identity,
+  peer endpoint and duplicate/missing connection identity; selection identity
+  is mapped through commit/undo/redo.
+- The contribution source/test files were transplanted only after verifying
+  the #1696 branch versions exactly matched each PR's recorded base blobs.
+  Both source changes therefore apply without overwriting intervening work.
+- Test files are authored, not executed. Runtime reconnect, selection,
+  Inspector, undo/redo and save/reopen acceptance remain pending.
+- PR #1829 and #1830 source contributions are integrated into #1696 branch;
+  their original PRs are to be closed as superseded after integration note.
+- No merge to main or PR #1696 acceptance is implied.
