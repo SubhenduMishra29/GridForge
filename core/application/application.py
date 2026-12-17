@@ -64,7 +64,7 @@ from .events import (
     NetworkChanged, ProjectClosed, ProjectLoaded, ProjectSaved, ProjectTransitionFailed,
     SLDPresentationChanged, TopologyChanged, ProtectionChanged,
     MeasurementChannelChanged, InstrumentationWiringChanged,
-    ValidationChanged, DraftChanged, StudyCaseCreated,
+    ValidationChanged, DraftChanged, StudyCaseCreated, StudyCaseUpdated,
     SimpleWireConnectionCreated, SimpleWireConnectionRemoved,
     JunctionCreated, JunctionRemoved,
 )
@@ -1083,6 +1083,84 @@ class Application:
             }))
             return case
     
+    def update_study_case(
+        self,
+        study_id: UUID,
+        *,
+        study_type: str,
+        configuration: Mapping[str, Any],
+        display_name: str = "",
+    ) -> StudyCaseDefinition:
+        """Replace an existing Study Case definition within its active project scope.
+
+        Editing is an explicit re-authoring operation: the Study Case identity is
+        preserved, while its source revision is advanced to the current project
+        revision so the edited definition is evaluated against the state it was
+        authored for. Historical executions remain immutable and independently
+        addressable through the Study result/archive services.
+        """
+        if not isinstance(study_id, UUID):
+            try:
+                study_id = UUID(str(study_id))
+            except (TypeError, ValueError) as exc:
+                raise ValueError("study_id must be a valid UUID.") from exc
+        with self._execution_lock:
+            lifecycle = self.project_lifecycle
+            context = lifecycle.context
+            if context is None or not lifecycle.has_project or lifecycle.state != "ACTIVE":
+                raise RuntimeError("Cannot update a Study Case without a valid active project.")
+            existing = self._study_cases.get(study_id)
+            if existing is None:
+                raise KeyError(f"Study Case {study_id} is not registered.")
+            if str(study_type).strip() != existing.study_type:
+                raise ValueError("A Study Case cannot change study type while retaining its identity.")
+            if (
+                existing.project_id != context.project_id
+                or existing.activation_generation != lifecycle.activation_generation
+            ):
+                raise ValueError("Study Case project scope does not match the active project generation.")
+            if study_type == "protection":
+                typed_configuration = configuration.get("configuration") if isinstance(configuration, Mapping) else None
+                if not isinstance(typed_configuration, ProtectionStudyConfiguration):
+                    raise TypeError("Protection Study Cases require a typed ProtectionStudyConfiguration.")
+                snapshot = typed_configuration.protection_configuration
+                if not isinstance(snapshot, Mapping) or str(snapshot.get("project_id", "")).strip() != str(context.project_id):
+                    raise RuntimeError("Protection Study configuration snapshot does not belong to the active project.")
+            request = StudyRequest(
+                study_id=existing.study_id,
+                project_id=context.project_id,
+                activation_generation=lifecycle.activation_generation,
+                source_revision=self.revision,
+                study_type=study_type,
+                configuration=configuration,
+            )
+            if request.study_type not in self._study_service.registered_study_types:
+                raise ValueError(
+                    f"No study handler is registered for {request.study_type!r}; "
+                    f"available study types: {', '.join(self._study_service.registered_study_types)}."
+                )
+            updated = StudyCaseDefinition(
+                study_id=existing.study_id,
+                project_id=request.project_id,
+                activation_generation=request.activation_generation,
+                source_revision=request.source_revision,
+                study_type=request.study_type,
+                configuration=request.configuration,
+                display_name=display_name,
+            )
+            self._study_cases[study_id] = updated
+            self._event_bus.publish(StudyCaseUpdated(metadata={
+                "study_id": str(updated.study_id),
+                "study_type": updated.study_type,
+                "display_name": updated.display_name,
+                "project_id": updated.project_id,
+                "activation_generation": updated.activation_generation,
+                "source_revision": updated.source_revision.to_dict()
+                if callable(getattr(updated.source_revision, "to_dict", None))
+                else str(updated.source_revision),
+            }))
+            return updated
+
     def study_case(self, study_id: UUID) -> StudyCaseDefinition:
         """Resolve one structured Study Case without exposing Core state to UI."""
         if not isinstance(study_id, UUID):
