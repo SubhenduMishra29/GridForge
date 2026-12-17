@@ -20785,3 +20785,11 @@ were run, per current instruction.
 - Contingency checks cancellation between outage cases and forwards it into each case's Power Flow solve. The Application handler suppresses partial results when cancellation wins.
 - Source commits: `cc5e6cd1874357bd356354aae79ad94cfdc3a09e`, `866425befac7ab65045765707e587dbd7263fc8b`, `8fc56f4b9caa0bd9e7e2db43148a0c2fa78532dc`, `38992f3731724f0e6b13c3db4082c66bf753f521`.
 - Static source fetch-back only; no tests, imports, numerical runs, CI/workflows, startup, runtime or GUI checks. Cancellation latency and lifecycle acceptance remain pending.
+
+[2026-12-17] Studies — STD-017 currentness, revision binding and stale-result eligibility audit
+- Audited authoritative #1696 head `fb994c7e2883cead71d7ce66924aacdb273a0ec9` using static source inspection of Application revision tracking, Study request/context/result contracts, detached project/topology snapshots, Study Case lifecycle, asynchronous execution, live/archive read models, transient comparison/playback, export and Study projection.
+- Confirmed project identity, activation generation, aggregate model/topology revision and draft document/snapshot/revision provenance are bound and checked. Draft-scoped stale results are explicitly discarded; live read models expose CURRENT/STALE; transient comparison rejects stale live operands.
+- Identified missing canonical Study Case configuration revision/fingerprint in StudyResult/archive provenance; freshness is not represented as a universal evidence-eligibility decision; non-draft async results can finish against an older detached snapshot and require consistent stale gating; live export includes a freshness flag but does not refuse stale results; solver/provider/backend/options need reproducible configuration provenance.
+- Distinguished archive integrity, execution success, active-project currentness and historical evidence eligibility. A verified archive may remain valid historical evidence without being current against the active project.
+- Updated STD-017 facility row and added Section 17 with source evidence, gaps, completion criteria and acceptance requirements.
+- Documentation/traceability only. No product code, tests, imports, CI/workflows, startup, runtime, GUI or numerical runs were changed or executed. Engineering and interactive acceptance remain pending.
