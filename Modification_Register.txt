@@ -21670,3 +21670,10 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - The path is fail-closed for missing/unresolved/ideal segments, cycles, branching, and current mismatch. Existing nodal KCL remains authoritative at each solved earth node; the local earth-node KCL includes the electrode and return segment currents.
 - Added source-only regressions for a multi-segment equal-current return, segment-current mismatch, and branched path rejection. Multiple neutral windings are reconciled independently by transformer/winding provenance.
 - Tests/imports/CI/runtime/numerical/GUI checks were not executed. Transformer numerical acceptance remains open.
+
+### SLD-34 / TRANSFORMER-MULTI-NEUTRAL-EARTH-NETWORK-ISOLATION-01 — 2026-12-17
+- Hardened typed transformer multiport validation so every declared neutral winding has its own distinct local EARTH_NODE; one winding cannot reuse another winding's local earth node.
+- Each neutral's transformer/winding-owned EARTH_RETURN network is checked for foreign-provenance segments touching its reachable network. Cross-connected return networks cannot satisfy independent winding grounding requirements.
+- Extended solver current reconciliation to reject foreign-provenance EARTH_RETURN segments attached anywhere along the winding's owned series path, in addition to existing path continuity/current equality checks.
+- Added source-only regressions for valid independent dual-neutral networks, shared local earth-node rejection, cross-connected winding-return rejection, and foreign segments attached at an intermediate or local earth node.
+- Tests/imports/CI/runtime/numerical/GUI checks were not executed. Electrical numerical acceptance remains open.
