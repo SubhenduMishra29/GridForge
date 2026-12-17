@@ -7,6 +7,9 @@ import pytest
 from core.model.endpoint_reference import EndpointReference, EquipmentType
 from core.network.phase_domain_conductor_network import (
     PhaseDomainConductorNetwork,
+    PhaseDomainConnection,
+    PhaseDomainConnectionKind,
+    PhaseDomainConductorNode,
     PhaseDomainNodeKind,
     build_phase_domain_conductor_network,
     build_phase_domain_conductor_network_from_sld,
@@ -65,6 +68,102 @@ def _attachment(device, equipment_type="generator", bus="BUS-1"):
         bus_attachment_id="attachment-0",
     )
 
+
+
+@pytest.mark.parametrize(("left_role", "right_role"), (("A", "B"), ("A", "N"), ("B", "PE")))
+def test_phase_continuity_rejects_mismatched_physical_conductor_roles(left_role, right_role):
+    left = PhaseDomainConductorNode(
+        node_id=f"left-{left_role}",
+        kind=PhaseDomainNodeKind.BRANCH_TERMINAL,
+        conductor_role=left_role,
+        conductor_id=f"left-conductor-{left_role}",
+        equipment_id="LINE-LEFT",
+        terminal_role="FROM",
+    )
+    right = PhaseDomainConductorNode(
+        node_id=f"right-{right_role}",
+        kind=PhaseDomainNodeKind.BRANCH_TERMINAL,
+        conductor_role=right_role,
+        conductor_id=f"right-conductor-{right_role}",
+        equipment_id="LINE-RIGHT",
+        terminal_role="TO",
+    )
+    with pytest.raises(ValueError, match="same physical conductor role"):
+        PhaseDomainConductorNetwork(
+            project_id="PROJECT-1",
+            activation_generation=3,
+            topology_revision=17,
+            nodes=(left, right),
+            connections=(PhaseDomainConnection(
+                connection_id="invalid-phase-continuity",
+                kind=PhaseDomainConnectionKind.CONTINUITY,
+                from_node_id=left.node_id,
+                to_node_id=right.node_id,
+                impedance_ohm=0j,
+            ),),
+        )
+
+
+def test_transformer_hv_lv_terminals_cannot_be_joined_by_galvanic_continuity():
+    def winding_terminal(node_id, terminal_role):
+        endpoint = EndpointReference.terminal(
+            equipment_type=EquipmentType.TRANSFORMER,
+            equipment_id="TX-1",
+            terminal_role=terminal_role,
+        )
+        return PhaseDomainConductorNode(
+            node_id=node_id,
+            kind=PhaseDomainNodeKind.EQUIPMENT_TERMINAL,
+            conductor_role="A",
+            conductor_id=f"TX-1-{terminal_role}-A",
+            equipment_id="TX-1",
+            terminal_role=terminal_role,
+            topology_reference=TopologyEndpointReference.from_terminal(endpoint),
+        )
+
+    hv = winding_terminal("tx-hv-a", "FROM")
+    lv = winding_terminal("tx-lv-a", "TO")
+    with pytest.raises(ValueError, match="Transformer HV/LV winding terminals"):
+        PhaseDomainConductorNetwork(
+            project_id="PROJECT-1",
+            activation_generation=3,
+            topology_revision=17,
+            nodes=(hv, lv),
+            connections=(PhaseDomainConnection(
+                connection_id="invalid-transformer-winding-short",
+                kind=PhaseDomainConnectionKind.CONTINUITY,
+                from_node_id=hv.node_id,
+                to_node_id=lv.node_id,
+                impedance_ohm=0j,
+            ),),
+        )
+
+
+def test_transformer_hv_lv_windings_remain_independent_without_explicit_coupling_edge():
+    def winding_terminal(node_id, terminal_role):
+        endpoint = EndpointReference.terminal(
+            equipment_type=EquipmentType.TRANSFORMER,
+            equipment_id="TX-2",
+            terminal_role=terminal_role,
+        )
+        return PhaseDomainConductorNode(
+            node_id=node_id,
+            kind=PhaseDomainNodeKind.EQUIPMENT_TERMINAL,
+            conductor_role="A",
+            conductor_id=f"TX-2-{terminal_role}-A",
+            equipment_id="TX-2",
+            terminal_role=terminal_role,
+            topology_reference=TopologyEndpointReference.from_terminal(endpoint),
+        )
+
+    graph = PhaseDomainConductorNetwork(
+        project_id="PROJECT-1",
+        activation_generation=3,
+        topology_revision=17,
+        nodes=(winding_terminal("tx2-hv-a", "FROM"), winding_terminal("tx2-lv-a", "TO")),
+        connections=(),
+    )
+    assert graph.connections == ()
 
 def test_builds_exact_single_terminal_phase_nodes_for_generator_motor_and_load():
     generator = _device("GENERATOR", "G-1")
