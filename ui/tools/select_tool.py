@@ -710,8 +710,10 @@ class SelectTool(ToolBase):
         try:
             endpoint = WireTool._authoring_endpoint(snap_result)
             if getattr(hit, "core_connection_id", None) is not None:
-                if not bool(getattr(endpoint, "is_terminal", False)):
-                    raise ValueError("Committed Simple Wire endpoints require a canonical electrical terminal.")
+                # This conversion also rejects DraftEndpointReference values:
+                # committed Core reconnection accepts only the canonical Core
+                # EndpointReference type, never a draft-scoped lookalike.
+                TopologyEndpointReference.from_terminal(endpoint)
             else:
                 WireTool._as_draft_endpoint(endpoint)
         except (TypeError, ValueError):
