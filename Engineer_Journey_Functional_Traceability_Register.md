@@ -1637,3 +1637,9 @@ This contribution is code hardening and integration against the latest fetched #
 - Added a Core phase-domain graph resolver requiring both the canonical TopologyEndpointReference and the stable conductor_id. This closes the identity lookup gap between equipment-scoped physical conductor inventory and terminal-specific phase-domain nodes.
 - Resolution fails closed when the conductor identity is absent at the endpoint or when the same conductor ID is presented against a different equipment endpoint. Existing role-based resolution remains available for role-oriented consumers.
 - This does not introduce automatic phase transposition, implicit neutral/PE/earth continuity, or conductor mapping for bundle-level Simple Wire persistence. Tests authored only; no tests or runtime checks run.
+
+
+### SLD-28 — SLD editor source-integrity correction (2026-12-17)
+- Fixed the malformed `_region_splitters` initialization in `ui/editors/sld/sld_editor.py`: the body/center/sidebar splitter map is now completed before signal connections are registered.
+- The latest existing startup workflow identified this file as the first source-integrity failure and skipped application startup and all later runtime checks. This correction is source-only; it does not establish startup, Qt or functional acceptance.
+- Commit: 6995056965f688afca8f85f9a15cdc396dca4410. No tests/imports/CI/workflows/runtime/GUI checks were run for this correction.
