@@ -635,6 +635,72 @@ def _short_circuit_result_lines(value: Any) -> tuple[str, ...]:
         if len(currents) > 12:
             lines.append(f"  {len(currents) - 12} additional entries omitted")
 
+    earth_return_records = _result_record_field(value, "transformer_earth_return", {}) or {}
+    lines.append(f"Transformer neutral earth-return windings: {len(earth_return_records)}")
+    if isinstance(earth_return_records, Mapping):
+        for winding_id, record in sorted(earth_return_records.items(), key=lambda item: str(item[0]))[:40]:
+            transformer_id = _result_record_field(record, "transformer_id", "unknown")
+            winding = _result_record_field(record, "winding", "unknown")
+            lines.append(
+                f"  Transformer {transformer_id} / winding {winding} "
+                f"[{winding_id}]: {_result_record_field(record, 'status', 'unknown')}"
+            )
+            lines.append(
+                "    Neutral terminal/node: "
+                f"{_result_record_field(record, 'neutral_terminal_label', 'unknown')} / "
+                f"{_result_record_field(record, 'neutral_node_id', 'unknown')}; "
+                f"local earth node: {_result_record_field(record, 'earth_node_id', 'unknown')}"
+            )
+            electrode = _result_record_field(record, "electrode", {}) or {}
+            if isinstance(electrode, Mapping):
+                lines.append(
+                    "    Ground electrode: "
+                    f"connection={_result_record_field(electrode, 'connection_id', 'unknown')}; "
+                    f"source={_result_record_field(electrode, 'source_reference', 'unknown')}; "
+                    f"Z={_result_record_field(electrode, 'impedance_ohm', 'unknown')} ohm; "
+                    f"I={_result_record_field(electrode, 'current_leaving_neutral_a', 'unknown')} A; "
+                    f"drop={_result_record_field(electrode, 'voltage_drop_v', 'unknown')} V; "
+                    f"drop residual={_result_record_field(electrode, 'voltage_drop_residual_v', 'unknown')} V"
+                )
+            earth_return = _result_record_field(record, "earth_return", {}) or {}
+            segments = _result_record_field(earth_return, "earth_return_segments", ()) or ()
+            lines.append(
+                "    Earth-return path: "
+                f"{_result_record_field(earth_return, 'status', 'unknown')}; "
+                f"series voltage drop={_result_record_field(earth_return, 'voltage_drop_v', 'unknown')} V; "
+                f"impedance drop={_result_record_field(earth_return, 'impedance_drop_v', 'unknown')} V; "
+                f"drop residual={_result_record_field(earth_return, 'voltage_drop_residual_v', 'unknown')} V"
+            )
+            for segment in tuple(segments)[:40]:
+                lines.append(
+                    "      Segment "
+                    f"{_result_record_field(segment, 'connection_id', 'unknown')}: "
+                    f"{_result_record_field(segment, 'from_node_id', '?')} -> "
+                    f"{_result_record_field(segment, 'to_node_id', '?')}; "
+                    f"source={_result_record_field(segment, 'source_reference', 'unknown')}; "
+                    f"Z={_result_record_field(segment, 'impedance_ohm', 'unknown')} ohm; "
+                    f"I={_result_record_field(segment, 'current_a', 'unknown')} A; "
+                    f"drop={_result_record_field(segment, 'voltage_drop_v', 'unknown')} V; "
+                    f"Z·I residual={_result_record_field(segment, 'voltage_drop_residual_v', 'unknown')} V"
+                )
+            if len(segments) > 40:
+                lines.append(f"      {len(segments) - 40} additional earth-return segments omitted")
+            for field_name, label in (
+                ("neutral_electrode_residual_a", "neutral/electrode current residual"),
+                ("earth_return_current_residual_a", "electrode/return current residual"),
+                ("current_reconciliation_residual_a", "winding current reconciliation residual"),
+            ):
+                lines.append(f"    {label}: {_result_record_field(record, field_name, 'unknown')} A")
+            lines.append(
+                "    Local earth-node KCL: "
+                f"{_result_record_field(record, 'earth_node_kcl', 'not separately published')}"
+            )
+            lines.append(f"    Current tolerance: {_result_record_field(record, 'tolerance_a', 'unknown')} A")
+        if len(earth_return_records) > 40:
+            lines.append(f"  {len(earth_return_records) - 40} additional transformer winding records omitted")
+    else:
+        lines.append("Transformer earth-return evidence: unavailable (result payload is not a mapping)")
+
     diagnostics = tuple(getattr(value, "diagnostics", ()) or ())
     for diagnostic in diagnostics[:20]:
         lines.append(f"Diagnostic: {diagnostic}")
