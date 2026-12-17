@@ -21022,3 +21022,9 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - Kept draft connection IDs out of the phase-domain connection selection namespace; no new selection authority or locator was added.
 - Added a focused WireTool regression for targeted duplicate rejection.
 - Static source/test/register reconciliation only. Tests, imports, CI, Qt runtime, stale-target handling and GUI focus acceptance have not been run.
+
+[2026-12-17] SLD-17 canonical terminal rejection identity regression:
+- Added parameterized tests for committed and draft terminal SnapResult identities through WireTool._report_targeted_feedback().
+- Asserted canonical Controller.show_targeted_diagnostic identities and terminal selection domain; generic status-only fallback fails the regression.
+- The regression and Engineer Journey traceability update were already present on the latest #1696 head during reconciliation; this entry completes the Modification Register record.
+- Verification: source fetch-back and static comparison only; tests/imports/CI/Qt runtime/GUI navigation not executed.
