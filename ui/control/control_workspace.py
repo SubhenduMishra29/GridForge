@@ -315,6 +315,99 @@ class ControlWorkspace(QWidget):
             self._toolbar.set_editing_enabled(False)
             self._toolbar.set_history_enabled(undo=False, redo=False)
 
+    def _reset_execution_presentation(self) -> None:
+        """Clear cycle output when the active project or Control program changes."""
+        self._execution_report.clear()
+        self._status.set_status("Control: Ready")
+
+    def _execute_cycle(self) -> None:
+        """Run one cycle through the Application-owned Control runtime."""
+        try:
+            simulation_time = float(self._cycle_time_input.text().strip())
+            if not math.isfinite(simulation_time) or simulation_time < 0.0:
+                raise ValueError("Simulation time must be finite and non-negative.")
+            result = self._application.execute_control_cycle(
+                simulation_time=simulation_time
+            )
+        except Exception as exc:
+            self._status.set_status(f"Control cycle failed: {exc}")
+            lines = [f"Cycle could not complete: {type(exc).__name__}: {exc}"]
+            diagnostics = getattr(exc, "diagnostics", None)
+            if diagnostics is None:
+                items = ()
+            elif isinstance(diagnostics, (str, bytes)):
+                items = (diagnostics,)
+            else:
+                try:
+                    items = tuple(diagnostics)
+                except TypeError:
+                    items = (diagnostics,)
+            lines.extend(f"  {item}" for item in items)
+            self._execution_report.setPlainText("\n".join(lines))
+            return
+
+        execution = result.execution
+        evaluation = result.evaluation
+        self._status.set_status(
+            f"Control cycle t={evaluation.simulation_time:g}: "
+            f"{len(execution.executed_decisions)} executed, "
+            f"{len(execution.failed_decisions)} failed, "
+            f"{len(execution.invalid_decisions)} invalid, "
+            f"{len(execution.blocked_decisions)} blocked."
+        )
+        self._execution_report.setPlainText(self._format_execution_report(result))
+
+    @staticmethod
+    def _format_execution_report(result: Any) -> str:
+        """Render immutable Control cycle outcomes without retaining project state."""
+        evaluation = result.evaluation
+        execution = result.execution
+        lines = [f"Control execution report — simulation time {evaluation.simulation_time:g}"]
+        lines.append(
+            "Physical feedback: Not evaluated. Application command execution is not "
+            "physical readback acknowledgement."
+        )
+        categories = (
+            ("Executed", getattr(execution, "executed_decisions", ())),
+            ("Failed", getattr(execution, "failed_decisions", ())),
+            ("Invalid", getattr(execution, "invalid_decisions", ())),
+            ("Blocked", getattr(execution, "blocked_decisions", ())),
+        )
+        for title, raw_decisions in categories:
+            decisions = tuple(raw_decisions or ())
+            lines.append(f"\n{title} ({len(decisions)})")
+            if not decisions:
+                lines.append("  None")
+                continue
+            for decision in decisions:
+                action = getattr(decision.action_type, "value", decision.action_type)
+                lines.append(
+                    f"  {decision.control_id}: {action} "
+                    f"{decision.target_equipment_type} {decision.target_equipment_id}"
+                )
+                lines.append(f"    Reason: {decision.reason}")
+                if decision.triggered_by:
+                    lines.append(f"    Triggered by: {decision.triggered_by}")
+                if decision.diagnostic:
+                    lines.append(f"    Diagnostic: {decision.diagnostic}")
+
+        for title, raw_diagnostics in (
+            ("Evaluation diagnostics", getattr(result, "evaluation_diagnostics", ())),
+            ("Execution diagnostics", getattr(result, "execution_diagnostics", ())),
+        ):
+            diagnostics = tuple(raw_diagnostics or ())
+            lines.append(f"\n{title} ({len(diagnostics)})")
+            lines.extend(f"  {message}" for message in diagnostics)
+            if not diagnostics:
+                lines.append("  None")
+
+        failures = tuple(getattr(result, "execution_failure_diagnostics", ()) or ())
+        lines.append(f"\nAttributed failure diagnostics ({len(failures)})")
+        lines.extend(f"  {control_id}: {message}" for control_id, message in failures)
+        if not failures:
+            lines.append("  None")
+        return "\n".join(lines)
+
     def _reconcile_selection(self, read_model: Any) -> None:
         rung_ids = {r.rung_id for r in read_model.rungs}
         if self._interaction.selected_rung_id not in rung_ids:
