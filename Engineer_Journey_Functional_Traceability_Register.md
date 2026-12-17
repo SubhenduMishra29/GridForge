@@ -1805,3 +1805,9 @@ This contribution is code hardening and integration against the latest fetched #
 - Core phase-domain construction now rejects duplicate HV/LV winding names, cross-winding reuse of a Core terminal role, duplicate conductor roles, phase/neutral terminal aliasing, and reuse of one canonical Bus attachment slot by distinct transformer winding terminals.
 - A/B/C conductors remain allowed on the same declared winding terminal; neutral grounding/earth-return edges remain conditional on an explicitly declared neutral terminal and declared impedances. HV/LV magnetic coupling remains separate from galvanic continuity.
 - Source-level implementation is committed. Regression authoring and execution, solver acceptance and GUI acceptance remain outstanding; do not mark the transformer journey accepted.
+
+
+### SLD-29 — Transformer winding attachment regressions
+- Added regression coverage for conflicting HV/LV Bus-slot identity, valid multiphase attachment preservation, missing explicit neutral attachment, and declared neutral grounding/earth-return edges.
+- Confirms intended distinction: terminal-to-Bus continuity is explicit per winding; HV/LV magnetic coupling is not replaced by galvanic continuity; neutral/earth paths exist only when explicitly declared.
+- Source-only. Tests and runtime/solver/GUI acceptance remain outstanding.
