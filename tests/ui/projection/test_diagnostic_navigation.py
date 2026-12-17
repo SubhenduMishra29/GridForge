@@ -130,3 +130,27 @@ def test_terminal_diagnostic_fails_closed_for_hidden_equipment():
     assert result is False
     assert view.centered == []
     assert view.focused == 0
+
+
+def test_terminal_diagnostic_fails_closed_when_graphics_item_is_disposed():
+    class DisposedItem(FakeItem):
+        def isVisible(self):
+            raise RuntimeError("wrapped C++ object has been deleted")
+
+    item = DisposedItem(
+        "PT-1",
+        points=({"object_id": "PT-1", "terminal_name": "H1", "position": object()},),
+    )
+    view = FakeView()
+
+    result = focus_sld_diagnostic_target(
+        ("PT-1", "H1"),
+        "terminal",
+        selection_manager=FakeSelectionManager({"PT-1": item}),
+        scene=object(),
+        view=view,
+    )
+
+    assert result is False
+    assert view.centered == []
+    assert view.focused == 0
