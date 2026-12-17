@@ -1339,3 +1339,9 @@ Status: source present — unverified. Static fetch-back only; no tests, imports
 - Reconciled from Madhuri PR #1806 into #1696.
 
 Status: source present — unverified. Static fetch-back only; no tests, imports, CI, startup, runtime, GUI or numerical acceptance performed. Per-study provider composition, canonical Study Case fingerprint/revision, exact solver build/runtime identity, replay/equivalence policy and UI disclosure remain open.
+
+
+### STD-018 correction — StudyResult manifest field
+- Declared the optional `execution_manifest: StudyExecutionManifest | None` field on StudyResult, matching its validation and archive serialization path. Appended after existing defaulted fields to preserve positional constructor compatibility.
+
+Status: source present — unverified. Static inspection only; no tests, imports, CI, startup, runtime or GUI acceptance performed.
