@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 import math
+import json
 from typing import Callable, Iterable
 from uuid import UUID
 
@@ -44,6 +45,9 @@ class StudyCasesPanelWidget(QWidget):
         self._run_error_handler: Callable[[BaseException], object] | None = None
         self._active_study_id: UUID | None = None
         self._create_handler: Callable[..., object] | None = None
+        self._read_case_handler: Callable[[UUID], object] | None = None
+        self._update_handler: Callable[..., object] | None = None
+        self._editing_study_id: UUID | None = None
         self._protection_catalog_handler: Callable[[], tuple[tuple[object, ...], tuple[object, ...]]] | None = None
         self._protection_functions: tuple[object, ...] = ()
         self._protection_bindings: tuple[object, ...] = ()
@@ -236,6 +240,12 @@ class StudyCasesPanelWidget(QWidget):
         form.addRow("Contingency thermal limit (%)", self._thermal_limit)
         self._create = QPushButton("Create Study Case", self)
         self._create.clicked.connect(self._create_study_case)
+        self._edit_selected = QPushButton("Edit Selected Case", self)
+        self._edit_selected.clicked.connect(self._begin_edit_selected_case)
+        self._edit_selected.setEnabled(False)
+        self._cancel_edit = QPushButton("Cancel Edit", self)
+        self._cancel_edit.clicked.connect(self._cancel_case_edit)
+        self._cancel_edit.setVisible(False)
 
         self._result_heading = QLabel("Study Results", self)
         self._result_list = QListWidget(self)
@@ -383,7 +393,9 @@ class StudyCasesPanelWidget(QWidget):
         )
         self._authoring_feedback.setWordWrap(True)
         authoring_layout.addWidget(self._authoring_feedback)
+        authoring_layout.addWidget(self._edit_selected)
         authoring_layout.addWidget(self._create)
+        authoring_layout.addWidget(self._cancel_edit)
         self._authoring_form = form
         self._authoring_common_fields = (self._case_name, self._study_type)
         self._authoring_fields_by_type = {
@@ -541,6 +553,8 @@ class StudyCasesPanelWidget(QWidget):
     def set_cases(self, cases: Iterable[object]) -> None:
         previous_id = self.selected_case_id()
         self._case_rows = tuple(cases)
+        selected_row = next((row for row in self._case_rows if getattr(row, "study_id", None) == previous_id), None)
+        self._update_edit_enabled(selected_row)
         previous_signal_state = self._list.blockSignals(True)
         try:
             self._list.clear()
@@ -587,8 +601,158 @@ class StudyCasesPanelWidget(QWidget):
         catalog_provider = getattr(owner, "read_protection_authoring_catalog", None)
         self._phase_domain_node_catalog_handler = getattr(owner, "read_phase_domain_conductor_nodes", None)
         self._refresh_phase_domain_node_catalog()
+        self._read_case_handler = getattr(owner, "read_study_case", None)
+        self._update_handler = getattr(owner, "update_study_case", None)
         if callable(catalog_provider):
             self.set_protection_catalog_handler(catalog_provider)
+        self._update_edit_enabled()
+
+    def _update_edit_enabled(self, selected_row: object | None = None) -> None:
+        if selected_row is None:
+            selected_id = self.selected_case_id()
+            selected_row = next((row for row in self._case_rows if getattr(row, "study_id", None) == selected_id), None)
+        self._edit_selected.setEnabled(
+            selected_row is not None
+            and str(getattr(selected_row, "status", "")).strip().lower() not in {"started", "running"}
+            and callable(self._read_case_handler)
+            and callable(self._update_handler)
+        )
+
+    def _begin_edit_selected_case(self) -> None:
+        study_id = self.selected_case_id()
+        if study_id is None or self._read_case_handler is None:
+            self._authoring_feedback.setText("Select a Study Case and ensure its Application read service is available.")
+            return
+        try:
+            self._load_case_for_edit(self._read_case_handler(study_id))
+        except Exception as exc:
+            self._authoring_feedback.setText(f"Study Case could not be opened for editing: {exc}")
+
+    def _reset_authoring_form(self) -> None:
+        self._case_name.clear()
+        self._study_type.setCurrentIndex(0)
+        self._slack_bus.setCurrentIndex(0)
+        self._pv_buses.clear()
+        self._base_mva.clear()
+        self._fault_bus.setCurrentIndex(0)
+        self._fault_type.setCurrentIndex(0)
+        self._fault_r.clear()
+        self._fault_x.clear()
+        self._end_time.setText("10.0")
+        self._dt.setText("0.01")
+        self._transient_events.setPlainText("[]")
+        self._contingency_elements.clear()
+        self._contingency_element_types.clear()
+        self._contingency_type.setCurrentIndex(0)
+        self._voltage_min.setText("0.95")
+        self._voltage_max.setText("1.05")
+        self._thermal_limit.setText("100.0")
+        self._protection_evaluation_time.setText("0.0")
+        self._protection_evaluation_step.clear()
+        self._protection_scenario_id.clear()
+        self._protection_scenario_rows.clear()
+        self._protection_scenario_list.clear()
+        self._protection_coordination_rows.clear()
+        self._protection_coordination_list.clear()
+        self._phase_domain_fault_rows.clear()
+        self._phase_domain_fault_list.clear()
+        self._phase_domain_fault_id.setText("FAULT-1")
+
+    def _cancel_case_edit(self) -> None:
+        self._editing_study_id = None
+        self._study_type.setEnabled(True)
+        self._create.setText("Create Study Case")
+        self._cancel_edit.setVisible(False)
+        self._reset_authoring_form()
+        self._authoring_feedback.setText("Edit cancelled. The saved Study Case definition was not changed.")
+
+    @staticmethod
+    def _enum_value(value: object, default: str = "") -> str:
+        return str(getattr(value, "value", value) if value is not None else default)
+
+    def _load_case_for_edit(self, case: object) -> None:
+        configuration = getattr(case, "configuration", None)
+        if not isinstance(configuration, Mapping):
+            raise TypeError("Study Case definition does not expose a configuration mapping.")
+        study_type = str(getattr(case, "study_type", "")).strip().lower()
+        typed = configuration.get("configuration")
+        if typed is None:
+            raise ValueError("Study Case typed configuration is unavailable.")
+        self._case_name.setText(str(getattr(case, "display_name", "")))
+        type_index = self._study_type.findData(study_type)
+        if type_index < 0:
+            raise ValueError(f"Unsupported Study Case type {study_type!r}.")
+        self._study_type.setCurrentIndex(type_index)
+        self._study_type.setEnabled(False)
+        if study_type == "power_flow":
+            bus_types = getattr(typed, "bus_types", {})
+            bus_items = {self._enum_value(value).upper(): str(bus_id) for bus_id, value in dict(bus_types).items()}
+            slack = next((bus_id for kind, bus_id in bus_items.items() if kind == "SLACK"), "")
+            pv = tuple(bus_id for kind, bus_id in bus_items.items() if kind == "PV")
+            if slack:
+                self._slack_bus.setCurrentText(slack)
+            self._pv_buses.setText(", ".join(pv))
+            self._base_mva.setText(str(getattr(typed, "base_mva", "")))
+        elif study_type == "short_circuit":
+            self._fault_bus.setCurrentText(str(getattr(typed, "fault_bus_id", "")))
+            fault_index = self._fault_type.findData(self._enum_value(getattr(typed, "fault_type", None), "3PH"))
+            self._fault_type.setCurrentIndex(max(0, fault_index))
+            impedance = complex(getattr(typed, "fault_impedance", 0j))
+            self._fault_r.setText(str(impedance.real))
+            self._fault_x.setText(str(impedance.imag))
+            self._base_mva.setText(str(getattr(typed, "base_mva", None) or "100.0"))
+        elif study_type == "transient_stability":
+            power_flow = getattr(typed, "power_flow_configuration", None)
+            bus_types = getattr(power_flow, "bus_types", {}) if power_flow is not None else {}
+            bus_items = {self._enum_value(value).upper(): str(bus_id) for bus_id, value in dict(bus_types).items()}
+            slack = next((bus_id for kind, bus_id in bus_items.items() if kind == "SLACK"), "")
+            pv = tuple(bus_id for kind, bus_id in bus_items.items() if kind == "PV")
+            if slack:
+                self._slack_bus.setCurrentText(slack)
+            self._pv_buses.setText(", ".join(pv))
+            self._base_mva.setText(str(getattr(power_flow, "base_mva", 100.0)))
+            self._end_time.setText(str(getattr(typed, "end_time", 10.0)))
+            self._dt.setText(str(getattr(typed, "dt", 0.01)))
+            events = getattr(typed, "metadata", {}).get("events", ())
+            self._transient_events.setPlainText(json.dumps(list(events), indent=2, default=lambda value: dict(value) if isinstance(value, Mapping) else str(value)))
+        elif study_type == "contingency":
+            self._base_mva.setText(str(getattr(typed, "base_mva", "")))
+            self._contingency_elements.setText(", ".join(str(value) for value in (configuration.get("elements") or ())))
+            self._contingency_element_types.setText(", ".join(str(value) for value in (configuration.get("element_types") or ())))
+            self._contingency_type.setCurrentIndex(max(0, self._contingency_type.findData(configuration.get("contingency_type", "N-1"))))
+            self._voltage_min.setText(str(configuration.get("voltage_min", 0.95)))
+            self._voltage_max.setText(str(configuration.get("voltage_max", 1.05)))
+            self._thermal_limit.setText(str(configuration.get("thermal_limit", 100.0)))
+        elif study_type == "protection":
+            self._protection_scenario_id.clear()
+            scenarios = tuple(getattr(typed, "fault_scenarios", ()) or ())
+            if scenarios:
+                self._base_mva.setText(str(getattr(getattr(scenarios[0], "configuration", None), "base_mva", None) or "100.0"))
+            self._protection_evaluation_time.setText(str(getattr(typed, "evaluation_time", 0.0)))
+            timestep = getattr(typed, "timestep", None)
+            self._protection_evaluation_step.setText("" if timestep is None else str(timestep))
+            self._protection_scenario_rows = []
+            self._protection_scenario_list.clear()
+            for scenario in tuple(getattr(typed, "fault_scenarios", ()) or ()):
+                fault = getattr(scenario, "configuration", None)
+                impedance = complex(getattr(fault, "fault_impedance", 0j))
+                row = (str(getattr(scenario, "scenario_id", "")), str(getattr(fault, "fault_bus_id", "")), self._enum_value(getattr(fault, "fault_type", None), "3PH"), str(impedance.real), str(impedance.imag))
+                self._protection_scenario_rows.append(row)
+                self._protection_scenario_list.addItem(f"{row[0]} | {row[1]} | {row[2]} | R={row[3]} Ω | X={row[4]} Ω")
+            self._protection_coordination_rows = []
+            self._protection_coordination_list.clear()
+            for pair in tuple(getattr(typed, "coordination_pairs", ()) or ()):
+                row = (str(getattr(pair, "downstream_element_id", "")), str(getattr(pair, "downstream_binding_id", "")), str(getattr(pair, "upstream_element_id", "")), str(getattr(pair, "upstream_binding_id", "")), str(getattr(pair, "downstream_breaker_clearing_time_s", "")), str(getattr(pair, "required_cti_s", "")), "" if getattr(pair, "downstream_breaker_clearing_time_max_s", None) is None else str(getattr(pair, "downstream_breaker_clearing_time_max_s")))
+                self._protection_coordination_rows.append(row)
+                self._protection_coordination_list.addItem(f"{row[0]} [{row[1]}] → {row[2]} [{row[3]}] | clearing={row[4]} s | CTI={row[5]} s")
+        self._editing_study_id = getattr(case, "study_id", None)
+        if not isinstance(self._editing_study_id, UUID):
+            raise TypeError("Study Case definition has no canonical UUID identity.")
+        self._create.setText("Save Changes")
+        self._cancel_edit.setVisible(True)
+        self._authoring_feedback.setText("Editing an existing Study Case. Save Changes to revalidate and replace its definition.")
+        self._update_authoring_fields()
+        self._refresh_protection_catalog()
 
     def set_protection_catalog_handler(
         self,
@@ -1843,6 +2007,7 @@ class StudyCasesPanelWidget(QWidget):
         if self._list.currentRow() >= 0:
             self._case_selection_explicitly_cleared = False
         self._update_draft_run_enabled()
+        self._update_edit_enabled()
         if self._selection_changed_handler is not None:
             self._selection_changed_handler(self.selected_case())
         if self._result_selection_handler is not None:
@@ -1890,7 +2055,10 @@ class StudyCasesPanelWidget(QWidget):
             return
         self._authoring_feedback.setText("")
         try:
-            created = self._create_handler(
+            handler = self._update_handler if self._editing_study_id is not None else self._create_handler
+            if handler is None:
+                raise RuntimeError("Study Case authoring service is unavailable.")
+            arguments = (
                 str(self._study_type.currentData()),
                 self._case_name.text(),
                 self._slack_bus.currentText(),
@@ -1914,7 +2082,12 @@ class StudyCasesPanelWidget(QWidget):
                 self._protection_scenario_id.text(),
                 tuple(self._protection_scenario_rows),
                 tuple(self._protection_coordination_rows),
-                tuple(self._phase_domain_fault_rows),
+            )
+            phase_domain_kwargs = {"phase_domain_fault_rows": tuple(self._phase_domain_fault_rows)}
+            created = (
+                handler(self._editing_study_id, *arguments, **phase_domain_kwargs)
+                if self._editing_study_id is not None
+                else handler(*arguments, **phase_domain_kwargs)
             )
         except Exception as exc:
             self._authoring_feedback.setText(
@@ -1926,17 +2099,15 @@ class StudyCasesPanelWidget(QWidget):
                 "Study Case creation was not accepted. Your entries have been retained; review the validation message in application diagnostics."
             )
             return
-        self._authoring_feedback.setText("Study Case created successfully.")
-        self._case_name.clear()
-        self._pv_buses.clear()
-        self._protection_scenario_id.clear()
-        self._protection_scenario_rows.clear()
-        self._protection_scenario_list.clear()
-        self._protection_coordination_rows.clear()
-        self._protection_coordination_list.clear()
-        self._phase_domain_fault_rows.clear()
-        self._phase_domain_fault_list.clear()
-        self._phase_domain_fault_id.setText("FAULT-1")
+        self._authoring_feedback.setText(
+            "Study Case updated successfully." if self._editing_study_id is not None
+            else "Study Case created successfully."
+        )
+        self._editing_study_id = None
+        self._study_type.setEnabled(True)
+        self._create.setText("Create Study Case")
+        self._cancel_edit.setVisible(False)
+        self._reset_authoring_form()
 
     def _start_run(
         self,
