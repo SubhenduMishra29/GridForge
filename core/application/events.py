@@ -351,6 +351,11 @@ class StudyCaseCreated(_OperationEvent):
     _EVENT_TYPE = "study.case_created"
 
 
+class StudyCaseUpdated(_OperationEvent):
+    """An existing Application-owned Study Case definition was revised."""
+    _EVENT_TYPE = "study.case_updated"
+
+
 class StudyQueued(_OperationEvent):
     _EVENT_TYPE = "study.queued"
 
