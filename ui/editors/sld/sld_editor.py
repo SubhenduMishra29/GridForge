@@ -444,15 +444,19 @@ class SLDEditor(QWidget):
                 raise ValueError(f"Splitter {splitter_id!r} contains invalid dimensions.")
             if sum(sizes) <= 0:
                 raise ValueError(f"Splitter {splitter_id!r} dimensions have no positive extent.")
+            # Preferences are persisted across application versions and window
+            # geometries. A formerly valid pane size may be smaller than the
+            # current editor's minimum after a layout change or on a smaller
+            # display. Preserve explicitly collapsed children, but clamp every
+            # positive extent to the current hard minimum instead of rejecting
+            # the entire workspace activation.
             horizontal = splitter.orientation() == Qt.Orientation.Horizontal
+            normalized_sizes = []
             for index, value in enumerate(sizes):
                 child = splitter.widget(index)
                 minimum = child.minimumWidth() if horizontal else child.minimumHeight()
-                if value > 0 and value < minimum:
-                    raise ValueError(
-                        f"Splitter {splitter_id!r} child {index} is below its minimum extent."
-                    )
-            splitter.setSizes(sizes)
+                normalized_sizes.append(0 if value == 0 else max(value, minimum))
+            splitter.setSizes(normalized_sizes)
     def region_widget(self, region_id: str) -> QWidget | None:
         return self._region_widgets.get(region_id)
 
