@@ -1,3 +1,6 @@
+### SLD-BRANCH-CREATE-01 — Direct Line/Cable creation projection (2026-12-17)
+- Corrected direct `CreateLineCommand` / `CreateCableCommand` presentation coordination to match the canonical branch model used by draft commit and branch replacement: one Core-bound branch symbol and two FROM/TO lead connections, rather than one LINE/CABLE connection edge between external endpoints. Explicit branch terminal roles and Core identity are persisted on both leads. Unconnected/partially connected equipment remains placeable only when explicit coordinates are supplied; no electrical endpoint is inferred. Regression source covers both branch families and Application undo/redo; no tests run.
+
 ### PROTECTION-CSV-EVIDENCE-01 — Protection scenario CSV evidence (2026-12-17)
 - Consolidated #1834/#1835 into one export implementation. Scenario outcomes remain visible when measurement evidence is empty; populated samples, relay decisions, diagnostics and provenance are emitted as distinct CSV record types. Compatible with tagged live/archive dataclass payloads. Source regressions added; no tests run.
 
