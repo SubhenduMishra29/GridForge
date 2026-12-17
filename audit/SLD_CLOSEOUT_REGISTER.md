@@ -59,3 +59,8 @@ The implementation is sufficiently mature to stop broad feature development and 
 - Runtime engineering smoke at #1696 head d5108dd9 exposed a workspace activation failure when persisted `center` splitter geometry contained a positive child extent below the current editor minimum.
 - SLD preference restoration now clamps positive extents to current hard minimums while preserving explicit zero/collapsed panes. Invalid splitter IDs, child counts and malformed dimensions remain rejected.
 - Source correction committed; tests and live GUI acceptance remain pending.
+
+
+### DRAFT-CORE-04 — Cable read-model contract alignment (2026-12-17)
+- Aligned Cable read-model required fields with the Core Cable constructor. Nameplate ratings, thermal limit and zero-sequence fields are optional; length, positive-sequence data, conductor count and service state remain required.
+- This corrects a read-boundary mismatch affecting valid Cable branch commits and Inspector projection. Automated verification and full branch-to-Inspector acceptance remain pending.
