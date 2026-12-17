@@ -1346,3 +1346,44 @@ def test_measurement_secondary_stays_incompatible_with_single_terminal_power_equ
 
     with pytest.raises(EndpointCompatibilityError, match="Measurement-secondary"):
         EndpointCompatibility.validate_pair(secondary, power_terminal)
+
+
+def test_distinct_line_and_cable_branch_terminals_share_primary_topology_domain():
+    from core.model import EndpointReference, EquipmentType
+    from core.network.electrical_boundary import EndpointCompatibility
+
+    line_to = EndpointReference.terminal(
+        equipment_type=EquipmentType("line"),
+        equipment_id="LINE-BRANCH-TOPOLOGY-A",
+        terminal_role="TO",
+    )
+    cable_from = EndpointReference.terminal(
+        equipment_type=EquipmentType("cable"),
+        equipment_id="CABLE-BRANCH-TOPOLOGY-B",
+        terminal_role="FROM",
+    )
+
+    # Two distinct branch assets may be joined in series by a Simple Wire.
+    EndpointCompatibility.validate_pair(line_to, cable_from)
+
+
+def test_one_branch_cannot_be_short_circuited_between_its_own_terminals():
+    from core.model import EndpointReference, EquipmentType
+    from core.network.electrical_boundary import (
+        EndpointCompatibility,
+        EndpointCompatibilityError,
+    )
+
+    branch_from = EndpointReference.terminal(
+        equipment_type=EquipmentType("line"),
+        equipment_id="LINE-SAME-BRANCH-TOPOLOGY",
+        terminal_role="FROM",
+    )
+    branch_to = EndpointReference.terminal(
+        equipment_type=EquipmentType("line"),
+        equipment_id="LINE-SAME-BRANCH-TOPOLOGY",
+        terminal_role="TO",
+    )
+
+    with pytest.raises(EndpointCompatibilityError, match="same equipment"):
+        EndpointCompatibility.validate_pair(branch_from, branch_to)
