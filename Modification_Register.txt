@@ -20868,3 +20868,12 @@ Authoritative branch: ui-rebuild/engineering-workbench-foundation
 - One Control workbench source hunk from #1766 was applied; remaining overlapping hunks require later source-level reconciliation before acceptance.
 
 Verification boundary: GitHub source fetch-back and static content inspection only. Per owner instruction, no tests, imports, CI/workflows, startup, runtime or GUI checks were run. PR #1696 remains Draft pending engineering acceptance.
+
+
+[2026-12-17] Control workbench — explicit simulation-time input and truthful feedback report
+- Reconciled the remaining non-overlapping execution-surface behavior from Madhuri PR #1766 into `ui/control/control_workspace.py`.
+- Added a visible simulation-time input with a non-negative numeric validator; the workspace rejects non-finite/negative values and passes the explicit value to the Application-owned `execute_control_cycle(simulation_time=...)` boundary. The Application remains authoritative for active project, signal mapping and clock-domain validation.
+- Removed Acknowledged and Mismatched feedback result buckets from the cycle report because this execution operation does not evaluate physical readback feedback. The report continues to state that command dispatch is not physical acknowledgement.
+- Preserved the foundation's existing canonical Control toolbar, shared SelectionManager, cross-workspace history/state refresh and runtime invalidation; no stale coordinator implementation was copied over.
+- Commit: c2cc59fe7872b0fd94cecb7a86e593fa55703e5c.
+- Verification: source update and GitHub fetch-back only. No tests, imports, CI/workflows, startup, runtime or GUI checks were run. Control cycle clock advancement/scheduling and interactive acceptance remain open.
