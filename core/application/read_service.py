@@ -43,6 +43,7 @@ from .read_models import (
     RelayReadModel,
     SimpleWireReadModel,
     StudyResultReadModel,
+    study_evidence_eligibility,
     TransientEventReadModel,
     TransientAlgebraicQualityReadModel,
     TransientSignalReadModel,
@@ -949,6 +950,9 @@ class StudyReadService:
                 result.draft_snapshot_id,
                 result.draft_revision,
             )
+        evidence_eligible, eligibility_reasons = study_evidence_eligibility(
+            status=result.status, metadata=result.metadata, current=bool(current),
+        )
         return StudyResultReadModel(
             study_id=result.study_id,
             project_id=result.project_id,
@@ -960,6 +964,8 @@ class StudyReadService:
             message=result.message,
             metadata=result.metadata,
             current=current,
+            evidence_eligible=evidence_eligible,
+            eligibility_reasons=eligibility_reasons,
             draft_document_id=result.draft_document_id,
             draft_snapshot_id=result.draft_snapshot_id,
             draft_revision=result.draft_revision,
