@@ -26,6 +26,7 @@ from ui.core.qt import (
     QLineSeries,
     QValueAxis,
     QComboBox,
+    QHBoxLayout,
     QListWidget,
     QPushButton,
     QSplitter,
