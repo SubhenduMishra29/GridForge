@@ -1650,3 +1650,10 @@ This contribution is code hardening and integration against the latest fetched #
 - Updated branch, transformer, switchgear and single-terminal injection builders to use the aggregate kind for Busbar nodes. Added regression source covering phase A/B/C aggregation, exact attachment identity, and serialization/invalid endpoint rejection.
 - This corrects the exact constructor invariant responsible for four failures in the previous phase-domain workflow (head `c6616c09a282767f4f277aba80c367642c0f13`). The regression source is authored only; no test execution or new CI result is claimed.
 - Commits: `b6bea96f4256af065f1f7c60e380021615e4f293`, `a1e056327691eae98b7eb400f61bb31c1097c4c3`. Verification boundary: source fetch-back only.
+
+
+### SOLVER-01 — Solver project-scope authority fixture contract (2026-12-17)
+- Production wiring already binds the Application-owned orchestrator to the active `ProjectLifecycleService` project ID and activation generation; solver creation remains fail-closed without that binding. Measurement authorization additionally checks the exact current activation scope.
+- Updated isolated orchestration regressions to bind an explicit test project scope for normal solver lifecycle scenarios. Added a negative case proving an unbound orchestrator cannot create a solver instance. Existing topology revision and active-project checks remain unchanged.
+- No tests/imports/CI/workflows/runtime/GUI/numerical checks were run. The existing 23-failure workflow result is not represented as resolved pending an authorized future run.
+- Commits: `c59bc81ac647dd19188d25eac015d0365f796cf5`, `978ba56c322090ce4a76cb4327508521eab037b1`.
