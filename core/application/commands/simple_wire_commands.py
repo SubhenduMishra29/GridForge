@@ -159,8 +159,10 @@ class ReconnectSimpleWireConnectionCommand(ReversibleCommand):
         endpoint_a = _topology_endpoint(expected_endpoint_a)
         endpoint_b = _topology_endpoint(expected_endpoint_b)
         replacement = _topology_endpoint(replacement_endpoint)
-        if not replacement.is_terminal:
-            raise ValueError("A committed wire endpoint must be reconnected to a canonical electrical terminal.")
+        if not (replacement.is_terminal or replacement.is_bus):
+            raise ValueError(
+                "A committed wire endpoint must be reconnected to a canonical electrical terminal or Bus attachment."
+            )
         original = endpoint_a if end == "source" else endpoint_b
         candidate_a = replacement if end == "source" else endpoint_a
         candidate_b = endpoint_b if end == "source" else replacement
