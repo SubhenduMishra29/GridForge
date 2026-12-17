@@ -1875,3 +1875,9 @@ This contribution is code hardening and integration against the latest fetched #
 - Short-Circuit Study detail presentation renders winding identity, neutral/local-earth identity, grounding electrode and each owned return segment, with source references, impedances, signed currents, voltage drops, voltage/impedance-drop residuals, winding current residuals, local earth-node KCL evidence and tolerance.
 - Protection scenario CSV preserves nested short-circuit earth-return evidence as addressable winding/electrode/segment records. Source-only regressions cover live and archived access, detail lines and CSV record types; they have not been executed.
 - Runtime, numerical, GUI and export-consumer acceptance remain open. No tests/imports/CI/workflows/runtime/GUI/numerical checks executed. PR #1696 remains Draft; main is untouched.
+
+### Follow-on engineering reporting — SLD-37 archived transformer earth-return comparison (2026-12-17)
+- Archive comparison now carries winding-specific earth-return comparison records and exposes engineering deltas only when both runs have reconciled records with identical physical winding, neutral/local-earth, electrode and ordered return-segment provenance/impedance bases.
+- Comparable output includes electrode current/voltage-drop, total return voltage-drop and per-segment current/voltage-drop deltas (RIGHT - LEFT). Basis mismatch, missing winding records or unreconciled evidence suppress numerical deltas while retaining both source records, residuals and local earth-node KCL evidence.
+- Added an Application-owned versioned JSON report export for two verified archived executions and comparison projection details. Source-only regressions cover matching and mismatch cases plus report payload; tests are unexecuted.
+- No tests/imports/CI/workflows/runtime/GUI/numerical checks executed. Numerical, archive-consumer and GUI acceptance remain open. PR #1696 remains Draft; main is untouched.
