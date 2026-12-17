@@ -21632,3 +21632,23 @@ DRAFT-CORE-04 — DEPENDENCY-ORDERED DRAFT EQUIPMENT COMMIT — 2026-12-17
 - Independent commands retain deterministic draft-ID ordering. Dependency cycles fail closed with an identity-bearing DraftNetwork validation diagnostic before Core transaction mutation. All commands are prepared before mutation.
 - Strengthened the existing Line/Cable branch-replacement regression to assert that both draft Bus endpoint owners are present in the committed Core Network.
 - Source and regression committed to the #1696 foundation branch. No tests/imports/CI/runtime/GUI checks were run. PR #1696 remains Draft.
+
+
+======================================================================
+PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
+======================================================================
+
+- Selectively reconciled Madhuri PR #1842: removed the misplaced
+  activate_tool_id method from ProtectionGraphicsSurface. That projection-only
+  QGraphicsView did not own _canvas or _toolbar; the canonical dispatcher
+  remains on ProtectionWorkspace.
+- Reconciled the late Diagnostics/Status realization contribution from PR
+  #1832: current ProtectionEditor already creates both canonical regions with
+  placeholders, and source regressions were added for late widget mounting
+  and initially supplied widgets.
+- PRs #1831, #1832 and #1842 were closed as superseded after their accepted
+  source changes/regressions were selectively integrated into the current
+  #1696 foundation branch. No stale branch histories were merged.
+- Source-only verification. No tests/imports/CI/startup/runtime/GUI checks
+  were run. Protection toolbar interaction and startup composition acceptance
+  remain open.
