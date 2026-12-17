@@ -2984,6 +2984,82 @@ class SLDService:
 
         return node_id, from_connection_id, to_connection_id
 
+    def reconcile_simple_wire_endpoint_reconnection(
+        self,
+        *,
+        connection_id: str,
+        endpoint_a: Mapping[str, Any],
+        endpoint_b: Mapping[str, Any],
+        end: str,
+        transaction: Transaction,
+    ) -> str:
+        """Rebind only the selected SLD endpoint; preserve the opposite anchor and route."""
+        if end not in {"source", "target"}:
+            raise ValueError("SLD reconnect end must be 'source' or 'target'.")
+        matches = tuple(
+            item for item in self.document.model.connections
+            if str(item.properties.get("core_connection_id", "")) == str(connection_id)
+        )
+        if len(matches) > 1:
+            raise ValueError(
+                f"Multiple SLD presentation companions map to Core Simple Wire {connection_id!r}."
+            )
+        if not matches:
+            return "NO_PRESENTATION_COMPANION"
+        connection = matches[0]
+        if str(connection.properties.get("connection_kind", "")).upper() != "SIMPLE_WIRE":
+            raise ValueError(
+                f"Core connection {connection_id!r} maps to a non-Simple-Wire SLD presentation."
+            )
+        mapped = self._sld_endpoint_from_mapping(endpoint_a if end == "source" else endpoint_b)
+        snapshot = {
+            "source_node_id": connection.source_node_id,
+            "target_node_id": connection.target_node_id,
+            "source_endpoint": None if connection.source_endpoint is None else connection.source_endpoint.to_dict(),
+            "target_endpoint": None if connection.target_endpoint is None else connection.target_endpoint.to_dict(),
+        }
+        original = connection
+        expected_endpoint = dict(mapped)
+        expected_node_id = str(mapped["node_id"])
+
+        def restore() -> None:
+            current = self.document.model.get_connection_optional(connection.connection_id)
+            if current is not original:
+                raise ValueError(
+                    "Cannot undo Simple Wire SLD reconnection; presentation identity was replaced."
+                )
+            if end == "source":
+                current_endpoint = None if current.source_endpoint is None else current.source_endpoint.to_dict()
+                if current.source_node_id != expected_node_id or current_endpoint != expected_endpoint:
+                    raise ValueError("Cannot undo SLD source reconnection; the selected endpoint changed.")
+                current.source_node_id = snapshot["source_node_id"]
+                current.source_endpoint = (
+                    None if snapshot["source_endpoint"] is None
+                    else SLDEndpoint.from_dict(snapshot["source_endpoint"])
+                )
+            else:
+                current_endpoint = None if current.target_endpoint is None else current.target_endpoint.to_dict()
+                if current.target_node_id != expected_node_id or current_endpoint != expected_endpoint:
+                    raise ValueError("Cannot undo SLD target reconnection; the selected endpoint changed.")
+                current.target_node_id = snapshot["target_node_id"]
+                current.target_endpoint = (
+                    None if snapshot["target_endpoint"] is None
+                    else SLDEndpoint.from_dict(snapshot["target_endpoint"])
+                )
+            self.document.mark_modified()
+
+        transaction.record_undo(restore)
+        if end == "source":
+            connection.source_node_id = expected_node_id
+            connection.source_endpoint = SLDEndpoint.from_dict(mapped)
+        else:
+            connection.target_node_id = expected_node_id
+            connection.target_endpoint = SLDEndpoint.from_dict(mapped)
+        # The unaffected endpoint object (including terminal-point anchor),
+        # route geometry, route ownership, layer and Core binding are untouched.
+        self.document.mark_modified()
+        return "REBOUND"
+
     def reconcile_connection_delete(
         self,
         *,

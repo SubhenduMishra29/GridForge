@@ -5652,6 +5652,17 @@ class Application:
 
         command_type = command.command_type
 
+        if command_type == "connectivity.reconnect_simple_wire":
+            metadata = result.metadata
+            self._sld_service.reconcile_simple_wire_endpoint_reconnection(
+                connection_id=str(metadata["connection_id"]),
+                endpoint_a=metadata["endpoint_a"],
+                endpoint_b=metadata["endpoint_b"],
+                end=str(metadata["reconnected_end"]),
+                transaction=transaction,
+            )
+            return
+
         if command_type == "connectivity.replace_committed_simple_wire":
             metadata = result.metadata
             self._sld_service.reconcile_committed_branch_replacement(
@@ -7893,6 +7904,36 @@ class Application:
                 metadata=metadata,
                 correlation_id=command.correlation_id,
                 causation_id=command.causation_id,
+            ))
+            return
+        if command.command_type == "connectivity.reconnect_simple_wire":
+            event_metadata = {
+                **metadata,
+                "connection_id": str(result.metadata.get("connection_id") or ""),
+                "reconnected_end": str(result.metadata.get("reconnected_end") or ""),
+                "identity_preserved": result.metadata.get("identity_preserved") is True,
+                "presentation_operation": "simple_wire_endpoint_reconnection",
+                "atomic": True,
+            }
+            if not event_metadata["connection_id"] or not event_metadata["identity_preserved"]:
+                raise RuntimeError("Simple Wire reconnection event lacks canonical connection identity.")
+            self._event_bus.publish(TopologyChanged(
+                operation=operation,
+                metadata=event_metadata,
+                correlation_id=command.correlation_id,
+                causation_id=command.causation_id,
+            ))
+            self._event_bus.publish(NetworkChanged(
+                operation=operation,
+                metadata=event_metadata,
+                correlation_id=command.correlation_id,
+                causation_id=command.causation_id,
+            ))
+            self._event_bus.publish(SLDPresentationChanged(
+                operation=operation,
+                metadata=event_metadata,
+                correlation_id=command.correlation_id,
+                causation_id=command.command_id,
             ))
             return
         if command.command_type == "connectivity.replace_committed_simple_wire":

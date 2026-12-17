@@ -20878,6 +20878,25 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - Commit: c2cc59fe7872b0fd94cecb7a86e593fa55703e5c.
 - Verification: source update and GitHub fetch-back only. No tests, imports, CI/workflows, startup, runtime or GUI checks were run. Control cycle clock advancement/scheduling and interactive acceptance remain open.
 
+[2026-12-17] SLD committed Simple Wire endpoint reconnection — initial Core/Application slice:
+- Added immutable `ReconnectSimpleWireConnectionCommand` with exact endpoint snapshot fencing, source/target selection, replacement terminal identity, and a reversible inverse command.
+- Added `Network.replace_simple_wire_connection` to replace one endpoint under the existing connection ID. The old relationship is restored if candidate registration fails; Core connectivity validation remains authoritative.
+- Registered the command through the existing Simple Wire Application service and transaction rollback journal. The unaffected endpoint and Core connection identity are retained.
+- Not yet complete: SLD companion endpoint/node projection reconciliation, route/presentation ownership synchronization, event/read-model publication, interactive preview/commit/cancel, and persistence/undo-redo acceptance. Do not treat this slice as end-to-end accepted.
+- Verification: GitHub source fetch-back and static inspection only. No tests, imports, CI/workflows, startup, runtime or GUI checks were run.
+
+[2026-12-17] SLD reconnection projection completion:
+- Added Application pre-commit reconciliation for committed Simple Wire endpoint replacement. The SLD companion is resolved by `core_connection_id` (not assumed to share Core and SLD identities) and its selected endpoint is rebound to the replacement Core terminal's SLD node.
+- The opposite SLD endpoint object/terminal-point anchor, route geometry, route ownership, presentation ownership, layer, and existing companion identity remain untouched.
+- SLD projection mutation records a transaction inverse; Application publishes topology, network and SLD presentation change events for the reconnection operation.
+- Interactive canvas selection, snap/preview UI, explicit confirmation/cancel, and full save/reopen acceptance remain open.
+- Latest implementation commit: 6f9c6faca4a83c95f03aeeb75ea37b1ef9445007.
+
+[2026-12-17] Reconnection command contract hardening:
+- Replacement endpoint is now required to be a canonical electrical terminal; Bus/junction references cannot be supplied as a visual-only snap substitute.
+- Command rejects a same-endpoint replacement and preserves the exact expected endpoint pair as a stale-edit fence.
+- Latest source commit: bdce54721aee532cec34ca7a726c604e28a5cacc.
+
 
 [2026-12-17] STD-018 — Study Execution Manifest and archive provenance reconciliation (Madhuri PR #1806)
 - Reconciled the non-overlapping Application manifest, solver-resolution recorder primitive, and Study Result archive schema-v10 source changes onto the current #1696 foundation.
@@ -20955,3 +20974,11 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - Terminal manifest creation now records `recorded` only when a provider-backed solver was successfully instantiated and registered; otherwise provenance remains `not_reported`. Failure-result rewrapping preserves the execution manifest.
 - Standard built-in handlers have not been changed to request provider-backed solvers; this integration enables the scoped execution contract but does not claim those solvers are in use.
 - Static GitHub fetch-back only. Tests, imports, CI/workflows, runtime, GUI and numerical execution have not been run.
+
+
+[2026-12-17] SLD committed Simple Wire interactive reconnect completion slice:
+- Rebased the existing Core/Application/SLD transactional command changes onto the latest #1696 source and retained upstream changes in all touched files.
+- Extended SelectTool to accept exactly one of draft_connection_id or core_connection_id. Committed selection uses Application.read_network() and immutable SimpleWireReadModel endpoint mappings; no UI access to Core Network internals and no additional read API were introduced.
+- Committed preview accepts only canonical electrical terminal snaps. Commit dispatches ReconnectSimpleWireConnectionCommand with captured expected endpoints, then verifies both endpoints and stable connection identity through Application read-back before reporting success.
+- Draft reconnect remains on ReconnectDraftConnectionCommand and DraftNetwork read-back. Preview remains transient; committed SLD reconciliation remains Application pre-commit work.
+- Verification: static source fetch-back and patch-context application only. No tests, imports, CI/workflows, startup, runtime, GUI, save/reopen or undo/redo checks were run. Keep PR Draft until acceptance evidence is collected.

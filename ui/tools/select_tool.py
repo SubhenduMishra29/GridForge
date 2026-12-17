@@ -13,7 +13,9 @@ from math import cos, isfinite, radians, sin
 from core.application.commands.sld_commands import SetSLDNodePositionsCommand, SetSLDNodeTransformsCommand
 from core.application.errors import ApplicationError
 from core.application.commands.draft_commands import UpdateDraftEquipmentCommand, ReconnectDraftConnectionCommand
+from core.application.commands.simple_wire_commands import ReconnectSimpleWireConnectionCommand
 from core.application.draft.network import DraftEndpointReference
+from core.network import TopologyEndpointReference
 from core.application.commands.selection_commands import MoveSelectionBatchCommand
 from ui.equipment.symbol.symbol_base import SymbolBase
 from core.application.services.insertion_contract import INSERTION_CONTRACTS
@@ -175,10 +177,10 @@ class SelectTool(ToolBase):
             return True
 
         if self._pressed_hit.kind == CanvasHitKind.SIMPLE_WIRE_SEGMENT:
+            has_draft_identity = self._pressed_hit.draft_connection_id is not None
+            has_core_identity = self._pressed_hit.core_connection_id is not None
             self._selected_draft_wire_hit = (
-                self._pressed_hit
-                if self._pressed_hit.draft_connection_id is not None
-                else None
+                self._pressed_hit if has_draft_identity != has_core_identity else None
             )
             connection_selection_id = (
                 self._pressed_hit.core_connection_id
@@ -517,31 +519,43 @@ class SelectTool(ToolBase):
         return matches[0] if matches else None
 
     def _reconnect_context_is_current(self) -> bool:
-        """Confirm the armed wire still belongs to the active project/document generation."""
+        """Confirm the armed Core or Draft wire belongs to the captured activation/document."""
         hit = self._selected_draft_wire_hit
-        connection_id = getattr(hit, "draft_connection_id", None) if hit is not None else None
-        if not isinstance(connection_id, str) or not connection_id.strip():
+        if hit is None:
             return False
-        reader = getattr(self.application, "read_draft_network", None)
-        if not callable(reader):
+        draft_id = getattr(hit, "draft_connection_id", None)
+        core_id = getattr(hit, "core_connection_id", None)
+        has_draft = isinstance(draft_id, str) and bool(draft_id.strip())
+        has_core = isinstance(core_id, str) and bool(core_id.strip())
+        if has_draft == has_core:
             return False
         try:
-            snapshot = reader()
-            if not isinstance(snapshot, dict):
-                return False
-            connection = self._draft_connection_from_snapshot(snapshot, connection_id)
+            if has_draft:
+                reader = getattr(self.application, "read_draft_network", None)
+                if not callable(reader):
+                    return False
+                snapshot = reader()
+                if not isinstance(snapshot, dict):
+                    return False
+                connection = self._draft_connection_from_snapshot(snapshot, draft_id)
+                project_id = snapshot.get("project_id")
+                generation = snapshot.get("activation_generation")
+            else:
+                network = self.application.read_network()
+                matches = tuple(item for item in getattr(network, "simple_wires", ()) if item.connection_id == core_id)
+                connection = matches[0] if len(matches) == 1 else None
+                lifecycle = getattr(self.application, "project_lifecycle", None)
+                context = getattr(lifecycle, "context", None)
+                project_id = getattr(context, "project_id", None)
+                generation = getattr(lifecycle, "activation_generation", None)
         except (ApplicationError, RuntimeError, TypeError, ValueError):
             return False
         presentation = getattr(self.application, "presentation", None)
         document_id = getattr(presentation, "document_id", None)
-        generation = snapshot.get("activation_generation")
         return bool(
-            connection is not None
-            and snapshot.get("project_id") == self._reconnect_project_id
+            connection is not None and project_id == self._reconnect_project_id
             and generation == self._reconnect_activation_generation
-            and not isinstance(generation, bool)
-            and isinstance(generation, int)
-            and generation >= 1
+            and not isinstance(generation, bool) and isinstance(generation, int) and generation >= 1
             and document_id == self._reconnect_document_id
         )
 
@@ -694,14 +708,19 @@ class SelectTool(ToolBase):
                 self._clear_draft_wire_reconnect_preview()
             return True
         try:
-            WireTool._authoring_endpoint(snap_result)
+            endpoint = WireTool._authoring_endpoint(snap_result)
+            if getattr(hit, "core_connection_id", None) is not None:
+                if not bool(getattr(endpoint, "is_terminal", False)):
+                    raise ValueError("Committed Simple Wire endpoints require a canonical electrical terminal.")
+            else:
+                WireTool._as_draft_endpoint(endpoint)
         except (TypeError, ValueError):
             cursor = WireTool._position_tuple(snap_result.position)
             self._show_reconnect_preview(
                 (cursor, cursor),
                 cursor,
                 "invalid_target",
-                "The snapped object is not a valid DraftNetwork endpoint.",
+                "The snapped object is not a valid endpoint for this wire.",
             )
             return True
         fixed = hit.target_point if self._reconnect_end == "source" else hit.source_point
@@ -736,6 +755,8 @@ class SelectTool(ToolBase):
 
     def _commit_draft_wire_reconnect(self, event: Any) -> bool:
         hit = self._selected_draft_wire_hit
+        if hit is not None and getattr(hit, "core_connection_id", None) is not None:
+            return self._commit_committed_wire_reconnect(event)
         connection_id = getattr(hit, "draft_connection_id", None) if hit is not None else None
         if not isinstance(connection_id, str) or not connection_id:
             self.on_cancel()
@@ -885,6 +906,107 @@ class SelectTool(ToolBase):
             self._report_reconnect_status(
                 f"Draft Simple Wire {connection_id} reconnected; the opposite endpoint and route were preserved."
             )
+        self._reconnect_armed = False
+        self._reconnect_end = None
+        self._reconnect_project_id = None
+        self._reconnect_activation_generation = None
+        self._reconnect_document_id = None
+        self._selected_draft_wire_hit = None
+        return True
+
+    def _commit_committed_wire_reconnect(self, event: Any) -> bool:
+        """Commit a selected Core Simple Wire reconnect through Application only."""
+        hit = self._selected_draft_wire_hit
+        connection_id = getattr(hit, "core_connection_id", None) if hit is not None else None
+        if not isinstance(connection_id, str) or not connection_id.strip():
+            self.on_cancel()
+            return False
+        snap_result = self._reconnect_snap(event)
+        if snap_result is None:
+            self._clear_draft_wire_reconnect_preview()
+            self._report_reconnect_status("Reconnect rejected: click an exact, unambiguous electrical terminal.")
+            return False
+        command_accepted = False
+        try:
+            endpoint = WireTool._authoring_endpoint(snap_result)
+            if not bool(getattr(endpoint, "is_terminal", False)):
+                raise ValueError("A committed Simple Wire can only reconnect to a canonical electrical terminal.")
+            replacement = TopologyEndpointReference.from_terminal(endpoint)
+            network = self.application.read_network()
+            matches = tuple(item for item in getattr(network, "simple_wires", ()) if item.connection_id == connection_id)
+            if len(matches) != 1:
+                raise KeyError(f"Committed Simple Wire {connection_id!r} is missing or ambiguous.")
+            current = matches[0]
+            source = TopologyEndpointReference.from_mapping(current.endpoint_a)
+            target = TopologyEndpointReference.from_mapping(current.endpoint_b)
+            if not source.is_terminal or not target.is_terminal:
+                raise ValueError("Committed Simple Wire endpoint snapshot is not terminal-to-terminal.")
+            old_endpoint = source if self._reconnect_end == "source" else target
+            if replacement == old_endpoint:
+                raise ValueError("Choose a different terminal from the existing wire endpoint.")
+            presentation = getattr(self.application, "presentation", None)
+            document_id = getattr(presentation, "document_id", None)
+            lifecycle = getattr(self.application, "project_lifecycle", None)
+            context = getattr(lifecycle, "context", None)
+            project_id = getattr(context, "project_id", None)
+            activation_generation = getattr(lifecycle, "activation_generation", None)
+            if project_id != self._reconnect_project_id or activation_generation != self._reconnect_activation_generation or document_id != self._reconnect_document_id:
+                self._invalidate_reconnect_context()
+                return False
+            if not isinstance(project_id, str) or not project_id.strip():
+                raise RuntimeError("Active project identity is unavailable.")
+            if isinstance(activation_generation, bool) or not isinstance(activation_generation, int) or activation_generation < 1:
+                raise RuntimeError("Active project activation generation is unavailable.")
+            command = ReconnectSimpleWireConnectionCommand(
+                connection_id=connection_id, expected_endpoint_a=source,
+                expected_endpoint_b=target, replacement_endpoint=replacement,
+                end=self._reconnect_end,
+            )
+            result = self.execute_command(command)
+            if not getattr(result, "success", False):
+                raise RuntimeError(getattr(result, "message", "Application rejected committed Simple Wire reconnect."))
+            command_accepted = True
+            committed_network = self.application.read_network()
+            committed_matches = tuple(item for item in getattr(committed_network, "simple_wires", ()) if item.connection_id == connection_id)
+            if len(committed_matches) != 1:
+                raise RuntimeError("Reconnect was accepted, but committed Network read-back is missing or ambiguous. Do not retry; reconcile the project state.")
+            committed = committed_matches[0]
+            committed_source = TopologyEndpointReference.from_mapping(committed.endpoint_a)
+            committed_target = TopologyEndpointReference.from_mapping(committed.endpoint_b)
+            expected_source = replacement if self._reconnect_end == "source" else source
+            expected_target = replacement if self._reconnect_end == "target" else target
+            if committed_source != expected_source or committed_target != expected_target:
+                raise RuntimeError("Reconnect was accepted, but Network read-back differs from the requested endpoints. Do not retry; reconcile the project state.")
+        except (ApplicationError, KeyError, RuntimeError, TypeError, ValueError) as exc:
+            self._clear_draft_wire_reconnect_preview()
+            if command_accepted:
+                self._report_reconnect_status(f"Committed reconnect was accepted, but read-back confirmation failed: {exc}. Do not retry; reconcile the project state.")
+                self._reconnect_armed = False
+                self._reconnect_end = None
+                self._reconnect_project_id = None
+                self._reconnect_activation_generation = None
+                self._reconnect_document_id = None
+                self._selected_draft_wire_hit = None
+                return True
+            self._report_reconnect_status(f"Committed reconnect not committed: {exc}")
+            return False
+        get_sld_controller = getattr(self.controller, "get_sld_controller", None)
+        sld_controller = get_sld_controller() if callable(get_sld_controller) else None
+        refresh = getattr(sld_controller, "refresh_presentation", None)
+        refresh_error = None
+        if callable(refresh):
+            try:
+                if refresh() is False:
+                    refresh_error = RuntimeError("SLD presentation refresh was not accepted.")
+            except Exception as exc:
+                refresh_error = exc
+        else:
+            refresh_error = RuntimeError("SLD controller does not expose presentation refresh.")
+        self._clear_draft_wire_reconnect_preview()
+        if refresh_error is None:
+            self._report_reconnect_status(f"Committed Simple Wire {connection_id} reconnected and verified; the opposite endpoint and connection identity were preserved.")
+        else:
+            self._report_reconnect_status(f"Committed Simple Wire {connection_id} reconnected and verified in Core; SLD refresh failed: {refresh_error}. Do not repeat the reconnect; reopen or refresh the SLD projection.")
         self._reconnect_armed = False
         self._reconnect_end = None
         self._reconnect_project_id = None
@@ -1529,51 +1651,52 @@ class SelectTool(ToolBase):
         return self._arm_draft_wire_reconnect(selected_hit)
 
     def _arm_draft_wire_reconnect(self, selected_hit: CanvasHitTarget) -> bool:
-        """Single validation and activation path for keyboard and Inspector reconnect."""
+        """Arm reconnect for exactly one current Core or Draft Simple Wire identity."""
         locked = self._locked_layer_for_hit(selected_hit)
         if locked is not None:
             self._report_locked_mutation(*locked)
             return False
-        connection_id = getattr(selected_hit, "draft_connection_id", None)
-        if not isinstance(connection_id, str) or not connection_id.strip():
+        draft_id = getattr(selected_hit, "draft_connection_id", None)
+        core_id = getattr(selected_hit, "core_connection_id", None)
+        has_draft = isinstance(draft_id, str) and bool(draft_id.strip())
+        has_core = isinstance(core_id, str) and bool(core_id.strip())
+        if has_draft == has_core:
             self._selected_draft_wire_hit = None
             self._clear_draft_wire_reconnect_preview()
-            self._report_reconnect_status(
-                "Reconnect unavailable: select a current DraftNetwork Simple Wire."
-            )
+            self._report_reconnect_status("Reconnect unavailable: the selected wire has no unique canonical identity.")
             return False
-        reader = getattr(self.application, "read_draft_network", None)
-        try:
-            snapshot = reader() if callable(reader) else None
-            current = (
-                self._draft_connection_from_snapshot(snapshot, connection_id)
-                if isinstance(snapshot, dict)
-                else None
-            )
-        except (ApplicationError, RuntimeError, TypeError, ValueError):
-            snapshot = None
-            current = None
         presentation = getattr(self.application, "presentation", None)
         document_id = getattr(presentation, "document_id", None)
-        project_id = snapshot.get("project_id") if isinstance(snapshot, dict) else None
-        activation_generation = (
-            snapshot.get("activation_generation") if isinstance(snapshot, dict) else None
-        )
+        project_id = None
+        activation_generation = None
+        current = None
+        try:
+            if has_draft:
+                reader = getattr(self.application, "read_draft_network", None)
+                snapshot = reader() if callable(reader) else None
+                current = self._draft_connection_from_snapshot(snapshot, draft_id) if isinstance(snapshot, dict) else None
+                project_id = snapshot.get("project_id") if isinstance(snapshot, dict) else None
+                activation_generation = snapshot.get("activation_generation") if isinstance(snapshot, dict) else None
+            else:
+                network = self.application.read_network()
+                matches = tuple(item for item in getattr(network, "simple_wires", ()) if item.connection_id == core_id)
+                current = matches[0] if len(matches) == 1 else None
+                lifecycle = getattr(self.application, "project_lifecycle", None)
+                context = getattr(lifecycle, "context", None)
+                project_id = getattr(context, "project_id", None)
+                activation_generation = getattr(lifecycle, "activation_generation", None)
+        except (ApplicationError, KeyError, RuntimeError, TypeError, ValueError):
+            current = None
         if (
             current is None
-            or not isinstance(document_id, str)
-            or not document_id.strip()
-            or not isinstance(project_id, str)
-            or not project_id.strip()
+            or not isinstance(document_id, str) or not document_id.strip()
+            or not isinstance(project_id, str) or not project_id.strip()
             or isinstance(activation_generation, bool)
-            or not isinstance(activation_generation, int)
-            or activation_generation < 1
+            or not isinstance(activation_generation, int) or activation_generation < 1
         ):
             self._selected_draft_wire_hit = None
             self._clear_draft_wire_reconnect_preview()
-            self._report_reconnect_status(
-                "Reconnect unavailable: the selected wire or its active project/document identity is stale. Select the current wire and try again."
-            )
+            self._report_reconnect_status("Reconnect unavailable: the selected wire or its active project/document identity is stale. Select the current wire and try again.")
             return False
         self._selected_draft_wire_hit = selected_hit
         self._reconnect_project_id = project_id
@@ -1582,9 +1705,7 @@ class SelectTool(ToolBase):
         self._clear_draft_wire_reconnect_preview()
         self._reconnect_armed = True
         self._reconnect_end = None
-        self._report_reconnect_status(
-            "Reconnect mode: choose source end (S) or target end (T); Escape cancels."
-        )
+        self._report_reconnect_status("Reconnect mode: choose source end (S) or target end (T); Escape cancels.")
         return True
 
     def _is_selected(self, object_id: Any) -> bool:

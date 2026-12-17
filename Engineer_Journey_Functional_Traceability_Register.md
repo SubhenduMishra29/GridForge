@@ -1330,6 +1330,26 @@ Status: source present — unverified. Fetch-back/static contract inspection onl
 
 Status: source present — unverified. Static fetch-back only; no tests, imports, CI, startup, runtime or GUI acceptance performed. Application clock scheduling, physical feedback evaluation and interactive acceptance remain open.
 
+## Committed Simple Wire endpoint reconnection — 2026-12-17
+
+- SLD-RC-01: Added immutable Application reconnect command with explicit `source`/`target` endpoint selection and expected endpoint snapshots; stale endpoint selections fail closed.
+- SLD-RC-02: Core Network replacement preserves the committed Simple Wire ID and unaffected endpoint, validates the replacement through canonical Network connectivity rules, and restores the original relationship if replacement registration fails.
+- SLD-RC-03: Application service registers the reconnect command and records transactional rollback; command inverse captures the exact previous endpoint for undo/redo history.
+
+Status: partial source implementation only. SLD projection reconciliation, route ownership/geometry update, event publication, interactive preview/commit/cancel and persistence acceptance remain open. Static fetch-back only; no tests, imports, CI, startup, runtime or GUI checks performed.
+
+### Committed Simple Wire endpoint reconnection — projection coordination update (2026-12-17)
+
+- SLD-RC-04: Application pre-commit now reconciles the persistent SLD companion using its explicit `core_connection_id` binding; it does not assume Core and SLD IDs are identical.
+- SLD-RC-05: Only the selected source/target SLD endpoint is rebound. The unaffected endpoint object and terminal-point anchor, route geometry, route ownership, presentation owner, layer and companion identity remain unchanged.
+- SLD-RC-06: SLD projection changes participate in the same Application transaction and register an inverse; topology, network and SLD presentation events are published for committed reconnection.
+
+Status: Core/Application/SLD projection source present — unverified. Interactive canvas selection, snapping, preview, confirmation/cancellation, save/reopen acceptance and GUI behavior remain open. Static fetch-back only; no tests, imports, CI, startup, runtime or GUI checks performed.
+
+- SLD-RC-07: Reconnection command construction now rejects non-terminal replacement references; a visually nearby Bus/Junction cannot be accepted as a terminal snap target.
+
+Status remains source-present / unverified. Interactive tool workflow and persistence acceptance remain open.
+
 
 ## Study execution manifest and archive provenance — 2026-12-17
 
@@ -1383,3 +1403,12 @@ Status: source present — unverified. Static fetch-back only; no tests, imports
 - Reports workspace surfaces evidence eligibility in every live result row and supports direct filtering of eligible versus ineligible results; Current/Stale remains a separate freshness dimension.
 - Protection coordination reports and plots exclude any result rejected by the shared Application evidence-eligibility read model, and disclose the excluded count.
 - Static fetch-back only; no tests/imports/CI/runtime/GUI/numerical checks executed.
+
+
+### Committed Simple Wire interactive reconnect — 2026-12-17
+
+- SLD-RC-08: SelectTool accepts an unambiguous committed Core Simple Wire hit as well as the existing DraftNetwork wire hit. The committed path reads immutable Application NetworkReadModel.simple_wires records and captures active project activation/document identity.
+- SLD-RC-09: The existing R → S/T → exact terminal snap → transient preview → click-to-commit/Escape-cancel interaction dispatches ReconnectSimpleWireConnectionCommand for committed wires; the DraftNetwork command path remains separate.
+- SLD-RC-10: Committed reconnection reads the Network snapshot back after Application.execute and compares both canonical topology endpoint identities before reporting success. A post-commit readback failure is not reported as a rejected command and must not be retried.
+
+Status: source present — unverified. No tests, imports, CI, startup, runtime, GUI, save/reopen or undo/redo acceptance were run. PR remains Draft pending those checks and integration review.
