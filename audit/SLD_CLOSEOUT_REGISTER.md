@@ -1,3 +1,6 @@
+### PROTECTION-EXPORT-PARITY-01 — Live/archive evidence representation (2026-12-17)
+- Aligned live dataclass serialization with the archive's tagged `$dataclass`/`fields` representation to preserve Protection sample type identity and live/archive payload parity. Regression source added; no tests run.
+
 ### ARCHIVE-INTEGRITY-01 — Non-regular Study Result archive records (2026-12-17)
 - Verification no longer silently omits JSON-named symlinks or non-regular paths. It reports the invalid entry without following it, while retaining valid record identities and partial-integrity status. Regression source added; no tests run.
 # GridForge V2 — SLD Foundation Closeout Register
