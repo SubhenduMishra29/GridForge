@@ -125,3 +125,10 @@ The implementation is sufficiently mature to stop broad feature development and 
 - Classified RTD A/B/B1/B2/A1/A2 and thermocouple POSITIVE/NEGATIVE terminals as instrumentation-signal endpoints in the canonical Core endpoint-domain policy. Ordinary power Simple Wire validation now fails closed for these terminals against Bus, Junction, and other signal terminals; it continues to permit only primary power terminals and retains the distinct CT/PT/CVT measurement-secondary rejection.
 - Added parameterized topology-pair regressions for each supported RTD/thermocouple terminal role and all three bypass surfaces. This preserves the V2 boundary between electrical power topology and the dedicated Signal/Measurement circuit contract.
 - Source-only; tests, imports, CI, runtime and GUI checks were not executed.
+
+
+### SLD-27 / PHASE-CONTINUITY-TRANSFORMER-BOUNDARY-01 — phase continuity and transformer winding isolation (2026-12-17)
+- Hardened the Core phase-domain conductor graph: CONTINUITY requires identical physical conductor roles (phase, neutral, PE, shield, pilot, etc.); this pre-existing invariant now has direct regressions for A/B, A/N and B/PE mismatch.
+- Added a transformer-specific invariant: two distinct terminal identities owned by the same Transformer cannot be joined by a galvanic CONTINUITY edge, even when both nodes carry the same phase label. HV/LV coupling remains the explicit transformer multiport responsibility; no conductor edge is inferred from shared A/B/C labels.
+- Added regressions for rejected HV-to-LV continuity and for independent winding terminals without an explicit coupling edge. Existing explicit neutral grounding and earth-return connection kinds are unchanged; no earth path is inferred.
+- Source-only; tests, imports, CI, runtime and GUI checks were not executed.
