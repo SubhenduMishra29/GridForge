@@ -1188,6 +1188,24 @@ def test_core_simple_wire_rejects_measurement_secondary_to_bus_or_junction():
 
     assert network.connectivity.connections == ()
 
+    primary = TopologyEndpointReference.from_terminal(
+        EndpointReference.terminal(
+            equipment_type=EquipmentType("ct"),
+            equipment_id=ct.id,
+            terminal_role="P1",
+        )
+    )
+    network.add_simple_wire_connection(
+        SimpleWireConnection(
+            "wire-primary-to-junction",
+            primary,
+            junction,
+        )
+    )
+    assert tuple(item.connection_id for item in network.connectivity.connections) == (
+        "wire-primary-to-junction",
+    )
+
 
 def test_draft_network_rejects_measurement_secondary_to_core_junction():
     from core.application.draft.network import (
