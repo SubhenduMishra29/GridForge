@@ -20891,3 +20891,12 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 [2026-12-17] STD-018 correction — StudyResult manifest storage field
 - Source reconciliation found that StudyResult validation and archive serialization referenced `execution_manifest`, but the dataclass did not declare the field. Added the optional typed field at the end of StudyResult to preserve existing positional constructor compatibility.
 - Static source inspection only; no tests/imports/CI/runtime/GUI checks were run.
+
+
+[2026-12-17] STD-017 — typed live Study Result evidence eligibility
+- Added an Application read-model eligibility decision with stable refusal codes for non-completed execution, discarded result, stale draft snapshot and non-current live source revision.
+- StudyReadService now computes and publishes `evidence_eligible` and `eligibility_reasons` separately from the existing `current` freshness flag.
+- Live Study Result JSON/CSV export and the canonical Application export include the eligibility decision and refusal codes; export remains provenance-preserving and does not silently relabel stale results as current.
+- Archived historical eligibility and shared gates for navigation/playback/report consumers remain follow-on work; this change does not claim universal evidence gating.
+- Commits: d4121671826ed73eb7bf06f8bd135c32115444c0, 2c39d0ffa385e71c4c72de4145cab8b127ea95ed, d21cd31fa6f53465fa50da0af608643eec9e27ef, 31a939040e375d92113badefede1ec59c165a4ea.
+- Static source fetch-back only; no tests, imports, CI/workflows, startup, runtime, GUI or numerical checks were run.
