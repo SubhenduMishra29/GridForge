@@ -1,3 +1,5 @@
+import pytest
+
 # ============================================================
 # File: tests/core/protection/test_earth_overcurrent_51n_contract.py
 # GridForge V2 — ANSI 51N Earth Overcurrent Tests
@@ -85,3 +87,43 @@ def test_51n_unusable_measurement_is_invalid() -> None:
     decision = _relay(10.0, available=False).evaluate(ProtectionContext(time=1.0))
     assert decision.valid is False
     assert decision.trip_request is False
+
+from types import SimpleNamespace
+
+import pytest
+
+from core.protection.residual_current import validate_ct_secondary_reference_basis
+
+
+def test_residual_source_reference_basis_matches_its_ct_channel_and_ratio() -> None:
+    sample = SimpleNamespace(
+        reference_basis_id="CT_SECONDARY_A:CT-A:CHANNEL-A:400"
+    )
+    validate_ct_secondary_reference_basis(
+        sample,
+        instrument_id="CT-A",
+        channel_id="CHANNEL-A",
+        instrument_ratio=400.0,
+    )
+
+
+@pytest.mark.parametrize(
+    ("basis", "instrument_id", "channel_id", "ratio"),
+    [
+        ("CT_SECONDARY_A:CT-B:CHANNEL-A:400", "CT-A", "CHANNEL-A", 400.0),
+        ("CT_SECONDARY_A:CT-A:CHANNEL-B:400", "CT-A", "CHANNEL-A", 400.0),
+        ("CT_SECONDARY_A:CT-A:CHANNEL-A:200", "CT-A", "CHANNEL-A", 400.0),
+        ("CT_SECONDARY_A:CT-A:CHANNEL-A:400", "CT-A", "CHANNEL-A", 200.0),
+    ],
+)
+def test_residual_source_rejects_stale_or_cross_wired_reference_basis(
+    basis: str, instrument_id: str, channel_id: str, ratio: float
+) -> None:
+    sample = SimpleNamespace(reference_basis_id=basis)
+    with pytest.raises(ValueError, match="reference basis"):
+        validate_ct_secondary_reference_basis(
+            sample,
+            instrument_id=instrument_id,
+            channel_id=channel_id,
+            instrument_ratio=ratio,
+        )
