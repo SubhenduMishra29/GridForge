@@ -91,6 +91,44 @@ class StudyEditor(QWidget):
         self._region_splitters = {"body": body, "left": left, "center": center, "sidebar": sidebar, "bottom": bottom}
 
 
+    def workspace_region_visibility(self) -> dict[str, bool]:
+        """Capture effective visibility for canonical workspace regions."""
+        return {
+            region_id: bool(self.region_visibility(region_id))
+            if callable(getattr(self, "region_visibility", None))
+            else not frame.isHidden()
+            for region_id, frame in self._region_widgets.items()
+            if frame is not None and region_id in {"header", "tool_shelf", "tool_settings", "explorer", "canvas", "sidebar", "overlay", "diagnostics", "status", "timeline"}
+        }
+
+    def workspace_splitter_sizes(self) -> dict[str, tuple[int, ...]]:
+        """Capture actual child dimensions for each stable editor splitter."""
+        return {
+            splitter_id: tuple(int(value) for value in splitter.sizes())
+            for splitter_id, splitter in self._region_splitters.items()
+            if splitter is not None and splitter.count() >= 2
+        }
+
+    def apply_workspace_preferences(self, *, region_visibility: object = None, splitter_sizes: object = None) -> None:
+        """Restore validated UI-only visibility and splitter preferences."""
+        visibility = region_visibility if isinstance(region_visibility, dict) else {}
+        for region_id, visible in visibility.items():
+            frame = self._region_widgets.get(region_id)
+            if frame is None or region_id in {"header", "canvas", "status"}:
+                continue
+            setter = getattr(self, "set_region_visible", None)
+            if callable(setter):
+                setter(region_id, bool(visible), user=True)
+            else:
+                frame.setVisible(bool(visible))
+        sizes = splitter_sizes if isinstance(splitter_sizes, dict) else {}
+        for splitter_id, values in sizes.items():
+            splitter = self._region_splitters.get(splitter_id)
+            if splitter is None or not isinstance(values, (tuple, list)):
+                continue
+            if len(values) == splitter.count() and any(int(value) > 0 for value in values):
+                splitter.setSizes([int(value) for value in values])
+
     def region_widget(self, region_id: str) -> QWidget | None:
         return self._region_widgets.get(region_id)
 
