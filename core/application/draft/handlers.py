@@ -573,6 +573,39 @@ class CommitNetworkHandler:
         return f"{equipment_type}-{draft_id}"
 
     @staticmethod
+    def _order_prepared_equipment_commands(prepared_commands):
+        """Order Core creation by draft endpoint-owner dependencies.
+
+        Creation commands may reference another draft asset's deterministic Core
+        identity (for example, a Line/Cable endpoint referencing a draft Bus).
+        All commands are prepared before mutation, then executed only after their
+        draft-owned endpoint objects have been created. Independent commands retain
+        deterministic draft-ID ordering. Cyclic dependencies fail before mutation.
+        """
+        pending = {
+            draft_id: set(dependencies)
+            for draft_id, (_command, dependencies) in prepared_commands.items()
+        }
+        ordered = []
+        while pending:
+            pending_ids = set(pending)
+            ready = sorted(
+                draft_id
+                for draft_id, dependencies in pending.items()
+                if not (dependencies & pending_ids)
+            )
+            if not ready:
+                cycle_ids = ", ".join(sorted(pending))
+                raise ValueError(
+                    "Draft equipment creation dependencies contain a cycle among: "
+                    f"{cycle_ids}."
+                )
+            for draft_id in ready:
+                ordered.append(prepared_commands[draft_id][0])
+                pending.pop(draft_id)
+        return tuple(ordered)
+
+    @staticmethod
     def _terminal_for_equipment(item, endpoint, semantic_name):
         return (
             endpoint.is_terminal
@@ -1139,7 +1172,7 @@ class CommitNetworkHandler:
         # Prepare every Core equipment command before the first transaction
         # mutation. A preparation failure is tied to the exact draft object.
         preparer = CreationCommandPreparer()
-        prepared_commands = []
+        prepared_commands: dict[str, tuple[Any, set[str]]] = {}
         created_elements = []
         preparation_diagnostics: list[DraftValidationDiagnostic] = []
         for item in sorted(snapshot.equipment, key=lambda value: value.draft_id):
@@ -1180,7 +1213,13 @@ class CommitNetworkHandler:
                     corrective_action="Correct the equipment parameters and endpoint mappings before committing.",
                 ))
                 continue
-            prepared_commands.append(prepared)
+            dependencies = {
+                reverse_core_ids[str(endpoint.object_id)]
+                for endpoint in endpoints.values()
+                if getattr(endpoint, "object_id", None) is not None
+                and str(endpoint.object_id) in reverse_core_ids
+            }
+            prepared_commands[item.draft_id] = (prepared, dependencies)
             x, y = item.placement if item.placement is not None else (None, None)
             created_elements.append({
                 "draft_id": item.draft_id,
@@ -1199,6 +1238,19 @@ class CommitNetworkHandler:
             })
         if preparation_diagnostics:
             raise DraftNetworkValidationError(preparation_diagnostics)
+        try:
+            ordered_prepared_commands = self._order_prepared_equipment_commands(
+                prepared_commands
+            )
+        except ValueError as exc:
+            raise DraftNetworkValidationError((self._validation_diagnostic(
+                snapshot,
+                document_id,
+                "equipment.creation_dependency_cycle",
+                f"Core equipment creation order is invalid: {exc}",
+                target_kind="equipment",
+                corrective_action="Resolve cyclic draft endpoint dependencies before committing.",
+            ),)) from exc
 
         # Prepare every Simple Wire command before the first Core mutation.
         connection_service = SimpleWireConnectionService()
@@ -1244,7 +1296,7 @@ class CommitNetworkHandler:
             lambda snapshot=draft_snapshot, draft=active_draft: draft.restore_snapshot(snapshot)
         )
 
-        for prepared_command in prepared_commands:
+        for prepared_command in ordered_prepared_commands:
             self._command_executor(prepared_command, transaction)
         for prepared_command in prepared_connections:
             self._command_executor(prepared_command, transaction)
