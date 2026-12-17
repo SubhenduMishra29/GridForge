@@ -1319,3 +1319,13 @@ Status: source present — unverified. Source fetch-back only; no tests, imports
 - SLD-17 correction: duplicate SLD node IDs and the ambiguous SLD_WIRE_WITHOUT_CORE audit code are non-navigable. The existing phase-domain identity path remains authoritative; no Core equipment identity is inferred from an SLD node ID.
 
 Status: source present — unverified. Fetch-back/static contract inspection only; no tests, imports, CI, startup, Qt runtime or GUI acceptance performed.
+
+
+## Control cycle execution — explicit simulation time (2026-12-17)
+
+- Control workbench exposes a simulation-time input and passes the explicit finite, non-negative value to the Application cycle boundary.
+- The Application remains authoritative for active project and MeasurementChannel clock-domain validation.
+- Cycle report no longer presents acknowledged/mismatched physical-feedback categories when feedback evaluation has not occurred.
+- Existing project/program/cycle runtime invalidation and cross-workspace history refresh were retained from the foundation source.
+
+Status: source present — unverified. Static fetch-back only; no tests, imports, CI, startup, runtime or GUI acceptance performed. Application clock scheduling, physical feedback evaluation and interactive acceptance remain open.
