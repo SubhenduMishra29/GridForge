@@ -21580,3 +21580,8 @@ SLD-31 — 2026-12-17
 ### DRAFT-CORE-07 / SLD-BRANCH-CANONICAL-02 — Draft commit identity alignment (2026-12-17)
 - DraftNetwork commit metadata now reports `sld-branch-{core_id}` for Line/Cable equipment and retains `sld-core-{core_id}` for other equipment families. This aligns the returned selection/presentation binding with the canonical branch symbol identity used by direct creation, branch replacement and branch deletion.
 - Updated the Line/Cable draft branch replacement regression to assert both the persisted node ID and returned `created_elements[].sld_node_id`. Source tests authored only; no tests/imports/CI/runtime/GUI checks executed.
+
+
+### DRAFT-CORE-08 / SLD-BRANCH-ROUNDTRIP-01 — Line/Cable commit persistence (2026-12-17)
+- Added parameterized source regressions for Line and Cable DraftNetwork commits with distinct authored FROM/TO route geometry. The tests save a canonical `.gridforge` package, reload the Core Network and SLD document, and assert branch Core identity, canonical `sld-branch-{id}` symbol identity, both lead identities, Core connection ownership and exact route ownership/points survive round-trip.
+- Tests authored only; no test, import, CI, runtime or GUI checks executed. Atomic rollback and post-reopen interactive selection remain open.
