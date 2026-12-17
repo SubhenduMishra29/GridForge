@@ -455,6 +455,9 @@ class StudyService:
             "presentation_revision": request.source_revision.presentation_revision,
             "persisted_revision": request.source_revision.persisted_revision,
         }
+        if request.case_revision is not None:
+            metadata["case_revision"] = request.case_revision
+            metadata["case_fingerprint"] = request.case_fingerprint
         if request.draft_snapshot_id is not None:
             metadata.update({
                 "draft_document_id": request.draft_document_id,
@@ -778,6 +781,8 @@ class StudyService:
                         topology_revision=execution_context.topology_snapshot.topology_revision,
                         draft_document_id=request.draft_document_id, draft_snapshot_id=request.draft_snapshot_id,
                         draft_revision=request.draft_revision,
+                        case_revision=request.case_revision,
+                        case_fingerprint=request.case_fingerprint,
                     ),
                 )
                 with self._lock:
@@ -865,6 +870,8 @@ class StudyService:
                     topology_revision=execution_context.topology_snapshot.topology_revision,
                     draft_document_id=request.draft_document_id, draft_snapshot_id=request.draft_snapshot_id,
                     draft_revision=request.draft_revision,
+                    case_revision=request.case_revision,
+                    case_fingerprint=request.case_fingerprint,
                 ),
             )
             try:
