@@ -21155,3 +21155,5 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - Existing equipment insertion explicitly disables new-creation required-field checks while retaining type, endpoint, conductor-construction and current-state validation; existing equipment is reused rather than recreated.
 - Added focused regression coverage for missing canonical fields and existing-equipment reuse. Tests were not executed, per instruction.
 - Verification: GitHub source fetch-back only; no imports, tests, CI, GUI/runtime or numerical checks run.
+
+- Contribution: Draft PR #1823 targets `SubhenduMishra29/GridForge:ui-rebuild/engineering-workbench-foundation`, based on #1696 head `61628a7346b11218459a5d6df4884bb328ade06e`; retained Draft pending reconciliation and later acceptance.
