@@ -1456,7 +1456,7 @@ def test_application_branch_delete_undo_redo_restores_core_and_sld_as_one_histor
     document = application.presentation
     source_node_id = "sld-core-BUS-DELETE-A"
     target_node_id = "sld-core-BUS-DELETE-B"
-    branch_node_id = f"sld-core-{branch_id}"
+    branch_node_id = f"sld-branch-{branch_id}"
     from_connection_id = f"sld-branch-{branch_id}-from"
     to_connection_id = f"sld-branch-{branch_id}-to"
     document.model.create_node(source_node_id, equipment_id="BUS-DELETE-A")
@@ -1583,7 +1583,7 @@ def test_direct_branch_creation_projects_symbol_and_two_canonical_leads_with_und
 
     result = application.execute(command)
     assert result.success
-    branch_node_id = f"sld-core-{branch_id}"
+    branch_node_id = f"sld-branch-{branch_id}"
     from_id = f"sld-branch-{branch_id}-from"
     to_id = f"sld-branch-{branch_id}-to"
     branch_node = document.model.get_node(branch_node_id)
@@ -1651,7 +1651,7 @@ def test_unconnected_branch_creation_with_placement_projects_symbol_without_lead
         )
     result = application.execute(command)
     assert result.success
-    node = application.presentation.model.get_node(f"sld-core-{branch_id}")
+    node = application.presentation.model.get_node(f"sld-branch-{branch_id}")
     assert node.equipment_id == branch_id
     assert node.position == (75.0, 90.0)
     assert not any(
