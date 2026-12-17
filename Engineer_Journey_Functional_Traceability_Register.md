@@ -1618,3 +1618,11 @@ This contribution is code hardening and integration against the latest fetched #
 - DraftNetwork commit diagnostics now apply the same canonical topology-pair compatibility rule to all captured/restored connection endpoint kinds. Junction endpoints no longer bypass measurement-secondary and terminal-domain validation.
 - Added a regression simulating a restored graph containing CT S1→Core Junction and asserting the commit-boundary diagnostic rejects it. This complements the existing incremental-authoring and Core ConnectivityStore rejection coverage.
 - Source correction and regression authored; tests not executed. No CI, imports, startup/runtime, GUI or numerical checks. Broader phase/conductor-domain pair coverage remains open; no claim is made that the complete equipment matrix is accepted.
+
+
+### SLD-22 — Committed Bus-scoped reconnect resolution (2026-12-17)
+- Reuses the canonical BusItem.sld_node_kind and CanvasHitTarget.node_kind="bus" presentation contract; no duplicate hit marker or endpoint identity was introduced.
+- SelectTool reconnect resolves a committed Bus-body hit only through SnapSystem.snap_bus_attachment using the exact Bus identity. The result must return an attachment belonging to that same Bus.
+- Missing, ambiguous, mismatched or out-of-tolerance attachments reject without global nearest-object fallback.
+- Added regression source for exact resolver dispatch, unresolved attachment rejection and Bus identity mismatch rejection.
+- Status: implementation and regression source authored; not executed. Live committed Bus-to-terminal and Bus-to-Bus reconnect, undo/redo and save/reopen acceptance remain open.
