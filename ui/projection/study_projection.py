@@ -768,6 +768,14 @@ class StudyProjection:
             self._cases = ()
             self._selected_study_id = None
             self._panel.set_cases(())
+            # Archive history and integrity are scoped to the active project.
+            # Clear both before another project or an empty workspace is shown.
+            clear_archived_results = getattr(self._panel, "set_archived_results", None)
+            if callable(clear_archived_results):
+                clear_archived_results(())
+            clear_archive_verification = getattr(self._panel, "set_archive_verification", None)
+            if callable(clear_archive_verification):
+                clear_archive_verification(None)
             self._show_empty_result()
             self._notify_results_changed()
             return
@@ -868,6 +876,10 @@ class StudyProjection:
                 if getattr(result, "message", ""):
                     entry["message"] = str(result.message)
         self._active[str(study_id)] = entry
+        if status in {"completed", "failed", "cancelled"}:
+            # StudyCoordinator emits terminal events after its persistence attempt.
+            # Refresh archive history/integrity so the saved record is immediately visible.
+            self._refresh_archive_projection()
         self._render()
         self._notify_results_changed()
         if status in {"queued", "started"} and self._selected_study_id == UUID(str(study_id)):
@@ -880,6 +892,24 @@ class StudyProjection:
                 self.select_result(UUID(str(study_id)))
             except (TypeError, ValueError):
                 self._show_empty_result()
+
+    def _refresh_archive_projection(self) -> None:
+        """Refresh durable execution history and integrity after an archive write."""
+            archive_reader = getattr(self._application, "read_archived_study_results", None)
+            archive_setter = getattr(self._panel, "set_archived_results", None)
+            if callable(archive_reader) and callable(archive_setter):
+                try:
+                    archive_setter(tuple(archive_reader()))
+                except Exception:
+                    _LOGGER.exception("Archived Study Result history refresh failed")
+            verification_setter = getattr(self._panel, "set_archive_verification", None)
+            verification_reader = getattr(self._application, "verify_archived_study_results", None)
+            if callable(verification_setter) and callable(verification_reader):
+                try:
+                    verification_setter(verification_reader())
+                except Exception as exc:
+                    _LOGGER.exception("Archived Study Result integrity verification failed")
+                    verification_setter(None, error=str(exc))
 
     def _refresh_all_results(self) -> None:
         """Reload active Study Cases and project-scoped results after mutations."""
@@ -958,21 +988,7 @@ class StudyProjection:
                 "message": str(getattr(result, "message", "") or ""),
             }
 
-        archive_reader = getattr(self._application, "read_archived_study_results", None)
-        archive_setter = getattr(self._panel, "set_archived_results", None)
-        if callable(archive_reader) and callable(archive_setter):
-            try:
-                archive_setter(tuple(archive_reader()))
-            except Exception:
-                _LOGGER.exception("Archived Study Result history refresh failed")
-        verification_setter = getattr(self._panel, "set_archive_verification", None)
-        verification_reader = getattr(self._application, "verify_archived_study_results", None)
-        if callable(verification_setter) and callable(verification_reader):
-            try:
-                verification_setter(verification_reader())
-            except Exception as exc:
-                _LOGGER.exception("Archived Study Result integrity verification failed")
-                verification_setter(None, error=str(exc))
+        self._refresh_archive_projection()
         self._notify_results_changed()
 
     def search_archived_results(self, query: str) -> None:
