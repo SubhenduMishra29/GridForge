@@ -290,12 +290,12 @@ class SLDEditor(QWidget):
         self._tool_settings = settings
         self._editor_context = None
         self._region_splitters = {
-        for splitter in self._region_splitters.values():
-            splitter.splitterMoved.connect(lambda *_args: self.workspace_preferences_changed.emit())
             "body": body,
             "center": center,
             "sidebar": sidebar,
         }
+        for splitter in self._region_splitters.values():
+            splitter.splitterMoved.connect(lambda *_args: self.workspace_preferences_changed.emit())
         for frame in (
             header, document_tabs_region, shelf_region, settings_region, canvas_region,
             explorer_region, inspector_region, overlay_region,
