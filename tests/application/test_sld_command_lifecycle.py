@@ -1365,16 +1365,16 @@ def test_committed_branch_delete_removes_symbol_and_both_leads_and_undo_restores
         )
 
     original_node = branch_node
-    original_connections = {
-        from_connection_id: document.model.get_connection(from_connection_id),
-        to_connection_id: document.model.get_connection(to_connection_id),
+    original_connection_snapshots = {
+        from_connection_id: document.model.get_connection(from_connection_id).to_dict(),
+        to_connection_id: document.model.get_connection(to_connection_id).to_dict(),
     }
     transaction = Transaction()
 
     assert service.reconcile_connection_delete(
         connection_id=branch_id,
         transaction=transaction,
-    ) in (("REMOVED", "REMOVED") if route_owner == "auto" else ("ORPHANED", "ORPHANED"))
+    ) == ("REMOVED" if route_owner == "auto" else "ORPHANED")
     assert service.reconcile_element_delete(
         equipment_id=branch_id,
         transaction=transaction,
@@ -1397,7 +1397,6 @@ def test_committed_branch_delete_removes_symbol_and_both_leads_and_undo_restores
     restored_node = document.model.get_node(branch_node_id)
     assert restored_node.equipment_id == branch_id
     assert document.model.get_node_optional(branch_node_id) is not None
-    for connection_id, original in original_connections.items():
+    for connection_id, snapshot in original_connection_snapshots.items():
         restored = document.model.get_connection(connection_id)
-        assert restored is original
-        assert restored.to_dict() == original.to_dict()
+        assert restored.to_dict() == snapshot
