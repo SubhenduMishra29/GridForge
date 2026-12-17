@@ -1561,3 +1561,14 @@ This contribution is code hardening and integration against the latest fetched #
 - SelectTool normalizes replacement endpoints as terminal or Bus TopologyEndpointReference and validates committed endpoint snapshots against both supported endpoint kinds.
 - Existing Application transaction, endpoint snapshot fencing, project/document scope, stable connection identity and SLD refresh remain authoritative.
 - Status: source integrated; endpoint-kind regressions and live SLD reconnect acceptance remain pending.
+
+
+### SLD electrical insertion — canonical creation parameter enforcement (2026-12-17)
+
+- `ElectricalInsertionService._validate_creation_parameters()` now derives required engineering fields from the canonical Application `CreationDefinition`; the insertion service no longer carries an incomplete duplicate required-field table.
+- New Breaker insertion requires voltage/current/interrupting ratings; new Disconnector insertion requires voltage/current ratings; Transformer and CT insertion use their canonical required parameter definitions.
+- Existing equipment insertion passes an explicit empty required-field override so the existing Core object is reused without being reconstructed from creation data. Existing equipment type, terminal identity, physical conductor construction and topology checks remain active.
+- Added regressions for missing canonical engineering parameters and the existing-equipment reuse exception.
+- Status: implementation and regression source authored; tests not executed. Core insertion, SLD projection, persistence and undo/redo runtime acceptance remain pending.
+
+- Contribution tracking: Draft PR [#1823](https://github.com/SubhenduMishra29/GridForge/pull/1823), targeting `ui-rebuild/engineering-workbench-foundation` at base SHA `61628a7346b11218459a5d6df4884bb328ade06e`. Kept Draft; reconciliation and runtime acceptance remain pending.

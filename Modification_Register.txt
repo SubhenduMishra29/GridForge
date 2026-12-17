@@ -21147,3 +21147,13 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - SelectTool normalizes terminal and Bus attachment endpoints into TopologyEndpointReference, and accepts committed wire snapshots containing either supported endpoint kind.
 - Existing Application transaction, endpoint snapshot fencing, stable connection identity, project/document scope and SLD refresh remain authoritative.
 - Static source fetch-back only; endpoint-kind regression, live SLD, save/reopen and undo/redo acceptance remain pending. No tests, imports, CI/workflows or runtime checks executed.
+
+
+[2026-12-17] SLD electrical insertion — canonical creation parameter enforcement:
+- ElectricalInsertionService now derives required engineering fields from the canonical Application CreationDefinition instead of maintaining a second incomplete required-field table.
+- New Breaker, Disconnector, Transformer and CT series insertions must provide the required fields declared by the canonical creation schema before any child command mutates Core.
+- Existing equipment insertion explicitly disables new-creation required-field checks while retaining type, endpoint, conductor-construction and current-state validation; existing equipment is reused rather than recreated.
+- Added focused regression coverage for missing canonical fields and existing-equipment reuse. Tests were not executed, per instruction.
+- Verification: GitHub source fetch-back only; no imports, tests, CI, GUI/runtime or numerical checks run.
+
+- Contribution: Draft PR #1823 targets `SubhenduMishra29/GridForge:ui-rebuild/engineering-workbench-foundation`, based on #1696 head `61628a7346b11218459a5d6df4884bb328ade06e`; retained Draft pending reconciliation and later acceptance.
