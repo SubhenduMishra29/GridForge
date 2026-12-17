@@ -1220,6 +1220,16 @@ def test_branch_replacement_commits_as_core_branch_with_both_leads_and_sld_proje
     assert document.model.get_connection_optional(
         f"sld-wire-wire-{equipment_type}-to"
     ) is not None
+    for connection_id, expected_point in (
+        (f"sld-wire-wire-{equipment_type}-from", [15.0, 20.0]),
+        (f"sld-wire-wire-{equipment_type}-to", [25.0, 20.0]),
+    ):
+        committed_route = document.model.get_connection_optional(connection_id).route.to_dict()
+        assert committed_route == {
+            "routing_mode": "orthogonal",
+            "ownership": "auto",
+            "points": [expected_point],
+        }
     assert document.model.get_connection_optional(
         "sld-wire-wire-before-branch"
     ) is None
