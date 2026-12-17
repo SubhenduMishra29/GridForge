@@ -851,14 +851,23 @@ class DraftNetwork:
             EndpointCompatibility,
             EndpointCompatibilityError,
         )
-        if not (connection.source.is_junction or connection.target.is_junction):
-            try:
-                EndpointCompatibility.validate_pair(
-                    connection.source.to_core_reference(),
-                    connection.target.to_core_reference(),
-                )
-            except EndpointCompatibilityError as exc:
-                raise ValueError(f"{connection.connection_id}: {exc}") from exc
+        try:
+            from core.network import TopologyEndpointReference
+
+            def topology_reference(endpoint: DraftEndpointReference):
+                reference = endpoint.to_core_reference()
+                if endpoint.is_junction:
+                    return reference
+                if endpoint.is_bus:
+                    return TopologyEndpointReference.from_bus(reference)
+                return TopologyEndpointReference.from_terminal(reference)
+
+            EndpointCompatibility.validate_topology_pair(
+                topology_reference(connection.source),
+                topology_reference(connection.target),
+            )
+        except EndpointCompatibilityError as exc:
+            raise ValueError(f"{connection.connection_id}: {exc}") from exc
 
         candidate_pair = self._endpoint_pair_key(connection.source, connection.target)
         for existing in self._connections.values():
