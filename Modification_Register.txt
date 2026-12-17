@@ -21698,3 +21698,10 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - Each segment reports its impedance-derived voltage drop and voltage-drop residual; each winding reports electrode/return current residuals and the applicable current tolerance. Existing topology ownership, unbranched path, and current-continuity rejection remain authoritative.
 - Phase-domain short-circuit result construction carries these records into the result payload. Study CSV emits separate winding, electrode, and return-segment evidence rows; JSON retains the nested result payload.
 - Source changes committed on the #1696 foundation branch. No tests/imports/CI/workflows/runtime/GUI/numerical checks executed; numerical and export acceptance remain open. No main merge claimed.
+
+### 2026-12-17 / SLD-36 — Transformer earth-return Study read and report presentation
+- Added `StudyResultReadModel.transformer_earth_return` as an immutable, read-only view over the canonical ShortCircuitResult evidence; no recalculation or duplicate engineering authority is introduced.
+- Added the same immutable evidence accessor to `ArchivedStudyResultReadModel`, resolving live dataclass and archived tagged-field envelopes.
+- Extended Short-Circuit Study detail presentation to identify transformer/winding, neutral terminal and local earth node; show electrode and every return segment with source/connection provenance, impedance, signed current, voltage drop and impedance-drop residual; and show winding current residuals, earth-node KCL evidence and tolerance.
+- Extended Protection scenario CSV export so nested short-circuit transformer earth-return records are addressable as winding, grounding-electrode and return-segment rows. Added source-only regressions for live/archive read-model access, engineering detail output and CSV record types.
+- No tests/imports/CI/workflows/runtime/GUI/numerical checks executed. Regression source is authored but unexecuted. Integrated on #1696 foundation branch only; no main merge claimed.
