@@ -384,6 +384,24 @@ class WireTool(ToolBase):
                 # downgrade them to a generic snap that could select a nearby
                 # breaker terminal or Bus attachment by distance.
                 return None
+            if (
+                presentation_hit.kind is CanvasHitKind.NODE
+                and getattr(presentation_hit, "node_kind", None) == "bus"
+            ):
+                bus_id = presentation_hit.object_id
+                if not isinstance(bus_id, str) or not bus_id.strip():
+                    return None
+                exact_bus_snap = getattr(snap_system, "snap_bus_attachment", None)
+                if not callable(exact_bus_snap):
+                    raise TypeError("SnapSystem must resolve an explicitly selected Bus attachment.")
+                # A Bus body hit is constrained to that Bus. If none of its
+                # canonical attachments is within tolerance, reject the hit;
+                # never acquire a different nearby Bus/equipment terminal.
+                return exact_bus_snap(
+                    scene_position,
+                    bus_id=bus_id,
+                    object_tolerance=getattr(event, "endpoint_snap_tolerance_scene", None),
+                )
         snap = getattr(snap_system, "snap", None)
         if not callable(snap):
             raise TypeError("SnapSystem must provide snap().")
