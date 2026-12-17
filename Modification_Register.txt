@@ -21690,3 +21690,11 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - #1861 independently confirmed the transient relay pickup-basis correction already integrated from #1858; retained the same implementation and added the two additional fail-closed source regressions for missing 51N residual-source mode and unsupported function code. The transient helper now has five source regressions.
 - #1863 was a Study archive traceability-only contribution based on the current #1696 integration head. Its reconciliation details are recorded here: terminal Study event archive refresh is project-activation matched, uses Application archive read/verify APIs, and the focused regression rejects another project's event. No duplicate implementation was introduced.
 - Tests/imports/CI/workflows/runtime/GUI/numerical checks remain unexecuted.
+
+
+### 2026-12-17 / SLD-35 — Transformer earth-return engineering result evidence
+- Extended the immutable short-circuit result model with winding-keyed transformer earth-return reconciliation records.
+- Phase-domain reconciliation now publishes the transformer neutral terminal identity, local earth-node identity, physical grounding-electrode connection/provenance/impedance/current/voltage drop, and per-segment earth-return connection identity/provenance/impedance/signed current/voltage drop.
+- Each segment reports its impedance-derived voltage drop and voltage-drop residual; each winding reports electrode/return current residuals and the applicable current tolerance. Existing topology ownership, unbranched path, and current-continuity rejection remain authoritative.
+- Phase-domain short-circuit result construction carries these records into the result payload. Study CSV emits separate winding, electrode, and return-segment evidence rows; JSON retains the nested result payload.
+- Source changes committed on the #1696 foundation branch. No tests/imports/CI/workflows/runtime/GUI/numerical checks executed; numerical and export acceptance remain open. No main merge claimed.
