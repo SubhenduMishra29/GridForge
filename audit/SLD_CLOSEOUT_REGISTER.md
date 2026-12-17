@@ -119,3 +119,9 @@ The implementation is sufficiently mature to stop broad feature development and 
 ### DRAFT-CORE-09 / SLD-BRANCH-ROLLBACK-01 — second-lead projection failure compensation (2026-12-17)
 - Added parameterized Line/Cable Application commit regressions that inject a failure after the second SLD lead has been structurally inserted. The regression asserts reverse compensation removes both lead presentations and the branch symbol, removes Core branch/equipment/simple-wire mutations, restores the captured DraftNetwork snapshot, records no history entry, and leaves the command boundary CLEAN.
 - This exercises a failure after mutation, not merely preflight rejection. Source-only; tests, imports, CI, runtime and GUI checks were not executed.
+
+
+### SLD-26 / ELECTRICAL-DOMAIN-ISOLATION-01 — instrumentation signal boundary (2026-12-17)
+- Classified RTD A/B/B1/B2/A1/A2 and thermocouple POSITIVE/NEGATIVE terminals as instrumentation-signal endpoints in the canonical Core endpoint-domain policy. Ordinary power Simple Wire validation now fails closed for these terminals against Bus, Junction, and other signal terminals; it continues to permit only primary power terminals and retains the distinct CT/PT/CVT measurement-secondary rejection.
+- Added parameterized topology-pair regressions for each supported RTD/thermocouple terminal role and all three bypass surfaces. This preserves the V2 boundary between electrical power topology and the dedicated Signal/Measurement circuit contract.
+- Source-only; tests, imports, CI, runtime and GUI checks were not executed.
