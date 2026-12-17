@@ -328,7 +328,10 @@ class MouseEventAdapter:
                 presentation_id=getattr(item, "presentation_id", None),
                 core_connection_id=getattr(item, "core_connection_id", None),
             )
-        return CanvasHitTarget.node(object_id)
+        return CanvasHitTarget.node(
+            object_id,
+            node_kind=getattr(item, "sld_node_kind", None),
+        )
 
     @staticmethod
     def _is_selectable(item: Any) -> bool:
