@@ -1,3 +1,6 @@
+### SLD-BRANCH-CREATE-01 — Direct Line/Cable creation lifecycle (2026-12-17)
+- Direct Core Line/Cable creation now projects the branch as equipment, not as a single connection edge: canonical `sld-core-{id}` symbol plus FROM and TO lead connections carrying explicit branch terminal roles and the Core branch ID. The two leads are created in the same originating Application transaction, so undo/redo shares one history entry. Unconnected or partially connected branch equipment may still be placed with explicit coordinates; no endpoint is guessed and no leads are fabricated. Source-only regressions added for Line/Cable, lead endpoint identity, and undo/redo. Tests were not run.
+
 ### PROTECTION-CSV-EVIDENCE-01 — Scenario outcomes and measurement provenance (2026-12-17)
 - Consolidated #1834/#1835: CSV retains each Protection fault scenario, including zero-sample/zero-decision outcomes; emits measurement samples, relay decisions, diagnostics and independently addressable provenance fields. Handles both plain mapping samples and archive-tagged dataclass fields. Regressions added for empty evidence, populated samples, decisions and provenance. Tests not run.
 
