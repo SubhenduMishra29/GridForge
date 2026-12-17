@@ -371,7 +371,7 @@ class ShortCircuitResult:
                 normalized[loop_id] = record
             delta_records[transformer_id] = MappingProxyType(normalized)
         object.__setattr__(self, "transformer_delta_loop_currents", MappingProxyType(delta_records))
-        earth_return_records = self._freeze_value(self.transformer_earth_return)
+        earth_return_records = _freeze_value(self.transformer_earth_return)
         object.__setattr__(self, "transformer_earth_return", earth_return_records)
         if isinstance(self.fault_bus_index, bool) or not isinstance(self.fault_bus_index, int):
             raise TypeError("fault_bus_index must be an integer.")
