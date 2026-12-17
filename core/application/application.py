@@ -5926,7 +5926,24 @@ class Application:
                 )
                 return
             if source_ref is None or target_ref is None:
-                raise ValueError("Line/Cable creation requires both endpoints or neither endpoint.")
+                # A branch may be authored before either or both terminals are
+                # electrically connected. Preserve the equipment placement;
+                # do not invent the missing endpoint or a partial lead.
+                self._sld_service.reconcile_core_branch_create(
+                    branch_id=connection_id,
+                    branch_kind=connection_kind.lower(),
+                    core_object=result.value,
+                    source_endpoint=None,
+                    target_endpoint=None,
+                    source_node_id=None,
+                    target_node_id=None,
+                    transaction=transaction,
+                    x=command.payload.get("presentation_x"),
+                    y=command.payload.get("presentation_y"),
+                    correlation_id=command.correlation_id,
+                    causation_id=command.command_id,
+                )
+                return
 
             def canonical_branch_endpoint(value: Any) -> EndpointReference:
                 if isinstance(value, EndpointReference):
