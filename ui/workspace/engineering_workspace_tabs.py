@@ -129,6 +129,8 @@ class ReportsWorkspaceView(QWidget):
         self._result_freshness_filter.addItem("All Result States", None)
         self._result_freshness_filter.addItem("Current", "current")
         self._result_freshness_filter.addItem("Stale", "stale")
+        self._result_freshness_filter.addItem("Evidence eligible", "eligible")
+        self._result_freshness_filter.addItem("Evidence ineligible", "ineligible")
         self._result_case_filter.currentIndexChanged.connect(self._apply_result_filters)
         self._result_type_filter.currentIndexChanged.connect(self._apply_result_filters)
         self._result_freshness_filter.currentIndexChanged.connect(self._apply_result_filters)
@@ -386,6 +388,7 @@ class ReportsWorkspaceView(QWidget):
             for result in results:
                 study_type = str(result.study_type).replace("_", " ").title()
                 freshness = "CURRENT" if bool(result.current) else "STALE"
+                evidence_state = "EVIDENCE ELIGIBLE" if bool(getattr(result, "evidence_eligible", False)) else "EVIDENCE INELIGIBLE"
                 source_scope = (
                     f"Draft SLD r{result.draft_revision}"
                     if getattr(result, "draft_snapshot_id", None) is not None
@@ -399,7 +402,7 @@ class ReportsWorkspaceView(QWidget):
                     status_label += f" / STUDY {str(value_status).upper()}"
                 self._results_list.addItem(
                     f"{case_name}  |  {study_type}  |  {status_label}  |  "
-                    f"{freshness}  |  {source_scope}"
+                    f"{freshness} · {evidence_state}  |  {source_scope}"
                 )
                 self._results_list.item(self._results_list.count() - 1).setData(
                     Qt.ItemDataRole.UserRole, result.study_id
@@ -681,6 +684,10 @@ class ReportsWorkspaceView(QWidget):
                 visible = visible and bool(getattr(result, "current", False))
             elif freshness == "stale":
                 visible = visible and not bool(getattr(result, "current", False))
+            elif freshness == "eligible":
+                visible = visible and bool(getattr(result, "evidence_eligible", False))
+            elif freshness == "ineligible":
+                visible = visible and not bool(getattr(result, "evidence_eligible", False))
             item.setHidden(not visible)
             # A filtered-out result must not remain part of a live/live
             # comparison merely because QListWidget retains hidden selection.
