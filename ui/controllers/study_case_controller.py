@@ -58,6 +58,73 @@ class StudyCaseController:
             raise RuntimeError("Application Protection authoring read models are unavailable.")
         return tuple(read_functions()), tuple(read_bindings())
 
+    def read_study_case(self, study_id: UUID) -> object:
+        """Return the canonical Application-owned Study Case definition for Inspector editing."""
+        if not isinstance(study_id, UUID):
+            try:
+                study_id = UUID(str(study_id))
+            except (TypeError, ValueError) as exc:
+                raise ValueError("Selected Study Case identity is invalid.") from exc
+        return self._application.study_case(study_id)
+
+    def update_study_case(self, study_id: UUID, *args: Any, **kwargs: Any) -> object | None:
+        """Rebuild and validate the selected typed configuration before Application update."""
+        if not isinstance(study_id, UUID):
+            try:
+                study_id = UUID(str(study_id))
+            except (TypeError, ValueError) as exc:
+                return self._handle_error(ValueError("Selected Study Case identity is invalid."), cause=exc)
+        with self._scope_lock:
+            if study_id in self._active_scopes:
+                return self._handle_error(RuntimeError("A running Study Case cannot be edited."))
+        try:
+            current = self._application.study_case(study_id)
+            current_configuration = getattr(current, "configuration", {})
+            current_typed = current_configuration.get("configuration") if hasattr(current_configuration, "get") else None
+            if getattr(current, "study_type", "") == "short_circuit" and any((
+                getattr(current_typed, "phase_domain_case", None) is not None,
+                bool(getattr(current_typed, "phase_domain_sources", ())),
+                bool(getattr(current_typed, "phase_domain_faults", ())),
+            )):
+                raise ValueError("This phase-domain Short-Circuit configuration contains fields not exposed by the current editor; edit is blocked to prevent data loss.")
+            if getattr(current, "study_type", "") == "protection":
+                if any((
+                    getattr(current_typed, "event_id", None) is not None,
+                    str(getattr(current_typed, "event_type", "STUDY")) != "STUDY",
+                    getattr(current_typed, "scenario_id", None) is not None,
+                    bool(getattr(current_typed, "supervision", {})),
+                    bool(getattr(current_typed, "metadata", {})),
+                )):
+                    raise ValueError("This Protection Study has event/supervision metadata not exposed by the current editor; edit is blocked to prevent data loss.")
+                protection_scenarios = tuple(getattr(current_typed, "fault_scenarios", ()) or ())
+                scenario_bases = {
+                    float(getattr(getattr(scenario, "configuration", None), "base_mva", 100.0) or 100.0)
+                    for scenario in protection_scenarios
+                }
+                if len(scenario_bases) > 1:
+                    raise ValueError("Protection scenarios use different system bases; the current shared-base editor cannot safely re-author them.")
+                for scenario in protection_scenarios:
+                    scenario_configuration = getattr(scenario, "configuration", None)
+                    if any((
+                        bool(getattr(scenario, "coordination_timing_envelopes", ())),
+                        bool(getattr(scenario, "transient_current_traces", ())),
+                        bool(getattr(scenario, "transient_dynamic_evidence", ())),
+                        getattr(scenario_configuration, "phase_domain_case", None) is not None,
+                        bool(getattr(scenario_configuration, "phase_domain_sources", ())),
+                        bool(getattr(scenario_configuration, "phase_domain_faults", ())),
+                    )):
+                        raise ValueError("This Protection Study contains advanced scenario evidence not exposed by the current editor; edit is blocked to prevent data loss.")
+            if "study_id" in kwargs:
+                raise ValueError("Study Case identity is supplied by the edit operation.")
+            updated = self.create_study_case(*args, **kwargs, study_id=study_id, existing_case=current)
+            if updated is None:
+                return None
+            if getattr(updated, "study_id", None) != current.study_id:
+                raise RuntimeError("Application changed the Study Case identity during re-authoring.")
+            return updated
+        except Exception as exc:
+            return self._handle_error(exc)
+
     def run_study(self, study_id: UUID) -> object | None:
         """Run the selected structured Study Case through Application only."""
         if not isinstance(study_id, UUID):
@@ -238,15 +305,33 @@ class StudyCaseController:
         protection_scenario_id_text: str = "",
         protection_scenario_rows: Iterable[tuple[str, str, str, str, str]] = (),
         protection_coordination_rows: Iterable[tuple[str, str, str, str, str, str, str]] = (),
+        *,
         phase_domain_fault_rows: Iterable[tuple[str, str, str, str, str]] = (),
+        study_id: UUID | None = None,
+        existing_case: object | None = None,
     ) -> object | None:
-        """Validate typed configuration and register it through Application."""
+        """Validate typed configuration and create or re-author through Application."""
         try:
             study_type = str(study_type).strip().lower()
             bus_ids = self.available_bus_ids()
             if not bus_ids:
                 raise ValueError("The active network has no Bus objects.")
             bus_set = set(bus_ids)
+            existing_configuration = getattr(existing_case, "configuration", {})
+            existing_typed = (
+                existing_configuration.get("configuration")
+                if isinstance(existing_configuration, dict) or hasattr(existing_configuration, "get")
+                else None
+            )
+            def power_flow_configuration(bus_types: dict[str, str], base_mva: float, template: object | None = None) -> PowerFlowStudyConfiguration:
+                return PowerFlowStudyConfiguration.from_mapping(
+                    bus_types,
+                    base_mva=base_mva,
+                    tolerance=getattr(template, "tolerance", 1e-8),
+                    max_iterations=getattr(template, "max_iterations", 50),
+                    voltage_bases_kv={key: value for key, value in dict(getattr(template, "voltage_bases_kv", {}) or {}).items() if key in bus_types},
+                    numerical_options=getattr(template, "numerical_options", None),
+                )
             if study_type == "protection":
                 evaluation_time = self._nonnegative_finite(
                     protection_evaluation_time_text, "Protection evaluation time"
@@ -257,6 +342,10 @@ class StudyCaseController:
                 )
                 scenario_id = str(protection_scenario_id_text).strip()
                 scenarios: tuple[ProtectionFaultScenario, ...] = ()
+                existing_scenarios = {
+                    str(getattr(item, "scenario_id", "")): item
+                    for item in tuple(getattr(existing_typed, "fault_scenarios", ()) or ())
+                }
                 scenario_rows = tuple(protection_scenario_rows)
                 if scenario_rows and scenario_id:
                     raise ValueError("Add the current fault scenario to the scenario list before creating the Study Case.")
@@ -274,6 +363,8 @@ class StudyCaseController:
                         raise ValueError(f"Protection scenario {row_id!r} impedance must be numeric.") from exc
                     if not math.isfinite(row_r) or not math.isfinite(row_x) or row_r < 0.0:
                         raise ValueError(f"Protection scenario {row_id!r} impedance must be finite with non-negative resistance.")
+                    existing_scenario = existing_scenarios.get(row_id)
+                    existing_fault = getattr(existing_scenario, "configuration", None)
                     scenarios += (ProtectionFaultScenario(
                         scenario_id=row_id,
                         configuration=ShortCircuitStudyConfiguration(
@@ -281,6 +372,8 @@ class StudyCaseController:
                             fault_bus_id=row_bus,
                             fault_impedance=complex(row_r, row_x),
                             base_mva=self._positive_finite(base_mva_text, "Protection scenario system base MVA"),
+                            element_ids=getattr(existing_fault, "element_ids", ()),
+                            metadata=getattr(existing_fault, "metadata", {}),
                         ),
                     ),)
                 coordination_pairs: tuple[ProtectionCoordinationPairConfiguration, ...] = ()
@@ -324,12 +417,14 @@ class StudyCaseController:
                     timestep=timestep,
                     fault_scenarios=scenarios,
                     coordination_pairs=coordination_pairs,
+                    study_id=study_id,
                 )
             if study_type == "power_flow":
                 slack_id, pv_ids = self._operating_point(bus_set, slack_bus_id, pv_bus_ids)
-                configuration = PowerFlowStudyConfiguration.from_mapping(
+                configuration = power_flow_configuration(
                     {bus_id: "SLACK" if bus_id == slack_id else "PV" if bus_id in pv_ids else "PQ" for bus_id in bus_ids},
-                    base_mva=self._positive_finite(base_mva_text, "System base MVA"),
+                    self._positive_finite(base_mva_text, "System base MVA"),
+                    existing_typed if isinstance(existing_typed, PowerFlowStudyConfiguration) else None,
                 )
             elif study_type == "short_circuit":
                 fault_bus = str(fault_bus_id).strip()
@@ -344,7 +439,6 @@ class StudyCaseController:
                     raise ValueError("Fault resistance and reactance must be finite.")
                 if resistance < 0.0:
                     raise ValueError("Fault resistance cannot be negative.")
-                # Reactance is signed; negative values represent capacitive fault impedance.
                 phase_domain_rows = tuple(phase_domain_fault_rows)
                 phase_domain_nodes = (
                     {str(getattr(node, "node_id", "")) for node in self.read_phase_domain_conductor_nodes()}
@@ -377,18 +471,23 @@ class StudyCaseController:
                         to_node_id=to_node_id,
                         impedance_ohm=complex(fault_resistance, fault_reactance),
                     ))
+                # Reactance is signed; negative values represent capacitive fault impedance.
                 configuration = ShortCircuitStudyConfiguration(
                     fault_type=FaultType.from_value(fault_type),
                     fault_bus_id=fault_bus,
                     fault_impedance=complex(resistance, reactance),
                     base_mva=self._positive_finite(base_mva_text, "System base MVA"),
                     phase_domain_faults=tuple(phase_domain_faults),
+                    element_ids=getattr(existing_typed, "element_ids", ()),
+                    metadata=getattr(existing_typed, "metadata", {}),
                 )
             elif study_type == "transient_stability":
                 slack_id, pv_ids = self._operating_point(bus_set, slack_bus_id, pv_bus_ids)
-                initial_pf = PowerFlowStudyConfiguration.from_mapping(
+                initial_pf_template = getattr(existing_typed, "power_flow_configuration", None)
+                initial_pf = power_flow_configuration(
                     {bus_id: "SLACK" if bus_id == slack_id else "PV" if bus_id in pv_ids else "PQ" for bus_id in bus_ids},
-                    base_mva=self._positive_finite(base_mva_text, "Initial Power Flow system base MVA"),
+                    self._positive_finite(base_mva_text, "Initial Power Flow system base MVA"),
+                    initial_pf_template,
                 )
                 try:
                     end_time = float(str(end_time_text).strip())
@@ -468,13 +567,16 @@ class StudyCaseController:
                 configuration = TransientStabilityStudyConfiguration(
                     start_time=0.0, end_time=end_time, dt=dt,
                     power_flow_configuration=initial_pf,
-                    metadata={"events": tuple(events)},
+                    metadata={**dict(getattr(existing_typed, "metadata", {}) or {}), "events": tuple(events)},
+                    event_scenario=getattr(existing_typed, "event_scenario", None) or TransientStabilityStudyConfiguration().event_scenario,
+                    thermal_environment=getattr(existing_typed, "thermal_environment", None),
                 )
             elif study_type == "contingency":
                 slack_id, pv_ids = self._operating_point(bus_set, slack_bus_id, pv_bus_ids)
-                configuration = PowerFlowStudyConfiguration.from_mapping(
+                configuration = power_flow_configuration(
                     {bus_id: "SLACK" if bus_id == slack_id else "PV" if bus_id in pv_ids else "PQ" for bus_id in bus_ids},
-                    base_mva=self._positive_finite(base_mva_text, "Contingency Power Flow system base MVA"),
+                    self._positive_finite(base_mva_text, "Contingency Power Flow system base MVA"),
+                    existing_typed if isinstance(existing_typed, PowerFlowStudyConfiguration) else None,
                 )
                 normalized_order = str(contingency_type).strip().upper().replace(" ", "")
                 if not normalized_order.startswith("N-") or not normalized_order[2:].isdigit() or int(normalized_order[2:]) < 1:
@@ -556,6 +658,16 @@ class StudyCaseController:
                     "voltage_max": voltage_max,
                     "thermal_limit": thermal_limit,
                 })
+            if study_id is not None:
+                update = getattr(self._application, "update_study_case", None)
+                if not callable(update):
+                    raise RuntimeError("Application Study Case update service is unavailable.")
+                return update(
+                    study_id,
+                    study_type=study_type,
+                    configuration=study_configuration,
+                    display_name=str(display_name).strip(),
+                )
             return create(
                 study_type=study_type,
                 configuration=study_configuration,
@@ -582,6 +694,7 @@ class StudyCaseController:
         timestep: object | None = None,
         fault_scenarios: Iterable[ProtectionFaultScenario] = (),
         coordination_pairs: Iterable[ProtectionCoordinationPairConfiguration] = (),
+        study_id: UUID | None = None,
     ) -> object:
         """Register a non-operating Protection Study Case through Application authority."""
         evaluation = self._nonnegative_finite(evaluation_time, "Protection evaluation time")
@@ -639,9 +752,20 @@ class StudyCaseController:
                         f"{label} coordination binding must be a current measurement; "
                         "Protection coordination grading consumes CT current samples."
                     )
+        study_configuration = {"configuration": configuration}
+        if study_id is not None:
+            update = getattr(self._application, "update_study_case", None)
+            if not callable(update):
+                raise RuntimeError("Application Study Case update service is unavailable.")
+            return update(
+                study_id,
+                study_type="protection",
+                configuration=study_configuration,
+                display_name=str(display_name).strip(),
+            )
         return create(
             study_type="protection",
-            configuration={"configuration": configuration},
+            configuration=study_configuration,
             display_name=str(display_name).strip(),
         )
 
