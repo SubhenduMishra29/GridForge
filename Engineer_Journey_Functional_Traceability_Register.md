@@ -1329,3 +1329,13 @@ Status: source present — unverified. Fetch-back/static contract inspection onl
 - Existing project/program/cycle runtime invalidation and cross-workspace history refresh were retained from the foundation source.
 
 Status: source present — unverified. Static fetch-back only; no tests, imports, CI, startup, runtime or GUI acceptance performed. Application clock scheduling, physical feedback evaluation and interactive acceptance remain open.
+
+
+## Study execution manifest and archive provenance — 2026-12-17
+
+- Study execution results now carry an immutable Application-owned manifest binding Study identity, project activation generation, study type, source revision, captured topology revision and draft provenance.
+- Completed, cancelled and failed outcomes carry the manifest; archive-durability rewrapping preserves it. Study Result archive schema v10 stores and validates the manifest while preserving the historical v1-v9 decoding contract.
+- Built-in handlers report solver provenance as `not_reported`. An optional per-orchestrator recorder captures resolved provider/backend details only after successful solver instance initialization/registration; standard Study handlers are not yet wired to it, so actual provider execution is not claimed.
+- Reconciled from Madhuri PR #1806 into #1696.
+
+Status: source present — unverified. Static fetch-back only; no tests, imports, CI, startup, runtime, GUI or numerical acceptance performed. Per-study provider composition, canonical Study Case fingerprint/revision, exact solver build/runtime identity, replay/equivalence policy and UI disclosure remain open.
