@@ -21009,3 +21009,10 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - Duplicate companions and non-Simple-Wire mappings remain rejected.
 - Commit: a380b0c8478ec8ee3ddb346be3c8a5b06d506ce5.
 - Verification: static source fetch-back only. No tests, imports, CI/workflows, startup, runtime, GUI, save/reopen or undo/redo checks were run.
+
+
+[2026-12-17] SLD-17 WireTool duplicate-connection rejection navigation:
+- WireTool now routes a detected duplicate draft endpoint pair through the existing targeted diagnostic callback using the exact target snap, allowing canonical terminal selection/focus rather than status-only feedback.
+- Kept draft connection IDs out of the phase-domain connection selection namespace; no new selection authority or locator was added.
+- Added a focused WireTool regression for targeted duplicate rejection.
+- Static source/test/register fetch-back only. Tests, imports, CI, Qt runtime, stale-target handling and GUI focus acceptance have not been executed.
