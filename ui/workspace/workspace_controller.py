@@ -33,7 +33,7 @@ class WorkspaceController:
         if preference_store is not None and not isinstance(preference_store, WorkspacePreferenceStore):
             raise TypeError("preference_store must be a WorkspacePreferenceStore or None.")
         self._preference_store = preference_store
-        self._visibility_signal = None
+        self._preference_signals = []
         self._closed = False
 
     @property
@@ -102,7 +102,7 @@ class WorkspaceController:
             self._preference_store.reset(workspace_id)
         candidate = self._manager.prepare_reset_active()
         try:
-            self._realizer.realize(candidate.layout, workspace_id=candidate.workspace_id)
+            self._realizer.realize(candidate.layout, workspace_id=candidate.workspace_id, reset_preferences=True)
         except BaseException:
             if previous is not None and self._preference_store is not None:
                 self._preference_store.save(previous)
@@ -163,21 +163,20 @@ class WorkspaceController:
         if main is None:
             return
         widget = self._realizer.editor_host.widget(main.editor.editor_id)
-        signal = getattr(widget, "region_visibility_changed", None)
-        if signal is not None and callable(getattr(signal, "connect", None)):
-            callback = lambda *_args: self._persist_active_preferences()
-            signal.connect(callback)
-            self._visibility_signal = (signal, callback)
+        for signal_name in ("region_visibility_changed", "workspace_preferences_changed"):
+            signal = getattr(widget, signal_name, None)
+            if signal is not None and callable(getattr(signal, "connect", None)):
+                callback = lambda *_args: self._persist_active_preferences()
+                signal.connect(callback)
+                self._preference_signals.append((signal, callback))
 
     def _disconnect_visibility_signal(self) -> None:
-        if self._visibility_signal is None:
-            return
-        signal, callback = self._visibility_signal
-        try:
-            signal.disconnect(callback)
-        except (RuntimeError, TypeError):
-            pass
-        self._visibility_signal = None
+        for signal, callback in self._preference_signals:
+            try:
+                signal.disconnect(callback)
+            except (RuntimeError, TypeError):
+                pass
+        self._preference_signals.clear()
 
     def _ensure_open(self) -> None:
         if self._closed:
