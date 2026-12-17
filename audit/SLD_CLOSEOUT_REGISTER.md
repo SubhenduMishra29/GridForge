@@ -102,3 +102,8 @@ The implementation is sufficiently mature to stop broad feature development and 
 ### SLD-BRANCH-CANONICAL-AUDIT-01 — direct creation and audit convergence (2026-12-17)
 - Extended Line/Cable direct-creation regressions to invoke `_audit_committed_branch_presentations`, confirming source-level consistency with the canonical branch identity contract for connected and intentionally unconnected placements.
 - This adds authored regression coverage only. No tests, imports, CI, runtime or GUI checks executed. Draft-commit/replacement/save-reopen acceptance remains open.
+
+
+### DRAFT-CORE-07 / SLD-BRANCH-CANONICAL-02 — Draft/Core branch identity convergence (2026-12-17)
+- Corrected DraftNetwork `created_elements` metadata so Line/Cable symbols are identified as `sld-branch-{core_id}`, consistent with the branch creation/replacement/deletion lifecycle. Other equipment retains `sld-core-{core_id}`. Added regression assertions for persisted symbol and commit-result binding identity.
+- No tests, imports, CI, runtime or GUI checks executed. Draft commit/replacement save-reopen acceptance remains open.
