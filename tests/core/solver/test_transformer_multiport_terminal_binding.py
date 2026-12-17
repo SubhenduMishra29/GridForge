@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from core.network.phase_domain_conductor_network import PhaseDomainNodeKind
+from core.network.phase_domain_conductor_network import PhaseDomainConnectionKind, PhaseDomainNodeKind
 from core.solver.short_circuit.phase_domain_solver import (
     PhaseDomainTransformerMultiport,
     _validate_transformer_multiport_terminal_binding,
@@ -101,4 +101,116 @@ def test_transformer_multiport_rejects_hv_lv_alias_to_same_core_terminal_role():
     primitive, graph = _multiport(labels, nodes)
 
     with pytest.raises(ValueError, match="distinct Core terminal roles"):
+        _validate_transformer_multiport_terminal_binding(primitive, graph)
+
+
+def _add_explicit_neutral_earth_path(graph, nodes, *, return_path=True, electrode=True):
+    earth = SimpleNamespace(
+        node_id="earth-local",
+        kind=PhaseDomainNodeKind.EARTH_NODE,
+        conductor_role="EARTH",
+    )
+    reference = SimpleNamespace(
+        node_id="earth-reference",
+        kind=PhaseDomainNodeKind.EARTH_REFERENCE,
+        conductor_role="EARTH",
+    )
+    all_nodes = tuple(nodes) + (earth, reference)
+    edges = []
+    if electrode:
+        edges.append(SimpleNamespace(
+            kind=PhaseDomainConnectionKind.GROUND_ELECTRODE,
+            from_node_id="node-HV-N",
+            to_node_id=earth.node_id,
+            in_service=True,
+        ))
+    if return_path:
+        edges.append(SimpleNamespace(
+            kind=PhaseDomainConnectionKind.EARTH_RETURN,
+            from_node_id=earth.node_id,
+            to_node_id=reference.node_id,
+            in_service=True,
+        ))
+    graph.nodes = all_nodes
+    graph.connections = tuple(edges)
+    return graph
+
+
+def test_transformer_neutral_port_requires_explicit_electrode_and_earth_return():
+    nodes = _winding_nodes() + (
+        SimpleNamespace(
+            node_id="node-HV-N",
+            kind=PhaseDomainNodeKind.EQUIPMENT_TERMINAL,
+            equipment_id="TX-1",
+            terminal_role="FROM",
+            conductor_role="N",
+        ),
+    )
+    labels = ("HV:A", "HV:B", "HV:C", "HV:N", "LV:A", "LV:B", "LV:C")
+    primitive, graph = _multiport(labels, nodes)
+    _add_explicit_neutral_earth_path(graph, nodes)
+
+    _validate_transformer_multiport_terminal_binding(primitive, graph)
+
+
+def test_transformer_neutral_port_rejects_missing_electrode_even_with_earth_return():
+    nodes = _winding_nodes() + (
+        SimpleNamespace(
+            node_id="node-HV-N",
+            kind=PhaseDomainNodeKind.EQUIPMENT_TERMINAL,
+            equipment_id="TX-1",
+            terminal_role="FROM",
+            conductor_role="N",
+        ),
+    )
+    labels = ("HV:A", "HV:B", "HV:C", "HV:N", "LV:A", "LV:B", "LV:C")
+    primitive, graph = _multiport(labels, nodes)
+    _add_explicit_neutral_earth_path(graph, nodes, electrode=False)
+
+    with pytest.raises(ValueError, match="GROUND_ELECTRODE"):
+        _validate_transformer_multiport_terminal_binding(primitive, graph)
+
+
+def test_transformer_neutral_port_rejects_electrode_without_earth_return():
+    nodes = _winding_nodes() + (
+        SimpleNamespace(
+            node_id="node-HV-N",
+            kind=PhaseDomainNodeKind.EQUIPMENT_TERMINAL,
+            equipment_id="TX-1",
+            terminal_role="FROM",
+            conductor_role="N",
+        ),
+    )
+    labels = ("HV:A", "HV:B", "HV:C", "HV:N", "LV:A", "LV:B", "LV:C")
+    primitive, graph = _multiport(labels, nodes)
+    _add_explicit_neutral_earth_path(graph, nodes, return_path=False)
+
+    with pytest.raises(ValueError, match="EARTH_RETURN"):
+        _validate_transformer_multiport_terminal_binding(primitive, graph)
+
+
+def test_transformer_neutral_port_rejects_inactive_electrode_and_return_edges():
+    nodes = _winding_nodes() + (
+        SimpleNamespace(
+            node_id="node-HV-N",
+            kind=PhaseDomainNodeKind.EQUIPMENT_TERMINAL,
+            equipment_id="TX-1",
+            terminal_role="FROM",
+            conductor_role="N",
+        ),
+    )
+    labels = ("HV:A", "HV:B", "HV:C", "HV:N", "LV:A", "LV:B", "LV:C")
+    primitive, graph = _multiport(labels, nodes)
+    _add_explicit_neutral_earth_path(graph, nodes)
+    graph.connections = tuple(
+        SimpleNamespace(
+            kind=edge.kind,
+            from_node_id=edge.from_node_id,
+            to_node_id=edge.to_node_id,
+            in_service=False,
+        )
+        for edge in graph.connections
+    )
+
+    with pytest.raises(ValueError, match="GROUND_ELECTRODE"):
         _validate_transformer_multiport_terminal_binding(primitive, graph)
