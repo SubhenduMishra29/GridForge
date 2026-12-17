@@ -79,3 +79,8 @@ The implementation is sufficiently mature to stop broad feature development and 
 ### SLD-30 — branch deletion ownership/undo regression coverage (2026-12-17)
 - Added Line/Cable parameterized SLDService deletion regressions. Verifies removal of projection-owned branch leads, preservation/orphaning of engineer-owned route presentation, removal of the equipment symbol, and undo restoration of node/lead serialized state.
 - Direct reconciliation boundary only. No test execution; end-to-end Core command deletion, save/reopen and redo are not claimed complete.
+
+
+### SLD-31 — end-to-end Application branch deletion history (2026-12-17)
+- Added parameterized Line/Cable Application delete-command coverage for auto and engineer route ownership. Verifies Core object removal, branch symbol and lead connection removal/orphaning, one history entry, undo restoration of Core object identity plus SLD node/lead snapshots, and redo deletion.
+- Uses a pre-existing committed branch and SLD projection fixture; creation-path and project save/reopen acceptance remain separate. Source tests not executed.
