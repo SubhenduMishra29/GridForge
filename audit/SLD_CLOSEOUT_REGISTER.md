@@ -112,3 +112,5 @@ The implementation is sufficiently mature to stop broad feature development and 
 ### DRAFT-CORE-08 / SLD-BRANCH-ROUNDTRIP-01 — branch commit save/reopen evidence (2026-12-17)
 - Added parameterized Line/Cable DraftNetwork commit persistence regressions. The package round-trip asserts the Core branch survives under its canonical ID, the SLD branch symbol remains `sld-branch-{id}`, both FROM/TO lead connections retain their Core connection IDs, and distinct engineer-authored route mode/ownership/bend points are unchanged.
 - Regression source only; no tests/imports/CI/runtime/GUI checks executed. Atomic rollback fault injection and live post-reopen selection/Inspector acceptance remain pending.
+
+- Extended the existing branch commit undo/redo regression to assert the Core branch identity, SLD branch symbol and both lead connections disappear together on undo, then return with the same deterministic identities and exact FROM/TO route geometry on redo.
