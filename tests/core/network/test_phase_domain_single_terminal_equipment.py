@@ -436,3 +436,131 @@ def test_phase_graph_resolves_stable_conductor_identity_at_exact_terminal_endpoi
             wrong_endpoint,
             conductor_id=phase_a.conductor_id,
         )
+
+
+def _transformer_phase_domain_fixture(*, hv_attachment="attachment-0", lv_attachment="attachment-1",
+                                      hv_neutral=False, lv_neutral=False):
+    transformer = SimpleNamespace(id="TX-PHASE-1", in_service=True)
+    terminal_roles = ["FROM", "TO"]
+    if hv_neutral:
+        terminal_roles.append("HV-N")
+    if lv_neutral:
+        terminal_roles.append("LV-N")
+    transformer.terminals = tuple(
+        SimpleNamespace(owner=transformer, role=role) for role in terminal_roles
+    )
+    hv = SimpleNamespace(
+        winding="HV", terminal_role="FROM", phase_roles=("A", "B", "C"),
+        neutral_terminal_role="HV-N" if hv_neutral else None,
+        neutral_grounding_impedance_ohm=0.25 + 0j if hv_neutral else None,
+        earth_return_impedance_ohm=0.1 + 0j if hv_neutral else None,
+    )
+    lv = SimpleNamespace(
+        winding="LV", terminal_role="TO", phase_roles=("A", "B", "C"),
+        neutral_terminal_role="LV-N" if lv_neutral else None,
+        neutral_grounding_impedance_ohm=0.5 + 0j if lv_neutral else None,
+        earth_return_impedance_ohm=0.2 + 0j if lv_neutral else None,
+    )
+    transformer.physical_conductor_construction = SimpleNamespace(hv=hv, lv=lv)
+    attachments = [
+        EquipmentBusAttachment("TX-PHASE-1", "transformer", "FROM", "BUS-1", hv_attachment),
+        EquipmentBusAttachment("TX-PHASE-1", "transformer", "TO", "BUS-1", lv_attachment),
+    ]
+    if hv_neutral:
+        attachments.append(EquipmentBusAttachment(
+            "TX-PHASE-1", "transformer", "HV-N", "BUS-1", "attachment-2"
+        ))
+    if lv_neutral:
+        attachments.append(EquipmentBusAttachment(
+            "TX-PHASE-1", "transformer", "LV-N", "BUS-1", "attachment-3"
+        ))
+    network = SimpleNamespace(transformers=(transformer,))
+    snapshot = _snapshot(*attachments)
+    return network, snapshot
+
+
+def _build_transformer_phase_domain(monkeypatch, network, snapshot):
+    from core.network import physical_conductor_topology
+
+    monkeypatch.setattr(
+        physical_conductor_topology,
+        "build_physical_conductor_topology_snapshot",
+        lambda *_args: SimpleNamespace(branches=()),
+    )
+    return build_phase_domain_conductor_network_from_sld(network, snapshot)
+
+
+def test_transformer_winding_terminals_reject_reused_canonical_bus_attachment_slot(monkeypatch):
+    network, snapshot = _transformer_phase_domain_fixture(
+        hv_attachment="attachment-0", lv_attachment="attachment-0"
+    )
+    with pytest.raises(ValueError, match="reuses canonical Bus attachment slot"):
+        _build_transformer_phase_domain(monkeypatch, network, snapshot)
+
+
+def test_transformer_valid_multiphase_windings_keep_distinct_attachment_slots(monkeypatch):
+    network, snapshot = _transformer_phase_domain_fixture()
+    graph = _build_transformer_phase_domain(monkeypatch, network, snapshot)
+
+    terminals = tuple(
+        node for node in graph.nodes
+        if node.kind is PhaseDomainNodeKind.EQUIPMENT_TERMINAL
+        and node.equipment_id == "TX-PHASE-1"
+    )
+    assert {(node.terminal_role, node.conductor_role) for node in terminals} == {
+        ("FROM", "A"), ("FROM", "B"), ("FROM", "C"),
+        ("TO", "A"), ("TO", "B"), ("TO", "C"),
+    }
+    bus_nodes = tuple(node for node in graph.nodes if node.kind is PhaseDomainNodeKind.BUS_CONDUCTOR)
+    assert {
+        node.topology_reference.endpoint.attachment_id
+        for node in bus_nodes
+        if node.topology_reference is not None and node.topology_reference.is_bus
+    } == {"attachment-0", "attachment-1"}
+    assert not any(
+        edge.kind in {PhaseDomainConnectionKind.GROUND_ELECTRODE, PhaseDomainConnectionKind.EARTH_RETURN}
+        for edge in graph.connections
+    )
+
+
+def test_transformer_declared_neutral_requires_its_own_explicit_bus_attachment(monkeypatch):
+    network, snapshot = _transformer_phase_domain_fixture(lv_neutral=True)
+    snapshot = _snapshot(*(
+        item for item in snapshot.equipment_bus_attachments
+        if item.terminal_role != "LV-N"
+    ))
+    with pytest.raises(ValueError, match="exactly one canonical SLD Bus attachment slot"):
+        _build_transformer_phase_domain(monkeypatch, network, snapshot)
+
+
+def test_transformer_explicit_grounded_neutral_maps_to_own_slot_and_declared_earth_path(monkeypatch):
+    network, snapshot = _transformer_phase_domain_fixture(lv_neutral=True)
+    graph = _build_transformer_phase_domain(monkeypatch, network, snapshot)
+
+    neutral = next(
+        node for node in graph.nodes
+        if node.kind is PhaseDomainNodeKind.EQUIPMENT_TERMINAL
+        and node.equipment_id == "TX-PHASE-1"
+        and node.terminal_role == "LV-N"
+        and node.conductor_role == "N"
+    )
+    assert neutral.bus_id == "BUS-1"
+    assert any(
+        edge.kind is PhaseDomainConnectionKind.GROUND_ELECTRODE
+        and edge.from_node_id == neutral.node_id
+        and edge.impedance_ohm == 0.5 + 0j
+        for edge in graph.connections
+    )
+    assert any(
+        edge.kind is PhaseDomainConnectionKind.EARTH_RETURN
+        and edge.impedance_ohm == 0.2 + 0j
+        for edge in graph.connections
+    )
+    assert not any(
+        edge.kind is PhaseDomainConnectionKind.CONTINUITY
+        and graph.node(edge.from_node_id).equipment_id == "TX-PHASE-1"
+        and graph.node(edge.to_node_id).equipment_id == "TX-PHASE-1"
+        and {graph.node(edge.from_node_id).terminal_role, graph.node(edge.to_node_id).terminal_role}
+        == {"FROM", "TO"}
+        for edge in graph.connections
+    )
