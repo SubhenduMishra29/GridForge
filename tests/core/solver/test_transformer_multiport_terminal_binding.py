@@ -1,0 +1,100 @@
+"""Direct typed-case transformer multiport port-binding regressions.
+
+These source tests protect the solver boundary independently of the
+ShortCircuitPreparation orchestration path.
+"""
+from types import SimpleNamespace
+
+import pytest
+
+from core.network.phase_domain_conductor_network import PhaseDomainNodeKind
+from core.solver.short_circuit.phase_domain_solver import (
+    PhaseDomainTransformerMultiport,
+    _validate_transformer_multiport_terminal_binding,
+)
+
+
+def _multiport(labels, nodes):
+    size = len(labels)
+    primitive = PhaseDomainTransformerMultiport(
+        transformer_id="TX-1",
+        node_ids=tuple(node.node_id for node in nodes),
+        terminal_labels=tuple(labels),
+        admittance_siemens=tuple(
+            tuple(0j for _ in range(size)) for _ in range(size)
+        ),
+    )
+    graph = SimpleNamespace(
+        node=lambda node_id: next(node for node in nodes if node.node_id == node_id)
+    )
+    return primitive, graph
+
+
+def _winding_nodes():
+    return tuple(
+        SimpleNamespace(
+            node_id=f"node-{winding}-{role}",
+            kind=PhaseDomainNodeKind.EQUIPMENT_TERMINAL,
+            equipment_id="TX-1",
+            terminal_role=terminal,
+            conductor_role=role,
+        )
+        for winding, terminal in (("HV", "FROM"), ("LV", "TO"))
+        for role in ("A", "B", "C")
+    )
+
+
+def test_transformer_multiport_binds_complete_hv_lv_phase_inventory_to_distinct_terminals():
+    nodes = _winding_nodes()
+    labels = tuple(
+        f"{winding}:{role}"
+        for winding in ("HV", "LV")
+        for role in ("A", "B", "C")
+    )
+    primitive, graph = _multiport(labels, nodes)
+
+    _validate_transformer_multiport_terminal_binding(primitive, graph)
+
+
+def test_transformer_multiport_rejects_label_whose_conductor_role_disagrees_with_graph_node():
+    nodes = _winding_nodes()
+    labels = ("HV:B", "HV:A", "HV:C", "LV:A", "LV:B", "LV:C")
+    primitive, graph = _multiport(labels, nodes)
+
+    with pytest.raises(ValueError, match="does not bind to its graph conductor role"):
+        _validate_transformer_multiport_terminal_binding(primitive, graph)
+
+
+def test_transformer_multiport_rejects_incomplete_winding_phase_inventory():
+    nodes = _winding_nodes()[:-1]
+    labels = tuple(
+        f"{winding}:{role}"
+        for winding in ("HV", "LV")
+        for role in ("A", "B", "C")
+    )[:-1]
+    primitive, graph = _multiport(labels, nodes)
+
+    with pytest.raises(ValueError, match="complete HV/LV A/B/C inventories"):
+        _validate_transformer_multiport_terminal_binding(primitive, graph)
+
+
+def test_transformer_multiport_rejects_hv_lv_alias_to_same_core_terminal_role():
+    nodes = tuple(
+        SimpleNamespace(
+            node_id=node.node_id,
+            kind=node.kind,
+            equipment_id=node.equipment_id,
+            terminal_role="FROM",
+            conductor_role=node.conductor_role,
+        )
+        for node in _winding_nodes()
+    )
+    labels = tuple(
+        f"{winding}:{role}"
+        for winding in ("HV", "LV")
+        for role in ("A", "B", "C")
+    )
+    primitive, graph = _multiport(labels, nodes)
+
+    with pytest.raises(ValueError, match="distinct Core terminal roles"):
+        _validate_transformer_multiport_terminal_binding(primitive, graph)
