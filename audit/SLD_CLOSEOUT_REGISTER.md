@@ -53,3 +53,9 @@ The implementation is sufficiently mature to stop broad feature development and 
 3. Consolidate the local interactive acceptance run into one engineer-journey checklist.
 4. Complete GUI and visual acceptance when the user authorizes runtime checks.
 5. Review PR scope/history and decide merge readiness; do not merge automatically.
+
+
+### DRAFT-CORE-04 — commit dependency-order correction (2026-12-17)
+- The #1696 workflow at head fe50e40 reported 2 failures / 41 passes in the DraftNetwork-to-Core commit tests. Both failures were Line/Cable branch replacements whose deterministic draft-ID sort created the branch before the draft Bus endpoint owners.
+- A source correction now orders prepared equipment commands by canonical endpoint-owner dependencies and rejects dependency cycles before Core mutation. The existing regression additionally asserts both Bus objects are committed.
+- Source correction and regression authored only; rerun and live acceptance remain pending.
