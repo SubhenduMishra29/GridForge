@@ -21605,3 +21605,24 @@ SLD-31 — 2026-12-17
 - Added a transformer-specific invariant: two distinct terminal identities owned by the same Transformer cannot be joined by a galvanic CONTINUITY edge, even when both nodes carry the same phase label. HV/LV coupling remains the explicit transformer multiport responsibility; no conductor edge is inferred from shared A/B/C labels.
 - Added regressions for rejected HV-to-LV continuity and for independent winding terminals without an explicit coupling edge. Existing explicit neutral grounding and earth-return connection kinds are unchanged; no earth path is inferred.
 - Source-only; tests, imports, CI, runtime and GUI checks were not executed.
+
+
+======================================================================
+PROTECTION-COORDINATION-04 — EXACT TIMING EVIDENCE AND CONSERVATIVE CTI — 2026-12-17
+======================================================================
+
+- Tightened Core timing-envelope matching to require exact equality with the
+  corresponding function's resolved scenario current. The prior relative
+  tolerance could accept a nearby but distinct manufacturer/test operating
+  point despite the exact-current evidence contract.
+- Clarified Application/Core current-basis documentation: ANSI 51 evidence
+  uses CT-secondary amperes; ANSI 51N evidence uses primary amperes after
+  explicit NEUTRAL_CT/CBCT conversion. No implicit CT scaling is performed.
+- Added headless Core regressions for exact current matching, rejection of a
+  near-but-not-equal current, conservative CTI using upstream minimum time,
+  downstream maximum time and maximum breaker clearing time, and NOT_ASSESSED
+  handling when either timing envelope or maximum clearing-time evidence is
+  missing.
+- Tests were authored but not executed. No imports, CI, runtime, GUI, trip
+  dispatch, or breaker mutation checks were performed. Protection Study
+  remains non-operating; PR #1696 remains Draft.
