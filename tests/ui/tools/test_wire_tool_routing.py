@@ -197,3 +197,45 @@ def test_targeted_wire_rejection_uses_canonical_terminal_selection_identity(
             "terminal",
         )
     ]
+
+
+
+def test_application_command_rejection_keeps_preview_and_targets_exact_terminal():
+    snap = SimpleNamespace(
+        object_id="CB-29",
+        terminal_name="line",
+        source=None,
+        draft_id=None,
+    )
+    endpoint = object()
+    calls = []
+
+    class _Preview:
+        def update_target(self, value, *, valid, reason):
+            calls.append(("preview", value, valid, reason))
+
+    tool = object.__new__(WireTool)
+    tool._preview = _Preview()
+    tool._start_snap = SimpleNamespace(object_id="CB-29", terminal_name="line")
+    tool._failure_reason = ""
+    tool._update_terminal_marker_feedback = lambda source, target, *, target_state: calls.append(
+        ("marker", source, target, target_state)
+    )
+    tool._report_targeted_feedback = lambda message, target: calls.append(
+        ("diagnostic", message, target)
+    )
+    tool._show_preview = lambda: calls.append(("show-preview",))
+
+    tool._report_connection_rejection(
+        "Connection was not created: terminal is already connected.",
+        endpoint,
+        snap,
+    )
+
+    assert tool._failure_reason == "Connection was not created: terminal is already connected."
+    assert calls == [
+        ("preview", endpoint, False, tool._failure_reason),
+        ("marker", tool._start_snap, snap, "invalid_target"),
+        ("diagnostic", tool._failure_reason, snap),
+        ("show-preview",),
+    ]
