@@ -132,3 +132,9 @@ The implementation is sufficiently mature to stop broad feature development and 
 - Added a transformer-specific invariant: two distinct terminal identities owned by the same Transformer cannot be joined by a galvanic CONTINUITY edge, even when both nodes carry the same phase label. HV/LV coupling remains the explicit transformer multiport responsibility; no conductor edge is inferred from shared A/B/C labels.
 - Added regressions for rejected HV-to-LV continuity and for independent winding terminals without an explicit coupling edge. Existing explicit neutral grounding and earth-return connection kinds are unchanged; no earth path is inferred.
 - Source-only; tests, imports, CI, runtime and GUI checks were not executed.
+
+
+### SLD-28 / TRANSFORMER-WINDING-ATTACHMENT-IDENTITY-01 — 2026-12-17
+- Added fail-closed transformer winding identity validation in `core/network/phase_domain_conductor_network.py`: distinct HV/LV names, exclusive Core terminal ownership per winding, unique conductor roles within each winding, explicit phase-versus-neutral terminal separation, and unique canonical Bus attachment slot ownership across distinct winding terminals.
+- Preserved valid multi-phase mapping (A/B/C on one winding terminal), exact Bus attachment IDs, and explicit neutral-only grounding/earth-return behavior. No implicit neutral, earth, or HV/LV conductive path is created.
+- Verification boundary: source change only; tests/imports/CI/runtime/numerical/GUI checks were not run. Keep transformer physical topology acceptance open.
