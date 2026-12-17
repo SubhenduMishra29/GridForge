@@ -1665,3 +1665,10 @@ This contribution is code hardening and integration against the latest fetched #
 - Draft/Core fixtures now use canonical draft Bus IDs, explicitly include draft Bus equipment for the presentation-layer round-trip, and preserve the exact selected wire connection/route/layer metadata in Line/Cable branch-replacement commands.
 - Corrections are source-level only. No tests, imports, startup, CI, GUI or numerical checks were run locally. Workflow rerun/acceptance remains pending.
 - PR #1696 remains Draft; no issue closure or merge is authorized.
+
+### STARTUP-02 / DRAFT-CORE-03 — 2026-12-17
+
+- Reports workspace startup correction: import `QHBoxLayout` from the centralized `ui.core.qt` boundary.
+- Draft commit fixture correction: explicitly scope Bus endpoints to the active DraftNetwork when the Bus is itself a draft asset; Line/Cable replacement retains draft ownership for both original Bus endpoints.
+- Commit-boundary assertions now inspect the canonical nested topology endpoint mapping instead of assuming root-level equipment identity fields.
+- Source-level changes only; no local tests/imports/startup/CI/GUI/numerical checks run. New GitHub workflow verification is pending. PR #1696 remains Draft.
