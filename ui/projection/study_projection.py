@@ -33,6 +33,7 @@ from core.application.events import (
     StudyCaseUpdated,
     StudyCompleted,
     StudyFailed,
+    StudyQueued,
     StudyStarted,
 )
 
