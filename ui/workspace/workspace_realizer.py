@@ -168,11 +168,19 @@ class WorkspaceRealizer:
                     else EditorContext(workspace=workspace_id, area=area, editor=editor, region=next(region for region in editor.regions if region.region_id == region_id), engineering=EngineeringContext(discipline=editor.editor_type))
                 )
                 activate(editor_id, area=area, region_id=region_id, context=context)
-                if preferences is not None and getattr(preferences, 'workspace_id', None) == workspace_id:
+                if preferences is not None:
                     widget = self._editor_host.widget(editor_id)
                     apply_preferences = getattr(widget, 'apply_workspace_preferences', None)
                     if callable(apply_preferences):
-                        apply_preferences(region_visibility=dict(preferences.region_visibility), splitter_sizes=dict(preferences.splitter_sizes))
+                        if isinstance(preferences, dict):
+                            visibility = preferences.get('region_visibility', {})
+                            splitter_sizes = preferences.get('splitter_sizes', {})
+                        else:
+                            if getattr(preferences, 'workspace_id', None) != workspace_id:
+                                raise WorkspaceRealizationError('Workspace preferences do not match the target workspace.')
+                            visibility = dict(preferences.region_visibility)
+                            splitter_sizes = dict(preferences.splitter_sizes)
+                        apply_preferences(region_visibility=visibility, splitter_sizes=splitter_sizes)
                 self._focused_area_id = area.area_id
 
     def capture_workspace_preferences(self) -> dict[str, object]:
