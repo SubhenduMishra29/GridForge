@@ -18,6 +18,7 @@ from .topology_endpoint_reference import TopologyEndpointReference
 
 class PhaseDomainNodeKind(str, Enum):
     BUS_CONDUCTOR = "BUS_CONDUCTOR"
+    BUSBAR_CONDUCTOR = "BUSBAR_CONDUCTOR"
     BRANCH_TERMINAL = "BRANCH_TERMINAL"
     EQUIPMENT_TERMINAL = "EQUIPMENT_TERMINAL"
     FAULT_NODE = "FAULT_NODE"
@@ -100,6 +101,13 @@ class PhaseDomainConductorNode:
                 raise ValueError("Bus-conductor nodes require an explicit bus_id.")
             if self.topology_reference is None:
                 raise ValueError("Bus-conductor nodes require an exact canonical Bus attachment topology_reference.")
+        if kind is PhaseDomainNodeKind.BUSBAR_CONDUCTOR:
+            if self.bus_id is None:
+                raise ValueError("Busbar-conductor nodes require an explicit bus_id.")
+            if self.equipment_id is not None or self.terminal_role is not None:
+                raise ValueError("Busbar-conductor nodes cannot claim equipment terminal identity.")
+            if self.topology_reference is not None:
+                raise ValueError("Busbar-conductor nodes are aggregates and cannot claim an SLD endpoint reference.")
         if self.topology_reference is not None:
             if not isinstance(self.topology_reference, TopologyEndpointReference):
                 raise TypeError("topology_reference must be a canonical TopologyEndpointReference.")
@@ -558,7 +566,7 @@ def build_phase_domain_conductor_network_from_sld(
                     busbar_nodes[busbar_key] = busbar_node_id
                     add_node(PhaseDomainConductorNode(
                         node_id=busbar_node_id,
-                        kind=PhaseDomainNodeKind.BUS_CONDUCTOR,
+                        kind=PhaseDomainNodeKind.BUSBAR_CONDUCTOR,
                         conductor_role=conductor_role,
                         conductor_id=stable_id("busbar-conductor", conductor_role),
                         bus_id=attachment.bus_id,
@@ -698,7 +706,7 @@ def build_phase_domain_conductor_network_from_sld(
                     busbar_nodes[busbar_key] = busbar_node_id
                     add_node(PhaseDomainConductorNode(
                         node_id=busbar_node_id,
-                        kind=PhaseDomainNodeKind.BUS_CONDUCTOR,
+                        kind=PhaseDomainNodeKind.BUSBAR_CONDUCTOR,
                         conductor_role=conductor_role,
                         conductor_id=stable_id("busbar-conductor", conductor_role),
                         bus_id=attachment.bus_id,
@@ -874,7 +882,7 @@ def build_phase_domain_conductor_network_from_sld(
                         busbar_nodes[busbar_key] = busbar_node_id
                         add_node(PhaseDomainConductorNode(
                             node_id=busbar_node_id,
-                            kind=PhaseDomainNodeKind.BUS_CONDUCTOR,
+                            kind=PhaseDomainNodeKind.BUSBAR_CONDUCTOR,
                             conductor_role=path.conductor_role,
                             conductor_id=stable_id("busbar-conductor", path.conductor_role),
                             bus_id=attachment.bus_id,
@@ -1094,7 +1102,7 @@ def build_single_terminal_equipment_conductor_nodes(
             ))
             nodes.setdefault(busbar_node_id, PhaseDomainConductorNode(
                 node_id=busbar_node_id,
-                kind=PhaseDomainNodeKind.BUS_CONDUCTOR,
+                kind=PhaseDomainNodeKind.BUSBAR_CONDUCTOR,
                 conductor_role=role,
                 conductor_id=stable_id("busbar-conductor", role),
                 bus_id=attachment.bus_id,
