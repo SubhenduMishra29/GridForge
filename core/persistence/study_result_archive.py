@@ -915,7 +915,16 @@ class StudyResultArchive:
         *,
         activation_generation: int | None = None,
         study_id: UUID | None = None,
+        skip_invalid_records: bool = False,
     ) -> tuple[ArchivedStudyResult, ...]:
+        """Load scoped records; optionally omit corrupt entries for diagnostic listings.
+
+        Exact-record retrieval remains strict. Diagnostic callers must pair a
+        tolerant listing with verify() so omitted records remain visible as
+        integrity findings rather than being silently treated as absent.
+        """
+        if not isinstance(skip_invalid_records, bool):
+            raise TypeError("skip_invalid_records must be a bool.")
         project_id = project_id.strip() if isinstance(project_id, str) else project_id
         project_dir = self._root / self._project_key(project_id)
         if activation_generation is not None and (
@@ -938,11 +947,16 @@ class StudyResultArchive:
             if not directory.exists():
                 continue
             for path in directory.glob(f"{prefix}*.json"):
-                record = self._read(path, expected_project_id=project_id)
-                if activation_generation is not None and record.result.activation_generation != activation_generation:
-                    raise StudyResultArchiveError("Study Result archive activation-generation path mismatch.")
-                if study_id is not None and record.result.study_id != study_id:
-                    raise StudyResultArchiveError("Study Result archive study identity path mismatch.")
+                try:
+                    record = self._read(path, expected_project_id=project_id)
+                    if activation_generation is not None and record.result.activation_generation != activation_generation:
+                        raise StudyResultArchiveError("Study Result archive activation-generation path mismatch.")
+                    if study_id is not None and record.result.study_id != study_id:
+                        raise StudyResultArchiveError("Study Result archive study identity path mismatch.")
+                except StudyResultArchiveError:
+                    if not skip_invalid_records:
+                        raise
+                    continue
                 records.append(record)
         return tuple(sorted(records, key=lambda item: (item.saved_at, str(item.record_id))))
 
