@@ -41,9 +41,12 @@ def _non_empty_id(value: str, name: str) -> str:
 class CoordinationRelayCharacteristic:
     """One explicitly configured inverse-time function element.
 
-    pickup_current_a and scenario currents must use the same ampere convention.
-    The Application adapter supplies CT-secondary amperes in the integrated
-    Protection Study path. This Core function never infers CT scaling.
+    pickup_current_a, scenario currents, and any operating-time envelope
+    current must use the same function-specific pickup basis. In the integrated
+    Protection Study path, ANSI 51 uses CT-secondary amperes while ANSI 51N
+    uses primary amperes after explicit neutral-CT/CBCT conversion. This Core
+    function never infers CT scaling; callers must supply already-normalized
+    values consistently.
     """
 
     function_id: str
@@ -127,7 +130,13 @@ class CoordinationPair:
 
 @dataclass(frozen=True, slots=True)
 class RelayOperatingTimeEnvelope:
-    """Manufacturer/test timing bounds for one function at one exact fault current."""
+    """Manufacturer/test timing bounds at one exact function-basis fault current.
+
+    current_a must use the same basis as that function pickup_current_a and the
+    corresponding FaultCurrentScenario.function_currents_a value. The grader
+    deliberately rejects a basis/value mismatch from the tolerance-aware
+    assessment rather than converting CT quantities or interpolating evidence.
+    """
 
     function_id: str
     current_a: float
