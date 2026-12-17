@@ -1153,7 +1153,6 @@ def test_locked_sld_layer_rejects_annotation_block_changes_and_removal():
 def test_core_simple_wire_rejects_measurement_secondary_to_bus_or_junction():
     from core.model import CurrentTransformer, EndpointReference
     from core.model.endpoint_reference import EquipmentType
-    from core.network import ConnectivityError
 
     network = Network()
     bus = Bus("BUS-SECONDARY-BOUNDARY", nominal_voltage_kv=33.0)
@@ -1243,3 +1242,33 @@ def test_draft_network_rejects_measurement_secondary_to_core_junction():
         draft.validate_connection_candidate(connection, network=network)
 
     assert draft.connections == ()
+
+
+@pytest.mark.parametrize(
+    ("equipment_type", "secondary_role"),
+    (
+        ("ct", "S1"),
+        ("pt", "secondary_a"),
+        ("cvt", "X1"),
+    ),
+)
+def test_topology_pair_boundary_rejects_every_measurement_secondary_family(
+    equipment_type, secondary_role
+):
+    from core.model.endpoint_reference import EndpointReference, EquipmentType
+    from core.network.electrical_boundary import (
+        EndpointCompatibility,
+        EndpointCompatibilityError,
+    )
+
+    secondary = TopologyEndpointReference.from_terminal(
+        EndpointReference.terminal(
+            equipment_type=EquipmentType(equipment_type),
+            equipment_id=f"{equipment_type.upper()}-SECONDARY",
+            terminal_role=secondary_role,
+        )
+    )
+    junction = TopologyEndpointReference.from_junction("JUNCTION-SECONDARY-MATRIX")
+
+    with pytest.raises(EndpointCompatibilityError, match="Measurement-secondary"):
+        EndpointCompatibility.validate_topology_pair(secondary, junction)
