@@ -271,6 +271,8 @@ class StudyResultExportService:
                 if isinstance(fields_value, dict):
                     yield from transformer_earth_return_records(fields_value, path)
                 for key, nested in value.items():
+                    if key == "fields" and isinstance(fields_value, dict):
+                        continue
                     if key == "transformer_earth_return" and isinstance(nested, dict):
                         for winding_id, record in nested.items():
                             if not isinstance(record, dict):
