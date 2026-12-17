@@ -21611,3 +21611,8 @@ SLD-31 — 2026-12-17
 - Hardened phase-domain transformer construction: HV and LV winding identifiers must be distinct; one Core terminal role cannot be claimed by both windings; duplicate conductor roles within a winding are rejected; phase and neutral conductors cannot share the same Core terminal; and a canonical (Bus ID, Bus attachment ID) slot cannot be reused by distinct winding terminals.
 - Multiphase A/B/C conductors may still share their explicitly declared winding terminal and attachment slot. Existing exact-one attachment requirement remains; no attachment ID, neutral, earth path or HV/LV galvanic connection is inferred.
 - Source correction only. No tests, imports, CI/workflows, startup, runtime, numerical or GUI checks were executed.
+
+
+2026-12-17 — SLD-29 / TRANSFORMER-WINDING-ATTACHMENT-REGRESSIONS-01
+- Added source regressions around the SLD phase-domain transformer builder: reused canonical Bus attachment slot rejection; valid A/B/C HV/LV mappings with distinct attachment identities; rejection when a declared grounded neutral lacks its own canonical Bus attachment; and explicit neutral node/ground-electrode/earth-return mapping using declared impedances.
+- Regression fixtures use the existing topology endpoint contract and stub only the physical branch-topology snapshot; tests were authored but not executed, per instruction.
