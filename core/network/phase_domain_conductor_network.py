@@ -688,22 +688,6 @@ def build_phase_domain_conductor_network_from_sld(
                         "cannot map its neutral and phase conductors to the same Core terminal."
                     )
             for conductor_role, terminal_role in terminal_roles:
-                terminal_key = str(terminal_role).casefold()
-                if terminal_key in local_terminal_roles:
-                    raise ValueError(
-                        f"Transformer {transformer.id!r} winding {winding.winding} "
-                        f"maps more than one conductor to terminal {terminal_role!r}."
-                    )
-                local_terminal_roles.add(terminal_key)
-                owner = terminal_owner_by_role.get(terminal_key)
-                winding_owner = (str(winding.winding).casefold(), conductor_role)
-                if owner is not None and owner != winding_owner:
-                    raise ValueError(
-                        f"Transformer {transformer.id!r} terminal {terminal_role!r} "
-                        "is mapped by more than one winding conductor."
-                    )
-                terminal_owner_by_role[terminal_key] = winding_owner
-            for conductor_role, terminal_role in terminal_roles:
                 terminal_key = terminal_role.casefold()
                 terminal = terminal_by_role.get(terminal_key)
                 if terminal is None:
