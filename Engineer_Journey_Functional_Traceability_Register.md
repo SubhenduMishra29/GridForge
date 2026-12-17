@@ -1657,3 +1657,11 @@ This contribution is code hardening and integration against the latest fetched #
 - Updated isolated orchestration regressions to bind an explicit test project scope for normal solver lifecycle scenarios. Added a negative case proving an unbound orchestrator cannot create a solver instance. Existing topology revision and active-project checks remain unchanged.
 - No tests/imports/CI/workflows/runtime/GUI/numerical checks were run. The existing 23-failure workflow result is not represented as resolved pending an authorized future run.
 - Commits: `c59bc81ac647dd19188d25eac015d0365f796cf5`, `978ba56c322090ce4a76cb4327508521eab037b1`.
+
+### SOLVER-02 / STARTUP-01 / DRAFT-CORE-02 — 2026-12-17
+
+- Startup correction: `StudyProjection` now imports the existing Application `StudyQueued` event. The event contract already existed; the failure was an omitted import.
+- Solver provider test harnesses for generator, motor and load now bind a deterministic project-scope authority, including the generator Application-orchestrator regression. Production project authority and fail-closed behavior are unchanged.
+- Draft/Core fixtures now use canonical draft Bus IDs, explicitly include draft Bus equipment for the presentation-layer round-trip, and preserve the exact selected wire connection/route/layer metadata in Line/Cable branch-replacement commands.
+- Corrections are source-level only. No tests, imports, startup, CI, GUI or numerical checks were run locally. Workflow rerun/acceptance remains pending.
+- PR #1696 remains Draft; no issue closure or merge is authorized.
