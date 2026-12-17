@@ -52,6 +52,14 @@ class EndpointCompatibility:
         # terminal-domain comparison.
         "line": {"FROM": "primary", "TO": "primary"},
         "cable": {"FROM": "primary", "TO": "primary"},
+        # Series power-path equipment uses the same primary conductor domain.
+        # This permits direct Line/Cable ↔ Transformer/Switchgear connections
+        # while retaining explicit rejection of measurement-secondary roles.
+        "transformer": {"FROM": "primary", "TO": "primary"},
+        "breaker": {"from": "primary", "to": "primary"},
+        "switch": {"from": "primary", "to": "primary"},
+        "disconnector": {"from": "primary", "to": "primary"},
+        "fuse": {"from": "primary", "to": "primary"},
         # Retain the descriptive legacy key for callers that still use it.
         "capacitive_voltage_transformer": {"H1": "primary", "H2": "primary", "X1": "secondary", "X2": "secondary"},
     }
