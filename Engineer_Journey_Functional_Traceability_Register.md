@@ -1572,3 +1572,10 @@ This contribution is code hardening and integration against the latest fetched #
 - Status: implementation and regression source authored; tests not executed. Core insertion, SLD projection, persistence and undo/redo runtime acceptance remain pending.
 
 - Contribution tracking: Draft PR [#1823](https://github.com/SubhenduMishra29/GridForge/pull/1823), targeting `ui-rebuild/engineering-workbench-foundation` at base SHA `61628a7346b11218459a5d6df4884bb328ade06e`. Kept Draft; reconciliation and runtime acceptance remain pending.
+
+
+### SLD-08 — committed Bus attachment wire authoring (2026-12-17)
+- BusItem exposes presentation-only node-kind metadata; MouseEventAdapter carries it in CanvasHitTarget without changing the canonical Bus object identity.
+- WireTool routes an explicit committed Bus-body hit to SnapSystem.snap_bus_attachment for that Bus ID. It does not use global nearest-object snapping as a fallback when the Bus attachment cannot be resolved within the endpoint tolerance.
+- This closes the committed-Bus endpoint resolver gap for the existing DraftNetwork Bus/Breaker authoring path. Application-owned DraftNetwork commands, commit validation, Core connectivity and SLD projection remain the mutation authorities.
+- Regressions authored for exact Bus resolver dispatch, fail-closed no-fallback behavior and hit metadata propagation. Tests not executed; interactive Bus–Breaker–Bus acceptance remains open.
