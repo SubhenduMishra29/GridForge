@@ -20813,3 +20813,10 @@ were run, per current instruction.
 - Archived exports explicitly label freshness as `ARCHIVED`; live exports retain current/stale freshness from the live read model. JSON and CSV continue to share the same provenance document.
 - Commit: `a49ad587e791ea7cdf94b8e181112461b4653e76`.
 - Static source fetch-back only. No tests, imports, CI/workflows, startup, runtime or GUI checks were run, per owner instruction. Export fixture and end-to-end acceptance remain pending.
+
+[2026-12-17] Study Result comparison — re-resolve archived inputs at the authoritative archive boundary
+- Corrected `StudyReadService.compare_study_results` in `core/application/read_service.py`: a caller-supplied detached `ArchivedStudyResultReadModel` is no longer accepted as authoritative integrity evidence. Its immutable record UUID is reloaded through `archived_result`, which re-reads the persisted envelope and performs the configured archive verification before comparison.
+- When a requested activation generation is supplied, it is checked against a supplied archived read model and propagated into exact-record lookup. UUID-based archive resolution now also propagates the requested activation generation instead of silently searching every generation.
+- This prevents stale or caller-constructed archived read models from bypassing the archive integrity gate, while preserving live-result currentness and numerical eligibility rules.
+- Commit: `ae47f0b21b0258141164287948503ab33fcbb8de`.
+- Static source fetch-back only. No tests, imports, CI/workflows, startup, runtime or GUI checks were run, per owner instruction. Mixed live/archive comparison fixtures and interactive acceptance remain pending.
