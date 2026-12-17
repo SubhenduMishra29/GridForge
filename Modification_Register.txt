@@ -21544,3 +21544,19 @@ SLD-30 — 2026-12-17
   Application Transaction. This is source-level regression coverage only;
   no tests/imports/GUI/runtime checks run. End-to-end Core command deletion,
   project save/reopen, and redo remain separate acceptance items.
+
+
+======================================================================
+SLD-31 — 2026-12-17
+======================================================================
+
+- Added Application-level Line/Cable deletion lifecycle regression coverage
+  for both automatic and engineer-owned route geometry.
+- Exercises DeleteLineCommand/DeleteCableCommand through Application history;
+  verifies Core branch removal, SLD branch-symbol/lead removal or explicit
+  orphan preservation, one atomic undo entry restoring Core identity and SLD
+  snapshots, and redo applying deletion again.
+- The regression constructs a committed Core branch and its canonical SLD
+  branch projection before invoking the real delete command. It is source-only;
+  no tests/imports/runtime/GUI checks were run.
+- Corrected the prior SLD-30 regression module's Transaction import dependency.
