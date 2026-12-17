@@ -1531,3 +1531,130 @@ def test_application_branch_delete_undo_redo_restores_core_and_sld_as_one_histor
             assert orphan.properties["lifecycle_state"] == "ORPHANED"
             assert orphan.source_endpoint is None
             assert orphan.target_endpoint is None
+
+
+
+def _branch_creation_application():
+    network = Network()
+    application = create_application(network)
+    application.attach_sld_service(SLDService(
+        SLDDocument("initial:branch-create", project_id="initial"),
+        symbol_presentation_factory=lambda _element_type: SymbolBase("bus", "bus").to_dict(),
+    ))
+    application.configure_project_presentation_contract(
+        factory=lambda context: SLDDocument(f"{context.project_id}:sld", project_id=context.project_id),
+        serializer=lambda value: value.to_dict(),
+        deserializer=lambda data: SLDDocument.from_dict(data),
+    )
+    application.new_project("Branch creation", project_id="branch-create")
+    application.execute(CreateBusCommand(bus_id="BRANCH-SOURCE", name="Source", nominal_voltage_kv=11.0))
+    application.execute(CreateBusCommand(bus_id="BRANCH-TARGET", name="Target", nominal_voltage_kv=11.0))
+    document = application.presentation
+    document.model.create_node("sld-source", equipment_id="BRANCH-SOURCE", x=0.0, y=0.0)
+    document.model.create_node("sld-target", equipment_id="BRANCH-TARGET", x=200.0, y=40.0)
+    application.clear_history()
+    return network, application, document
+
+
+@pytest.mark.parametrize("branch_kind", ("LINE", "CABLE"))
+def test_direct_branch_creation_projects_symbol_and_two_canonical_leads_with_undo_redo(branch_kind):
+    network, application, document = _branch_creation_application()
+    source = EndpointReference.bus("BRANCH-SOURCE", "attachment-0")
+    target = EndpointReference.bus("BRANCH-TARGET", "attachment-0")
+    branch_id = f"direct-{branch_kind.lower()}"
+
+    if branch_kind == "LINE":
+        command = CreateLineCommand(
+            line_id=branch_id,
+            endpoint_from=source,
+            endpoint_to=target,
+            resistance_ohm=0.12,
+            reactance_ohm=0.24,
+        )
+    else:
+        command = CreateCableCommand(
+            cable_id=branch_id,
+            endpoint_from=source,
+            endpoint_to=target,
+            length_km=1.0,
+            r1_ohm_per_km=0.1,
+            x1_ohm_per_km=0.2,
+        )
+
+    result = application.execute(command)
+    assert result.success
+    branch_node_id = f"sld-core-{branch_id}"
+    from_id = f"sld-branch-{branch_id}-from"
+    to_id = f"sld-branch-{branch_id}-to"
+    branch_node = document.model.get_node(branch_node_id)
+    assert branch_node.equipment_id == branch_id
+    assert branch_node.position == (100.0, 20.0)
+
+    from_lead = document.model.get_connection(from_id)
+    to_lead = document.model.get_connection(to_id)
+    assert from_lead.source_node_id == "sld-source"
+    assert from_lead.target_node_id == branch_node_id
+    assert from_lead.source_endpoint.bus_id == "BRANCH-SOURCE"
+    assert from_lead.target_endpoint.terminal_role == "FROM"
+    assert to_lead.source_node_id == branch_node_id
+    assert to_lead.target_node_id == "sld-target"
+    assert to_lead.source_endpoint.terminal_role == "TO"
+    assert to_lead.target_endpoint.bus_id == "BRANCH-TARGET"
+    assert from_lead.properties["core_connection_id"] == branch_id
+    assert to_lead.properties["core_connection_id"] == branch_id
+    assert not any(
+        connection.properties.get("connection_kind") == branch_kind
+        and connection.connection_id == branch_id
+        for connection in document.model.connections
+    )
+    assert application.undo_count() == 1
+
+    application.undo()
+    assert document.model.get_node_optional(branch_node_id) is None
+    assert document.model.get_connection_optional(from_id) is None
+    assert document.model.get_connection_optional(to_id) is None
+    with pytest.raises(KeyError):
+        network.get_by_identity(branch_id)
+
+    application.redo()
+    assert document.model.get_node(branch_node_id).equipment_id == branch_id
+    assert document.model.get_connection(from_id).target_endpoint.terminal_role == "FROM"
+    assert document.model.get_connection(to_id).source_endpoint.terminal_role == "TO"
+    assert network.get_by_identity(branch_id).id == branch_id
+
+
+@pytest.mark.parametrize("branch_kind", ("LINE", "CABLE"))
+def test_unconnected_branch_creation_with_placement_projects_symbol_without_leads(branch_kind):
+    network = Network()
+    application = create_application(network)
+    application.attach_sld_service(SLDService(
+        SLDDocument("initial:unconnected-branch", project_id="initial"),
+        symbol_presentation_factory=lambda _element_type: SymbolBase("bus", "bus").to_dict(),
+    ))
+    application.configure_project_presentation_contract(
+        factory=lambda context: SLDDocument(f"{context.project_id}:sld", project_id=context.project_id),
+        serializer=lambda value: value.to_dict(),
+        deserializer=lambda data: SLDDocument.from_dict(data),
+    )
+    application.new_project("Unconnected branch", project_id="unconnected-branch")
+    application.clear_history()
+    branch_id = f"unconnected-{branch_kind.lower()}"
+    if branch_kind == "LINE":
+        command = CreateLineCommand(
+            line_id=branch_id, resistance_ohm=0.1, reactance_ohm=0.2,
+            presentation_x=75.0, presentation_y=90.0,
+        )
+    else:
+        command = CreateCableCommand(
+            cable_id=branch_id, length_km=1.0, r1_ohm_per_km=0.1,
+            x1_ohm_per_km=0.2, presentation_x=75.0, presentation_y=90.0,
+        )
+    result = application.execute(command)
+    assert result.success
+    node = application.presentation.model.get_node(f"sld-core-{branch_id}")
+    assert node.equipment_id == branch_id
+    assert node.position == (75.0, 90.0)
+    assert not any(
+        connection.properties.get("core_connection_id") == branch_id
+        for connection in application.presentation.model.connections
+    )
