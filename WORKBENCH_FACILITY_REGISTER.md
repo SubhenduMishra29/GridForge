@@ -1,9 +1,9 @@
 # GridForge V2 — Master Workbench Facility and Acceptance Register
 
-**Assessment date:** 2026-12-16 (refreshed 14:25 IST)  
-**Assessment baseline:** `SubhenduMishra29/GridForge`, PR #1696 head `a390c3f7d20c6a200ca8bc817156cc07070d5eb4` (commit authored 2026-12-16 08:46:41 UTC)  
+**Assessment date:** 2026-12-17 (STD-014 source audit)  
+**Assessment baseline:** `SubhenduMishra29/GridForge`, PR #1696 head `fb994c7e2883cead71d7ce66924aacdb273a0ec9` (2026-12-17 source audit)  
 **Working repository:** `madhuri196mishra-cpu/GridForge`  
-**PR:** #1788 — Draft; documentation/traceability only  
+**Register ownership:** documentation and traceability only; #1788 was merged, and this STD-014 update is a separate follow-up contribution  
 **Purpose:** Scoped facility inventory, implementation traceability and acceptance-status ledger. This is not an exhaustive repository audit or a release-readiness certificate.
 
 ## 0. Current-baseline reconciliation
@@ -132,7 +132,7 @@ For every facility, the register records architectural owner, source evidence, i
 | STD-011 | Archived results and integrity | Core (study models/calculation results) + Application (snapshot/solver/archive/read services) + UI (authoring/results) | `core/persistence/study_result_archive.py`, read service | IMPLEMENTED IN SOURCE; INTERACTIVE/ENGINEERING ACCEPTANCE PENDING | Revision-bound detached network snapshot; study-case identity; solver/provider contract; archive integrity and provenance | Verify integrity states, provenance-preserving read and invalid/unverified behavior. | Required: Verify integrity states, provenance-preserving read and invalid/unverified behavior. Static source/diff review at a390c3f7d20c6a200ca8bc817156cc07070d5eb4 only; no test, CI, runtime, GUI or engineering acceptance executed. | #1696 Studies and Results workbench |
 | STD-012 | Archived execution comparison | Core (study models/calculation results) + Application (snapshot/solver/archive/read services) + UI (authoring/results) | Study read service and Cases panel | IMPLEMENTED IN SOURCE; INTERACTIVE/ENGINEERING ACCEPTANCE PENDING | Revision-bound detached network snapshot; study-case identity; solver/provider contract; archive integrity and provenance | Verify compatibility/currentness and rejection of unverified operands. | Required: Verify compatibility/currentness and rejection of unverified operands. Static source/diff review at a390c3f7d20c6a200ca8bc817156cc07070d5eb4 only; no test, CI, runtime, GUI or engineering acceptance executed. | #1696 Studies and Results workbench |
 | STD-013 | Study result export | Core (study models/calculation results) + Application (snapshot/solver/archive/read services) + UI (authoring/results) | `core/application/study_result_export.py` | IMPLEMENTED IN SOURCE; INTERACTIVE/ENGINEERING ACCEPTANCE PENDING | Revision-bound detached network snapshot; study-case identity; solver/provider contract; archive integrity and provenance | Verify formats, complete evidence, units, diagnostics and archive provenance. | Required: Verify formats, complete evidence, units, diagnostics and archive provenance. Static source/diff review at a390c3f7d20c6a200ca8bc817156cc07070d5eb4 only; no test, CI, runtime, GUI or engineering acceptance executed. | #1696 Studies and Results workbench |
-| STD-014 | Engineering report generation | Core (study models/calculation results) + Application (snapshot/solver/archive/read services) + UI (authoring/results) | Reports view exists as a presentation surface; full report generator not established | NOT IMPLEMENTED | Revision-bound detached network snapshot; study-case identity; solver/provider contract; archive integrity and provenance | Report templates, figures, tables, calculation assumptions and reproducible provenance. | Required: Report templates, figures, tables, calculation assumptions and reproducible provenance. Static source/diff review at a390c3f7d20c6a200ca8bc817156cc07070d5eb4 only; no test, CI, runtime, GUI or engineering acceptance executed. | #1696 Studies and Results workbench |
+| STD-014 | Engineering report generation | Core (study models/calculation results) + Application (revision-bound reads, archive and export) + UI (Reports presentation) | Reports view supports live/archive result inspection, comparison, and individual JSON/CSV result export; no composed report generator evidenced | PARTIALLY IMPLEMENTED — EXPORT FOUNDATION ONLY; INTERACTIVE/ENGINEERING ACCEPTANCE PENDING | Exact selected execution identity; project/activation/source revision; archive integrity and result provenance | Report templates, assembled study narratives, typed tables/figures, assumptions/standards/methodology, multi-study package, PDF/print output, report revision/sign-off and reproducibility manifest | Static audit at #1696 head `fb994c7e2883cead71d7ce66924aacdb273a0ec9`; no tests, CI, runtime, GUI or engineering acceptance executed. JSON/CSV result export is not a complete engineering report. | #1696 Studies/Results implementation workstream |
 | STD-015 | Study solver/provider selection | Core (study models/calculation results) + Application (snapshot/solver/archive/read services) + UI (authoring/results) | `core/application/solver_provider.py` and solver contract work | PARTIALLY IMPLEMENTED; INTERACTIVE/ENGINEERING ACCEPTANCE PENDING | Revision-bound detached network snapshot; study-case identity; solver/provider contract; archive integrity and provenance | Complete provider registry, version compatibility, backend capability and error reporting. | Required: Complete provider registry, version compatibility, backend capability and error reporting. Static source/diff review at a390c3f7d20c6a200ca8bc817156cc07070d5eb4 only; no test, CI, runtime, GUI or engineering acceptance executed. | #1696 Studies and Results workbench |
 | STD-016 | Multi-plugin solver orchestration | Core (study models/calculation results) + Application (snapshot/solver/archive/read services) + UI (authoring/results) | Architecture decision requires Application-owned orchestration | FOLLOW-ON SCOPE | Revision-bound detached network snapshot; study-case identity; solver/provider contract; archive integrity and provenance | Independent plugin solvers, synchronized clocks/exchanges and checkpoint/rollback. | Required: Independent plugin solvers, synchronized clocks/exchanges and checkpoint/rollback. Static source/diff review at a390c3f7d20c6a200ca8bc817156cc07070d5eb4 only; no test, CI, runtime, GUI or engineering acceptance executed. | #1696 Studies and Results workbench |
 | STD-017 | Study currentness and revision binding | Core (study models/calculation results) + Application (snapshot/solver/archive/read services) + UI (authoring/results) | Integration plan and Study read models | PARTIALLY IMPLEMENTED; INTERACTIVE/ENGINEERING ACCEPTANCE PENDING | Revision-bound detached network snapshot; study-case identity; solver/provider contract; archive integrity and provenance | Verify project/network revision, case fingerprint and explicit stale-result presentation. | Required: Verify project/network revision, case fingerprint and explicit stale-result presentation. Static source/diff review at a390c3f7d20c6a200ca8bc817156cc07070d5eb4 only; no test, CI, runtime, GUI or engineering acceptance executed. | #1696 Studies and Results workbench |
@@ -251,7 +251,7 @@ Project creation → SLD authoring → equipment placement → electrical connec
 | Protection → control | PARTIALLY IMPLEMENTED | Shared signal identity and explicit Application-owned arbitration; no implicit trip dispatch | Verify protection precedence/conflict outcomes and audit provenance |
 | Control → studies | PARTIALLY IMPLEMENTED | Snapshot/revision identity and measurement-channel resolution | Run a study with control-relevant inputs and inspect provenance |
 | Studies → results/archive | IMPLEMENTED IN SOURCE; INTERACTIVE/ENGINEERING ACCEPTANCE PENDING | Result projection, archive integrity, compatibility and exact-record reads | Verify live result, archive, compare and export workflows |
-| Results → reports | NOT IMPLEMENTED / PARTIAL FOUNDATION | Full engineering report generator/templates not established | Generate traceable report with assumptions, units, figures and provenance |
+| Results → reports | PARTIALLY IMPLEMENTED — result export foundation only; report generation NOT IMPLEMENTED | Reports view exposes selected-result JSON/CSV and comparison JSON export; no composed report generator or PDF/print path evidenced | Generate a traceable multi-section report with assumptions, standards/methodology, typed tables/figures, units/bases and provenance; verify revision binding and reproducibility |
 | Reports → save/reopen | PARTIALLY IMPLEMENTED | Project revision, archive/export provenance and document identity | Save/reopen and verify records, outputs and active document identity |
 
 ## 15. Explicit acceptance ledger and exclusions
@@ -313,3 +313,57 @@ Open gaps:
 - Archive integrity, execution success/currentness and engineering evidence eligibility are separate properties. A checksum-valid record is not necessarily a valid engineering result.
 
 **Ownership:** Product-code corrections belong to the #1696 Studies/Results implementation workstream. PR #1788 remains limited to this register and `Modification_Register.txt`.
+
+
+## 17. Follow-up source audit — Engineering Report Generation (STD-014)
+
+**Audit date:** 2026-12-17  
+**Audit baseline:** `SubhenduMishra29/GridForge`, PR #1696 head `fb994c7e2883cead71d7ce66924aacdb273a0ec9`.  
+**Inspection method:** static source fetch and contract review only. No tests, imports, numerical runs, CI/workflows, application startup, runtime, GUI or engineering acceptance were performed.
+
+### Source inspected
+
+- `ui/workspace/engineering_workspace_tabs.py` — `ReportsWorkspaceView`, Reports tabs, selection identity, result detail and export routing.
+- `ui/control/control_surface_host.py` — Application-hosted single-result and comparison export workflows.
+- `core/application/study_result_export.py` — JSON/CSV serialization, provenance envelope and atomic file writing.
+- `core/application/read_service.py` — Application read-model boundary (source inspected for report/read ownership).
+- `main.py` — composition-root binding of live/archive result export and Study Case controller.
+
+### What is implemented in source
+
+1. **Reports presentation foundation:** Reports is hosted in the canonical Study editor. It presents live Study Results, Transient Runs, Execution Archive, Detailed Results and Comparison pages. The view consumes Application read models and does not own numerical or persistence authority.
+2. **Selected-result identity:** live and archived executions are represented by explicit source/record identities. The active Reports page supplies its own selected identity tuple to the host; empty, stale or invalid selections are rejected rather than replaced by an unrelated selection.
+3. **Individual result export:** selected live/archive results can be exported as JSON or CSV. Live JSON uses the Application/Study Case export path; archived JSON uses exact archive record identity; CSV uses the shared `StudyResultExportService`. Archive CSV performs a fresh project-scoped Application read and confirms the requested record UUID.
+4. **Comparison export:** exactly two selected live/archive executions can be exported as JSON through the Study runtime/Application comparison path. This is a comparison payload, not a composed engineering report.
+5. **Provenance and serialization:** individual result JSON schema v2 declares the `gridforge.study-execution-provenance` contract. Provenance can include execution source, record UUID, save time, Study Case/project IDs, activation generation, source revision, study type/status/message, draft document/snapshot/revision and archive integrity status/message. Live read models can include CURRENT/STALE freshness.
+6. **File handling:** result export accepts JSON/CSV. The shared serializer writes UTF-8 CSV with a BOM and JSON with explicit non-finite-value representation. Export paths use temporary files and atomic replacement at the host/service boundary.
+
+### What is not established
+
+- No report-template model, template catalogue, report section composer, report numbering/document-control lifecycle, or report-generation service was found in the inspected paths.
+- No PDF, print-ready, DOCX or other composed-report output path was evidenced. The available individual result formats are JSON and CSV; comparison export is JSON.
+- No source evidence showed a multi-study report that combines project overview, SLD/engineering drawings, study scope, input assumptions, standards/rule profile, methodology, solver settings, warnings, limitations, result tables, figures, conclusions and appendices.
+- No report-specific typed table/figure composition contract was found. Existing Reports widgets display result details and plots, but a result presentation widget is not itself a report figure/table generator.
+- No report-level immutable manifest was evidenced that binds every included result to exact project, network/topology, Study Case, SLD/document, configuration, solver/provider and source revisions.
+- No report review/approval/signature, issue/revision history, transmittal, watermark/status or supersession workflow was evidenced.
+- No round-trip/import consumer for the exported result schemas was identified in the inspected Studies/Reports paths. Consumer interoperability and long-term schema migration remain unverified.
+- Existing result CSV is a structured serialization/flattening format, not a report-ready engineering schedule with universally typed quantity, value, unit, base, equipment/terminal/phase identity and diagnostics columns.
+
+### Required completion work
+
+1. Define an Application-owned immutable report request/snapshot contract. It must capture project identity, activation generation, project/source revision, SLD/document revision, selected Study Case identities, exact live/archive execution identities, configuration fingerprints, solver/provider/version and report scope.
+2. Define versioned report templates and a typed section model. Templates must be explicit and schema-versioned; they must not become a second authority for Core engineering state.
+3. Compose a traceable report from Application read models only. Include project and study scope, assumptions, standards/rule profile and edition, methodology, solver settings, warnings/limitations, result tables, figures, conclusions and appendices as applicable to each study type.
+4. Preserve engineering semantics in tables and plots: quantity, value, unit, base, equipment/terminal/phase identity, reference direction, source sample coverage, solver diagnostics and explicit missing/omitted-data states. Never silently truncate engineering-critical evidence.
+5. Enforce evidence eligibility independently from archive checksum integrity. Failed, cancelled, stale, discarded or unverified records may be included only as clearly labelled audit material, never presented as successful engineering evidence.
+6. Add report-level provenance and reproducibility manifest, including exact source result IDs/checksums, saved timestamps, project/activation/revision identity, study configuration, assumptions, standards profile, solver/provider and export schema/template versions.
+7. Add a controlled output path (PDF/print and any approved editable format) with deterministic rendering, fonts, page numbering, headers/footers, units, figure captions, tables, bookmarks and explicit rendering diagnostics. Do not claim standards-compliant PDF output until validated.
+8. Add report review/approval/revision lifecycle only through an explicit Application-owned document-control contract; keep authoring widgets presentation-only.
+9. Verify live/archive parity, stale-revision handling, large-result completeness, non-finite values, missing units/bases, deterministic regeneration, interrupted writes, schema migration and downstream consumer interoperability.
+10. Complete interactive, numerical/engineering and document-rendering acceptance on approved representative studies before changing status to accepted.
+
+### Disposition
+
+**PARTIALLY IMPLEMENTED — EXPORT FOUNDATION ONLY; STATICALLY REVIEWED; INTERACTIVE/ENGINEERING ACCEPTANCE PENDING.** Reports has meaningful live/archive inspection, comparison and JSON/CSV result-export infrastructure. Full engineering report generation remains unimplemented in the inspected source. Do not count the Reports tab, result export, comparison JSON or transient plot widget as a completed report generator.
+
+**Ownership:** Product implementation belongs to the #1696 Studies/Results workstream. This audit contribution changes only `WORKBENCH_FACILITY_REGISTER.md` and `Modification_Register.txt`.
