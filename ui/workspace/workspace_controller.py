@@ -87,9 +87,21 @@ class WorkspaceController:
         """Realize and activate the canonical project workspace."""
         self._ensure_open()
         self._persist_active_preferences()
-        candidate = self._manager.prepare_activate_default()
-        preferences = self._load_preferences(candidate.workspace_id)
-        self._realizer.realize(candidate.layout, workspace_id=candidate.workspace_id, preferences=preferences)
+        workspace_id = self._manager.default_workspace_id
+        if workspace_id is None:
+            raise RuntimeError("No default workspace is configured.")
+        preferences = self._load_preferences(workspace_id)
+        candidate = self._manager.prepare_activate_default(preferences=preferences)
+        try:
+            self._realizer.realize(
+                candidate.layout,
+                workspace_id=candidate.workspace_id,
+                preferences=preferences,
+            )
+        except WorkspacePreferenceRealizationError:
+            self._discard_preferences(workspace_id)
+            candidate = self._manager.prepare_activate_default()
+            self._realizer.realize(candidate.layout, workspace_id=candidate.workspace_id)
         state = self._manager.commit(candidate)
         self._bind_visibility_signal()
         return state
