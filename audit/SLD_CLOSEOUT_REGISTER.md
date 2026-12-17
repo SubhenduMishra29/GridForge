@@ -155,3 +155,8 @@ The implementation is sufficiently mature to stop broad feature development and 
 ### DRAFT-CORE-04 — DraftNetwork endpoint dependency ordering (2026-12-17)
 - Integrated the focused correction from Madhuri PR #1831: prepare all equipment commands, derive draft endpoint-owner dependencies from canonical Core endpoint mappings, and execute a deterministic topological order. Independent items retain draft-ID ordering; cycles fail closed before transaction mutation.
 - Strengthened Line/Cable branch-replacement regression with committed Bus-owner assertions. Source-only integration; no tests, imports, runtime, CI or GUI checks executed. SLD commit/undo/redo/save-reopen acceptance remains open.
+
+
+### SLD-31 / TRANSFORMER-NEUTRAL-EARTH-PATH-BOUNDARY-01 — 2026-12-17
+- Hardened the public typed `PhaseDomainShortCircuitCase` transformer multiport binding: every declared HV/LV N port must be connected by an active explicit `GROUND_ELECTRODE` edge to a local `EARTH_NODE`, and that electrode node must reach an explicit `EARTH_REFERENCE` through active `EARTH_RETURN` edges. Missing/inactive electrode edges, isolated local earth nodes and absent/inactive return paths fail closed. No neutral or earth path is inferred and no transformer HV/LV galvanic continuity is introduced.
+- Added source-only regressions for valid explicit grounding, missing electrode, missing return path and inactive grounding edges. Tests/imports/CI/runtime/numerical/GUI checks were not executed.
