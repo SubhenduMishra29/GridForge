@@ -9,10 +9,14 @@ commands.
 
 from __future__ import annotations
 
+import math
 from typing import Any
 from uuid import uuid4
 
-from ui.core.qt import QGraphicsView, QPlainTextEdit, QVBoxLayout, QWidget, Qt
+from ui.core.qt import (
+    QDoubleValidator, QGraphicsView, QHBoxLayout, QLabel, QLineEdit,
+    QPlainTextEdit, QVBoxLayout, QWidget, Qt,
+)
 from core.application.commands.control_commands import (
     AddLadderRung,
     DisconnectControlSignals,
@@ -82,6 +86,13 @@ class ControlWorkspace(QWidget):
         self._canvas = ControlCanvas()
         self._inspector = ControlInspector(application=application)
         self._status = ControlStatusBar()
+        self._cycle_time_input = QLineEdit(self)
+        self._cycle_time_input.setObjectName("ControlSimulationTime")
+        self._cycle_time_input.setText("0.0")
+        self._cycle_time_input.setMaximumWidth(120)
+        self._cycle_time_input.setValidator(
+            QDoubleValidator(0.0, 1e12, 9, self._cycle_time_input)
+        )
         self._execution_report = QPlainTextEdit(self)
         self._execution_report.setObjectName("ControlExecutionReport")
         self._execution_report.setReadOnly(True)
@@ -119,6 +130,12 @@ class ControlWorkspace(QWidget):
         surface_layout = QVBoxLayout(self._editor_surface)
         surface_layout.setContentsMargins(0, 0, 0, 0)
         surface_layout.setSpacing(0)
+        cycle_time_layout = QHBoxLayout()
+        cycle_time_layout.setContentsMargins(6, 3, 6, 3)
+        cycle_time_layout.addWidget(QLabel("Simulation time (s)", self._editor_surface))
+        cycle_time_layout.addWidget(self._cycle_time_input)
+        cycle_time_layout.addStretch(1)
+        surface_layout.addLayout(cycle_time_layout)
         surface_layout.addWidget(self._toolbar, 0)
         surface_layout.addWidget(self._view, 1)
         surface_layout.addWidget(self._execution_report, 0)
@@ -194,7 +211,12 @@ class ControlWorkspace(QWidget):
     def _execute_cycle(self) -> None:
         """Execute one Application-owned Control cycle and present its detached result."""
         try:
-            result = self._application.execute_control_cycle()
+            simulation_time = float(self._cycle_time_input.text().strip())
+            if not math.isfinite(simulation_time) or simulation_time < 0.0:
+                raise ValueError("Simulation time must be finite and non-negative.")
+            result = self._application.execute_control_cycle(
+                simulation_time=simulation_time
+            )
         except Exception as exc:
             self._status.set_status(f"Control cycle failed: {exc}")
             details = [f"Cycle could not complete: {type(exc).__name__}: {exc}"]
@@ -243,8 +265,6 @@ class ControlWorkspace(QWidget):
             ("Failed", execution.failed_decisions),
             ("Invalid", execution.invalid_decisions),
             ("Blocked", execution.blocked_decisions),
-            ("Acknowledged", execution.acknowledged_decisions),
-            ("Mismatched feedback", execution.mismatched_decisions),
         )
         for title, decisions in categories:
             lines.append(f"\n{title} ({len(decisions)})")
