@@ -1566,14 +1566,6 @@ def test_single_terminal_power_equipment_connects_directly_on_primary_domain(
     EndpointCompatibility.validate_pair(first, second)
 
 
-@pytest.mark.parametrize(
-    ("secondary_type", "secondary_role", "power_type"),
-    (
-        ("ct", "S1", "generator"),
-        ("pt", "secondary_a", "load"),
-        ("cvt", "X1", "motor"),
-    ),
-)
 
 @pytest.mark.parametrize(
     ("equipment_type", "terminal_role"),
@@ -1631,6 +1623,15 @@ def test_instrumentation_signal_terminals_are_not_ordinary_power_simple_wire_end
         )
 
 
+
+@pytest.mark.parametrize(
+    ("secondary_type", "secondary_role", "power_type"),
+    (
+        ("ct", "S1", "generator"),
+        ("pt", "secondary_a", "load"),
+        ("cvt", "X1", "motor"),
+    ),
+)
 
 def test_measurement_secondary_stays_incompatible_with_single_terminal_power_equipment(
     secondary_type, secondary_role, power_type
