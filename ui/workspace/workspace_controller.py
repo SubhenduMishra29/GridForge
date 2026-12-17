@@ -16,7 +16,7 @@ from .workspace_preference_store import WorkspacePreferenceStore, WorkspacePrefe
 
 from .workspace_layout import WorkspaceLayout
 from .workspace_manager import WorkspaceManager
-from .workspace_realizer import WorkspaceRealizer
+from .workspace_realizer import WorkspacePreferenceRealizationError, WorkspaceRealizer
 from .workspace_state import WorkspaceState
 
 
@@ -67,9 +67,18 @@ class WorkspaceController:
     def activate(self, workspace_id: str) -> WorkspaceState:
         self._ensure_open()
         self._persist_active_preferences()
-        candidate = self._manager.prepare_activate(workspace_id)
-        preferences = self._load_preferences(candidate.workspace_id)
-        self._realizer.realize(candidate.layout, workspace_id=candidate.workspace_id, preferences=preferences)
+        preferences = self._load_preferences(workspace_id)
+        candidate = self._manager.prepare_activate(workspace_id, preferences=preferences)
+        try:
+            self._realizer.realize(
+                candidate.layout,
+                workspace_id=candidate.workspace_id,
+                preferences=preferences,
+            )
+        except WorkspacePreferenceRealizationError:
+            self._discard_preferences(workspace_id)
+            candidate = self._manager.prepare_activate(workspace_id)
+            self._realizer.realize(candidate.layout, workspace_id=candidate.workspace_id)
         state = self._manager.commit(candidate)
         self._bind_visibility_signal()
         return state
@@ -142,6 +151,11 @@ class WorkspaceController:
     def _load_preferences(self, workspace_id: str) -> WorkspacePreferences | None:
         return self._preference_store.load(workspace_id) if self._preference_store is not None else None
 
+    def _discard_preferences(self, workspace_id: str) -> None:
+        if self._preference_store is not None:
+            self._preference_store.reset(workspace_id)
+            self._preference_store.sync()
+
     def _persist_active_preferences(self) -> None:
         workspace_id = self._manager.active_workspace_id
         if self._preference_store is None or workspace_id is None:
@@ -151,8 +165,17 @@ class WorkspaceController:
         splitters = captured.get("splitter_sizes", {})
         if not isinstance(visibility, dict) or not isinstance(splitters, dict):
             return
-        current = self._preference_store.load(workspace_id)
-        preferences = WorkspacePreferences(workspace_id=workspace_id, region_visibility=visibility, splitter_sizes=splitters, splitter_proportions=current.splitter_proportions if current is not None else {})
+        proportions = {
+            splitter_id: tuple(value / sum(values) for value in values)
+            for splitter_id, values in splitters.items()
+            if isinstance(values, (tuple, list)) and values and sum(values) > 0
+        }
+        preferences = WorkspacePreferences(
+            workspace_id=workspace_id,
+            region_visibility=visibility,
+            splitter_sizes=splitters,
+            splitter_proportions=proportions,
+        )
         self._preference_store.save(preferences)
         self._preference_store.sync()
 
