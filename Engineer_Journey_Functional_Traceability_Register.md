@@ -1362,3 +1362,11 @@ Status: source present — unverified. Static fetch-back only; no tests, imports
 - Archive schema v10 additively stores the pair and remains backward compatible with older manifests; JSON/CSV exports expose the case identity.
 - Unsupported/non-finite/cyclic configuration values fail closed rather than receiving unstable repr()-based fingerprints.
 - Static source fetch-back only; no tests/imports/CI/runtime/GUI/numerical checks executed. Remaining: compare live Study Case fingerprint against result manifests in the shared evidence-eligibility gate and wire solver/runtime build identity.
+
+
+## 2026-12-17 — shared Study Case-aware evidence eligibility (STD-017)
+- Live Study Result projections now compare execution-manifest case revision and SHA-256 fingerprint against the currently authored Application Study Case.
+- Evidence eligibility fails closed for missing historical provenance, missing current case, revision mismatch or fingerprint mismatch, in addition to existing status/discard/draft/project revision checks.
+- Mismatched results remain readable and exportable as historical numerical records, but are marked stale and evidence-ineligible. Archived read models retain the original case identity when available.
+- Application connects the active Study Case registry to the canonical StudyReadService; JSON/CSV exports expose case identity and refusal reasons.
+- Static source fetch-back only; no tests/imports/CI/runtime/GUI/numerical checks executed. #1696 remains Draft.
