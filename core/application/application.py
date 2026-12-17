@@ -228,6 +228,7 @@ class Application:
         self._study_read_service = StudyReadService(
             self._study_service,
             draft_version_provider=self._draft_version_token_for_document,
+            study_case_provider=self._study_cases.get,
         )
         self._control_execution = ControlExecutionService(ControlCommandDispatcher(command_manager, command_executor=self.execute))
         self._control_engine: ControlEngine | None = None
