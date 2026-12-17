@@ -1148,3 +1148,79 @@ def test_locked_sld_layer_rejects_annotation_block_changes_and_removal():
     result = application.execute(SetSLDAnnotationBlocksCommand(annotation_blocks=[original]))
     assert result.success
     assert document.to_dict() == before
+
+
+def test_core_simple_wire_rejects_measurement_secondary_to_bus_or_junction():
+    from core.model import CurrentTransformer, EquipmentType, EndpointReference
+    from core.network import ConnectivityError
+
+    network = Network()
+    bus = Bus("BUS-SECONDARY-BOUNDARY", nominal_voltage_kv=33.0)
+    ct = CurrentTransformer("CT-SECONDARY-BOUNDARY")
+    network.add_bus(bus)
+    network.add_current_transformer(ct)
+    network.add_junction(Junction("JUNCTION-SECONDARY-BOUNDARY"))
+
+    secondary = TopologyEndpointReference.from_terminal(
+        EndpointReference.terminal(
+            equipment_type=EquipmentType("ct"),
+            equipment_id=ct.id,
+            terminal_role="S1",
+        )
+    )
+    bus_attachment = TopologyEndpointReference.from_bus(
+        EndpointReference.bus(bus.id, "attachment-0")
+    )
+    junction = TopologyEndpointReference.from_junction(
+        "JUNCTION-SECONDARY-BOUNDARY"
+    )
+
+    for suffix, other in (("bus", bus_attachment), ("junction", junction)):
+        with pytest.raises(ConnectivityError, match="Measurement-secondary"):
+            network.add_simple_wire_connection(
+                SimpleWireConnection(
+                    f"wire-secondary-to-{suffix}",
+                    secondary,
+                    other,
+                )
+            )
+
+    assert network.connectivity.connection_count == 0
+
+
+def test_draft_network_rejects_measurement_secondary_to_core_junction():
+    from core.application.draft.network import (
+        DraftConnection,
+        DraftEndpointReference,
+        DraftNetwork,
+    )
+    from core.model import CurrentTransformer
+    from core.model.endpoint_reference import EquipmentType
+
+    network = Network()
+    ct = CurrentTransformer("CT-DRAFT-SECONDARY-BOUNDARY")
+    network.add_current_transformer(ct)
+    network.add_junction(Junction("JUNCTION-DRAFT-SECONDARY-BOUNDARY"))
+
+    draft = DraftNetwork("project-secondary-boundary", 1)
+    secondary = DraftEndpointReference.terminal(
+        draft_id=ct.id,
+        equipment_type=EquipmentType("ct").value,
+        terminal_role="S1",
+        scope="core",
+    )
+    junction = DraftEndpointReference(
+        "junction",
+        "JUNCTION-DRAFT-SECONDARY-BOUNDARY",
+        scope="core",
+    )
+    connection = DraftConnection(
+        "draft-wire-secondary-to-junction",
+        secondary,
+        junction,
+    )
+
+    with pytest.raises(ValueError, match="Measurement-secondary"):
+        draft.validate_connection_candidate(connection, network=network)
+
+    assert draft.connections == ()
