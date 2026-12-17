@@ -200,17 +200,11 @@ class WireTool(ToolBase):
             # in the canvas instead of re-raising through Qt's event handler.
             self._last_command_result = exc
             detail = str(getattr(exc, "message", "") or exc).strip()
-            self._failure_reason = f"Connection was not created: {detail}"
-            self._preview.update_target(
+            self._report_connection_rejection(
+                f"Connection was not created: {detail}",
                 endpoint_pair[1],
-                valid=False,
-                reason=self._failure_reason,
+                snap_result,
             )
-            self._update_terminal_marker_feedback(
-                self._start_snap, snap_result, target_state="invalid_target"
-            )
-            self._report_targeted_feedback(self._failure_reason, snap_result)
-            self._show_preview()
             return False
 
         self._last_command_result = result
@@ -220,17 +214,11 @@ class WireTool(ToolBase):
             reason = str(getattr(result, "message", "") or "").strip()
             if not reason:
                 reason = "The Application rejected the connection command."
-            self._failure_reason = f"Connection was not created: {reason}"
-            self._preview.update_target(
+            self._report_connection_rejection(
+                f"Connection was not created: {reason}",
                 endpoint_pair[1],
-                valid=False,
-                reason=self._failure_reason,
+                snap_result,
             )
-            self._update_terminal_marker_feedback(
-                self._start_snap, snap_result, target_state="invalid_target"
-            )
-            self._report_targeted_feedback(self._failure_reason, snap_result)
-            self._show_preview()
             return False
         self._clear_state()
         return True
@@ -788,6 +776,22 @@ class WireTool(ToolBase):
         # Keep both endpoint entries even when they coincide at wire start;
         # PreviewLayer safely omits zero-length graphics segments.
         return tuple(points)
+
+    def _report_connection_rejection(
+        self,
+        message: str,
+        endpoint: Any,
+        snap_result: Any,
+    ) -> None:
+        """Keep command failures on one targeted, non-mutating feedback path."""
+        detail = str(message).strip() or "The Application rejected the connection command."
+        self._failure_reason = detail
+        self._preview.update_target(endpoint, valid=False, reason=detail)
+        self._update_terminal_marker_feedback(
+            self._start_snap, snap_result, target_state="invalid_target"
+        )
+        self._report_targeted_feedback(detail, snap_result)
+        self._show_preview()
 
     def _report_targeted_feedback(self, message: str, snap_result: Any = None) -> None:
         """Target a rejected wire gesture at its exact terminal or equipment node."""
