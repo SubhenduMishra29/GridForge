@@ -7,7 +7,11 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields, is_dataclass
+import hashlib
+import json
+import math
+from enum import Enum
 from concurrent.futures import Future, ThreadPoolExecutor
 from types import MappingProxyType
 from typing import Any, Callable, Mapping
@@ -104,6 +108,8 @@ class StudyRequest:
     draft_snapshot_id: str | None = None
     draft_revision: int | None = None
     execution_manifest: StudyExecutionManifest | None = None
+    case_revision: int | None = None
+    case_fingerprint: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.study_id, UUID):
@@ -132,6 +138,56 @@ class StudyRequest:
             if isinstance(self.draft_revision, bool) or not isinstance(self.draft_revision, int) or self.draft_revision < 0:
                 raise ValueError("draft_revision must be a non-negative integer.")
         object.__setattr__(self, "configuration", _freeze_study_value(self.configuration))
+        if self.case_revision is not None and (isinstance(self.case_revision, bool) or not isinstance(self.case_revision, int) or self.case_revision < 1): raise ValueError("case_revision must be positive when supplied.")
+        if self.case_fingerprint is not None and (not isinstance(self.case_fingerprint, str) or len(self.case_fingerprint) != 64 or any(ch not in "0123456789abcdef" for ch in self.case_fingerprint)): raise ValueError("case_fingerprint must be a lowercase SHA-256 digest when supplied.")
+        if (self.case_revision is None) != (self.case_fingerprint is None): raise ValueError("Study Case revision and fingerprint provenance must be supplied together.")
+
+
+def _canonical_study_value(value: Any) -> Any:
+    """Convert supported authored values to deterministic JSON-safe values; fail closed otherwise."""
+    active: set[int] = set()
+    def convert(item: Any) -> Any:
+        if item is None or isinstance(item, (str, bool, int)):
+            return item
+        if isinstance(item, float):
+            if not math.isfinite(item): raise ValueError("Study Case configuration contains a non-finite number.")
+            return {"$float": item.hex()}
+        if isinstance(item, complex):
+            if not math.isfinite(item.real) or not math.isfinite(item.imag): raise ValueError("Study Case configuration contains a non-finite complex number.")
+            return {"$complex": [item.real.hex(), item.imag.hex()]}
+        if isinstance(item, UUID): return {"$uuid": str(item)}
+        if isinstance(item, Enum): return {"$enum": f"{type(item).__module__}.{type(item).__qualname__}", "value": convert(item.value)}
+        identity = id(item)
+        if identity in active: raise ValueError("Study Case configuration contains a cyclic value.")
+        if isinstance(item, Mapping):
+            if any(not isinstance(key, str) for key in item): raise TypeError("Study Case configuration mapping keys must be strings.")
+            active.add(identity)
+            try: return {key: convert(item[key]) for key in sorted(item)}
+            finally: active.remove(identity)
+        if isinstance(item, (tuple, list)):
+            active.add(identity)
+            try: return [convert(value) for value in item]
+            finally: active.remove(identity)
+        if isinstance(item, (set, frozenset)):
+            active.add(identity)
+            try:
+                values = [convert(value) for value in item]
+                return {"$set": sorted(values, key=lambda value: json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False))}
+            finally: active.remove(identity)
+        if is_dataclass(item) and not isinstance(item, type):
+            active.add(identity)
+            try: return {"$dataclass": f"{type(item).__module__}.{type(item).__qualname__}", "fields": {field.name: convert(getattr(item, field.name)) for field in fields(item)}}
+            finally: active.remove(identity)
+        raise TypeError(f"Unsupported Study Case configuration value: {type(item).__module__}.{type(item).__qualname__}.")
+    return convert(value)
+
+
+def study_case_fingerprint(study_type: str, configuration: Mapping[str, Any]) -> str:
+    """Return SHA-256 over canonical authored numerical Study Case inputs."""
+    if not isinstance(study_type, str) or not study_type.strip(): raise ValueError("study_type must be non-empty for fingerprinting.")
+    payload = {"fingerprint_schema": "gridforge.study-case-inputs", "fingerprint_version": 1, "study_type": study_type.strip(), "configuration": _canonical_study_value(configuration)}
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
 
 
 def _freeze_study_value(value: Any) -> Any:
@@ -171,6 +227,8 @@ class StudyCaseDefinition:
     study_type: str
     configuration: Mapping[str, Any]
     display_name: str = ""
+    case_revision: int = 1
+    case_fingerprint: str = ""
 
     def __post_init__(self) -> None:
         if not isinstance(self.study_id, UUID):
@@ -190,6 +248,10 @@ class StudyCaseDefinition:
         object.__setattr__(self, "project_id", self.project_id.strip())
         object.__setattr__(self, "study_type", study_type)
         object.__setattr__(self, "configuration", _freeze_study_value(self.configuration))
+        if isinstance(self.case_revision, bool) or not isinstance(self.case_revision, int) or self.case_revision < 1: raise ValueError("Study Case revision must be positive.")
+        expected_fingerprint = study_case_fingerprint(study_type, self.configuration)
+        if self.case_fingerprint and self.case_fingerprint != expected_fingerprint: raise ValueError("Study Case fingerprint does not match its authored configuration.")
+        object.__setattr__(self, "case_fingerprint", expected_fingerprint)
         name = str(self.display_name).strip() or f"{study_type.replace('_', ' ').title()} Study"
         object.__setattr__(self, "display_name", name)
 
@@ -224,6 +286,8 @@ class StudyExecutionManifest:
     draft_document_id: str | None = None
     draft_snapshot_id: str | None = None
     draft_revision: int | None = None
+    case_revision: int | None = None
+    case_fingerprint: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.study_id, UUID):
@@ -240,6 +304,9 @@ class StudyExecutionManifest:
             raise ValueError("manifest topology_revision must be non-negative.")
         if isinstance(self.manifest_version, bool) or not isinstance(self.manifest_version, int) or self.manifest_version != 1:
             raise ValueError("unsupported StudyExecutionManifest version.")
+        if self.case_revision is not None and (isinstance(self.case_revision, bool) or not isinstance(self.case_revision, int) or self.case_revision < 1): raise ValueError("manifest case_revision must be positive when supplied.")
+        if self.case_fingerprint is not None and (not isinstance(self.case_fingerprint, str) or len(self.case_fingerprint) != 64 or any(ch not in "0123456789abcdef" for ch in self.case_fingerprint)): raise ValueError("manifest case_fingerprint must be a lowercase SHA-256 digest when supplied.")
+        if (self.case_revision is None) != (self.case_fingerprint is None): raise ValueError("Study Case revision and fingerprint provenance must be supplied together.")
         if self.solver_provenance_status not in {"not_reported", "recorded"}:
             raise ValueError("invalid solver provenance status.")
         if not isinstance(self.solver_resolutions, tuple):
@@ -597,6 +664,8 @@ class StudyService:
                 draft_document_id=request.draft_document_id,
                 draft_snapshot_id=request.draft_snapshot_id,
                 draft_revision=request.draft_revision,
+                case_revision=request.case_revision,
+                case_fingerprint=request.case_fingerprint,
             )
             result = StudyResult(
                 study_id=request.study_id,
