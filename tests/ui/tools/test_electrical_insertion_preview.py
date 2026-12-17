@@ -578,3 +578,59 @@ def test_pt_cvt_shunt_tool_completes_two_endpoint_selection_without_series_wire_
     assert tool._shunt_position is None
     assert tool._shunt_endpoint_a is None
     assert any("attached in shunt" in message for message in messages)
+
+
+
+def test_unsuccessful_insertion_result_targets_the_exact_wire_diagnostic(qapp):
+    targeted = []
+    messages = []
+    controller = SimpleNamespace(
+        show_status_message=messages.append,
+        show_targeted_diagnostic=lambda message, identity, domain: targeted.append(
+            (message, identity, domain)
+        ),
+    )
+    tool = ElectricalInsertionTool(
+        controller=controller,
+        application=object(),
+        selection_manager=object(),
+        snap_system=object(),
+        preview_layer=FakePreviewLayer(),
+        symbol_registry=FakeSymbolRegistry(_breaker_definition()),
+    )
+    tool.begin("breaker", orientation=0.0)
+    tool.activate()
+    target = {
+        "connection_id": "wire-42",
+        "closest_point": (15.0, 20.0),
+        "source": (0.0, 20.0),
+        "target": (30.0, 20.0),
+        "route": ((10.0, 20.0), (20.0, 20.0)),
+        "segment_index": 1,
+        "route_geometry": {
+            "presentation_id": "presentation-wire-42",
+            "core_connection_id": "wire-42",
+            "source_endpoint": {"node_id": "BUS-A", "terminal_role": "terminal"},
+            "target_endpoint": {"node_id": "BUS-B", "terminal_role": "terminal"},
+            "source": (0.0, 20.0),
+            "target": (30.0, 20.0),
+            "points": ((10.0, 20.0), (20.0, 20.0)),
+            "route_ownership": "engineer",
+            "routing_mode": "orthogonal",
+        },
+    }
+    tool._terminal_anchors = lambda: {"from": (-10.0, 0.0), "to": (10.0, 0.0)}
+    tool._resolve_target = lambda _event: target
+    tool.execute_command = lambda _command: SimpleNamespace(
+        success=False,
+        message="INSERTION_TERMINAL_CONNECTION_FAILED: terminal line is occupied.",
+        metadata={},
+    )
+
+    assert tool.on_mouse_release(SimpleNamespace()) is False
+    assert tool._target is not None
+    assert tool._target["connection_id"] == "wire-42"
+    assert len(targeted) == 1
+    assert targeted[0][1:] == ("wire-42", "connection")
+    assert "terminal line is occupied" in targeted[0][0]
+    assert messages == []
