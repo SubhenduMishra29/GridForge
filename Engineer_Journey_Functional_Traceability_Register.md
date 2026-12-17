@@ -1370,3 +1370,10 @@ Status: source present — unverified. Static fetch-back only; no tests, imports
 - Mismatched results remain readable and exportable as historical numerical records, but are marked stale and evidence-ineligible. Archived read models retain the original case identity when available.
 - Application connects the active Study Case registry to the canonical StudyReadService; JSON/CSV exports expose case identity and refusal reasons.
 - Static source fetch-back only; no tests/imports/CI/runtime/GUI/numerical checks executed. #1696 remains Draft.
+
+
+## 2026-12-17 — evidence eligibility at comparison and inspector boundaries
+- Live result comparison (transient and non-transient) now consumes the shared StudyResultReadModel.evidence_eligible decision and refuses numerical deltas when either live input is ineligible, preserving refusal codes in diagnostics.
+- Study Inspector execution details display evidence eligibility, refusal reasons and Study Case revision/fingerprint; historical values remain inspectable.
+- Application single-result JSON export now includes case revision/fingerprint and existing eligibility reasons. Shared JSON/CSV exports include the same provenance.
+- Static source fetch-back only; no tests/imports/CI/runtime/GUI/numerical checks executed. Inventory of any independent report/consumer adapters remains open.
