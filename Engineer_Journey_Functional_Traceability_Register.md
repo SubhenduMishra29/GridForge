@@ -1680,3 +1680,12 @@ This contribution is code hardening and integration against the latest fetched #
 - The four code/test files and closeout register were reconciled against exact PR base blobs before transfer; no intervening #1696 changes were overwritten.
 - Verification is source-level only. No tests/imports/startup/CI/runtime/GUI checks were run. Live Bus reconnect, Inspector, commit/undo/redo and save/reopen acceptance remain open.
 - PR #1696 remains Draft; no main-branch merge or engineering acceptance is claimed.
+
+### STUDY-RECON-01 — Madhuri Study contribution reconciliation (2026-12-17)
+
+- PR #1795 queued Study lifecycle is present in the current branch: StudyQueued event, scheduler publication ordering, submission failure and cancellation lifecycle, queued projection, stale-result suppression and duplicate-run prevention.
+- PR #1790 Study Case re-authoring is present: Application-owned update with active project/generation checks and identity preservation; StudyCaseUpdated projection refresh; controller read/update boundary; Inspector Edit/Save/Cancel; typed configuration restoration and fail-closed handling of advanced unsupported evidence.
+- PR #1792 phase-domain Short-Circuit authoring is present: active-project conductor catalog, typed fault-leg construction, unique connection identity, finite impedance checks and explicit fault-leg UI authoring.
+- No stale files were copied. The current branch contained these implementations already, so the three original PRs were closed as superseded after source-presence reconciliation.
+- Verification is source-presence only. Tests, imports, solver runs, startup, GUI, runtime and CI were not executed. Persistence round-trip, queue/cancellation race behavior, fault-type engineering validation and full end-to-end acceptance remain pending.
+- PR #1696 remains Draft; no main-branch merge or engineering acceptance is claimed.
