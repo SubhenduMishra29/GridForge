@@ -1579,3 +1579,10 @@ This contribution is code hardening and integration against the latest fetched #
 - WireTool routes an explicit committed Bus-body hit to SnapSystem.snap_bus_attachment for that Bus ID. It does not use global nearest-object snapping as a fallback when the Bus attachment cannot be resolved within the endpoint tolerance.
 - This closes the committed-Bus endpoint resolver gap for the existing DraftNetwork Bus/Breaker authoring path. Application-owned DraftNetwork commands, commit validation, Core connectivity and SLD projection remain the mutation authorities.
 - Regressions authored for exact Bus resolver dispatch, fail-closed no-fallback behavior and hit metadata propagation. Tests not executed; interactive Bus–Breaker–Bus acceptance remains open.
+
+
+### SLD-08 — Committed Bus-scoped reconnect target resolution (2026-12-17)
+- Committed Bus body hits now carry an explicit presentation-only bus_body marker through CanvasHitTarget.
+- SelectTool routes the reconnect gesture to SnapSystem.snap_bus_attachment with the exact Bus identity. A missing or ambiguous attachment is rejected without global nearest-object fallback.
+- Added regression source for hit identity, exact attachment resolution and fail-closed behavior.
+- Status: implementation and regression source authored; not executed. Live Bus-to-terminal and Bus-to-Bus reconnect, snapping, undo/redo and save/reopen acceptance remain open.
