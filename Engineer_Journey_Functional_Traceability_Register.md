@@ -1354,3 +1354,11 @@ Status: source present — unverified. Static inspection only; no tests, imports
 - Archived historical eligibility, result navigation/playback/report gates and a shared consumer-wide decision remain outstanding.
 
 Status: source present — unverified. Static fetch-back only; no tests, imports, CI, startup, runtime, GUI or numerical acceptance performed.
+
+
+## 2026-12-17 — Study Case input identity (STD-017/018)
+- Study Case authoring now emits a monotonically increasing case revision and deterministic SHA-256 fingerprint over study type plus canonical typed configuration.
+- Execution requests and StudyExecutionManifest bind the exact authored case revision/fingerprint; terminal failures preserve the same identity.
+- Archive schema v10 additively stores the pair and remains backward compatible with older manifests; JSON/CSV exports expose the case identity.
+- Unsupported/non-finite/cyclic configuration values fail closed rather than receiving unstable repr()-based fingerprints.
+- Static source fetch-back only; no tests/imports/CI/runtime/GUI/numerical checks executed. Remaining: compare live Study Case fingerprint against result manifests in the shared evidence-eligibility gate and wire solver/runtime build identity.
