@@ -1767,3 +1767,7 @@ This contribution is code hardening and integration against the latest fetched #
 ### SLD-31 — Application-level Line/Cable deletion undo/redo (2026-12-17)
 - Added parameterized tests that invoke `DeleteLineCommand` and `DeleteCableCommand` through the Application facade for auto-owned and engineer-owned routes. They assert Core branch removal, SLD symbol/lead removal or orphan retention, exactly one history entry, undo restoration of the same Core object and exact SLD snapshots, and redo deletion.
 - This covers the Application delete transaction with a pre-existing committed branch projection; it does not exercise branch creation or save/reopen. Tests are authored only and were not run. Added the missing `Transaction` import required by the preceding SLD-30 direct reconciliation regression.
+
+
+### SLD-BRANCH-CANONICAL-AUDIT-01 — branch creation audit boundary (2026-12-17)
+- Added source regression assertions that direct connected Line/Cable creation passes the committed branch-presentation audit with canonical symbol/lead identities, and that an explicitly placed unconnected branch passes the valid symbol-only state. No tests executed; draft-commit/replacement/save-reopen interactive acceptance remains open.
