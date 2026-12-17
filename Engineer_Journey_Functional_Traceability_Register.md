@@ -1418,3 +1418,9 @@ Status: source present — unverified. No tests, imports, CI, startup, runtime, 
 
 - SLD-RC-11: Committed reconnect advances the authoritative topology revision and participates in the Application SLD connection/document history scope, in addition to the existing Core/SLD transaction and semantic events.
 - Status: source present — unverified. Undo/redo, study invalidation, save/reopen and interactive acceptance remain unverified.
+
+
+### Committed reconnect activation/document fencing — 2026-12-17
+
+- SLD-RC-12: Reconnect commands carry captured project identity, activation generation and SLD document identity. Application validates all three inside the transactional pre-commit boundary; inverse commands retain the same scope.
+- Status: source present — unverified. Transactional stale-project/document rejection and undo/redo acceptance remain unverified.

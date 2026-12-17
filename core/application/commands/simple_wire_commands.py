@@ -139,6 +139,9 @@ class ReconnectSimpleWireConnectionCommand(ReversibleCommand):
         expected_endpoint_b: EndpointReference | TopologyEndpointReference,
         replacement_endpoint: EndpointReference | TopologyEndpointReference,
         end: str,
+        project_id: str,
+        activation_generation: int,
+        document_id: str,
         command_id: UUID | None = None,
         correlation_id: UUID | None = None,
         causation_id: UUID | None = None,
@@ -147,6 +150,12 @@ class ReconnectSimpleWireConnectionCommand(ReversibleCommand):
             raise ValueError("connection_id must be a non-empty string.")
         if end not in {"source", "target"}:
             raise ValueError("end must be 'source' or 'target'.")
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ValueError("project_id must be a non-empty string.")
+        if isinstance(activation_generation, bool) or not isinstance(activation_generation, int) or activation_generation < 1:
+            raise ValueError("activation_generation must be a positive integer.")
+        if not isinstance(document_id, str) or not document_id.strip():
+            raise ValueError("document_id must be a non-empty string.")
         endpoint_a = _topology_endpoint(expected_endpoint_a)
         endpoint_b = _topology_endpoint(expected_endpoint_b)
         replacement = _topology_endpoint(replacement_endpoint)
@@ -165,6 +174,9 @@ class ReconnectSimpleWireConnectionCommand(ReversibleCommand):
                 "expected_endpoint_b": endpoint_b,
                 "replacement_endpoint": replacement,
                 "end": end,
+                "project_id": project_id.strip(),
+                "activation_generation": activation_generation,
+                "document_id": document_id.strip(),
             },
             command_id=command_id or uuid4(),
             correlation_id=correlation_id,
@@ -185,6 +197,9 @@ class ReconnectSimpleWireConnectionCommand(ReversibleCommand):
             expected_endpoint_b=new_b,
             replacement_endpoint=old_endpoint,
             end=end,
+            project_id=self.payload["project_id"],
+            activation_generation=self.payload["activation_generation"],
+            document_id=self.payload["document_id"],
             correlation_id=self.correlation_id,
             causation_id=self.command_id,
         )

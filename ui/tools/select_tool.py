@@ -962,7 +962,8 @@ class SelectTool(ToolBase):
             command = ReconnectSimpleWireConnectionCommand(
                 connection_id=connection_id, expected_endpoint_a=source,
                 expected_endpoint_b=target, replacement_endpoint=replacement,
-                end=self._reconnect_end,
+                end=self._reconnect_end, project_id=project_id,
+                activation_generation=activation_generation, document_id=document_id,
             )
             result = self.execute_command(command)
             if not getattr(result, "success", False):

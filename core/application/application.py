@@ -5647,12 +5647,21 @@ class Application:
                     )
             return
 
-        if self._sld_service is None:
-            return
-
         command_type = command.command_type
 
         if command_type == "connectivity.reconnect_simple_wire":
+            lifecycle = self.project_lifecycle
+            active_context = lifecycle.context
+            active_presentation = self.presentation
+            if (
+                active_context is None or not lifecycle.has_project or lifecycle.state != "ACTIVE"
+                or active_context.project_id != command.payload.get("project_id")
+                or lifecycle.activation_generation != command.payload.get("activation_generation")
+                or getattr(active_presentation, "document_id", None) != command.payload.get("document_id")
+            ):
+                raise RuntimeError("Committed Simple Wire reconnect belongs to a stale project activation or SLD document.")
+            if self._sld_service is None:
+                raise RuntimeError("Committed Simple Wire reconnect requires the active SLD presentation service.")
             metadata = result.metadata
             self._sld_service.reconcile_simple_wire_endpoint_reconnection(
                 connection_id=str(metadata["connection_id"]),
@@ -5661,6 +5670,9 @@ class Application:
                 end=str(metadata["reconnected_end"]),
                 transaction=transaction,
             )
+            return
+
+        if self._sld_service is None:
             return
 
         if command_type == "connectivity.replace_committed_simple_wire":
