@@ -106,6 +106,44 @@ def test_builds_exact_single_terminal_phase_nodes_for_generator_motor_and_load()
     )
     assert isinstance(graph, PhaseDomainConductorNetwork)
     assert graph.topology_revision == 17
+    busbar_nodes = tuple(
+        node for node in graph.nodes
+        if node.kind is PhaseDomainNodeKind.BUSBAR_CONDUCTOR
+    )
+    assert len(busbar_nodes) == 3
+    assert {node.conductor_role for node in busbar_nodes} == {"A", "B", "C"}
+    assert all(node.bus_id == "BUS-1" and node.topology_reference is None for node in busbar_nodes)
+    assert all(
+        node.topology_reference is not None
+        for node in graph.nodes
+        if node.kind is PhaseDomainNodeKind.BUS_CONDUCTOR
+    )
+
+
+def test_busbar_aggregate_is_distinct_from_exact_bus_attachment_identity():
+    from core.network.phase_domain_conductor_network import PhaseDomainConductorNode
+
+    busbar = PhaseDomainConductorNode(
+        node_id="busbar-bus-1-phase-a",
+        kind=PhaseDomainNodeKind.BUSBAR_CONDUCTOR,
+        conductor_role="A",
+        conductor_id="busbar-conductor-a",
+        bus_id="BUS-1",
+    )
+    assert busbar.topology_reference is None
+    assert PhaseDomainConductorNode.from_dict(busbar.to_dict()) == busbar
+
+    with pytest.raises(ValueError, match="cannot claim an SLD endpoint"):
+        PhaseDomainConductorNode(
+            node_id="invalid-busbar-bus-1-phase-a",
+            kind=PhaseDomainNodeKind.BUSBAR_CONDUCTOR,
+            conductor_role="A",
+            conductor_id="busbar-conductor-a",
+            bus_id="BUS-1",
+            topology_reference=TopologyEndpointReference.from_bus(
+                EndpointReference.bus(bus_id="BUS-1", attachment_id="attachment-0")
+            ),
+        )
 
 
 def test_single_terminal_builder_rejects_missing_or_ambiguous_bus_attachment():
