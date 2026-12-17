@@ -21363,3 +21363,37 @@ PROTECTION-RECON-01 — MADHURI PROTECTION EVIDENCE RECONCILIATION — 2026-12-1
   round-trip, GUI, runtime or CI checks were run. Full dependency freshness,
   completeness, archived evidence and engineering acceptance remain open.
 - PR #1696 remains Draft; no main-branch merge or acceptance is implied.
+
+======================================================================
+STARTUP-03 / DRAFT-CORE-04 — WORKFLOW-DRIVEN CORRECTIONS — 2026-12-17
+======================================================================
+
+Observed automated PR workflow failures at #1696 head
+6b752a0eefd26e01630a226c90eb8e0892dbae08:
+
+1. Startup composition failed because ProtectionEditor had no realized
+   diagnostics Region when the composition root mounted the diagnostics
+   widget. ProtectionEditor only created diagnostics/status Region frames
+   when constructor widgets were supplied, but the composition root supplies
+   those widgets after editor construction through ControlSurfaceHost.
+   Correction: ui/editors/protection/protection_editor.py now always realizes
+   Diagnostics and Status Regions with neutral placeholders, which can be
+   replaced by the live widgets during composition.
+
+2. Draft/Core Line and Cable replacement commit failed because equipment
+   creation preparation/execution used lexical draft_id order. A branch asset
+   could therefore be created before the draft Bus endpoints it references,
+   and EndpointResolver correctly rejected the unresolved Bus identity.
+   Correction: core/application/draft/handlers.py now orders both deterministic
+   identity allocation and Core creation preparation with Bus equipment first,
+   then remaining equipment by stable draft_id. This preserves deterministic
+   ordering while ensuring Bus endpoint dependencies exist before branch
+   commands resolve them.
+
+- The corrections address exact workflow stack traces; they were not tested
+  locally and no tests/imports/startup/GUI/runtime/CI were manually run.
+- The existing automated workflow was the source of the failure evidence.
+  Fresh workflow results after these commits are required before declaring
+  either defect resolved.
+- No production endpoint resolver validation was weakened; no UI region
+  validation was bypassed.
