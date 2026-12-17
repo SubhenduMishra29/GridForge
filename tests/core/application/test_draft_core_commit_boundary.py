@@ -1574,6 +1574,64 @@ def test_single_terminal_power_equipment_connects_directly_on_primary_domain(
         ("cvt", "X1", "motor"),
     ),
 )
+
+@pytest.mark.parametrize(
+    ("equipment_type", "terminal_role"),
+    (
+        ("rtd", "A"),
+        ("rtd", "B"),
+        ("thermocouple", "POSITIVE"),
+        ("thermocouple", "NEGATIVE"),
+    ),
+)
+@pytest.mark.parametrize("topology_kind", ("bus", "junction", "signal_terminal"))
+def test_instrumentation_signal_terminals_are_not_ordinary_power_simple_wire_endpoints(
+    equipment_type, terminal_role, topology_kind
+):
+    from core.model import EndpointReference, EquipmentType
+    from core.network import TopologyEndpointReference
+    from core.network.electrical_boundary import (
+        EndpointCompatibility,
+        EndpointCompatibilityError,
+    )
+
+    signal = EndpointReference.terminal(
+        equipment_type=EquipmentType(equipment_type),
+        equipment_id=f"{equipment_type.upper()}-SIGNAL-ENDPOINT",
+        terminal_role=terminal_role,
+    )
+    if topology_kind == "bus":
+        other = TopologyEndpointReference.from_bus(
+            EndpointReference.bus(
+                bus_id="BUS-SIGNAL-ISOLATION",
+                attachment_id="attachment-0",
+            )
+        )
+    elif topology_kind == "junction":
+        other = TopologyEndpointReference.from_junction("JUNCTION-SIGNAL-ISOLATION")
+    else:
+        other_role = "B" if equipment_type == "rtd" and terminal_role == "A" else (
+            "A" if equipment_type == "rtd" else (
+                "NEGATIVE" if terminal_role == "POSITIVE" else "POSITIVE"
+            )
+        )
+        other_type = equipment_type
+        other = TopologyEndpointReference.from_terminal(
+            EndpointReference.terminal(
+                equipment_type=EquipmentType(other_type),
+                equipment_id=f"{equipment_type.upper()}-OTHER-SIGNAL-ENDPOINT",
+                terminal_role=other_role,
+            )
+        )
+
+    with pytest.raises(EndpointCompatibilityError, match="dedicated Signal/Measurement"):
+        EndpointCompatibility.validate_topology_pair(
+            TopologyEndpointReference.from_terminal(signal),
+            other,
+        )
+
+
+
 def test_measurement_secondary_stays_incompatible_with_single_terminal_power_equipment(
     secondary_type, secondary_role, power_type
 ):
