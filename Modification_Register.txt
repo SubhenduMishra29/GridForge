@@ -21092,8 +21092,7 @@ Verification boundary: GitHub source fetch-back and static content inspection on
   are saved when leaving/deactivating/closing the workspace.
 - Explicit WorkspaceLayout application remains authoritative over persisted
   preferences.
-- Remaining: resize-time debounce/persistence and deterministic reset-to-
-  canonical-default handling. No tests/imports/CI/runtime/GUI checks run.
+- Remaining: GUI acceptance of region visibility, splitter restoration, failed-realization rollback and canonical reset. No tests/imports/CI/runtime/GUI checks run.
 
 - Completed deterministic Reset to Default and splitter drag persistence:
   controller disconnects preference callbacks during reset, clears only the active workspace record,
