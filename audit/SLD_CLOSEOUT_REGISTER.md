@@ -97,3 +97,8 @@ The implementation is sufficiently mature to stop broad feature development and 
 ### SLD-31 — end-to-end Application branch deletion history (2026-12-17)
 - Added parameterized Line/Cable Application delete-command coverage for auto and engineer route ownership. Verifies Core object removal, branch symbol and lead connection removal/orphaning, one history entry, undo restoration of Core object identity plus SLD node/lead snapshots, and redo deletion.
 - Uses a pre-existing committed branch and SLD projection fixture; creation-path and project save/reopen acceptance remain separate. Source tests not executed.
+
+
+### SLD-BRANCH-CANONICAL-AUDIT-01 — direct creation and audit convergence (2026-12-17)
+- Extended Line/Cable direct-creation regressions to invoke `_audit_committed_branch_presentations`, confirming source-level consistency with the canonical branch identity contract for connected and intentionally unconnected placements.
+- This adds authored regression coverage only. No tests, imports, CI, runtime or GUI checks executed. Draft-commit/replacement/save-reopen acceptance remains open.
