@@ -73,6 +73,11 @@ class EndpointCompatibility:
         "battery": {"terminal": "primary"},
         "motor": {"terminal": "primary"},
         "synchronous_machine": {"terminal": "primary"},
+        # RTD and thermocouple terminals belong to instrumentation signal
+        # circuits, not the ordinary power Simple Wire topology. Their
+        # dedicated Signal/Measurement wiring contract is separate.
+        "rtd": {"A": "signal", "B": "signal", "B1": "signal", "B2": "signal, "A1": "signal", "A2": "signal"},
+        "thermocouple": {"POSITIVE": "signal", "NEGATIVE": "signal"},
         # Retain the descriptive legacy key for callers that still use it.
         "capacitive_voltage_transformer": {"H1": "primary", "H2": "primary", "X1": "secondary", "X2": "secondary"},
     }
@@ -91,10 +96,17 @@ class EndpointCompatibility:
         # endpoints. Enforce this before the Bus fast path so a CT/PT/CVT
         # secondary cannot be wired directly to a Bus either.
         for reference in (first, second):
-            if cls.domain(reference) == "secondary":
-                raise EndpointCompatibilityError(
-                    "Measurement-secondary terminals cannot be connected by an ordinary Simple Wire."
-                )
+            if reference.is_terminal:
+                domain = cls.domain(reference)
+                if domain == "secondary":
+                    raise EndpointCompatibilityError(
+                        "Measurement-secondary terminals cannot be connected by an ordinary Simple Wire."
+                    )
+                if domain != "primary":
+                    raise EndpointCompatibilityError(
+                        "Instrumentation signal terminals require the dedicated Signal/Measurement wiring contract; "
+                        "ordinary Simple Wire accepts only primary power terminals."
+                    )
 
         if first.is_bus or second.is_bus:
             return
@@ -129,9 +141,15 @@ class EndpointCompatibility:
                 terminal_references.append(reference)
                 if network is not None:
                     cls.validate_reference(reference, network)
-                if cls.domain(reference) == "secondary":
+                domain = cls.domain(reference)
+                if domain == "secondary":
                     raise EndpointCompatibilityError(
                         "Measurement-secondary terminals cannot be connected by an ordinary Simple Wire."
+                    )
+                if domain != "primary":
+                    raise EndpointCompatibilityError(
+                        "Instrumentation signal terminals require the dedicated Signal/Measurement wiring contract; "
+                        "ordinary Simple Wire accepts only primary power terminals."
                     )
             elif endpoint.is_bus:
                 reference = endpoint.bus_reference
