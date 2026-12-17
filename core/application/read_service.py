@@ -807,6 +807,123 @@ class StudyResultComparisonReadModel:
     transient_discontinuity_deltas: tuple[TransientDiscontinuityDeltaReadModel, ...] = ()
     comparison_scope: str = "UNKNOWN"
     provenance_diagnostics: tuple[str, ...] = ()
+    transformer_earth_return_deltas: tuple[Mapping[str, Any], ...] = ()
+
+
+def _transformer_earth_return_comparison(left_value: Any, right_value: Any) -> tuple[Mapping[str, Any], ...]:
+    """Compare winding evidence only when exact physical provenance and impedance bases agree."""
+    left_records = _find_result_evidence(left_value, "transformer_earth_return")
+    right_records = _find_result_evidence(right_value, "transformer_earth_return")
+    left_records = left_records if isinstance(left_records, Mapping) else {}
+    right_records = right_records if isinstance(right_records, Mapping) else {}
+
+    def number(value: Any) -> complex | None:
+        if isinstance(value, bool):
+            return None
+        if isinstance(value, (int, float, complex)):
+            result = complex(value)
+            return result if math.isfinite(result.real) and math.isfinite(result.imag) else None
+        if isinstance(value, Mapping):
+            if value.get("$type") == "complex":
+                try:
+                    result = complex(float(value["real"]), float(value["imag"]))
+                except (KeyError, TypeError, ValueError):
+                    return None
+                return result if math.isfinite(result.real) and math.isfinite(result.imag) else None
+            if "real" in value and "imaginary" in value:
+                try:
+                    result = complex(float(value["real"]), float(value["imaginary"]))
+                except (TypeError, ValueError):
+                    return None
+                return result if math.isfinite(result.real) and math.isfinite(result.imag) else None
+        return None
+
+    def get(mapping: Any, key: str, default: Any = None) -> Any:
+        return mapping.get(key, default) if isinstance(mapping, Mapping) else default
+
+    comparisons: list[Mapping[str, Any]] = []
+    for winding_id in sorted(set(left_records) | set(right_records), key=str):
+        left = left_records.get(winding_id)
+        right = right_records.get(winding_id)
+        if not isinstance(left, Mapping) or not isinstance(right, Mapping):
+            comparisons.append(MappingProxyType({
+                "winding_id": str(winding_id),
+                "status": "WINDING_EVIDENCE_MISSING",
+                "left": left,
+                "right": right,
+            }))
+            continue
+        left_electrode, right_electrode = get(left, "electrode", {}), get(right, "electrode", {})
+        left_return, right_return = get(left, "earth_return", {}), get(right, "earth_return", {})
+        left_segments = tuple(get(left_return, "earth_return_segments", ()) or ())
+        right_segments = tuple(get(right_return, "earth_return_segments", ()) or ())
+
+        def segment_basis(segments: tuple[Any, ...]) -> tuple[Any, ...]:
+            return tuple(
+                (
+                    get(segment, "connection_id"),
+                    get(segment, "source_reference"),
+                    get(segment, "from_node_id"),
+                    get(segment, "to_node_id"),
+                    get(segment, "impedance_ohm"),
+                )
+                for segment in segments
+            )
+
+        electrode_basis_left = (
+            get(left_electrode, "connection_id"),
+            get(left_electrode, "source_reference"),
+            get(left_electrode, "impedance_ohm"),
+        )
+        electrode_basis_right = (
+            get(right_electrode, "connection_id"),
+            get(right_electrode, "source_reference"),
+            get(right_electrode, "impedance_ohm"),
+        )
+        return_basis_left, return_basis_right = segment_basis(left_segments), segment_basis(right_segments)
+        basis_compatible = (
+            electrode_basis_left == electrode_basis_right
+            and return_basis_left == return_basis_right
+            and bool(electrode_basis_left[0])
+            and bool(return_basis_left)
+        )
+        item: dict[str, Any] = {
+            "winding_id": str(winding_id),
+            "transformer_id": get(left, "transformer_id"),
+            "winding": get(left, "winding"),
+            "status": "BASE_COMPATIBLE" if basis_compatible else "PROVENANCE_OR_IMPEDANCE_BASIS_MISMATCH",
+            "basis_compatible": basis_compatible,
+            "left": left,
+            "right": right,
+            "left_current_residual_a": get(left, "current_reconciliation_residual_a"),
+            "right_current_residual_a": get(right, "current_reconciliation_residual_a"),
+            "left_earth_node_kcl": get(left, "earth_node_kcl"),
+            "right_earth_node_kcl": get(right, "earth_node_kcl"),
+        }
+        if basis_compatible:
+            for name, left_source, right_source, field in (
+                ("electrode_current_delta_a", left_electrode, right_electrode, "current_leaving_neutral_a"),
+                ("electrode_voltage_drop_delta_v", left_electrode, right_electrode, "voltage_drop_v"),
+                ("earth_return_voltage_drop_delta_v", left_return, right_return, "voltage_drop_v"),
+            ):
+                left_number, right_number = number(get(left_source, field)), number(get(right_source, field))
+                item[name] = None if left_number is None or right_number is None else right_number - left_number
+            segment_deltas = []
+            for left_segment, right_segment in zip(left_segments, right_segments):
+                left_current = number(get(left_segment, "current_a"))
+                right_current = number(get(right_segment, "current_a"))
+                left_drop = number(get(left_segment, "voltage_drop_v"))
+                right_drop = number(get(right_segment, "voltage_drop_v"))
+                segment_deltas.append(MappingProxyType({
+                    "connection_id": get(left_segment, "connection_id"),
+                    "current_delta_a": None if left_current is None or right_current is None else right_current - left_current,
+                    "voltage_drop_delta_v": None if left_drop is None or right_drop is None else right_drop - left_drop,
+                    "left_voltage_drop_residual_v": get(left_segment, "voltage_drop_residual_v"),
+                    "right_voltage_drop_residual_v": get(right_segment, "voltage_drop_residual_v"),
+                }))
+            item["segment_deltas"] = tuple(segment_deltas)
+        comparisons.append(MappingProxyType(item))
+    return tuple(comparisons)
 
 
 def _study_result_numeric_observations(value: Any) -> dict[str, tuple[complex | float, str, tuple[Any, ...]]]:
@@ -2464,6 +2581,7 @@ class StudyReadService:
             same_source_revision=same_source_revision,
             same_activation_generation=same_activation_generation,
             numeric_deltas=tuple(numeric_deltas),
+            transformer_earth_return_deltas=_transformer_earth_return_comparison(left.value, right.value),
             comparison_scope=comparison_scope,
             provenance_diagnostics=tuple(provenance_diagnostics),
             numeric_comparison_status="COMPARABLE" if numeric_deltas else "NO_BASE_COMPATIBLE_VALUES",
