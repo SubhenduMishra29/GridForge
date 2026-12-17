@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+import math
 from typing import Callable, Iterable
 from uuid import UUID
 
@@ -116,6 +117,19 @@ class StudyCasesPanelWidget(QWidget):
         self._fault_r.setPlaceholderText("Fault resistance in ohms (default 0)")
         self._fault_x = QLineEdit(self)
         self._fault_x.setPlaceholderText("Fault reactance in ohms (default 0)")
+        self._phase_domain_fault_id = QLineEdit("FAULT-1", self)
+        self._phase_domain_fault_from = QComboBox(self)
+        self._phase_domain_fault_to = QComboBox(self)
+        self._phase_domain_fault_r = QLineEdit("0", self)
+        self._phase_domain_fault_x = QLineEdit("0", self)
+        self._phase_domain_fault_rows: list[tuple[str, str, str, str, str]] = []
+        self._phase_domain_fault_list = QListWidget(self)
+        self._phase_domain_fault_list.setMaximumHeight(100)
+        self._add_phase_domain_fault = QPushButton("Add Phase-Domain Fault Leg", self)
+        self._remove_phase_domain_fault = QPushButton("Remove Selected Fault Leg", self)
+        self._add_phase_domain_fault.clicked.connect(self._add_phase_domain_fault_leg)
+        self._remove_phase_domain_fault.clicked.connect(self._remove_phase_domain_fault_leg)
+        self._phase_domain_node_catalog_handler: Callable[[], tuple[Any, ...]] | None = None
         self._end_time = QLineEdit(self)
         self._end_time.setText("10.0")
         self._dt = QLineEdit(self)
@@ -190,6 +204,13 @@ class StudyCasesPanelWidget(QWidget):
         form.addRow("Sequence-network requirements", self._sequence_requirements)
         form.addRow("Fault resistance (Ω)", self._fault_r)
         form.addRow("Fault reactance (Ω)", self._fault_x)
+        form.addRow("Phase-domain connection ID", self._phase_domain_fault_id)
+        form.addRow("Phase-domain from conductor node", self._phase_domain_fault_from)
+        form.addRow("Phase-domain to conductor node", self._phase_domain_fault_to)
+        form.addRow("Phase-domain fault resistance (Ω)", self._phase_domain_fault_r)
+        form.addRow("Phase-domain fault reactance (Ω)", self._phase_domain_fault_x)
+        form.addRow(self._add_phase_domain_fault, self._remove_phase_domain_fault)
+        form.addRow("Phase-domain fault legs", self._phase_domain_fault_list)
         form.addRow("Transient end time (s)", self._end_time)
         form.addRow("Transient step (s)", self._dt)
         form.addRow("Transient event scenario (JSON)", self._transient_events)
@@ -369,7 +390,11 @@ class StudyCasesPanelWidget(QWidget):
             "power_flow": (self._slack_bus, self._pv_buses, self._base_mva),
             "short_circuit": (
                 self._fault_bus, self._fault_type, self._sequence_requirements,
-                self._fault_r, self._fault_x, self._base_mva,
+                self._fault_r, self._fault_x, self._phase_domain_fault_id,
+                self._phase_domain_fault_from, self._phase_domain_fault_to,
+                self._phase_domain_fault_r, self._phase_domain_fault_x,
+                self._add_phase_domain_fault, self._remove_phase_domain_fault,
+                self._phase_domain_fault_list, self._base_mva,
             ),
             "transient_stability": (
                 self._slack_bus, self._pv_buses, self._base_mva,
@@ -495,6 +520,8 @@ class StudyCasesPanelWidget(QWidget):
             label = self._authoring_form.labelForField(widget)
             if label is not None:
                 label.setVisible(visible)
+        if study_type == "short_circuit":
+            self._refresh_phase_domain_node_catalog()
 
     def set_available_buses(self, bus_ids: Iterable[str]) -> None:
         """Refresh Bus choices from the Application network read model."""
@@ -509,6 +536,7 @@ class StudyCasesPanelWidget(QWidget):
             combo.addItems(normalized)
             if previous in normalized:
                 combo.setCurrentText(previous)
+        self._refresh_phase_domain_node_catalog()
 
     def set_cases(self, cases: Iterable[object]) -> None:
         previous_id = self.selected_case_id()
@@ -557,6 +585,8 @@ class StudyCasesPanelWidget(QWidget):
         self._create_handler = handler
         owner = getattr(handler, "__self__", None) if handler is not None else None
         catalog_provider = getattr(owner, "read_protection_authoring_catalog", None)
+        self._phase_domain_node_catalog_handler = getattr(owner, "read_phase_domain_conductor_nodes", None)
+        self._refresh_phase_domain_node_catalog()
         if callable(catalog_provider):
             self.set_protection_catalog_handler(catalog_provider)
 
@@ -567,6 +597,61 @@ class StudyCasesPanelWidget(QWidget):
         """Connect Application-owned Protection function and measurement read models."""
         self._protection_catalog_handler = handler
         self._refresh_protection_catalog()
+
+    def _refresh_phase_domain_node_catalog(self) -> None:
+        if self._phase_domain_node_catalog_handler is None:
+            return
+        try:
+            nodes = tuple(self._phase_domain_node_catalog_handler())
+        except Exception as exc:
+            self._authoring_feedback.setText(f"Phase-domain conductor nodes unavailable: {exc}")
+            nodes = ()
+        for control in (self._phase_domain_fault_from, self._phase_domain_fault_to):
+            selected = control.currentData()
+            control.clear()
+            control.addItem("Select conductor node…", None)
+            for node in nodes:
+                node_id = str(getattr(node, "node_id", "")).strip()
+                if not node_id:
+                    continue
+                kind = getattr(getattr(node, "kind", None), "value", getattr(node, "kind", ""))
+                role = str(getattr(node, "conductor_role", ""))
+                bus_id = str(getattr(node, "bus_id", "") or "")
+                label = f"{node_id} — {kind} / {role}" + (f" / Bus {bus_id}" if bus_id else "")
+                control.addItem(label, node_id)
+            index = control.findData(selected)
+            control.setCurrentIndex(index if index >= 0 else 0)
+
+    def _add_phase_domain_fault_leg(self) -> None:
+        connection_id = self._phase_domain_fault_id.text().strip()
+        from_node = str(self._phase_domain_fault_from.currentData() or "").strip()
+        to_node = str(self._phase_domain_fault_to.currentData() or "").strip()
+        resistance = self._phase_domain_fault_r.text().strip() or "0"
+        reactance = self._phase_domain_fault_x.text().strip() or "0"
+        if not connection_id or not from_node or not to_node or from_node == to_node:
+            self._authoring_feedback.setText("Select two distinct conductor nodes and provide a unique fault connection ID.")
+            return
+        if any(row[0] == connection_id for row in self._phase_domain_fault_rows):
+            self._authoring_feedback.setText("Phase-domain fault connection IDs must be unique.")
+            return
+        try:
+            r_value, x_value = float(resistance), float(reactance)
+        except (TypeError, ValueError):
+            self._authoring_feedback.setText("Phase-domain fault impedance must be numeric.")
+            return
+        if not math.isfinite(r_value) or not math.isfinite(x_value) or r_value < 0.0:
+            self._authoring_feedback.setText("Phase-domain fault impedance must be finite with non-negative resistance.")
+            return
+        row = (connection_id, from_node, to_node, str(r_value), str(x_value))
+        self._phase_domain_fault_rows.append(row)
+        self._phase_domain_fault_list.addItem(f"{connection_id}: {from_node} → {to_node} | Z={r_value}+j{x_value} Ω")
+        self._phase_domain_fault_id.setText(f"FAULT-{len(self._phase_domain_fault_rows) + 1}")
+
+    def _remove_phase_domain_fault_leg(self) -> None:
+        index = self._phase_domain_fault_list.currentRow()
+        if 0 <= index < len(self._phase_domain_fault_rows):
+            self._phase_domain_fault_rows.pop(index)
+            self._phase_domain_fault_list.takeItem(index)
 
     def _refresh_protection_catalog(self, *_args: object) -> None:
         if str(self._study_type.currentData()) != "protection" or self._protection_catalog_handler is None:
@@ -1795,7 +1880,9 @@ class StudyCasesPanelWidget(QWidget):
         self._sequence_requirements.setText(f"{detail}. {explanation}")
         self._sequence_requirements.setToolTip(
             "Sequence impedances are prepared from canonical in-service Core equipment "
-            "and transformer grounding/winding configuration."
+            "and transformer grounding/winding configuration. Optional phase-domain fault legs "
+            "use explicit nodes from the active project's physical-conductor graph; when no "
+            "phase-domain legs are entered, the sequence-network study path is used."
         )
 
     def _create_study_case(self) -> None:
@@ -1827,6 +1914,7 @@ class StudyCasesPanelWidget(QWidget):
                 self._protection_scenario_id.text(),
                 tuple(self._protection_scenario_rows),
                 tuple(self._protection_coordination_rows),
+                tuple(self._phase_domain_fault_rows),
             )
         except Exception as exc:
             self._authoring_feedback.setText(
@@ -1846,6 +1934,9 @@ class StudyCasesPanelWidget(QWidget):
         self._protection_scenario_list.clear()
         self._protection_coordination_rows.clear()
         self._protection_coordination_list.clear()
+        self._phase_domain_fault_rows.clear()
+        self._phase_domain_fault_list.clear()
+        self._phase_domain_fault_id.setText("FAULT-1")
 
     def _start_run(
         self,
