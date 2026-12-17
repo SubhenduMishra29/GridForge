@@ -21713,3 +21713,5 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - Added Application-owned canonical JSON export for two verified archived transformer earth-return executions and projection detail lines for winding comparison, basis mismatch, segment deltas and left/right residual/KCL evidence.
 - Added source-only regression coverage for matching-basis deltas, source/impedance mismatch, winding identity mismatch, unreconciled evidence, missing winding evidence and comparison report export. No tests/imports/CI/workflows/runtime/GUI/numerical checks executed; tests remain unexecuted.
 - Integrated on #1696 foundation branch only. No main merge claimed.
+
+- SLD-37 follow-up: winding deltas are also gated on both Study executions being eligible; ineligible executions retain source evidence but return `EXECUTION_NOT_ELIGIBLE` with no numerical delta. Added source-only regression coverage (unexecuted).
