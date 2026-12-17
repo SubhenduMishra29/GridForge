@@ -47,7 +47,7 @@ class WorkspacePreferences:
 
     def __post_init__(self) -> None:
         _validate_workspace_id(self.workspace_id)
-        if self.schema_version != WORKSPACE_PREFERENCE_SCHEMA_VERSION:
+        if type(self.schema_version) is not int or self.schema_version != WORKSPACE_PREFERENCE_SCHEMA_VERSION:
             raise ValueError("Unsupported workspace preference schema version.")
         if not isinstance(self.region_visibility, Mapping):
             raise TypeError("region_visibility must be a mapping.")
@@ -87,7 +87,7 @@ class WorkspacePreferences:
         if not isinstance(value, Mapping):
             raise TypeError("Workspace preferences must be a mapping.")
         _validate_workspace_id(expected_workspace_id)
-        if value.get("schema_version") != WORKSPACE_PREFERENCE_SCHEMA_VERSION:
+        if type(value.get("schema_version")) is not int or value.get("schema_version") != WORKSPACE_PREFERENCE_SCHEMA_VERSION:
             raise ValueError("Unsupported workspace preference schema version.")
         if value.get("workspace_id") != expected_workspace_id:
             raise ValueError("Workspace preference identity does not match the requested workspace.")
