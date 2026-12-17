@@ -20799,3 +20799,8 @@ were run, per current instruction.
 - Existing record checksum, duplicate-identity, generation-provenance and read-only verification behavior is retained.
 - Commit: `b36558559a066662be4a38838bfda63432644786`.
 - Static source fetch-back only. No tests, imports, CI/workflows, startup, runtime or GUI checks were run, per owner instruction. Filesystem adversarial and platform-specific acceptance remain pending.
+
+[2026-12-17] Studies — STD-018 audit rebase onto latest #1696 head
+- Re-fetched #1696 after it advanced from `386c767162379f9b97f8b2f0345d69d2d61d2879` to `c1c9b778636aa473198bbdc77217434a85670ac1`; compared the two intervening commits before reapplying this documentation-only audit.
+- The archive source change adds stricter validation of typed transient operating-point and event-scenario input manifests while retaining archive schema v9. It does not add a mandatory Study Case configuration fingerprint or resolved provider/backend manifest to StudyResult/archive.
+- Updated the audit baseline and clarified the existing transient-input manifest foundation. No product code changed.
