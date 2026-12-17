@@ -1,3 +1,6 @@
+### ARCHIVE-INTEGRITY-01 — Non-regular Study Result archive entries (2026-12-17)
+- Integrity verification now reports JSON-named symbolic links and non-regular paths as invalid records, increments the scanned count, and refuses to follow/decode them. Added source-only symlink regression coverage confirming valid records remain visible and archive status becomes partial. Tests were not run.
+
 # GridForge V2 — Engineer Journey Functional Traceability Register
 
 Scope: PR #1696 — SLD Engineering Workbench only.
