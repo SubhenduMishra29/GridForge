@@ -20932,3 +20932,26 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - Reports workspace now labels every live result as EVIDENCE ELIGIBLE / EVIDENCE INELIGIBLE and provides dedicated filters for both states in addition to Current/Stale. Existing comparison selection is still routed through the Application comparison gate.
 - Protection coordination report/plot projection now requires the shared evidence_eligible decision before reading grades into report tables or plots. Its summary counts evidence-ineligible records separately from non-current/non-completed and in-progress records.
 - Source fetch-back confirms report filters/labels and Protection gate/diagnostics. No tests/imports/CI/workflows/startup/runtime/GUI/numerical checks were run.
+
+[2026-12-17] STD-018 follow-up — execution-scoped solver resolution recorder primitive
+- Added thread-safe, append-only `SolverResolutionRecorder` in the Application solver-provider module. It captures provider/plugin identity, provider and contract versions, requested/selected backend, fallback reason, numerical contract/tolerance and declared workload/coupling/precision metadata.
+- `MultiPluginSolverOrchestrator` accepts an optional recorder and records only after `add_solver` has successfully resolved, constructed, initialized and registered the solver instance. Direct provider capability lookup is not recorded as execution.
+- Added regression coverage for immutable provenance records and successful-instance-only capture.
+- Important boundary: the Application's existing shared orchestrator is not wired to this recorder. Per-study runtime construction, StudyExecutionContext ownership, StudyService cleanup, manifest/archive attachment and handler adoption remain pending. This commit does not claim that standard study handlers use provider solvers.
+- Static GitHub fetch-back only; tests have not been executed.
+
+[2026-12-17] STD-018 follow-up — per-study solver composition boundary
+- Added `core/application/study_solver_runtime.py` with immutable `StudySolverScope` and execution-local `StudySolverComposition`.
+- Each composition reuses the Application-owned provider registry but owns a distinct `MultiPluginSolverOrchestrator` and `SolverResolutionRecorder`; resolution evidence is detached into JSON-compatible manifest records.
+- Scope authority is revalidated before provider-backed solver creation and again by the orchestrator's project-scope guard. A stale project activation is rejected before provider solver initialization; recorder state cannot leak between concurrent Study compositions.
+- Exported the runtime boundary from `core.application` and added focused tests in `tests/application/test_study_solver_runtime.py` for isolation, stale activation rejection and scope validation.
+- This is the runtime primitive only: `StudyService` does not yet create/close it or attach its records to `StudyExecutionManifest`; built-in handlers remain `not_reported`. No provider execution is claimed for standard handlers.
+- Static GitHub fetch-back only; tests, imports, CI/workflows, runtime and numerical execution were not run. Application/StudyService lifecycle integration remains the next step.
+
+[2026-12-17] STD-018 follow-up — StudyService execution-scoped solver composition integration
+- Added an optional, scope-validated solver composition to immutable `StudyExecutionContext`; StudyService receives its factory from Application after the authoritative project lifecycle is attached.
+- Application creates one `StudySolverComposition` per actual study execution using the shared Application-owned provider registry and an active-project/activation-generation authority callback. Each execution owns a distinct orchestrator and recorder.
+- StudyService exposes the composition to handlers through a replaced execution context, captures detached provider resolution records into `StudyExecutionManifest`, and closes the composition after normal handler return or during exception cleanup. Cancellation before handler execution does not create a composition.
+- Terminal manifest creation now records `recorded` only when a provider-backed solver was successfully instantiated and registered; otherwise provenance remains `not_reported`. Failure-result rewrapping preserves the execution manifest.
+- Standard built-in handlers have not been changed to request provider-backed solvers; this integration enables the scoped execution contract but does not claim those solvers are in use.
+- Static GitHub fetch-back only. Tests, imports, CI/workflows, runtime, GUI and numerical execution have not been run.

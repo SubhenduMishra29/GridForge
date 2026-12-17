@@ -7,7 +7,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, fields, is_dataclass
+from dataclasses import dataclass, field, fields, is_dataclass, replace
 import hashlib
 import json
 import math
@@ -40,6 +40,7 @@ class StudyExecutionContext:
     draft_snapshot_id: str | None = None
     draft_revision: int | None = None
     draft_equipment: tuple[tuple[str, str], ...] = ()
+    solver_composition: Any | None = field(default=None, compare=False, repr=False)
 
     def __post_init__(self) -> None:
         if not isinstance(self.source_revision, ProjectRevision): raise TypeError("source_revision must be ProjectRevision.")
@@ -48,6 +49,10 @@ class StudyExecutionContext:
             raise ValueError("TopologySnapshot provenance does not match study execution context.")
         if self.project_snapshot is None:
             raise ValueError("project_snapshot is required.")
+        if self.solver_composition is not None:
+            scope = getattr(self.solver_composition, "scope", None)
+            if (getattr(scope, "project_id", None) != self.project_id or getattr(scope, "activation_generation", None) != self.activation_generation):
+                raise ValueError("Study solver composition scope does not match execution context.")
         draft_scope = (self.draft_document_id, self.draft_snapshot_id, self.draft_revision)
         if any(value is not None for value in draft_scope):
             if not all(value is not None for value in draft_scope):
@@ -430,6 +435,7 @@ class StudyService:
         self._tokens: dict[tuple[str, int, UUID], StudyCancellationToken] = {}
         self._result_persister: Callable[[StudyResult], Any] | None = None
         self._result_scope_validator: Callable[[StudyRequest, StudyExecutionContext], bool] | None = None
+        self._solver_composition_factory: Callable[[StudyExecutionContext], Any] | None = None
         # Counts by study type prevent teardown while any execution is active.
         self._active_study_types: dict[str, int] = {}
         self._lock = RLock()
@@ -478,6 +484,15 @@ class StudyService:
             if self._tokens:
                 raise RuntimeError("Cannot change Study Result persistence while studies are active.")
             self._result_persister = persister
+
+    def set_solver_composition_factory(self, factory: Callable[[StudyExecutionContext], Any] | None) -> None:
+        """Install Application authority for execution-local solver compositions."""
+        if factory is not None and not callable(factory):
+            raise TypeError("solver composition factory must be callable or None.")
+        with self._lock:
+            if self._tokens:
+                raise RuntimeError("Cannot replace solver composition factory while studies are active.")
+            self._solver_composition_factory = factory
 
     def set_result_scope_validator(
         self,
@@ -636,6 +651,27 @@ class StudyService:
                 raise RuntimeError("Reserved Study cancellation token lost its active scope.")
 
         terminal_result_committed = False
+        solver_composition = None
+        composition_closed = False
+
+        def build_execution_manifest() -> StudyExecutionManifest:
+            records = solver_composition.resolution_records if solver_composition is not None else ()
+            return StudyExecutionManifest(
+                study_id=request.study_id,
+                project_id=request.project_id,
+                activation_generation=request.activation_generation,
+                study_type=request.study_type,
+                source_revision=request.source_revision,
+                topology_revision=execution_context.topology_snapshot.topology_revision,
+                solver_provenance_status="recorded" if records else "not_reported",
+                solver_resolutions=tuple(records),
+                draft_document_id=request.draft_document_id,
+                draft_snapshot_id=request.draft_snapshot_id,
+                draft_revision=request.draft_revision,
+                case_revision=request.case_revision,
+                case_fingerprint=request.case_fingerprint,
+            )
+
         try:
             if request.draft_snapshot_id is not None and not self._draft_scope_is_current(request, execution_context):
                 raise ValueError(
@@ -644,8 +680,16 @@ class StudyService:
             if token.cancelled:
                 value = None
             else:
+                factory = self._solver_composition_factory
+                handler_context = execution_context
+                if factory is not None:
+                    solver_composition = factory(execution_context)
+                    handler_context = replace(execution_context, solver_composition=solver_composition)
                 self._event_bus.publish(StudyStarted(metadata=self._event_metadata(request, status="started")))
-                value = handler(request, execution_context, token)
+                value = handler(request, handler_context, token)
+                if solver_composition is not None:
+                    solver_composition.close()
+                    composition_closed = True
             with self._lock:
                 cancelled = token.finish()
             stale_draft = (
@@ -657,19 +701,7 @@ class StudyService:
                 if partial_provenance(value).get("execution_status") in {"completed", "cancelled", "failed"}
                 else None
             )
-            execution_manifest = StudyExecutionManifest(
-                study_id=request.study_id,
-                project_id=request.project_id,
-                activation_generation=request.activation_generation,
-                study_type=request.study_type,
-                source_revision=request.source_revision,
-                topology_revision=execution_context.topology_snapshot.topology_revision,
-                draft_document_id=request.draft_document_id,
-                draft_snapshot_id=request.draft_snapshot_id,
-                draft_revision=request.draft_revision,
-                case_revision=request.case_revision,
-                case_fingerprint=request.case_fingerprint,
-            )
+            execution_manifest = build_execution_manifest()
             result = StudyResult(
                 study_id=request.study_id,
                 project_id=request.project_id,
@@ -774,16 +806,7 @@ class StudyService:
                     draft_document_id=request.draft_document_id,
                     draft_snapshot_id=request.draft_snapshot_id,
                     draft_revision=request.draft_revision,
-                    execution_manifest=StudyExecutionManifest(
-                        study_id=request.study_id, project_id=request.project_id,
-                        activation_generation=request.activation_generation, study_type=request.study_type,
-                        source_revision=request.source_revision,
-                        topology_revision=execution_context.topology_snapshot.topology_revision,
-                        draft_document_id=request.draft_document_id, draft_snapshot_id=request.draft_snapshot_id,
-                        draft_revision=request.draft_revision,
-                        case_revision=request.case_revision,
-                        case_fingerprint=request.case_fingerprint,
-                    ),
+                    execution_manifest=build_execution_manifest(),
                 )
                 with self._lock:
                     self._results[key] = failure
@@ -806,6 +829,15 @@ class StudyService:
         except StudyResultPersistenceError:
             raise
         except Exception as exc:
+            if solver_composition is not None and not composition_closed:
+                try:
+                    solver_composition.close()
+                    composition_closed = True
+                except Exception as cleanup_exc:
+                    exc = RuntimeError(
+                        f"{exc}; Study solver composition cleanup failed: "
+                        f"{type(cleanup_exc).__name__}: {cleanup_exc}"
+                    )
             if terminal_result_committed:
                 # A terminal event-bus failure cannot rewrite an already
                 # archived numerical outcome as a solver failure.
@@ -863,16 +895,7 @@ class StudyService:
                 draft_document_id=request.draft_document_id,
                 draft_snapshot_id=request.draft_snapshot_id,
                 draft_revision=request.draft_revision,
-                execution_manifest=StudyExecutionManifest(
-                    study_id=request.study_id, project_id=request.project_id,
-                    activation_generation=request.activation_generation, study_type=request.study_type,
-                    source_revision=request.source_revision,
-                    topology_revision=execution_context.topology_snapshot.topology_revision,
-                    draft_document_id=request.draft_document_id, draft_snapshot_id=request.draft_snapshot_id,
-                    draft_revision=request.draft_revision,
-                    case_revision=request.case_revision,
-                    case_fingerprint=request.case_fingerprint,
-                ),
+                execution_manifest=build_execution_manifest(),
             )
             try:
                 self._persist_result(result)
@@ -894,6 +917,7 @@ class StudyService:
                     draft_document_id=result.draft_document_id,
                     draft_snapshot_id=result.draft_snapshot_id,
                     draft_revision=result.draft_revision,
+                    execution_manifest=result.execution_manifest,
                 )
             with self._lock:
                 self._results[key] = result

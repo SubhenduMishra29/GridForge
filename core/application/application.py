@@ -111,6 +111,7 @@ from .study import StudyCaseDefinition, StudyExecutionContext, StudyRequest, Stu
 from .protection_study import ProtectionStudyConfiguration, ProtectionStudyHandler
 from .validation import ValidationResult
 from .solver_provider import MultiPluginSolverOrchestrator, SolverProviderRegistry
+from .study_solver_runtime import StudySolverComposition, StudySolverScope
 from .simulation_session import SimulationSessionService
 
 
@@ -3799,6 +3800,17 @@ class Application:
         if not isinstance(service, ProjectLifecycleService): raise TypeError("service must be a ProjectLifecycleService.")
         if self._project_lifecycle is not None and self._project_lifecycle is not service: raise RuntimeError("Application project lifecycle is already configured.")
         self._project_lifecycle = service
+        self._study_service.set_solver_composition_factory(
+            lambda execution_context: StudySolverComposition(
+                self._solver_provider_registry,
+                scope=StudySolverScope(execution_context.project_id, execution_context.activation_generation),
+                active_scope_provider=lambda: (
+                    (service.context.project_id, service.activation_generation)
+                    if service.context is not None and service.has_project and service.state == "ACTIVE"
+                    else None
+                ),
+            )
+        )
         self._multi_plugin_solver_orchestrator.bind_project_scope_provider(
             lambda: (
                 service.context.project_id,
