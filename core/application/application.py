@@ -5693,7 +5693,7 @@ class Application:
             "model.create_line",
             "model.create_cable",
         }:
-            self._coordinate_connection_pre_commit(command, transaction)
+            self._coordinate_connection_pre_commit(command, transaction, result)
             return
 
         if command_type in {
@@ -5890,7 +5890,7 @@ class Application:
             if not model.has_node(node_id):
                 return node_id
 
-    def _coordinate_connection_pre_commit(self, command: Command, transaction: Any) -> None:
+    def _coordinate_connection_pre_commit(self, command: Command, transaction: Any, result: ApplicationResult | None = None) -> None:
         """Create the semantic SLD connection companion before Core commit."""
         if self._sld_service is None:
             return
@@ -5906,10 +5906,58 @@ class Application:
             connection_id = str(command.payload.get("line_id") or command.payload.get("cable_id"))
             connection_kind = "CABLE" if command.command_type == "model.create_cable" else "LINE"
 
-        # Line/Cable are equipment objects whose terminals can remain
-        # disconnected at creation time. Their later wiring is a separate
-        # terminal/connection operation.
-        if command.command_type in {"model.create_line", "model.create_cable"} and (source_ref is None or target_ref is None):
+        if command.command_type in {"model.create_line", "model.create_cable"}:
+            if result is None or result.value is None:
+                raise ValueError("Line/Cable creation projection requires its authoritative Core result.")
+            if source_ref is None and target_ref is None:
+                self._sld_service.reconcile_core_branch_create(
+                    branch_id=connection_id,
+                    branch_kind=connection_kind.lower(),
+                    core_object=result.value,
+                    source_endpoint=None,
+                    target_endpoint=None,
+                    source_node_id=None,
+                    target_node_id=None,
+                    transaction=transaction,
+                    x=command.payload.get("presentation_x"),
+                    y=command.payload.get("presentation_y"),
+                    correlation_id=command.correlation_id,
+                    causation_id=command.command_id,
+                )
+                return
+            if source_ref is None or target_ref is None:
+                raise ValueError("Line/Cable creation requires both endpoints or neither endpoint.")
+
+            def canonical_branch_endpoint(value: Any) -> EndpointReference:
+                if isinstance(value, EndpointReference):
+                    return value
+                if isinstance(value, TopologyEndpointReference):
+                    if value.is_terminal and isinstance(value.terminal_reference, EndpointReference):
+                        return value.terminal_reference
+                    if value.is_bus and isinstance(value.bus_reference, EndpointReference):
+                        return value.bus_reference
+                raise ValueError("Line/Cable endpoints must be canonical Bus or equipment terminal references.")
+
+            source_ref = canonical_branch_endpoint(source_ref)
+            target_ref = canonical_branch_endpoint(target_ref)
+            if source_ref == target_ref:
+                raise ValueError("Line/Cable endpoints must be distinct.")
+            source = self._sld_endpoint_for_reference(source_ref)
+            target = self._sld_endpoint_for_reference(target_ref)
+            self._sld_service.reconcile_core_branch_create(
+                branch_id=connection_id,
+                branch_kind=connection_kind.lower(),
+                core_object=result.value,
+                source_endpoint=source,
+                target_endpoint=target,
+                source_node_id=source["node_id"],
+                target_node_id=target["node_id"],
+                transaction=transaction,
+                x=command.payload.get("presentation_x"),
+                y=command.payload.get("presentation_y"),
+                correlation_id=command.correlation_id,
+                causation_id=command.command_id,
+            )
             return
 
         # Simple Wire commands normalize their endpoints to topology-level
