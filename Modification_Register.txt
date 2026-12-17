@@ -21570,3 +21570,8 @@ SLD-31 — 2026-12-17
   branch projection before invoking the real delete command. It is source-only;
   no tests/imports/runtime/GUI checks were run.
 - Corrected the prior SLD-30 regression module's Transaction import dependency.
+
+
+### SLD-BRANCH-CANONICAL-AUDIT-01 — creation path audit coverage (2026-12-17)
+- Extended direct Line/Cable creation regressions to invoke the same committed branch-presentation audit used by persistent reconciliation. Connected branches must satisfy the canonical node plus FROM/TO pair contract; explicitly placed disconnected branches must satisfy the permitted symbol-only state.
+- Tests authored only; no test/import/CI/runtime/GUI checks executed. PR #1696 remains Draft.
