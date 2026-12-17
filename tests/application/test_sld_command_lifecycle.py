@@ -1318,3 +1318,86 @@ def test_draft_commit_diagnostics_reject_measurement_secondary_to_core_junction(
         and "Measurement-secondary" in item.message
         for item in diagnostics
     )
+
+
+@pytest.mark.parametrize("branch_kind", ("LINE", "CABLE"))
+@pytest.mark.parametrize("route_owner", ("auto", "engineer"))
+def test_committed_branch_delete_removes_symbol_and_both_leads_and_undo_restores_identity(
+    branch_kind: str,
+    route_owner: str,
+) -> None:
+    document = SLDDocument("branch-delete:sld", project_id="branch-delete")
+    service = SLDService(document)
+    branch_id = f"{branch_kind.lower()}-delete-1"
+    branch_node_id = f"sld-branch-{branch_id}"
+    source_node_id = "bus-source"
+    target_node_id = "bus-target"
+    from_connection_id = f"sld-branch-{branch_id}-from"
+    to_connection_id = f"sld-branch-{branch_id}-to"
+
+    document.model.create_node(source_node_id, equipment_id="bus-source")
+    document.model.create_node(target_node_id, equipment_id="bus-target")
+    branch_node = document.model.create_node(
+        branch_node_id,
+        equipment_id=branch_id,
+        properties={"projection_source": "core_transaction"},
+    )
+    route = {
+        "routing_mode": "orthogonal",
+        "ownership": route_owner,
+        "points": [[10.0, 10.0], [20.0, 10.0]],
+    }
+    for connection_id, source_id, target_id in (
+        (from_connection_id, source_node_id, branch_node_id),
+        (to_connection_id, branch_node_id, target_node_id),
+    ):
+        document.model.create_connection(
+            connection_id,
+            source_node_id=source_id,
+            target_node_id=target_id,
+            route=route,
+            properties={
+                "connection_kind": branch_kind,
+                "core_connection_id": branch_id,
+                "presentation_owner": "projection",
+                "projection_source": "core_transaction",
+            },
+        )
+
+    original_node = branch_node
+    original_connections = {
+        from_connection_id: document.model.get_connection(from_connection_id),
+        to_connection_id: document.model.get_connection(to_connection_id),
+    }
+    transaction = Transaction()
+
+    assert service.reconcile_connection_delete(
+        connection_id=branch_id,
+        transaction=transaction,
+    ) in (("REMOVED", "REMOVED") if route_owner == "auto" else ("ORPHANED", "ORPHANED"))
+    assert service.reconcile_element_delete(
+        equipment_id=branch_id,
+        transaction=transaction,
+    ) == "REMOVED"
+
+    assert document.model.get_node_optional(branch_node_id) is None
+    if route_owner == "auto":
+        assert document.model.get_connection_optional(from_connection_id) is None
+        assert document.model.get_connection_optional(to_connection_id) is None
+    else:
+        for connection_id in (from_connection_id, to_connection_id):
+            orphan = document.model.get_connection(connection_id)
+            assert orphan.properties["lifecycle_state"] == "ORPHANED"
+            assert orphan.source_endpoint is None
+            assert orphan.target_endpoint is None
+
+    for undo in reversed(transaction.undo_journal()):
+        undo()
+
+    restored_node = document.model.get_node(branch_node_id)
+    assert restored_node.equipment_id == branch_id
+    assert document.model.get_node_optional(branch_node_id) is not None
+    for connection_id, original in original_connections.items():
+        restored = document.model.get_connection(connection_id)
+        assert restored is original
+        assert restored.to_dict() == original.to_dict()
