@@ -1665,3 +1665,12 @@ This contribution is code hardening and integration against the latest fetched #
 - Draft/Core fixtures now use canonical draft Bus IDs, explicitly include draft Bus equipment for the presentation-layer round-trip, and preserve the exact selected wire connection/route/layer metadata in Line/Cable branch-replacement commands.
 - Corrections are source-level only. No tests, imports, startup, CI, GUI or numerical checks were run locally. Workflow rerun/acceptance remains pending.
 - PR #1696 remains Draft; no issue closure or merge is authorized.
+
+
+### C-06 — Bus attachment Inspector continuity correction (2026-12-17)
+- Committed Bus attachment selection now has a dedicated Application read-model projection instead of being interpreted as an ordinary equipment terminal.
+- The committed Inspector resolves the exact canonical `bus_id + attachment_id`, validates the Bus attachment inventory entry, and lists only Simple Wire relationships incident to that exact attachment. Missing/ambiguous attachment identities and malformed/duplicate connection identities fail closed or remain visible as diagnostics.
+- Draft Bus attachment Inspector now lists its exact DraftNetwork Simple Wire incidences and peer endpoint identities.
+- Added a focused regression for draft attachment inspection and selection continuity through NetworkCommitted, NetworkChanged undo, and NetworkChanged redo, including stable draft/Core Bus identity mapping and connection references.
+- No Core topology, Application command, or duplicate endpoint authority was introduced. The projection remains read-only and UI-owned.
+- Verification boundary: source and regression authored; tests, imports, CI, runtime and GUI checks not executed. C-06 live acceptance remains open.
