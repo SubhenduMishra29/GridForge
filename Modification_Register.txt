@@ -21205,3 +21205,10 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - This closes a trust-boundary gap: incremental authoring already rejected CT/PT/CVT measurement-secondary→Junction, but a restored or externally supplied snapshot could skip the commit-time electrical-domain check when either endpoint was a Junction.
 - Added a regression that injects a restored CT S1→Core Junction connection directly into the draft graph and asserts commit diagnostics report connection.endpoint_incompatible with the measurement-secondary reason.
 - Source correction and regression authored; tests were not executed. No imports, CI/workflows, startup, runtime, GUI or numerical checks run.
+
+
+2026-12-17 — SLD single-terminal power equipment primary-domain compatibility
+- Core EndpointCompatibility now classifies canonical single-terminal Grid, Generator, Load, Shunt, Capacitor, Reactor, Solar, Battery, Motor and Synchronous Machine terminals as primary power-path endpoints.
+- This aligns direct terminal-to-terminal wiring with Line/Cable, Transformer and switching-equipment primary terminals; Bus-mediated topology remains supported through the existing Bus endpoint path.
+- Added parameterized positive source-level regressions across representative source, branch, transformer, switching, load, shunt and generation-family pairs. Added negative CT/PT/CVT measurement-secondary-to-power-equipment cases to preserve secondary isolation.
+- This is a terminal-domain compatibility correction, not proof of phase/conductor mapping, voltage-level, neutral/earth or equipment-rating compatibility. Those remain separately governed and require explicit coverage. Tests were not executed; no imports, CI/workflows, startup, runtime, GUI or numerical checks run.
