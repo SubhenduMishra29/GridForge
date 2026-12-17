@@ -926,14 +926,21 @@ class SelectTool(ToolBase):
         snap_result = self._reconnect_snap(event)
         if snap_result is None:
             self._clear_draft_wire_reconnect_preview()
-            self._report_reconnect_status("Reconnect rejected: click an exact, unambiguous electrical terminal.")
+            self._report_reconnect_status(
+                "Reconnect rejected: click an exact, unambiguous electrical terminal or Bus attachment."
+            )
             return False
         command_accepted = False
         try:
             endpoint = WireTool._authoring_endpoint(snap_result)
-            if not bool(getattr(endpoint, "is_terminal", False)):
-                raise ValueError("A committed Simple Wire can only reconnect to a canonical electrical terminal.")
-            replacement = TopologyEndpointReference.from_terminal(endpoint)
+            if bool(getattr(endpoint, "is_terminal", False)):
+                replacement = TopologyEndpointReference.from_terminal(endpoint)
+            elif bool(getattr(endpoint, "is_bus", False)):
+                replacement = TopologyEndpointReference.from_bus(endpoint)
+            else:
+                raise ValueError(
+                    "A committed Simple Wire can only reconnect to a canonical electrical terminal or Bus attachment."
+                )
             network = self.application.read_network()
             matches = tuple(item for item in getattr(network, "simple_wires", ()) if item.connection_id == connection_id)
             if len(matches) != 1:
@@ -941,8 +948,10 @@ class SelectTool(ToolBase):
             current = matches[0]
             source = TopologyEndpointReference.from_mapping(current.endpoint_a)
             target = TopologyEndpointReference.from_mapping(current.endpoint_b)
-            if not source.is_terminal or not target.is_terminal:
-                raise ValueError("Committed Simple Wire endpoint snapshot is not terminal-to-terminal.")
+            if not (source.is_terminal or source.is_bus) or not (target.is_terminal or target.is_bus):
+                raise ValueError(
+                    "Committed Simple Wire endpoint snapshot must contain terminal or Bus attachment identities."
+                )
             old_endpoint = source if self._reconnect_end == "source" else target
             if replacement == old_endpoint:
                 raise ValueError("Choose a different terminal from the existing wire endpoint.")
