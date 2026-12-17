@@ -149,3 +149,52 @@ def test_duplicate_draft_wire_rejection_targets_the_exact_snapped_terminal():
         target_snap,
     ) in calls
     assert ("show-preview",) in calls
+
+
+@pytest.mark.parametrize(
+    ("snap", "expected_identity"),
+    [
+        (
+            SimpleNamespace(
+                object_id="CB-17",
+                terminal_name="line",
+                source=None,
+                draft_id=None,
+            ),
+            ("CB-17", "line"),
+        ),
+        (
+            SimpleNamespace(
+                object_id="draft-b",
+                terminal_name=None,
+                source=None,
+                draft_id="draft-b",
+                draft_terminal_role="load",
+            ),
+            ("draft-b", "DRAFT_TERMINAL", "load"),
+        ),
+    ],
+)
+def test_targeted_wire_rejection_uses_canonical_terminal_selection_identity(
+    snap, expected_identity
+):
+    calls = []
+    tool = object.__new__(WireTool)
+    tool.controller = SimpleNamespace(
+        show_targeted_diagnostic=lambda message, identity, domain: calls.append(
+            (message, identity, domain)
+        )
+    )
+    tool._report_feedback = lambda message: pytest.fail(
+        f"stable terminal identity must use targeted navigation: {message}"
+    )
+
+    tool._report_targeted_feedback("Connection rejected by topology validation.", snap)
+
+    assert calls == [
+        (
+            "Connection rejected by topology validation.",
+            expected_identity,
+            "terminal",
+        )
+    ]
