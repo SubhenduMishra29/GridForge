@@ -122,6 +122,33 @@ class StudyResultExportService:
                 yield ("metadata", path or "metadata", json.dumps(value, ensure_ascii=False))
         yield from flatten_metadata(document.get("metadata", {}), "metadata")
         payload = document.get("result")
+        def scenario_earth_return_records(value: Any, path: str):
+            if isinstance(value, dict):
+                fields_value = value.get("fields")
+                if isinstance(fields_value, dict):
+                    yield from scenario_earth_return_records(fields_value, path)
+                for key, nested in value.items():
+                    if key == "fields" and isinstance(fields_value, dict):
+                        continue
+                    if key == "transformer_earth_return" and isinstance(nested, dict):
+                        for winding_id, record in nested.items():
+                            if not isinstance(record, dict):
+                                continue
+                            identity = f"{path}:{winding_id}"
+                            yield ("short_circuit_transformer_earth_return", identity, json.dumps(record, ensure_ascii=False))
+                            electrode = record.get("electrode")
+                            if isinstance(electrode, dict):
+                                yield ("short_circuit_transformer_ground_electrode", f"{identity}:{electrode.get('connection_id', 'electrode')}", json.dumps(electrode, ensure_ascii=False))
+                            earth_return = record.get("earth_return")
+                            segments = earth_return.get("earth_return_segments", []) if isinstance(earth_return, dict) else []
+                            for segment in segments if isinstance(segments, (list, tuple)) else ():
+                                if isinstance(segment, dict):
+                                    yield ("short_circuit_transformer_earth_return_segment", f"{identity}:{segment.get('connection_id', 'segment')}", json.dumps(segment, ensure_ascii=False))
+                    else:
+                        yield from scenario_earth_return_records(nested, f"{path}.{key}")
+            elif isinstance(value, list):
+                for index, nested in enumerate(value):
+                    yield from scenario_earth_return_records(nested, f"{path}[{index}]")
         if isinstance(payload, dict) and isinstance(payload.get("fault_scenarios"), list):
             # Keep each Protection scenario visible even when it has no samples
             # or relay decisions. Samples and their detached measurement
@@ -132,6 +159,7 @@ class StudyResultExportService:
                 scenario_id = str(scenario.get("scenario_id", "unknown"))
                 short_circuit = scenario.get("short_circuit_result")
                 short_circuit = short_circuit if isinstance(short_circuit, dict) else {}
+                yield from scenario_earth_return_records(short_circuit, f"scenario:{scenario_id}:short_circuit")
                 execution = scenario.get("execution")
                 execution = execution if isinstance(execution, dict) else {}
                 samples = scenario.get("measurement_samples")
