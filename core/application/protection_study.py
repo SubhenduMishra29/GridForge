@@ -601,6 +601,39 @@ class ProtectionStudyResult:
         return "evaluated" if self.measurement_snapshot_evaluated else "not_evaluated"
 
 
+def _build_transient_relay_current_trace(
+    trace_configuration: ProtectionTransientCurrentTraceConfiguration,
+    *,
+    function_code: str,
+    bound_sample: ProtectionScenarioMeasurementSample,
+) -> RelayCurrentTrace:
+    """Build a trace without re-scaling values already in relay pickup basis."""
+    code = str(function_code).strip().upper()
+    if code not in {"51", "51N"}:
+        raise ValueError("Transient coordination supports only ANSI 51/51N functions.")
+    if code == "51N":
+        if bound_sample.provenance.get("residual_source_mode") not in {"NEUTRAL_CT", "CBCT"}:
+            raise ValueError("ANSI 51N transient trace requires explicit NEUTRAL_CT or CBCT source.")
+        ratio = bound_sample.provenance.get("instrument_ratio")
+        if (
+            isinstance(ratio, bool)
+            or not isinstance(ratio, (int, float))
+            or not isfinite(float(ratio))
+            or float(ratio) <= 0.0
+        ):
+            raise ValueError("ANSI 51N transient trace requires an authoritative positive CT ratio.")
+    # Trace configuration values are already in the relay function's pickup
+    # basis. CT conversion belongs upstream; applying the ratio here would
+    # double-scale 51N primary-amperes evidence.
+    return RelayCurrentTrace(
+        function_id=trace_configuration.function_id,
+        samples=tuple(
+            CoreRelayCurrentSample(sample.time_s, sample.current_a)
+            for sample in trace_configuration.samples
+        ),
+    )
+
+
 class ProtectionStudyHandler:
     """Run a non-operating protection evaluation through the existing StudyService."""
 
@@ -961,18 +994,13 @@ class ProtectionStudyHandler:
                             curve=str(settings["curve"]),
                             time_dial=float(settings["TMS"]),
                         )
-                        scale = 1.0
-                        if element.function_code == "51N":
-                            if bound.provenance.get("residual_source_mode") not in {"NEUTRAL_CT", "CBCT"}:
-                                raise ValueError("ANSI 51N transient trace requires explicit NEUTRAL_CT or CBCT source.")
-                            ratio = bound.provenance.get("instrument_ratio")
-                            if isinstance(ratio, bool) or not isinstance(ratio, (int, float)) or not isfinite(float(ratio)) or float(ratio) <= 0.0:
-                                raise ValueError("ANSI 51N transient trace requires an authoritative positive CT ratio.")
-                            scale = float(ratio)
-                        transient_traces.append(RelayCurrentTrace(
-                            function_id=trace_config.function_id,
-                            samples=tuple(CoreRelayCurrentSample(x.time_s, x.current_a * scale) for x in trace_config.samples),
-                        ))
+                        transient_traces.append(
+                            _build_transient_relay_current_trace(
+                                trace_config,
+                                function_code=element.function_code,
+                                bound_sample=bound,
+                            )
+                        )
                     transient_pairs = tuple(ProtectionCoordinationPair(
                         downstream_function_id=x.downstream_element_id,
                         upstream_function_id=x.upstream_element_id,
