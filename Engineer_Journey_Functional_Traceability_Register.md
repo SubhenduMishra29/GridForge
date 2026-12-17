@@ -1881,3 +1881,5 @@ This contribution is code hardening and integration against the latest fetched #
 - Comparable output includes electrode current/voltage-drop, total return voltage-drop and per-segment current/voltage-drop deltas (RIGHT - LEFT). Basis mismatch, missing winding records or unreconciled evidence suppress numerical deltas while retaining both source records, residuals and local earth-node KCL evidence.
 - Added an Application-owned versioned JSON report export for two verified archived executions and comparison projection details. Source-only regressions cover matching and mismatch cases plus report payload; tests are unexecuted.
 - No tests/imports/CI/workflows/runtime/GUI/numerical checks executed. Numerical, archive-consumer and GUI acceptance remain open. PR #1696 remains Draft; main is untouched.
+
+- SLD-37 follow-up: comparison deltas are suppressed unless both Study executions are eligible, in addition to exact reconciled winding/electrode/return basis matching; source evidence and residuals remain visible. Added unexecuted source regression.
