@@ -688,7 +688,7 @@ def build_phase_domain_conductor_network_from_sld(
                         "cannot map its neutral and phase conductors to the same Core terminal."
                     )
             for conductor_role, terminal_role in terminal_roles:
-                terminal_key = terminal_role.casefold()
+                terminal_key = str(terminal_role).casefold()
                 terminal = terminal_by_role.get(terminal_key)
                 if terminal is None:
                     raise ValueError(
