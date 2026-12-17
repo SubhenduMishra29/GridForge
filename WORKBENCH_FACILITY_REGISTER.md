@@ -353,3 +353,98 @@ Open gaps:
 **Disposition:** PARTIALLY IMPLEMENTED — versioned provider descriptors, capability requests/resolution and multi-plugin orchestration exist as Application foundations. Study Case execution, StudyResult/archive provenance and reproducibility workflow are not yet joined by a canonical immutable execution manifest. Provider selection and multi-plugin orchestration must not be marked complete as a Studies capability until that integration and acceptance exist.
 
 **Relationship to STD-017:** STD-017 establishes source/currentness and evidence eligibility; STD-018 establishes exact configuration/provider/backend reproducibility. These are separate dimensions and must not be collapsed into one revision number or archive checksum.
+
+## 19. STD-009 — Transient Stability plots and waveforms source audit
+
+**Assessment baseline:** `SubhenduMishra29/GridForge` PR #1696 head `a390c3f7d20c6a200ca8bc817156cc07070d5eb4`.
+**Disposition:** PARTIALLY IMPLEMENTED; STATICALLY REVIEWED; INTERACTIVE/ENGINEERING ACCEPTANCE PENDING.
+
+### Source-confirmed facilities
+
+- `TransientResultPresentationReadModel` is UI-neutral and immutable. It carries the time vector, typed signals, event records, source indices, source sample count, display-window bounds, source time bounds, display policy, provenance, algebraic solver-quality samples and event discontinuities.
+- The projection explicitly distinguishes `exact`, `exact_window` and `deterministic_downsample`. It validates finite/increasing times, increasing source indices, window bounds and source sample coverage. The solver/archive trajectory remains authoritative; the projection does not interpolate or renumber source indices.
+- `TransientSignalReadModel` carries signal ID, label, engineering quantity, unit, values, source indices and optional machine, bus, equipment and component identity. The UI shows displayed/source sample coverage, display policy, original source-index span, time range and value range.
+- `TransientResultViewWidget` plots the selected signal against simulation time, displays unit on the vertical axis, provides a Fit full trace action, and marks recorded event times. Event dispatch order and events outside the visible plot range remain available in the separate event list.
+- Event details include scheduled/dispatched time, priority, status, revisions, transition result and failure/post-event solve diagnostics. Matching discontinuity records can be opened to inspect pre/post dynamic state, topology revision, terminal voltages, branch currents, electrical powers and switch state/availability. Failed post-event solves do not claim a successful post-state.
+- Algebraic solver quality is presented per recorded sample with accepted/rejected and verified/unverified distinction plus solver, residual, condition and diagnostic details.
+- `TransientPlaybackSession` is a separate read-only cursor over exact recorded samples. It rejects non-completed, stale, historical, empty and non-full-source trajectories; it does not interpolate signal values. The UI playback controls expose play/pause/stop/step, seek and playback rate. The optional frame handler is explicitly a read-only consumer and must not actuate protection/control devices.
+- The result view distinguishes live/current, live/stale and archived/historical records. Historical results are read-only and are not projected onto the active SLD. Playback is disabled for historical, stale, partial or bounded/down-sampled trajectories.
+
+### Remaining gaps / acceptance obligations
+
+1. The chart selector currently renders one signal at a time. No general multi-signal overlay, synchronized cross-channel comparison, independently configurable engineering axes or signal-group workspace is established by this source audit. Confirm the intended engineering workflow before adding controls.
+2. Deterministic down-sampling preserves source indices and source values, but the plotted line connects retained samples. Acceptance must prove that short-duration peaks, oscillations, event-adjacent extrema and discontinuity behavior cannot be visually concealed or misrepresented. Provide an exact-window/drill-down route for critical intervals.
+3. Verify every signal's `source_indices` aligns with the model time vector and authoritative trajectory, including exact-window and down-sampled cases; verify no signal is silently dropped or assigned an inferred unit/identity.
+4. Verify live and archived transient read services produce equivalent signal/event/quality/discontinuity evidence and preserve archive record identity, source revision, saved time and execution provenance. Historical playback must remain disabled.
+5. Confirm axis range behavior for constant-valued signals, very short/long time spans, simultaneous events and events outside the visible time window. Event navigation must not alter source data.
+6. Confirm chart usability for large trajectories, signal selection at scale, accessibility/readability, plot image/data export needs and report integration. No plot export/report artifact acceptance is established here.
+7. Execute numerical/engineering checks for peak retention, event timing, discontinuity pre/post values, unit correctness and playback cursor alignment; execute GUI checks for chart controls and archived/live navigation. None were executed in this static audit.
+
+### Ownership and boundary
+
+Product-code work belongs to the #1696 Studies/Results implementation workstream. Keep the transient result projection read-only; do not route playback frames into Core mutation, protection trip dispatch or control actuation. This contribution is documentation-only and does not claim implementation or acceptance.
+
+## 20. STD-010 — Study Result-to-SLD navigation source audit
+
+**Assessment baseline:** `SubhenduMishra29/GridForge` PR #1696 head `1eef51d2823cddf61b7ee9a9e40b408b3dd90f30`.
+**Disposition:** PARTIALLY IMPLEMENTED; STATICALLY REVIEWED; INTERACTIVE/ENGINEERING ACCEPTANCE PENDING.
+
+### Source-confirmed facilities
+
+- `StudyProjection.select_result()` reads the Application-owned `StudyResultReadModel`, clears export selection when switching cases, presents the selected result by study type, and publishes an SLD overlay candidate only for completed/current results with no explicit solver failure. Protection results are intentionally excluded from generic numerical overlays because a protection evaluation is not a confirmed breaker-state transition.
+- `SLDCanvasProjection.set_study_result()` retains the selected immutable result read model and refreshes only when its identity/revision/status/currentness/type/value reference changes.
+- `_project_study_result_annotations()` currently projects successful/current Power Flow bus voltage magnitude and angle as transient SLD annotations. It matches result bus IDs against SLD nodes whose Application read model identifies them as buses. It does not mutate the SLD document or Core engineering state.
+- Contingency case rows, scenario ranking rows and aggregate violation rows preserve equipment identities in item data. Clicking them renders case/equipment details and invokes the registered SLD navigation handler.
+- The main workbench activates the SLD workspace, resolves affected equipment IDs to SLD nodes using the presentation model's equipment-ID lookup, resolves Core connection IDs through SLD connection `core_connection_id` properties, selects all resolved targets through the canonical `SelectionManager`, synchronizes the canvas and focuses the canvas view.
+- If no requested target resolves to an SLD symbol or Core connection, the handler reports that none of the affected equipment has a matching active-SLD presentation.
+- Result details remain in the Study Cases panel. The SLD annotation path is a read-only presentation projection, not an engineering mutation or protection operation.
+
+### Gaps / acceptance obligations
+
+1. Navigation is not a universal result-row contract. Power Flow bus values appear as SLD annotations, but those annotations are not evidenced as click-through locators. Short Circuit source/terminal/branch/conductor/phase current rows, Power Flow branch/transformer flows, and Transient signal/event/discontinuity identities do not have a common result-to-SLD navigation affordance in this source review.
+2. No equivalent generic navigation path is evidenced for Protection results. Keep Protection evaluation separate from breaker actuation; any future relay/equipment navigation must remain read-only and must not dispatch trips.
+3. The contingency handler selects and focuses the canvas but contains no explicit `centerOn`, fit-to-selection or viewport navigation call. Verify that selected targets are actually visible in large diagrams and across collapsed/hidden layers; implement explicit viewport navigation only through the canonical canvas/view owner.
+4. When some requested contingency targets resolve and others do not, the handler silently drops unresolved IDs and proceeds with the subset. Report resolved and unresolved identities separately, preserving the user's ability to inspect missing SLD mappings.
+5. The current connection lookup is explicitly keyed by `core_connection_id`; verify line/cable/transformer and other branch result identities have a canonical mapping to SLD connections rather than assuming equipment IDs equal connection IDs.
+6. Verify node lookup ambiguity, duplicate equipment identities, deleted equipment, stale document projections, multiple SLD documents, active project mismatch, and selection-domain cleanup. Do not leave stale node/connection selection when no target resolves.
+7. Verify archived contingency navigation is clearly historical/read-only and cannot be mistaken for a current live overlay. Verify failed, cancelled, stale or non-current live results cannot display current engineering annotations.
+8. Define navigation coverage and acceptance for every Study result family: bus, branch, transformer, source, terminal, conductor, relay, signal, event and discontinuity targets where those identities are present. Missing identities must be reported as unavailable, never inferred.
+9. Execute GUI acceptance for click-through, selection highlighting, viewport visibility, active-workspace transitions and partial/missing targets; execute engineering identity checks against authoritative Application read models. None were executed in this static audit.
+
+### Ownership and boundary
+
+Application remains the authority for result identity, provenance and currentness; UI owns transient selection and viewport navigation; SLD document/layout remains presentation authority. Do not persist selection, write results into Core, or convert Protection Study evaluations into operating protection actions. Product-code corrections belong to the #1696 Studies/Results and SLD integration workstreams; this contribution is documentation-only.
+
+## 21. STD-011 — Archived Study Results and integrity source audit
+
+**Assessment baseline:** `SubhenduMishra29/GridForge` PR #1696 head `1eef51d2823cddf61b7ee9a9e40b408b3dd90f30`.
+**Disposition:** PARTIALLY IMPLEMENTED; STATICALLY REVIEWED; INTERACTIVE/ENGINEERING ACCEPTANCE PENDING.
+
+### Source-confirmed facilities
+
+- `StudyResultArchive` currently writes schema-version-9 JSON envelopes with format, schema version, unique record UUID, UTC `saved_at`, typed result payload and SHA-256 digest over canonical JSON. Payload retains Study Case UUID, project ID, activation generation, source revision, study type, execution status/message, metadata and draft document/snapshot/revision provenance.
+- Save uses a temporary file in the target generation directory, writes and flushes bytes, calls file `fsync`, atomically publishes with `os.replace`, and attempts directory `fsync` on non-Windows systems. `StudyResultArchiveCommitUncertain` explicitly distinguishes a published record from uncertain directory durability.
+- `_read()` validates exact envelope/payload field sets, format/schema compatibility, saved timestamp, checksum, project identity, activation generation, study type/status, Study Case UUID, source-revision schema and typed payload decoding. Path/filename identity checks are applied by archive retrieval methods.
+- `load_record()` is project-scoped, supports optional activation-generation scope, rejects ambiguous duplicate record UUID matches, returns `None` for missing identity and raises on a corrupt matching record. `load_all()` validates each loaded record and sorts by saved time and record identity.
+- `verify()` scans JSON records without repairing or deleting them, validates generation directory and record provenance, reports missing/empty/verified/partial states, preserves invalid-record diagnostics, and marks every copy of a duplicate record UUID invalid.
+- `ArchivedStudyResultReadModel` preserves record UUID, saved time, original Study Case/project/generation/source revision, study type/status/message, metadata/value and draft provenance. It carries `integrity_status` and `integrity_message` separately from execution status.
+- Exact archived reads run a verification scan for the selected record's generation and classify it verified, invalid or unverified. Archived JSON export carries an `archive_integrity` object. Archived results are read-only historical records and transient presentation is explicitly marked historical.
+- Archive comparison rejects archived operands unless their integrity status is `verified`, before numerical comparison proceeds. Transient comparison additionally rejects non-completed executions.
+- The UI has archive search/status filters, multi-select comparison, record UUID and provenance tooltips, and an aggregate archive integrity banner with invalid-record diagnostics.
+
+### Gaps / acceptance obligations
+
+1. `archived_results()` first calls `load_all()`, which raises when a corrupt JSON record is encountered. The search/list path can therefore fail as a whole rather than returning valid records alongside an explicit corrupt-record row. Verification can identify corruption separately, but the archive history browsing path needs resilient per-record enumeration.
+2. The archive list item label and tooltip show execution status and provenance but do not visibly show the row's `integrity_status` / `integrity_message`. The aggregate banner is not a substitute for an explicit per-record verified/invalid/unverified state.
+3. The non-transient branch of `compare_study_results()` checks project and study type but does not enforce `status == completed`; the completed-status rejection is currently inside the transient-only branch. It also has no `result_discarded` or `draft_snapshot_stale` eligibility check. A checksum-valid failed/cancelled or discarded non-transient archive operand can therefore reach generic numeric observation comparison unless another caller blocks it.
+4. Archive integrity is not engineering evidence eligibility. Add a shared pre-comparison eligibility gate for every result family: require completed execution and reject `result_discarded` / `draft_snapshot_stale` metadata, while retaining the record for historical inspection and audit export.
+5. Exact archived export includes integrity status/message, but no universal `evidence_eligible` flag or discard reason is established. Keep export available for audit, but label execution success/currentness/evidence eligibility separately from checksum integrity.
+6. Confirm whether an invalid record in one generation should block all generations or only its generation; keep scope semantics explicit. Test missing project archive, missing generation directory, empty generation, unreadable directory, malformed JSON, unknown fields, checksum mismatch, project/generation mismatch, duplicate UUID, and unsupported schema.
+7. Verify schema-version migration compatibility for every supported historical version, including typed solver result decoding and draft provenance fields; checksum validity alone does not prove semantic compatibility of old records.
+8. Validate commit-uncertain recovery behavior: when atomic replacement succeeds but directory fsync fails, the caller must not retry blindly and create duplicate execution records; user-facing state must communicate that the record may already be visible.
+9. Verify archive listing and search under mixed valid/corrupt records, per-record inspection, export of corrupt/unverified records, comparison rejection, and preservation across project activation generations. No tests, runtime, fault injection, GUI or recovery acceptance were executed in this audit.
+
+### Ownership and boundary
+
+Core persistence owns durable serialization and integrity verification; Application owns project scoping, provenance, read models, evidence eligibility, comparison and export policy; UI presents historical records and diagnostics without modifying them. Historical archives remain inspectable; corrupt/unverified archives must never be silently treated as verified engineering evidence. This audit changes documentation only; product corrections belong to the #1696 Studies/Results implementation workstream.
+
