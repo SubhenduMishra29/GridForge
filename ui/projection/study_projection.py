@@ -1279,7 +1279,15 @@ class StudyProjection:
             f"last_execution.project_id: {getattr(result, 'project_id', 'unknown')}",
             f"last_execution.activation_generation: {getattr(result, 'activation_generation', 'unknown')}",
             f"last_execution.numerical_result_available: {'yes' if value is not None else 'no'}",
+            f"last_execution.evidence_eligible: {'yes' if bool(getattr(result, 'evidence_eligible', False)) else 'no'}",
         ]
+        reasons = tuple(getattr(result, "eligibility_reasons", ()) or ())
+        if reasons:
+            lines.append("last_execution.eligibility_reasons: " + ", ".join(str(item) for item in reasons))
+        for name in ("case_revision", "case_fingerprint"):
+            item = getattr(result, name, None)
+            if item is not None:
+                lines.append(f"last_execution.{name}: {item}")
         lines.extend(_flatten_result_value(
             getattr(result, "source_revision", None),
             prefix="last_execution.source_revision",
