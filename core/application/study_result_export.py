@@ -160,10 +160,16 @@ class StudyResultExportService:
                 for index, sample in enumerate(samples):
                     if not isinstance(sample, dict):
                         sample = {"value": sample}
-                    binding_id = str(sample.get("binding_id", index))
+                    # Live dataclass samples and archived samples share the
+                    # archive's tagged representation; read identity/provenance
+                    # from its fields while preserving the full tagged sample.
+                    sample_fields = sample.get("fields")
+                    if not isinstance(sample_fields, dict):
+                        sample_fields = sample
+                    binding_id = str(sample_fields.get("binding_id", index))
                     sample_identity = f"{scenario_id}:{binding_id}"
                     yield ("protection_measurement_sample", sample_identity, json.dumps(sample, ensure_ascii=False))
-                    sample_provenance = sample.get("provenance")
+                    sample_provenance = sample_fields.get("provenance")
                     if isinstance(sample_provenance, dict):
                         for provenance_key, provenance_value in sorted(sample_provenance.items()):
                             yield (
