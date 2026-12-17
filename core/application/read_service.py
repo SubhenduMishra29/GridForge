@@ -655,6 +655,8 @@ class ArchivedStudyResultReadModel:
     draft_document_id: str | None = None
     draft_snapshot_id: str | None = None
     draft_revision: int | None = None
+    case_revision: int | None = None
+    case_fingerprint: str | None = None
     integrity_status: str = "unverified"
     integrity_message: str = ""
 
@@ -1011,6 +1013,8 @@ class StudyReadService:
             draft_document_id=result.draft_document_id,
             draft_snapshot_id=result.draft_snapshot_id,
             draft_revision=result.draft_revision,
+            case_revision=getattr(getattr(result, "execution_manifest", None), "case_revision", None),
+            case_fingerprint=getattr(getattr(result, "execution_manifest", None), "case_fingerprint", None),
         )
 
     @staticmethod
