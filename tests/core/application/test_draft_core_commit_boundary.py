@@ -600,6 +600,84 @@ def test_commit_route_undo_redo_restores_the_same_persistent_sld_route():
     assert document.model.get_connection("sld-wire-wire-history").route.to_dict() == authored_route
 
 
+
+@pytest.mark.parametrize("equipment_type", ("line", "cable"))
+def test_draft_branch_commit_save_reload_preserves_core_and_sld_identity(
+    equipment_type, tmp_path
+):
+    project_id = f"project-branch-roundtrip-{equipment_type}"
+    draft = DraftNetwork(project_id, 1)
+    draft.add_equipment(_bus("branch-roundtrip-source"))
+    draft.add_equipment(_bus("branch-roundtrip-target"))
+    branch = _branch_equipment(
+        f"branch-roundtrip-{equipment_type}", equipment_type, {}
+    )
+    draft.add_equipment(branch)
+    from_route = {
+        "routing_mode": "orthogonal",
+        "ownership": "engineer",
+        "points": [[111.0, 112.0], [113.0, 114.0]],
+    }
+    to_route = {
+        "routing_mode": "manual",
+        "ownership": "engineer",
+        "points": [[211.0, 212.0], [213.0, 214.0]],
+    }
+    _connect_terminal(
+        draft,
+        connection_id=f"wire-roundtrip-{equipment_type}-from",
+        bus_id="branch-roundtrip-source",
+        attachment_id="attachment-0",
+        equipment_id=branch.draft_id,
+        equipment_type=equipment_type,
+        terminal_role="FROM",
+        route=from_route,
+    )
+    _connect_terminal(
+        draft,
+        connection_id=f"wire-roundtrip-{equipment_type}-to",
+        bus_id="branch-roundtrip-target",
+        attachment_id="attachment-0",
+        equipment_id=branch.draft_id,
+        equipment_type=equipment_type,
+        terminal_role="TO",
+        route=to_route,
+    )
+
+    app, result, document = _commit_with_sld(draft)
+    assert result.success
+    branch_id = f"{equipment_type}-{branch.draft_id}"
+    branch_node_id = f"sld-branch-{branch_id}"
+    from_sld_id = f"sld-wire-wire-roundtrip-{equipment_type}-from"
+    to_sld_id = f"sld-wire-wire-roundtrip-{equipment_type}-to"
+    assert app.read_network().get_by_identity(branch_id) is not None
+    assert document.model.get_node_optional(branch_node_id) is not None
+    assert document.model.get_connection(from_sld_id).route.to_dict() == from_route
+    assert document.model.get_connection(to_sld_id).route.to_dict() == to_route
+
+    package_path = tmp_path / f"{equipment_type}-branch-roundtrip.gridforge"
+    context = ProjectContext(project_id, "Branch round-trip", None)
+    ProjectPersistenceService().save(
+        context,
+        app._command_manager.context.network,
+        document.to_dict(),
+        package_path,
+    )
+    loaded = ProjectPersistenceService().load(package_path)
+    restored = SLDDocument.from_dict(loaded.presentation)
+
+    assert loaded.network.get_by_identity(branch_id) is not None
+    assert restored.model.get_node_optional(branch_node_id) is not None
+    assert restored.model.get_connection(from_sld_id).route.to_dict() == from_route
+    assert restored.model.get_connection(to_sld_id).route.to_dict() == to_route
+    assert restored.model.get_connection(from_sld_id).properties["core_connection_id"] == (
+        f"wire-roundtrip-{equipment_type}-from"
+    )
+    assert restored.model.get_connection(to_sld_id).properties["core_connection_id"] == (
+        f"wire-roundtrip-{equipment_type}-to"
+    )
+
+
 def test_commit_route_save_reload_preserves_persistent_sld_route(tmp_path):
     draft = DraftNetwork("project-route-persistence", 1)
     draft.add_equipment(_bus("b1"))
