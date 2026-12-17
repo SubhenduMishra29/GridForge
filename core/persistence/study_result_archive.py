@@ -935,19 +935,59 @@ class StudyResultArchive:
             raise ValueError("activation_generation must be a positive integer.")
         if study_id is not None and not isinstance(study_id, UUID):
             raise TypeError("study_id must be a UUID or None.")
+        if project_dir.is_symlink():
+            raise StudyResultArchiveError(
+                "Study Result archive project scope is a symbolic link; retrieval refuses to follow it."
+            )
         if not project_dir.exists():
             return ()
+        if not project_dir.is_dir():
+            raise StudyResultArchiveError(
+                "Study Result archive project scope exists but is not a directory."
+            )
         if activation_generation is None:
-            generation_dirs = tuple(item for item in project_dir.iterdir() if item.is_dir())
+            try:
+                with os.scandir(project_dir) as entries:
+                    generation_dirs = tuple(
+                        Path(item.path) for item in entries
+                        if item.is_dir(follow_symlinks=False)
+                    )
+            except OSError as exc:
+                raise StudyResultArchiveError(
+                    f"Unable to enumerate Study Result archive generations: {exc}"
+                ) from exc
         else:
-            generation_dirs = (project_dir / str(activation_generation),)
+            generation_dir = project_dir / str(activation_generation)
+            if generation_dir.is_symlink():
+                raise StudyResultArchiveError(
+                    "Study Result archive generation scope is a symbolic link; retrieval refuses to follow it."
+                )
+            generation_dirs = (generation_dir,)
         prefix = f"{study_id}." if study_id is not None else ""
         records: list[ArchivedStudyResult] = []
         for directory in generation_dirs:
             if not directory.exists():
                 continue
+            if directory.is_symlink():
+                if skip_invalid_records:
+                    continue
+                raise StudyResultArchiveError(
+                    f"Study Result archive generation {directory.name} is a symbolic link; retrieval refuses to follow it."
+                )
+            if not directory.exists():
+                continue
+            if not directory.is_dir():
+                if skip_invalid_records:
+                    continue
+                raise StudyResultArchiveError(
+                    f"Study Result archive generation {directory.name} exists but is not a directory."
+                )
             for path in directory.glob(f"{prefix}*.json"):
                 try:
+                    if path.is_symlink():
+                        raise StudyResultArchiveError(
+                            f"Study Result archive record {path.name} is a symbolic link; retrieval refuses to follow it."
+                        )
                     record = self._read(path, expected_project_id=project_id)
                     if activation_generation is not None and record.result.activation_generation != activation_generation:
                         raise StudyResultArchiveError("Study Result archive activation-generation path mismatch.")
@@ -985,8 +1025,16 @@ class StudyResultArchive:
         ):
             raise ValueError("activation_generation must be a positive integer.")
 
+        if project_dir.is_symlink():
+            raise StudyResultArchiveError(
+                "Study Result archive project scope is a symbolic link; retrieval refuses to follow it."
+            )
         if not project_dir.exists():
             return None
+        if not project_dir.is_dir():
+            raise StudyResultArchiveError(
+                "Study Result archive project scope exists but is not a directory."
+            )
         if activation_generation is None:
             try:
                 with os.scandir(project_dir) as entries:
@@ -1001,7 +1049,12 @@ class StudyResultArchive:
                     f"Unable to enumerate Study Result archive project scope: {exc}"
                 ) from exc
         else:
-            generation_dirs = (project_dir / str(activation_generation),)
+            generation_dir = project_dir / str(activation_generation)
+            if generation_dir.is_symlink():
+                raise StudyResultArchiveError(
+                    "Study Result archive generation scope is a symbolic link; retrieval refuses to follow it."
+                )
+            generation_dirs = (generation_dir,)
 
         matches: list[Path] = []
         for directory in generation_dirs:
