@@ -2599,6 +2599,83 @@ class StudyReadService:
             activation_generation=activation_generation, current_revision=current_revision,
         )
 
+    def export_transformer_earth_return_comparison(
+        self, left_record_id: UUID | StudyResultReadModel | ArchivedStudyResultReadModel,
+        right_record_id: UUID | StudyResultReadModel | ArchivedStudyResultReadModel, *,
+        project_id: str, activation_generation: int | None = None,
+        current_revision: ProjectRevision | None = None,
+    ) -> str:
+        """Export winding-specific earth-return comparison with both source evidence sets."""
+        comparison = self.compare_study_results(
+            left_record_id, right_record_id, project_id=project_id,
+            activation_generation=activation_generation, current_revision=current_revision,
+        )
+        if not comparison.transformer_earth_return_deltas:
+            raise ValueError("Comparison contains no matched transformer earth-return winding evidence.")
+
+        def encode(value: Any) -> Any:
+            if value is None or isinstance(value, (str, bool, int)):
+                return value
+            if isinstance(value, float):
+                return value if math.isfinite(value) else {"non_finite": repr(value)}
+            if isinstance(value, complex):
+                if not math.isfinite(value.real) or not math.isfinite(value.imag):
+                    return {"non_finite_complex": repr(value)}
+                return {"real": value.real, "imaginary": value.imag}
+            if isinstance(value, UUID):
+                return str(value)
+            if isinstance(value, Enum):
+                return encode(value.value)
+            if isinstance(value, Mapping):
+                return {str(key): encode(item) for key, item in value.items()}
+            if isinstance(value, (tuple, list)):
+                return [encode(item) for item in value]
+            if is_dataclass(value) and not isinstance(value, type):
+                return {
+                    item.name: encode(getattr(value, item.name))
+                    for item in fields(value)
+                }
+            return repr(value)
+
+        def execution(record: Any) -> dict[str, Any]:
+            return {
+                "source_kind": "archive" if isinstance(record, ArchivedStudyResultReadModel) else "live",
+                "record_id": encode(getattr(record, "record_id", None)),
+                "saved_at": getattr(record, "saved_at", None),
+                "study_id": encode(record.study_id),
+                "project_id": record.project_id,
+                "activation_generation": record.activation_generation,
+                "source_revision": encode(record.source_revision),
+                "study_type": record.study_type,
+                "status": record.status,
+                "integrity_status": getattr(record, "integrity_status", "not_applicable"),
+                "integrity_message": getattr(record, "integrity_message", ""),
+                "transformer_earth_return": encode(
+                    _find_result_evidence(record.value, "transformer_earth_return") or {}
+                ),
+            }
+
+        payload = {
+            "format": "GridForgeTransformerEarthReturnComparison",
+            "schema_version": 1,
+            "project_id": project_id,
+            "comparison": {
+                "compatible": comparison.compatible,
+                "compatibility_message": comparison.compatibility_message,
+                "comparison_scope": comparison.comparison_scope,
+                "same_source_revision": comparison.same_source_revision,
+                "same_activation_generation": comparison.same_activation_generation,
+                "provenance_diagnostics": encode(comparison.provenance_diagnostics),
+                "winding_comparisons": encode(comparison.transformer_earth_return_deltas),
+            },
+            "left": execution(comparison.left),
+            "right": execution(comparison.right),
+        }
+        try:
+            return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(f"Transformer earth-return comparison export is not canonical JSON: {exc}") from exc
+
     def export_study_comparison(
         self, left_record_id: UUID | StudyResultReadModel | ArchivedStudyResultReadModel,
         right_record_id: UUID | StudyResultReadModel | ArchivedStudyResultReadModel, *,
