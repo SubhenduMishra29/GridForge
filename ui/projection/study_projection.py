@@ -32,6 +32,7 @@ from core.application.events import (
     StudyCaseCreated,
     StudyCompleted,
     StudyFailed,
+    StudyQueued,
     StudyStarted,
 )
 
@@ -682,6 +683,7 @@ class StudyProjection:
         ElementRemoved,
         ElementUpdated,
         NetworkCommitted,
+        StudyQueued,
         StudyStarted,
         StudyCompleted,
         StudyFailed,
@@ -812,7 +814,7 @@ class StudyProjection:
                 self._show_empty_result()
             return
 
-        if not isinstance(event, (StudyStarted, StudyCompleted, StudyFailed, StudyCancelled)):
+        if not isinstance(event, (StudyQueued, StudyStarted, StudyCompleted, StudyFailed, StudyCancelled)):
             return
         payload = getattr(event, "payload", {})
         if not _study_event_matches_active_project(self._application, payload):
@@ -828,7 +830,7 @@ class StudyProjection:
             "study_type": str(study_type or "study"),
             "status": status,
         }
-        if status == "started":
+        if status in {"queued", "started"}:
             # Do not leave a previous successful run projected while a rerun
             # is in progress. The stored historical result may remain readable,
             # but it must not be presented as the output of this execution.
@@ -854,7 +856,7 @@ class StudyProjection:
         self._active[str(study_id)] = entry
         self._render()
         self._notify_results_changed()
-        if status == "started" and self._selected_study_id == UUID(str(study_id)):
+        if status in {"queued", "started"} and self._selected_study_id == UUID(str(study_id)):
             self.select_result(self._selected_study_id)
             return
         # A completed run is immediately inspectable, while subsequent selection
@@ -1144,12 +1146,13 @@ class StudyProjection:
             self._show_empty_result()
             return
         active_entry = self._active.get(str(study_id), {})
-        if active_entry.get("status") == "started":
+        if active_entry.get("status") in {"queued", "started"}:
+            queued = active_entry.get("status") == "queued"
             self._set_result_details(
-                "Study In Progress",
+                "Study Queued" if queued else "Study In Progress",
                 (
                     f"Study type: {active_entry.get('study_type', 'study')}",
-                    "A new execution is running; the previous numerical result is not current for this run.",
+                    "Waiting for an Application scheduler worker." if queued else "A new execution is running; the previous numerical result is not current for this run.",
                 ),
             )
             self._notify_result_changed(None)
