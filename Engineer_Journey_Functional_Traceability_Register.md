@@ -1523,3 +1523,18 @@ No tests, imports, GUI, CI or runtime checks were run.
 - PT/CVT shunt rejection reporting emits `bus_attachment` targets for canonical Bus endpoints or structured `bus_id` + `attachment_id` details. Terminal targeting remains unchanged.
 - Added regressions for Bus target emission, structured identity precedence, locator-to-node selection, legacy boolean compatibility and stale-target rejection.
 - Status: source and regressions authored; not executed. Active-document Qt click-through remains an acceptance check.
+
+
+### Preference restore validation and transaction closure — 2026-12-17
+
+| ID | Requirement | Current status | Remaining acceptance |
+|---|---|---|---|
+| WB-PREF-01 | Independent visibility for SLD, Control, Protection and Studies | Manager candidate layout and all four editor adapters implemented — unverified | Run per-workspace visibility round-trip and contextual visibility checks |
+| WB-PREF-02 | Per-workspace splitter dimensions and proportions | All four editors capture/apply sizes; controller derives normalized proportions — unverified | Verify resize scaling and optional splitter configurations on actual windows |
+| WB-PREF-03 | Schema, workspace, region, type and feasible-dimension validation | Store, manager and editor adapters reject incompatible values — unverified | Execute malformed/stale/unknown-region/child-count/minimum-extent regressions |
+| WB-PREF-04 | Restore through WorkspaceManager → WorkspaceController → WorkspaceRealizer | Integrated in source — unverified | Verify all application composition and project lifecycle entry points |
+| WB-PREF-05 | Rollback on realization failure | Realizer restores previous captured editor preferences; controller retains persisted values on failed reset — unverified | Inject editor activation and preference application failures and inspect rollback |
+| WB-PREF-06 | Canonical defaults and deterministic reset | Reset clears overrides through the existing realization transaction and removes settings only after success — unverified | Verify reset behavior for each workspace and failure retention |
+| WB-PREF-07 | Presentation preferences isolated from electrical project data | UI-owned QSettings store remains separate from project serialization — unverified | Inspect project save/reopen and confirm no preference fields enter .gridforge data |
+
+This contribution is code hardening and integration against the latest fetched #1696 source. Runtime acceptance remains explicitly pending because testing was prohibited for this work slice.
