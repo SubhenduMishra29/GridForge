@@ -9,12 +9,13 @@
 from __future__ import annotations
 
 from dataclasses import replace
-from typing import Mapping
+from typing import TYPE_CHECKING, Mapping
 
 from .workspace_definition import WorkspaceDefinition
 from .workspace_layout import WorkspaceLayout
 from .workspace_state import WorkspaceState
-from .workspace_preference_store import WorkspacePreferences
+if TYPE_CHECKING:
+    from .workspace_preference_store import WorkspacePreferences
 
 
 class WorkspaceManager:
@@ -88,11 +89,10 @@ class WorkspaceManager:
         if definition is None:
             raise KeyError(f"Unknown workspace: {workspace_id!r}")
         if preferences is not None:
-            if not isinstance(preferences, WorkspacePreferences):
-                raise TypeError("preferences must be WorkspacePreferences or None.")
-            if preferences.workspace_id != workspace_id:
-                raise ValueError("Workspace preferences do not match the activation target.")
-            visibility = preferences.region_visibility
+            preference_workspace_id = getattr(preferences, "workspace_id", None)
+            visibility = getattr(preferences, "region_visibility", None)
+            if preference_workspace_id != workspace_id or not isinstance(visibility, Mapping):
+                raise TypeError("preferences must be a validated workspace preference record.")
             areas = tuple(
                 replace(
                     area,
