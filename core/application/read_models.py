@@ -46,6 +46,40 @@ _CANONICAL_ATTRIBUTES: dict[str, tuple[str, ...]] = {
 }
 
 
+def _find_result_evidence(value: Any, field_name: str, depth: int = 0) -> Any:
+    """Find one canonical evidence mapping in live or archived result envelopes."""
+    if depth > 10:
+        return None
+    if isinstance(value, Mapping):
+        fields_value = value.get("fields")
+        if isinstance(fields_value, Mapping) and field_name in fields_value:
+            return fields_value[field_name]
+        if field_name in value:
+            return value[field_name]
+        for key in ("fields", "values", "short_circuit", "short_circuit_result", "result", "value"):
+            nested = value.get(key)
+            if nested is not None:
+                found = _find_result_evidence(nested, field_name, depth + 1)
+                if found is not None:
+                    return found
+    elif is_dataclass(value) and not isinstance(value, type):
+        direct = getattr(value, field_name, None)
+        if direct is not None:
+            return direct
+        for key in ("value", "result", "short_circuit_result"):
+            nested = getattr(value, key, None)
+            if nested is not None:
+                found = _find_result_evidence(nested, field_name, depth + 1)
+                if found is not None:
+                    return found
+    elif isinstance(value, (tuple, list)):
+        for nested in value:
+            found = _find_result_evidence(nested, field_name, depth + 1)
+            if found is not None:
+                return found
+    return None
+
+
 def _freeze(value: Any, _active: set[int] | None = None) -> Any:
     """Recursively freeze supported containers and reject cyclic values.
 
@@ -615,6 +649,12 @@ class StudyResultReadModel:
     eligibility_reasons: tuple[str, ...] = ()
     case_revision: int | None = None
     case_fingerprint: str | None = None
+
+    @property
+    def transformer_earth_return(self) -> Mapping[str, Any]:
+        """Winding-specific earth-return evidence, without recalculation or reinterpretation."""
+        evidence = _find_result_evidence(self.value, "transformer_earth_return")
+        return _freeze(evidence) if isinstance(evidence, Mapping) else MappingProxyType({})
 
     def __post_init__(self) -> None:
         if not isinstance(self.study_id, UUID):
