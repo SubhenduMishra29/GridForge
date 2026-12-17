@@ -578,3 +578,64 @@ def test_pt_cvt_shunt_tool_completes_two_endpoint_selection_without_series_wire_
     assert tool._shunt_position is None
     assert tool._shunt_endpoint_a is None
     assert any("attached in shunt" in message for message in messages)
+
+
+def test_pt_cvt_shunt_rejection_targets_canonical_terminal_from_error_details(qapp):
+    targeted = []
+    messages = []
+    tool = ElectricalInsertionTool(
+        controller=SimpleNamespace(
+            show_status_message=messages.append,
+            show_targeted_diagnostic=lambda message, identity, domain: targeted.append(
+                (message, identity, domain)
+            ),
+        ),
+        application=object(),
+        selection_manager=object(),
+        snap_system=object(),
+    )
+    tool._report_shunt_rejection(
+        "PT/CVT shunt attachment was not committed: primary wiring failed.",
+        SimpleNamespace(is_terminal=True, equipment_id="BUS-END-02", terminal_role="B"),
+        error=SimpleNamespace(details={
+            "equipment_id": "PT-009",
+            "terminal_role": "H2",
+        }),
+    )
+
+    assert targeted == [
+        (
+            "PT/CVT shunt attachment was not committed: primary wiring failed.",
+            ("PT-009", "H2"),
+            "terminal",
+        )
+    ]
+    assert messages == []
+
+
+def test_pt_cvt_shunt_rejection_uses_selected_terminal_when_error_has_no_terminal_details(qapp):
+    targeted = []
+    tool = ElectricalInsertionTool(
+        controller=SimpleNamespace(
+            show_targeted_diagnostic=lambda message, identity, domain: targeted.append(
+                (message, identity, domain)
+            ),
+        ),
+        application=object(),
+        selection_manager=object(),
+        snap_system=object(),
+    )
+    selected_endpoint = SimpleNamespace(
+        is_terminal=True,
+        equipment_id="BUS-END-02",
+        terminal_role="A",
+    )
+
+    tool._report_shunt_rejection(
+        "PT/CVT shunt attachment failed.",
+        selected_endpoint,
+    )
+
+    assert targeted == [
+        ("PT/CVT shunt attachment failed.", ("BUS-END-02", "A"), "terminal")
+    ]
