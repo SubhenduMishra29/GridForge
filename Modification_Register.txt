@@ -21107,3 +21107,20 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - PT/CVT shunt rejection emits bus_attachment diagnostics for canonical Bus endpoints or structured bus_id + attachment_id details.
 - Added focused regressions for Bus target emission, structured identity precedence, locator selection mapping, legacy boolean compatibility and stale-target rejection.
 - Verification: source/test/register fetch-back only; tests/imports/CI/Qt runtime not executed.
+
+
+======================================================================
+2026-12-17 — #1696 preference restore validation and transaction closure
+======================================================================
+
+- Reconciled with latest #1696 source head d965b9a6cbc1b4ecbbfe0403462637f625bdb0a4 before final register updates; preserved upstream changes to tests and engineering registers.
+- WorkspaceManager now accepts validated preference records and builds immutable candidate layouts with per-region visibility overrides for activation, default activation and layout updates. Preference typing is TYPE_CHECKING-only; manager remains toolkit-independent.
+- WorkspaceController passes loaded preferences through WorkspaceManager and WorkspaceRealizer, falls back to canonical defaults after an incompatible stored preference is rejected, and discards only that workspace's invalid override.
+- WorkspaceController derives normalized splitter proportions from the current captured splitter sizes rather than reusing stale proportions from an older record.
+- Reset leaves stored preferences untouched until canonical realization succeeds; failure rebinds preference signals and retains the previous stored record.
+- WorkspaceRealizer distinguishes preference-application failures from ordinary realization failures and keeps the prior captured editor state available for rollback.
+- SLD, Control, Protection and Studies editor adapters reject unknown/missing regions, structural-region hiding, unsupported splitter IDs, child-count mismatches, invalid dimensions and values below widget minimum extents.
+- Control, Protection and Studies apply manager-projected RegionDefinition visibility during editor activation. SLD retains its existing user-override and contextual visibility policy.
+- Preference changes from both region visibility and splitter movement are connected to the controller persistence callback.
+- QSettings remains the presentation-preference authority; no .gridforge project package, Application revision, or Core electrical state is changed.
+- No tests, imports, application startup, CI/workflows, GUI/runtime checks or numerical studies were run. Static GitHub fetch-back only, as required.
