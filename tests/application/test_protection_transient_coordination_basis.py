@@ -31,3 +31,16 @@ def test_51_transient_trace_preserves_declared_pickup_basis():
     bound = SimpleNamespace(provenance={})
     result = _build_transient_relay_current_trace(_trace(), function_code="51", bound_sample=bound)
     assert [sample.current_a for sample in result.samples] == [120.0, 80.0]
+
+
+
+def test_51n_transient_trace_rejects_missing_residual_source_mode():
+    bound = SimpleNamespace(provenance={"instrument_ratio": 100.0})
+    with pytest.raises(ValueError, match="explicit NEUTRAL_CT or CBCT"):
+        _build_transient_relay_current_trace(_trace(), function_code="51N", bound_sample=bound)
+
+
+def test_transient_trace_rejects_unsupported_function_code():
+    bound = SimpleNamespace(provenance={})
+    with pytest.raises(ValueError, match="only ANSI 51/51N"):
+        _build_transient_relay_current_trace(_trace(), function_code="50", bound_sample=bound)
