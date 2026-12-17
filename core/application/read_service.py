@@ -115,6 +115,18 @@ _FIELD_CONTRACTS: dict[str, tuple[tuple[str, tuple[str, ...]], ...]] = {
 }
 
 _REQUIRED_FIELDS = {element_type: frozenset(canonical for canonical, _ in fields) for element_type, fields in _FIELD_CONTRACTS.items()}
+# Cable's nameplate and zero-sequence values are optional in the Core model.
+# A valid cable requires its length and positive-sequence series data; missing
+# optional values must remain absent in the read model rather than making a
+# committed branch impossible to inspect.
+_REQUIRED_FIELDS["cables"] = frozenset({
+    "length_km",
+    "r1_ohm_per_km",
+    "x1_ohm_per_km",
+    "b1_us_per_km",
+    "conductor_count",
+    "in_service",
+})
 # Grid short-circuit strength and sequence impedances are optional Core
 # engineering values. Keep them in the projection vocabulary when present,
 # but do not reject a valid Grid when they have not yet been configured.
