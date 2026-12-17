@@ -1643,3 +1643,11 @@ This contribution is code hardening and integration against the latest fetched #
 - Fixed the malformed `_region_splitters` initialization in `ui/editors/sld/sld_editor.py`: the body/center/sidebar splitter map is now completed before signal connections are registered.
 - The latest existing startup workflow identified this file as the first source-integrity failure and skipped application startup and all later runtime checks. This correction is source-only; it does not establish startup, Qt or functional acceptance.
 - Commit: 6995056965f688afca8f85f9a15cdc396dca4410. No tests/imports/CI/workflows/runtime/GUI checks were run for this correction.
+
+
+### SLD-22 — Committed Bus-scoped reconnect resolution (2026-12-17)
+- Reuses the canonical BusItem.sld_node_kind and CanvasHitTarget.node_kind="bus" presentation contract; no duplicate hit marker or endpoint identity was introduced.
+- SelectTool reconnect resolves a committed Bus-body hit only through SnapSystem.snap_bus_attachment using the exact Bus identity. The result must return an attachment belonging to that same Bus.
+- Missing, ambiguous, mismatched or out-of-tolerance attachments reject without global nearest-object fallback.
+- Added regression source for exact resolver dispatch, unresolved attachment rejection and Bus identity mismatch rejection.
+- Status: implementation and regression source authored; not executed. Live committed Bus-to-terminal and Bus-to-Bus reconnect, undo/redo and save/reopen acceptance remain open.
