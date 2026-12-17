@@ -21397,3 +21397,22 @@ Observed automated PR workflow failures at #1696 head
   either defect resolved.
 - No production endpoint resolver validation was weakened; no UI region
   validation was bypassed.
+
+======================================================================
+STUDY-STANDARDS-RECON-02 — STD-018 AUDIT REGISTER INTEGRATION — 2026-12-17
+======================================================================
+
+- Reconciled Madhuri PR #1805's WORKBENCH_FACILITY_REGISTER.md onto #1696.
+  The target file's blob exactly matched PR #1805's base blob before update;
+  the complete updated facility register was therefore transferred without
+  overwriting intervening #1696 edits.
+- Integrated STD-018 Study solver reproducibility audit and consolidated
+  current STD-015 provider provenance, STD-016 solver orchestration,
+  STD-017 currentness/revision binding and STD-018 reproducibility findings.
+- Audit conclusion: transient input manifest validation exists, but complete
+  reproducibility still needs canonical Study Case configuration fingerprint,
+  resolved provider/backend/version/options provenance and stable archive/
+  result binding. No product implementation was added by the audit.
+- PR #1805 is superseded by this #1696 documentation integration.
+- Static document fetch-back only. No tests, imports, solver numerical runs,
+  runtime, GUI or CI executed. Engineering acceptance remains pending.
