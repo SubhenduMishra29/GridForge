@@ -77,8 +77,8 @@ def test_protection_csv_exports_sample_identity_and_each_provenance_field():
     sample = next(row for row in rows if row[0] == "protection_measurement_sample")
     assert sample[1] == "fault-02:binding-ct-1"
     sample_details = json.loads(sample[2])
-    assert sample_details["channel_id"] == "channel-ct-1"
-    assert sample_details["value"] == {"real": 125.0, "imaginary": -2.5}
+    assert sample_details["fields"]["channel_id"] == "channel-ct-1"
+    assert sample_details["fields"]["value"] == {"real": 125.0, "imaginary": -2.5}
 
     provenance = {
         row[1].rsplit(":", 1)[-1]: json.loads(row[2])
