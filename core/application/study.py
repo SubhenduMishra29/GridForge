@@ -271,6 +271,7 @@ class StudyResult:
     draft_document_id: str | None = None
     draft_snapshot_id: str | None = None
     draft_revision: int | None = None
+    execution_manifest: StudyExecutionManifest | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.study_id, UUID):
