@@ -77,16 +77,14 @@ class ProtectionEditor(QWidget):
         root.addWidget(body, 1)
 
         bottom = QSplitter(Qt.Orientation.Vertical, self)
-        diagnostics_region = None
-        status_region = None
-        if diagnostics is not None:
-            diagnostics_region = EditorRegionFrame("Diagnostics", parent=self)
-            diagnostics_region.set_widget(diagnostics)
-            bottom.addWidget(diagnostics_region)
-        if status is not None:
-            status_region = EditorRegionFrame("Status", parent=self)
-            status_region.set_widget(status)
-            bottom.addWidget(status_region)
+        diagnostics_region = EditorRegionFrame("Diagnostics", parent=self)
+        diagnostics_region.set_widget(
+            diagnostics or QLabel("No active Protection diagnostics.", diagnostics_region)
+        )
+        bottom.addWidget(diagnostics_region)
+        status_region = EditorRegionFrame("Status", parent=self)
+        status_region.set_widget(status or QLabel("Protection workspace ready.", status_region))
+        bottom.addWidget(status_region)
         if bottom.count():
             bottom.setStretchFactor(0, 1)
             if bottom.count() > 1:
