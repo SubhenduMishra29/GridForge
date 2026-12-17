@@ -1848,6 +1848,7 @@ class StudyReadService:
             project_id,
             activation_generation=activation_generation,
             study_id=study_id,
+            skip_invalid_records=True,
         )
         needle = search.strip().casefold() if isinstance(search, str) else ""
         rows = []
