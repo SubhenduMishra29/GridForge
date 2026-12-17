@@ -1625,3 +1625,11 @@ This contribution is code hardening and integration against the latest fetched #
 - Direct power-path Simple Wire pairs can therefore connect single-terminal equipment with Line/Cable, Transformer, switching equipment and other single-terminal power assets without a generic-vs-primary false rejection. Bus-mediated connections retain their existing shared-topology behavior.
 - Added positive parameterized terminal-pair regressions and negative CT/PT/CVT measurement-secondary isolation regressions. Tests not executed.
 - Scope limitation: this classifies terminal electrical domain only. It does not establish compatible phase sets, conductor ordering, voltage levels, neutral/earth return, ratings, or study readiness. Those remain separate compatibility and engineering checks.
+
+
+### SLD-22 — Committed Bus-scoped reconnect resolution (2026-12-17)
+- Reuses the canonical BusItem.sld_node_kind and CanvasHitTarget.node_kind="bus" presentation contract; no duplicate hit marker or endpoint identity was introduced.
+- SelectTool reconnect resolves a committed Bus-body hit only through SnapSystem.snap_bus_attachment using the exact Bus identity. The result must return an attachment belonging to that same Bus.
+- Missing, ambiguous, mismatched or out-of-tolerance attachments reject without global nearest-object fallback.
+- Added regression source for exact resolver dispatch, unresolved attachment rejection and Bus identity mismatch rejection.
+- Status: implementation and regression source authored; not executed. Live committed Bus-to-terminal and Bus-to-Bus reconnect, undo/redo and save/reopen acceptance remain open.
