@@ -90,6 +90,19 @@ def test_earth_return_comparison_withholds_deltas_for_changed_winding_identity_o
     assert "electrode_current_delta_a" not in rejected
 
 
+def test_earth_return_comparison_withholds_deltas_when_execution_is_not_eligible():
+    left = {"transformer_earth_return": {"TX1:HV": _record(current=10.0)}}
+    right = {"transformer_earth_return": {"TX1:HV": _record(current=12.0)}}
+
+    (comparison,) = _transformer_earth_return_comparison(left, right, allow_deltas=False)
+
+    assert comparison["status"] == "EXECUTION_NOT_ELIGIBLE"
+    assert comparison["basis_compatible"] is False
+    assert "electrode_current_delta_a" not in comparison
+    assert comparison["left"]["current_reconciliation_residual_a"] == 0.0
+    assert comparison["right"]["earth_node_kcl"]["status"] == "RECONCILED"
+
+
 def test_earth_return_comparison_preserves_residuals_and_reports_missing_winding_records():
     left = {"transformer_earth_return": {"TX1:HV": _record(residual=0.01)}}
     right = {"transformer_earth_return": {"TX1:LV": _record()}}
