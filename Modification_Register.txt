@@ -21616,3 +21616,9 @@ SLD-31 — 2026-12-17
 2026-12-17 — SLD-29 / TRANSFORMER-WINDING-ATTACHMENT-REGRESSIONS-01
 - Added source regressions around the SLD phase-domain transformer builder: reused canonical Bus attachment slot rejection; valid A/B/C HV/LV mappings with distinct attachment identities; rejection when a declared grounded neutral lacks its own canonical Bus attachment; and explicit neutral node/ground-electrode/earth-return mapping using declared impedances.
 - Regression fixtures use the existing topology endpoint contract and stub only the physical branch-topology snapshot; tests were authored but not executed, per instruction.
+
+
+2026-12-17 — SLD-30 / TRANSFORMER-MULTIPORT-GRAPH-BINDING-01
+- Hardened the public typed phase-domain solver-case boundary so Transformer multiport matrix labels are checked against the actual graph terminal conductor roles, not merely accepted as unique strings.
+- Requires exactly the explicit HV and LV winding groups, complete A/B/C inventory per winding, optional N only when represented by an explicit neutral graph node, one Core terminal role per winding, and distinct HV/LV Core terminal roles. Rejects label-to-node conductor mismatches, incomplete phase inventories and HV/LV terminal aliasing.
+- Added direct solver-boundary source regressions for valid six-port HV/LV mapping, label/node role mismatch, incomplete winding phase inventory and aliased Core terminal roles. Tests authored only; not executed.
