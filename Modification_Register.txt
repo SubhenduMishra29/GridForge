@@ -20828,3 +20828,43 @@ were run, per current instruction.
 - Unified transient comparison export now includes the comparison scope and provenance diagnostics.
 - Commits: `3fc124e9e3079997dc6829f2d0d1ef88f98bc29c`, `7eb104afa88ad666abe405ae9d58b283cd3f0697`.
 - Static source fetch-back only. No tests, imports, CI/workflows, startup, runtime or GUI checks were run, per owner instruction. UI rendering of scope labels and engineering acceptance remain pending.
+
+
+======================================================================
+GridForge V2 — #1696 integration reconciliation
+Date: 2026-12-17
+Authoritative branch: ui-rebuild/engineering-workbench-foundation
+
+[2026-12-17] Reconciled queued Study lifecycle from Madhuri PR #1795 — core/application/events.py, core/application/study.py, ui/panels/study_cases_panel.py, ui/projection/study_projection.py:
+- Added the StudyQueued semantic event and publish it before scheduler submission so a fast worker cannot publish StudyStarted first.
+- If executor submission fails, publish a terminal StudyFailed event and release the reserved cancellation token and active-study counter.
+- Project the queued state explicitly in the Studies panel and Results projection; prevent duplicate run submission while queued.
+- Keep previous numerical results from being presented as the output of a newly queued execution.
+
+[2026-12-17] Reconciled Protection dependency/evaluation evidence from Madhuri PR #1787 — core/application/protection_study.py, ui/projection/study_projection.py:
+- Persist registry and per-element dependency diagnostics on ProtectionStudyResult.
+- Persist the computed evaluation status as a dataclass field so generic archive decoding retains the status; older archives without the field remain explicitly unavailable.
+- Surface dependency diagnostics and archived evaluation status in the Studies projection.
+- Preserve existing constructor argument order by appending defaulted fields. Protection remains a non-operating study; no trip dispatch behavior changed.
+
+[2026-12-17] Reconciled Study Case authoring lifecycle and phase-domain Short-Circuit authoring from Madhuri PRs #1790 and #1792 — core/application/application.py, core/application/events.py, ui/controllers/study_case_controller.py, ui/panels/study_cases_panel.py, ui/projection/study_projection.py:
+- Added identity-preserving Study Case re-authoring in the Application boundary. The Study Case UUID remains stable while its source revision is advanced to the current active project revision; historical executions remain independently addressable.
+- Added StudyCaseUpdated semantic event and refreshed Study Case/Results projections after authoring changes.
+- Added edit Inspector workflow with explicit cancel, preserved saved state on rejection, and fail-closed handling for unsupported advanced Protection/phase-domain fields.
+- Added active-project physical conductor-node catalog and typed phase-domain fault-leg authoring. Each leg requires a unique connection identity, two valid distinct project conductor nodes, finite impedance and non-negative resistance.
+- Kept the new phase-domain authoring and edit metadata keyword-only to prevent positional argument drift between the two contributions. Existing phase-domain fields are not silently discarded by the editor.
+
+[2026-12-17] Reconciled committed Simple Wire → Line/Cable replacement from PR #1789 — core/application/commands/committed_branch_replacement_commands.py, core/application/services/committed_branch_replacement_service.py, core/application/bootstrap.py, core/application/application.py, core/application/revision_service.py, core/application/services/sld_service.py, ui/sld/sld_controller.py:
+- Added a canonical Application command and handler for replacing an exact committed Simple Wire with a Line or Cable.
+- Preflight validates wire identity, endpoint snapshots, branch identity collisions, typed conductor configuration, and explicit minimum engineering parameters before mutation.
+- Core replacement and persistent SLD presentation reconciliation run in the same Application transaction; route, layer ownership, branch symbol and stable endpoint links are retained.
+- Undo/redo and semantic topology/presentation events use the canonical Application boundary. Line/Cable deletion reconciles branch presentation links and symbol.
+- Junction-to-Line/Cable conversion remains unsupported by the current branch endpoint model and is rejected rather than inferred.
+
+[2026-12-17] Control contribution reconciliation — PRs #1766, #1768, #1769 and #1770:
+- Control feedback contract and project-scoped provenance safeguards are already present in the current foundation source; no duplicate implementation was applied.
+- Control runtime reset and LogicEngine reset support are present in the foundation source; reset remains serialized with project transitions and Control cycle execution.
+- Control ladder move retry and cross-workspace event refresh hunks were reviewed against the current source. Where newer foundation code already supplied the behavior, the stale PR hunk was not replayed.
+- One Control workbench source hunk from #1766 was applied; remaining overlapping hunks require later source-level reconciliation before acceptance.
+
+Verification boundary: GitHub source fetch-back and static content inspection only. Per owner instruction, no tests, imports, CI/workflows, startup, runtime or GUI checks were run. PR #1696 remains Draft pending engineering acceptance.
