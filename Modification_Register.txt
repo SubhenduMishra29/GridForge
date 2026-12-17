@@ -20900,3 +20900,12 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - Archived historical eligibility and shared gates for navigation/playback/report consumers remain follow-on work; this change does not claim universal evidence gating.
 - Commits: d4121671826ed73eb7bf06f8bd135c32115444c0, 2c39d0ffa385e71c4c72de4145cab8b127ea95ed, d21cd31fa6f53465fa50da0af608643eec9e27ef, 31a939040e375d92113badefede1ec59c165a4ea.
 - Static source fetch-back only; no tests, imports, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+[2026-12-17] STD-017/018 — canonical Study Case configuration fingerprint and revision binding
+- Added deterministic SHA-256 fingerprinting for authored Study Case numerical inputs. Canonicalization handles typed dataclasses, enums, UUIDs, mappings, ordered sequences, sets, finite floats and complex values; unsupported objects, non-string mapping keys, cycles and non-finite numbers fail closed. No repr()-based fingerprinting is used.
+- StudyCaseDefinition now carries a monotonically incremented case_revision on explicit re-authoring and a configuration-derived case_fingerprint. Study type and canonical configuration participate in the fingerprint; display name does not.
+- Study Case create/update events expose revision and fingerprint. Synchronous, queued and draft Study Case execution requests carry the exact pair into StudyExecutionManifest, including failed terminal outcomes.
+- Archive serialization remains schema v10 with additive optional manifest keys; older records decode with absent Study Case provenance represented as unavailable (None). JSON/CSV result export now surfaces the archived/live manifest case revision and fingerprint.
+- Commits: f07d8b138c50ad885dde75e61854fafe0245457a, 0705eec8a095504c3c291376da2950fcb7a314fe, ba81832c32abf052c88f78803a90bfc4b321e0d3, eabc4f8683b72cb67cfc9b9e0a945c585d0809db, 91faf6c657f7f99bb4be438b2e28381a6e15564e.
+- Static GitHub source reconciliation only. No tests, imports, CI/workflows, startup, runtime, GUI or numerical checks were run. Live read-model stale-case eligibility comparison and per-study solver/runtime identity remain open; #1696 remains Draft.
