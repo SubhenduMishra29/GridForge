@@ -20926,3 +20926,9 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - Application's canonical single-result JSON export now includes Study Case revision and fingerprint alongside eligibility and refusal reasons. The shared JSON/CSV export service already exports these fields from the read model.
 - Commits: 409090530ac33f5147bef03efa22074c6f0bd0aa, 1853a4d6ab8fd8fc0e12ecebd9cd8850337f7b24, 6730bc91ffe1c68a10105a82a7c2beacb1b0c6fa.
 - Static GitHub fetch-back only. No tests/imports/CI/workflows/startup/runtime/GUI/numerical checks were run. Consumer-specific report generators outside the shared StudyReadService/export path still require inventory and reconciliation.
+
+
+[2026-12-17] STD-017 — Reports and Protection consumer enforcement
+- Reports workspace now labels every live result as EVIDENCE ELIGIBLE / EVIDENCE INELIGIBLE and provides dedicated filters for both states in addition to Current/Stale. Existing comparison selection is still routed through the Application comparison gate.
+- Protection coordination report/plot projection now requires the shared evidence_eligible decision before reading grades into report tables or plots. Its summary counts evidence-ineligible records separately from non-current/non-completed and in-progress records.
+- Source fetch-back confirms report filters/labels and Protection gate/diagnostics. No tests/imports/CI/workflows/startup/runtime/GUI/numerical checks were run.
