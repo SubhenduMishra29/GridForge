@@ -103,7 +103,7 @@ class WorkspaceRealizer:
     # Canonical realization
     # ------------------------------------------------------------------
 
-    def realize(self, layout: WorkspaceLayout, *, workspace_id: str | None = None, preferences: Any | None = None) -> None:
+    def realize(self, layout: WorkspaceLayout, *, workspace_id: str | None = None, preferences: Any | None = None, reset_preferences: bool = False) -> None:
         if not isinstance(layout, WorkspaceLayout):
             raise TypeError("layout must be a WorkspaceLayout.")
         if not layout.areas:
@@ -140,7 +140,7 @@ class WorkspaceRealizer:
         self._realized_layout = layout
         self._realized_workspace_id = workspace_id
 
-    def _realize_areas(self, layout: WorkspaceLayout, *, workspace_id: str | None = None, preferences: Any | None = None) -> None:
+    def _realize_areas(self, layout: WorkspaceLayout, *, workspace_id: str | None = None, preferences: Any | None = None, reset_preferences: bool = False) -> None:
         main_areas = [
             area for area in layout.areas
             if area.visible and area.metadata.get("role") == "main"
@@ -154,6 +154,11 @@ class WorkspaceRealizer:
             editor = area.editor
             editor_id = editor.editor_id
             if area.metadata.get("role") == "main":
+                widget = self._editor_host.widget(editor_id)
+                if reset_preferences:
+                    reset = getattr(widget, 'reset_workspace_preferences', None)
+                    if callable(reset):
+                        reset(editor)
                 region_id = next((region.region_id for region in editor.regions if region.visible and region.region_id == "canvas"), None)
                 if region_id is None:
                     region_id = next((region.region_id for region in editor.regions if region.visible), None)
