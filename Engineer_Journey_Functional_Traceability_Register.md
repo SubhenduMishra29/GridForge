@@ -1605,3 +1605,10 @@ This contribution is code hardening and integration against the latest fetched #
 - Acceptance assertions cover deterministic Core equipment identity, both endpoint relationships to the original Bus attachments, canonical SLD node and lead projections, removal of the replaced original wire, and project undo/redo.
 - This is source-level regression coverage only. No test execution, GUI acceptance, load-flow or other electrical study verification is claimed.
 - Commit: dc20ecd54db2262e350cd09d5929f7a36281a0ee. PR #1696 remains Draft.
+
+
+### SLD-23 — Series branch terminal compatibility (2026-12-17)
+- Core endpoint domain map now classifies Transformer FROM/TO and Breaker/Switch/Disconnector/Fuse from/to as primary power-path terminals, consistent with Line/Cable FROM/TO and CT/PT/CVT primary sides.
+- This supports direct Line/Cable-to-Transformer and Line/Cable-to-switchgear Simple Wire topology. Measurement-secondary endpoints remain excluded; equipment terminal occupancy remains single-connection.
+- Added parameterized source regressions for Line and Cable connections to Transformer and Breaker terminals and duplicate occupancy rejection.
+- Code commit: 202519d5074aff458c815329f5f58ee27a3cee23. Regression commit: c9c9a9c8559851f91893c01d2eca3e29dc8e5f6b. Tests were not executed; GUI/electrical study acceptance remains outstanding.
