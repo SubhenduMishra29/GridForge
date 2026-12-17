@@ -21212,3 +21212,9 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - This aligns direct terminal-to-terminal wiring with Line/Cable, Transformer and switching-equipment primary terminals; Bus-mediated topology remains supported through the existing Bus endpoint path.
 - Added parameterized positive source-level regressions across representative source, branch, transformer, switching, load, shunt and generation-family pairs. Added negative CT/PT/CVT measurement-secondary-to-power-equipment cases to preserve secondary isolation.
 - This is a terminal-domain compatibility correction, not proof of phase/conductor mapping, voltage-level, neutral/earth or equipment-rating compatibility. Those remain separately governed and require explicit coverage. Tests were not executed; no imports, CI/workflows, startup, runtime, GUI or numerical checks run.
+
+
+2026-12-17 — SLD branch-to-branch topology and phase-domain boundary audit
+- Added source-level regressions proving distinct Line TO ↔ Cable FROM terminals share the primary Simple Wire domain, while FROM↔TO on the same Line is rejected as a same-equipment connection.
+- Audited the canonical endpoint contract: EndpointReference carries equipment family, equipment identity, terminal role and Bus attachment identity; it does not carry a per-terminal phase/conductor map. BranchConductorSystem carries explicit physical conductor identities and roles (A/B/C/N/PE/screen/pilot) for branch equipment, but this inventory is not currently joined to Simple Wire endpoint identity by EndpointCompatibility.
+- Therefore no phase/conductor compatibility rule was guessed or added. Neutral/PE attachment, conductor ordering and cross-equipment phase mapping remain open integration work. Tests were authored only and not executed; no imports, CI/workflows, startup, runtime, GUI or numerical checks run.
