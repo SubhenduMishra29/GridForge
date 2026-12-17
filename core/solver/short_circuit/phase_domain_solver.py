@@ -261,6 +261,55 @@ class PhaseDomainShortCircuitCase:
                 raise ValueError(f"Transformer {primitive.transformer_id!r} multiport nodes must be its own equipment-terminal nodes.")
             if len({(node.terminal_role.casefold(), node.conductor_role) for node in terminal_nodes}) != len(terminal_nodes):
                 raise ValueError(f"Transformer {primitive.transformer_id!r} contains duplicate terminal/conductor mappings.")
+
+            # The public typed solver case can be constructed without going
+            # through ShortCircuitPreparation. Bind each matrix port label to
+            # the actual graph conductor role and require a complete explicit
+            # two-winding A/B/C inventory (plus only declared N ports).
+            inventory: dict[str, set[str]] = {"HV": set(), "LV": set()}
+            terminal_role_by_winding: dict[str, str] = {}
+            for label, node in zip(primitive.terminal_labels, terminal_nodes):
+                winding, separator, conductor_role = label.partition(":")
+                winding = winding.upper()
+                conductor_role = conductor_role.upper()
+                if (
+                    not separator
+                    or winding not in inventory
+                    or conductor_role not in {"A", "B", "C", "N"}
+                    or node.conductor_role != conductor_role
+                ):
+                    raise ValueError(
+                        f"Transformer {primitive.transformer_id!r} multiport label {label!r} "
+                        "does not bind to its graph conductor role."
+                    )
+                if conductor_role in inventory[winding]:
+                    raise ValueError(
+                        f"Transformer {primitive.transformer_id!r} has duplicate {winding} "
+                        f"multiport conductor role {conductor_role!r}."
+                    )
+                inventory[winding].add(conductor_role)
+                terminal_role = node.terminal_role.casefold()
+                previous_terminal = terminal_role_by_winding.get(winding)
+                if previous_terminal is not None and previous_terminal != terminal_role:
+                    raise ValueError(
+                        f"Transformer {primitive.transformer_id!r} {winding} multiport ports "
+                        "must resolve to one explicit Core winding terminal role."
+                    )
+                terminal_role_by_winding[winding] = terminal_role
+            required_phases = {"A", "B", "C"}
+            if any(not required_phases.issubset(roles) or roles - required_phases - {"N"} for roles in inventory.values()):
+                raise ValueError(
+                    f"Transformer {primitive.transformer_id!r} multiport requires complete "
+                    "HV/LV A/B/C inventories with optional explicitly modeled neutral ports."
+                )
+            if (
+                set(terminal_role_by_winding) != {"HV", "LV"}
+                or terminal_role_by_winding["HV"] == terminal_role_by_winding["LV"]
+            ):
+                raise ValueError(
+                    f"Transformer {primitive.transformer_id!r} HV/LV multiport ports "
+                    "must resolve to distinct Core terminal roles."
+                )
         if not sources:
             raise ValueError("Phase-domain short-circuit case requires explicit source equivalents.")
         if not faults:
