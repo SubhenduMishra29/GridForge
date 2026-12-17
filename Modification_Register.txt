@@ -21509,3 +21509,22 @@ DRAFT-CORE-05 — 2026-12-17
   acceptance.
 - Regression source updated only; no tests/imports/CI/runtime/GUI checks run.
   PR #1696 remains Draft.
+
+
+======================================================================
+DRAFT-CORE-06 — 2026-12-17
+======================================================================
+
+- Corrected Draft-to-SLD route normalization in
+  `core/application/draft/handlers.py`. Every committed draft connection now
+  supplies the complete canonical SLD route mapping: routing_mode,
+  ownership, and points. Missing authored bend points normalize to an empty
+  array; authored points and route ownership remain unchanged.
+- Root cause confirmed from the automated startup/Draft-Core workflow logs:
+  `SLDRoute.from_dict()` rejected seven Draft/Core cases because the
+  projection mapping omitted required `points`. Application startup, runtime
+  engineering smoke, and targeted startup regressions passed in that run;
+  relevant Draft/Core regression group failed.
+- Added source regression coverage for a connection with no authored route
+  points, asserting the projected route is orthogonal/auto with an empty
+  points array. Test source only; no local tests/imports/runtime checks run.
