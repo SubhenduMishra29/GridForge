@@ -810,7 +810,7 @@ class PropertiesPanelWidget(QWidget):
 
     def bind_diagnostic_locator(
         self,
-        locator: Callable[[Any, str], bool] | None,
+        locator: Callable[[Any, str], Any] | None,
     ) -> None:
         """Bind a presentation-only callback that centers the canvas on a selected diagnostic target."""
         if locator is not None and not callable(locator):
@@ -2541,18 +2541,25 @@ class PropertiesPanelWidget(QWidget):
                 self._validation_label.setText("SLD selection navigation is not currently bound.")
                 self._validation_label.setProperty("role", "validationError")
             return
-        select(identity, domain=domain)
+        selection_identity, selection_domain = identity, domain
         locator = getattr(self, "_diagnostic_locator", None)
         if callable(locator):
             try:
-                located = bool(locator(identity, domain))
+                resolved = locator(identity, domain)
             except (RuntimeError, TypeError, ValueError):
-                located = False
-            if not located and self._validation_label is not None:
-                self._validation_label.setText(
-                    "The object was selected, but its SLD presentation is not visible or no longer realized. Check its layer or refresh the canvas."
-                )
-                self._validation_label.setProperty("role", "validationInfo")
+                resolved = False
+            if resolved is False or resolved is None:
+                if self._validation_label is not None:
+                    self._validation_label.setText(
+                        "The diagnostic target is not visible or is no longer realized. Check its layer or refresh the canvas."
+                    )
+                    self._validation_label.setProperty("role", "validationInfo")
+                return
+            if isinstance(resolved, tuple):
+                if len(resolved) != 2 or resolved[0] is None or not isinstance(resolved[1], str) or not resolved[1].strip():
+                    return
+                selection_identity, selection_domain = resolved
+        select(selection_identity, domain=selection_domain)
 
     def _refresh_commit_network_action(self, *args: Any) -> None:
         del args
