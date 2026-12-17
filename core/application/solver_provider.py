@@ -177,6 +177,51 @@ class SolverResolution:
     reason: str
 
 
+
+class SolverResolutionRecorder:
+    """Thread-safe, append-only provenance for one solver execution scope.
+
+    The recorder is deliberately not global. Its owner must create one recorder
+    per study execution and keep it with that execution's solver composition.
+    """
+
+    def __init__(self) -> None:
+        self._records: list[Mapping[str, Any]] = []
+        self._lock = RLock()
+
+    def record(self, *, instance_id: str, resolution: SolverResolution) -> None:
+        if not isinstance(instance_id, str) or not instance_id.strip():
+            raise ValueError("solver instance_id must be a non-empty string.")
+        if not isinstance(resolution, SolverResolution):
+            raise TypeError("resolution must be SolverResolution.")
+        descriptor = resolution.descriptor
+        record = MappingProxyType({
+            "instance_id": instance_id.strip(),
+            "provider_id": descriptor.provider_id,
+            "provider_version": descriptor.provider_version,
+            "contract_version": descriptor.contract_version,
+            "plugin_id": descriptor.plugin_id,
+            "requested_backend": str(getattr(resolution.requested_backend, "value", resolution.requested_backend)),
+            "selected_backend": resolution.selected_backend.value,
+            "fallback_used": resolution.fallback_used,
+            "fallback_reason": resolution.reason,
+            "numerical_contract_id": descriptor.numerical_contract_id,
+            "numerical_equivalence_tolerance": descriptor.numerical_equivalence_tolerance,
+            "coupling_modes": tuple(sorted(descriptor.coupling_modes)),
+            "workloads": tuple(sorted(descriptor.workloads)),
+            "precisions": tuple(sorted(descriptor.precisions)),
+        })
+        with self._lock:
+            if any(item["instance_id"] == instance_id for item in self._records):
+                raise ValueError(f"Solver resolution already recorded for instance {instance_id!r}.")
+            self._records.append(record)
+
+    @property
+    def records(self) -> tuple[Mapping[str, Any], ...]:
+        with self._lock:
+            return tuple(self._records)
+
+
 def _freeze_exchange_value(value: Any) -> Any:
     """Freeze common container payloads without interpreting plugin-owned values."""
     if isinstance(value, Mapping):
@@ -586,10 +631,13 @@ class MultiPluginSolverOrchestrator:
     reaches the barrier successfully; otherwise all instances are restored.
     """
 
-    def __init__(self, registry: SolverProviderRegistry) -> None:
+    def __init__(self, registry: SolverProviderRegistry, *, resolution_recorder: SolverResolutionRecorder | None = None) -> None:
         if not isinstance(registry, SolverProviderRegistry):
             raise TypeError("registry must be a SolverProviderRegistry.")
         self._registry = registry
+        if resolution_recorder is not None and not isinstance(resolution_recorder, SolverResolutionRecorder):
+            raise TypeError("resolution_recorder must be a SolverResolutionRecorder or None.")
+        self._resolution_recorder = resolution_recorder
         self._instances: dict[str, _SolverInstance] = {}
         self._frame = ElectricalExchangeFrame(epoch=0, time=0.0)
         self._project_scope_provider: Callable[[], tuple[str, int]] | None = None
@@ -851,6 +899,10 @@ class MultiPluginSolverOrchestrator:
             backend=resolution.selected_backend,
             configuration=configuration,
         )
+        # Record only after provider resolution and solver initialization have
+        # both succeeded; a capability match alone is not execution evidence.
+        if self._resolution_recorder is not None:
+            self._resolution_recorder.record(instance_id=instance_id, resolution=resolution)
         return resolution
 
     def advance_to(
