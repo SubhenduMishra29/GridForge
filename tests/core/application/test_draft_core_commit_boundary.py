@@ -1279,3 +1279,70 @@ def test_line_cable_series_terminals_connect_to_transformer_and_switchgear_prima
         "wire-branch-transformer",
         "wire-branch-breaker",
     }
+
+
+@pytest.mark.parametrize(
+    ("first_type", "second_type"),
+    (
+        ("generator", "line"),
+        ("grid", "transformer"),
+        ("motor", "breaker"),
+        ("load", "cable"),
+        ("shunt", "capacitor"),
+        ("reactor", "solar"),
+        ("battery", "synchronous_machine"),
+    ),
+)
+def test_single_terminal_power_equipment_connects_directly_on_primary_domain(
+    first_type, second_type
+):
+    from core.model import EndpointReference, EquipmentType
+    from core.network.electrical_boundary import EndpointCompatibility
+
+    first = EndpointReference.terminal(
+        equipment_type=EquipmentType(first_type),
+        equipment_id=f"{first_type.upper()}-PRIMARY-DOMAIN-A",
+        terminal_role="terminal",
+    )
+    second_role = "FROM" if second_type in {"line", "cable", "transformer"} else (
+        "from" if second_type in {"breaker", "switch", "disconnector", "fuse"} else "terminal"
+    )
+    second = EndpointReference.terminal(
+        equipment_type=EquipmentType(second_type),
+        equipment_id=f"{second_type.upper()}-PRIMARY-DOMAIN-B",
+        terminal_role=second_role,
+    )
+
+    EndpointCompatibility.validate_pair(first, second)
+
+
+@pytest.mark.parametrize(
+    ("secondary_type", "secondary_role", "power_type"),
+    (
+        ("ct", "S1", "generator"),
+        ("pt", "secondary_a", "load"),
+        ("cvt", "X1", "motor"),
+    ),
+)
+def test_measurement_secondary_stays_incompatible_with_single_terminal_power_equipment(
+    secondary_type, secondary_role, power_type
+):
+    from core.model import EndpointReference, EquipmentType
+    from core.network.electrical_boundary import (
+        EndpointCompatibility,
+        EndpointCompatibilityError,
+    )
+
+    secondary = EndpointReference.terminal(
+        equipment_type=EquipmentType(secondary_type),
+        equipment_id=f"{secondary_type.upper()}-SECONDARY-PAIR",
+        terminal_role=secondary_role,
+    )
+    power_terminal = EndpointReference.terminal(
+        equipment_type=EquipmentType(power_type),
+        equipment_id=f"{power_type.upper()}-PRIMARY-PAIR",
+        terminal_role="terminal",
+    )
+
+    with pytest.raises(EndpointCompatibilityError, match="Measurement-secondary"):
+        EndpointCompatibility.validate_pair(secondary, power_terminal)
