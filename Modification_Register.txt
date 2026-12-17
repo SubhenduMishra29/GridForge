@@ -21622,3 +21622,13 @@ SLD-31 — 2026-12-17
 - Hardened the public typed phase-domain solver-case boundary so Transformer multiport matrix labels are checked against the actual graph terminal conductor roles, not merely accepted as unique strings.
 - Requires exactly the explicit HV and LV winding groups, complete A/B/C inventory per winding, optional N only when represented by an explicit neutral graph node, one Core terminal role per winding, and distinct HV/LV Core terminal roles. Rejects label-to-node conductor mismatches, incomplete phase inventories and HV/LV terminal aliasing.
 - Added direct solver-boundary source regressions for valid six-port HV/LV mapping, label/node role mismatch, incomplete winding phase inventory and aliased Core terminal roles. Tests authored only; not executed.
+
+
+======================================================================
+DRAFT-CORE-04 — DEPENDENCY-ORDERED DRAFT EQUIPMENT COMMIT — 2026-12-17
+======================================================================
+
+- Reconciled Madhuri PR #1831 selectively onto the current #1696 head. Prepared Core creation commands are now topologically ordered by draft endpoint-owner dependencies, rather than relying on Bus-first/draft-ID ordering alone.
+- Independent commands retain deterministic draft-ID ordering. Dependency cycles fail closed with an identity-bearing DraftNetwork validation diagnostic before Core transaction mutation. All commands are prepared before mutation.
+- Strengthened the existing Line/Cable branch-replacement regression to assert that both draft Bus endpoint owners are present in the committed Core Network.
+- Source and regression committed to the #1696 foundation branch. No tests/imports/CI/runtime/GUI checks were run. PR #1696 remains Draft.
