@@ -1596,5 +1596,5 @@ This contribution is code hardening and integration against the latest fetched #
 - CT/PT/CVT measurement-secondary terminals are rejected from ordinary Simple Wire wiring even when the opposite endpoint is a Bus attachment or Junction. Terminal-to-terminal phase/domain compatibility remains unchanged.
 - DraftNetwork authoring preflight invokes the same shared Core rule rather than skipping compatibility whenever a Junction participates.
 - Junction membership and ownership remain validated by Network/DraftNetwork; this correction does not relax endpoint membership, terminal occupancy, duplicate-wire or transactional checks.
-- Regressions authored: CT S1→Bus reject; CT S1→Junction reject; CT P1→Junction accept; DraftNetwork Core CT S1→Junction reject. Tests not executed.
+- Regressions authored: CT S1→Bus reject; CT S1→Junction reject; CT/PT/CVT secondary-family→Junction reject; CT P1→Junction accept; DraftNetwork Core CT S1→Junction reject. Tests not executed.
 - Status: source correction and regression source committed; static fetch-back pending, runtime/GUI acceptance pending.
