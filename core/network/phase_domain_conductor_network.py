@@ -346,6 +346,34 @@ class PhaseDomainConductorNetwork:
             )
         return matches[0]
 
+    def require_unique_topology_conductor(
+        self,
+        reference: TopologyEndpointReference,
+        *,
+        conductor_id: str,
+    ) -> PhaseDomainConductorNode:
+        """Resolve one physical conductor by exact SLD endpoint and stable conductor identity.
+
+        Conductor IDs are scoped to their owning equipment. Requiring the
+        canonical topology endpoint as well prevents a branch conductor from
+        being resolved at the wrong terminal or on another equipment item.
+        No role, phase, or parallel-conductor identity is inferred.
+        """
+        if not isinstance(reference, TopologyEndpointReference):
+            raise TypeError("reference must be a canonical TopologyEndpointReference.")
+        identity = _identity(conductor_id, "conductor_id")
+        matches = tuple(
+            node for node in self.nodes
+            if node.topology_reference == reference and node.conductor_id == identity
+        )
+        if len(matches) != 1:
+            raise ValueError(
+                f"Expected exactly one phase-domain conductor node for topology "
+                f"endpoint {reference!s} and conductor identity {identity!r}; "
+                f"found {len(matches)}."
+            )
+        return matches[0]
+
     def connections_for_node(self, node_id: str) -> tuple[PhaseDomainConnection, ...]:
         self.node(node_id)
         return tuple(x for x in self.connections if x.in_service and node_id in {x.from_node_id, x.to_node_id})
