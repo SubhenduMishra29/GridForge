@@ -1738,3 +1738,8 @@ This contribution is code hardening and integration against the latest fetched #
 ### DRAFT-CORE-05 — branch projection identity assertion correction (2026-12-17)
 - Corrected the Line/Cable commit regression to assert the canonical SLD presentation identity `sld-core-{core_id}` rather than querying the Core equipment ID directly. The draft commit projection creates the equipment symbol and two lead-wire connections under the established SLD identity scheme; undo/redo assertions now use that same identity.
 - This is a regression expectation correction, not a production code change. No tests/imports/CI/runtime/GUI checks run; branch commit and live SLD acceptance remain pending.
+
+
+### DRAFT-CORE-06 — canonical default SLD route projection (2026-12-17)
+- Draft commit now fills the required `points` member with an empty array when a connection has no authored bends, alongside the existing routing_mode and ownership defaults. Authored route points/ownership are preserved. This closes the observed `SLDRoute.from_dict()` missing-field failure affecting ordinary draft wires and branch leads.
+- Added a regression asserting the canonical default route projection. Source only; no local test or runtime execution performed. Automatic workflow verification pending.
