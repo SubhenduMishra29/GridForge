@@ -1779,3 +1779,5 @@ This contribution is code hardening and integration against the latest fetched #
 
 ### DRAFT-CORE-08 / SLD-BRANCH-ROUNDTRIP-01 — Line/Cable persistence traceability (2026-12-17)
 - Added Line/Cable branch commit save/reopen regression coverage for Core branch identity, canonical SLD symbol identity, both FROM/TO lead IDs, Core connection bindings and authored route geometry/ownership. Source-only; tests remain unexecuted and interactive post-reopen selection/Inspector acceptance remains open.
+
+- Extended the existing branch commit undo/redo regression to assert the Core branch identity, SLD branch symbol and both lead connections disappear together on undo, then return with the same deterministic identities and exact FROM/TO route geometry on redo.
