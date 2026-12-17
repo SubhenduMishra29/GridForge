@@ -1869,3 +1869,9 @@ This contribution is code hardening and integration against the latest fetched #
 - Each winding result identifies its neutral terminal and local earth node; electrode and return-segment records expose connection identity, source provenance, impedance, signed current and voltage drop. Impedance-derived voltage drops and voltage/current reconciliation residuals remain separately visible.
 - Study CSV adds addressable transformer earth-return, grounding-electrode and earth-return-segment records; JSON preserves the nested result evidence.
 - Status: implementation source is present on the #1696 foundation branch. Regression execution, numerical validation and export-consumer acceptance remain open. No tests/imports/CI/workflows/runtime/GUI/numerical checks executed. This is follow-on electrical study/reporting work, not SLD GUI acceptance; PR #1696 remains Draft.
+
+### Follow-on engineering reporting — SLD-36 transformer earth-return Study presentation (2026-12-17)
+- Application live and archived Study read models expose winding-keyed earth-return evidence as immutable read-only data while preserving the canonical solver result as the engineering authority.
+- Short-Circuit Study detail presentation renders winding identity, neutral/local-earth identity, grounding electrode and each owned return segment, with source references, impedances, signed currents, voltage drops, voltage/impedance-drop residuals, winding current residuals, local earth-node KCL evidence and tolerance.
+- Protection scenario CSV preserves nested short-circuit earth-return evidence as addressable winding/electrode/segment records. Source-only regressions cover live and archived access, detail lines and CSV record types; they have not been executed.
+- Runtime, numerical, GUI and export-consumer acceptance remain open. No tests/imports/CI/workflows/runtime/GUI/numerical checks executed. PR #1696 remains Draft; main is untouched.
