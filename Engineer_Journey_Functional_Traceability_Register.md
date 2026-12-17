@@ -1689,3 +1689,11 @@ This contribution is code hardening and integration against the latest fetched #
 - No stale files were copied. The current branch contained these implementations already, so the three original PRs were closed as superseded after source-presence reconciliation.
 - Verification is source-presence only. Tests, imports, solver runs, startup, GUI, runtime and CI were not executed. Persistence round-trip, queue/cancellation race behavior, fault-type engineering validation and full end-to-end acceptance remain pending.
 - PR #1696 remains Draft; no main-branch merge or engineering acceptance is claimed.
+
+### PROTECTION-RECON-01 — Madhuri Protection dependency evidence reconciliation (2026-12-17)
+
+- PR #1787 functionality is already present in the current #1696 branch: persisted dependency diagnostics and evaluation status, registry/element dependency evidence capture, and archive projection fallback for fields that generic dataclass serialization preserves.
+- Source locations: `core/application/protection_study.py` and `ui/projection/study_projection.py`.
+- No stale files were copied; PR #1787 was closed as superseded after source-presence reconciliation.
+- Verification is source-presence only. No tests, imports, Protection solver evaluation, archive round-trip, GUI, runtime or CI checks were run. Dependency freshness/completeness and archived evidence acceptance remain open.
+- PR #1696 remains Draft; no main-branch merge or engineering acceptance is claimed.
