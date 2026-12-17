@@ -81,6 +81,10 @@ class StudyResultExportService:
         if hasattr(result, "evidence_eligible"):
             provenance["evidence_eligible"] = bool(getattr(result, "evidence_eligible"))
             provenance["eligibility_reasons"] = cls._value(getattr(result, "eligibility_reasons", ()))
+        manifest = getattr(execution, "execution_manifest", None)
+        if manifest is not None:
+            provenance["case_revision"] = getattr(manifest, "case_revision", None)
+            provenance["case_fingerprint"] = getattr(manifest, "case_fingerprint", None)
         return {
             "schema": "gridforge.study-result-export",
             "schema_version": 2,
