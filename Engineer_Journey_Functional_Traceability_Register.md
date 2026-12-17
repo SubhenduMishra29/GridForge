@@ -1589,3 +1589,12 @@ This contribution is code hardening and integration against the latest fetched #
 - This is a source inventory, not proof that every pair is supported or accepted. Core EndpointCompatibility and phase-domain rules remain authoritative; invalid pairs must reject rather than be made connectable by a generic UI fallback.
 - Open coverage requiring explicit positive/negative regression and/or GUI acceptance: CT/PT/CVT secondary-to-measurement/protection circuit wiring; neutral/earth attachment cases; source/load/shunt terminal combinations; Line/Cable branch creation and replacement; all supported Junction endpoint combinations; and the complete equipment/terminal pair matrix.
 - Next implementation: derive a parameterized endpoint-pair matrix from canonical Core terminal roles and compatibility rules, then add positive and negative Application/Core regressions and close any missing command/UI paths. Tests and GUI checks were not run; no CI, imports, startup or runtime checks were run.
+
+
+### SLD-21 — Measurement-secondary isolation across all topology endpoint kinds (2026-12-17)
+- Core now validates every Simple Wire topology pair through EndpointCompatibility.validate_topology_pair, including terminal↔Bus, terminal↔Junction and terminal↔terminal relationships.
+- CT/PT/CVT measurement-secondary terminals are rejected from ordinary Simple Wire wiring even when the opposite endpoint is a Bus attachment or Junction. Terminal-to-terminal phase/domain compatibility remains unchanged.
+- DraftNetwork authoring preflight invokes the same shared Core rule rather than skipping compatibility whenever a Junction participates.
+- Junction membership and ownership remain validated by Network/DraftNetwork; this correction does not relax endpoint membership, terminal occupancy, duplicate-wire or transactional checks.
+- Regressions authored: CT S1→Bus reject; CT S1→Junction reject; CT P1→Junction accept; DraftNetwork Core CT S1→Junction reject. Tests not executed.
+- Status: source correction and regression source committed; static fetch-back pending, runtime/GUI acceptance pending.
