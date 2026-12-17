@@ -21663,3 +21663,10 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - Reconciled automatic Transformer multiport preparation with the direct typed-case neutral boundary. Neutral electrodes must be uniquely transformer-owned (`source_reference == transformer.id`); earth-return traversal now follows only active `EARTH_RETURN` edges carrying the exact `TRANSFORMER-EARTH-RETURN:{transformer_id}:{winding}` provenance. Generic bonds/continuity and another equipment/winding's earth-return edges cannot complete the path.
 - Preserved construction-declared electrode and earth-return impedance equality checks in the Core-to-solver preparation path. Added direct boundary source regressions for unrelated electrode ownership and cross-winding return provenance.
 - Tests/imports/CI/runtime/numerical/GUI checks were not executed; transformer numerical acceptance remains open.
+
+### SLD-33 / TRANSFORMER-NEUTRAL-EARTH-RETURN-CURRENT-RECONCILIATION-01 — 2026-12-17
+- Confirmed the explicit GROUND_ELECTRODE and EARTH_RETURN connection impedances are stamped by the canonical phase-domain admittance assembler from graph connection records; the transformer multiport terminal admittance is stamped separately. No second grounding/return impedance stamp was added.
+- Added solver reconciliation for every transformer neutral: the multiport neutral terminal current must balance the transformer-owned electrode current, and each segment on the exact winding-provenance EARTH_RETURN path must carry the same signed series current to EARTH_REFERENCE.
+- The path is fail-closed for missing/unresolved/ideal segments, cycles, branching, and current mismatch. Existing nodal KCL remains authoritative at each solved earth node; the local earth-node KCL includes the electrode and return segment currents.
+- Added source-only regressions for a multi-segment equal-current return, segment-current mismatch, and branched path rejection. Multiple neutral windings are reconciled independently by transformer/winding provenance.
+- Tests/imports/CI/runtime/numerical/GUI checks were not executed. Transformer numerical acceptance remains open.
