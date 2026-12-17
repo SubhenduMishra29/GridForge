@@ -1748,3 +1748,8 @@ This contribution is code hardening and integration against the latest fetched #
 ### SLD-30 — Line/Cable deletion ownership and undo contract (2026-12-17)
 - Added parameterized Line/Cable deletion regressions for both branch lead connections and the equipment symbol. Projection-owned leads are removed; engineer-owned route geometry remains as an ORPHANED presentation artifact; undo restores the branch node and the exact serialized lead-connection state. The regression invokes SLDService reconciliation with an Application Transaction, not the full Core command dispatch path.
 - Tests authored only; no test/import/runtime execution. Full Core delete command, save/reopen, redo, and live SLD acceptance remain open.
+
+
+### SLD-31 — Application-level Line/Cable deletion undo/redo (2026-12-17)
+- Added parameterized tests that invoke `DeleteLineCommand` and `DeleteCableCommand` through the Application facade for auto-owned and engineer-owned routes. They assert Core branch removal, SLD symbol/lead removal or orphan retention, exactly one history entry, undo restoration of the same Core object and exact SLD snapshots, and redo deletion.
+- This covers the Application delete transaction with a pre-existing committed branch projection; it does not exercise branch creation or save/reopen. Tests are authored only and were not run. Added the missing `Transaction` import required by the preceding SLD-30 direct reconciliation regression.
