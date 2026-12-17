@@ -69,3 +69,8 @@ The implementation is sufficiently mature to stop broad feature development and 
 ### DRAFT-CORE-05 — Line/Cable branch projection identity assertion (2026-12-17)
 - Corrected the branch commit regression's node lookup to use canonical SLD identity `sld-core-{core_id}`. The production commit projection already creates the node and both lead connections transactionally; the test had looked up the Core ID as the SLD node ID.
 - Test source only; no execution or live SLD acceptance claimed.
+
+
+### DRAFT-CORE-06 — Draft-to-SLD canonical route completeness (2026-12-17)
+- Automated workflow logs identified incomplete default route payloads: Draft commit supplied routing_mode and ownership but omitted required `points`. Corrected the Draft-to-SLD boundary to normalize missing bend points to `[]`, preserving authored points and ownership.
+- Added source-only regression for the default route shape. No local tests/runtime checks run; wait for automatic workflow results before acceptance.
