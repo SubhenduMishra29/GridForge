@@ -221,8 +221,9 @@ class ElectricalInsertionTool(ToolBase):
         if not getattr(result, "success", False):
             self._set_target(target)
             detail = getattr(result, "message", "Electrical insertion failed.")
-            self._report_feedback(
-                f"Electrical insertion was not committed; preview retained: {detail}"
+            self._report_targeted_feedback(
+                f"Electrical insertion was not committed; preview retained: {detail}",
+                target,
             )
             return False
         equipment_id = str(result.metadata.get("equipment_id"))
