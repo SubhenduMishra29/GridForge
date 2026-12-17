@@ -106,19 +106,21 @@ class WorkspaceController:
     def reset(self) -> WorkspaceState:
         self._ensure_open()
         workspace_id = self._manager.active_workspace_id
-        previous = self._load_preferences(workspace_id) if workspace_id is not None else None
-        self._disconnect_visibility_signal()
-        if workspace_id is not None and self._preference_store is not None:
-            self._preference_store.reset(workspace_id)
         candidate = self._manager.prepare_reset_active()
+        self._disconnect_visibility_signal()
         try:
-            self._realizer.realize(candidate.layout, workspace_id=candidate.workspace_id, reset_preferences=True)
+            self._realizer.realize(
+                candidate.layout,
+                workspace_id=candidate.workspace_id,
+                reset_preferences=True,
+            )
         except BaseException:
-            if previous is not None and self._preference_store is not None:
-                self._preference_store.save(previous)
             self._bind_visibility_signal()
             raise
         state = self._manager.commit(candidate)
+        if workspace_id is not None and self._preference_store is not None:
+            self._preference_store.reset(workspace_id)
+            self._preference_store.sync()
         self._bind_visibility_signal()
         return state
 
