@@ -1672,3 +1672,11 @@ This contribution is code hardening and integration against the latest fetched #
 - Draft commit fixture correction: explicitly scope Bus endpoints to the active DraftNetwork when the Bus is itself a draft asset; Line/Cable replacement retains draft ownership for both original Bus endpoints.
 - Commit-boundary assertions now inspect the canonical nested topology endpoint mapping instead of assuming root-level equipment identity fields.
 - Source-level changes only; no local tests/imports/startup/CI/GUI/numerical checks run. New GitHub workflow verification is pending. PR #1696 remains Draft.
+
+### SLD-22 / C-06 — Madhuri contribution reconciliation (2026-12-17)
+
+- PR #1829 integrated: committed Bus-body reconnect uses exact Bus attachment snapping, checks returned Bus/attachment identity, and fails closed instead of falling back to global nearest-object snapping. Source: `ui/tools/select_tool.py`; regression source: `tests/ui/test_select_tool_reconnect.py`.
+- PR #1830 integrated: Bus attachment Inspector projection now exposes exact draft and committed Simple Wire incidences, peer endpoint identity and integrity diagnostics. Selection continuity is mapped through commit, undo and redo. Source: `ui/projection/selection_projection_coordinator.py`; regression source: `tests/ui/test_selection_projection.py`; closeout evidence updated in `audit/SLD_CLOSEOUT_REGISTER.md`.
+- The four code/test files and closeout register were reconciled against exact PR base blobs before transfer; no intervening #1696 changes were overwritten.
+- Verification is source-level only. No tests/imports/startup/CI/runtime/GUI checks were run. Live Bus reconnect, Inspector, commit/undo/redo and save/reopen acceptance remain open.
+- PR #1696 remains Draft; no main-branch merge or engineering acceptance is claimed.
