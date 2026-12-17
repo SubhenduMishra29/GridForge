@@ -103,3 +103,49 @@ def test_explicit_equipment_terminal_hit_uses_exact_identity_resolver():
             "object_tolerance": 8.0,
         },
     )]
+
+
+
+def test_duplicate_draft_wire_rejection_targets_the_exact_snapped_terminal():
+    from core.application.draft.network import DraftEndpointReference
+
+    source = DraftEndpointReference.terminal(
+        draft_id="draft-a", equipment_type="breaker", terminal_role="line"
+    )
+    target = DraftEndpointReference.terminal(
+        draft_id="draft-b", equipment_type="breaker", terminal_role="load"
+    )
+    target_snap = SimpleNamespace(
+        object_id="draft-b", draft_id="draft-b", draft_terminal_role="load"
+    )
+    calls = []
+
+    class _Preview:
+        def update_target(self, endpoint, *, valid, reason):
+            calls.append(("preview", endpoint, valid, reason))
+
+    tool = object.__new__(WireTool)
+    tool._preview = _Preview()
+    tool._show_preview = lambda: calls.append(("show-preview",))
+    tool._existing_draft_connection_id = lambda _source, _target: "draft-wire-existing"
+    tool._report_targeted_feedback = lambda message, snap: calls.append(
+        ("targeted", message, snap)
+    )
+    tool._report_feedback = lambda message: pytest.fail(
+        f"duplicate wire rejection must be actionable, got generic feedback: {message}"
+    )
+
+    result = tool._execute_connection(
+        source,
+        target,
+        source_snap=SimpleNamespace(),
+        target_snap=target_snap,
+    )
+
+    assert result is None
+    assert (
+        "targeted",
+        "Wire not created: these endpoints are already connected (draft-wire-existing).",
+        target_snap,
+    ) in calls
+    assert ("show-preview",) in calls
