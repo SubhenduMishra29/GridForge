@@ -21009,3 +21009,10 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - Duplicate companions and non-Simple-Wire mappings remain rejected.
 - Commit: a380b0c8478ec8ee3ddb346be3c8a5b06d506ce5.
 - Verification: static source fetch-back only. No tests, imports, CI/workflows, startup, runtime, GUI, save/reopen or undo/redo checks were run.
+
+
+[2026-12-17] SLD-17 wire diagnostic identity navigation correction:
+- Added SLD_CONNECTION_ENDPOINT_MISMATCH and SLD_ENDPOINT_NODE_UNRESOLVED to the ValidationProjection navigation allow-list. The Application audit service emits these with the SLD connection_id as ValidationIssue.element_id and element_type=SLD_CONNECTION.
+- Preserved fail-closed behavior for SLD_WIRE_WITHOUT_CORE, whose shared diagnostic contract can carry a Core connection identity; malformed identities and identity-domain mismatches remain non-navigable.
+- Added focused tests for both supported SLD wire diagnostics and ambiguous/malformed cases.
+- Static source/test/register fetch-back only. Tests, imports, CI, Qt runtime, active-document GUI focus, stale-target behavior, persistence and save/reopen acceptance have not been run.
