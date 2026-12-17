@@ -1602,6 +1602,9 @@ def test_direct_branch_creation_projects_symbol_and_two_canonical_leads_with_und
     assert to_lead.target_endpoint.bus_id == "BRANCH-TARGET"
     assert from_lead.properties["core_connection_id"] == branch_id
     assert to_lead.properties["core_connection_id"] == branch_id
+    assert from_lead.properties["connection_kind"] == branch_kind
+    assert to_lead.properties["connection_kind"] == branch_kind
+    assert branch_node.properties["element_type"] == branch_kind.lower()
     assert not any(
         connection.properties.get("connection_kind") == branch_kind
         and connection.connection_id == branch_id
