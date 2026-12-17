@@ -1743,3 +1743,8 @@ This contribution is code hardening and integration against the latest fetched #
 ### DRAFT-CORE-06 — canonical default SLD route projection (2026-12-17)
 - Draft commit now fills the required `points` member with an empty array when a connection has no authored bends, alongside the existing routing_mode and ownership defaults. Authored route points/ownership are preserved. This closes the observed `SLDRoute.from_dict()` missing-field failure affecting ordinary draft wires and branch leads.
 - Added a regression asserting the canonical default route projection. Source only; no local test or runtime execution performed. Automatic workflow verification pending.
+
+
+### SLD-30 — Line/Cable deletion ownership and undo contract (2026-12-17)
+- Added parameterized Line/Cable deletion regressions for both branch lead connections and the equipment symbol. Projection-owned leads are removed; engineer-owned route geometry remains as an ORPHANED presentation artifact; undo restores the branch node and the exact serialized lead-connection state. The regression invokes SLDService reconciliation with an Application Transaction, not the full Core command dispatch path.
+- Tests authored only; no test/import/runtime execution. Full Core delete command, save/reopen, redo, and live SLD acceptance remain open.
