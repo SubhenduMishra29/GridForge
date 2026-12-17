@@ -21244,3 +21244,23 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - Corrected the isolated orchestration test composition: every normal test orchestrator now binds an explicit deterministic test project scope instead of constructing an unscoped coordinator. Added a negative regression preserving rejection when authority is genuinely unconfigured and imported the corresponding typed error.
 - This is a test-fixture contract correction, not a relaxation or change to production authority. No solver numerical logic, project scope checks, or topology revision checks were weakened. Tests were authored/updated only and not run.
 - Commits: `c59bc81ac647dd19188d25eac015d0365f796cf5`, `978ba56c322090ce4a76cb4327508521eab037b1`. The previously observed 23 workflow failures remain unverified until a future permitted run.
+
+======================================================================
+SOLVER-02 / STARTUP-01 / DRAFT-CORE-02 — 2026-12-17
+======================================================================
+
+- Startup source correction: imported the existing Application StudyQueued
+  event into StudyProjection; the startup import failure was a missing symbol
+  import, not a missing event contract.
+- Solver provider regression fixtures now bind a deterministic project-scope
+  authority in generator, motor and load provider-registration harnesses and
+  the generator Application-orchestrator regression. Production fail-closed
+  project authority is unchanged.
+- Draft/Core regression fixtures now use canonical draft Bus IDs (avoiding
+  double-prefix Core IDs), provide explicit draft Bus membership for the
+  presentation-layer round-trip, and carry the selected wire's exact
+  connection/route/layer snapshot into Line/Cable branch replacement.
+- These are source and fixture corrections based on the recorded workflow
+  traces. No tests, imports, startup, CI, GUI or numerical checks were run
+  locally. The source-authored regressions remain unverified in this session.
+- PR #1696 remains Draft; no acceptance or merge claim.
