@@ -1196,6 +1196,7 @@ def test_branch_replacement_commits_as_core_branch_with_both_leads_and_sld_proje
     elements = {item.object_id: item for item in network.elements}
     branch_id = f"{equipment_type}-{equipment.draft_id}"
     assert branch_id in elements
+    assert {"bus-branch-source", "bus-branch-target"}.issubset(elements)
     assert {item.connection_id for item in network.simple_wires} == {
         f"wire-{equipment_type}-from",
         f"wire-{equipment_type}-to",
