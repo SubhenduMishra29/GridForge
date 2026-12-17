@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from ui.canvas.canvas_hit import CanvasHitKind, CanvasHitTarget
+from ui.canvas.mouse_event_adapter import MouseEventAdapter
 from ui.core.qt import QPointF
 from ui.tools.wire_tool import WireTool
 
@@ -104,6 +105,70 @@ def test_explicit_equipment_terminal_hit_uses_exact_identity_resolver():
         },
     )]
 
+
+
+def test_committed_bus_body_hit_uses_only_that_bus_attachment_resolver():
+    calls = []
+    expected = SimpleNamespace(position=QPointF(20.0, 30.0))
+
+    class _SnapSystem:
+        def snap_bus_attachment(self, position, **kwargs):
+            calls.append(("bus", position, kwargs))
+            return expected
+
+        def snap(self, *args, **kwargs):
+            calls.append(("nearest", args, kwargs))
+            return SimpleNamespace(position=QPointF(99.0, 99.0))
+
+    tool = object.__new__(WireTool)
+    tool.event_position = lambda _event: QPointF(20.0, 30.0)
+    tool.get_snap_system = lambda: _SnapSystem()
+    event = SimpleNamespace(
+        presentation_hit=CanvasHitTarget.node("BUS-17", node_kind="bus"),
+        endpoint_snap_tolerance_scene=7.5,
+    )
+
+    assert tool._snap(event) is expected
+    assert calls == [(
+        "bus",
+        QPointF(20.0, 30.0),
+        {"bus_id": "BUS-17", "object_tolerance": 7.5},
+    )]
+
+
+def test_committed_bus_hit_is_not_downgraded_when_its_attachment_cannot_snap():
+    calls = []
+
+    class _SnapSystem:
+        def snap_bus_attachment(self, position, **kwargs):
+            calls.append(("bus", kwargs))
+            return None
+
+        def snap(self, *args, **kwargs):
+            calls.append(("nearest", args, kwargs))
+            return SimpleNamespace(position=QPointF(99.0, 99.0))
+
+    tool = object.__new__(WireTool)
+    tool.event_position = lambda _event: QPointF(20.0, 30.0)
+    tool.get_snap_system = lambda: _SnapSystem()
+    event = SimpleNamespace(
+        presentation_hit=CanvasHitTarget.node("BUS-18", node_kind="bus"),
+        endpoint_snap_tolerance_scene=7.5,
+    )
+
+    assert tool._snap(event) is None
+    assert calls == [("bus", {"bus_id": "BUS-18", "object_tolerance": 7.5})]
+
+
+def test_mouse_hit_adapter_preserves_bus_node_kind():
+    hit = MouseEventAdapter._presentation_hit_for_item(
+        SimpleNamespace(object_id="BUS-19", sld_node_kind="bus"),
+        (10.0, 15.0),
+    )
+
+    assert hit.kind is CanvasHitKind.NODE
+    assert hit.object_id == "BUS-19"
+    assert hit.node_kind == "bus"
 
 
 def test_duplicate_draft_wire_rejection_targets_the_exact_snapped_terminal():
