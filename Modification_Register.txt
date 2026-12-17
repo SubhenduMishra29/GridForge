@@ -21310,3 +21310,27 @@ SLD-22 / C-06 — MADHURI CONTRIBUTION RECONCILIATION — 2026-12-17
 - PR #1829 and #1830 source contributions are integrated into #1696 branch;
   their original PRs are to be closed as superseded after integration note.
 - No merge to main or PR #1696 acceptance is implied.
+
+
+======================================================================
+DRAFT-CORE-04 — 2026-12-17
+======================================================================
+
+- Corrected DraftNetwork-to-Core command ordering. Prepared equipment
+  commands are now topologically ordered by the Core identities referenced
+  by their canonical endpoint mappings. Draft Bus/equipment endpoint owners
+  are created before dependent Line/Cable/Transformer or other equipment.
+- Independent creation commands retain deterministic draft-ID order.
+  Cyclic draft equipment dependencies produce a validation diagnostic before
+  any Core transaction mutation; command preparation remains mutation-free.
+- Extended the existing Line/Cable branch-replacement commit regression to
+  assert that both draft Bus endpoint owners exist in the committed Core
+  read model.
+- Trigger: #1696 head fe50e40 reported 2 failures / 41 passes in the
+  DraftNetwork-to-Core workflow. Both failures were BUS_NOT_FOUND while
+  creating a branch before its draft Bus endpoint owners.
+- Source and regression authored only. No local tests, imports, startup,
+  CI, runtime or GUI checks run. GitHub workflow rerun is pending.
+- A separate startup workflow failure remains: Protection editor Diagnostics
+  region is not realized when main.py attempts to mount the workspace widget.
+- PR #1696 remains Draft; no acceptance or merge claim.
