@@ -21191,3 +21191,10 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - The regression asserts deterministic Core branch identity, both preserved Bus-to-FROM/TO-to-Bus electrical relationships, SLD branch node and both SLD connection companions, absence of the replaced original wire, and project undo/redo restoration.
 - This closes a source-regression coverage gap at the DraftNetwork→Core→SLD commit boundary; it does not claim GUI acceptance or electrical study validation.
 - Static GitHub fetch-back confirms the regression source is present. Tests were not executed; no imports, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+2026-12-17 — Series power-path terminal domain compatibility
+- Corrected Core EndpointCompatibility domain classification for Transformer FROM/TO and Breaker/Switch/Disconnector/Fuse from/to terminals: these are primary power-path endpoints, matching Line/Cable and CT/PT/CVT primary terminals.
+- This permits direct series Simple Wire connections between Line/Cable and Transformer or switching equipment while preserving the explicit secondary measurement-terminal rejection rules and single-connection terminal occupancy.
+- Added parameterized DraftNetwork regressions for Line and Cable → Transformer and Line/Cable → Breaker terminal pairs, plus duplicate terminal occupancy rejection with no graph mutation.
+- Source-level change and regression only; no tests/imports/CI/workflows/startup/runtime/GUI or numerical checks were run.
