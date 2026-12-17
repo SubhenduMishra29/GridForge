@@ -1500,3 +1500,14 @@ No tests, imports, GUI, CI or runtime checks were run.
 - The reporter prefers explicit `equipment_id` + `terminal_role` from structured error details; otherwise it targets endpoint B only when it is a canonical terminal `EndpointReference`. Bus attachments and ambiguous endpoint-pair failures remain status-only; no locator is inferred.
 - Added regressions for structured-detail targeting and selected-terminal fallback.
 - Status: source and regressions authored; not executed. Bus attachment targeting and active-document Qt navigation remain acceptance gaps.
+
+### Workspace preferences — activation and editor integration (2026-12-17)
+
+- Wired the UI-owned preference store into application composition and WorkspaceController.
+- Workspace activation now loads the matching workspace record and passes it to WorkspaceRealizer; the realizer applies visibility and splitter dimensions after editor activation, inside its existing rollback boundary.
+- WorkspaceRealizer captures the previous editor's visibility and splitter sizes before transition and reapplies them if candidate realization fails.
+- SLD, Control, Protection and Study editors now expose stable region-visibility and splitter-size capture/restore methods.
+- Corrected splitter identifiers to match actual editor composition: SLD uses body/center/sidebar; Control, Protection and Study use body/left/center/sidebar/bottom.
+- SLD region-visibility changes are persisted immediately; splitter dimensions are captured on workspace transition, deactivate or close.
+- Explicit WorkspaceLayout application remains authoritative and is not overwritten by stored preferences.
+- Static source fetch-back only. Tests/imports/CI/runtime/GUI checks were not run. Reset-to-default semantics and resize-time persistence still require final integration.
