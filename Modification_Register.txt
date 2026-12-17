@@ -21587,3 +21587,17 @@ SLD-31 — 2026-12-17
 - Tests authored only; no test, import, CI, runtime or GUI checks executed. Atomic rollback and post-reopen interactive selection remain open.
 
 - Extended the existing branch commit undo/redo regression to assert the Core branch identity, SLD branch symbol and both lead connections disappear together on undo, then return with the same deterministic identities and exact FROM/TO route geometry on redo.
+
+
+======================================================================
+PROTECTION-COORDINATION-02 — 2026-12-17
+======================================================================
+
+- Corrected transient ANSI 51N coordination trace construction: configured
+  trace samples are already expressed in the relay function's pickup basis,
+  so the Application adapter validates the bound residual source and CT ratio
+  but no longer multiplies trace currents by the CT ratio a second time.
+- Added focused regression coverage for 51N no-double-scaling, retained CT
+  ratio validation, and unchanged ANSI 51 trace values.
+- Source changes and test cases authored; no test runner, imports, CI, runtime,
+  or GUI checks executed.
