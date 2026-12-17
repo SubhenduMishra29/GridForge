@@ -21182,5 +21182,5 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - ConnectivityStore.add now applies the same endpoint-pair rule for every topology combination, including committed-wire reconnection paths that enter through ConnectivityStore directly.
 - DraftNetwork uses the same topology-pair rule during authoring preflight; CT/PT/CVT measurement-secondary terminals can no longer bypass isolation by connecting to a Bus or Junction.
 - Terminal-to-terminal compatibility remains governed by validate_pair; primary terminals may still connect to shared Bus/Junction topology vertices. Junction membership remains enforced by the Network and DraftNetwork scope validators.
-- Added regressions for CT S1-to-Bus rejection, CT S1-to-Junction rejection, primary P1-to-Junction acceptance, and DraftNetwork Core Junction rejection. Tests authored only; not executed.
+- Added regressions for CT S1-to-Bus rejection, CT S1-to-Junction rejection, CT/PT/CVT secondary-family-to-Junction rejection, primary P1-to-Junction acceptance, and DraftNetwork Core Junction rejection. Tests authored only; not executed.
 - Static GitHub fetch-back only. No imports, tests, CI/workflows, startup, runtime, GUI or numerical checks run.
