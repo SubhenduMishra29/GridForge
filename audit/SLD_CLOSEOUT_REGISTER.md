@@ -144,3 +144,9 @@ The implementation is sufficiently mature to stop broad feature development and 
 - Authored builder-level regression cases for duplicate HV/LV canonical Bus attachment slot use, valid A/B/C phase mapping on distinct slots, missing explicit neutral Bus attachment, and explicit grounded-neutral node plus declared electrode/earth-return impedances.
 - Regression source uses `TopologyEndpointReference.bus_reference` to assert canonical attachment identity and leaves magnetic coupling separate from galvanic continuity.
 - Tests were not executed. Keep transformer physical topology acceptance open pending later test and solver verification.
+
+
+### SLD-30 / TRANSFORMER-MULTIPORT-GRAPH-BINDING-01 — 2026-12-17
+- Extracted and applied `_validate_transformer_multiport_terminal_binding` at the typed `PhaseDomainShortCircuitCase` boundary. Each matrix label must agree with its graph node conductor role; HV/LV groups must each contain A/B/C, may contain N only as an explicit graph port, and must map to distinct Core terminal roles.
+- Prevents direct typed-case callers from bypassing the stricter `ShortCircuitPreparation` model-to-multiport producer with label-only or incomplete winding inventories. No transformer HV/LV galvanic continuity is introduced; graph continuity guard remains authoritative.
+- Added source-only regression coverage. Tests were not executed. Keep transformer multiport numerical acceptance open pending later test and solver verification.
