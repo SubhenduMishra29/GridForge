@@ -21133,3 +21133,17 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - Preference changes from both region visibility and splitter movement are connected to the controller persistence callback.
 - QSettings remains the presentation-preference authority; no .gridforge project package, Application revision, or Core electrical state is changed.
 - No tests, imports, application startup, CI/workflows, GUI/runtime checks or numerical studies were run. Static GitHub fetch-back only, as required.
+
+
+[2026-12-17] SLD-17 duplicate SLD node diagnostic navigation suppression:
+- ValidationProjection collects every duplicated SLD_NODE identity reported by SLD_NODE_ID_DUPLICATE and suppresses navigation for all sibling diagnostics carrying that identity.
+- Validation messages remain visible; unique supported node identities retain their existing navigation target.
+- Added focused regression coverage for duplicate suppression and unique-ID preservation.
+- No Core/Application identity contract or persistent model state changed.
+- Static source/test/register fetch-back only; tests, imports, CI, GUI/runtime checks not executed.
+
+[2026-12-17] SLD-08 committed Simple Wire reconnect to Bus attachments:
+- ReconnectSimpleWireConnectionCommand now accepts a canonical Bus attachment as a replacement endpoint as well as an equipment terminal.
+- SelectTool normalizes terminal and Bus attachment endpoints into TopologyEndpointReference, and accepts committed wire snapshots containing either supported endpoint kind.
+- Existing Application transaction, endpoint snapshot fencing, stable connection identity, project/document scope and SLD refresh remain authoritative.
+- Static source fetch-back only; endpoint-kind regression, live SLD, save/reopen and undo/redo acceptance remain pending. No tests, imports, CI/workflows or runtime checks executed.
