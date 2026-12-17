@@ -1412,3 +1412,9 @@ Status: source present — unverified. Static fetch-back only; no tests, imports
 - SLD-RC-10: Committed reconnection reads the Network snapshot back after Application.execute and compares both canonical topology endpoint identities before reporting success. A post-commit readback failure is not reported as a rejected command and must not be retried.
 
 Status: source present — unverified. No tests, imports, CI, startup, runtime, GUI, save/reopen or undo/redo acceptance were run. PR remains Draft pending those checks and integration review.
+
+
+### Committed Simple Wire revision and history scope — 2026-12-17
+
+- SLD-RC-11: Committed reconnect advances the authoritative topology revision and participates in the Application SLD connection/document history scope, in addition to the existing Core/SLD transaction and semantic events.
+- Status: source present — unverified. Undo/redo, study invalidation, save/reopen and interactive acceptance remain unverified.

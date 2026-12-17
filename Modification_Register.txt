@@ -20982,3 +20982,9 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - Committed preview accepts only canonical electrical terminal snaps. Commit dispatches ReconnectSimpleWireConnectionCommand with captured expected endpoints, then verifies both endpoints and stable connection identity through Application read-back before reporting success.
 - Draft reconnect remains on ReconnectDraftConnectionCommand and DraftNetwork read-back. Preview remains transient; committed SLD reconciliation remains Application pre-commit work.
 - Verification: static source fetch-back and patch-context application only. No tests, imports, CI/workflows, startup, runtime, GUI, save/reopen or undo/redo checks were run. Keep PR Draft until acceptance evidence is collected.
+
+
+[2026-12-17] SLD reconnect revision/history integration correction:
+- Registered `connectivity.reconnect_simple_wire` as a topology-revision command so topology consumers and study freshness fences observe endpoint changes.
+- Included committed reconnect in Application SLD connection history-scope classification so its persistent SLD companion mutation remains associated with the active document history boundary.
+- Static source fetch-back only; no tests, imports, CI, runtime, GUI, save/reopen or undo/redo checks were run.

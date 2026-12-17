@@ -6703,6 +6703,7 @@ class Application:
         sld_connection_commands = {
             "connectivity.create_simple_wire",
             "connectivity.remove_simple_wire",
+            "connectivity.reconnect_simple_wire",
             "model.create_line",
             "model.create_cable",
             "model.delete_line",
