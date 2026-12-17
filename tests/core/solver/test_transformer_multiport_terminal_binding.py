@@ -11,6 +11,7 @@ from core.network.phase_domain_conductor_network import PhaseDomainConnectionKin
 from core.solver.short_circuit.phase_domain_solver import (
     PhaseDomainTransformerMultiport,
     _validate_transformer_multiport_terminal_binding,
+    _reconcile_transformer_earth_return,
 )
 
 
@@ -277,3 +278,77 @@ def test_transformer_neutral_rejects_earth_return_path_owned_by_another_winding(
 
     with pytest.raises(ValueError, match="EARTH_RETURN path"):
         _validate_transformer_multiport_terminal_binding(primitive, graph)
+
+
+
+def _earth_return_case(edges):
+    graph = SimpleNamespace(
+        connections=tuple(edges),
+        nodes=(
+            SimpleNamespace(node_id="earth-local", kind=PhaseDomainNodeKind.EARTH_NODE),
+            SimpleNamespace(node_id="earth-mid", kind=PhaseDomainNodeKind.EARTH_NODE),
+            SimpleNamespace(node_id="earth-reference", kind=PhaseDomainNodeKind.EARTH_REFERENCE),
+        ),
+    )
+    return SimpleNamespace(graph=graph)
+
+
+def _earth_return_edge(connection_id, left, right):
+    return SimpleNamespace(
+        connection_id=connection_id,
+        kind=PhaseDomainConnectionKind.EARTH_RETURN,
+        from_node_id=left,
+        to_node_id=right,
+        in_service=True,
+        source_reference="TRANSFORMER-EARTH-RETURN:TX-1:HV",
+        impedance_ohm=complex(0.1, 0.0),
+    )
+
+
+def test_transformer_neutral_reconciles_each_owned_earth_return_segment_current():
+    edges = (
+        _earth_return_edge("return-1", "earth-local", "earth-mid"),
+        _earth_return_edge("return-2", "earth-mid", "earth-reference"),
+    )
+    result = _reconcile_transformer_earth_return(
+        _earth_return_case(edges), "TX-1", "HV", "earth-local",
+        12.5 + 0j,
+        {"return-1": 12.5 + 0j, "return-2": 12.5 + 0j},
+        1e-7,
+    )
+
+    assert result["status"] == "RECONCILED"
+    assert result["earth_return_connection_ids"] == ("return-1", "return-2")
+    assert result["earth_return_segment_currents_a"] == (12.5 + 0j, 12.5 + 0j)
+    assert result["residual_a"] == 0.0
+
+
+def test_transformer_neutral_rejects_earth_return_segment_current_mismatch():
+    edges = (
+        _earth_return_edge("return-1", "earth-local", "earth-mid"),
+        _earth_return_edge("return-2", "earth-mid", "earth-reference"),
+    )
+
+    with pytest.raises(ValueError, match="earth-return current mismatch"):
+        _reconcile_transformer_earth_return(
+            _earth_return_case(edges), "TX-1", "HV", "earth-local",
+            12.5 + 0j,
+            {"return-1": 12.5 + 0j, "return-2": 11.0 + 0j},
+            1e-7,
+        )
+
+
+def test_transformer_neutral_rejects_branched_owned_earth_return_path():
+    edges = (
+        _earth_return_edge("return-1", "earth-local", "earth-mid"),
+        _earth_return_edge("return-2", "earth-mid", "earth-reference"),
+        _earth_return_edge("return-3", "earth-mid", "earth-side"),
+    )
+
+    with pytest.raises(ValueError, match="branched or disconnected"):
+        _reconcile_transformer_earth_return(
+            _earth_return_case(edges), "TX-1", "HV", "earth-local",
+            12.5 + 0j,
+            {"return-1": 12.5 + 0j, "return-2": 12.5 + 0j, "return-3": 0j},
+            1e-7,
+        )
