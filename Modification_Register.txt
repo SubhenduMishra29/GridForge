@@ -20785,3 +20785,39 @@ were run, per current instruction.
 - Contingency checks cancellation between outage cases and forwards it into each case's Power Flow solve. The Application handler suppresses partial results when cancellation wins.
 - Source commits: `cc5e6cd1874357bd356354aae79ad94cfdc3a09e`, `866425befac7ab65045765707e587dbd7263fc8b`, `8fc56f4b9caa0bd9e7e2db43148a0c2fa78532dc`, `38992f3731724f0e6b13c3db4082c66bf753f521`.
 - Static source fetch-back only; no tests, imports, numerical runs, CI/workflows, startup, runtime or GUI checks. Cancellation latency and lifecycle acceptance remain pending.
+
+
+======================================================================
+GridForge V2 — Study Solver/Provider Selection source audit (STD-015)
+Date: 2026-12-17
+Baseline: SubhenduMishra29/GridForge PR #1696 head
+          fb994c7e2883cead71d7ce66924aacdb273a0ec9
+Target: #1696 Studies/Results and dynamics-plugin workstreams
+
+- Confirmed Application-owned SolverProviderRegistry and
+  MultiPluginSolverOrchestrator; Core remains independent of plugin discovery.
+- Confirmed versioned SolverProviderDescriptor and immutable SolverRequest /
+  SolverResolution contracts with workload, precision, coupling and backend
+  capabilities; deterministic capability filtering and explicit fallback
+  provenance are present.
+- Explicit accelerator-to-CPU fallback requires a matching numerical contract
+  and declared tolerance. Unsupported explicit backend requests fail closed.
+- Confirmed Motor, Generator and Load provider plugins are activated from the
+  composition root and register CPU-only per-instance providers for their
+  currently declared workloads. Motor's separate batch transient API has
+  CUDA dispatch/fallback diagnostics; this is not the same as the Application
+  per-instance provider registry. No NPU physics provider was evidenced.
+- Gaps: provider-version range negotiation; Study Case-wide persisted solver
+  selection; canonical StudyResult/archive/export resolution provenance;
+  complete UI capability/fallback diagnostics; wider validated backends.
+- Disposition: PARTIALLY IMPLEMENTED — APPLICATION/PLUGIN CONTRACT FOUNDATION;
+  STATICALLY REVIEWED; INTERACTIVE/ENGINEERING ACCEPTANCE PENDING.
+- Required next work: provider compatibility policy, typed Study Case config,
+  execution provenance, read-only UI explanation, lifecycle and numerical/
+  hardware acceptance.
+- Changed files:
+  WORKBENCH_FACILITY_REGISTER.md
+  Modification_Register.txt
+- Verification: static source fetch-back only. No tests, imports, CI,
+  runtime, numerical runs, GUI or hardware/backend execution were performed.
+======================================================================
