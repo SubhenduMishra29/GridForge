@@ -5647,10 +5647,33 @@ class Application:
                     )
             return
 
-        if self._sld_service is None:
+        command_type = command.command_type
+
+        if command_type == "connectivity.reconnect_simple_wire":
+            lifecycle = self.project_lifecycle
+            active_context = lifecycle.context
+            active_presentation = self.presentation
+            if (
+                active_context is None or not lifecycle.has_project or lifecycle.state != "ACTIVE"
+                or active_context.project_id != command.payload.get("project_id")
+                or lifecycle.activation_generation != command.payload.get("activation_generation")
+                or getattr(active_presentation, "document_id", None) != command.payload.get("document_id")
+            ):
+                raise RuntimeError("Committed Simple Wire reconnect belongs to a stale project activation or SLD document.")
+            if self._sld_service is None:
+                raise RuntimeError("Committed Simple Wire reconnect requires the active SLD presentation service.")
+            metadata = result.metadata
+            self._sld_service.reconcile_simple_wire_endpoint_reconnection(
+                connection_id=str(metadata["connection_id"]),
+                endpoint_a=metadata["endpoint_a"],
+                endpoint_b=metadata["endpoint_b"],
+                end=str(metadata["reconnected_end"]),
+                transaction=transaction,
+            )
             return
 
-        command_type = command.command_type
+        if self._sld_service is None:
+            return
 
         if command_type == "connectivity.replace_committed_simple_wire":
             metadata = result.metadata
@@ -6692,6 +6715,7 @@ class Application:
         sld_connection_commands = {
             "connectivity.create_simple_wire",
             "connectivity.remove_simple_wire",
+            "connectivity.reconnect_simple_wire",
             "model.create_line",
             "model.create_cable",
             "model.delete_line",
@@ -7893,6 +7917,36 @@ class Application:
                 metadata=metadata,
                 correlation_id=command.correlation_id,
                 causation_id=command.causation_id,
+            ))
+            return
+        if command.command_type == "connectivity.reconnect_simple_wire":
+            event_metadata = {
+                **metadata,
+                "connection_id": str(result.metadata.get("connection_id") or ""),
+                "reconnected_end": str(result.metadata.get("reconnected_end") or ""),
+                "identity_preserved": result.metadata.get("identity_preserved") is True,
+                "presentation_operation": "simple_wire_endpoint_reconnection",
+                "atomic": True,
+            }
+            if not event_metadata["connection_id"] or not event_metadata["identity_preserved"]:
+                raise RuntimeError("Simple Wire reconnection event lacks canonical connection identity.")
+            self._event_bus.publish(TopologyChanged(
+                operation=operation,
+                metadata=event_metadata,
+                correlation_id=command.correlation_id,
+                causation_id=command.causation_id,
+            ))
+            self._event_bus.publish(NetworkChanged(
+                operation=operation,
+                metadata=event_metadata,
+                correlation_id=command.correlation_id,
+                causation_id=command.causation_id,
+            ))
+            self._event_bus.publish(SLDPresentationChanged(
+                operation=operation,
+                metadata=event_metadata,
+                correlation_id=command.correlation_id,
+                causation_id=command.command_id,
             ))
             return
         if command.command_type == "connectivity.replace_committed_simple_wire":

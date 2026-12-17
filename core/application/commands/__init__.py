@@ -50,8 +50,9 @@ from .junction_commands import (
     CreateJunctionCommand, RemoveJunctionCommand,
 )
 from .simple_wire_commands import (
-    CREATE_SIMPLE_WIRE, REMOVE_SIMPLE_WIRE,
+    CREATE_SIMPLE_WIRE, REMOVE_SIMPLE_WIRE, RECONNECT_SIMPLE_WIRE,
     CreateSimpleWireConnectionCommand, RemoveSimpleWireConnectionCommand,
+    ReconnectSimpleWireConnectionCommand,
 )
 from .phase_domain_conductor_commands import (
     CREATE_PHASE_DOMAIN_NODE, UPDATE_PHASE_DOMAIN_NODE, REMOVE_PHASE_DOMAIN_NODE,

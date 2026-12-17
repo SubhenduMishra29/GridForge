@@ -597,6 +597,46 @@ class Network:
         self.connectivity.add(connection, self)
         self._invalidate_topology()
 
+    def replace_simple_wire_connection(
+        self,
+        connection_id: str,
+        *,
+        expected_endpoint_a: TopologyEndpointReference,
+        expected_endpoint_b: TopologyEndpointReference,
+        replacement_endpoint: TopologyEndpointReference,
+        end: str,
+    ) -> SimpleWireConnection:
+        """Atomically replace one endpoint while retaining connection identity."""
+        if end not in {"source", "target"}:
+            raise ConnectivityError("Simple Wire replacement end must be 'source' or 'target'.")
+        if not all(isinstance(item, TopologyEndpointReference) for item in (
+            expected_endpoint_a, expected_endpoint_b, replacement_endpoint
+        )):
+            raise ConnectivityError("Simple Wire replacement requires canonical topology endpoint references.")
+        current = self.get_simple_wire_connection(connection_id)
+        if current.endpoint_a != expected_endpoint_a or current.endpoint_b != expected_endpoint_b:
+            raise ConnectivityError("Simple Wire endpoint snapshot changed before reconnection.")
+        old_endpoint = expected_endpoint_a if end == "source" else expected_endpoint_b
+        if replacement_endpoint == old_endpoint:
+            raise ConnectivityError("Replacement endpoint must differ from the current endpoint.")
+        candidate = SimpleWireConnection(
+            connection_id=current.connection_id,
+            endpoint_a=replacement_endpoint if end == "source" else current.endpoint_a,
+            endpoint_b=current.endpoint_b if end == "source" else replacement_endpoint,
+        )
+        # ConnectivityStore enforces terminal incidence, duplicate relationship,
+        # endpoint membership and terminal compatibility. Temporarily remove the
+        # old relationship so its unaffected terminal can remain attached to the
+        # same stable connection identity. Restore the exact old object on failure.
+        removed = self.connectivity.remove(connection_id)
+        try:
+            self.connectivity.add(candidate, self)
+        except Exception:
+            self.connectivity.add(removed, self)
+            raise
+        self._invalidate_topology()
+        return removed
+
     def remove_simple_wire_connection(self, connection_id: str) -> SimpleWireConnection:
         connection = self.connectivity.remove(connection_id)
         self._invalidate_topology()
