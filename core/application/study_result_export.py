@@ -144,6 +144,21 @@ class StudyResultExportService:
                 diagnostics.extend(execution.get("diagnostics") or [])
                 configuration = scenario.get("configuration")
                 configuration = configuration if isinstance(configuration, dict) else {}
+                coordination_report = scenario.get("coordination_report")
+                coordination_report_fields = (
+                    coordination_report.get("fields")
+                    if isinstance(coordination_report, dict)
+                    and isinstance(coordination_report.get("fields"), dict)
+                    else coordination_report
+                )
+                coordination_grades = (
+                    coordination_report_fields.get("grades", [])
+                    if isinstance(coordination_report_fields, dict)
+                    else []
+                )
+                if not isinstance(coordination_grades, list):
+                    coordination_grades = []
+
                 outcome = {
                     "fault_bus_id": configuration.get("fault_bus_id"),
                     "fault_type": configuration.get("fault_type"),
@@ -153,10 +168,26 @@ class StudyResultExportService:
                     "measurement_sample_count": len(samples),
                     "relay_decision_count": len(decisions),
                     "coordination_report_available": scenario.get("coordination_report") is not None,
+                    "coordination_grade_count": len(coordination_grades),
                     "transient_coordination_report_available": scenario.get("transient_coordination_report") is not None,
                     "diagnostic_count": len(diagnostics),
                 }
                 yield ("protection_scenario", scenario_id, json.dumps(outcome, ensure_ascii=False))
+                for index, grade in enumerate(coordination_grades):
+                    if not isinstance(grade, dict):
+                        grade = {"value": grade}
+                    grade_fields = grade.get("fields")
+                    if not isinstance(grade_fields, dict):
+                        grade_fields = grade
+                    pair_identity = (
+                        f"{grade_fields.get('downstream_function_id', 'downstream')}"
+                        f"->{grade_fields.get('upstream_function_id', 'upstream')}"
+                    )
+                    grade_scenario = str(grade_fields.get("scenario_id", scenario_id))
+                    grade_identity = f"{scenario_id}:{grade_scenario}:{pair_identity}:{index}"
+                    # Preserve nominal/tolerance CTI, status/reasons, exact
+                    # timing-envelope evidence and maximum breaker clearing time.
+                    yield ("protection_coordination_grade", grade_identity, json.dumps(grade, ensure_ascii=False))
                 for index, sample in enumerate(samples):
                     if not isinstance(sample, dict):
                         sample = {"value": sample}
@@ -178,8 +209,48 @@ class StudyResultExportService:
                                 json.dumps(provenance_value, ensure_ascii=False),
                             )
                 for index, decision in enumerate(decisions):
-                    identity = str(decision.get("element_id", index)) if isinstance(decision, dict) else str(index)
-                    yield ("protection_decision", f"{scenario_id}:{identity}", json.dumps(decision, ensure_ascii=False))
+                    decision_fields = decision.get("fields") if isinstance(decision, dict) else None
+                    if not isinstance(decision_fields, dict):
+                        decision_fields = decision if isinstance(decision, dict) else {}
+                    identity = str(decision_fields.get("element_id", index))
+                    decision_identity = f"{scenario_id}:{identity}"
+                    yield ("protection_decision", decision_identity, json.dumps(decision, ensure_ascii=False))
+
+                    # Decision metadata carries the Application-validated
+                    # scenario RelayInput evidence. Export it as addressable
+                    # records as well as retaining the complete decision JSON.
+                    decision_metadata = decision_fields.get("metadata")
+                    decision_metadata = decision_metadata if isinstance(decision_metadata, dict) else {}
+                    input_evidence = decision_metadata.get("scenario_input_evidence")
+                    if isinstance(input_evidence, dict):
+                        for input_name, evidence in sorted(input_evidence.items()):
+                            if not isinstance(evidence, dict):
+                                continue
+                            input_identity = f"{decision_identity}:{input_name}"
+                            yield (
+                                "protection_relay_input_evidence",
+                                input_identity,
+                                json.dumps(evidence, ensure_ascii=False),
+                            )
+                            presented_provenance = evidence.get("presented_provenance")
+                            if isinstance(presented_provenance, dict):
+                                for key, value in sorted(presented_provenance.items()):
+                                    yield (
+                                        "protection_relay_input_provenance",
+                                        f"{input_identity}:{key}",
+                                        json.dumps(value, ensure_ascii=False),
+                                    )
+                            sample_provenance = evidence.get("sample_provenance")
+                            if isinstance(sample_provenance, list):
+                                for sample_index, sample_details in enumerate(sample_provenance):
+                                    if not isinstance(sample_details, dict):
+                                        continue
+                                    for key, value in sorted(sample_details.items()):
+                                        yield (
+                                            "protection_relay_input_sample_provenance",
+                                            f"{input_identity}:{sample_index}:{key}",
+                                            json.dumps(value, ensure_ascii=False),
+                                        )
                 for index, diagnostic in enumerate(diagnostics):
                     yield ("protection_diagnostic", f"{scenario_id}:{index}", json.dumps(diagnostic, ensure_ascii=False))
             return
