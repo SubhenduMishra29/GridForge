@@ -1151,7 +1151,8 @@ def test_locked_sld_layer_rejects_annotation_block_changes_and_removal():
 
 
 def test_core_simple_wire_rejects_measurement_secondary_to_bus_or_junction():
-    from core.model import CurrentTransformer, EquipmentType, EndpointReference
+    from core.model import CurrentTransformer, EndpointReference
+    from core.model.endpoint_reference import EquipmentType
     from core.network import ConnectivityError
 
     network = Network()
@@ -1176,7 +1177,7 @@ def test_core_simple_wire_rejects_measurement_secondary_to_bus_or_junction():
     )
 
     for suffix, other in (("bus", bus_attachment), ("junction", junction)):
-        with pytest.raises(ConnectivityError, match="Measurement-secondary"):
+        with pytest.raises(ValueError, match="Measurement-secondary"):
             network.add_simple_wire_connection(
                 SimpleWireConnection(
                     f"wire-secondary-to-{suffix}",
@@ -1185,7 +1186,7 @@ def test_core_simple_wire_rejects_measurement_secondary_to_bus_or_junction():
                 )
             )
 
-    assert network.connectivity.connection_count == 0
+    assert network.connectivity.connections == ()
 
 
 def test_draft_network_rejects_measurement_secondary_to_core_junction():
