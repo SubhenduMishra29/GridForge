@@ -352,3 +352,48 @@ def test_transformer_neutral_rejects_branched_owned_earth_return_path():
             {"return-1": 12.5 + 0j, "return-2": 12.5 + 0j, "return-3": 0j},
             1e-7,
         )
+
+
+
+def test_transformer_neutral_rejects_return_segment_shared_with_other_winding_provenance():
+    owned = _earth_return_edge("hv-return", "earth-local", "earth-mid")
+    foreign = SimpleNamespace(
+        connection_id="lv-return",
+        kind=PhaseDomainConnectionKind.EARTH_RETURN,
+        from_node_id="earth-mid",
+        to_node_id="earth-reference",
+        in_service=True,
+        source_reference="TRANSFORMER-EARTH-RETURN:TX-1:LV",
+        impedance_ohm=0.2 + 0j,
+    )
+    case = _earth_return_case((owned, foreign))
+
+    with pytest.raises(ValueError, match="electrically shared with another return provenance"):
+        _reconcile_transformer_earth_return(
+            case, "TX-1", "HV", "earth-local",
+            8.0 + 0j,
+            {"hv-return": 8.0 + 0j, "lv-return": 8.0 + 0j},
+            1e-7,
+        )
+
+
+def test_transformer_neutral_rejects_return_path_with_foreign_segment_attached_at_local_earth():
+    owned = _earth_return_edge("hv-return", "earth-local", "earth-reference")
+    foreign = SimpleNamespace(
+        connection_id="lv-return",
+        kind=PhaseDomainConnectionKind.EARTH_RETURN,
+        from_node_id="earth-local",
+        to_node_id="lv-earth-reference",
+        in_service=True,
+        source_reference="TRANSFORMER-EARTH-RETURN:TX-1:LV",
+        impedance_ohm=0.3 + 0j,
+    )
+    case = _earth_return_case((owned, foreign))
+
+    with pytest.raises(ValueError, match="electrically shared with another return provenance"):
+        _reconcile_transformer_earth_return(
+            case, "TX-1", "HV", "earth-local",
+            8.0 + 0j,
+            {"hv-return": 8.0 + 0j, "lv-return": 8.0 + 0j},
+            1e-7,
+        )
