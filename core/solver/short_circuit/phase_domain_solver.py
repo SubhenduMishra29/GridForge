@@ -584,6 +584,21 @@ def _reconcile_transformer_earth_return(
             "owned EARTH_RETURN path to EARTH_REFERENCE."
         )
     path = paths[0]
+    path_nodes = {earth_node_id}
+    for edge in path:
+        path_nodes.update((edge.from_node_id, edge.to_node_id))
+    foreign_segments = tuple(
+        edge for edge in case.graph.connections
+        if edge.in_service
+        and edge.kind is PhaseDomainConnectionKind.EARTH_RETURN
+        and edge.source_reference != provenance
+        and ({edge.from_node_id, edge.to_node_id} & path_nodes)
+    )
+    if foreign_segments:
+        raise ValueError(
+            f"Transformer {transformer_id!r} {winding} earth-return path is "
+            "electrically shared with another return provenance."
+        )
     signed_currents = []
     current_node = earth_node_id
     for edge in path:
