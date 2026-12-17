@@ -119,3 +119,13 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - The correction is presentation-only and remains inside the Control workspace; canonical selection ownership remains with the shared `SelectionManager`, and no Core or SLD state is mutated.
 - Source commit: `e372f4e2524981f0e845af092c7dd98b9551a2ff`.
 - Tests, CI, workflows, imports and GUI/runtime checks were not run, per the current code-only instruction. Verification remains pending.
+
+
+### Control cycle execution — explicit simulation time (2026-12-17)
+
+- **Source present:** ControlWorkspace now exposes a numeric simulation-time input and passes the finite, non-negative value to the Application-owned `execute_control_cycle(simulation_time=...)` operation.
+- **Validation boundary:** the UI rejects empty, non-finite and negative values; the Application still validates active project, signal mapping and configured MeasurementChannel clock domain.
+- **Report correctness:** removed acknowledged/mismatched-feedback categories from the cycle report because this operation does not evaluate physical readback. The explicit not-evaluated statement remains.
+- **Preserved integration:** the existing foundation coordinator already handles project/program/cycle runtime invalidation and cross-workspace history/state refresh; no duplicate or stale coordinator hunk was applied.
+- **Still open:** Application-owned clock advancement/scheduling, authenticated feedback binding/evaluation, targeted regressions, Qt runtime and interactive Control-workbench acceptance.
+- **Verification:** static source/fetch-back only; no tests, imports, CI, runtime or GUI checks were run.
