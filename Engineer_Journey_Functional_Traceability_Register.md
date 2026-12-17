@@ -1631,3 +1631,9 @@ This contribution is code hardening and integration against the latest fetched #
 - Added positive regression for a distinct Line terminal joined to a Cable terminal in the primary power-path domain; added negative regression for joining FROM and TO terminals belonging to the same Line.
 - Confirmed the current endpoint identity contract does not expose phase/conductor assignments. BranchConductorSystem has an explicit physical conductor inventory, including distinct phase, neutral, protective-earth, screen and pilot roles, but that information is not yet bound to each Simple Wire endpoint for cross-equipment compatibility.
 - Phase/conductor mapping, neutral/PE/earth attachment and branch conductor ordering remain explicitly unverified and unimplemented at the Simple Wire boundary. Do not infer phase compatibility from the primary-domain classification. Tests not executed; no CI/runtime/GUI/numerical checks.
+
+
+### SLD-27 — Exact physical-conductor identity at an SLD endpoint (2026-12-17)
+- Added a Core phase-domain graph resolver requiring both the canonical TopologyEndpointReference and the stable conductor_id. This closes the identity lookup gap between equipment-scoped physical conductor inventory and terminal-specific phase-domain nodes.
+- Resolution fails closed when the conductor identity is absent at the endpoint or when the same conductor ID is presented against a different equipment endpoint. Existing role-based resolution remains available for role-oriented consumers.
+- This does not introduce automatic phase transposition, implicit neutral/PE/earth continuity, or conductor mapping for bundle-level Simple Wire persistence. Tests authored only; no tests or runtime checks run.
