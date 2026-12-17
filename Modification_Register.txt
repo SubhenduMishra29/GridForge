@@ -21528,3 +21528,19 @@ DRAFT-CORE-06 — 2026-12-17
 - Added source regression coverage for a connection with no authored route
   points, asserting the projected route is orthogonal/auto with an empty
   points array. Test source only; no local tests/imports/runtime checks run.
+
+
+======================================================================
+SLD-30 — 2026-12-17
+======================================================================
+
+- Added parameterized Line/Cable SLD deletion lifecycle regressions in
+  `tests/application/test_sld_command_lifecycle.py`.
+- Covers both branch lead connections plus the branch equipment symbol;
+  projection-owned routes are removed, engineer-owned routes are retained as
+  explicit ORPHANED presentation artifacts, and undo restores the original
+  serialized connection state and branch node identity.
+- Exercises the existing SLDService reconciliation boundary directly with an
+  Application Transaction. This is source-level regression coverage only;
+  no tests/imports/GUI/runtime checks run. End-to-end Core command deletion,
+  project save/reopen, and redo remain separate acceptance items.
