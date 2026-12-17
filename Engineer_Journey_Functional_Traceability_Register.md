@@ -1612,3 +1612,11 @@ This contribution is code hardening and integration against the latest fetched #
 - This supports direct Line/Cable-to-Transformer and Line/Cable-to-switchgear Simple Wire topology. Measurement-secondary endpoints remain excluded; equipment terminal occupancy remains single-connection.
 - Added parameterized source regressions for Line and Cable connections to Transformer and Breaker terminals and duplicate occupancy rejection.
 - Code commit: 202519d5074aff458c815329f5f58ee27a3cee23. Regression commit: c9c9a9c8559851f91893c01d2eca3e29dc8e5f6b. Tests were not executed; GUI/electrical study acceptance remains outstanding.
+
+
+### SLD-22 — Committed Bus-scoped reconnect resolution (2026-12-17)
+- Reuses the existing BusItem.sld_node_kind and CanvasHitTarget.node_kind="bus" presentation contract; no duplicate hit marker or endpoint identity was introduced.
+- SelectTool reconnect resolves a committed Bus-body hit only through SnapSystem.snap_bus_attachment using the exact Bus identity. The result must return an attachment belonging to that same Bus.
+- Missing, ambiguous, mismatched or out-of-tolerance attachments reject without global nearest-object fallback.
+- Added regression source for exact resolver dispatch, unresolved attachment rejection and Bus identity mismatch rejection.
+- Status: implementation and regression source authored; not executed. Live committed Bus-to-terminal and Bus-to-Bus reconnect, undo/redo and save/reopen acceptance remain open.
