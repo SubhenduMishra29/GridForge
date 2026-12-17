@@ -895,21 +895,21 @@ class StudyProjection:
 
     def _refresh_archive_projection(self) -> None:
         """Refresh durable execution history and integrity after an archive write."""
-            archive_reader = getattr(self._application, "read_archived_study_results", None)
-            archive_setter = getattr(self._panel, "set_archived_results", None)
-            if callable(archive_reader) and callable(archive_setter):
-                try:
-                    archive_setter(tuple(archive_reader()))
-                except Exception:
-                    _LOGGER.exception("Archived Study Result history refresh failed")
-            verification_setter = getattr(self._panel, "set_archive_verification", None)
-            verification_reader = getattr(self._application, "verify_archived_study_results", None)
-            if callable(verification_setter) and callable(verification_reader):
-                try:
-                    verification_setter(verification_reader())
-                except Exception as exc:
-                    _LOGGER.exception("Archived Study Result integrity verification failed")
-                    verification_setter(None, error=str(exc))
+        archive_reader = getattr(self._application, "read_archived_study_results", None)
+        archive_setter = getattr(self._panel, "set_archived_results", None)
+        if callable(archive_reader) and callable(archive_setter):
+            try:
+                archive_setter(tuple(archive_reader()))
+            except Exception:
+                _LOGGER.exception("Archived Study Result history refresh failed")
+        verification_setter = getattr(self._panel, "set_archive_verification", None)
+        verification_reader = getattr(self._application, "verify_archived_study_results", None)
+        if callable(verification_setter) and callable(verification_reader):
+            try:
+                verification_setter(verification_reader())
+            except Exception as exc:
+                _LOGGER.exception("Archived Study Result integrity verification failed")
+                verification_setter(None, error=str(exc))
 
     def _refresh_all_results(self) -> None:
         """Reload active Study Cases and project-scoped results after mutations."""
