@@ -270,6 +270,34 @@ class PhaseDomainConductorNetwork:
                     raise ValueError("CONTINUITY cannot replace an explicit earth bond or earth-return connection.")
                 if left.conductor_role != right.conductor_role:
                     raise ValueError("CONTINUITY must join the same physical conductor role.")
+                # A Transformer is magnetically coupled, not a galvanic
+                # two-terminal branch. Its HV/LV winding terminal nodes may
+                # share a phase label, but a CONTINUITY edge must never join
+                # the two terminal identities. The solver's explicit
+                # transformer multiport is the only HV/LV coupling path.
+                left_reference = (
+                    left.topology_reference.terminal_reference
+                    if left.topology_reference is not None and left.topology_reference.is_terminal
+                    else None
+                )
+                right_reference = (
+                    right.topology_reference.terminal_reference
+                    if right.topology_reference is not None and right.topology_reference.is_terminal
+                    else None
+                )
+                if (
+                    left_reference is not None
+                    and right_reference is not None
+                    and left_reference.equipment_type == right_reference.equipment_type
+                    and left_reference.equipment_type is not None
+                    and left_reference.equipment_type.value == "transformer"
+                    and left_reference.object_id == right_reference.object_id
+                    and left_reference.terminal_role != right_reference.terminal_role
+                ):
+                    raise ValueError(
+                        "Transformer HV/LV winding terminals cannot be joined by galvanic CONTINUITY; "
+                        "use the explicit transformer multiport coupling."
+                    )
             if edge.kind is PhaseDomainConnectionKind.GROUND_ELECTRODE:
                 if (
                     (left.kind is PhaseDomainNodeKind.EARTH_NODE) == (right.kind is PhaseDomainNodeKind.EARTH_NODE)
