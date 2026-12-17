@@ -96,10 +96,13 @@ class StudyResultExportService:
                     continue
                 case_id = str(case.get("case_id", "unknown"))
                 violations = case.get("violations") or []
-                if not violations:
-                    yield ("contingency_case", case_id, json.dumps({
-                        key: case.get(key) for key in ("outages", "success", "converged", "error")
-                    }, ensure_ascii=False))
+                yield ("contingency_case", case_id, json.dumps({
+                    "outages": case.get("outages"),
+                    "success": case.get("success"),
+                    "converged": case.get("converged"),
+                    "error": case.get("error"),
+                    "violation_count": len(violations),
+                }, ensure_ascii=False))
                 for violation in violations:
                     keys = ("category", "element_id", "value", "limit", "severity")
                     detail = {key: violation.get(key) for key in keys} if isinstance(violation, dict) else {}
