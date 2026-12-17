@@ -20886,3 +20886,8 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - Archive schema v10 serializes and strictly decodes the manifest while retaining v1-v9 payload compatibility.
 - Integrated source commits: 1080357d2c93156905bf6c8d24391b442d9856de, 5718a28d7e1a3add89291d9ee517e7691d8021ff, c25c80a16ec300f28aa3cddc2639db0f1f8524ac, 05159d6f0c580b06923e07c2b1875718f9012a7b.
 - Static source reconciliation/fetch-back only. No tests, imports, CI/workflows, startup, runtime, GUI or numerical execution were run. Per-study provider resolution, canonical Study Case fingerprint/revision, solver build/runtime identity, replay policy and UI provenance presentation remain open. PR #1696 remains Draft.
+
+
+[2026-12-17] STD-018 correction — StudyResult manifest storage field
+- Source reconciliation found that StudyResult validation and archive serialization referenced `execution_manifest`, but the dataclass did not declare the field. Added the optional typed field at the end of StudyResult to preserve existing positional constructor compatibility.
+- Static source inspection only; no tests/imports/CI/runtime/GUI checks were run.
