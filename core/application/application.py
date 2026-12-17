@@ -5276,11 +5276,26 @@ class Application:
         if command_type == "sld.delete_selection_batch":
             if self._sld_service is not None:
                 for child in selection_batch_children:
-                    if child.command_type == "connectivity.remove_simple_wire":
+                    if child.command_type in {
+                        "connectivity.remove_simple_wire",
+                        "model.delete_line",
+                        "model.delete_cable",
+                    }:
+                        identity_field = {
+                            "connectivity.remove_simple_wire": "connection_id",
+                            "model.delete_line": "line_id",
+                            "model.delete_cable": "cable_id",
+                        }[child.command_type]
+                        deleted_identity = str(child.payload.get(identity_field, ""))
                         self._sld_service.reconcile_connection_delete(
-                            connection_id=str(child.payload.get("connection_id", "")),
+                            connection_id=deleted_identity,
                             transaction=transaction,
                         )
+                        if child.command_type in {"model.delete_line", "model.delete_cable"}:
+                            self._sld_service.reconcile_element_delete(
+                                equipment_id=deleted_identity,
+                                transaction=transaction,
+                            )
                 for child in selection_batch_children:
                     if child.command_type in {
                         "model.delete_bus", "model.delete_transformer", "model.delete_breaker",
@@ -5608,6 +5623,19 @@ class Application:
 
         command_type = command.command_type
 
+        if command_type == "connectivity.replace_committed_simple_wire":
+            metadata = result.metadata
+            self._sld_service.reconcile_committed_branch_replacement(
+                replaced_connection_id=str(metadata["replaced_connection_id"]),
+                branch_id=str(metadata["branch_id"]),
+                branch_kind=str(metadata["branch_kind"]),
+                core_object=result.value,
+                transaction=transaction,
+                correlation_id=command.correlation_id,
+                causation_id=command.command_id,
+            )
+            return
+
         if command_type in {
             "connectivity.create_simple_wire",
             "model.create_line",
@@ -5632,6 +5660,11 @@ class Application:
                     connection_id=connection_id,
                     transaction=transaction,
                 )
+                if command_type in {"model.delete_line", "model.delete_cable"}:
+                    self._sld_service.reconcile_element_delete(
+                        equipment_id=connection_id,
+                        transaction=transaction,
+                    )
 
         if not command_type.startswith("model."):
             return
@@ -7717,7 +7750,8 @@ class Application:
             return False
         core_delete_types = {
             "model.delete_bus", "model.delete_transformer",
-            "model.delete_breaker", "connectivity.remove_simple_wire",
+            "model.delete_breaker", "model.delete_line", "model.delete_cable",
+            "connectivity.remove_simple_wire",
         }
         return any(
             getattr(child, "command_type", None) in core_delete_types
@@ -7828,6 +7862,51 @@ class Application:
             self._event_bus.publish(DraftChanged(
                 operation=operation,
                 metadata=metadata,
+                correlation_id=command.correlation_id,
+                causation_id=command.causation_id,
+            ))
+            return
+        if command.command_type == "connectivity.replace_committed_simple_wire":
+            branch_id = str(result.metadata.get("branch_id") or command.payload.get("branch_id") or "").strip()
+            branch_kind = str(result.metadata.get("branch_kind") or command.payload.get("branch_kind") or "").lower()
+            if not branch_id or branch_kind not in {"line", "cable"}:
+                raise RuntimeError("Committed branch replacement semantic event lacks canonical branch identity/type.")
+            event_metadata = {
+                **metadata,
+                "element_id": branch_id,
+                "element_type": branch_kind,
+                "replaced_connection_id": str(
+                    result.metadata.get("replaced_connection_id")
+                    or command.payload.get("connection_id")
+                    or ""
+                ),
+                "presentation_operation": "committed_branch_replacement",
+                "atomic": True,
+            }
+            effective_action = "remove" if operation == "undo" else "create"
+            event_type = ElementRemoved if effective_action == "remove" else ElementCreated
+            self._event_bus.publish(event_type(
+                element_id=branch_id,
+                element_type=branch_kind,
+                correlation_id=command.correlation_id,
+                causation_id=command.causation_id,
+                metadata=event_metadata,
+            ))
+            self._event_bus.publish(TopologyChanged(
+                operation=operation,
+                metadata=event_metadata,
+                correlation_id=command.correlation_id,
+                causation_id=command.causation_id,
+            ))
+            self._event_bus.publish(NetworkChanged(
+                operation=operation,
+                metadata=event_metadata,
+                correlation_id=command.correlation_id,
+                causation_id=command.causation_id,
+            ))
+            self._event_bus.publish(SLDPresentationChanged(
+                operation=operation,
+                metadata=event_metadata,
                 correlation_id=command.correlation_id,
                 causation_id=command.causation_id,
             ))
@@ -8011,18 +8090,26 @@ class Application:
                         "model.delete_bus": "bus_id",
                         "model.delete_transformer": "transformer_id",
                         "model.delete_breaker": "breaker_id",
+                        "model.delete_line": "line_id",
+                        "model.delete_cable": "cable_id",
                     }[child.command_type], "")),
                     "element_type": child.command_type.removeprefix("model.delete_"),
                 }
                 for child in children
                 if child.command_type in {
-                    "model.delete_bus", "model.delete_transformer", "model.delete_breaker"
+                    "model.delete_bus", "model.delete_transformer", "model.delete_breaker",
+                    "model.delete_line", "model.delete_cable",
                 }
             )
             removed_wire_ids = tuple(
                 str(child.payload.get("connection_id", ""))
                 for child in children
                 if child.command_type == "connectivity.remove_simple_wire"
+            )
+            deleted_branch_ids = tuple(
+                str(child.payload.get("line_id" if child.command_type == "model.delete_line" else "cable_id", ""))
+                for child in children
+                if child.command_type in {"model.delete_line", "model.delete_cable"}
             )
             payload = {
                 **metadata,
@@ -8031,6 +8118,7 @@ class Application:
                 "child_command_ids": tuple(str(child.command_id) for child in children),
                 "deleted_equipment": deleted_equipment,
                 "removed_simple_wire_ids": removed_wire_ids,
+                "deleted_branch_ids": deleted_branch_ids,
                 "presentation_operation": "selection_delete_batch",
                 "atomic": True,
             }
