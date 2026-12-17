@@ -21184,3 +21184,10 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - Terminal-to-terminal compatibility remains governed by validate_pair; primary terminals may still connect to shared Bus/Junction topology vertices. Junction membership remains enforced by the Network and DraftNetwork scope validators.
 - Added regressions for CT S1-to-Bus rejection, CT S1-to-Junction rejection, CT/PT/CVT secondary-family-to-Junction rejection, primary P1-to-Junction acceptance, and DraftNetwork Core Junction rejection. Tests authored only; not executed.
 - Static GitHub fetch-back only. No imports, tests, CI/workflows, startup, runtime, GUI or numerical checks run.
+
+
+2026-12-17 — Line/Cable branch replacement through Core commit coverage
+- Added parameterized Application/Core commit regression for both Line and Cable after an existing Draft Simple Wire is atomically replaced by a modeled branch and two Simple Wire leads.
+- The regression asserts deterministic Core branch identity, both preserved Bus-to-FROM/TO-to-Bus electrical relationships, SLD branch node and both SLD connection companions, absence of the replaced original wire, and project undo/redo restoration.
+- This closes a source-regression coverage gap at the DraftNetwork→Core→SLD commit boundary; it does not claim GUI acceptance or electrical study validation.
+- Static GitHub fetch-back confirms the regression source is present. Tests were not executed; no imports, CI/workflows, startup, runtime, GUI or numerical checks were run.
