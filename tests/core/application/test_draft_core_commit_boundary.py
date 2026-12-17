@@ -1105,3 +1105,117 @@ def test_application_connection_preflight_rejects_stale_document_and_draft_token
     assert not stale_snapshot.accepted
     assert stale_snapshot.findings[0].code == "stale_draft_snapshot"
     assert app.capture_draft_network_snapshot(document_id).revision == snapshot.revision
+
+
+@pytest.mark.parametrize("equipment_type", ("line", "cable"))
+def test_branch_replacement_commits_as_core_branch_with_both_leads_and_sld_projection(
+    equipment_type,
+):
+    project_id = f"project-branch-core-{equipment_type}"
+    draft = DraftNetwork(project_id, 1)
+    draft.add_equipment(_bus("branch-source"))
+    draft.add_equipment(_bus("branch-target"))
+    original = DraftConnection(
+        connection_id="wire-before-branch",
+        source=DraftEndpointReference.bus(
+            bus_id="branch-source", attachment_id="attachment-0"
+        ),
+        target=DraftEndpointReference.bus(
+            bus_id="branch-target", attachment_id="attachment-1"
+        ),
+        route={"points": ((10.0, 20.0), (30.0, 20.0))},
+        layer_id="default",
+    )
+    draft.add_connection(original)
+    equipment = _branch_equipment(
+        f"branch-{equipment_type}", equipment_type, dict(original.route)
+    )
+    from_ref = DraftEndpointReference.terminal(
+        draft_id=equipment.draft_id,
+        equipment_type=equipment_type,
+        terminal_role="FROM",
+    )
+    to_ref = DraftEndpointReference.terminal(
+        draft_id=equipment.draft_id,
+        equipment_type=equipment_type,
+        terminal_role="TO",
+    )
+    leads = (
+        DraftConnection(
+            connection_id=f"wire-{equipment_type}-from",
+            source=original.source,
+            target=from_ref,
+            route={"points": ((15.0, 20.0),)},
+            layer_id=original.layer_id,
+        ),
+        DraftConnection(
+            connection_id=f"wire-{equipment_type}-to",
+            source=to_ref,
+            target=original.target,
+            route={"points": ((25.0, 20.0),)},
+            layer_id=original.layer_id,
+        ),
+    )
+    replacement = ReplaceDraftConnectionWithBranchCommand(
+        connection_id=original.connection_id,
+        equipment=equipment.to_dict(),
+        connections=tuple(item.to_dict() for item in leads),
+        expected_snapshot_id=draft.snapshot_id,
+        expected_revision=draft.revision,
+        expected_draft_snapshot=draft.to_dict(),
+        document_id="sld-document",
+    )
+    replacement_transaction = _DraftUndoRecorder()
+    replacement_result = DraftCommandHandlers(
+        lambda document_id: draft
+    ).replace_connection_with_branch(
+        replacement,
+        type("Context", (), {"network": None})(),
+        replacement_transaction,
+    )
+    assert replacement_result.success
+    assert {item.connection_id for item in draft.connections} == {
+        f"wire-{equipment_type}-from",
+        f"wire-{equipment_type}-to",
+    }
+
+    app, commit_result, document = _commit_with_sld(draft)
+
+    assert commit_result.success
+    network = app.read_network()
+    elements = {item.object_id: item for item in network.elements}
+    branch_id = f"{equipment_type}-{equipment.draft_id}"
+    assert branch_id in elements
+    assert {item.connection_id for item in network.simple_wires} == {
+        f"wire-{equipment_type}-from",
+        f"wire-{equipment_type}-to",
+    }
+    wires = {item.connection_id: item for item in network.simple_wires}
+    assert {
+        wires[f"wire-{equipment_type}-from"].endpoint_a["object_id"],
+        wires[f"wire-{equipment_type}-from"].endpoint_b["object_id"],
+    } == {"bus-branch-source", branch_id}
+    assert {
+        wires[f"wire-{equipment_type}-to"].endpoint_a["object_id"],
+        wires[f"wire-{equipment_type}-to"].endpoint_b["object_id"],
+    } == {"bus-branch-target", branch_id}
+    assert document.model.get_node_optional(branch_id) is not None
+    assert document.model.get_connection_optional(
+        f"sld-wire-wire-{equipment_type}-from"
+    ) is not None
+    assert document.model.get_connection_optional(
+        f"sld-wire-wire-{equipment_type}-to"
+    ) is not None
+    assert document.model.get_connection_optional(
+        "sld-wire-wire-before-branch"
+    ) is None
+
+    assert app.undo(scope_kind="project").success
+    assert {item.connection_id for item in app.read_network().simple_wires} == set()
+    assert document.model.get_node_optional(branch_id) is None
+    assert app.redo(scope_kind="project").success
+    assert {item.connection_id for item in app.read_network().simple_wires} == {
+        f"wire-{equipment_type}-from",
+        f"wire-{equipment_type}-to",
+    }
+    assert document.model.get_node_optional(branch_id) is not None
