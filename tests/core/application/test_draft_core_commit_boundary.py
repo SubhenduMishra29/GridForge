@@ -1354,14 +1354,39 @@ def test_branch_replacement_commits_as_core_branch_with_both_leads_and_sld_proje
     ) is None
 
     assert app.undo(scope_kind="project").success
-    assert {item.connection_id for item in app.read_network().simple_wires} == set()
+    undone_network = app.read_network()
+    assert {item.connection_id for item in undone_network.simple_wires} == set()
+    assert undone_network.get_by_identity(branch_id) is None
     assert document.model.get_node_optional(f"sld-branch-{branch_id}") is None
+    assert document.model.get_connection_optional(
+        f"sld-wire-wire-{equipment_type}-from"
+    ) is None
+    assert document.model.get_connection_optional(
+        f"sld-wire-wire-{equipment_type}-to"
+    ) is None
+
     assert app.redo(scope_kind="project").success
-    assert {item.connection_id for item in app.read_network().simple_wires} == {
+    redone_network = app.read_network()
+    assert redone_network.get_by_identity(branch_id) is not None
+    assert {item.connection_id for item in redone_network.simple_wires} == {
         f"wire-{equipment_type}-from",
         f"wire-{equipment_type}-to",
     }
     assert document.model.get_node_optional(f"sld-branch-{branch_id}") is not None
+    assert document.model.get_connection(
+        f"sld-wire-wire-{equipment_type}-from"
+    ).route.to_dict() == {
+        "routing_mode": "orthogonal",
+        "ownership": "auto",
+        "points": [[15.0, 20.0]],
+    }
+    assert document.model.get_connection(
+        f"sld-wire-wire-{equipment_type}-to"
+    ).route.to_dict() == {
+        "routing_mode": "orthogonal",
+        "ownership": "auto",
+        "points": [[25.0, 20.0]],
+    }
 
 
 @pytest.mark.parametrize("branch_type", ("line", "cable"))
