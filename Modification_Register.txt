@@ -21094,3 +21094,9 @@ Verification boundary: GitHub source fetch-back and static content inspection on
   preferences.
 - Remaining: resize-time debounce/persistence and deterministic reset-to-
   canonical-default handling. No tests/imports/CI/runtime/GUI checks run.
+
+- Completed deterministic Reset to Default and splitter drag persistence:
+  controller disconnects preference callbacks during reset, clears only the active workspace record,
+  and asks the realizer to clear editor overrides before canonical activation. Failed realization
+  restores the previous preference record and signal binding. All four editors emit presentation
+  preference changes on splitter movement; zero-geometry splitter values are not persisted.
