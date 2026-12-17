@@ -55,6 +55,7 @@ from .control_command_handlers import ControlCommandHandlers
 from .command_handlers import build_model_command_handlers
 from .services.electrical_connection_service import ElectricalConnectionCommandHandlers
 from .services.simple_wire_service import SimpleWireConnectionCommandHandlers
+from .services.committed_branch_replacement_service import CommittedSimpleWireBranchReplacementCommandHandlers
 from .services.phase_domain_conductor_service import PhaseDomainConductorNetworkCommandHandlers
 from .services.junction_service import JunctionCommandHandlers
 from .services.electrical_insertion_service import ElectricalInsertionService, ElectricalInsertionCommandHandlers
@@ -372,6 +373,7 @@ def create_application(
         register_handlers(handlers, build_model_command_handlers(model_service), "model")
         register_handlers(handlers, ElectricalConnectionCommandHandlers().handlers(), "electrical connection")
         register_handlers(handlers, SimpleWireConnectionCommandHandlers().handlers(), "simple wire connectivity")
+        register_handlers(handlers, CommittedSimpleWireBranchReplacementCommandHandlers(model_service).handlers(), "committed Simple Wire branch replacement")
         register_handlers(handlers, InstrumentationWiringCommandHandlers(instrumentation_wiring_service).handlers(), "instrumentation wiring")
         register_handlers(handlers, TemperatureInstrumentCommandHandlers(temperature_instrument_service).handlers(), "temperature instruments")
         register_handlers(handlers, PhaseDomainConductorNetworkCommandHandlers().handlers(), "phase-domain conductor network")
