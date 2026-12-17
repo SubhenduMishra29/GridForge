@@ -244,3 +244,58 @@ def test_sld_phase_domain_builder_includes_explicit_single_terminal_equipment_no
     assert len(terminal_nodes) == 3
     assert {node.equipment_id for node in terminal_nodes} == {"G-1"}
     assert {node.bus_id for node in terminal_nodes} == {"BUS-1"}
+
+
+def test_phase_graph_resolves_stable_conductor_identity_at_exact_terminal_endpoint():
+    generator = _device()
+    network = FakeNetwork(generator)
+    snapshot = _snapshot(_attachment(generator, "generator"))
+    nodes, edges = build_single_terminal_equipment_conductor_nodes(
+        network,
+        snapshot,
+        conductor_roles_by_equipment={("generator", "G-1"): ("A", "B", "C")},
+    )
+    graph = build_phase_domain_conductor_network(
+        project_id=snapshot.project_id,
+        activation_generation=snapshot.activation_generation,
+        topology_revision=snapshot.topology_revision,
+        nodes=nodes,
+        connections=edges,
+    )
+    endpoint = TopologyEndpointReference.from_terminal(
+        EndpointReference.terminal(
+            equipment_type=EquipmentType.GENERATOR,
+            equipment_id="G-1",
+            terminal_role="terminal",
+        )
+    )
+    phase_a = next(
+        node for node in nodes
+        if node.topology_reference == endpoint and node.conductor_role == "A"
+    )
+
+    resolved = graph.require_unique_topology_conductor(
+        endpoint,
+        conductor_id=phase_a.conductor_id,
+    )
+    assert resolved == phase_a
+    assert resolved.conductor_role == "A"
+
+    with pytest.raises(ValueError, match="found 0"):
+        graph.require_unique_topology_conductor(
+            endpoint,
+            conductor_id="UNKNOWN-CONDUCTOR",
+        )
+
+    wrong_endpoint = TopologyEndpointReference.from_terminal(
+        EndpointReference.terminal(
+            equipment_type=EquipmentType.GENERATOR,
+            equipment_id="G-OTHER",
+            terminal_role="terminal",
+        )
+    )
+    with pytest.raises(ValueError, match="found 0"):
+        graph.require_unique_topology_conductor(
+            wrong_endpoint,
+            conductor_id=phase_a.conductor_id,
+        )
