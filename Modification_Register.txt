@@ -21474,3 +21474,21 @@ WORKSPACE-PREF-01 — 2026-12-17
 - Source correction committed; no local tests, imports, startup, CI, runtime
   or GUI checks were run. Follow-up workflow outcome remains pending.
 - PR #1696 remains Draft; no merge or engineering acceptance is implied.
+
+
+======================================================================
+DRAFT-CORE-04 — 2026-12-17
+======================================================================
+
+- Corrected the Application Cable read-model required-field contract.
+- Core Cable explicitly permits rated_voltage_kv, rated_current_a, thermal_limit_mva,
+  and zero-sequence sequence data to be absent. The prior Application projection
+  incorrectly treated every declared Cable field as mandatory, so valid Cable
+  branches created with minimum engineering data could fail when read by the
+  Inspector or downstream Application consumers.
+- Cable read-model minimum requirements now match the Core constructor contract:
+  length_km, r1_ohm_per_km, x1_ohm_per_km, b1_us_per_km, conductor_count,
+  and in_service. Optional values are projected only when present.
+- Source correction committed. No tests/imports/runtime/GUI/CI checks were run.
+  Automated Draft/Core workflow remains pending at the latest branch head.
+- PR #1696 remains Draft; no engineering acceptance or merge is implied.
