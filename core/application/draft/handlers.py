@@ -1232,12 +1232,19 @@ class CommitNetworkHandler:
                 ))
                 continue
             prepared_connections.append(prepared)
+            route = dict(connection.route)
+            # Draft routes may carry only authored bend points. The committed
+            # SLD projection requires the full canonical presentation contract.
+            # Defaults match SLDRoute's explicit model defaults; they do not
+            # affect Core electrical endpoints or connectivity.
+            route.setdefault("routing_mode", "orthogonal")
+            route.setdefault("ownership", "auto")
             committed_connections.append({
                 "connection_id": connection.connection_id,
                 "endpoint_a": dict(source.to_mapping()),
                 "endpoint_b": dict(target.to_mapping()),
                 "connection_kind": connection.connection_kind,
-                "route": dict(connection.route),
+                "route": route,
                 "layer_id": connection.layer_id,
             })
         if connection_diagnostics:
