@@ -1848,3 +1848,11 @@ This contribution is code hardening and integration against the latest fetched #
 - Extended solver current reconciliation to reject foreign-provenance EARTH_RETURN segments attached anywhere along the winding's owned series path, in addition to existing path continuity/current equality checks.
 - Added source-only regressions for valid independent dual-neutral networks, shared local earth-node rejection, cross-connected winding-return rejection, and foreign segments attached at an intermediate or local earth node.
 - Tests/imports/CI/runtime/numerical/GUI checks were not executed. Electrical numerical acceptance remains open.
+
+### 2026-12-17 / Protection and Study contribution integration (#1850–#1860)
+- Protection sample journey: detached CT/PT/CVT samples and residual CT samples are checked against canonical reference-basis identity before relay input normalization.
+- Protection coordination journey: timing-envelope evidence is accepted only at the exact resolved scenario current; conservative CTI includes maximum downstream breaker clearing.
+- Transient Protection journey: relay current traces preserve the already-declared pickup basis and cannot be ratio-scaled twice; 51N still requires explicit neutral CT/CBCT provenance and positive CT ratio.
+- Protection reporting journey: CSV exposes coordination-grade CTI/evidence and addressable RelayInput evidence with presented and sample provenance.
+- Study lifecycle journey: terminal Study events refresh durable archive/integrity projection; ProjectClosed clears project-scoped archive rows and verification.
+- Source regressions added/extended; no tests/imports/CI/workflows/runtime/GUI/numerical checks executed. Integrated into #1696 foundation branch only; main remains untouched.
