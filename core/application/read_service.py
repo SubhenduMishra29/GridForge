@@ -1971,14 +1971,35 @@ class StudyReadService:
             if isinstance(reference, ArchivedStudyResultReadModel):
                 if reference.project_id != project_id:
                     raise KeyError("Archived Study Result belongs to another project.")
-                return reference
+                if (
+                    activation_generation is not None
+                    and reference.activation_generation != activation_generation
+                ):
+                    raise KeyError("Archived Study Result belongs to another activation generation.")
+                # Never trust a caller-supplied detached archive row as proof
+                # of integrity. Re-resolve its immutable record identity from
+                # the configured archive so status, payload and verification
+                # evidence all come from the authoritative persistence boundary.
+                return self.archived_result(
+                    reference.record_id,
+                    project_id=project_id,
+                    activation_generation=(
+                        activation_generation
+                        if activation_generation is not None
+                        else reference.activation_generation
+                    ),
+                )
             if isinstance(reference, StudyResultReadModel):
                 if reference.project_id != project_id:
                     raise KeyError("Live Study Result belongs to another project.")
                 if activation_generation is not None and reference.activation_generation != activation_generation:
                     raise KeyError("Live Study Result belongs to another activation generation.")
                 return reference
-            return self.archived_result(reference, project_id=project_id)
+            return self.archived_result(
+                reference,
+                project_id=project_id,
+                activation_generation=activation_generation,
+            )
 
         left = resolve(left_record_id)
         right = resolve(right_record_id)
