@@ -734,6 +734,8 @@ class StudyResultArchive:
                 "draft_document_id": result.execution_manifest.draft_document_id,
                 "draft_snapshot_id": result.execution_manifest.draft_snapshot_id,
                 "draft_revision": result.execution_manifest.draft_revision,
+                "case_revision": result.execution_manifest.case_revision,
+                "case_fingerprint": result.execution_manifest.case_fingerprint,
             }),
         }
 
@@ -941,6 +943,8 @@ class StudyResultArchive:
                         draft_document_id=manifest_data["draft_document_id"],
                         draft_snapshot_id=manifest_data["draft_snapshot_id"],
                         draft_revision=manifest_data["draft_revision"],
+                        case_revision=manifest_data.get("case_revision"),
+                        case_fingerprint=manifest_data.get("case_fingerprint"),
                     )
                 except (KeyError, TypeError, ValueError) as exc:
                     raise StudyResultArchiveError(f"Persisted StudyExecutionManifest is invalid: {exc}") from exc
