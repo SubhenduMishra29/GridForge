@@ -1,3 +1,6 @@
+### PROTECTION-CSV-EVIDENCE-01 — Protection scenario CSV evidence (2026-12-17)
+- Consolidated #1834/#1835 into one export implementation. Scenario outcomes remain visible when measurement evidence is empty; populated samples, relay decisions, diagnostics and provenance are emitted as distinct CSV record types. Compatible with tagged live/archive dataclass payloads. Source regressions added; no tests run.
+
 ### PROTECTION-EXPORT-PARITY-01 — Live/archive evidence representation (2026-12-17)
 - Aligned live dataclass serialization with the archive's tagged `$dataclass`/`fields` representation to preserve Protection sample type identity and live/archive payload parity. Regression source added; no tests run.
 
