@@ -20877,3 +20877,12 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - Preserved the foundation's existing canonical Control toolbar, shared SelectionManager, cross-workspace history/state refresh and runtime invalidation; no stale coordinator implementation was copied over.
 - Commit: c2cc59fe7872b0fd94cecb7a86e593fa55703e5c.
 - Verification: source update and GitHub fetch-back only. No tests, imports, CI/workflows, startup, runtime or GUI checks were run. Control cycle clock advancement/scheduling and interactive acceptance remain open.
+
+
+[2026-12-17] STD-018 — Study Execution Manifest and archive provenance reconciliation (Madhuri PR #1806)
+- Reconciled the non-overlapping Application manifest, solver-resolution recorder primitive, and Study Result archive schema-v10 source changes onto the current #1696 foundation.
+- StudyExecutionManifest binds Study/project/activation identity, source and captured topology revision, solver provenance status, and draft provenance; completed, cancelled and failed StudyService outcomes carry the manifest, and archive-durability rewrapping preserves it.
+- Existing built-in handlers explicitly remain `not_reported`; the recorder is optional and records only after a provider solver instance has been successfully initialized and registered. It is not yet connected to a per-study execution composition, so actual provider/backend provenance is not claimed.
+- Archive schema v10 serializes and strictly decodes the manifest while retaining v1-v9 payload compatibility.
+- Integrated source commits: 1080357d2c93156905bf6c8d24391b442d9856de, 5718a28d7e1a3add89291d9ee517e7691d8021ff, c25c80a16ec300f28aa3cddc2639db0f1f8524ac, 05159d6f0c580b06923e07c2b1875718f9012a7b.
+- Static source reconciliation/fetch-back only. No tests, imports, CI/workflows, startup, runtime, GUI or numerical execution were run. Per-study provider resolution, canonical Study Case fingerprint/revision, solver build/runtime identity, replay policy and UI provenance presentation remain open. PR #1696 remains Draft.
