@@ -8,11 +8,13 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Mapping
 
 from .workspace_definition import WorkspaceDefinition
 from .workspace_layout import WorkspaceLayout
 from .workspace_state import WorkspaceState
+from .workspace_preference_store import WorkspacePreferences
 
 
 class WorkspaceManager:
@@ -74,17 +76,51 @@ class WorkspaceManager:
         self._validate_workspace_id(workspace_id)
         return workspace_id in self._definitions
 
-    def prepare_activate(self, workspace_id: str) -> WorkspaceState:
+    def prepare_activate(
+        self,
+        workspace_id: str,
+        *,
+        preferences: WorkspacePreferences | None = None,
+    ) -> WorkspaceState:
+        """Prepare canonical layout with validated presentation overrides."""
         self._validate_workspace_id(workspace_id)
         definition = self._definitions.get(workspace_id)
         if definition is None:
             raise KeyError(f"Unknown workspace: {workspace_id!r}")
-        return WorkspaceState(workspace_id=definition.workspace_id, layout=WorkspaceLayout.from_areas(definition.areas))
+        if preferences is not None:
+            if not isinstance(preferences, WorkspacePreferences):
+                raise TypeError("preferences must be WorkspacePreferences or None.")
+            if preferences.workspace_id != workspace_id:
+                raise ValueError("Workspace preferences do not match the activation target.")
+            visibility = preferences.region_visibility
+            areas = tuple(
+                replace(
+                    area,
+                    editor=replace(
+                        area.editor,
+                        regions=tuple(
+                            replace(region, visible=visibility.get(region.region_id, region.visible))
+                            for region in area.editor.regions
+                        ),
+                    ),
+                )
+                for area in definition.areas
+            )
+        else:
+            areas = definition.areas
+        return WorkspaceState(
+            workspace_id=definition.workspace_id,
+            layout=WorkspaceLayout.from_areas(areas),
+        )
 
-    def prepare_activate_default(self) -> WorkspaceState:
+    def prepare_activate_default(
+        self,
+        *,
+        preferences: WorkspacePreferences | None = None,
+    ) -> WorkspaceState:
         if self._default_workspace_id is None:
             raise RuntimeError("No default workspace is configured.")
-        return self.prepare_activate(self._default_workspace_id)
+        return self.prepare_activate(self._default_workspace_id, preferences=preferences)
 
     def prepare_layout(self, layout: WorkspaceLayout) -> WorkspaceState:
         if not isinstance(layout, WorkspaceLayout):
