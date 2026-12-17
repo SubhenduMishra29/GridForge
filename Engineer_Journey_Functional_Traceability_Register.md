@@ -1345,3 +1345,12 @@ Status: source present — unverified. Static fetch-back only; no tests, imports
 - Declared the optional `execution_manifest: StudyExecutionManifest | None` field on StudyResult, matching its validation and archive serialization path. Appended after existing defaulted fields to preserve positional constructor compatibility.
 
 Status: source present — unverified. Static inspection only; no tests, imports, CI, startup, runtime or GUI acceptance performed.
+
+
+## Study Result evidence eligibility — 2026-12-17
+
+- Live Study Result read models now expose `evidence_eligible` separately from `current`, with stable refusal codes: execution not completed, result discarded, draft snapshot stale and live result not current.
+- Study Result export surfaces the decision and refusal codes in its provenance payload. This is an explicit eligibility label, not a hard prohibition on provenance-preserving export of stale results.
+- Archived historical eligibility, result navigation/playback/report gates and a shared consumer-wide decision remain outstanding.
+
+Status: source present — unverified. Static fetch-back only; no tests, imports, CI, startup, runtime, GUI or numerical acceptance performed.
