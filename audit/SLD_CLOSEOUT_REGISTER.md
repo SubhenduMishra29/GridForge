@@ -64,3 +64,8 @@ The implementation is sufficiently mature to stop broad feature development and 
 ### DRAFT-CORE-04 — Cable read-model contract alignment (2026-12-17)
 - Aligned Cable read-model required fields with the Core Cable constructor. Nameplate ratings, thermal limit and zero-sequence fields are optional; length, positive-sequence data, conductor count and service state remain required.
 - This corrects a read-boundary mismatch affecting valid Cable branch commits and Inspector projection. Automated verification and full branch-to-Inspector acceptance remain pending.
+
+
+### DRAFT-CORE-05 — Line/Cable branch projection identity assertion (2026-12-17)
+- Corrected the branch commit regression's node lookup to use canonical SLD identity `sld-core-{core_id}`. The production commit projection already creates the node and both lead connections transactionally; the test had looked up the Core ID as the SLD node ID.
+- Test source only; no execution or live SLD acceptance claimed.
