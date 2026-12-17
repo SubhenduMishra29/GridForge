@@ -1,3 +1,6 @@
+### PROTECTION-EXPORT-PARITY-01 — Live/archive dataclass representation (2026-12-17)
+- Live export now tags dataclasses with the same qualified type identity and `fields` envelope used by archive decoding. Added source-only complex-phasor Protection measurement sample parity and type-identity coverage. No tests run; external export-consumer compatibility remains an acceptance item.
+
 ### ARCHIVE-INTEGRITY-01 — Non-regular Study Result archive entries (2026-12-17)
 - Integrity verification now reports JSON-named symbolic links and non-regular paths as invalid records, increments the scanned count, and refuses to follow/decode them. Added source-only symlink regression coverage confirming valid records remain visible and archive status becomes partial. Tests were not run.
 
