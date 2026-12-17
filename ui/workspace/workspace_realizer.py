@@ -116,7 +116,7 @@ class WorkspaceRealizer:
         previous_focused_area_id = self._focused_area_id
         previous_preferences = self.capture_workspace_preferences()
         try:
-            self._realize_areas(layout, workspace_id=workspace_id, preferences=preferences)
+            self._realize_areas(layout, workspace_id=workspace_id, preferences=preferences, reset_preferences=reset_preferences)
         except BaseException:
             if previous is not None and previous_workspace_id is not None:
                 try:
