@@ -1771,3 +1771,7 @@ This contribution is code hardening and integration against the latest fetched #
 
 ### SLD-BRANCH-CANONICAL-AUDIT-01 — branch creation audit boundary (2026-12-17)
 - Added source regression assertions that direct connected Line/Cable creation passes the committed branch-presentation audit with canonical symbol/lead identities, and that an explicitly placed unconnected branch passes the valid symbol-only state. No tests executed; draft-commit/replacement/save-reopen interactive acceptance remains open.
+
+
+### DRAFT-CORE-07 / SLD-BRANCH-CANONICAL-02 — draft commit identity (2026-12-17)
+- Line/Cable entries in DraftNetwork commit result metadata now carry the canonical `sld-branch-{core_id}` presentation identity; non-branch equipment retains `sld-core-{core_id}`. Branch commit regression asserts the result metadata and persisted node use the same identity. Verification is source/fetch-back only; tests not executed.
