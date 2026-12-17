@@ -107,3 +107,8 @@ The implementation is sufficiently mature to stop broad feature development and 
 ### DRAFT-CORE-07 / SLD-BRANCH-CANONICAL-02 — Draft/Core branch identity convergence (2026-12-17)
 - Corrected DraftNetwork `created_elements` metadata so Line/Cable symbols are identified as `sld-branch-{core_id}`, consistent with the branch creation/replacement/deletion lifecycle. Other equipment retains `sld-core-{core_id}`. Added regression assertions for persisted symbol and commit-result binding identity.
 - No tests, imports, CI, runtime or GUI checks executed. Draft commit/replacement save-reopen acceptance remains open.
+
+
+### DRAFT-CORE-08 / SLD-BRANCH-ROUNDTRIP-01 — branch commit save/reopen evidence (2026-12-17)
+- Added parameterized Line/Cable DraftNetwork commit persistence regressions. The package round-trip asserts the Core branch survives under its canonical ID, the SLD branch symbol remains `sld-branch-{id}`, both FROM/TO lead connections retain their Core connection IDs, and distinct engineer-authored route mode/ownership/bend points are unchanged.
+- Regression source only; no tests/imports/CI/runtime/GUI checks executed. Atomic rollback fault injection and live post-reopen selection/Inspector acceptance remain pending.
