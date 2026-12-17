@@ -1,3 +1,5 @@
+### ARCHIVE-INTEGRITY-01 — Non-regular Study Result archive records (2026-12-17)
+- Verification no longer silently omits JSON-named symlinks or non-regular paths. It reports the invalid entry without following it, while retaining valid record identities and partial-integrity status. Regression source added; no tests run.
 # GridForge V2 — SLD Foundation Closeout Register
 
 Date: 2026-12-14  
