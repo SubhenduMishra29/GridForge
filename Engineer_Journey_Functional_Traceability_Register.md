@@ -34,7 +34,7 @@ No row is accepted solely because a widget, panel, symbol or screen is visible.
 | SLD-14 | Inspect selected equipment identity, ratings, terminal inventory and connectivity | Application read models → SelectionProjectionCoordinator → PropertiesPanelWidget | Selection projection, parameters, terminal identity and measurement/protection association regressions CI-verified; panel GUI unverified | Selection matrix across buses, transformers, breakers, CT/PT, cables, machines and loads |
 | SLD-15 | Edit permitted engineering parameters through immutable commands | EngineeringParameterEditor → Application.execute | Code present — unverified | Valid/invalid edits, Core validation, command history and read-model refresh |
 | SLD-16 | Inspect measurement/protection associations and validation diagnostics | Measurement/Protection read services and inspector projections | Regression authored — unverified | Execute instrument and relay association projection tests; verify GUI rendering, navigation to affected item and stale-reference behavior |
-| SLD-17 | Route invalid-operation feedback to affected equipment or connection | Controller targeted diagnostic signal, Application ValidationProjection, Messages panel and canonical SelectionManager/diagnostic locator | Partial code — unverified: explicit SLD connection audit-code navigation is supported; duplicate draft-wire rejection and committed/draft terminal rejection identities use WireTool's targeted-diagnostic path. Ambiguous identities remain non-navigable. Focused regressions authored, not executed. | Execute ValidationProjection and WireTool regressions; verify active-document focus, stale target handling, topology rejection, missing anchors and live Qt click-through |
+| SLD-17 | Route invalid-operation feedback to affected equipment or connection | Controller targeted diagnostic signal, Application ValidationProjection, Messages panel and canonical SelectionManager/diagnostic locator | Partial code — unverified: identified SLD audit diagnostics and WireTool rejection paths target canonical terminal identities; unsuccessful ElectricalInsertionTool Application results now target the selected committed connection. Ambiguous identities remain non-navigable. Focused regressions authored, not executed. | Execute ValidationProjection and WireTool regressions; verify active-document focus, stale target handling, topology rejection, missing anchors and live Qt click-through |
 | SLD-18 | Save and reopen without model drift or duplicate presentation records | Project package serializer and SLD persistence lifecycle | SLD package save/reopen, transformed anchors, draft generation and layer membership regressions CI-verified; GUI switching unverified | Before/after canonical Core and SLD identity snapshots |
 | SLD-19 | Inspect connection route, ownership and terminal endpoint geometry | SLD model, route projection and persisted endpoint-anchor geometry | Route split, transformed anchor and stale-geometry regressions CI-verified; rendered GUI route inspection unverified | First/middle/last segment, orthogonal/manual/direct routes and transformed anchors in live SLD |
 | SLD-20 | Visual quality and usability match functional composition of references | Uploaded 57-image reference pack | Open | Side-by-side review at representative window sizes; no third-party branding |
@@ -1461,3 +1461,35 @@ Status: source present — unverified. No tests, imports, CI, startup, runtime, 
 - Both paths must call `Controller.show_targeted_diagnostic(..., domain="terminal")`; generic status feedback is rejected by the regression.
 - This complements the existing duplicate draft-wire targeted rejection and ValidationProjection allow-list corrections already integrated into this branch.
 - Status: regression authored and fetched back; not executed. Full command-family, stale-target and active-document GUI acceptance remain open.
+
+### SLD-17 — Unified WireTool Application-command rejection feedback (2026-12-17)
+
+- Consolidated the `ApplicationError`/`ValueError` exception path and unsuccessful `ApplicationResult` path into `_report_connection_rejection()`.
+- Both outcomes now apply the same preview-invalid state, terminal marker feedback, exact snapped-target diagnostic navigation and preview refresh sequence.
+- Added a focused regression asserting the ordered feedback sequence and preservation of the exact target snap.
+- Status: source and regression authored; not executed. Command-family tests and active-document Qt acceptance remain open.
+
+
+### SLD-17 — Target unsuccessful electrical insertion results (2026-12-17)
+
+- Audit found an asymmetric path in `ElectricalInsertionTool.on_mouse_release`: raised `ApplicationError` and retryable `RuntimeError` failures used `_report_targeted_feedback`, but an unsuccessful returned `ApplicationResult` used status-only feedback.
+- Changed the unsuccessful-result branch to use the same targeted connection diagnostic, keyed by the already-resolved `target.connection_id`; no endpoint identity is inferred from error text or Core metadata.
+- Added a regression for a failed insertion result, asserting the exact connection identity/domain and retained retry target.
+- Status: source and regression authored; not executed. Active-document diagnostic navigation remains acceptance work.
+
+
+### Workspace preferences — 2026-12-17
+
+| ID | Requirement | Current status | Remaining acceptance |
+|---|---|---|---|
+| WB-PREF-01 | Workspace-specific region visibility schema | Code present — unintegrated | Bind persisted visibility to WorkspaceManager candidate layout and canonical region realization |
+| WB-PREF-02 | Workspace-specific splitter dimensions/proportions schema | Code present — unintegrated | Capture/apply actual splitter state in SLD, Control, Protection and Study editors |
+| WB-PREF-03 | Schema, workspace, region, type and feasible-dimension validation | Code present — unverified | Add focused source regressions; execute only when testing is authorized |
+| WB-PREF-04 | Restore through WorkspaceManager → WorkspaceController → WorkspaceRealizer | Open | Integrate preference candidate into the existing realization transaction |
+| WB-PREF-05 | Rollback on realization failure | Open | Restore previous logical and realized preferences atomically |
+| WB-PREF-06 | Canonical defaults and deterministic reset | Schema supports per-workspace override removal; activation integration open | Route reset through controller realization and preserve canonical defaults |
+| WB-PREF-07 | Keep preferences outside electrical project data | Code present | Confirm composition wiring uses only UI settings and never project serialization |
+
+The persistence contract is authored in `ui/workspace/workspace_preference_store.py`.
+It is not yet end-to-end integrated; no workspace preference acceptance is claimed.
+No tests, imports, GUI, CI or runtime checks were run.
