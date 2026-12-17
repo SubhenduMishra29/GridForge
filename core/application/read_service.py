@@ -810,7 +810,9 @@ class StudyResultComparisonReadModel:
     transformer_earth_return_deltas: tuple[Mapping[str, Any], ...] = ()
 
 
-def _transformer_earth_return_comparison(left_value: Any, right_value: Any) -> tuple[Mapping[str, Any], ...]:
+def _transformer_earth_return_comparison(
+    left_value: Any, right_value: Any, *, allow_deltas: bool = True,
+) -> tuple[Mapping[str, Any], ...]:
     """Compare winding evidence only when exact physical provenance and impedance bases agree."""
     left_records = _find_result_evidence(left_value, "transformer_earth_return")
     right_records = _find_result_evidence(right_value, "transformer_earth_return")
@@ -892,7 +894,8 @@ def _transformer_earth_return_comparison(left_value: Any, right_value: Any) -> t
             get(right, "earth_node_id"),
         )
         basis_compatible = (
-            str(get(left, "status", "")).upper() == "RECONCILED"
+            allow_deltas
+            and str(get(left, "status", "")).upper() == "RECONCILED"
             and str(get(right, "status", "")).upper() == "RECONCILED"
             and winding_basis_left == winding_basis_right
             and all(winding_basis_left)
@@ -905,7 +908,11 @@ def _transformer_earth_return_comparison(left_value: Any, right_value: Any) -> t
             "winding_id": str(winding_id),
             "transformer_id": get(left, "transformer_id"),
             "winding": get(left, "winding"),
-            "status": "BASE_COMPATIBLE" if basis_compatible else "PROVENANCE_OR_IMPEDANCE_BASIS_MISMATCH",
+            "status": (
+                "BASE_COMPATIBLE" if basis_compatible else
+                "EXECUTION_NOT_ELIGIBLE" if not allow_deltas else
+                "PROVENANCE_OR_IMPEDANCE_BASIS_MISMATCH"
+            ),
             "basis_compatible": basis_compatible,
             "left": left,
             "right": right,
@@ -2595,7 +2602,9 @@ class StudyReadService:
             same_source_revision=same_source_revision,
             same_activation_generation=same_activation_generation,
             numeric_deltas=tuple(numeric_deltas),
-            transformer_earth_return_deltas=_transformer_earth_return_comparison(left.value, right.value),
+            transformer_earth_return_deltas=_transformer_earth_return_comparison(
+                left.value, right.value, allow_deltas=compatible,
+            ),
             comparison_scope=comparison_scope,
             provenance_diagnostics=tuple(provenance_diagnostics),
             numeric_comparison_status="COMPARABLE" if numeric_deltas else "NO_BASE_COMPATIBLE_VALUES",
