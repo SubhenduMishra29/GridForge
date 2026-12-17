@@ -327,6 +327,7 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
         rows: list[tuple[str, ...]] = []
         plot_records: list[dict[str, Any]] = []
         stale_rows = 0
+        ineligible_rows = 0
         in_progress_rows = 0
         reports_seen = 0
         lifecycle = getattr(self._application, "project_lifecycle", None)
@@ -358,6 +359,10 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
                 continue
             current = bool(getattr(result, "current", False))
             completed = str(getattr(result, "status", "")).strip().lower() == "completed"
+            evidence_eligible = bool(getattr(result, "evidence_eligible", False))
+            if not evidence_eligible:
+                ineligible_rows += 1
+                continue
             if not current or not completed:
                 stale_rows += 1
                 continue
@@ -427,14 +432,16 @@ class ProtectionCoordinationStudyPanel(QGroupBox):
         self._summary.setText(
             f"{len(rows)} explicit coordination grade(s) from {reports_seen} current, "
             f"completed Protection Study report(s). {stale_rows} non-current or "
-            "non-completed Protection result(s) and "
+            "non-completed Protection result(s), "
+            f"{ineligible_rows} evidence-ineligible result(s), and "
             f"{in_progress_rows} result(s) superseded by an in-progress rerun were excluded. "
             "Tolerance CTI and reason "
             "and typed manufacturer/test timing envelopes are taken directly from the "
             "immutable Core grade. Evidence references are provenance labels, not authentication."
             if rows else
             "No current, completed Protection Study contains a static coordination report. "
-            f"{stale_rows} non-current or non-completed Protection result(s) and "
+            f"{stale_rows} non-current or non-completed Protection result(s), "
+            f"{ineligible_rows} evidence-ineligible result(s), and "
             f"{in_progress_rows} result(s) superseded by an in-progress rerun were excluded."
         )
         self._refresh_coordination_plot(plot_records)
