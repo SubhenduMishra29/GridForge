@@ -11,6 +11,7 @@ from typing import Any, Mapping
 from uuid import uuid4
 
 from core.application.errors import ApplicationError
+from core.model import EndpointReference
 from core.application.commands.insertion_commands import (
     AttachVoltageInstrumentShuntCommand,
     InsertEquipmentIntoConnectionCommand,
@@ -504,7 +505,10 @@ class ElectricalInsertionTool(ToolBase):
             )
             result = self.execute_command(command)
             if not getattr(result, "success", False):
-                self._report_feedback(getattr(result, "message", "PT/CVT shunt attachment failed."))
+                self._report_shunt_rejection(
+                    getattr(result, "message", "PT/CVT shunt attachment failed."),
+                    endpoint_b,
+                )
                 self._show_shunt_preview(endpoint_b_position)
                 return False
             equipment_id = str(result.metadata.get("equipment_id"))
@@ -519,8 +523,10 @@ class ElectricalInsertionTool(ToolBase):
             # correct the selection/configuration and retry without restarting.
             detail = str(getattr(exc, "message", "") or exc)
             self._show_shunt_preview(endpoint_b_position)
-            self._report_feedback(
-                f"PT/CVT shunt attachment was not committed; preview retained: {detail}"
+            self._report_shunt_rejection(
+                f"PT/CVT shunt attachment was not committed; preview retained: {detail}",
+                endpoint_b,
+                error=exc,
             )
             return False
         except RuntimeError as exc:
@@ -533,14 +539,57 @@ class ElectricalInsertionTool(ToolBase):
             )):
                 raise
             self._show_shunt_preview(endpoint_b_position)
-            self._report_feedback(
-                f"PT/CVT shunt attachment is temporarily blocked; preview retained: {detail}"
+            self._report_shunt_rejection(
+                f"PT/CVT shunt attachment is temporarily blocked; preview retained: {detail}",
+                endpoint_b,
             )
             return False
         except (KeyError, TypeError, ValueError) as exc:
-            self._report_feedback(f"PT/CVT shunt attachment rejected: {exc}")
+            self._report_shunt_rejection(
+                f"PT/CVT shunt attachment rejected: {exc}",
+                endpoint_b,
+                error=exc,
+            )
             self._show_shunt_preview(endpoint_b_position)
             return False
+
+    def _report_shunt_rejection(
+        self,
+        message: str,
+        endpoint_b: Any,
+        *,
+        error: Any = None,
+    ) -> None:
+        """Target a shunt rejection only when a canonical terminal identity is known."""
+        details = getattr(error, "details", None)
+        if not isinstance(details, Mapping):
+            details = {}
+        equipment_id = details.get("equipment_id")
+        terminal_role = details.get("terminal_role")
+        if (
+            isinstance(equipment_id, str) and equipment_id.strip()
+            and isinstance(terminal_role, str) and terminal_role.strip()
+        ):
+            identity = (equipment_id.strip(), terminal_role.strip())
+        else:
+            endpoint = endpoint_b if endpoint_b is not None else self._shunt_endpoint_a
+            if (
+                isinstance(endpoint, EndpointReference)
+                and endpoint.is_terminal
+                and isinstance(endpoint.equipment_id, str)
+                and endpoint.equipment_id.strip()
+                and isinstance(endpoint.terminal_role, str)
+                and endpoint.terminal_role.strip()
+            ):
+                identity = (endpoint.equipment_id.strip(), endpoint.terminal_role.strip())
+            else:
+                self._report_feedback(message)
+                return
+        reporter = getattr(self.controller, "show_targeted_diagnostic", None)
+        if callable(reporter):
+            reporter(str(message).strip() or "PT/CVT shunt attachment was not committed.", identity, "terminal")
+            return
+        self._report_feedback(message)
 
     def _clear_shunt_state(self) -> None:
         self._shunt_position = None
