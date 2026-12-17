@@ -76,7 +76,7 @@ class EndpointCompatibility:
         # RTD and thermocouple terminals belong to instrumentation signal
         # circuits, not the ordinary power Simple Wire topology. Their
         # dedicated Signal/Measurement wiring contract is separate.
-        "rtd": {"A": "signal", "B": "signal", "B1": "signal", "B2": "signal, "A1": "signal", "A2": "signal"},
+        "rtd": {"A": "signal", "B": "signal", "B1": "signal", "B2": "signal", "A1": "signal", "A2": "signal"},
         "thermocouple": {"POSITIVE": "signal", "NEGATIVE": "signal"},
         # Retain the descriptive legacy key for callers that still use it.
         "capacitive_voltage_transformer": {"H1": "primary", "H2": "primary", "X1": "secondary", "X2": "secondary"},
