@@ -1625,3 +1625,9 @@ This contribution is code hardening and integration against the latest fetched #
 - Direct power-path Simple Wire pairs can therefore connect single-terminal equipment with Line/Cable, Transformer, switching equipment and other single-terminal power assets without a generic-vs-primary false rejection. Bus-mediated connections retain their existing shared-topology behavior.
 - Added positive parameterized terminal-pair regressions and negative CT/PT/CVT measurement-secondary isolation regressions. Tests not executed.
 - Scope limitation: this classifies terminal electrical domain only. It does not establish compatible phase sets, conductor ordering, voltage levels, neutral/earth return, ratings, or study readiness. Those remain separate compatibility and engineering checks.
+
+
+### SLD-26 — Branch series topology and conductor-domain boundary (2026-12-17)
+- Added positive regression for a distinct Line terminal joined to a Cable terminal in the primary power-path domain; added negative regression for joining FROM and TO terminals belonging to the same Line.
+- Confirmed the current endpoint identity contract does not expose phase/conductor assignments. BranchConductorSystem has an explicit physical conductor inventory, including distinct phase, neutral, protective-earth, screen and pilot roles, but that information is not yet bound to each Simple Wire endpoint for cross-equipment compatibility.
+- Phase/conductor mapping, neutral/PE/earth attachment and branch conductor ordering remain explicitly unverified and unimplemented at the Simple Wire boundary. Do not infer phase compatibility from the primary-domain classification. Tests not executed; no CI/runtime/GUI/numerical checks.
