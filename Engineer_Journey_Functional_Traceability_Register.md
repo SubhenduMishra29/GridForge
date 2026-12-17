@@ -1426,6 +1426,13 @@ Status: source present — unverified. No tests, imports, CI, startup, runtime, 
 - Status: source present — unverified. Transactional stale-project/document rejection and undo/redo acceptance remain unverified.
 
 
+### SLD Terminal Inspector — committed Simple Wire reconnect — 2026-12-17
+
+- SLD-08 / SLD-17: Terminal Inspector exposes the canonical Reconnect action for both draft and committed Simple Wire terminal references. The action selects exactly one matching projected SLD connection, rejects duplicate/ambiguous hits and locked layers, and arms the existing SelectTool reconnect interaction.
+- Committed reconnect continues through ReconnectSimpleWireConnectionCommand and Application/Core/SLD transaction; draft reconnect continues through ReconnectDraftConnectionCommand. The Inspector adds no direct mutation path.
+- Status: source present — unverified. Inspector rendering, focus behavior, committed/draft click-through, stale document handling and live Qt acceptance remain open.
+
+
 ### Committed Simple Wire reconnect — fail-closed SLD companion consistency (2026-12-17)
 - Active-document pre-commit reconciliation now requires exactly one SLD companion for a committed Simple Wire selected in the SLD canvas; the companion is resolved by explicit `core_connection_id`.
 - Missing, duplicate or wrong-kind companion mappings fail before commit so the Application transaction can roll back the Core reconnect and preserve Core/SLD consistency.
