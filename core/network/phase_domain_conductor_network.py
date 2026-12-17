@@ -645,10 +645,39 @@ def build_phase_domain_conductor_network_from_sld(
                 )
             terminal_by_role[role_key] = terminal
 
-        for winding in (construction.hv, construction.lv):
-            terminal_roles = [(role, winding.terminal_role) for role in winding.phase_roles]
+        windings = (construction.hv, construction.lv)
+        winding_names = tuple(str(winding.winding).casefold() for winding in windings)
+        if len(set(winding_names)) != len(winding_names):
+            raise ValueError(
+                f"Transformer {transformer.id!r} must identify HV and LV windings distinctly."
+            )
+
+        # A canonical Bus attachment slot belongs to one physical transformer
+        # terminal. Reusing the same slot for another winding/terminal would
+        # collapse distinct HV/LV ports into one galvanic Bus vertex.
+        slot_owner_by_identity = {}
+        terminal_owner_by_role = {}
+        for winding in windings:
+            terminal_roles = [(str(role).upper(), winding.terminal_role) for role in winding.phase_roles]
             if winding.neutral_terminal_role is not None:
                 terminal_roles.append(("N", winding.neutral_terminal_role))
+            local_terminal_roles = set()
+            for conductor_role, terminal_role in terminal_roles:
+                terminal_key = str(terminal_role).casefold()
+                if terminal_key in local_terminal_roles:
+                    raise ValueError(
+                        f"Transformer {transformer.id!r} winding {winding.winding} "
+                        f"maps more than one conductor to terminal {terminal_role!r}."
+                    )
+                local_terminal_roles.add(terminal_key)
+                owner = terminal_owner_by_role.get(terminal_key)
+                winding_owner = (str(winding.winding).casefold(), conductor_role)
+                if owner is not None and owner != winding_owner:
+                    raise ValueError(
+                        f"Transformer {transformer.id!r} terminal {terminal_role!r} "
+                        "is mapped by more than one winding conductor."
+                    )
+                terminal_owner_by_role[terminal_key] = winding_owner
             for conductor_role, terminal_role in terminal_roles:
                 terminal_key = terminal_role.casefold()
                 terminal = terminal_by_role.get(terminal_key)
@@ -669,6 +698,16 @@ def build_phase_domain_conductor_network_from_sld(
                         "requires exactly one canonical SLD Bus attachment slot."
                     )
                 attachment = attachments[0]
+                slot_identity = (attachment.bus_id, attachment.bus_attachment_id)
+                slot_owner = (terminal_key, str(winding.winding).casefold())
+                previous_owner = slot_owner_by_identity.get(slot_identity)
+                if previous_owner is not None and previous_owner != slot_owner:
+                    raise ValueError(
+                        f"Transformer {transformer.id!r} reuses canonical Bus attachment slot "
+                        f"{slot_identity!r} for distinct winding terminals "
+                        f"{previous_owner!r} and {slot_owner!r}."
+                    )
+                slot_owner_by_identity[slot_identity] = slot_owner
                 terminal_ref = EndpointReference.terminal(
                     equipment_type=EquipmentType("transformer"),
                     equipment_id=transformer.id,
