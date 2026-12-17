@@ -517,6 +517,7 @@ def test_commit_without_authored_route_points_projects_complete_default_sld_rout
     draft = DraftNetwork("project-default-route", 1)
     draft.add_equipment(_bus("route-source"))
     draft.add_equipment(_bus("route-target"))
+    draft.add_equipment(_transformer("route-transformer"))
     _connect_terminal(
         draft,
         connection_id="wire-default-route",
@@ -526,7 +527,6 @@ def test_commit_without_authored_route_points_projects_complete_default_sld_rout
         equipment_type="transformer",
         terminal_role="FROM",
     )
-    draft.add_equipment(_transformer("route-transformer"))
     _connect_terminal(
         draft,
         connection_id="wire-default-route-to",
