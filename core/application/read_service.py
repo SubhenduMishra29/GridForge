@@ -2099,16 +2099,10 @@ class StudyReadService:
                 diagnostics.append("STUDY_TYPE_MISMATCH")
             if left.status != "completed" or right.status != "completed":
                 diagnostics.append("INCOMPLETE_OR_NON_SUCCESSFUL_EXECUTION")
-            if isinstance(left, StudyResultReadModel) and (
-                not left.current
-                or (current_revision is not None and not left.source_revision.matches_study_state(current_revision))
-            ):
-                diagnostics.append("LEFT_LIVE_RESULT_NOT_CURRENT")
-            if isinstance(right, StudyResultReadModel) and (
-                not right.current
-                or (current_revision is not None and not right.source_revision.matches_study_state(current_revision))
-            ):
-                diagnostics.append("RIGHT_LIVE_RESULT_NOT_CURRENT")
+            if isinstance(left, StudyResultReadModel) and not left.evidence_eligible:
+                diagnostics.extend(f"LEFT_EVIDENCE_INELIGIBLE:{reason}" for reason in left.eligibility_reasons)
+            if isinstance(right, StudyResultReadModel) and not right.evidence_eligible:
+                diagnostics.extend(f"RIGHT_EVIDENCE_INELIGIBLE:{reason}" for reason in right.eligibility_reasons)
             if left_transient is not None and right_transient is not None:
                 if left_transient.time_s != right_transient.time_s:
                     diagnostics.append("TIME_GRID_MISMATCH")
@@ -2391,12 +2385,14 @@ class StudyReadService:
                     eligibility_diagnostics.append(f"{label}_RESULT_DISCARDED")
                 if metadata.get("draft_snapshot_stale") is True:
                     eligibility_diagnostics.append(f"{label}_DRAFT_SNAPSHOT_STALE")
-            if isinstance(record, StudyResultReadModel) and (
-                not record.current
-                or (
-                    current_revision is not None
-                    and not record.source_revision.matches_study_state(current_revision)
+            if isinstance(record, StudyResultReadModel) and not record.evidence_eligible:
+                eligibility_diagnostics.extend(
+                    f"{label}_EVIDENCE_INELIGIBLE:{reason}"
+                    for reason in record.eligibility_reasons
                 )
+            elif isinstance(record, StudyResultReadModel) and (
+                not record.current
+                or (current_revision is not None and not record.source_revision.matches_study_state(current_revision))
             ):
                 eligibility_diagnostics.append(f"{label}_LIVE_RESULT_NOT_CURRENT")
 
