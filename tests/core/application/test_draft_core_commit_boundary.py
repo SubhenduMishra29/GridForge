@@ -201,7 +201,9 @@ def _connect_terminal(
     """Connect one required equipment terminal to a canonical Bus attachment."""
     connection_fields = {
         "connection_id": connection_id,
-        "source": DraftEndpointReference.bus(bus_id=bus_id, attachment_id=attachment_id),
+        "source": DraftEndpointReference.bus(
+            bus_id=bus_id, attachment_id=attachment_id, scope="draft"
+        ),
         "target": DraftEndpointReference.terminal(
             draft_id=equipment_id,
             equipment_type=equipment_type,
@@ -333,10 +335,16 @@ def test_bus_breaker_bus_commit_projects_core_connections_and_supports_undo_redo
     }
     wires = {item.connection_id: item for item in network.simple_wires}
     assert set(wires) == {"wire-bus-a-breaker", "wire-breaker-bus-b"}
-    assert wires["wire-bus-a-breaker"].endpoint_a["object_id"] == "bus-a"
-    assert wires["wire-bus-a-breaker"].endpoint_b["object_id"] == "breaker-breaker-main"
-    assert wires["wire-breaker-bus-b"].endpoint_a["object_id"] == "bus-b"
-    assert wires["wire-breaker-bus-b"].endpoint_b["object_id"] == "breaker-breaker-main"
+    def endpoint_identity(endpoint):
+        # Core Simple Wire read models carry a discriminator-led topology
+        # reference; Bus/terminal identity is nested under "endpoint".
+        reference = endpoint.get("endpoint", endpoint)
+        return reference["object_id"]
+
+    assert endpoint_identity(wires["wire-bus-a-breaker"].endpoint_a) == "bus-a"
+    assert endpoint_identity(wires["wire-bus-a-breaker"].endpoint_b) == "breaker-breaker-main"
+    assert endpoint_identity(wires["wire-breaker-bus-b"].endpoint_a) == "bus-b"
+    assert endpoint_identity(wires["wire-breaker-bus-b"].endpoint_b) == "breaker-breaker-main"
     assert document.model.get_connection("sld-wire-wire-bus-a-breaker") is not None
     assert document.model.get_connection("sld-wire-wire-breaker-bus-b") is not None
 
@@ -1119,10 +1127,10 @@ def test_branch_replacement_commits_as_core_branch_with_both_leads_and_sld_proje
     original = DraftConnection(
         connection_id="wire-before-branch",
         source=DraftEndpointReference.bus(
-            bus_id="branch-source", attachment_id="attachment-0"
+            bus_id="branch-source", attachment_id="attachment-0", scope="draft"
         ),
         target=DraftEndpointReference.bus(
-            bus_id="branch-target", attachment_id="attachment-1"
+            bus_id="branch-target", attachment_id="attachment-1", scope="draft"
         ),
         route={"points": ((10.0, 20.0), (30.0, 20.0))},
         layer_id="default",
@@ -1193,13 +1201,17 @@ def test_branch_replacement_commits_as_core_branch_with_both_leads_and_sld_proje
         f"wire-{equipment_type}-to",
     }
     wires = {item.connection_id: item for item in network.simple_wires}
+    def endpoint_identity(endpoint):
+        reference = endpoint.get("endpoint", endpoint)
+        return reference["object_id"]
+
     assert {
-        wires[f"wire-{equipment_type}-from"].endpoint_a["object_id"],
-        wires[f"wire-{equipment_type}-from"].endpoint_b["object_id"],
+        endpoint_identity(wires[f"wire-{equipment_type}-from"].endpoint_a),
+        endpoint_identity(wires[f"wire-{equipment_type}-from"].endpoint_b),
     } == {"bus-branch-source", branch_id}
     assert {
-        wires[f"wire-{equipment_type}-to"].endpoint_a["object_id"],
-        wires[f"wire-{equipment_type}-to"].endpoint_b["object_id"],
+        endpoint_identity(wires[f"wire-{equipment_type}-to"].endpoint_a),
+        endpoint_identity(wires[f"wire-{equipment_type}-to"].endpoint_b),
     } == {"bus-branch-target", branch_id}
     assert document.model.get_node_optional(branch_id) is not None
     assert document.model.get_connection_optional(
