@@ -2752,7 +2752,7 @@ class SLDService:
         correlation_id: Any = None,
         causation_id: Any = None,
     ) -> tuple[str, str | None, str | None]:
-        """Project a Core Line/Cable as one branch symbol and optional FROM/TO leads."""
+        """Project a Core Line/Cable using the canonical branch node and paired lead identities."""
         from ..commands.sld_commands import AddSLDNodeCommand, AddSLDConnectionCommand
 
         if not isinstance(branch_id, str) or not branch_id.strip():
@@ -2764,7 +2764,7 @@ class SLDService:
             raise ValueError("The transaction-visible branch object does not match branch_id.")
 
         model = self.document.model
-        node_id = f"sld-core-{branch_id}"
+        node_id = f"sld-branch-{branch_id}"
         from_connection_id = f"sld-branch-{branch_id}-from"
         to_connection_id = f"sld-branch-{branch_id}-to"
         if model.get_node_optional(node_id) is not None:
