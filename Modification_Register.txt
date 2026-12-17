@@ -21123,8 +21123,8 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 ======================================================================
 
 - Reconciled with latest #1696 source head d965b9a6cbc1b4ecbbfe0403462637f625bdb0a4 before final register updates; preserved upstream changes to tests and engineering registers.
-- WorkspaceManager now accepts validated preference records and builds immutable candidate layouts with per-region visibility overrides for activation, default activation and layout updates. Preference typing is TYPE_CHECKING-only; manager remains toolkit-independent.
-- WorkspaceController passes loaded preferences through WorkspaceManager and WorkspaceRealizer, falls back to canonical defaults after an incompatible stored preference is rejected, and discards only that workspace's invalid override.
+- WorkspaceManager now accepts validated preference records and builds immutable candidate layouts with per-region visibility overrides for activation and default activation. Explicit WorkspaceLayout application remains authoritative and is not overwritten by saved preferences. Preference typing is TYPE_CHECKING-only; manager remains toolkit-independent.
+- WorkspaceController passes loaded preferences through WorkspaceManager and WorkspaceRealizer for both named and default activation, falls back to canonical defaults after an incompatible stored preference is rejected, and discards only that workspace's invalid override.
 - WorkspaceController derives normalized splitter proportions from the current captured splitter sizes rather than reusing stale proportions from an older record.
 - Reset leaves stored preferences untouched until canonical realization succeeds; failure rebinds preference signals and retains the previous stored record.
 - WorkspaceRealizer distinguishes preference-application failures from ordinary realization failures and keeps the prior captured editor state available for rollback.
