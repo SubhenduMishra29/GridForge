@@ -74,3 +74,8 @@ The implementation is sufficiently mature to stop broad feature development and 
 ### DRAFT-CORE-06 — Draft-to-SLD canonical route completeness (2026-12-17)
 - Automated workflow logs identified incomplete default route payloads: Draft commit supplied routing_mode and ownership but omitted required `points`. Corrected the Draft-to-SLD boundary to normalize missing bend points to `[]`, preserving authored points and ownership.
 - Added source-only regression for the default route shape. No local tests/runtime checks run; wait for automatic workflow results before acceptance.
+
+
+### SLD-30 — branch deletion ownership/undo regression coverage (2026-12-17)
+- Added Line/Cable parameterized SLDService deletion regressions. Verifies removal of projection-owned branch leads, preservation/orphaning of engineer-owned route presentation, removal of the equipment symbol, and undo restoration of node/lead serialized state.
+- Direct reconciliation boundary only. No test execution; end-to-end Core command deletion, save/reopen and redo are not claimed complete.
