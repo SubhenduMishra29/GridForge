@@ -266,9 +266,8 @@ def _validate_transformer_multiport_terminal_binding(primitive: PhaseDomainTrans
             "HV/LV A/B/C inventories with optional explicitly modeled neutral ports."
         )
 
-    # A neutral matrix port is valid only when its own physical graph node
-    # has an explicit electrode connection and that local earth node reaches
-    # the declared global earth reference through explicit earth-return edges.
+    # Neutral grounding is transformer-owned: a generic electrode or an
+    # unrelated earth-return path must never satisfy this winding's port.
     neutral_ports = tuple(
         (label, node)
         for label, node in zip(primitive.terminal_labels, terminal_nodes)
@@ -277,38 +276,45 @@ def _validate_transformer_multiport_terminal_binding(primitive: PhaseDomainTrans
     if neutral_ports:
         by_node = {node.node_id: node for node in graph.nodes}
         active_connections = tuple(edge for edge in graph.connections if edge.in_service)
+        references = {
+            node.node_id for node in graph.nodes
+            if node.kind is PhaseDomainNodeKind.EARTH_REFERENCE
+        }
         for label, neutral_node in neutral_ports:
-            winding = label.partition(":")[0]
-            electrode_earth_nodes = set()
-            for edge in active_connections:
-                if edge.kind is not PhaseDomainConnectionKind.GROUND_ELECTRODE:
-                    continue
-                if edge.from_node_id == neutral_node.node_id:
-                    candidate_id = edge.to_node_id
-                elif edge.to_node_id == neutral_node.node_id:
-                    candidate_id = edge.from_node_id
-                else:
-                    continue
-                candidate = by_node[candidate_id]
-                if candidate.kind is PhaseDomainNodeKind.EARTH_NODE:
-                    electrode_earth_nodes.add(candidate_id)
-            if not electrode_earth_nodes:
+            winding = label.partition(":")[0].upper()
+            electrode_edges = tuple(
+                edge for edge in active_connections
+                if edge.kind is PhaseDomainConnectionKind.GROUND_ELECTRODE
+                and edge.source_reference == primitive.transformer_id
+                and neutral_node.node_id in {edge.from_node_id, edge.to_node_id}
+            )
+            if len(electrode_edges) != 1:
                 raise ValueError(
-                    f"Transformer {primitive.transformer_id!r} {winding.upper()} neutral "
-                    "requires an explicit GROUND_ELECTRODE connection to a local EARTH_NODE."
+                    f"Transformer {primitive.transformer_id!r} {winding} neutral "
+                    "requires exactly one transformer-owned GROUND_ELECTRODE connection."
                 )
+            electrode = electrode_edges[0]
+            earth_node_id = (
+                electrode.to_node_id
+                if electrode.from_node_id == neutral_node.node_id
+                else electrode.from_node_id
+            )
+            if by_node[earth_node_id].kind is not PhaseDomainNodeKind.EARTH_NODE:
+                raise ValueError(
+                    f"Transformer {primitive.transformer_id!r} {winding} neutral "
+                    "GROUND_ELECTRODE must terminate at a local EARTH_NODE."
+                )
+            return_reference = f"TRANSFORMER-EARTH-RETURN:{primitive.transformer_id}:{winding}"
             earth_adjacency: dict[str, set[str]] = {}
             for edge in active_connections:
-                if edge.kind is not PhaseDomainConnectionKind.EARTH_RETURN:
-                    continue
-                earth_adjacency.setdefault(edge.from_node_id, set()).add(edge.to_node_id)
-                earth_adjacency.setdefault(edge.to_node_id, set()).add(edge.from_node_id)
-            references = {
-                node.node_id for node in graph.nodes
-                if node.kind is PhaseDomainNodeKind.EARTH_REFERENCE
-            }
-            reachable = set(electrode_earth_nodes)
-            frontier = list(electrode_earth_nodes)
+                if (
+                    edge.kind is PhaseDomainConnectionKind.EARTH_RETURN
+                    and edge.source_reference == return_reference
+                ):
+                    earth_adjacency.setdefault(edge.from_node_id, set()).add(edge.to_node_id)
+                    earth_adjacency.setdefault(edge.to_node_id, set()).add(edge.from_node_id)
+            reachable = {earth_node_id}
+            frontier = [earth_node_id]
             while frontier:
                 current = frontier.pop()
                 if current in references:
@@ -319,8 +325,8 @@ def _validate_transformer_multiport_terminal_binding(primitive: PhaseDomainTrans
                         frontier.append(neighbor)
             if not (reachable & references):
                 raise ValueError(
-                    f"Transformer {primitive.transformer_id!r} {winding.upper()} neutral "
-                    "requires an explicit EARTH_RETURN path from its electrode to EARTH_REFERENCE."
+                    f"Transformer {primitive.transformer_id!r} {winding} neutral "
+                    "requires its own explicit EARTH_RETURN path to EARTH_REFERENCE."
                 )
     if (
         set(terminal_role_by_winding) != {"HV", "LV"}
