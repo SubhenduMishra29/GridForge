@@ -1219,3 +1219,63 @@ def test_branch_replacement_commits_as_core_branch_with_both_leads_and_sld_proje
         f"wire-{equipment_type}-to",
     }
     assert document.model.get_node_optional(branch_id) is not None
+
+
+@pytest.mark.parametrize("branch_type", ("line", "cable"))
+def test_line_cable_series_terminals_connect_to_transformer_and_switchgear_primary_domain(
+    branch_type,
+):
+    draft = DraftNetwork(f"project-series-domain-{branch_type}", 1)
+    branch = _branch_equipment(f"{branch_type}-series", branch_type, {})
+    other_branch_type = "cable" if branch_type == "line" else "line"
+    other_branch = _branch_equipment(f"{other_branch_type}-series", other_branch_type, {})
+    transformer = _transformer("transformer-series")
+    breaker = _breaker("breaker-series")
+    for equipment in (branch, other_branch, transformer, breaker):
+        draft.add_equipment(equipment)
+
+    branch_from = DraftEndpointReference.terminal(
+        draft_id=branch.draft_id,
+        equipment_type=branch_type,
+        terminal_role="FROM",
+    )
+    transformer_from = DraftEndpointReference.terminal(
+        draft_id=transformer.draft_id,
+        equipment_type="transformer",
+        terminal_role="FROM",
+    )
+    branch_to = DraftEndpointReference.terminal(
+        draft_id=branch.draft_id,
+        equipment_type=branch_type,
+        terminal_role="TO",
+    )
+    breaker_from = DraftEndpointReference.terminal(
+        draft_id=breaker.draft_id,
+        equipment_type="breaker",
+        terminal_role="from",
+    )
+    draft.add_connection(
+        DraftConnection("wire-branch-transformer", branch_from, transformer_from)
+    )
+    draft.add_connection(
+        DraftConnection("wire-branch-breaker", branch_to, breaker_from)
+    )
+
+    # A terminal is a single-connection endpoint; a second lead must be
+    # rejected without changing the already accepted authoring graph.
+    duplicate = DraftConnection(
+        "wire-duplicate-branch-terminal",
+        branch_from,
+        DraftEndpointReference.terminal(
+            draft_id=other_branch.draft_id,
+            equipment_type=other_branch_type,
+            terminal_role="FROM",
+        ),
+    )
+    with pytest.raises(ValueError, match="already participates"):
+        draft.add_connection(duplicate)
+
+    assert {item.connection_id for item in draft.connections} == {
+        "wire-branch-transformer",
+        "wire-branch-breaker",
+    }
