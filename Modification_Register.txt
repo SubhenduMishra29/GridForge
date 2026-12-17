@@ -21345,3 +21345,21 @@ STUDY-RECON-01 — MADHURI STUDY CONTRIBUTION RECONCILIATION — 2026-12-17
   Queue ordering, cancellation, re-authoring persistence round-trip, phase/
   fault-type correctness and end-to-end engineering acceptance remain open.
 - PR #1696 remains Draft; no merge to main or acceptance is implied.
+
+======================================================================
+PROTECTION-RECON-01 — MADHURI PROTECTION EVIDENCE RECONCILIATION — 2026-12-17
+======================================================================
+
+- Reconciled PR #1787 against current #1696 branch. ProtectionStudyResult
+  already persists dependency_diagnostics and evaluation_status; dependency
+  registry and per-element descriptor diagnostics are captured during
+  evaluation; diagnostics expose dependency reasons; archived Study projection
+  falls back to persisted evaluation_status and dependency_diagnostics where
+  generic archive records do not preserve computed properties.
+- Source locations: core/application/protection_study.py and
+  ui/projection/study_projection.py. No stale file transplant was needed.
+- PR #1787 closed as superseded after recording the current-branch evidence.
+- Source-presence only; no tests, imports, Protection evaluation, archive
+  round-trip, GUI, runtime or CI checks were run. Full dependency freshness,
+  completeness, archived evidence and engineering acceptance remain open.
+- PR #1696 remains Draft; no main-branch merge or acceptance is implied.
