@@ -1145,7 +1145,10 @@ class CommitNetworkHandler:
         prepared_commands = []
         created_elements = []
         preparation_diagnostics: list[DraftValidationDiagnostic] = []
-        for item in sorted(snapshot.equipment, key=lambda value: value.draft_id):
+        for item in sorted(
+            snapshot.equipment,
+            key=lambda value: (0 if value.equipment_type == "bus" else 1, value.draft_id),
+        ):
             try:
                 values = dict(item.engineering_data)
                 if "name" not in values:
