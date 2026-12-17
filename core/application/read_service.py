@@ -904,6 +904,7 @@ class StudyReadService:
         archive: Any | None = None,
         *,
         draft_version_provider: Callable[[str], tuple[str, int] | None] | None = None,
+        study_case_provider: Callable[[UUID], Any | None] | None = None,
     ) -> None:
         if studies is None or not callable(getattr(studies, "get_result", None)):
             raise TypeError("studies must provide get_result().")
@@ -911,9 +912,12 @@ class StudyReadService:
             raise TypeError("studies must provide results().")
         if draft_version_provider is not None and not callable(draft_version_provider):
             raise TypeError("draft_version_provider must be callable or None.")
+        if study_case_provider is not None and not callable(study_case_provider):
+            raise TypeError("study_case_provider must be callable or None.")
         self._studies = studies
         self._archive = None
         self._draft_version_provider = draft_version_provider
+        self._study_case_provider = study_case_provider
         self.configure_archive(archive)
 
     def configure_archive(self, archive: Any | None) -> None:
@@ -933,6 +937,7 @@ class StudyReadService:
         current_activation_generation: int | None = None,
         current_revision: ProjectRevision | None = None,
         current_draft_version: tuple[str, int] | None = None,
+        current_study_case: Any | None = None,
     ) -> StudyResultReadModel | None:
         if result is None:
             return None
@@ -950,8 +955,23 @@ class StudyReadService:
                 result.draft_snapshot_id,
                 result.draft_revision,
             )
+        manifest = getattr(result, "execution_manifest", None)
+        case_revision = getattr(manifest, "case_revision", None)
+        case_fingerprint = getattr(manifest, "case_fingerprint", None)
+        current_case_revision = getattr(current_study_case, "case_revision", None)
+        current_case_fingerprint = getattr(current_study_case, "case_fingerprint", None)
+        case_current = (
+            case_revision is not None and case_fingerprint is not None
+            and current_case_revision is not None and current_case_fingerprint is not None
+            and case_revision == current_case_revision
+            and case_fingerprint == current_case_fingerprint
+        )
+        current = bool(current and case_current)
         evidence_eligible, eligibility_reasons = study_evidence_eligibility(
             status=result.status, metadata=result.metadata, current=bool(current),
+            case_revision=case_revision, case_fingerprint=case_fingerprint,
+            current_case_revision=current_case_revision,
+            current_case_fingerprint=current_case_fingerprint,
         )
         return StudyResultReadModel(
             study_id=result.study_id,
@@ -969,6 +989,8 @@ class StudyReadService:
             draft_document_id=result.draft_document_id,
             draft_snapshot_id=result.draft_snapshot_id,
             draft_revision=result.draft_revision,
+            case_revision=case_revision,
+            case_fingerprint=case_fingerprint,
         )
 
     @staticmethod
@@ -1779,6 +1801,7 @@ class StudyReadService:
             project_id=project_id,
             activation_generation=activation_generation,
         )
+        current_case = self._study_case_provider(result.study_id) if result is not None and self._study_case_provider is not None else None
         draft_version = (
             self._draft_version_provider(result.draft_document_id)
             if result is not None
@@ -1792,6 +1815,7 @@ class StudyReadService:
             current_activation_generation=activation_generation,
             current_revision=current_revision,
             current_draft_version=draft_version,
+            current_study_case=current_case,
         )
 
     def results(
@@ -1806,6 +1830,7 @@ class StudyReadService:
             project_id=project_id,
             activation_generation=activation_generation,
         ):
+            current_case = self._study_case_provider(result.study_id) if self._study_case_provider is not None else None
             draft_version = (
                 self._draft_version_provider(result.draft_document_id)
                 if result.draft_document_id is not None
@@ -1818,6 +1843,7 @@ class StudyReadService:
                 current_activation_generation=activation_generation,
                 current_revision=current_revision,
                 current_draft_version=draft_version,
+                current_study_case=current_case,
             ))
         return tuple(row for row in rows if row is not None)
 
