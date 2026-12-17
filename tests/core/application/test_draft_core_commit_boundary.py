@@ -602,6 +602,88 @@ def test_commit_route_undo_redo_restores_the_same_persistent_sld_route():
 
 
 @pytest.mark.parametrize("equipment_type", ("line", "cable"))
+
+@pytest.mark.parametrize("equipment_type", ("line", "cable"))
+def test_draft_branch_commit_rolls_back_after_second_sld_lead_is_inserted(
+    equipment_type, monkeypatch
+):
+    project_id = f"project-branch-rollback-{equipment_type}"
+    draft = DraftNetwork(project_id, 1)
+    draft.add_equipment(_bus("branch-rollback-source"))
+    draft.add_equipment(_bus("branch-rollback-target"))
+    branch = _branch_equipment(
+        f"branch-rollback-{equipment_type}", equipment_type, {}
+    )
+    draft.add_equipment(branch)
+    _connect_terminal(
+        draft,
+        connection_id=f"wire-rollback-{equipment_type}-from",
+        bus_id="branch-rollback-source",
+        attachment_id="attachment-0",
+        equipment_id=branch.draft_id,
+        equipment_type=equipment_type,
+        terminal_role="FROM",
+        route={"points": [[31.0, 32.0]]},
+    )
+    _connect_terminal(
+        draft,
+        connection_id=f"wire-rollback-{equipment_type}-to",
+        bus_id="branch-rollback-target",
+        attachment_id="attachment-0",
+        equipment_id=branch.draft_id,
+        equipment_type=equipment_type,
+        terminal_role="TO",
+        route={"points": [[41.0, 42.0]]},
+    )
+    app, document = _application_for_project(project_id), None
+    document = app.presentation
+    app.set_draft_network(draft)
+    captured = app.capture_draft_network_snapshot(document.document_id)
+    captured_payload = captured.to_dict()
+    model = document.model
+    original_create_connection = model.create_connection
+    failed_connection_id = f"sld-wire-wire-rollback-{equipment_type}-to"
+    calls = []
+
+    def insert_then_fail_on_second_lead(*args, **kwargs):
+        connection_id = kwargs.get("connection_id")
+        created = original_create_connection(*args, **kwargs)
+        calls.append(connection_id)
+        if connection_id == failed_connection_id:
+            raise RuntimeError("simulated failure after second SLD lead insertion")
+        return created
+
+    monkeypatch.setattr(model, "create_connection", insert_then_fail_on_second_lead)
+
+    with pytest.raises(Exception):
+        app.execute(CommitNetworkCommand(
+            project_id=captured.project_id,
+            activation_generation=captured.activation_generation,
+            draft_network=captured_payload,
+            document_id=document.document_id,
+        ))
+
+    network = app.read_network()
+    branch_id = f"{equipment_type}-{branch.draft_id}"
+    assert calls == [
+        f"sld-wire-wire-rollback-{equipment_type}-from",
+        failed_connection_id,
+    ]
+    assert network.get_by_identity(branch_id) is None
+    assert network.elements == ()
+    assert network.simple_wires == ()
+    assert document.model.get_node_optional(f"sld-branch-{branch_id}") is None
+    assert document.model.get_connection_optional(
+        f"sld-wire-wire-rollback-{equipment_type}-from"
+    ) is None
+    assert document.model.get_connection_optional(failed_connection_id) is None
+    assert app.draft_network.to_dict() == captured_payload
+    assert app.undo_count() == 0
+    assert app.redo_count() == 0
+    assert app._command_manager.integrity_state == "CLEAN"
+
+
+
 def test_draft_branch_commit_save_reload_preserves_core_and_sld_identity(
     equipment_type, tmp_path
 ):
