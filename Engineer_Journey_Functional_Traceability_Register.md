@@ -1712,3 +1712,11 @@ This contribution is code hardening and integration against the latest fetched #
 - The register now records STD-018 transient-input manifest validation and remaining Study reproducibility gaps, alongside updated STD-015 provider provenance, STD-016 orchestration and STD-017 currentness/revision binding assessments.
 - Audit-only: no product code changed. Canonical Study Case configuration fingerprint and resolved provider/backend/version/options provenance remain implementation gaps.
 - No tests, imports, solver numerical runs, GUI, runtime or CI executed. #1696 remains Draft.
+
+### STARTUP-04 / DRAFT-CORE-05 — canonical host forwarding and branch commit correction (2026-12-17)
+
+- Startup root cause: `WorkspaceRealizer` requires `widget(editor_id)`; `ControlSurfaceHost` wrapped `EngineeringEditorHost` but did not forward that lookup. Added a thin forwarding method; canonical editor ownership remains in `EngineeringEditorHost`.
+- Draft/Core root cause 1: `Branch` subclasses inherit generic `ElectricalObject.element_type`. `_resolve_equipment_by_id` now resolves the concrete class name only for that generic inherited type, matching Core `EndpointCompatibility` behavior while retaining exact equipment-type and Network identity checks.
+- Draft/Core root cause 2: Draft Simple Wire route metadata may contain authored points only, while canonical `SLDRoute` requires explicit routing mode and ownership. The commit projection now fills only missing presentation fields with the SLDRoute defaults (`orthogonal`, `auto`) and preserves supplied fields and points. Route geometry remains presentation-only.
+- Added Line/Cable commit regression assertions for canonical route metadata and authored bend preservation.
+- Source changes committed and fetched back. No local tests/imports/startup/runtime/GUI/CI were manually run. Fresh automatic workflow results and engineering acceptance remain pending; PR #1696 remains Draft.
