@@ -20,6 +20,7 @@ _LOG = logging.getLogger(__name__)
 
 
 class SLDEditor(QWidget):
+    workspace_preferences_changed = Signal()
     """Professional 2D SLD authoring surface with contextual secondary regions."""
 
     region_visibility_changed = Signal(str, bool)
@@ -289,6 +290,8 @@ class SLDEditor(QWidget):
         self._tool_settings = settings
         self._editor_context = None
         self._region_splitters = {
+        for splitter in self._region_splitters.values():
+            splitter.splitterMoved.connect(lambda *_args: self.workspace_preferences_changed.emit())
             "body": body,
             "center": center,
             "sidebar": sidebar,
@@ -385,8 +388,23 @@ class SLDEditor(QWidget):
         return {
             splitter_id: tuple(int(value) for value in splitter.sizes())
             for splitter_id, splitter in self._region_splitters.items()
-            if splitter is not None and splitter.count() >= 2
+            if splitter is not None and splitter.count() >= 2 and sum(int(value) for value in splitter.sizes()) > 0
         }
+
+    def reset_workspace_preferences(self, definition: object) -> None:
+        """Discard user overrides so canonical workspace defaults are restored."""
+        if hasattr(self, "_region_user_overrides"):
+            self._region_user_overrides.clear()
+            self._region_user_visibility.clear()
+            self._restore_visibility.clear()
+        for region in getattr(definition, "regions", ()) or ():
+            region_id = getattr(region, "region_id", "")
+            frame = self._region_widgets.get(region_id)
+            if frame is not None and region_id not in {"header", "canvas", "status"}:
+                if callable(getattr(self, "set_region_visible", None)):
+                    self.set_region_visible(region_id, bool(getattr(region, "visible", True)), user=False)
+                else:
+                    frame.setVisible(bool(getattr(region, "visible", True)))
 
     def apply_workspace_preferences(self, *, region_visibility: object = None, splitter_sizes: object = None) -> None:
         """Restore validated UI-only visibility and splitter preferences."""
