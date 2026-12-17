@@ -1065,12 +1065,39 @@ class StudyResultArchive:
 
         invalid: list[tuple[str, str]] = []
         scanned = 0
+        # Archive scopes are user-controlled filesystem state. Never follow a
+        # symlink at the project boundary: doing so could make a verification
+        # request for one project inspect records outside its hashed scope.
+        if project_dir.is_symlink():
+            invalid.append((
+                "[project directory]",
+                "Archive project scope is a symbolic link; verification refuses to follow it.",
+            ))
+            return StudyResultArchiveVerification(
+                project_id, 0, (), tuple(invalid), archive_present=True, scope_present=True
+            )
         if not project_dir.exists():
             return StudyResultArchiveVerification(
                 project_id, 0, (), (), archive_present=False, scope_present=False
             )
+        if not project_dir.is_dir():
+            invalid.append((
+                "[project directory]",
+                "Archive project scope exists but is not a directory.",
+            ))
+            return StudyResultArchiveVerification(
+                project_id, 0, (), tuple(invalid), archive_present=True, scope_present=True
+            )
         if activation_generation is not None:
             generation_dir = project_dir / str(activation_generation)
+            if generation_dir.is_symlink():
+                invalid.append((
+                    f"[generation directory] {generation_dir}",
+                    "Archive activation-generation scope is a symbolic link; verification refuses to follow it.",
+                ))
+                return StudyResultArchiveVerification(
+                    project_id, 0, (), tuple(invalid), archive_present=True, scope_present=True
+                )
             try:
                 generation_dir.stat()
             except FileNotFoundError:
