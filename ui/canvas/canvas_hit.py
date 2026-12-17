@@ -78,6 +78,20 @@ class CanvasHitTarget:
         )
 
     @classmethod
+    def bus_body(cls, bus_id: str) -> "CanvasHitTarget":
+        """Identify a committed Bus body so endpoint tools can resolve only its attachments."""
+        if not isinstance(bus_id, str) or not bus_id.strip():
+            return cls.none()
+        identity = bus_id.strip()
+        return cls(
+            kind=CanvasHitKind.NODE,
+            object_id=identity,
+            presentation_id=identity,
+            terminal_kind="bus_body",
+            equipment_id=identity,
+        )
+
+    @classmethod
     def terminal(
         cls,
         object_id: Any,
