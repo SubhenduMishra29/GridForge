@@ -21218,3 +21218,9 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - Added source-level regressions proving distinct Line TO ↔ Cable FROM terminals share the primary Simple Wire domain, while FROM↔TO on the same Line is rejected as a same-equipment connection.
 - Audited the canonical endpoint contract: EndpointReference carries equipment family, equipment identity, terminal role and Bus attachment identity; it does not carry a per-terminal phase/conductor map. BranchConductorSystem carries explicit physical conductor identities and roles (A/B/C/N/PE/screen/pilot) for branch equipment, but this inventory is not currently joined to Simple Wire endpoint identity by EndpointCompatibility.
 - Therefore no phase/conductor compatibility rule was guessed or added. Neutral/PE attachment, conductor ordering and cross-equipment phase mapping remain open integration work. Tests were authored only and not executed; no imports, CI/workflows, startup, runtime, GUI or numerical checks run.
+
+
+2026-12-17 — SLD-27 exact physical-conductor endpoint identity
+- Extended PhaseDomainConductorNetwork with require_unique_topology_conductor(reference, conductor_id=...). It resolves a stable physical conductor identity only at the exact canonical SLD topology endpoint; it does not infer phase, role, or cross-equipment mapping.
+- Added source-only regression coverage for successful exact endpoint/conductor resolution and fail-closed handling of unknown conductor IDs and wrong equipment endpoints.
+- Existing bundle-level Simple Wire schema and persisted endpoint identities remain unchanged. Tests not executed; no imports, CI/workflows, startup, runtime, GUI or numerical checks run.
