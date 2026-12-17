@@ -21453,3 +21453,24 @@ Corrections:
 Files are source committed and fetched back. No local tests/imports/startup/
 runtime/GUI/CI were manually run. Await fresh automatic workflow results.
 PR #1696 remains Draft; engineering acceptance and merge remain pending.
+
+
+======================================================================
+WORKSPACE-PREF-01 — 2026-12-17
+======================================================================
+
+- Corrected SLD workspace splitter preference restoration for persisted pane
+  sizes that are positive but smaller than the current child minimum extent.
+- Such values can become stale after editor layout changes or when a project is
+  opened on a smaller display. Previously the editor rejected activation and
+  the workspace realizer could also fail while restoring the prior editor.
+- Splitter preference application now preserves explicitly collapsed children
+  (zero extent) and clamps every positive extent to the current hard minimum
+  before applying the sizes. Structural validation of splitter identity,
+  child count, value type/range and non-empty total extent remains in force.
+- Triggering evidence: startup workflow at #1696 head d5108dd9 reported
+  runtime engineering smoke failure: Splitter 'center' child 1 below its
+  minimum extent while activating the SLD workspace from stored preferences.
+- Source correction committed; no local tests, imports, startup, CI, runtime
+  or GUI checks were run. Follow-up workflow outcome remains pending.
+- PR #1696 remains Draft; no merge or engineering acceptance is implied.
