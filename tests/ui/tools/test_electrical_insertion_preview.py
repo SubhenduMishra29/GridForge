@@ -682,10 +682,12 @@ def test_pt_cvt_shunt_rejection_uses_selected_terminal_when_error_has_no_termina
         selection_manager=object(),
         snap_system=object(),
     )
-    selected_endpoint = SimpleNamespace(
-        is_terminal=True,
-        equipment_id="BUS-END-02",
-        terminal_role="A",
+    from core.model import EndpointReference, EquipmentType
+
+    selected_endpoint = EndpointReference.terminal(
+        equipment_type=EquipmentType.PT,
+        equipment_id="PT-010",
+        terminal_role="H1",
     )
 
     tool._report_shunt_rejection(
@@ -694,5 +696,5 @@ def test_pt_cvt_shunt_rejection_uses_selected_terminal_when_error_has_no_termina
     )
 
     assert targeted == [
-        ("PT/CVT shunt attachment failed.", ("BUS-END-02", "A"), "terminal")
+        ("PT/CVT shunt attachment failed.", ("PT-010", "H1"), "terminal")
     ]
