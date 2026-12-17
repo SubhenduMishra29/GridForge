@@ -1598,3 +1598,10 @@ This contribution is code hardening and integration against the latest fetched #
 - Junction membership and ownership remain validated by Network/DraftNetwork; this correction does not relax endpoint membership, terminal occupancy, duplicate-wire or transactional checks.
 - Regressions authored: CT S1→Bus reject; CT S1→Junction reject; CT/PT/CVT secondary-family→Junction reject; CT P1→Junction accept; DraftNetwork Core CT S1→Junction reject. Tests not executed.
 - Status: source correction and regression source committed; static fetch-back pending, runtime/GUI acceptance pending.
+
+
+### SLD-22 — Line/Cable branch replacement Core commit boundary (2026-12-17)
+- Added a parameterized regression for Line and Cable covering the full authoring-to-commit path: original Draft Simple Wire → modeled Line/Cable with FROM/TO terminals → two Simple Wire leads → Commit Network.
+- Acceptance assertions cover deterministic Core equipment identity, both endpoint relationships to the original Bus attachments, canonical SLD node and lead projections, removal of the replaced original wire, and project undo/redo.
+- This is source-level regression coverage only. No test execution, GUI acceptance, load-flow or other electrical study verification is claimed.
+- Commit: dc20ecd54db2262e350cd09d5929f7a36281a0ee. PR #1696 remains Draft.
