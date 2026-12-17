@@ -138,3 +138,9 @@ The implementation is sufficiently mature to stop broad feature development and 
 - Added fail-closed transformer winding identity validation in `core/network/phase_domain_conductor_network.py`: distinct HV/LV names, exclusive Core terminal ownership per winding, unique conductor roles within each winding, explicit phase-versus-neutral terminal separation, and unique canonical Bus attachment slot ownership across distinct winding terminals.
 - Preserved valid multi-phase mapping (A/B/C on one winding terminal), exact Bus attachment IDs, and explicit neutral-only grounding/earth-return behavior. No implicit neutral, earth, or HV/LV conductive path is created.
 - Verification boundary: source change only; tests/imports/CI/runtime/numerical/GUI checks were not run. Keep transformer physical topology acceptance open.
+
+
+### SLD-29 / TRANSFORMER-WINDING-ATTACHMENT-REGRESSIONS-01 — 2026-12-17
+- Authored builder-level regression cases for duplicate HV/LV canonical Bus attachment slot use, valid A/B/C phase mapping on distinct slots, missing explicit neutral Bus attachment, and explicit grounded-neutral node plus declared electrode/earth-return impedances.
+- Regression source uses `TopologyEndpointReference.bus_reference` to assert canonical attachment identity and leaves magnetic coupling separate from galvanic continuity.
+- Tests were not executed. Keep transformer physical topology acceptance open pending later test and solver verification.
