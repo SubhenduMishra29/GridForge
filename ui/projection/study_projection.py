@@ -173,8 +173,12 @@ def _protection_result_lines(value: Any) -> tuple[str, ...]:
     """Present live and archived Protection evidence without reinterpreting samples."""
     lines = ["Protection engineering detail:"]
     engineering_status = _result_record_field(value, "status")
-    if engineering_status is not None:
-        lines.append(f"Protection evaluation status: {engineering_status}")
+    if engineering_status is None:
+        engineering_status = _result_record_field(value, "evaluation_status")
+    lines.append(
+        "Protection evaluation status: "
+        f"{engineering_status if engineering_status is not None else 'unavailable in this archived record'}"
+    )
     evaluation_scope = _result_record_field(value, "evaluation_scope")
     if evaluation_scope is not None:
         lines.append(f"Protection evaluation scope: {evaluation_scope} (non-operating; no trip dispatch)")
@@ -198,6 +202,13 @@ def _protection_result_lines(value: Any) -> tuple[str, ...]:
         ))
 
     diagnostics = tuple(_result_record_field(value, "diagnostics", ()) or ())
+    if not diagnostics:
+        # Archived generic dataclass records retain fields, not computed
+        # properties; surface dependency reasons from the persisted field.
+        diagnostics = tuple(
+            f"dependency: {item}"
+            for item in (_result_record_field(value, "dependency_diagnostics", ()) or ())
+        )
     lines.append(f"Protection diagnostics: {len(diagnostics)}")
     lines.extend(f"protection.diagnostic: {item}" for item in diagnostics[:40])
 
