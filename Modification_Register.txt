@@ -21416,3 +21416,40 @@ STUDY-STANDARDS-RECON-02 — STD-018 AUDIT REGISTER INTEGRATION — 2026-12-17
 - PR #1805 is superseded by this #1696 documentation integration.
 - Static document fetch-back only. No tests, imports, solver numerical runs,
   runtime, GUI or CI executed. Engineering acceptance remains pending.
+
+======================================================================
+STARTUP-04 / DRAFT-CORE-05 — CANONICAL HOST AND BRANCH COMMIT FIXES — 2026-12-17
+======================================================================
+
+Latest automatic workflow at head 65f7fb4670ddc783bd33e6c9e491bddc1c40d7c3
+reported:
+- Solver provider contract: PASS.
+- Phase-domain single-terminal contract: PASS.
+- Startup: FAIL; WorkspaceRealizer called ControlSurfaceHost.widget(), but
+  the compatibility facade exposed only editor_host and did not forward the
+  canonical widget lookup.
+- Draft/Core: 41 passed, 2 failed. Line endpoint resolution compared
+  EndpointReference.equipment_type with the inherited generic
+  ElectricalObject.element_type ("electrical_object"), despite the object
+  being a concrete Line/Cable branch. Cable SLD projection also received
+  points-only DraftConnection route metadata, while canonical SLDRoute
+  requires routing_mode and ownership.
+
+Corrections:
+1. core/application/endpoint_resolver.py resolves the concrete Core class
+   name when the inherited element_type is "electrical_object", matching
+   EndpointCompatibility.validate_reference. Exact expected equipment type
+   and canonical Network identity checks remain enforced.
+2. ui/control/control_surface_host.py exposes widget(editor_id) by forwarding
+   to EngineeringEditorHost.widget(), preserving the canonical editor host
+   as the sole owner.
+3. core/application/draft/handlers.py fills missing presentation-only route
+   fields at the Draft-to-SLD commit projection boundary. Defaults match
+   SLDRoute (orthogonal/auto); authored points and explicit route values are
+   preserved. No Core topology endpoint is derived from route geometry.
+4. Added regression assertions to the Line/Cable branch replacement commit
+   test for canonical route mode, ownership and bend preservation.
+
+Files are source committed and fetched back. No local tests/imports/startup/
+runtime/GUI/CI were manually run. Await fresh automatic workflow results.
+PR #1696 remains Draft; engineering acceptance and merge remain pending.
