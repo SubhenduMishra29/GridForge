@@ -455,7 +455,6 @@ class WireTool(ToolBase):
         target_snap: Any,
         presentation_route: dict | None = None,
     ) -> Any:
-        del source_snap, target_snap
         if endpoint_from is None or endpoint_to is None:
             raise ValueError("WireTool requires two canonical electrical endpoint references.")
         if endpoint_from == endpoint_to:
@@ -477,8 +476,13 @@ class WireTool(ToolBase):
                     reason=f"These endpoints are already connected by {existing_id}.",
                 )
                 self._show_preview()
-                self._report_feedback(
-                    f"Wire not created: these endpoints are already connected ({existing_id})."
+                # The duplicate is an existing draft connection, but the
+                # user gesture is anchored to the exact target snap. Navigate
+                # to that terminal through the existing diagnostic locator;
+                # do not invent a connection-selection identity for drafts.
+                self._report_targeted_feedback(
+                    f"Wire not created: these endpoints are already connected ({existing_id}).",
+                    target_snap,
                 )
                 return None
             from uuid import uuid4
