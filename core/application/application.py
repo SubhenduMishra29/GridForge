@@ -1072,6 +1072,7 @@ class Application:
                 study_type=request.study_type,
                 configuration=request.configuration,
                 display_name=display_name,
+                case_revision=1,
             )
             self._study_cases[case.study_id] = case
             self._event_bus.publish(StudyCaseCreated(metadata={
@@ -1080,6 +1081,8 @@ class Application:
                 "display_name": case.display_name,
                 "project_id": case.project_id,
                 "activation_generation": case.activation_generation,
+                "case_revision": case.case_revision,
+                "case_fingerprint": case.case_fingerprint,
             }))
             return case
     
@@ -1147,6 +1150,7 @@ class Application:
                 study_type=request.study_type,
                 configuration=request.configuration,
                 display_name=display_name,
+                case_revision=existing.case_revision + 1,
             )
             self._study_cases[study_id] = updated
             self._event_bus.publish(StudyCaseUpdated(metadata={
@@ -1155,6 +1159,8 @@ class Application:
                 "display_name": updated.display_name,
                 "project_id": updated.project_id,
                 "activation_generation": updated.activation_generation,
+                "case_revision": updated.case_revision,
+                "case_fingerprint": updated.case_fingerprint,
                 "source_revision": updated.source_revision.to_dict()
                 if callable(getattr(updated.source_revision, "to_dict", None))
                 else str(updated.source_revision),
@@ -1227,6 +1233,8 @@ class Application:
             source_revision=self.revision,
             study_type=case.study_type,
             configuration=case.configuration,
+            case_revision=case.case_revision,
+            case_fingerprint=case.case_fingerprint,
         )
         return self.execute_study(request)
     def submit_study_case(self, study_id: UUID):
@@ -1250,6 +1258,8 @@ class Application:
             source_revision=self.revision,
             study_type=case.study_type,
             configuration=case.configuration,
+            case_revision=case.case_revision,
+            case_fingerprint=case.case_fingerprint,
         )
         return self.submit_study(request)
 
@@ -1296,6 +1306,8 @@ class Application:
                 draft_document_id=document_id,
                 draft_snapshot_id=draft.snapshot_id,
                 draft_revision=draft.revision,
+                case_revision=case.case_revision,
+                case_fingerprint=case.case_fingerprint,
             )
         return self.submit_study(request)
 
