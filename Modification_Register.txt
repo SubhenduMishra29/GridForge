@@ -21690,3 +21690,10 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - #1861 independently confirmed the transient relay pickup-basis correction already integrated from #1858; retained the same implementation and added the two additional fail-closed source regressions for missing 51N residual-source mode and unsupported function code. The transient helper now has five source regressions.
 - #1863 was a Study archive traceability-only contribution based on the current #1696 integration head. Its reconciliation details are recorded here: terminal Study event archive refresh is project-activation matched, uses Application archive read/verify APIs, and the focused regression rejects another project's event. No duplicate implementation was introduced.
 - Tests/imports/CI/workflows/runtime/GUI/numerical checks remain unexecuted.
+
+
+### PROTECTION-COORDINATION-04 — exact timing evidence and conservative CTI reconciliation (2026-12-17)
+- Reconciled closed, unmerged #1848 against the current #1696 integration head. Exact timing-envelope current matching and conservative CTI calculation were already present in Core; missing timing-envelope or maximum breaker-clearing evidence remains NOT_ASSESSED. Existing Core regressions include exact match, near-but-not-equal and sub-tolerance mismatch, conservative maximum-clearing-time CTI, and missing-evidence cases.
+- Clarified the function-specific current basis in Application/Core contracts: ANSI 51 uses CT-secondary amperes; ANSI 51N uses primary amperes after explicit NEUTRAL_CT/CBCT conversion. Application preserves the supplied evidence current; Core performs no implicit CT scaling, tolerance matching, or interpolation.
+- No duplicate grading logic or test module was added. This contribution closes the contract-documentation gap and records the reconciliation.
+- Tests, imports, CI, runtime, GUI, trip dispatch, and breaker-mutation checks were not executed. Protection grading remains non-operating study behavior.
