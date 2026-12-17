@@ -21587,3 +21587,23 @@ SLD-31 — 2026-12-17
 - Tests authored only; no test, import, CI, runtime or GUI checks executed. Atomic rollback and post-reopen interactive selection remain open.
 
 - Extended the existing branch commit undo/redo regression to assert the Core branch identity, SLD branch symbol and both lead connections disappear together on undo, then return with the same deterministic identities and exact FROM/TO route geometry on redo.
+
+
+======================================================================
+PROTECTION-COORDINATION-03 — TIMING-ENVELOPE CURRENT-BASIS CONTRACT — 2026-12-17
+======================================================================
+
+- Corrected the Core coordination contract that incorrectly described all
+  integrated Protection Study currents as CT-secondary amperes. The actual
+  Application path resolves ANSI 51 currents in CT-secondary amperes and ANSI
+  51N currents in primary amperes after explicit NEUTRAL_CT/CBCT conversion.
+- Clarified that manufacturer/test timing-envelope current must use the same
+  function-specific pickup basis and exact resolved scenario current. The
+  Application preserves the supplied evidence current; Core exact-current
+  comparison remains fail-closed and performs no implicit CT scaling or
+  interpolation.
+- No CTI formula, breaker-clearing-time evidence, relay settings, trip dispatch,
+  or breaker state was changed. This is a contract/documentation correction
+  based on source-path inspection; no tests, imports, CI, runtime, or GUI checks
+  were executed.
+- PR #1696 remains Draft; engineering acceptance and merge are not implied.
