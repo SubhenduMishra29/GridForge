@@ -1643,3 +1643,10 @@ This contribution is code hardening and integration against the latest fetched #
 - Fixed the malformed `_region_splitters` initialization in `ui/editors/sld/sld_editor.py`: the body/center/sidebar splitter map is now completed before signal connections are registered.
 - The latest existing startup workflow identified this file as the first source-integrity failure and skipped application startup and all later runtime checks. This correction is source-only; it does not establish startup, Qt or functional acceptance.
 - Commit: 6995056965f688afca8f85f9a15cdc396dca4410. No tests/imports/CI/workflows/runtime/GUI checks were run for this correction.
+
+
+### SLD-29 — Phase-domain Busbar aggregate identity (2026-12-17)
+- Added `BUSBAR_CONDUCTOR` as a distinct internal graph-node kind. `BUS_CONDUCTOR` remains the exact canonical SLD Bus attachment vertex and must retain a Bus attachment topology reference; the synthetic Busbar equipotential aggregate has Bus/conductor identity but no fabricated SLD endpoint.
+- Updated branch, transformer, switchgear and single-terminal injection builders to use the aggregate kind for Busbar nodes. Added regression source covering phase A/B/C aggregation, exact attachment identity, and serialization/invalid endpoint rejection.
+- This corrects the exact constructor invariant responsible for four failures in the previous phase-domain workflow (head `c6616c09a282767f4f277aba80c367642c0f13`). The regression source is authored only; no test execution or new CI result is claimed.
+- Commits: `b6bea96f4256af065f1f7c60e380021615e4f293`, `a1e056327691eae98b7eb400f61bb31c1097c4c3`. Verification boundary: source fetch-back only.
