@@ -21230,3 +21230,9 @@ Verification boundary: GitHub source fetch-back and static content inspection on
 - Corrected the malformed `_region_splitters` dictionary initialization in `ui/editors/sld/sld_editor.py`. The splitter map is now fully constructed before registering splitterMoved callbacks.
 - This addresses the exact source-integrity failure reported by the latest existing GridForge startup workflow at head 6e917a9e966b2d43b6e2eae477f47d2981e474a9. The syntax workflow had stopped before application startup; no startup result is inferred.
 - Source commit: 6995056965f688afca8f85f9a15cdc396dca4410. No tests, imports, CI, workflows, startup, runtime or GUI checks were run for this correction.
+
+2026-12-17 — SLD committed Bus reconnect identity scoping
+- Reused the canonical BusItem.sld_node_kind -> CanvasHitTarget.node_kind="bus" presentation contract; no parallel hit marker or endpoint identity was introduced.
+- SelectTool reconnect routes an explicit committed Bus-body hit only through SnapSystem.snap_bus_attachment(bus_id=...). It validates the returned attachment belongs to the same Bus and fails closed for missing, ambiguous, mismatched or out-of-tolerance results; no global nearest-object fallback is allowed.
+- Added source regressions for exact Bus resolver dispatch, unresolved-attachment fail-closed behavior and mismatched Bus identity rejection.
+- Static source inspection only; tests/imports/CI/runtime/GUI and undo/redo/save-reopen acceptance were not run.
