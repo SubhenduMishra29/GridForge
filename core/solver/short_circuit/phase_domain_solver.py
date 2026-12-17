@@ -1111,6 +1111,7 @@ class PhaseDomainShortCircuitSolver:
             default=0.0,
         )
         return_tolerance = 1.0e-8 * max(return_scale, 1.0e-9)
+        transformer_earth_return_reconciliation: dict[str, dict[str, Any]] = {}
         for primitive in case.transformer_primitives:
             terminal_map = transformer_terminal_currents[primitive.transformer_id]
             for label, terminal_current in terminal_map.items():
@@ -1158,8 +1159,33 @@ class PhaseDomainShortCircuitSolver:
                     earth_node_id,
                     leaving_neutral,
                     connection_currents,
+                    voltage_by_node,
                     return_tolerance,
                 )
+                electrode_voltage_drop = complex(voltage_by_node[neutral_node]) - complex(voltage_by_node[earth_node_id])
+                electrode_impedance_drop = leaving_neutral * edge.impedance_ohm
+                transformer_earth_return_reconciliation[f"{primitive.transformer_id}:{winding}"] = {
+                    "status": "RECONCILED",
+                    "transformer_id": primitive.transformer_id,
+                    "winding": winding,
+                    "neutral_terminal_label": label,
+                    "neutral_node_id": neutral_node,
+                    "earth_node_id": earth_node_id,
+                    "electrode": {
+                        "connection_id": edge.connection_id,
+                        "source_reference": edge.source_reference,
+                        "impedance_ohm": edge.impedance_ohm,
+                        "current_leaving_neutral_a": leaving_neutral,
+                        "voltage_drop_v": electrode_voltage_drop,
+                        "impedance_drop_v": electrode_impedance_drop,
+                        "voltage_drop_residual_v": abs(electrode_voltage_drop - electrode_impedance_drop),
+                    },
+                    "earth_return": earth_return,
+                    "neutral_electrode_residual_a": residual,
+                    "earth_return_current_residual_a": earth_return["residual_a"],
+                    "current_reconciliation_residual_a": max(residual, earth_return["residual_a"]),
+                    "tolerance_a": return_tolerance,
+                }
                 source_return_reconciliation[
                     f"TRANSFORMER:{primitive.transformer_id}:{label}"
                 ] = {
@@ -1186,6 +1212,7 @@ class PhaseDomainShortCircuitSolver:
             transformer_terminal_currents_a=transformer_terminal_currents,
             transformer_delta_loop_currents_a=transformer_delta_loop_currents,
             transformer_delta_loop_reconciliation=transformer_delta_loop_reconciliation,
+            transformer_earth_return_reconciliation=transformer_earth_return_reconciliation,
         )
 
 
