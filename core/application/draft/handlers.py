@@ -1070,7 +1070,10 @@ class CommitNetworkHandler:
         # collision before the first Core mutation is permitted.
         core_ids: dict[str, str] = {}
         identity_diagnostics: list[DraftValidationDiagnostic] = []
-        for item in sorted(snapshot.equipment, key=lambda value: value.draft_id):
+        for item in sorted(
+            snapshot.equipment,
+            key=lambda value: (0 if value.equipment_type == "bus" else 1, value.draft_id),
+        ):
             try:
                 core_ids[item.draft_id] = self._core_id_for(item)
             except (TypeError, ValueError) as exc:
