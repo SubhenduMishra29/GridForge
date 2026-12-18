@@ -187,7 +187,7 @@ def test_earth_return_csv_report_withholds_deltas_and_keeps_both_provenance_side
     rows = list(csv.DictReader(service.export_transformer_earth_return_comparison_csv(left_record.record_id, right_record.record_id, project_id="P1").splitlines()))
 
     summary = next(row for row in rows if row["record_type"] == "winding_summary")
-    assert summary["comparison_status"] == "PROVENANCE_OR_IMPEDANCE_BASIS_MISMATCH"
+    assert summary["comparison_status"] == "ELECTRODE_CONFIGURATION_CHANGED"
     assert not any(row["record_type"] == "winding_delta" for row in rows)
     electrode_rows = [row for row in rows if row["record_type"] == "grounding_electrode"]
     assert {row["source_reference"] for row in electrode_rows} == {"LEFT", "RIGHT"}
@@ -348,3 +348,19 @@ def test_earth_return_comparison_marks_same_archive_key_with_changed_physical_id
     assert comparison["configuration_status"] == "WINDING_IDENTITY_CHANGED"
     assert comparison["operating_values_comparable"] is False
     assert "electrode_current_delta_a" not in comparison
+
+
+
+def test_earth_return_comparison_does_not_pair_duplicate_physical_winding_identities():
+    first = _record()
+    duplicate = _record()
+    right_record = _record(current=12.0, voltage=24.0)
+    comparisons = _transformer_earth_return_comparison(
+        {"transformer_earth_return": {"left-a": first, "left-b": duplicate}},
+        {"transformer_earth_return": {"right-a": right_record}},
+    )
+
+    assert len(comparisons) == 3
+    assert all(item["configuration_status"] == "AMBIGUOUS_WINDING_IDENTITY" for item in comparisons)
+    assert all(item["operating_values_comparable"] is False for item in comparisons)
+    assert all("electrode_current_delta_a" not in item for item in comparisons)
