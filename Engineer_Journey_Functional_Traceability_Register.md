@@ -2027,3 +2027,10 @@ This contribution is code hardening and integration against the latest fetched #
 - This ensures topology rebuild observes current in-service instrument membership and applies the existing primary-pair completeness/same-Bus safeguards rather than leaving a stale snapshot after instrumentation lifecycle changes.
 - This is lifecycle invalidation only. Intermediate series-node identity, stacked insertion, solver projection, save/reopen and undo/redo acceptance remain outstanding. Application fail-closed guard remains active.
 - Source-only correction; no tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
+
+
+### SLD-47 Intermediate conductor incidence validation (2026-12-18)
+- The phase-domain graph now requires every INTERMEDIATE_CONDUCTOR node to have exactly two active CONTINUITY incidences and forbids conductor-role changes across the split point.
+- Dangling, branched, inactive-only and non-continuity intermediate nodes fail closed during immutable graph construction.
+- This is not yet CT/PT/CVT series insertion support. Instrument terminal mapping, path traversal, solver projection, persistence lifecycle, undo/redo and save/reopen acceptance remain outstanding. Application stacked-instrument guard remains active.
+- Source-only correction; no tests, imports, CI/workflows, runtime, GUI, persistence round-trip or numerical checks executed.
