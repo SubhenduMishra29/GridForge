@@ -202,9 +202,13 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
 
 
-### CTL-11 — responsive cancellation architecture gap (2026-12-18)
+### CTL-11 — cooperative cancellation and worker scheduler (PARTIAL, 2026-12-18)
 
-- Current scheduler polling and cycle execution are synchronous on the UI thread; Application holds its execution lock across evaluation and dispatch. Stop rejects while a cycle is in flight, and the logic/control engines do not accept a cancellation contract.
-- ApplicationEventBus publication is synchronous and ControlUpdateCoordinator invokes Qt projection callbacks directly. Responsive cancellation therefore requires a deliberate worker/queued-event boundary that preserves command dispatch ordering, project fencing and Qt thread affinity.
-- CTL-11 remains PARTIAL and is the next implementation priority. No worker-thread rewrite was made without a safe event-delivery design.
+- Periodic scheduler cycles now execute on an Application-owned single-worker executor. The ControlWorkspace timer submits/collects Futures instead of running the cycle synchronously.
+- LogicEngine checks a thread-safe cancellation Event between component evaluations and propagation passes. Its existing evaluation snapshot rollback restores component state, signal snapshots and evaluation time when cancellation occurs.
+- ControlEngine propagates cancellation through action evaluation. ControlCycleService translates cancellation into ControlCycleCancelled and retains the final pre-dispatch fence; cancelled cycles do not issue equipment commands.
+- Application Stop sets the cancellation Event before waiting for the execution lock. Application shutdown fences the active cycle and releases the worker executor.
+- main.py already configures UIUpdateBoundary(queued=True), so worker-published Application events are marshalled to the Qt owner thread before UI projection delivery.
+- Remaining: manual Execute Cycle remains synchronous; cancellation cannot pre-empt a currently executing component; Pause waits for the active cycle; runtime/GUI acceptance remains deferred. CTL-11 is PARTIAL.
+- Source commits: 63caf5d36ef75b445288dd8564dd64c48b01371c; b2b7b49fbfe6ade9e8b035387e7520dd5d38e9b8; c7d5565155fd64fb66d94a91c108ee0df0ef97cd; b2b48ce3b483a65265d6ba7db91edd58cf95a41b; 86c9d977f1182571699c5388dbb0711b31196f66; f74e10a047c0819dd9e8ee49b04ffc473424ef4a.
 - No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run.
