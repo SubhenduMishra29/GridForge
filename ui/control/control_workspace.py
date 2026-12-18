@@ -483,6 +483,31 @@ class ControlWorkspace(QWidget):
                     lines.append(f"    Triggered by: {decision.triggered_by}")
                 if decision.diagnostic:
                     lines.append(f"    Diagnostic: {decision.diagnostic}")
+                interlock_id = getattr(decision, "interlock_id", None)
+                input_names = tuple(getattr(decision, "interlock_input_names", ()) or ())
+                interlock_quality = getattr(decision, "interlock_quality", None)
+                source_identities = tuple(getattr(decision, "interlock_sources", ()) or ())
+                if interlock_id or input_names or interlock_quality or source_identities:
+                    lines.append("    Interlock trace:")
+                    if interlock_id:
+                        lines.append(f"      Interlock: {interlock_id}")
+                    if input_names:
+                        lines.append(f"      Blocking inputs: {', '.join(input_names)}")
+                    if interlock_quality:
+                        quality = getattr(interlock_quality, "value", interlock_quality)
+                        lines.append(f"      Signal quality: {quality}")
+                    if source_identities:
+                        lines.append("      Engineering source identities:")
+                        for source in source_identities:
+                            if len(source) == 4:
+                                domain, element_type, object_id, signal_name = source
+                                lines.append(
+                                    f"        {domain} | {element_type} | {object_id} | {signal_name}"
+                                )
+                            else:
+                                lines.append(f"        Unrecognized source identity: {source!r}")
+                    else:
+                        lines.append("      Engineering source identity: unavailable")
 
         for title, raw_diagnostics in (
             ("Evaluation diagnostics", getattr(result, "evaluation_diagnostics", ())),
