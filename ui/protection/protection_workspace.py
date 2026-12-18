@@ -885,6 +885,10 @@ class ProtectionInspector(QGroupBox):
         self._navigator_relay_id: str | None = None
         self._navigator_refreshing = False
         self._element_navigator.currentIndexChanged.connect(self._navigate_to_element)
+        self._add_function_button = QPushButton("Add Protection Function to Selected Relay", self)
+        self._add_function_button.setObjectName("AddProtectionFunctionConfiguration")
+        self._add_function_button.setEnabled(False)
+        self._add_function_button.clicked.connect(lambda _checked=False: self._create_function_configuration())
         self._editor_host = QWidget(self)
         self._editor_form = QFormLayout(self._editor_host)
         self._apply_button = QPushButton("Apply Function Settings", self)
@@ -907,6 +911,7 @@ class ProtectionInspector(QGroupBox):
         self._locate_wiring_status = QLabel("", self)
         layout = QVBoxLayout(self)
         layout.addWidget(self._element_navigator)
+        layout.addWidget(self._add_function_button)
         layout.addWidget(self._label)
         layout.addWidget(self._dependency_baseline_button)
         layout.addWidget(self._dependency_baseline_status)
@@ -933,6 +938,27 @@ class ProtectionInspector(QGroupBox):
 
     def _on_selection_changed(self, _ids: Any) -> None:
         self.refresh()
+
+    def _create_function_configuration(self) -> None:
+        relay_id = self._active_relay_id
+        if not relay_id:
+            self._editor_status.setText("Select a physical relay before adding a Protection function.")
+            return
+        try:
+            dialog = ProtectionFunctionAuthoringDialog(
+                application=self._application,
+                relay_id=relay_id,
+                parent=self,
+            )
+            if dialog.exec() != QDialog.DialogCode.Accepted or not dialog.created_element_id:
+                return
+            self._selection_manager.select_single(
+                f"{relay_id}:element:{dialog.created_element_id}:function"
+            )
+        except (KeyError, RuntimeError, TypeError, ValueError) as exc:
+            self._editor_status.setText(
+                f"Protection function authoring unavailable: {type(exc).__name__}: {exc}"
+            )
 
     def _navigate_to_element(self, index: int) -> None:
         if self._navigator_refreshing or index < 0:
@@ -989,6 +1015,7 @@ class ProtectionInspector(QGroupBox):
         self._setting_controls.clear()
         self._active_element_id = None
         self._active_relay_id = None
+        self._add_function_button.setEnabled(False)
         self._active_setting_snapshot = ()
         self._relay_setting_snapshot = {}
         self._apply_button.setEnabled(False)
@@ -1010,6 +1037,8 @@ class ProtectionInspector(QGroupBox):
             return
 
         self._active_element_id = str(configuration.element_id)
+        self._active_relay_id = str(configuration.relay_id)
+        self._add_function_button.setEnabled(True)
         self._active_setting_snapshot = tuple(configuration.settings)
         for setting in configuration.settings:
             label = f"{setting.label} ({setting.unit})" if setting.unit else setting.label
@@ -1117,6 +1146,7 @@ class ProtectionInspector(QGroupBox):
     def _build_physical_relay_editor(self, configuration: Any) -> None:
         self._clear_editor()
         self._active_relay_id = str(configuration.relay_id)
+        self._add_function_button.setEnabled(True)
         self._relay_setting_snapshot = {
             "name": str(configuration.name),
             "enabled": bool(configuration.enabled),
