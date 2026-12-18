@@ -2250,3 +2250,10 @@ This contribution is code hardening and integration against the latest fetched #
 - `PhaseDomainConductorNetwork` now requires the two active continuity incidences of every `INTERMEDIATE_CONDUCTOR` node to terminate at two distinct neighboring node identities.
 - Two duplicate edges to the same neighboring endpoint can no longer satisfy the apparent degree-two condition. The existing exactly-two, in-service, `CONTINUITY`-only and same-conductor-role invariants are preserved.
 - This hardens the physical split-point contract but does not implement a CT primary-path electrical equivalent or enable stacked instruments. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Phase-domain projection — unprojected Simple Wire topology guard (2026-12-18)
+
+- `build_phase_domain_conductor_network_from_sld` now refuses to produce a phase-domain graph when the authoritative Network contains Simple Wire relationships.
+- The current topology snapshot resolves Simple Wire/Junction relationships into Bus-level topology, but the phase-domain builder has no endpoint-to-conductor-role/segment projection for those relationships. Previously continuing could create a plausible but physically incomplete conductor graph.
+- The guard identifies the affected connection IDs and fails closed until conductor-specific continuity projection is implemented. This is an accuracy safeguard, not implementation of Simple Wire conductor projection or CT primary-path equivalents. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
