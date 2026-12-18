@@ -164,9 +164,10 @@ def test_earth_return_csv_report_groups_windings_and_keeps_both_execution_sides(
     service.compare_study_results = lambda *args, **kwargs: comparison
     rows = list(csv.DictReader(service.export_transformer_earth_return_comparison_csv(left_record.record_id, right_record.record_id, project_id="P1").splitlines()))
 
-    assert rows[0]["record_type"] == "winding_summary"
-    assert rows[0]["winding_id"] == "TX1:HV"
-    assert rows[0]["comparison_status"] == "BASE_COMPATIBLE"
+    summary = next(row for row in rows if row["record_type"] == "winding_summary")
+    assert summary["winding_id"] == "TX1:HV"
+    assert summary["comparison_status"] == "BASE_COMPATIBLE"
+    assert {row["evidence_side"] for row in rows if row["record_type"] == "execution_metadata"} == {"left", "right"}
     electrode_rows = [row for row in rows if row["record_type"] == "grounding_electrode"]
     assert {row["evidence_side"] for row in electrode_rows} == {"left", "right"}
     assert {row["current_a"] for row in electrode_rows} == {"10.0", "12.0"}
@@ -185,7 +186,8 @@ def test_earth_return_csv_report_withholds_deltas_and_keeps_both_provenance_side
     service.compare_study_results = lambda *args, **kwargs: comparison
     rows = list(csv.DictReader(service.export_transformer_earth_return_comparison_csv(left_record.record_id, right_record.record_id, project_id="P1").splitlines()))
 
-    assert rows[0]["comparison_status"] == "PROVENANCE_OR_IMPEDANCE_BASIS_MISMATCH"
+    summary = next(row for row in rows if row["record_type"] == "winding_summary")
+    assert summary["comparison_status"] == "PROVENANCE_OR_IMPEDANCE_BASIS_MISMATCH"
     assert not any(row["record_type"] == "winding_delta" for row in rows)
     electrode_rows = [row for row in rows if row["record_type"] == "grounding_electrode"]
     assert {row["source_reference"] for row in electrode_rows} == {"LEFT", "RIGHT"}
