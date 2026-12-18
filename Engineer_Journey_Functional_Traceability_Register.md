@@ -1956,3 +1956,9 @@ This contribution is code hardening and integration against the latest fetched #
 - Bus–Breaker–Bus and Bus–Disconnector–Bus source journeys now register explicit A/B/C phase-domain conductor nodes for each exact Bus attachment before insertion. The tests do not infer conductor construction from Bus IDs or Simple Wire edges.
 - Breaker, Disconnector and Transformer insertion journeys are parameterized across first, middle and last route segments. They assert Core endpoint binding, two replacement Simple Wires, SLD node/connection identities and undo/redo source behavior.
 - These are authored source regressions only; test execution and live GUI/electrical acceptance remain pending.
+
+
+### SLD-42 production correction — explicit Bus attachment node reuse
+- Corrected the phase-domain graph builder to reuse explicit Bus attachment conductor nodes by canonical Bus ID, attachment ID and conductor role when branch paths are derived. This prevents duplicate phase-domain vertices for the same physical Bus attachment.
+- Conflicting explicit nodes for one attachment/role fail closed. Added source-only graph-builder regressions for reuse and duplicate rejection.
+- Tests remain unexecuted; no imports, CI/workflows, runtime, GUI or numerical checks performed.
