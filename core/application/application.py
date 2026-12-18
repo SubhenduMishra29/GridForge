@@ -7926,13 +7926,9 @@ class Application:
     def _selection_batch_contains_core_mutation(command: Command | None) -> bool:
         if command is None or command.command_type != "sld.delete_selection_batch":
             return False
-        core_delete_types = {
-            "model.delete_bus", "model.delete_transformer",
-            "model.delete_breaker", "model.delete_line", "model.delete_cable",
-            "connectivity.remove_simple_wire",
-        }
         return any(
-            getattr(child, "command_type", None) in core_delete_types
+            str(getattr(child, "command_type", "")).startswith("model.delete_")
+            or getattr(child, "command_type", None) == "connectivity.remove_simple_wire"
             for child in tuple(command.payload.get("commands", ()))
         )
 
