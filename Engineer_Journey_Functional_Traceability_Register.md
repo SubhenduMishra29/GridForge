@@ -2178,3 +2178,9 @@ This contribution is code hardening and integration against the latest fetched #
 - Committed Simple Wire reconnect now retries the SLD projection refresh once after the Application command has succeeded and the new Core endpoints have been read back and verified.
 - This retry cannot repeat the connectivity mutation. A persistent refresh failure remains explicitly reported as a committed Core change requiring presentation reconciliation; it is not reported as a rejected reconnect.
 - This is a source-level reliability improvement, not proof of the full reconnect engineer journey. Route preservation, undo/redo, save/reopen and interactive canvas acceptance remain open. No tests, imports, CI/workflows, startup, runtime or GUI checks were run.
+
+
+### CT series insertion — degenerate selected segment guard (2026-12-18)
+- SLD insertion geometry now rejects zero-length route segments with structured reason `degenerate_route_segment`; valid non-zero segments continue through the existing projection/tolerance and terminal-anchor path.
+- This prevents ambiguous equipment placement on duplicate route vertices. It does not establish successful CT insertion at first/middle/last feeder segments; those interactive journeys remain open pending later validation.
+- No tests, imports, CI/workflows, startup, runtime or GUI checks were run.
