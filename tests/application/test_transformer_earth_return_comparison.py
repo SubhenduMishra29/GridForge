@@ -300,3 +300,51 @@ def test_earth_return_comparison_detects_endpoint_change_and_segment_order_chang
     )
     assert order_comparison["return_topology_changed"] is True
     assert order_comparison["operating_values_comparable"] is False
+
+
+
+def test_earth_return_comparison_matches_physical_winding_when_archive_key_changes():
+    left_record = _record(current=10.0, voltage=20.0)
+    right_record = _record(current=12.0, voltage=24.0)
+    left = {"transformer_earth_return": {"legacy-key": left_record}}
+    right = {"transformer_earth_return": {"renamed-key": right_record}}
+
+    (comparison,) = _transformer_earth_return_comparison(left, right)
+
+    assert comparison["left_winding_key"] == "legacy-key"
+    assert comparison["right_winding_key"] == "renamed-key"
+    assert comparison["configuration_status"] == "BASE_COMPATIBLE"
+    assert comparison["operating_values_comparable"] is True
+    assert comparison["electrode_current_delta_a"] == 2.0
+
+
+def test_earth_return_comparison_reports_added_and_removed_windings_without_pairing_them():
+    removed = _record()
+    added = _record()
+    added.update({
+        "transformer_id": "TX2",
+        "neutral_node_id": "TX2-HV-NEUTRAL",
+        "earth_node_id": "TX2-HV-EARTH",
+    })
+    left = {"transformer_earth_return": {"TX1:HV": removed}}
+    right = {"transformer_earth_return": {"TX2:HV": added}}
+
+    comparisons = _transformer_earth_return_comparison(left, right)
+
+    assert {item["configuration_status"] for item in comparisons} == {"WINDING_REMOVED", "WINDING_ADDED"}
+    assert all(item["operating_values_comparable"] is False for item in comparisons)
+    assert all("electrode_current_delta_a" not in item for item in comparisons)
+
+
+def test_earth_return_comparison_marks_same_archive_key_with_changed_physical_identity():
+    left_record = _record()
+    right_record = _record()
+    right_record["neutral_node_id"] = "OTHER-NEUTRAL"
+    (comparison,) = _transformer_earth_return_comparison(
+        {"transformer_earth_return": {"TX1:HV": left_record}},
+        {"transformer_earth_return": {"TX1:HV": right_record}},
+    )
+
+    assert comparison["configuration_status"] == "WINDING_IDENTITY_CHANGED"
+    assert comparison["operating_values_comparable"] is False
+    assert "electrode_current_delta_a" not in comparison
