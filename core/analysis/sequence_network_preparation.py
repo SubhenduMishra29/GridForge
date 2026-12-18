@@ -42,6 +42,18 @@ class SequenceNetworkPreparation:
         requested = tuple(self._normalize_sequence(value) for value in sequences)
         if not requested:
             raise ValueError("At least one sequence is required.")
+        instrument_paths = tuple(self.topology_snapshot.instrument_primary_paths)
+        if instrument_paths:
+            omitted = tuple(
+                f"{item.equipment_type.upper()}:{item.equipment_id}"
+                for item in instrument_paths
+            )
+            raise ValueError(
+                "Sequence-network preparation cannot proceed while active "
+                "CT/PT/CVT primary paths lack explicit sequence-network "
+                f"equivalents: {', '.join(omitted)}. Refusing to omit "
+                "instrument primary impedance or measurement shunt behavior."
+            )
         bus_ids = tuple(self.topology_snapshot.bus_ids)
         if not bus_ids:
             raise ValueError("TopologySnapshot must contain at least one Bus for sequence preparation.")
