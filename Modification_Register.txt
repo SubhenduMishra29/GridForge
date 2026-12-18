@@ -22014,3 +22014,11 @@ Target: ui-rebuild/engineering-workbench-foundation (PR #1696)
 - Application command/undo integration, project-package persistence, Inspector authoring, activation lifecycle integration, and end-to-end study/relay integration remain outstanding. Do not treat manager export_models() as persistence integration.
 - Source file selectively copied; no wholesale PR merge. Tests/imports/CI, numerical reference validation, persistence round-trip, Qt runtime and GUI acceptance were not run.
 ======================================================================
+
+
+### CT transient configuration — atomic snapshot restoration boundary (2026-12-18)
+- Extended CTTransientModelManager with an atomic compare-and-swap restore_models(expected_current, replacement) operation over immutable model configuration snapshots.
+- The operation validates model types and unique CT identities before mutation, compares the complete expected current snapshot under the manager lock, and replaces the configuration map only when the expected snapshot still matches. Stale restore attempts fail closed.
+- This supplies a reversible state primitive for a future Application transaction/undo journal and project-activation compensation. It does not itself register Application commands, establish project identity/generation fencing, or provide .gridforge serialization.
+- Existing configure() forward-only revision validation remains unchanged. No model parameters, manufacturer data, primary impedance, or transient simulation samples are inferred or added.
+- Source-only; no tests, imports, CI/workflows, runtime, GUI, numerical checks, or persistence round-trip executed.
