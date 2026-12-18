@@ -102,6 +102,19 @@ class SelectionProjectionCoordinator:
         self.properties_panel = properties_panel
         self.refresh()
 
+    def _selected_sld_ids(self) -> tuple[Any, ...]:
+        """Return only identities owned by the SLD presentation domains."""
+        domains = (
+            getattr(self.selection_manager, "NODE", "node"),
+            getattr(self.selection_manager, "CONNECTION", "connection"),
+            getattr(self.selection_manager, "TERMINAL", "terminal"),
+        )
+        return tuple(dict.fromkeys(
+            identity
+            for domain in domains
+            for identity in self.selection_manager.get_selected_ids(domain=domain)
+        ))
+
     def refresh(self, event: ApplicationEvent | None = None) -> None:
         self._ensure_active()
         if isinstance(event, (ProjectLoaded, ProjectClosed)):
@@ -208,7 +221,7 @@ class SelectionProjectionCoordinator:
             # Draft IDs are intentionally distinct from deterministic Core IDs.
             # Reconcile transient selection across commit, undo and redo using
             # the identity mapping emitted by the authoritative commit handler.
-            selected_before_transition = tuple(self.selection_manager.get_selected_ids())
+            selected_before_transition = self._selected_sld_ids()
             created_elements = event.payload.get("created_elements", ())
             core_ids_by_draft_id = {
                 str(item.get("draft_id")): str(item.get("core_id"))
@@ -239,7 +252,7 @@ class SelectionProjectionCoordinator:
                         self.selection_manager.select_single(draft_id)
                         return
 
-        selected_ids = tuple(dict.fromkeys(self.selection_manager.get_selected_ids()))
+        selected_ids = self._selected_sld_ids()
         selected_identity_keys = {str(value) for value in selected_ids}
         if self._batch_projection_active and len(selected_ids) > 1:
             return
@@ -471,7 +484,7 @@ class SelectionProjectionCoordinator:
             return False
         selected_ids = {
             str(value).strip()
-            for value in self.selection_manager.get_selected_ids()
+            for value in self._selected_sld_ids()
             if str(value).strip()
         }
         if not selected_ids:
@@ -536,7 +549,7 @@ class SelectionProjectionCoordinator:
         if event.payload.get("operation") not in {"execute", "undo", "redo"}:
             return False
 
-        selected_ids = {str(value) for value in self.selection_manager.get_selected_ids()}
+        selected_ids = {str(value) for value in self._selected_sld_ids()}
         if not selected_ids:
             return False
 
