@@ -201,6 +201,11 @@ class SLDController:
         existing = lifecycle.documents.get(document.document_id)
         if existing is not document:
             self._active_layer_by_document.pop(document.document_id, None)
+            # Replacing a document establishes a new persisted-document
+            # baseline for transient local-view dirtiness. The DocumentManager
+            # remains authoritative for persistent dirty state and derives it
+            # from the replacement document's own modified flag.
+            self._state.local_view_dirty = False
         lifecycle.replace_document(document)
         self.reconcile_presentation()
         return document
@@ -264,6 +269,11 @@ class SLDController:
             return None
         if self.application.presentation is not document:
             self.application.activate_presentation(document)
+        if self._state.active_document_id != document.document_id:
+            # A document switch restores that document's own dirty state from
+            # DocumentManager; do not carry the previous document's local-view
+            # flag across identities.
+            self._state.local_view_dirty = False
         self._state.active_document_id = document.document_id
         self._state.clear_selection()
         return document
@@ -273,6 +283,10 @@ class SLDController:
         # A newly loaded project may reuse document/layer IDs, so never carry
         # authoring selection across the project boundary.
         self._active_layer_by_document.clear()
+        # ProjectLoaded installs deserialized SLD documents as the persisted
+        # baseline. Persistent dirtiness is separately restored by the
+        # DocumentManager from each document's modified state.
+        self._state.local_view_dirty = False
         self.reconcile_presentation()
 
     def _on_project_closed(self, _event: ProjectClosed) -> None:
