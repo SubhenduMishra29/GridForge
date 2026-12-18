@@ -22187,3 +22187,18 @@ Target: PR #1696 Control workstream
 
 Verification: source inspection and GitHub fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
 ======================================================================
+
+
+======================================================================
+GridForge V2 — Application-owned Control periodic scheduler
+Date: 2026-12-18
+Target: PR #1696 Control workstream
+
+- Added Application-owned scheduler lifecycle: start, pause, resume, stop, immutable status snapshot and due-cycle polling. The Application owns monotonic wall-clock deadlines, simulation time steps, project/runtime scope fencing and the single-cycle gate.
+- Configured simulation time step and wall-clock period are separate. Missed wall periods are skipped after a slow cycle; the scheduler does not replay stale cycles in a burst. Manual cycle stepping is rejected while the periodic scheduler owns execution.
+- Scheduler invalidates/stops on Control program semantic changes, explicit Control runtime reset, project/runtime scope mismatch, and workspace disposal. A cycle exception moves the scheduler to failed state and stops future execution.
+- ControlWorkspace adds Start/Pause/Resume/Stop controls and a configurable wall-clock period. Its 20 ms Qt timer is only a wake-up/poll mechanism; cadence/deadline decisions remain in Application. Cycles execute synchronously on the UI thread to avoid cross-thread Qt/event-bus mutation; a slow cycle delays the next poll rather than overlapping cycles.
+- UI period minimum is 20 ms to match the polling resolution. The Application API itself accepts any finite positive period for callers with a more frequent polling host.
+
+Verification: source inspection and GitHub fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run. Interactive acceptance, stop/pause responsiveness during a long synchronous cycle, and hardware/real-time timing remain unverified.
+======================================================================
