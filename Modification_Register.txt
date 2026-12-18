@@ -22112,3 +22112,10 @@ Target: ui-rebuild/engineering-workbench-foundation (PR #1696)
 - Main workbench transitions between SLD and non-SLD surfaces now clear those same SLD domains explicitly, preserving any other domain-owned selection.
 - `ProjectHierarchyProjection` ignores a workspace notification whose state snapshot is no longer the adapter's authoritative state. Hierarchy projection also fails closed when the Application project lifecycle is inactive or its project ID disagrees with the workspace snapshot, preventing stale project metadata from being combined with another project's live network.
 - No tests/imports/CI/workflows/startup/runtime/GUI checks were run, per current instruction.
+
+### SLD selection ownership and project-switch isolation (2026-12-18)
+- Inspector selection projection now resolves only SLD NODE, CONNECTION and TERMINAL domains; preserved selections from other discipline domains cannot be interpreted as SLD equipment.
+- Draft commit/redo and undo selection identity remapping retains the original NODE or CONNECTION domain rather than falling back to the legacy default domain.
+- The main workbench selection callback now supplies only SLD-owned identities to SLD engineering/action context.
+- These refinements complete the project-switch isolation correction alongside the lifecycle domain-specific clears and stale hierarchy snapshot/project-scope fences.
+- No tests/imports/CI/workflows/startup/runtime/GUI checks were run.
