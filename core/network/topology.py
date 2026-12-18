@@ -123,6 +123,42 @@ class TopologyManager:
                 graph.setdefault(bus_b, set()).add(bus_a)
                 adjacency[bus_a.id].add(bus_b.id)
                 adjacency[bus_b.id].add(bus_a.id)
+        # Primary instrumentation is a series electrical boundary, not a
+        # shunt that may collapse onto one Bus. Validate the canonical primary
+        # terminal pair at the Core topology boundary as well as in the
+        # Application insertion workflow. This also protects imported or
+        # otherwise reconstructed Networks that bypass the insertion command.
+        primary_pairs = (
+            (CurrentTransformer, ("P1", "P2")),
+            (PT, ("primary_a", "primary_b")),
+            (CVT, ("H1", "H2")),
+        )
+        for instrument in self._registered_equipment():
+            roles = next(
+                (pair for instrument_type, pair in primary_pairs if isinstance(instrument, instrument_type)),
+                None,
+            )
+            if roles is None or not getattr(instrument, "in_service", True):
+                continue
+            owned = {
+                terminal.role: terminal
+                for terminal in getattr(instrument, "terminals", ())
+                if terminal.owner is instrument
+            }
+            if any(role not in owned for role in roles):
+                raise EndpointCompatibilityError(
+                    f"{type(instrument).__name__} '{instrument.id}' is missing a canonical primary terminal pair {roles!r}."
+                )
+            primary_boundaries = tuple(
+                boundary.resolve(self._reference_for_terminal(instrument, role))
+                for role in roles
+            )
+            bus_ids = tuple(item.attached_bus_id for item in primary_boundaries)
+            if all(bus_id is not None for bus_id in bus_ids) and str(bus_ids[0]) == str(bus_ids[1]):
+                raise EndpointCompatibilityError(
+                    f"{type(instrument).__name__} '{instrument.id}' primary terminals {roles[0]!r} and {roles[1]!r} resolve to the same Bus '{bus_ids[0]}'. A primary series instrument cannot be represented as a zero-length same-Bus connection; topology rebuild is rejected to prevent impedance bypass."
+                )
+
         for e in self._topology_elements():
             if conduction_state(e) and isinstance(e,(Line,Cable,Transformer)):
                 a=boundary.resolve(self._reference_for_terminal(e,e.from_terminal.role))
