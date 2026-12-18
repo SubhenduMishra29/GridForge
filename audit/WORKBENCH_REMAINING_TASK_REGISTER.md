@@ -119,7 +119,7 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - [ ] CTL-18 Wire diagnostic navigation to validated Control Inspector/Canvas selection paths without global caches or cross-project lookup. **Status: IMPLEMENTED—UNACCEPTED; project/read-model/generation fences corrected 2026-12-18.** Source: `ui/control/control_workspace.py`; exact unique active-project targets only.
 - [ ] CTL-19 Complete read-only execution report and operator navigation to responsible component, mapping and source. **Status: IMPLEMENTED—UNACCEPTED—read-only execution report and structured diagnostic list expose execution outcome, mapping/input/source provenance and exact responsible-component navigation; engineer-journey/runtime acceptance remains pending.**
 - [ ] CTL-20 Complete Control persistence/save-reopen of program, component configuration, connections, mappings, interlocks and action bindings. **Status: IMPLEMENTED—UNACCEPTED; existing branch serialization/activation path reconciled 2026-12-18.** Save/reopen identity acceptance remains pending.
-- [ ] CTL-21 Complete Control undo/redo for component create/configure/move/remove, wiring, mappings, interlocks and action bindings.
+- [ ] CTL-21 Complete Control undo/redo for component create/configure/move/remove, wiring, mappings, interlocks and action bindings. **Status: PARTIAL — toolbar history transitions now stop the scheduler, clear stale execution/readback diagnostics, report empty/failed outcomes, refresh the Application projection and history availability; command-by-command inverse/redo coverage and engineer acceptance remain open.**
 - [ ] CTL-22 Complete reset/restart semantics; ensure no stale runtime, scheduler, feedback or project context survives.
 - [ ] CTL-23 Complete Control journey: create → configure → connect → map → evaluate → interlock → dispatch → readback → save/reopen.
 
@@ -218,3 +218,12 @@ The branch contains a substantial SLD four-region foundation, canonical Tool She
 - `Application.stop_control_scheduler()` raises while `_control_scheduler_cycle_in_flight` is true. `LogicEngine.evaluate()` and `ControlEngine.evaluate()` have no cooperative cancellation callback.
 - The ApplicationEventBus publishes synchronously and `ControlUpdateCoordinator.refresh()` directly calls canvas/UI refresh methods. Moving cycle execution to a worker without queued UI event delivery would violate the current Qt thread-affinity boundary.
 - CTL-11 is PARTIAL and is the next implementation priority. The next batch must add cancellation-aware cycle execution and a safe worker/queued-projection boundary while preserving project locking and atomic evaluate-to-dispatch semantics. No speculative worker-thread rewrite was made in this batch.
+
+### 2026-12-18 — CTL-21 Control history operator-boundary correction
+
+- Reconciled the existing Application CommandManager history implementation and project/activation-scoped history ownership. Control edits already enter the canonical project-scoped transaction journal; no parallel Control-only history stack was introduced.
+- Hardened ControlWorkspace Undo/Redo: stop and retire any active/paused/failed Control scheduler before history replay; clear the prior cycle report, diagnostic navigation targets and readback eligibility; invoke the canonical controller/Application project-history operation; report empty, rejected and successful transitions distinctly; refresh the current Control read model and undo/redo availability even after a failed transition.
+- Selection remains reconciled by the existing Application-backed ControlUpdateCoordinator refresh; stale component identities are not retained as authoritative selection.
+- CTL-21 remains PARTIAL: individual inverse/redo behavior for component creation/configuration/removal, connections, mappings, interlocks and action bindings still requires command-handler reconciliation and later acceptance. This source correction is not evidence that every mutation is reversible.
+- Source commit: 0b6039f4f1b3187a5a905a833add9aafbae3d785 (ui/control/control_workspace.py).
+- Verification: source inspection and fetch-back only. No tests, imports, compilation, CI/workflows, startup, runtime, GUI or numerical checks were run. No merge or issue closure was performed.
