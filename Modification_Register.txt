@@ -21802,3 +21802,10 @@ PROTECTION-UI-01 / PROTECTION-EDITOR-REGION-01 — 2026-12-17
 - Branch-derived phase-domain construction now reuses the explicit Bus attachment node instead of creating a duplicate electrical vertex. Conflicting explicit nodes claiming the same Bus attachment/role are rejected.
 - Added source-only regressions for exact-node reuse and duplicate-claim rejection. This supports explicit Bus phase inventory required by Bus–Breaker–Bus and Bus–Disconnector–Bus insertion without inferring conductor roles.
 - No tests/imports/CI/runtime/GUI/numerical checks executed.
+
+
+### SLD-43 engineer-journey deletion correction — typed equipment reconciliation
+- Corrected semantic SLD selection-batch pre-commit handling: every `model.delete_*` command now counts as a Core topology mutation for revision tracking, not only Bus/Transformer/Breaker.
+- SLD element deletion reconciliation now runs for every typed deleted equipment identity, including CT/PT/CVT, switchgear, machines, auxiliaries and other registered capabilities. Line/Cable retain their specialized two-lead branch deletion reconciliation and are not reconciled twice.
+- Added a parameterized source regression over the complete `supported_equipment_delete_types()` registry, asserting Core mutation revision fencing and SLD element reconciliation. No tests/imports/CI/runtime/GUI/numerical checks executed.
+- Added a project lifecycle regression that reconnects a committed wire, saves, closes and reopens the project, then checks the canonical endpoint identities, SLD companion identity, route bends/mode/ownership and clean state. Authored only; not executed.
