@@ -165,3 +165,13 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - **Operator workflow:** ControlWorkspace exposes Evaluate Readback for the most recent cycle. Only successfully executed decisions with configured feedback bindings are evaluated. No automatic evaluation occurs at dispatch completion, preventing a prior sample from being misrepresented as readback acknowledgement.
 - **Trust boundary preserved:** MeasurementChannel sample ingress still requires signed attestation verified by the configured deployment source verifier; provenance labels alone do not authenticate a source. Missing verifier/clock authority fails closed.
 - **Verification:** source inspection and fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run. End-to-end hardware adapter authentication and interactive acceptance remain open.
+
+
+### Canonical component capability coverage — Issue #1032 (2026-12-18)
+
+- **Implemented:** headless capability registry in `core/control/component_capabilities.py`; exact Core input/output port introspection; configuration schema and factory; persistence/execution flags; palette metadata; presentation keys; Inspector editor metadata; commissioning marker; immutable capability matrix API.
+- **Integrated:** Core configuration serialization/reconstruction/validation; Application Control service supported types and construction; `Application.supports_control_component`; Control palette component descriptors; canvas capability/presentation resolution; Inspector editor affordances; `core.control` public exports.
+- **Comparator lifecycle:** existing UndervoltageComparator remains available only with explicit pickup and unit configuration. The existing Application signal mapping enforces VOLTAGE type, explicit phase/basis and exact unit agreement; TRIP is a Boolean output available for action binding. It is marked commissioning-required in the canonical contract.
+- **Additional preservation:** contact type identity and generic latch SR/RS priority are persisted/restored; explicit TON/TOF/TP aliases resolve to their matching implementations.
+- **Acceptance artifact:** `audit/CONTROL_COMPONENT_CAPABILITY_MATRIX.md`; dynamic exact port/schema matrix via `control_component_capability_matrix()`.
+- **Verification:** source inspection and fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run. Full create/configure/connect/evaluate/save/reload acceptance remains open.
