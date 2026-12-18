@@ -156,3 +156,12 @@ Source presence is not acceptance. An authored test is not a passed test. Static
 - **UI:** Start/Pause/Resume/Stop controls; 20 ms Qt timer serves only as a wake-up poll, while Application owns due-time decisions and simulation clock. Execution is synchronous on the UI thread to preserve Qt/event-bus thread affinity; long cycles delay subsequent polls and missed periods are skipped. UI period minimum is 20 ms.
 - **Not yet implemented/verified:** interactive acceptance; immediate stop/pause interruption during a long synchronous cycle; high-resolution real-time guarantees; hardware I/O scheduling; deterministic multi-cycle batch mode. This is an operator-driven periodic simulation scheduler, not a hard real-time PLC runtime.
 - **Verification:** source inspection and fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run.
+
+
+### Authenticated post-dispatch Control feedback — 2026-12-18
+
+- **Implemented:** trusted clock snapshot from MeasurementChannelService; optional post-dispatch timestamp/domain fence on immutable ControlCycleResult; fail-closed behavior when the trusted clock is unavailable.
+- **Acknowledgement rule:** ControlFeedbackEvaluator requires matching project generation and trusted timestamp domain, plus a sample timestamp strictly later than the Application's post-dispatch completion fence. A retained sample from before the command cannot acknowledge it.
+- **Operator workflow:** ControlWorkspace exposes Evaluate Readback for the most recent cycle. Only successfully executed decisions with configured feedback bindings are evaluated. No automatic evaluation occurs at dispatch completion, preventing a prior sample from being misrepresented as readback acknowledgement.
+- **Trust boundary preserved:** MeasurementChannel sample ingress still requires signed attestation verified by the configured deployment source verifier; provenance labels alone do not authenticate a source. Missing verifier/clock authority fails closed.
+- **Verification:** source inspection and fetch-back only. No tests, imports, compile, CI/workflows, startup, runtime, GUI or numerical checks were run. End-to-end hardware adapter authentication and interactive acceptance remain open.
