@@ -22106,3 +22106,9 @@ Target: ui-rebuild/engineering-workbench-foundation (PR #1696)
 - `ProjectHierarchyProjection.dispose()` now invokes the panel's optional `unbind_selection_manager()` before clearing hierarchy state.
 - This closes the composition-lifecycle leak where the Explorer's canonical SelectionManager signal subscription could outlive the projection coordinator. The widget no longer retains a stale selection authority after projection disposal; existing panels without the optional API remain compatible.
 - Source-level lifecycle correction only. No tests/imports/CI/workflows/startup/runtime/GUI checks were run.
+
+### Project-switch selection and hierarchy fencing (2026-12-18)
+- `SelectionProjectionCoordinator` now clears only SLD-owned NODE, CONNECTION and TERMINAL domains on ProjectLoaded/ProjectClosed. It no longer invokes an unscoped SelectionManager clear that could erase transient selection owned by another discipline.
+- Main workbench transitions between SLD and non-SLD surfaces now clear those same SLD domains explicitly, preserving any other domain-owned selection.
+- `ProjectHierarchyProjection` ignores a workspace notification whose state snapshot is no longer the adapter's authoritative state. Hierarchy projection also fails closed when the Application project lifecycle is inactive or its project ID disagrees with the workspace snapshot, preventing stale project metadata from being combined with another project's live network.
+- No tests/imports/CI/workflows/startup/runtime/GUI checks were run, per current instruction.
